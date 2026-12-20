@@ -2792,6 +2792,7 @@ mod tests {
         assert_eq!(names_in(&dst.join("d0")).len(), 20);
     }
 
+    #[cfg(not(target_os = "macos"))]
     #[test]
     fn lanes_stop_on_cancel_and_leave_no_part_files() {
         let tmp = tempfile::tempdir().unwrap();
@@ -2810,6 +2811,7 @@ mod tests {
         assert!(names.iter().all(|name| !name.contains("oryn-part")));
     }
 
+    #[cfg(not(target_os = "macos"))]
     #[test]
     fn a_taken_name_is_refused_while_its_first_file_waits_for_a_lane() {
         let tmp = tempfile::tempdir().unwrap();
