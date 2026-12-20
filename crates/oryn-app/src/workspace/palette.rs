@@ -150,9 +150,12 @@ pub const COMMANDS: &[(&str, &str, &str, Make)] = &[
         Box::new(CalculateFolderSizes)
     }),
     ("folder-tree", "Flat View", "", || Box::new(ToggleFlatView)),
-    ("refresh-cw", "Reset View for This Folder", "", || {
-        Box::new(ResetFolderView)
-    }),
+    (
+        "refresh-cw",
+        "Reset Sort and Icon Size for This Folder",
+        "",
+        || Box::new(ResetFolderView),
+    ),
     ("folder-plus", "New Tab", "Ctrl+T", || Box::new(NewTab)),
     ("external-link", "Open in New Tab", "", || {
         Box::new(OpenInNewTab)

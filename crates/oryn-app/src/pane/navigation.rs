@@ -101,7 +101,6 @@ impl FilePane {
         cx: &mut Context<Self>,
     ) {
         self.pending = None;
-        let wanted_view = self.wanted_view.take();
         self.loading_task = None;
         if self.notice.as_deref() == Some("Loading…") {
             self.notice = None;
@@ -122,9 +121,6 @@ impl FilePane {
                     self.sizes.wanted = false;
                     cx.emit(PaneEvent::Opened(self.path.clone()));
                     self.apply_folder_view(cx);
-                }
-                if let Some(view) = wanted_view {
-                    self.set_view(view, cx);
                 }
                 self.error = None;
                 self.filter.clear();
@@ -331,7 +327,6 @@ impl FilePane {
             path: self.path.clone(),
             back: self.back.clone(),
             forward: self.forward.clone(),
-            view: self.view.name().into(),
             cursor_name: self.cursor_entry().map(|(name, _)| name),
         }
     }
@@ -339,7 +334,6 @@ impl FilePane {
     pub fn restore_closed(&mut self, tab: &ClosedTab, path: PathBuf, cx: &mut Context<Self>) {
         self.back = tab.back.clone();
         self.forward = tab.forward.clone();
-        self.wanted_view = Some(ViewMode::from_name(&tab.view));
         self.load(path, tab.cursor_name.as_deref(), cx);
     }
 

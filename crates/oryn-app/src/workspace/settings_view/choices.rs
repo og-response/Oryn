@@ -264,7 +264,7 @@ pub(super) fn view_control(ws: &Workspace, p: &Palette, cx: &mut Context<Workspa
             .child(section_label(
                 p,
                 "View",
-                "How folders open: as a list, as a grid of icons or in columns.",
+                "Every folder shows as a list, as a grid of icons or in columns.",
             ))
             .child(
                 div()

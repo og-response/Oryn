@@ -11,7 +11,7 @@ fn backup_file() -> PathBuf {
 #[gpui_kit::test]
 fn a_value_that_cannot_be_read_resets_only_its_own_setting(cx: &mut TestAppContext) {
     let _serial = serial();
-    std::fs::write(settings_file(), r#"{"view": 3, "showLength": true}"#).unwrap();
+    std::fs::write(settings_file(), r#"{"folderView": 3, "showLength": true}"#).unwrap();
     let (_tmp, a, b) = dirs();
     let (window, ws) = open(cx, &a, &b);
     assert!(cx.update(|cx| ws.read(cx).pane_at(0).read(cx).show_length));
@@ -22,7 +22,7 @@ fn a_value_that_cannot_be_read_resets_only_its_own_setting(cx: &mut TestAppConte
     let saved = std::fs::read_to_string(settings_file()).unwrap();
     assert!(saved.contains(r#""showDimensions": true"#));
     assert!(saved.contains(r#""showLength": true"#));
-    assert!(saved.contains(r#""view": "list""#));
+    assert!(saved.contains(r#""folderView": "grid""#));
 }
 
 #[gpui_kit::test]

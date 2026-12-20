@@ -1,7 +1,7 @@
 use crate::json_store;
 use crate::shown::{Shown, SidebarSection, ToolbarButton};
 use crate::spring::Delay;
-use crate::ui::arrange::FoldersOnTop;
+use crate::ui::arrange::{FoldersOnTop, ViewMode};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::fs;
@@ -52,7 +52,8 @@ pub struct WindowPlace {
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
     pub tray: usize,
-    pub view: String,
+    #[serde(rename = "folderView")]
+    pub view: ViewMode,
     pub show_hidden: bool,
     pub confirm_delete: bool,
     pub use_trash: bool,
@@ -88,7 +89,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             tray: 0,
-            view: "list".into(),
+            view: ViewMode::default(),
             show_hidden: true,
             confirm_delete: true,
             use_trash: true,
@@ -213,7 +214,7 @@ mod tests {
         assert_eq!(Settings::load_from(&path), Settings::default());
         let s = Settings {
             tray: 3,
-            view: "grid".into(),
+            view: ViewMode::Columns,
             show_hidden: false,
             ..Default::default()
         };
@@ -386,17 +387,28 @@ mod tests {
     }
 
     #[test]
+    fn the_folder_view_is_grid_until_one_is_picked_and_the_old_view_key_is_ignored() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("settings.json");
+        assert_eq!(Settings::default().view, ViewMode::Grid);
+        fs::write(&path, r#"{"view": "list"}"#).unwrap();
+        assert_eq!(Settings::load_from(&path).view, ViewMode::Grid);
+        fs::write(&path, r#"{"folderView": "list"}"#).unwrap();
+        assert_eq!(Settings::load_from(&path).view, ViewMode::List);
+    }
+
+    #[test]
     fn one_value_that_cannot_be_read_resets_only_its_own_setting() {
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("settings.json");
         fs::write(
             &path,
-            r#"{"tray": 2, "view": 3, "showLength": true, "springDelay": "huge"}"#,
+            r#"{"tray": 2, "folderView": 3, "showLength": true, "springDelay": "huge"}"#,
         )
         .unwrap();
         let loaded = Settings::load_from(&path);
         assert_eq!(loaded.tray, 2);
-        assert_eq!(loaded.view, "list");
+        assert_eq!(loaded.view, ViewMode::Grid);
         assert!(loaded.show_length);
         assert_eq!(loaded.spring_delay, Delay::Normal);
     }
