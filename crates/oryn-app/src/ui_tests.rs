@@ -46,6 +46,7 @@ pub(crate) fn serial() -> parking_lot::MutexGuard<'static, ()> {
     }
     crate::opener::LAUNCHED.lock().clear();
     file_clipboard::reset();
+    std::fs::write(data.join("settings.json"), r#"{"folderView": "list"}"#).unwrap();
     unsafe {
         std::env::set_var("ORYN_DATA_DIR", data);
     }
@@ -60,7 +61,7 @@ pub(crate) fn data_dir() -> &'static Path {
 pub(crate) fn show_every_section_and_button() {
     std::fs::write(
         data_dir().join("settings.json"),
-        r#"{"sidebarSections": ["bookmarks", "searches", "remote", "tags"], "toolbarButtons": ["sync", "flat", "remote", "shelf"]}"#,
+        r#"{"folderView": "list", "sidebarSections": ["bookmarks", "searches", "remote", "tags"], "toolbarButtons": ["sync", "flat", "remote", "shelf"]}"#,
     )
     .unwrap();
 }
@@ -3875,16 +3876,12 @@ fn run_command(cx: &mut TestAppContext, window: AnyWindowHandle, label: &str) {
     cx.run_until_parked();
 }
 
-fn folder_view(
-    cx: &mut TestAppContext,
-    ws: &Entity<Workspace>,
-    side: usize,
-) -> (ViewMode, SortOrder) {
-    cx.update(|cx| {
-        let pane = ws.read(cx).pane_at(side);
-        let p = pane.read(cx);
-        (p.view, p.order)
-    })
+fn folder_view(cx: &mut TestAppContext, ws: &Entity<Workspace>, side: usize) -> ViewMode {
+    cx.update(|cx| ws.read(cx).pane_at(side).read(cx).view)
+}
+
+fn folder_order(cx: &mut TestAppContext, ws: &Entity<Workspace>, side: usize) -> SortOrder {
+    cx.update(|cx| ws.read(cx).pane_at(side).read(cx).order)
 }
 
 fn sort_in(cx: &mut TestAppContext, ws: &Entity<Workspace>, side: usize, field: SortField) {
@@ -3896,37 +3893,30 @@ fn sort_in(cx: &mut TestAppContext, ws: &Entity<Workspace>, side: usize, field: 
 }
 
 #[gpui_kit::test]
-fn each_folder_keeps_its_own_view_and_sort_across_panes_and_a_restart(cx: &mut TestAppContext) {
+fn each_folder_keeps_its_own_sort_across_panes_and_a_restart(cx: &mut TestAppContext) {
     let _serial = serial();
     let (_tmp, a, b) = dirs();
     let photos = a.join("photos");
     let code = b.join("code");
     std::fs::create_dir_all(photos.join("sub")).unwrap();
     std::fs::create_dir_all(&code).unwrap();
-    let grid_by_date = (
-        ViewMode::Grid,
-        SortOrder {
-            field: SortField::Date,
-            ascending: false,
-        },
-    );
-    let list_by_name_desc = (
-        ViewMode::List,
-        SortOrder {
-            field: SortField::Name,
-            ascending: false,
-        },
-    );
-    let defaults = (ViewMode::List, SortOrder::default());
+    let newest_first = SortOrder {
+        field: SortField::Date,
+        ascending: false,
+    };
+    let by_name_desc = SortOrder {
+        field: SortField::Name,
+        ascending: false,
+    };
+    let defaults = SortOrder::default();
 
     let (window, ws) = open(cx, &photos, &code);
     settle(cx, &ws, 0);
     settle(cx, &ws, 1);
 
-    send(cx, window, crate::actions::ViewGrid);
     sort_in(cx, &ws, 0, SortField::Date);
     sort_in(cx, &ws, 0, SortField::Date);
-    assert_eq!(folder_view(cx, &ws, 0), grid_by_date);
+    assert_eq!(folder_order(cx, &ws, 0), newest_first);
 
     cx.update(|cx| {
         ws.read(cx)
@@ -3934,40 +3924,40 @@ fn each_folder_keeps_its_own_view_and_sort_across_panes_and_a_restart(cx: &mut T
             .update(cx, |p, cx| p.load(photos.clone(), None, cx));
     });
     settle(cx, &ws, 0);
-    assert_eq!(folder_view(cx, &ws, 0), grid_by_date);
+    assert_eq!(folder_order(cx, &ws, 0), newest_first);
 
     send(cx, window, crate::actions::SwitchPane);
     sort_in(cx, &ws, 1, SortField::Name);
-    assert_eq!(folder_view(cx, &ws, 1), list_by_name_desc);
-    assert_eq!(folder_view(cx, &ws, 0), grid_by_date);
+    assert_eq!(folder_order(cx, &ws, 1), by_name_desc);
+    assert_eq!(folder_order(cx, &ws, 0), newest_first);
 
     navigate_pane(cx, &ws, 1, photos.clone());
-    assert_eq!(folder_view(cx, &ws, 1), grid_by_date);
+    assert_eq!(folder_order(cx, &ws, 1), newest_first);
     navigate_pane(cx, &ws, 1, code.clone());
-    assert_eq!(folder_view(cx, &ws, 1), list_by_name_desc);
+    assert_eq!(folder_order(cx, &ws, 1), by_name_desc);
 
     navigate_pane(cx, &ws, 1, photos.join("sub"));
-    assert_eq!(folder_view(cx, &ws, 1), defaults);
+    assert_eq!(folder_order(cx, &ws, 1), defaults);
 
     let (window, ws) = open(cx, &photos, &code);
     settle(cx, &ws, 0);
     settle(cx, &ws, 1);
-    assert_eq!(folder_view(cx, &ws, 0), grid_by_date);
-    assert_eq!(folder_view(cx, &ws, 1), list_by_name_desc);
+    assert_eq!(folder_order(cx, &ws, 0), newest_first);
+    assert_eq!(folder_order(cx, &ws, 1), by_name_desc);
 
-    run_command(cx, window, "Reset View for This Folder");
-    assert_eq!(folder_view(cx, &ws, 0), defaults);
-    assert_eq!(folder_view(cx, &ws, 1), list_by_name_desc);
+    run_command(cx, window, "Reset Sort and Icon Size for This Folder");
+    assert_eq!(folder_order(cx, &ws, 0), defaults);
+    assert_eq!(folder_order(cx, &ws, 1), by_name_desc);
 
     navigate_pane(cx, &ws, 0, code.clone());
     navigate_pane(cx, &ws, 0, photos.clone());
-    assert_eq!(folder_view(cx, &ws, 0), defaults);
+    assert_eq!(folder_order(cx, &ws, 0), defaults);
 
     let (_window, ws) = open(cx, &photos, &code);
     settle(cx, &ws, 0);
     settle(cx, &ws, 1);
-    assert_eq!(folder_view(cx, &ws, 0), defaults);
-    assert_eq!(folder_view(cx, &ws, 1), list_by_name_desc);
+    assert_eq!(folder_order(cx, &ws, 0), defaults);
+    assert_eq!(folder_order(cx, &ws, 1), by_name_desc);
 }
 
 fn instant_tree(a: &Path) {

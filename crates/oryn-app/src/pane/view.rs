@@ -44,26 +44,18 @@ impl FilePane {
     }
 
     pub fn set_view(&mut self, view: ViewMode, cx: &mut Context<Self>) {
-        if self.view != view {
-            self.view = view;
+        let shown = match self.flat.current.as_mut() {
+            Some(flat) => {
+                flat.prior_view = view;
+                flat_view::shown(view)
+            }
+            None => view,
+        };
+        if self.view != shown {
+            self.view = shown;
             self.marker.reset();
             self.reset_columns(cx);
-        }
-    }
-
-    pub fn change_view(&mut self, view: ViewMode, cx: &mut Context<Self>) {
-        self.set_view(view, cx);
-        self.remember_folder_view(cx);
-    }
-
-    pub fn set_default_view(&mut self, view: ViewMode, cx: &mut Context<Self>) {
-        self.default_view = view;
-        if ViewStore::saved(cx, &self.path).is_some() {
-            return;
-        }
-        match self.flat.current.as_mut() {
-            Some(flat) => flat.prior_view = view,
-            None => self.set_view(view, cx),
+            cx.notify();
         }
     }
 
@@ -87,7 +79,6 @@ impl FilePane {
 
     fn remember_folder_view(&self, cx: &mut Context<Self>) {
         let state = FolderView {
-            view: self.view,
             order: self.order,
             icon: Some(self.icon),
         };
@@ -95,12 +86,7 @@ impl FilePane {
     }
 
     pub(super) fn apply_folder_view(&mut self, cx: &mut Context<Self>) {
-        let state = ViewStore::saved(cx, &self.path).unwrap_or(FolderView {
-            view: self.default_view,
-            order: SortOrder::default(),
-            icon: None,
-        });
-        self.view = state.view;
+        let state = ViewStore::saved(cx, &self.path).unwrap_or_default();
         self.icon = state.icon.unwrap_or(DEFAULT_ICON);
         self.order = state.order;
         self.marker.reset();

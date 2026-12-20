@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- One view for every folder. The view you pick with the toolbar, the keyboard, the View menu or Settings stays when you open another folder, in both panes, in every tab and after a restart. It starts as Grid, also once after this update. Each folder still remembers its sort order and icon size, and Reset Sort and Icon Size for This Folder in the command palette (before: Reset View for This Folder) forgets them.
+
+### Fixed
+- Opening another folder no longer switches the view back to the list.
+
 ## [0.0.19] - 2026-12-10
 
 ### Added

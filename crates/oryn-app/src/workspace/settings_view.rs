@@ -483,13 +483,17 @@ impl Workspace {
         cx.notify();
     }
 
-    fn pick_view(&mut self, view: ViewMode, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn show_view(&mut self, view: ViewMode, cx: &mut Context<Self>) {
         self.view = view;
         for pane in self.tabs.iter().flatten().cloned().collect::<Vec<_>>() {
-            pane.update(cx, |p, cx| p.set_default_view(view, cx));
+            pane.update(cx, |p, cx| p.set_view(view, cx));
         }
         self.persist(cx);
         cx.notify();
+    }
+
+    fn pick_view(&mut self, view: ViewMode, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_view(view, cx);
         if let Some(f) = &self.settings_open {
             window.focus(f, cx);
         }

@@ -3,7 +3,7 @@ use super::*;
 pub(crate) fn show_type_row() {
     std::fs::write(
         super::data_dir().join("settings.json"),
-        r#"{"typeChips": true}"#,
+        r#"{"folderView": "list", "typeChips": true}"#,
     )
     .unwrap();
 }

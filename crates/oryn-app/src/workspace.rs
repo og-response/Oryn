@@ -311,7 +311,7 @@ impl Workspace {
     pub fn new(left: PathBuf, right: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let settings = Settings::load();
         crate::scale::apply(settings.ui_scale, window);
-        let view = ViewMode::from_name(&settings.view);
+        let view = settings.view;
         ViewStore::install(cx);
         Self::cancel_drags_on_escape(cx);
         crate::size_store::SizeStore::install(cx);
@@ -320,7 +320,7 @@ impl Workspace {
         let r = Self::spawn_pane(right, settings.dual, window, cx);
         for pane in [&l, &r] {
             pane.update(cx, |p, cx| {
-                p.default_view = view;
+                p.view = view;
                 p.auto_sizes = settings.auto_folder_sizes;
                 p.set_spring(settings.spring_loading, settings.spring_delay, cx);
                 p.type_chips = settings.type_chips;
@@ -607,7 +607,7 @@ impl Workspace {
             p.row_height = row_height;
             p.show_dimensions = dimensions;
             p.show_length = length;
-            p.default_view = view;
+            p.view = view;
             p.set_folders_on_top(folders, cx);
             if !hidden {
                 p.show_hidden = false;
@@ -683,8 +683,7 @@ impl Workspace {
     }
 
     pub(super) fn set_view(&mut self, view: ViewMode, window: &mut Window, cx: &mut Context<Self>) {
-        let pane = self.active_pane().clone();
-        pane.update(cx, |p, cx| p.change_view(view, cx));
+        self.show_view(view, cx);
         self.focus_pane(self.active, window, cx);
     }
 
@@ -889,7 +888,7 @@ impl Workspace {
 
     pub(super) fn persist(&mut self, cx: &mut Context<Self>) {
         let s = &mut self.settings;
-        s.view = self.view.name().into();
+        s.view = self.view;
         s.dual = self.dual;
         s.sidebar = self.sidebar;
         s.preview_panel = self.preview_panel;

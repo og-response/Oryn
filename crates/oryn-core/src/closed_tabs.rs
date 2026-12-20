@@ -12,7 +12,6 @@ pub struct ClosedTab {
     pub path: PathBuf,
     pub back: Vec<PathBuf>,
     pub forward: Vec<PathBuf>,
-    pub view: String,
     pub cursor_name: Option<String>,
 }
 
@@ -87,7 +86,6 @@ mod tests {
             path: PathBuf::from(format!("t{n}")),
             back: vec![PathBuf::from("old")],
             forward: Vec::new(),
-            view: "grid".into(),
             cursor_name: Some(format!("n{n}")),
         }
     }

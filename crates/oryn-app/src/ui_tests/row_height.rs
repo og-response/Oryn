@@ -100,7 +100,11 @@ fn the_choice_comes_back_after_a_restart(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn an_unknown_value_in_the_file_gives_normal_rows(cx: &mut TestAppContext) {
     let _serial = serial();
-    std::fs::write(data_dir().join("settings.json"), r#"{"rowHeight": "huge"}"#).unwrap();
+    std::fs::write(
+        data_dir().join("settings.json"),
+        r#"{"folderView": "list", "rowHeight": "huge"}"#,
+    )
+    .unwrap();
     let (_tmp, a, b) = dirs();
     let (window, _ws) = open(cx, &a, &b);
     assert_eq!(row_height(cx, window, "row-notes.txt"), 30.0);
@@ -242,7 +246,7 @@ fn the_cursor_row_stays_on_screen_through_every_height_from_any_place(cx: &mut T
     ] {
         std::fs::write(
             data_dir().join("settings.json"),
-            format!(r#"{{"uiScale": {scale}}}"#),
+            format!(r#"{{"folderView": "list", "uiScale": {scale}}}"#),
         )
         .unwrap();
         let (_tmp, a, b) = dirs();
