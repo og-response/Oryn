@@ -3,10 +3,12 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicU64;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::mpsc;
 use std::time::SystemTime;
 
 use crate::services::fs_rename::same_entry;
+use crate::services::fs_transfer::lanes::{lanes_between, Quiet, BATCH, FEW, SMALL};
 use crate::services::fs_transfer::occupant::Occupant;
 use crate::services::fs_transfer::sink::ProgressSink;
 use crate::tools::checksum::{hash_file_until, Algo};
@@ -154,6 +156,12 @@ impl Copied {
     }
 }
 
+struct Small {
+    src: PathBuf,
+    dst: PathBuf,
+    meta: fs::Metadata,
+}
+
 pub struct CopyEngine<'a> {
     sink: &'a dyn ProgressSink,
     policy: OverwritePolicy,
@@ -166,6 +174,9 @@ pub struct CopyEngine<'a> {
     kept: Vec<PathBuf>,
     released: Vec<(PathBuf, PathBuf)>,
     whole_folders: bool,
+    lanes: usize,
+    waiting: Vec<Small>,
+    new_dirs: Vec<(PathBuf, fs::Metadata)>,
 }
 
 impl<'a> CopyEngine<'a> {
@@ -182,6 +193,9 @@ impl<'a> CopyEngine<'a> {
             kept: Vec::new(),
             released: Vec::new(),
             whole_folders: false,
+            lanes: 1,
+            waiting: Vec::new(),
+            new_dirs: Vec::new(),
         }
     }
 
@@ -191,20 +205,34 @@ impl<'a> CopyEngine<'a> {
         dst: &Path,
     ) -> (Result<CopyStats, CopyError>, Vec<FileFailure>) {
         self.whole_folders = true;
-        let result = Self::guard_dst_not_inside_src(src, dst)
-            .and_then(|_| self.copy_tree(src, dst))
-            .map(|_| self.stats);
+        let result = self.run(src, dst).map(|_| self.stats);
         (result, self.failures)
     }
 
     pub fn run_move(mut self, src: &Path, dst: &Path) -> Moved {
-        let copied =
-            Self::guard_dst_not_inside_src(src, dst).and_then(|_| self.copy_tree(src, dst));
+        let copied = self.run(src, dst);
         if copied.is_ok() {
             self.release_source(src, dst);
         }
         let stats = self.stats;
         (copied.map(|_| stats), self.failures, self.released)
+    }
+
+    fn run(&mut self, src: &Path, dst: &Path) -> Result<(), CopyError> {
+        Self::guard_dst_not_inside_src(src, dst)?;
+        if fs::symlink_metadata(src).is_ok_and(|meta| meta.is_dir()) {
+            self.lanes = lanes_between(src, dst);
+        }
+        let copied = self.copy_tree(src, dst);
+        self.finish(copied)
+    }
+
+    fn finish(&mut self, copied: Result<(), CopyError>) -> Result<(), CopyError> {
+        let copied = copied.and_then(|_| self.copy_waiting());
+        for (dir, meta) in std::mem::take(&mut self.new_dirs) {
+            preserve_metadata(&meta, &dir);
+        }
+        copied
     }
 
     fn release_source(&mut self, src: &Path, dst: &Path) {
@@ -251,10 +279,7 @@ impl<'a> CopyEngine<'a> {
     }
 
     fn claim(&mut self, dst: &Path, folder: bool) -> Result<(), CopyError> {
-        let written = self
-            .claimed
-            .entry(dst.to_string_lossy().to_lowercase())
-            .or_default();
+        let written = self.claimed.entry(claim_key(dst)).or_default();
         let merges = |earlier: &Path| {
             folder && fs::symlink_metadata(earlier).is_ok_and(|meta| meta.is_dir())
         };
@@ -318,6 +343,9 @@ impl<'a> CopyEngine<'a> {
 
     fn copy_tree(&mut self, src: &Path, dst: &Path) -> Result<(), CopyError> {
         self.check_abort()?;
+        if !self.waiting.is_empty() && self.claimed.contains_key(&claim_key(dst)) {
+            self.copy_waiting()?;
+        }
 
         if same_file(src, dst) {
             return Err(CopyError::Failed("Cannot copy an item onto itself.".into()));
@@ -370,7 +398,7 @@ impl<'a> CopyEngine<'a> {
             }
         }
         if occupant != Occupant::Folder {
-            preserve_metadata(&meta, dst);
+            self.new_dirs.push((dst.to_path_buf(), meta));
         }
         Ok(())
     }
@@ -449,8 +477,34 @@ impl<'a> CopyEngine<'a> {
             return Ok(());
         }
 
+        if self.lanes > 1 && meta.len() <= SMALL && !self.sink.verify_copies() {
+            self.waiting.push(Small {
+                src: src.to_path_buf(),
+                dst: dst.to_path_buf(),
+                meta: meta.clone(),
+            });
+            if self.waiting.len() < BATCH {
+                return Ok(());
+            }
+            return self.copy_waiting();
+        }
+
+        self.copy_now(src, dst, meta)
+    }
+
+    fn copy_now(&mut self, src: &Path, dst: &Path, meta: &fs::Metadata) -> Result<(), CopyError> {
+        let placed = self.put_file(src, dst, meta)?;
+        self.record(src, dst, meta, placed);
+        if placed {
+            self.sink
+                .emit(json!({"type": "done", "path": Self::name_of(src)}));
+        }
+        Ok(())
+    }
+
+    fn put_file(&self, src: &Path, dst: &Path, meta: &fs::Metadata) -> Result<bool, CopyError> {
         let staged = staged_path(dst);
-        let swapped = self.copy_file_with_progress(src, &staged).and_then(|made| {
+        let placed = self.copy_file_with_progress(src, &staged).and_then(|made| {
             self.sink.copied(&staged);
             self.verify(src, &staged, made.sum)?;
             keep_extra_data(src, &staged)?;
@@ -459,23 +513,82 @@ impl<'a> CopyEngine<'a> {
             }
             Ok(self.place(&staged, dst)?)
         });
-        match swapped {
-            Err(error) => {
-                remove_staged(&staged);
-                return Err(error);
-            }
-            Ok(false) => {
-                remove_staged(&staged);
-                self.keep(src);
-                return Ok(());
-            }
-            Ok(true) => {}
+        if !matches!(placed, Ok(true)) {
+            remove_staged(&staged);
         }
-        self.stats.copied += 1;
-        self.copied.push(Copied::new(src, dst, meta));
-        self.sink
-            .emit(json!({"type": "done", "path": Self::name_of(src)}));
+        placed
+    }
+
+    fn record(&mut self, src: &Path, dst: &Path, meta: &fs::Metadata, placed: bool) {
+        if placed {
+            self.stats.copied += 1;
+            self.copied.push(Copied::new(src, dst, meta));
+        } else {
+            self.keep(src);
+        }
+    }
+
+    fn copy_one_by_one(&mut self, files: Vec<Small>) -> Result<(), CopyError> {
+        for Small { src, dst, meta } in files {
+            match self.copy_now(&src, &dst, &meta) {
+                Err(CopyError::Failed(error)) => {
+                    self.failures.push(FileFailure { src, dst, error });
+                }
+                other => other?,
+            }
+        }
         Ok(())
+    }
+
+    fn copy_waiting(&mut self) -> Result<(), CopyError> {
+        let files = std::mem::take(&mut self.waiting);
+        if files.len() < FEW {
+            return self.copy_one_by_one(files);
+        }
+        let quiet = Quiet(self.sink);
+        let lane = CopyEngine::new(&quiet, self.policy, &self.rel_base);
+        let next = AtomicUsize::new(0);
+        let (sender, results) = mpsc::channel();
+        let mut finished = Vec::with_capacity(files.len());
+        std::thread::scope(|scope| {
+            for _ in 0..self.lanes.min(files.len()) {
+                let sender = sender.clone();
+                scope.spawn(|| {
+                    let sender = sender;
+                    loop {
+                        let at = next.fetch_add(1, Ordering::Relaxed);
+                        let Some(file) = files.get(at) else { break };
+                        let placed = lane.put_file(&file.src, &file.dst, &file.meta);
+                        let stop = matches!(placed, Err(CopyError::Aborted));
+                        if sender.send((at, placed)).is_err() || stop {
+                            break;
+                        }
+                    }
+                });
+            }
+            drop(sender);
+            for (at, placed) in results {
+                if matches!(placed, Ok(true)) {
+                    self.report_file_done(&files[at].src, files[at].meta.len());
+                }
+                finished.push((at, placed));
+            }
+        });
+        finished.sort_by_key(|(at, _)| *at);
+        let mut outcome = Ok(());
+        for (at, placed) in finished {
+            let Small { src, dst, meta } = &files[at];
+            match placed {
+                Ok(placed) => self.record(src, dst, meta, placed),
+                Err(CopyError::Failed(error)) => self.failures.push(FileFailure {
+                    src: src.clone(),
+                    dst: dst.clone(),
+                    error,
+                }),
+                Err(CopyError::Aborted) => outcome = Err(CopyError::Aborted),
+            }
+        }
+        outcome
     }
 
     #[cfg(target_os = "macos")]
@@ -531,7 +644,6 @@ impl<'a> CopyEngine<'a> {
         false
     }
 
-    #[cfg(target_os = "macos")]
     fn report_file_done(&self, src: &Path, len: u64) {
         let name = Self::name_of(src);
         self.sink.emit(json!({
@@ -909,6 +1021,10 @@ pub(super) fn preserve_metadata(src_meta: &fs::Metadata, dst: &Path) {
     let _ = fs::set_permissions(dst, src_meta.permissions());
     let mtime = filetime::FileTime::from_last_modification_time(src_meta);
     let _ = filetime::set_file_mtime(dst, mtime);
+}
+
+fn claim_key(dst: &Path) -> String {
+    dst.to_string_lossy().to_lowercase()
 }
 
 fn staged_path(dst: &Path) -> PathBuf {
@@ -2585,5 +2701,179 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let err = keep_extra_data(&tmp.path().join("gone"), tmp.path()).unwrap_err();
         assert_eq!(err.kind(), std::io::ErrorKind::NotFound);
+    }
+
+    fn many_small(root: &Path, folders: usize, each: usize) {
+        for folder in 0..folders {
+            let dir = root.join(format!("d{folder}"));
+            fs::create_dir_all(&dir).unwrap();
+            for file in 0..each {
+                fs::write(dir.join(format!("f{file}.txt")), format!("{folder}/{file}")).unwrap();
+            }
+        }
+    }
+
+    fn in_lanes<'a>(sink: &'a dyn ProgressSink, policy: OverwritePolicy) -> CopyEngine<'a> {
+        let mut engine = CopyEngine::new(sink, policy, Path::new(""));
+        engine.lanes = 8;
+        engine
+    }
+
+    #[test]
+    fn lanes_copy_every_small_file_and_keep_the_folder_dates() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (src, dst) = (tmp.path().join("src"), tmp.path().join("dst"));
+        many_small(&src, 3, BATCH / 2);
+        for folder in 0..3 {
+            stamp(&src.join(format!("d{folder}")), 1_600_000_000 + folder);
+        }
+        stamp(&src, 1_500_000_000);
+        let sink = TestSink::default();
+        let mut engine = in_lanes(&sink, OverwritePolicy::Overwrite);
+        let copied = engine.copy_tree(&src, &dst);
+        engine.finish(copied).unwrap();
+
+        let total = 3 * (BATCH / 2);
+        assert_eq!(engine.stats.copied as usize, total);
+        assert!(engine.failures.is_empty());
+        for folder in 0..3 {
+            let dir = dst.join(format!("d{folder}"));
+            assert_eq!(names_in(&dir).len(), BATCH / 2);
+            assert_eq!(modified_secs(&dir), 1_600_000_000 + folder);
+            for file in 0..BATCH / 2 {
+                let text = fs::read_to_string(dir.join(format!("f{file}.txt"))).unwrap();
+                assert_eq!(text, format!("{folder}/{file}"));
+            }
+        }
+        assert_eq!(modified_secs(&dst), 1_500_000_000);
+        let events = sink.events.lock().unwrap();
+        let count = |kind: &str| events.iter().filter(|e| e["type"] == kind).count();
+        assert_eq!((count("file"), count("done")), (total, total));
+        for pair in events.chunks(2) {
+            assert_eq!(
+                (&pair[0]["type"], &pair[1]["type"]),
+                (&json!("file"), &json!("done"))
+            );
+            assert_eq!(pair[0]["path"], pair[1]["path"]);
+        }
+    }
+
+    #[test]
+    fn lanes_keep_files_that_are_already_there() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (src, dst) = (tmp.path().join("src"), tmp.path().join("dst"));
+        many_small(&src, 1, 20);
+        fs::create_dir_all(dst.join("d0")).unwrap();
+        fs::write(dst.join("d0/f7.txt"), "mine").unwrap();
+        let sink = TestSink::default();
+        let mut engine = in_lanes(&sink, OverwritePolicy::Skip);
+        let copied = engine.copy_tree(&src, &dst);
+        engine.finish(copied).unwrap();
+        assert_eq!(fs::read_to_string(dst.join("d0/f7.txt")).unwrap(), "mine");
+        assert_eq!(
+            (engine.stats.copied, engine.stats.skipped_existing),
+            (19, 1)
+        );
+    }
+
+    #[test]
+    fn lanes_list_a_failed_file_and_copy_the_rest() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (src, dst) = (tmp.path().join("src"), tmp.path().join("dst"));
+        many_small(&src, 1, 20);
+        fs::create_dir_all(dst.join("d0/f7.txt")).unwrap();
+        let sink = TestSink::default();
+        let mut engine = in_lanes(&sink, OverwritePolicy::Overwrite);
+        let copied = engine.copy_tree(&src, &dst);
+        engine.finish(copied).unwrap();
+        assert_eq!(engine.stats.copied, 19);
+        let failed: Vec<_> = engine.failures.iter().map(|f| f.src.clone()).collect();
+        assert_eq!(failed, [src.join("d0").join("f7.txt")]);
+        assert_eq!(names_in(&dst.join("d0")).len(), 20);
+    }
+
+    #[test]
+    fn lanes_stop_on_cancel_and_leave_no_part_files() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (src, dst) = (tmp.path().join("src"), tmp.path().join("dst"));
+        many_small(&src, 1, 200);
+        let sink = AbortAfter {
+            checks: std::sync::atomic::AtomicUsize::new(0),
+            limit: 300,
+        };
+        let mut engine = in_lanes(&sink, OverwritePolicy::Overwrite);
+        let copied = engine.copy_tree(&src, &dst);
+        assert!(matches!(engine.finish(copied), Err(CopyError::Aborted)));
+        let names = names_in(&dst.join("d0"));
+        assert!(names.len() < 200);
+        assert_eq!(names.len() as u64, engine.stats.copied);
+        assert!(names.iter().all(|name| !name.contains("oryn-part")));
+    }
+
+    #[test]
+    fn a_taken_name_is_refused_while_its_first_file_waits_for_a_lane() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (a, b, dst) = (
+            tmp.path().join("a.txt"),
+            tmp.path().join("b.txt"),
+            tmp.path().join("x.txt"),
+        );
+        fs::write(&a, "first").unwrap();
+        fs::write(&b, "second").unwrap();
+        let sink = TestSink::default();
+        let mut engine = in_lanes(&sink, OverwritePolicy::Overwrite);
+        engine.copy_tree(&a, &dst).unwrap();
+        assert!(!dst.exists());
+        let second = engine.copy_tree(&b, &dst);
+        assert!(matches!(second, Err(CopyError::Failed(error)) if error == TAKEN));
+        engine.finish(Ok(())).unwrap();
+        assert_eq!(fs::read_to_string(&dst).unwrap(), "first");
+    }
+
+    #[test]
+    fn a_move_in_lanes_removes_only_what_it_copied() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (src, dst) = (tmp.path().join("src"), tmp.path().join("dst"));
+        many_small(&src, 2, 20);
+        fs::create_dir_all(dst.join("d0/f7.txt")).unwrap();
+        let sink = TestSink::default();
+        let mut engine = in_lanes(&sink, OverwritePolicy::Overwrite);
+        let copied = engine.copy_tree(&src, &dst);
+        engine.finish(copied).unwrap();
+        engine.release_source(&src, &dst);
+        assert!(!src.join("d1").exists());
+        assert_eq!(names_in(&src.join("d0")), ["f7.txt"]);
+        assert_eq!(engine.released.len(), 39);
+    }
+
+    #[test]
+    fn a_pause_holds_every_lane_until_resumed() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (src, dst) = (tmp.path().join("src"), tmp.path().join("dst"));
+        many_small(&src, 1, 200);
+        let sink = std::sync::Arc::new(crate::batch::Progress::default());
+        let (hook, copies) = (sink.clone(), AtomicUsize::new(0));
+        sink.on_copied(move |_| {
+            if copies.fetch_add(1, Ordering::SeqCst) == 50 {
+                hook.pause();
+            }
+        });
+        std::thread::scope(|scope| {
+            let job = scope.spawn(|| {
+                let mut engine = in_lanes(&*sink, OverwritePolicy::Overwrite);
+                let copied = engine.copy_tree(&src, &dst);
+                engine.finish(copied).map(|_| engine.stats.copied)
+            });
+            while !sink.is_paused() {
+                std::thread::yield_now();
+            }
+            std::thread::sleep(std::time::Duration::from_millis(300));
+            let held = names_in(&dst.join("d0"));
+            assert!(held.len() < 100);
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            assert_eq!(names_in(&dst.join("d0")), held);
+            sink.resume();
+            assert_eq!(job.join().unwrap().unwrap(), 200);
+        });
     }
 }

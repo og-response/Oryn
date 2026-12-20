@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Copying many small files on Windows takes less time. Windows already gives a copy the date and attributes of the original, so Oryn no longer writes them a second time.
+- On Windows, when both disks are SSDs, files up to 1 MB inside a folder are copied eight at a time. Pause, Cancel, the list of failed files and the rule that a name is never replaced without asking work as before. Copies with Verify on, hard disks, network folders and USB drives that do not say they are SSDs still go one file at a time.
 
 ## [0.0.20] - 2026-12-20
 
