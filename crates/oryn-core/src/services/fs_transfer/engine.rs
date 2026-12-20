@@ -121,6 +121,11 @@ fn touched(meta: &fs::Metadata) -> Touched {
     }
 }
 
+struct Staged {
+    sum: Option<String>,
+    keeps_metadata: bool,
+}
+
 struct Copied {
     path: PathBuf,
     dst: PathBuf,
@@ -445,17 +450,15 @@ impl<'a> CopyEngine<'a> {
         }
 
         let staged = staged_path(dst);
-        let swapped = self
-            .copy_file_with_progress(src, &staged)
-            .and_then(|source| {
-                self.sink.copied(&staged);
-                self.verify(src, &staged, source)
-            })
-            .and_then(|_| keep_extra_data(src, &staged).map_err(CopyError::from))
-            .and_then(|_| {
+        let swapped = self.copy_file_with_progress(src, &staged).and_then(|made| {
+            self.sink.copied(&staged);
+            self.verify(src, &staged, made.sum)?;
+            keep_extra_data(src, &staged)?;
+            if !made.keeps_metadata {
                 preserve_metadata(meta, &staged);
-                self.place(&staged, dst).map_err(CopyError::from)
-            });
+            }
+            Ok(self.place(&staged, dst)?)
+        });
         match swapped {
             Err(error) => {
                 remove_staged(&staged);
@@ -567,7 +570,7 @@ impl<'a> CopyEngine<'a> {
         }
     }
 
-    fn copy_file_with_progress(&self, src: &Path, dst: &Path) -> Result<Option<String>, CopyError> {
+    fn copy_file_with_progress(&self, src: &Path, dst: &Path) -> Result<Staged, CopyError> {
         self.check_abort()?;
 
         let parent = dst
@@ -590,11 +593,18 @@ impl<'a> CopyEngine<'a> {
                 "file": src.to_string_lossy().to_string(),
                 "rel": rel,
             }));
-            return Ok(None);
+            return Ok(Staged {
+                sum: None,
+                keeps_metadata: false,
+            });
         }
 
         #[cfg(windows)]
         {
+            let by_system = Staged {
+                sum: None,
+                keeps_metadata: true,
+            };
             let mut last_emit = std::time::Instant::now();
             let mut sent = 0;
             let mut on_bytes = |done: u64| {
@@ -613,16 +623,20 @@ impl<'a> CopyEngine<'a> {
             match next_after_system_copy(try_system_copy(src, dst, &mut on_bytes)) {
                 Next::Done if durable(total) => {
                     flush_system_copy(dst)?;
-                    return Ok(None);
+                    return Ok(by_system);
                 }
-                Next::Done => return Ok(None),
+                Next::Done => return Ok(by_system),
                 Next::Cancel => return Err(CopyError::Aborted),
                 Next::Fail(error) => return Err(error.into()),
                 Next::Stream => remove_staged(dst),
             }
         }
 
-        self.copy_file_buffered(src, dst, parent, &name, &rel, total)
+        let sum = self.copy_file_buffered(src, dst, parent, &name, &rel, total)?;
+        Ok(Staged {
+            sum,
+            keeps_metadata: false,
+        })
     }
 
     fn emit_progress(&self, src: &Path, name: &str, rel: &str, done: u64, total: u64) {

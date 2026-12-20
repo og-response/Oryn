@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Copying many small files on Windows takes less time. Windows already gives a copy the date and attributes of the original, so Oryn no longer writes them a second time.
+
 ## [0.0.20] - 2026-12-20
 
 ### Changed
