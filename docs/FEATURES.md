@@ -21,6 +21,7 @@
 - Conflicts ask whether to skip or replace before anything is overwritten.
 - Long operations run in the background with a progress bar, Pause and Cancel buttons. A paused job shows Paused and can still be cancelled.
 - Verify after copy (Settings, or Copy and verify in the copy dialog for one job) reads each copy back and compares its BLAKE3 hash with the source before the file counts as done. A mismatch is listed as failed, the bad copy is removed, a file already at the target stays as it was and a move keeps the original. Verify covers copies between folders on this computer, not files inside archives or on servers. Files of 64 MB or more are written to disk before they are put in place.
+- On Windows, small files (up to 1 MB) inside a folder are copied eight at a time when both disks are SSDs.
 - An optional speed limit (Settings, Copy and move: 10, 50 or 100 MB/s) for copies and moves between folders on this computer. Server transfers are not limited.
 - Move to Trash or delete permanently, with an optional confirmation.
 - Batch rename with a live preview.
