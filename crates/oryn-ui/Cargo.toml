@@ -10,12 +10,12 @@ publish = false
 [workspace]
 
 [dependencies]
-organza = { git = "https://github.com/og-response/organza", rev = "97087650683f1d5131e1bc4964b7cfe2b9d039a3" }
-organza-files = { git = "https://github.com/og-response/organza", rev = "97087650683f1d5131e1bc4964b7cfe2b9d039a3" }
-organza-widgets = { git = "https://github.com/og-response/organza", rev = "97087650683f1d5131e1bc4964b7cfe2b9d039a3" }
+organza = { git = "https://github.com/og-response/organza", rev = "187f372e25ac9f1cd5c3e216b20f224bcbb2e5ac" }
+organza-files = { git = "https://github.com/og-response/organza", rev = "187f372e25ac9f1cd5c3e216b20f224bcbb2e5ac" }
+organza-widgets = { git = "https://github.com/og-response/organza", rev = "187f372e25ac9f1cd5c3e216b20f224bcbb2e5ac" }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
-organza-macos = { git = "https://github.com/og-response/organza", rev = "97087650683f1d5131e1bc4964b7cfe2b9d039a3" }
+organza-macos = { git = "https://github.com/og-response/organza", rev = "187f372e25ac9f1cd5c3e216b20f224bcbb2e5ac" }
 
 [profile.release]
 opt-level = 3
