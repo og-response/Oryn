@@ -1,7 +1,5 @@
 //! An open folder, and the tab that shows it.
 
-use std::collections::HashMap;
-
 use organza_files::{Listing, Sort, local_time};
 
 use crate::selection::Selection;
@@ -102,8 +100,8 @@ impl Open {
 
     /// Takes what is in the folder now, and nothing when it cannot be read any
     /// more. What was selected stays so, by its name. Returns where the
-    /// selected entries and those in `shown` went, or None when nothing changed.
-    pub fn refresh(&mut self, folder: Result<Folder, String>, shown: &[u32]) -> Option<Moves> {
+    /// entries went, or None when nothing changed.
+    pub fn refresh(&mut self, folder: Result<Folder, String>) -> Option<Moves> {
         let (entries, gone) = match folder {
             Ok(folder) => {
                 self.now = local_time(folder.now);
@@ -115,20 +113,9 @@ impl Open {
             return None;
         }
         let old = std::mem::replace(&mut self.entries, entries);
-        let picked = &self.selection;
-        let ends = picked.anchor.into_iter().chain(picked.cursor);
-        let known = picked.iter().chain(ends).chain(shown.iter().copied());
-        let mut known: HashMap<&str, u32> = known
-            .map(|entry| (old.get(entry as usize).name, entry))
-            .collect();
-        let mut moves = Moves::default();
-        for (to, entry) in (0..).zip(self.entries.iter()) {
-            if let Some(from) = known.remove(entry.name) {
-                let same = entry == old.get(from as usize);
-                moves.0.insert(from, Move { to, same });
-            }
-        }
-        self.selection = picked.moved(&self.entries, |entry| moves.to(entry));
+        let places = old.places_in(&self.entries);
+        let moves = Moves { old, places };
+        self.selection = self.selection.moved(&self.entries, |entry| moves.to(entry));
         self.order = self.entries.order(self.sort, &self.filter);
         self.gone = gone;
         Some(moves)
@@ -141,24 +128,20 @@ impl Open {
 }
 
 /// Where entries went when their folder was listed again.
-#[derive(Default)]
-pub(crate) struct Moves(HashMap<u32, Move>);
-
-struct Move {
-    to: u32,
-    /// Whether the size and the date are the same too.
-    same: bool,
+pub(crate) struct Moves {
+    old: Listing,
+    places: Vec<Option<u32>>,
 }
 
 impl Moves {
-    /// Where the entry is now.
-    pub fn to(&self, entry: u32) -> Option<u32> {
-        self.0.get(&entry).map(|m| m.to)
+    fn to(&self, entry: u32) -> Option<u32> {
+        self.places[entry as usize]
     }
 
-    /// Where the entry is now, if its content did not change.
-    pub fn to_same(&self, entry: u32) -> Option<u32> {
-        self.0.get(&entry).filter(|m| m.same).map(|m| m.to)
+    /// Where the entry is in the listing `now`, if its content did not change.
+    pub fn to_same(&self, entry: u32, now: &Listing) -> Option<u32> {
+        let old = self.old.get(entry as usize);
+        self.to(entry).filter(|&to| now.get(to as usize) == old)
     }
 }
 
@@ -225,9 +208,9 @@ impl Tab {
     }
 
     /// Takes the answer to a question that was asked to [`Travel::Stay`]. See [`Open::refresh`].
-    pub fn refresh(&mut self, folder: Result<Folder, String>, shown: &[u32]) -> Option<Moves> {
+    pub fn refresh(&mut self, folder: Result<Folder, String>) -> Option<Moves> {
         self.waits = None;
-        self.open.refresh(folder, shown)
+        self.open.refresh(folder)
     }
 
     /// Where Back or Forward leads.
@@ -338,19 +321,25 @@ pub(crate) mod tests {
         let mut open = Open::new(folder(&["b", "c", "d"]), Sort::default());
         let all = open.order.clone();
         open.selection.range(&open.entries, &all[1..], 2, false);
-        assert!(open.refresh(Ok(folder(&["b", "c", "d"])), &[]).is_none());
+        assert!(open.refresh(Ok(folder(&["b", "c", "d"]))).is_none());
         // `a` came, `b` changed and `c` went.
-        let moves = open.refresh(Ok(folder(&["a", "b", "d"])), &[0]);
+        let moves = open.refresh(Ok(folder(&["a", "b", "d"])));
         let moves = moves.expect("it changed");
-        assert_eq!((moves.to(0), moves.to_same(0)), (Some(1), None));
-        assert_eq!((moves.to(1), moves.to_same(2)), (None, Some(2)));
+        assert_eq!(
+            (moves.to(0), moves.to_same(0, &open.entries)),
+            (Some(1), None)
+        );
+        assert_eq!(
+            (moves.to(1), moves.to_same(2, &open.entries)),
+            (None, Some(2))
+        );
         assert_eq!(open.selection.iter().collect::<Vec<_>>(), [2]);
         assert_eq!((open.selection.count(), open.selection.size()), (1, 2000));
         assert_eq!(open.selection.cursor, Some(2));
-        assert!(open.refresh(Err("gone".into()), &[]).is_some());
+        assert!(open.refresh(Err("gone".into())).is_some());
         assert_eq!(open.gone.as_deref(), Some("gone"));
         assert_eq!(open.selection.count() + open.order.len(), 0);
-        assert!(open.refresh(Ok(folder(&[])), &[]).is_some() && open.gone.is_none());
+        assert!(open.refresh(Ok(folder(&[]))).is_some() && open.gone.is_none());
     }
 
     #[test]
@@ -373,7 +362,7 @@ pub(crate) mod tests {
         tab.waits_for(2, Travel::Stay);
         assert_eq!(tab.again(), None);
         tab.is_stale();
-        assert!(tab.refresh(Ok(folder(&["b", "c"])), &[]).is_some());
+        assert!(tab.refresh(Ok(folder(&["b", "c"]))).is_some());
         assert_eq!(tab.again(), Some("/a"), "it changed again meanwhile");
         tab.waits_for(3, Travel::Stay);
         // The way to another folder overtakes the answer, and then fails.

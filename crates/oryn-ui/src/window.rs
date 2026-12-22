@@ -266,23 +266,14 @@ impl Window {
     /// Shows what is in the folder of a tab now, and leaves the rest as it was.
     fn refresh(&mut self, ui: &mut Ui, index: usize, folder: Result<Folder, String>) {
         let front = index == self.current;
-        let shown: Vec<u32> = if front {
-            self.thumbs
-                .entries()
-                .chain(self.preview.entries())
-                .collect()
-        } else {
-            Vec::new()
-        };
-        let tab = &mut self.tabs[index];
-        let Some(moves) = tab.refresh(folder, &shown).filter(|_| front) else {
+        let moves = self.tabs[index].refresh(folder);
+        let Some(moves) = moves.filter(|_| front) else {
             return;
         };
+        let to = |entry| moves.to_same(entry, &self.tabs[index].open.entries);
         self.ticket += 2;
-        self.thumbs
-            .carry(ui, self.ticket - 1, |entry| moves.to_same(entry));
-        self.preview
-            .carry(ui, self.ticket, |entry| moves.to_same(entry));
+        self.thumbs.carry(ui, self.ticket - 1, to);
+        self.preview.carry(ui, self.ticket, to);
         self.parts.files.refill(ui, &self.tabs[index].open);
         self.show_selection(ui);
     }

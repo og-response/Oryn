@@ -76,11 +76,6 @@ impl Pictures {
         }
     }
 
-    /// The entries that have a picture or wait for one.
-    pub fn entries(&self) -> impl Iterator<Item = u32> {
-        self.states.iter().map(|&(entry, _)| entry)
-    }
-
     /// The folder was listed again, and `to` says where an entry with the same
     /// content is now. Its picture stays. `set` is a number not used before, so
     /// what is being made now is dropped when it comes, and made again.
