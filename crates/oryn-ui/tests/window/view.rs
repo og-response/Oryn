@@ -127,6 +127,23 @@ fn escape_closes_a_panel_that_opens_in_the_same_frame() {
 }
 
 #[test]
+fn a_menu_that_opens_in_the_same_frame_gets_the_key() {
+    for (key, open) in [("down", true), ("escape", false)] {
+        let mut stage = Stage::new(Mode::List);
+        let pos = stage.middle("Work");
+        stage.ui.dispatch(Event::MouseMove { pos });
+        let button = PointerButton::Secondary;
+        stage.ui.dispatch(Event::ButtonDown { pos, button });
+        stage.send_key(key);
+        stage.frame();
+        let menu = stage.node(Role::Menu, "Selected files");
+        assert_eq!(menu.is_some(), open, "after {key}");
+        stage.key("escape");
+        assert_eq!(stage.selected(), if open { &["Work"][..] } else { &[] });
+    }
+}
+
+#[test]
 fn the_keys_of_the_views_work_in_the_panel_that_shows_them() {
     let mut stage = Stage::new(Mode::Grid);
     stage.open_view_panel();

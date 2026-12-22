@@ -139,6 +139,14 @@ fn the_search_field_filters_and_escape_brings_all_files_back() {
         ["Photos"],
         "the files have the keyboard again"
     );
+
+    // What is typed after Escape is not in the search, with no frame between.
+    stage.send_key("cmd-f");
+    stage.type_text("JPG");
+    stage.send_key("escape");
+    stage.ui.edit(EditCommand::Insert("x".into()));
+    stage.settle();
+    assert_eq!(stage.tiles().len(), 5);
 }
 
 #[test]
@@ -235,6 +243,12 @@ fn a_click_on_a_control_leaves_the_keyboard_with_the_files() {
     stage.click_at(button);
     opens(&mut stage, "the View panel");
 
+    // The search has the keyboard when it is clicked.
+    let nodes = stage.ui.access_tree();
+    let search = nodes.iter().find(|n| n.label == "Search");
+    stage.click_at(search.expect("the search").bounds.center());
+    assert!(stage.ui.focused_input().is_some());
+
     // Someone without a mouse goes on with the control.
     let mut stage = Stage::new(Mode::List);
     let size = stage.button("Size").id;
@@ -315,6 +329,40 @@ fn the_selected_file_stays_in_view_in_another_order_or_view() {
         stage.click_at(point(left + slider.bounds.w * share, y));
         stage.key("escape");
         assert!(stage.in_view(&name), "with the slider at {share}");
+    }
+}
+
+#[test]
+fn another_order_or_view_does_not_scroll_to_a_file_the_user_did_not_choose() {
+    let all = |stage: &mut Stage| {
+        stage.key_with("a", COMMAND);
+    };
+    let gone = |stage: &mut Stage| {
+        stage.key("end");
+        stage.change("/many", |names| names.retain(|name| name != "file 999.txt"));
+        stage.scroll(-90000.);
+    };
+    let ways: [fn(&mut Stage); 3] = [
+        |stage| {
+            stage.key_with("1", COMMAND);
+        },
+        |stage| stage.click("Size"),
+        |stage| {
+            stage.open_view_panel();
+            let slider = stage.node(Role::Slider, "Icon size").expect("the slider");
+            stage.click_at(slider.bounds.center());
+            stage.key("escape");
+        },
+    ];
+    for (i, way) in ways.into_iter().enumerate() {
+        for choose in [&all as &dyn Fn(&mut Stage), &gone] {
+            let mode = if i == 1 { Mode::List } else { Mode::Grid };
+            let mut stage = Stage::at(mode, "/many");
+            choose(&mut stage);
+            assert_eq!(stage.tiles()[0], "file 0.txt");
+            way(&mut stage);
+            assert_eq!(stage.tiles()[0], "file 0.txt", "way {i}");
+        }
     }
 }
 

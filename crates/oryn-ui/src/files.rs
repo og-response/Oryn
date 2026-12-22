@@ -280,7 +280,7 @@ impl Files {
 
     /// Brings the tiles in line with the scroll, the size of the view and the
     /// files. Does next to nothing when none of them changed, so it runs in
-    /// every frame. Returns whether other files are in view.
+    /// every frame. Returns whether the files in view may be others.
     pub fn settle(&mut self, ui: &mut Ui, open: &Open, view: &View, pictures: &Pictures) -> bool {
         let kit = &self.kit;
         let filled = self

@@ -12,6 +12,9 @@ pub(crate) struct Selection {
     pub anchor: Option<u32>,
     /// Where the arrow keys start.
     pub cursor: Option<u32>,
+    /// Whether the entry the keys were at went. They start in its gap then,
+    /// which is below `cursor`, or at the top without one.
+    pub gap: bool,
 }
 
 impl Selection {
@@ -49,6 +52,7 @@ impl Selection {
         let mut moved = Selection {
             anchor: self.anchor.and_then(&to),
             cursor: self.cursor.and_then(&to),
+            gap: self.gap,
             ..Selection::default()
         };
         for index in self.iter().filter_map(&to) {
@@ -71,6 +75,7 @@ impl Selection {
     pub fn toggle(&mut self, entries: &Listing, index: u32) {
         self.set(entries, index, !self.contains(index));
         (self.anchor, self.cursor) = (Some(index), Some(index));
+        self.gap = false;
     }
 
     /// Selects `range`, in place of what was selected unless `keep`. The
@@ -84,6 +89,7 @@ impl Selection {
             self.set(entries, index, true);
         }
         (self.anchor, self.cursor) = (anchor.or(Some(to)), Some(to));
+        self.gap = false;
     }
 
     fn set(&mut self, entries: &Listing, index: u32, on: bool) {

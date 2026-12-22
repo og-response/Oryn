@@ -1,5 +1,5 @@
-//! What the user asks for. Handlers only send messages; the window reads them
-//! at the start of the next frame, so one place changes the state.
+//! What the user asks for. Handlers only send messages and the window reads
+//! them, so one place changes the state.
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -64,7 +64,8 @@ pub(crate) enum Step {
     Last,
 }
 
-/// The messages that wait for the next frame.
+/// The messages that wait for the window: until the next frame, or until a key
+/// or a folder comes before it.
 #[derive(Clone, Default)]
 pub(crate) struct Inbox(Rc<RefCell<VecDeque<Message>>>);
 

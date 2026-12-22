@@ -1,11 +1,44 @@
 //! Going from folder to folder, tabs, and what changes in an open folder.
 
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use organza::{AccessNode, App, EditCommand, FrameInfo, PointerButton, Role, point, size};
+use organza::{
+    AccessNode, App, EditCommand, Event, FrameInfo, PointerButton, Rect, Role, point, size,
+};
 use oryn_ui::Mode;
 
-use crate::stage::{COMMAND, Stage, folder};
+use crate::stage::{COMMAND, SHIFT, Stage, folder};
+
+/// A window with 25 tabs, of which those of `paths` come after the first and
+/// the last is that of "Work".
+fn many_tabs(paths: &[&str]) -> Stage {
+    let mut stage = Stage::new(Mode::List);
+    for path in paths {
+        stage.key_with("t", COMMAND);
+        stage.window.visit(*path);
+        stage.settle();
+    }
+    for _ in paths.len()..24 {
+        stage.key_with("t", COMMAND);
+    }
+    stage.window.visit("/home/Work");
+    stage.settle();
+    stage
+}
+
+/// Where the tabs are.
+fn strip(stage: &Stage) -> Rect {
+    stage.node(Role::Group, "Tabs").expect("the tabs").bounds
+}
+
+/// The tabs with this label that are in view.
+fn tabs(stage: &Stage, label: &str) -> Vec<AccessNode> {
+    let (mut nodes, room) = (stage.ui.access_tree(), strip(stage));
+    let id = nodes.iter().find(|n| n.label == "Tabs").map(|n| n.id);
+    nodes.retain(|n| n.parent == id && n.label == label);
+    nodes.retain(|n| n.bounds.x >= room.x && n.bounds.right() <= room.right());
+    nodes
+}
 
 #[test]
 fn a_double_click_opens_a_folder_and_selects_nothing_in_it() {
@@ -66,6 +99,11 @@ fn a_folder_that_does_not_open_leaves_the_window_where_it_is_and_says_why() {
         stage.click(control);
         assert!(!stage.has_text("No such folder"), "after {control}");
     }
+    for path in ["/gone", "/home"] {
+        stage.window.visit(path);
+        stage.settle();
+    }
+    assert!(!stage.has_text("No such folder"), "after a visit");
 }
 
 #[test]
@@ -134,6 +172,7 @@ fn a_change_out_of_sight_draws_nothing() {
     let mut stage = Stage::at(Mode::Grid, "/many");
     stage.window.changed("/many");
     let request = stage.window.next_list().expect("it is read again");
+    assert!(request.again);
     let mut names = stage.disk.pop().expect("it is the last one").1;
     names[999] = "file 1000.txt".into();
     let again = folder("/many", &names);
@@ -170,6 +209,9 @@ fn the_folder_that_is_open_again_is_no_step() {
     stage.click("Home");
     assert!(stage.button("Forward").can_press);
     assert_eq!(stage.selected(), ["a.jpg"]);
+    stage.window.visit("/home");
+    let request = stage.window.next_list().expect("asked");
+    assert!(!request.again, "the user asked for it");
 }
 
 #[test]
@@ -183,6 +225,18 @@ fn back_gets_past_a_folder_that_is_gone() {
     assert!(stage.has_text("No such folder"));
     stage.click("Back");
     assert!(stage.window.folders().eq(["/home"]));
+    assert!(!stage.button("Back").can_press);
+
+    // The same the other way, and with one step alone.
+    stage.double_click("Work");
+    stage.click("Back");
+    stage.disk.retain(|(path, _)| *path != "/home/Work");
+    stage.click("Forward");
+    assert!(!stage.button("Forward").can_press);
+    stage.window.visit("/many");
+    stage.settle();
+    stage.disk.retain(|(path, _)| *path != "/home");
+    stage.click("Back");
     assert!(!stage.button("Back").can_press);
 }
 
@@ -224,27 +278,20 @@ fn a_new_tab_needs_a_folder_to_open() {
 
 #[test]
 fn every_tab_can_be_picked_however_many_there_are() {
-    let mut stage = Stage::new(Mode::List);
-    for _ in 0..24 {
-        stage.key_with("t", COMMAND);
+    let mut stage = many_tabs(&[]);
+    assert_eq!(tabs(&stage, "Work").len(), 1, "the tab in front");
+    for control in ["Hide sidebar", "Show sidebar"] {
+        stage.click(control);
+        stage.frame();
+        assert_eq!(tabs(&stage, "Work").len(), 1, "after {control}");
     }
-    stage.window.visit("/home/Work");
-    stage.settle();
-    let shown = |stage: &Stage, label: &str| {
-        let mut tabs = stage.ui.access_tree();
-        let strip = tabs.iter().find(|n| n.label == "Tabs").expect("the tabs");
-        let (id, room) = (strip.id, strip.bounds);
-        tabs.retain(|n| n.parent == Some(id) && n.label == label);
-        let within = |n: &AccessNode| n.bounds.x >= room.x && n.bounds.right() <= room.right();
-        tabs.into_iter().filter(within).collect::<Vec<_>>()
-    };
     for width in [1200., 640.] {
         stage.ui.set_viewport(size(width, 420.), 2.);
         stage.settle();
-        let front = shown(&stage, "Work").len();
+        let front = tabs(&stage, "Work").len();
         assert_eq!(front, 1, "the tab in front, in a window {width} wide");
     }
-    let others = shown(&stage, "home");
+    let others = tabs(&stage, "home");
     assert!(others.len() >= 3);
     stage.click_at(others[0].bounds.center());
     assert_eq!(stage.window.folders().count(), 25, "no tab was closed");
@@ -252,13 +299,84 @@ fn every_tab_can_be_picked_however_many_there_are() {
 }
 
 #[test]
-fn the_arrow_keys_go_on_where_a_file_went() {
-    let mut stage = Stage::at(Mode::List, "/many");
-    stage.scroll(9000.);
-    let seen = stage.tiles();
-    stage.click(&seen[10]);
-    stage.change("/many", |names| names.retain(|name| *name != seen[10]));
-    assert!(stage.selected().is_empty());
+fn tabs_behind_close_one_by_one_at_the_same_place() {
+    let mut stage = many_tabs(&["/home/Photos", "/many"]);
+    let strip = strip(&stage);
+    stage.ui.dispatch(Event::Scroll {
+        pos: strip.center(),
+        delta: point(-9000., 0.),
+    });
+    stage.settle();
+    let at = stage.button("Close home").bounds.center();
+    for closed in ["/home", "/home/Photos"] {
+        assert!(stage.window.folders().any(|path| path == closed));
+        stage.click_at(at);
+        assert!(!stage.window.folders().any(|path| path == closed));
+        // The next click is not a double click.
+        stage.time += Duration::from_secs(2);
+        stage.frame();
+    }
+}
+
+#[test]
+fn a_tab_closed_with_the_keyboard_leaves_the_keyboard_with_the_files() {
+    let mut stage = Stage::at(Mode::List, "/home/Work");
+    stage.key_with("t", COMMAND);
+    stage.window.visit("/home");
+    stage.settle();
+    let close = stage.button("Close Work").id;
+    stage.ui.focus_visible(close);
+    stage.key("space");
+    assert!(stage.window.folders().eq(["/home"]));
+    assert!(stage.ui.focused().is_some());
+    assert!(!stage.send_key("cmd-w"), "the last goes with the window");
+}
+
+#[test]
+fn the_arrow_keys_go_on_where_files_went() {
+    let after = |first: usize, last: usize, key: &str| {
+        let mut stage = Stage::at(Mode::List, "/many");
+        let name = |i: usize| format!("file {i}.txt");
+        stage.click(&name(first));
+        stage.click_with(&name(last), SHIFT);
+        let gone: Vec<String> = (first..=last).map(name).collect();
+        // One after the other, as another program does it.
+        for gone in gone {
+            stage.change("/many", |names| names.retain(|name| *name != gone));
+        }
+        assert!(stage.selected().is_empty());
+        stage.key(key);
+        stage.selected()
+    };
+    assert_eq!(after(10, 10, "down"), ["file 11.txt"]);
+    assert_eq!(after(10, 10, "up"), ["file 9.txt"]);
+    assert_eq!(after(3, 7, "down"), ["file 8.txt"]);
+    assert_eq!(after(3, 7, "up"), ["file 2.txt"]);
+    assert_eq!(after(0, 0, "down"), ["file 1.txt"]);
+    assert!(after(0, 0, "up").is_empty(), "nothing is above");
+}
+
+#[test]
+fn the_arrow_keys_go_on_where_a_file_was_before_it_got_another_name() {
+    let mut stage = Stage::new(Mode::List);
+    stage.click("b.txt");
+    stage.change("/home", |names| {
+        for name in names.iter_mut().filter(|name| *name == "b.txt") {
+            *name = "0.txt".into();
+        }
+    });
     stage.key("down");
-    assert_eq!(stage.selected(), [seen[11].clone()]);
+    assert_eq!(stage.selected(), ["c.pdf"]);
+}
+
+#[test]
+fn back_selects_nothing_where_the_selected_file_went() {
+    let mut stage = Stage::new(Mode::List);
+    stage.click("b.txt");
+    stage.change("/home", |names| names.retain(|name| name != "b.txt"));
+    stage.window.visit("/home/Work");
+    stage.settle();
+    stage.click("Back");
+    assert_eq!(stage.tiles().len(), 4);
+    assert!(stage.selected().is_empty());
 }

@@ -5,6 +5,7 @@ use std::path::Path;
 use organza_files::{Listing, Sort, local_time};
 
 use crate::format;
+use crate::message::Step;
 use crate::selection::Selection;
 
 /// A folder on the way to the open one.
@@ -118,19 +119,31 @@ impl Open {
         let places = old.places_in(&self.entries);
         let moves = Moves { old, places };
         self.selection = self.selection.moved(&self.entries, |entry| moves.to(entry));
-        self.order = self.entries.order(self.sort, &self.filter);
-        if self.selection.cursor.is_none() {
-            // Its file went. From the one above it, Down goes to the one that took its place.
-            let above = &self.order[..at.unwrap_or(0).min(self.order.len())];
-            self.selection.cursor = above.last().copied();
+        let order = self.entries.order(self.sort, &self.filter);
+        let shown = std::mem::replace(&mut self.order, order);
+        if let Some(at) = at.filter(|_| self.selection.cursor.is_none()) {
+            let mut above = shown[..at].iter().rev();
+            self.selection.cursor = above.find_map(|&entry| moves.to(entry));
+            self.selection.gap = true;
         }
         self.gone = gone;
         Some(moves)
     }
 
-    /// Where the arrow keys start: the place of the cursor among the entries shown.
+    /// The place of the cursor among the entries shown.
     pub fn cursor(&self) -> Option<usize> {
         self.selection.cursor.and_then(|entry| self.index_of(entry))
+    }
+
+    /// Where a step of the arrow keys starts. In a gap it is the file above for
+    /// a step down and the one below for a step up, so that both reach the
+    /// file next to the gap.
+    pub fn start(&self, step: Step) -> Option<usize> {
+        let back = matches!(step, Step::Left | Step::Up | Step::PageUp);
+        if self.selection.gap && back {
+            return Some(self.cursor().map_or(0, |above| above + 1));
+        }
+        self.cursor()
     }
 
     /// Where the entry stands among those shown.
@@ -161,7 +174,7 @@ impl Moves {
 struct Stop {
     path: String,
     offset: f32,
-    /// The file the cursor was on.
+    /// The file the cursor was on, unless it went.
     cursor: Option<String>,
 }
 
@@ -273,6 +286,7 @@ impl Tab {
                 cursor: left
                     .selection
                     .cursor
+                    .filter(|_| !left.selection.gap)
                     .map(|i| left.entries.get(i as usize).name.into()),
                 path: left.path().into(),
                 offset,

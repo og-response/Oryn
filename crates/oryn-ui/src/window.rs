@@ -29,7 +29,7 @@ const FILES: f32 = 480.;
 pub struct ListRequest {
     pub ticket: u32,
     pub place: Place,
-    /// Whether the folder is open and is listed again because it changed.
+    /// Whether the folder is listed again only because it changed.
     pub again: bool,
 }
 
@@ -114,7 +114,7 @@ impl Parts {
             .child(status.el());
         let (keys, buttons) = (kit.inbox.clone(), kit.inbox.clone());
         let body = Slot::default();
-        let keyboard = body.clone();
+        let (files, keyboard) = (body.clone(), body.clone());
         let page = page(&kit.colors)
             .child(sidebar.el(places))
             .child(main)
@@ -122,6 +122,8 @@ impl Parts {
             .on_key(move |ui, _, key| {
                 let escape = key.name == "escape";
                 if escape {
+                    // Now, so that what is typed after it is not in the search.
+                    ui.focus(at(&files));
                     keys.send(ui, Message::Escape);
                 }
                 escape
@@ -209,9 +211,10 @@ impl Window {
     /// Goes to the folder at `path`.
     pub fn visit(&mut self, path: impl Into<String>) {
         let path = path.into();
+        let tab = &mut self.tabs[self.current];
+        tab.trouble = None;
         // The open folder again is no step.
-        let open = &self.tabs[self.current].open;
-        let travel = if open.path() == path {
+        let travel = if tab.open.path() == path {
             Travel::Stay
         } else {
             Travel::To
@@ -280,6 +283,7 @@ impl Window {
             Some(arrival) if front => self.show_folder(ui, arrival),
             Some(arrival) => {
                 self.tabs[index].open.offset = arrival.offset;
+                self.hold_tab(ui);
                 self.show_tabs(ui);
             }
             None => {
@@ -292,10 +296,12 @@ impl Window {
 
     /// Shows what is in the folder of a tab now, and leaves the rest as it was.
     fn refresh(&mut self, ui: &mut Ui, index: usize, folder: Result<Folder, String>) {
-        let front = index == self.current;
         let moves = self.tabs[index].refresh(folder);
-        let Some(moves) = moves.filter(|_| front) else {
+        if index != self.current {
             return;
+        }
+        let Some(moves) = moves else {
+            return self.show_status(ui);
         };
         let to = |entry| moves.to_same(entry, &self.tabs[index].open.entries);
         self.thumbs.carry(ui, to);
@@ -321,7 +327,7 @@ impl Window {
         self.lists.push_back(ListRequest {
             ticket: self.ticket,
             place,
-            again: travel == Travel::Stay,
+            again: false,
         });
     }
 
@@ -329,6 +335,9 @@ impl Window {
     fn list_again(&mut self) {
         if let Some(path) = self.tabs[self.current].again().map(String::from) {
             self.ask(Place::At(path), Travel::Stay);
+            if let Some(request) = self.lists.back_mut() {
+                request.again = true;
+            }
         }
     }
 
@@ -391,7 +400,7 @@ impl Window {
                 open.sort(self.view.sort);
                 self.parts.files.show_titles(ui, &self.view);
                 self.parts.files.refill(ui, open);
-                self.reveal(ui, self.cursor());
+                self.reveal(ui, self.single());
                 self.show_options(ui);
             }
             Message::ToggleSidebar => {
@@ -426,8 +435,13 @@ impl Window {
                 self.tabs[self.current].open.selection.clear();
                 self.show_selection(ui);
             }
-            // The panel opened in this frame, so it did not hear the key.
-            Message::Escape if self.panel.is_some() => self.close_panel(ui),
+            // What opened in this frame did not hear the key.
+            Message::Escape if !ui.overlays().is_empty() => {
+                self.close_panel(ui);
+                for overlay in ui.overlays() {
+                    ui.close_overlay(overlay);
+                }
+            }
             Message::Escape => {
                 if self.tabs[self.current].open.filter.is_empty() {
                     self.update(ui, Message::ClearSelection);
@@ -504,7 +518,8 @@ impl Window {
     }
 
     fn step(&mut self, ui: &mut Ui, step: Step, extend: bool) {
-        let Some(index) = self.parts.files.stepped(self.cursor(), step) else {
+        let start = self.tabs[self.current].open.start(step);
+        let Some(index) = self.parts.files.stepped(start, step) else {
             return;
         };
         self.pick(
@@ -567,6 +582,7 @@ impl Window {
             return;
         }
         let front = index == self.current;
+        self.hold_tab(ui);
         self.tabs.remove(index);
         if index < self.current || self.current == self.tabs.len() {
             self.current -= 1;
@@ -575,6 +591,10 @@ impl Window {
             self.show_tab(ui);
         } else {
             self.show_tabs(ui);
+            // The button that was pressed went with its tab.
+            if ui.focused().is_none() {
+                self.parts.files.focus(ui);
+            }
         }
     }
 
@@ -601,6 +621,7 @@ impl Window {
 
     fn show_beside(&mut self, ui: &mut Ui) {
         let seen = self.cursor_in_view(ui);
+        self.hold_tab(ui);
         self.beside = self.room();
         let Beside {
             sidebar,
@@ -621,6 +642,12 @@ impl Window {
     /// The tile the arrow keys start from.
     fn cursor(&self) -> Option<usize> {
         self.tabs[self.current].open.cursor()
+    }
+
+    /// The tile of the selected file, when it is one.
+    fn single(&self) -> Option<usize> {
+        let open = &self.tabs[self.current].open;
+        open.selection.single().and_then(|i| open.index_of(i))
     }
 
     fn cursor_in_view(&self, ui: &Ui) -> Option<usize> {
@@ -654,13 +681,19 @@ impl Window {
         self.list_again();
     }
 
-    fn show_tabs(&mut self, ui: &mut Ui) {
-        self.tabs_moved = true;
+    /// Keeps the tab in front in view through the change that follows, unless
+    /// the user has scrolled away from it.
+    fn hold_tab(&mut self, ui: &Ui) {
+        self.tabs_moved |= self.parts.strip.shows(ui, self.current);
+    }
+
+    fn show_tabs(&self, ui: &mut Ui) {
         let labels: Vec<&str> = self.tabs.iter().map(|tab| tab.open.label()).collect();
         self.parts.strip.show(ui, &labels, self.current);
     }
 
     fn show_folder(&mut self, ui: &mut Ui, arrival: Arrival) {
+        self.tabs_moved = true;
         self.show_tabs(ui);
         self.show_path(ui);
         self.show_steps(ui);
@@ -696,7 +729,7 @@ impl Window {
         self.view = view;
         self.parts.files.restyle(ui, &self.view);
         self.size_pictures(ui);
-        self.reveal(ui, self.cursor());
+        self.reveal(ui, self.single());
         self.parts.toolbar.show_view(ui, &self.view);
         self.show_options(ui);
     }
@@ -746,7 +779,7 @@ impl App for Window {
         if self.size != ui.viewport() {
             let seen = self.cursor_in_view(ui);
             self.size = ui.viewport();
-            self.tabs_moved = true;
+            self.hold_tab(ui);
             if self.room() != self.beside {
                 self.show_beside(ui);
             }
@@ -778,6 +811,8 @@ impl App for Window {
             // The last tab goes with the window, by the menu of the system.
             return false;
         }
+        // A press before the key may have opened something.
+        self.hear(ui);
         // What is open above the window has the keyboard. The View panel shows
         // the keys of the views, so they work there.
         let view = matches!(message, Message::Show(_)) && self.panel.is_some();

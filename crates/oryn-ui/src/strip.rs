@@ -87,6 +87,20 @@ impl Strip {
         }
     }
 
+    /// Whether the whole tab at `index` is in view.
+    pub fn shows(&self, ui: &Ui, index: usize) -> bool {
+        let strip = at(&self.tabs);
+        let tab = ui
+            .children(strip)
+            .get(index)
+            .and_then(|&tab| ui.bounds(tab));
+        let (Some(tab), Some(view)) = (tab, ui.bounds(strip)) else {
+            return false;
+        };
+        // An edge may be rounded to a pixel.
+        tab.x > view.x - 1. && tab.right() < view.right() + 1.
+    }
+
     /// Scrolls to the tab at `index`, once the tabs are laid out.
     pub fn reveal(&self, ui: &mut Ui, index: usize) {
         if let Some(&tab) = ui.children(at(&self.tabs)).get(index) {
