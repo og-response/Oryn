@@ -11,6 +11,7 @@
 - Oryn reopens the folders you had open last time.
 - Folders refresh on their own when files change on disk.
 - Six accent colours and the other preferences live in Settings (Ctrl+,).
+- On macOS 14 and newer, Try the New Window in the command palette opens the folder in Oryn's next window. It has tabs, search, previews, copy, move, rename and the Trash with Undo; panes, tools, servers and the terminal are still only here.
 
 ## File operations
 

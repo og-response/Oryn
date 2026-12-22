@@ -30,6 +30,8 @@ case "$(uname -s)" in
     cp "$BIN" "$APP/Contents/MacOS/oryn"
     cp "$PKG/icons/icon.icns" "$APP/Contents/Resources/icon.icns"
     sed "s/@VERSION@/$VERSION/g" "$PKG/macos/Info.plist" > "$APP/Contents/Info.plist"
+    # An app inside the app, so it is signed first.
+    scripts/package-window.sh "$APP/Contents/Applications/Oryn Window.app"
     notarize() {
       xcrun notarytool submit "$1" --wait \
         --key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER"

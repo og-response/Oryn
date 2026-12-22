@@ -107,15 +107,15 @@ impl Toolbar {
                     .child(kit.icon(Glyph::Search, 15.))
                     .child(div().flex_1().min_w_0().overflow_hidden().child(field)),
             );
-        let button = |glyph, size, label: &str| {
-            kit.control(label, None)
+        let button = |glyph, size, label: &str, word: &str, message| {
+            kit.control(label, message)
                 .gap(7.)
                 .h(HEIGHT)
                 .px(11.)
                 .rounded(9.)
                 .bg(kit.colors.field)
                 .child(kit.icon(glyph, size))
-                .child(text(label).whitespace_nowrap())
+                .child(text(word).whitespace_nowrap())
         };
         div()
             .h(52.)
@@ -139,9 +139,15 @@ impl Toolbar {
                     )),
             )
             .child(path)
-            .child(button(Glyph::Plus, 15., "New"))
+            .child(button(
+                Glyph::Plus,
+                15.,
+                "New folder",
+                "New",
+                Some(Message::NewFolder),
+            ))
             .child(self.view_el())
-            .child(button(Glyph::Panes, 17., "Two panes").slot(&self.panes))
+            .child(button(Glyph::Panes, 17., "Two panes", "Two panes", None).slot(&self.panes))
             .child(
                 kit.icon_button(Glyph::Details, 17., "Details", Some(Message::ToggleDetails))
                     .slot(&self.details),

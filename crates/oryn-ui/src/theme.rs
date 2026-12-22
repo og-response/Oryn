@@ -31,13 +31,17 @@ pub struct Palette {
     /// The chosen part of a segmented control.
     pub segment: Color,
     pub accent: Color,
+    /// The fill of the button that does what a dialog is for.
+    pub fill: Color,
     /// Behind what is selected.
     pub selected: Color,
     /// A sheet of paper and its folded corner.
     pub paper: Color,
     pub fold: Color,
-    /// What cannot be undone.
+    /// What cannot be done, or takes something away.
     pub danger: Color,
+    /// The newer one of two files.
+    pub good: Color,
 }
 
 /// The two parts of a folder symbol, back and front.
@@ -51,6 +55,8 @@ pub(crate) const SHADOW: Color = Color {
     b: 0.,
     a: 0.42,
 };
+/// Over the window while a dialog is open.
+pub(crate) const VEIL: Color = rgba(0x06070A8C);
 /// The colours of the tags.
 pub(crate) const TAGS: [(&str, Color); 7] = [
     ("Red", rgb(0xF0524F)),
@@ -82,10 +88,12 @@ impl Theme {
                 panel: rgb(0x22242C),
                 segment: rgb(0x33363F),
                 accent: rgb(0x6B97FF),
+                fill: rgb(0x2F5FE3),
                 selected: rgba(0x5B8CFF3D),
                 paper: rgb(0xF4F5F9),
                 fold: rgb(0xCDD1DE),
                 danger: rgb(0xFF8A84),
+                good: rgb(0x6BD08A),
             },
             Theme::Light => Palette {
                 window: rgb(0xFFFFFF),
@@ -99,10 +107,12 @@ impl Theme {
                 panel: rgb(0xFFFFFF),
                 segment: rgb(0xFFFFFF),
                 accent: rgb(0x2F5FE3),
+                fill: rgb(0x2F5FE3),
                 selected: rgba(0x2F5FE326),
                 paper: rgb(0xFFFFFF),
                 fold: rgb(0xD5D8E3),
                 danger: rgb(0xBE2F2B),
+                good: rgb(0x1C7A3C),
             },
         }
     }

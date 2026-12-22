@@ -2613,6 +2613,7 @@ impl Workspace {
             }))
             .on_action(cx.listener(Self::show_properties))
             .on_action(cx.listener(Self::open_in_terminal))
+            .on_action(cx.listener(Self::open_new_window))
             .on_action(cx.listener(Self::open_with))
             .on_action(cx.listener(Self::open_in_editor))
             .on_action(cx.listener(Self::set_editor))

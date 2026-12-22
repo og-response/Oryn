@@ -6,3 +6,4 @@ mod folders;
 mod pictures;
 mod stage;
 mod view;
+mod work;

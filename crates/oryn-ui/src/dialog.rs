@@ -1,0 +1,186 @@
+//! What the dialogs have in common: a panel in the middle of the window with a
+//! line of buttons at its bottom.
+
+use organza::style::LengthPercentageAuto;
+use organza::{Color, El, FONT_SEMIBOLD, NodeId, Overlay, Role, Slot, Ui, div, text, text_input};
+
+use crate::clash::ClashDialog;
+use crate::kit::{Kit, SMALL, at, enable, line};
+use crate::message::Message;
+use crate::names::NameDialog;
+use crate::rename::RenameDialog;
+use crate::theme::VEIL;
+
+/// The dialog that is open.
+pub(crate) enum Dialog {
+    Name(NameDialog),
+    Rename(RenameDialog),
+    Clash(ClashDialog),
+}
+
+impl Dialog {
+    pub fn node(&self) -> NodeId {
+        match self {
+            Dialog::Name(dialog) => dialog.node,
+            Dialog::Rename(dialog) => dialog.node,
+            Dialog::Clash(dialog) => dialog.node,
+        }
+    }
+
+    /// Brings the rows in view in line with the scroll. It runs in every frame.
+    pub fn settle(&mut self, ui: &mut Ui) {
+        match self {
+            Dialog::Name(_) => {}
+            Dialog::Rename(dialog) => dialog.settle(ui),
+            Dialog::Clash(dialog) => dialog.settle(ui),
+        }
+    }
+}
+
+/// The line at the bottom: a note, Cancel, and the button that does it.
+#[derive(Default)]
+pub(crate) struct Bar {
+    note: Slot,
+    go: Slot,
+    word: Slot,
+}
+
+impl Bar {
+    fn el(&self, kit: &Kit) -> El {
+        let button = |label: &str, message| {
+            kit.control(label, Some(message))
+                .h(34.)
+                .px(16.)
+                .rounded(9.)
+                .font_weight(FONT_SEMIBOLD)
+                .focus_ring(kit.colors.accent, 2., 2.)
+        };
+        let go = button("", Message::Confirm)
+            .slot(&self.go)
+            .bg(kit.colors.fill)
+            .hover_bg(kit.colors.fill.opacity(0.9))
+            .text_color(Color::WHITE)
+            .child(text("").slot(&self.word).whitespace_nowrap());
+        div()
+            .h(62.)
+            .flex_shrink_0()
+            .flex_row()
+            .items_center()
+            .gap(10.)
+            .px(22.)
+            .border_t(1.)
+            .border_color(kit.colors.line)
+            .child(line("").slot(&self.note).flex_1())
+            .child(
+                button("Cancel", Message::Cancel)
+                    .bg(kit.colors.field)
+                    .border(1.)
+                    .border_color(kit.colors.line)
+                    .hover_bg(kit.colors.segment)
+                    .child(text("Cancel").whitespace_nowrap()),
+            )
+            .child(go)
+    }
+
+    /// Says what the button does and whether it can. `bad` marks the note as the reason.
+    pub fn show(&self, ui: &mut Ui, kit: &Kit, go: &str, works: bool, note: &str, bad: bool) {
+        ui.set_text(at(&self.word), go);
+        ui.set_access(at(&self.go), |a| a.label = Some(go.into()));
+        enable(ui, at(&self.go), works);
+        ui.set_text(at(&self.note), note);
+        let colors = &kit.colors;
+        let color = if bad { colors.danger } else { colors.muted };
+        ui.set_text_color(at(&self.note), color);
+    }
+
+    pub fn focus(&self, ui: &mut Ui) {
+        ui.focus(at(&self.go));
+    }
+}
+
+/// Opens a dialog of at most this size. Without a height it is as high as
+/// `content`. A press beside it closes nothing, as it may hold work.
+pub(crate) fn open(
+    ui: &mut Ui,
+    kit: &Kit,
+    label: &str,
+    size: (f32, Option<f32>),
+    content: El,
+    bar: &Bar,
+) -> NodeId {
+    let (width, height) = size;
+    let panel = kit
+        .panel(label, 14.)
+        .role(Role::Dialog)
+        .w(width)
+        .when(height.is_some(), |el| el.h(height.unwrap_or_default()))
+        .style(|s| {
+            s.max_size.width = LengthPercentageAuto::Percent(1.);
+            s.max_size.height = LengthPercentageAuto::Percent(1.);
+        })
+        .flex_col()
+        .overflow_hidden()
+        .child(content.flex_1().min_h_0())
+        .child(bar.el(kit));
+    let veil = div()
+        .size_full()
+        .flex_row()
+        .items_center()
+        .justify_center()
+        .p(20.)
+        .bg(VEIL)
+        .child(panel);
+    let options = Overlay {
+        modal: true,
+        // Escape.
+        on_dismiss: Some(Box::new(kit.inbox.sends(Message::Cancel))),
+        ..Default::default()
+    };
+    ui.open_overlay(veil, options)
+}
+
+pub(crate) fn title(words: &str) -> El {
+    text(words)
+        .role(Role::Heading)
+        .text_size(17.)
+        .line_height(22.)
+        .font_weight(FONT_SEMIBOLD)
+}
+
+/// A field to type in.
+pub(crate) fn field(kit: &Kit, label: &str, initial: &str, slot: &Slot) -> El {
+    text_input(initial)
+        .slot(slot)
+        .access_label(label)
+        .w_full()
+        .h(32.)
+        .flex_shrink_0()
+        .px(10.)
+        .py(6.)
+        .rounded(8.)
+        .bg(kit.colors.window)
+        .border(1.)
+        .border_color(kit.colors.line)
+        .focus_border_color(kit.colors.accent)
+        .on_change(kit.inbox.sends(Message::Retype))
+        .on_submit(kit.inbox.sends(Message::Confirm))
+}
+
+/// A control with its name above it.
+pub(crate) fn labelled(kit: &Kit, label: &str, control: El) -> El {
+    div()
+        .flex_col()
+        .gap(5.)
+        .child(note(kit, label).access_hidden())
+        .child(control)
+}
+
+/// Small text that comes second.
+pub(crate) fn note(kit: &Kit, words: &str) -> El {
+    line(words).text_size(SMALL).text_color(kit.colors.dim)
+}
+
+/// The text of a field.
+pub(crate) fn typed(ui: &Ui, field: &Slot) -> String {
+    ui.input_text(at(field)).unwrap_or_default().to_string()
+}

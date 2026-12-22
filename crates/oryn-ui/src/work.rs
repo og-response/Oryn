@@ -1,0 +1,105 @@
+//! What the user wants done with files. The window only asks: the host does it
+//! and tells how it went.
+
+/// Files and folders of one folder, by their names.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Selected {
+    pub folder: String,
+    pub names: Vec<String>,
+}
+
+/// One thing the host should do. It says with [`Window::working`] what it is at,
+/// and answers with [`Window::worked`].
+///
+/// [`Window::working`]: crate::Window::working
+/// [`Window::worked`]: crate::Window::worked
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Work {
+    /// Open the files in the applications that are made for them.
+    Open(Selected),
+    /// Hold the files for [`Work::Paste`], here and in other applications.
+    Copy(Selected),
+    /// Put the files that were copied into this folder, or move them there.
+    Paste {
+        folder: String,
+        moves: bool,
+    },
+    /// Copy or move the files to a folder that the user is still to choose.
+    Send {
+        files: Selected,
+        moves: bool,
+    },
+    /// Make a folder.
+    NewFolder {
+        folder: String,
+        name: String,
+    },
+    /// Give files of a folder other names: each old one with its new one.
+    Rename {
+        folder: String,
+        names: Vec<(String, String)>,
+    },
+    Trash(Selected),
+    /// Take back the last thing that was done, if it is the one with this
+    /// number: see [`Outcome::undo`].
+    Undo(Option<u64>),
+    /// Stop what is being done.
+    Stop,
+    /// The answer to [`Window::ask`]: what to do with each of the files, or
+    /// None to leave them all.
+    ///
+    /// [`Window::ask`]: crate::Window::ask
+    Settle(Option<Vec<Choice>>),
+}
+
+/// How something went.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Outcome {
+    /// What was done or why it was not, for the row at the bottom.
+    pub words: String,
+    /// The number that [`Work::Undo`] takes it back by, if it can be.
+    pub undo: Option<u64>,
+    /// The files that are new, to select them.
+    pub made: Option<Selected>,
+}
+
+/// Files whose names are taken where they go to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Clashes {
+    pub moves: bool,
+    /// The names of the folder they come from and of the one they go to.
+    pub from: String,
+    pub to: String,
+    /// How many files go there, with those whose names are free.
+    pub count: usize,
+    pub files: Vec<Clash>,
+}
+
+/// A name that two files have.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Clash {
+    pub name: String,
+    pub coming: Facts,
+    pub there: Facts,
+}
+
+/// What tells one file from another of the same name.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Facts {
+    pub folder: bool,
+    pub size: u64,
+    /// The time of the last change, in seconds since 1970 in UTC.
+    pub modified: i64,
+}
+
+/// What happens to a file whose name is taken.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Choice {
+    /// It gets another name.
+    #[default]
+    KeepBoth,
+    /// The file that is there goes to the Trash.
+    Replace,
+    /// It stays where it is.
+    Skip,
+}

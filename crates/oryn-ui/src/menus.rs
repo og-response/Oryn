@@ -5,21 +5,22 @@ use organza::{Key, Menu, MenuItem};
 use crate::message::{Inbox, Message};
 use crate::view::Mode;
 
-/// The menu of the selected files. `open` says whether they can be opened.
-pub(crate) fn files(inbox: &Inbox, open: bool) -> Menu {
+/// The menu of the selected files.
+pub(crate) fn files(inbox: &Inbox) -> Menu {
     let item = |title, key, message| item(inbox, title, key, message);
     Menu::new("Selected files")
-        .item(item("Open", "enter", open.then_some(Message::Open)))
+        .item(item("Open", "enter", Some(Message::Open)))
         .item(item("Quick View", "f3", None))
         .separator()
-        .item(item("Copy to…", "f5", None))
-        .item(item("Move to…", "f6", None))
+        .item(item("Copy to…", "f5", Some(Message::Send { moves: false })))
+        .item(item("Move to…", "f6", Some(Message::Send { moves: true })))
+        .item(item("Copy", "cmd-c", Some(Message::Copy)))
         .item(item("Add to Shelf", "", None))
         .separator()
-        .item(item("Rename", "f2", None))
+        .item(item("Rename", "f2", Some(Message::Rename)))
         .item(item("Compress", "", None))
         .separator()
-        .item(item("Move to Trash", "f8", None).danger())
+        .item(item("Move to Trash", "f8", Some(Message::Trash)).danger())
         .separator()
         .item(item("All commands", "cmd-p", None))
 }
@@ -28,7 +29,12 @@ pub(crate) fn files(inbox: &Inbox, open: bool) -> Menu {
 pub(crate) fn folder(inbox: &Inbox) -> Menu {
     let item = |title, key, message| item(inbox, title, key, message);
     Menu::new("Folder")
-        .item(item("New folder", "f7", None))
+        .item(item("New folder", "f7", Some(Message::NewFolder)))
+        .item(item(
+            "Paste",
+            "cmd-v",
+            Some(Message::Paste { moves: false }),
+        ))
         .item(item("Open in Terminal", "f9", None))
         .separator()
         .item(item("List", "cmd-1", Some(Message::Show(Mode::List))))
@@ -65,12 +71,12 @@ mod tests {
             keys.map(Key::label).collect()
         };
         assert_eq!(
-            keys(files(&inbox, true)),
-            ["↩", "F3", "F5", "F6", "F2", "F8", "⌘P"]
+            keys(files(&inbox)),
+            ["↩", "F3", "F5", "F6", "⌘C", "F2", "F8", "⌘P"]
         );
         assert_eq!(
             keys(folder(&inbox)),
-            ["F7", "F9", "⌘1", "⌘2", "⌘A", "⇧⌘F", "⌘P"]
+            ["F7", "⌘V", "F9", "⌘1", "⌘2", "⌘A", "⇧⌘F", "⌘P"]
         );
     }
 }

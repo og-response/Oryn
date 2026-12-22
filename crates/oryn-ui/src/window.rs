@@ -1,6 +1,8 @@
 //! The window: it holds the state, changes it when a message comes, and tells
 //! the parts that show what changed.
 
+mod jobs;
+
 use std::collections::VecDeque;
 
 use organza::{App, FrameInfo, Image, Key, NodeId, PointerButton, PressEvent, Size, Slot, Ui, div};
@@ -16,10 +18,11 @@ use crate::message::{Inbox, Message, Step, for_key};
 use crate::panels::ViewPanel;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
 use crate::sidebar::{self, PlaceGroup, Sidebar};
-use crate::status::Status;
+use crate::status::{Offer, Status};
 use crate::strip::Strip;
 use crate::toolbar::Toolbar;
 use crate::view::{ICON, Mode, View, sort_clicked};
+use jobs::Jobs;
 
 /// The least width that the files get. What stands beside them gives way.
 const FILES: f32 = 480.;
@@ -51,6 +54,7 @@ pub struct Window {
     thumbs: Pictures,
     preview: Pictures,
     panel: Option<ViewPanel>,
+    jobs: Jobs,
     /// The size of the window at the last frame, and its pixels for a point.
     size: Size,
     scale: f32,
@@ -179,6 +183,7 @@ impl Window {
             thumbs: Pictures::default(),
             preview: Pictures::default(),
             panel: None,
+            jobs: Jobs::default(),
             size: ui.viewport(),
             scale: ui.scale(),
             beside: Beside::default(),
@@ -194,6 +199,7 @@ impl Window {
     /// Changes how everything looks. Another theme builds the window again.
     pub fn set_view(&mut self, ui: &mut Ui, view: View) {
         self.close_panel(ui);
+        self.cancel(ui);
         let offset = self.parts.files.offset(ui);
         self.view = View {
             icon: view.icon.clamp(ICON.0, ICON.1),
@@ -219,7 +225,13 @@ impl Window {
         } else {
             Travel::To
         };
-        self.ask(Place::At(path), travel);
+        self.ask_for(Place::At(path), travel);
+    }
+
+    /// The path of the folder in front.
+    pub fn path(&self) -> Option<&str> {
+        let open = &self.tabs[self.current].open;
+        open.is_here().then(|| open.path())
     }
 
     /// The folders of all tabs, by their paths.
@@ -301,13 +313,15 @@ impl Window {
             return;
         }
         let Some(moves) = moves else {
-            return self.show_status(ui);
+            self.show_status(ui);
+            return self.select_made(ui);
         };
         let to = |entry| moves.to_same(entry, &self.tabs[index].open.entries);
         self.thumbs.carry(ui, to);
         self.preview.carry(ui, to);
         self.parts.files.refill(ui, &self.tabs[index].open);
         self.show_selection(ui);
+        self.select_made(ui);
     }
 
     /// Brings the answer to a [`PictureRequest`]. Without a picture the file keeps its symbol.
@@ -321,7 +335,7 @@ impl Window {
         }
     }
 
-    fn ask(&mut self, place: Place, travel: Travel) {
+    fn ask_for(&mut self, place: Place, travel: Travel) {
         self.ticket += 1;
         self.tabs[self.current].waits_for(self.ticket, travel);
         self.lists.push_back(ListRequest {
@@ -334,7 +348,7 @@ impl Window {
     /// Has the folder in front listed again if it changed.
     fn list_again(&mut self) {
         if let Some(path) = self.tabs[self.current].again().map(String::from) {
-            self.ask(Place::At(path), Travel::Stay);
+            self.ask_for(Place::At(path), Travel::Stay);
             if let Some(request) = self.lists.back_mut() {
                 request.again = true;
             }
@@ -343,7 +357,7 @@ impl Window {
 
     fn travel(&mut self, travel: Travel) {
         if let Some(place) = self.tabs[self.current].next(travel) {
-            self.ask(place, travel);
+            self.ask_for(place, travel);
         }
     }
 
@@ -351,7 +365,8 @@ impl Window {
     fn hear(&mut self, ui: &mut Ui) {
         while let Some(message) = self.inbox.next() {
             // The user has gone on.
-            if self.tabs[self.current].trouble.take().is_some() {
+            let trouble = self.tabs[self.current].trouble.take();
+            if self.jobs.go_on() || trouble.is_some() {
                 self.show_status(ui);
             }
             self.update(ui, message);
@@ -422,7 +437,6 @@ impl Window {
                 self.press(ui, index, press);
             }
             Message::Step { step, extend } => self.step(ui, step, extend),
-            Message::Open => self.open_selected(),
             Message::SelectAll => {
                 let open = &mut self.tabs[self.current].open;
                 if let Some(&last) = open.order.last() {
@@ -436,12 +450,8 @@ impl Window {
                 self.show_selection(ui);
             }
             // What opened in this frame did not hear the key.
-            Message::Escape if !ui.overlays().is_empty() => {
-                self.close_panel(ui);
-                for overlay in ui.overlays() {
-                    ui.close_overlay(overlay);
-                }
-            }
+            Message::Escape if self.has_dialog() => self.cancel(ui),
+            Message::Escape if !ui.overlays().is_empty() => self.close_overlays(ui),
             Message::Escape => {
                 if self.tabs[self.current].open.filter.is_empty() {
                     self.update(ui, Message::ClearSelection);
@@ -462,6 +472,7 @@ impl Window {
             Message::FocusFilter => self.parts.toolbar.focus_search(ui),
             Message::FocusFiles if self.cursor().is_none() => self.step(ui, Step::First, false),
             Message::FocusFiles => self.parts.files.focus(ui),
+            files => self.work(ui, files),
         }
     }
 
@@ -488,7 +499,7 @@ impl Window {
             Some(index) => {
                 self.pick(ui, index, Pick::Only);
                 if press.count == 2 {
-                    self.open_selected();
+                    self.open_selected(ui);
                 }
             }
             None if held.shift || held.command => {}
@@ -535,36 +546,22 @@ impl Window {
         self.parts.files.focus(ui);
     }
 
-    /// Opens the selected folder. Files do not open yet.
-    fn open_selected(&mut self) {
-        let open = &self.tabs[self.current].open;
-        let Some(entry) = open
-            .selection
-            .single()
-            .map(|i| open.entries.get(i as usize))
-        else {
-            return;
-        };
-        if entry.folder {
-            let place = Place::Inside {
-                parent: open.path().into(),
-                name: entry.name.into(),
-            };
-            self.ask(place, Travel::To);
-        }
-    }
-
     fn open_file_menu(&mut self, ui: &mut Ui, at: organza::Point) {
         let open = &self.tabs[self.current].open;
         let kit = &self.parts.kit;
         let menu = if open.selection.count() > 0 {
-            let single = open.selection.single();
-            let folder = single.is_some_and(|i| open.entries.get(i as usize).folder);
-            menus::files(&kit.inbox, folder)
+            menus::files(&kit.inbox)
         } else {
             menus::folder(&kit.inbox)
         };
         kit.menus.open_menu(ui, at, menu);
+    }
+
+    fn close_overlays(&mut self, ui: &mut Ui) {
+        self.close_panel(ui);
+        for overlay in ui.overlays() {
+            ui.close_overlay(overlay);
+        }
     }
 
     fn close_panel(&mut self, ui: &mut Ui) {
@@ -750,9 +747,13 @@ impl Window {
 
     fn show_status(&self, ui: &mut Ui) {
         let tab = &self.tabs[self.current];
-        self.parts
-            .status
-            .show(ui, &tab.open, tab.trouble.as_deref());
+        let mut says = self.jobs.say();
+        if let Some(why) = &tab.trouble {
+            // Work that goes on can be stopped all the same.
+            let stop = says.and_then(|(_, offer)| offer.filter(|o| *o == Offer::Stop));
+            says = Some((why, stop));
+        }
+        self.parts.status.show(ui, &tab.open, says);
     }
 
     fn show_selection(&mut self, ui: &mut Ui) {
@@ -790,6 +791,7 @@ impl App for Window {
             self.size_pictures(ui);
         }
         self.hear(ui);
+        self.settle_dialog(ui);
         let open = &self.tabs[self.current].open;
         if self.parts.files.settle(ui, open, &self.view, &self.thumbs)
             && self.view.mode == Mode::Grid

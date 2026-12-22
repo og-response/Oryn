@@ -5,7 +5,12 @@
 //! to draw. The work of Metal comes on top.
 
 #[cfg(target_os = "macos")]
-mod disk;
+#[path = "../src/bin/oryn-window/browser.rs"]
+mod browser;
+#[cfg(target_os = "macos")]
+#[allow(dead_code, reason = "it does no work with files")]
+#[path = "../src/bin/oryn-window/work.rs"]
+mod work;
 
 #[cfg(target_os = "macos")]
 fn main() {
@@ -18,7 +23,7 @@ fn main() {
         eprintln!("usage: measure <folder>");
         std::process::exit(2);
     };
-    if let Err(trouble) = disk::list(&folder) {
+    if let Err(trouble) = browser::list(&folder) {
         eprintln!("{trouble}");
         std::process::exit(1);
     }
@@ -36,7 +41,7 @@ mod run {
     use organza_macos::Headless;
     use oryn_ui::{Mode, View};
 
-    use crate::disk::{self, Browser};
+    use crate::browser::{self, Browser};
 
     const COMMAND: KeyModifiers = KeyModifiers {
         shift: false,
@@ -48,7 +53,7 @@ mod run {
     pub fn all(folder: &Path, mode: Mode) {
         println!("{mode:?}");
         report("read the folder, on a thread", 5, |_| {
-            drop(disk::list(folder))
+            drop(browser::list(folder))
         });
         let options = WindowOptions {
             width: 1440.,
