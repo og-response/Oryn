@@ -456,6 +456,36 @@ impl Workspace {
         self.show_terminal_at(dir, window, cx);
     }
 
+    /// Opens the folder in the new window, which is an app of its own inside this one on macOS.
+    pub(super) fn open_new_window(
+        &mut self,
+        _: &OpenNewWindow,
+        _: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.read_only(cx) {
+            return;
+        }
+        let app = std::env::current_exe()
+            .ok()
+            .and_then(|exe| crate::opener::new_window_app(&exe));
+        let Some(app) = app else {
+            return self.report("This copy of Oryn has no new window in it.".into(), cx);
+        };
+        let folder = self.active_pane().read(cx).op_dir();
+        let words = |path: &Path| path.display().to_string();
+        let args = [
+            "-n".into(),
+            "-a".into(),
+            words(&app),
+            "--args".into(),
+            words(&folder),
+        ];
+        if let Err(message) = crate::opener::launch("/usr/bin/open", &args) {
+            self.report(message, cx);
+        }
+    }
+
     pub(super) fn open_with(&mut self, _: &OpenWith, window: &mut Window, cx: &mut Context<Self>) {
         let (remote, archive, files) = {
             let pane = self.active_pane().read(cx);

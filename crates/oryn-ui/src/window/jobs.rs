@@ -1,0 +1,328 @@
+//! What the user does with the selected files. The window asks the host for it
+//! and shows how it goes.
+
+use organza::Ui;
+
+use super::Window;
+use crate::clash::ClashDialog;
+use crate::dialog::Dialog;
+use crate::folder::Open;
+use crate::format;
+use crate::kind::is_app;
+use crate::message::Message;
+use crate::names::{NameDialog, Taken};
+use crate::rename::RenameDialog;
+use crate::status::Offer;
+use crate::work::{Clashes, Outcome, Selected, Work};
+
+/// The most files that open at once: each may bring a window.
+const OPEN: usize = 20;
+
+/// The work that the window asks for, and what there is to say about it.
+#[derive(Default)]
+pub(super) struct Jobs {
+    asked: std::collections::VecDeque<Work>,
+    /// What the host is at.
+    doing: Option<String>,
+    /// How the last thing went, until the user goes on.
+    done: Option<Outcome>,
+    /// What the button Undo takes back.
+    undo: Option<u64>,
+    /// The new files, to select once their folder is listed with them.
+    made: Option<Selected>,
+    dialog: Option<Dialog>,
+    /// A question of the host that waits for the dialog to close.
+    clashes: Option<Clashes>,
+}
+
+impl Jobs {
+    /// The user has gone on. Returns whether there was something to say till now.
+    pub fn go_on(&mut self) -> bool {
+        self.made = None;
+        self.done.take().is_some()
+    }
+
+    /// What the row at the bottom says about it, and the button for it.
+    pub fn say(&self) -> Option<(&str, Option<Offer>)> {
+        if let Some(doing) = &self.doing {
+            return Some((doing, Some(Offer::Stop)));
+        }
+        let done = self.done.as_ref()?;
+        Some((&done.words, done.undo.map(|_| Offer::Undo)))
+    }
+
+    fn tell(&mut self, words: String) {
+        self.done = Some(Outcome {
+            words,
+            ..Outcome::default()
+        });
+    }
+}
+
+impl Window {
+    /// The next thing to do with files.
+    pub fn next_work(&mut self) -> Option<Work> {
+        self.jobs.asked.pop_front()
+    }
+
+    /// Says what the host is at, such as "Copying 3 items to Work, 45%". It
+    /// stands until [`Window::worked`], with a button that stops it.
+    pub fn working(&mut self, ui: &mut Ui, words: impl Into<String>) {
+        self.jobs.doing = Some(words.into());
+        self.show_status(ui);
+    }
+
+    /// Says how something went that the user asked for.
+    pub fn worked(&mut self, ui: &mut Ui, outcome: Outcome) {
+        // What the user did so far came before it.
+        self.hear(ui);
+        self.jobs.doing = None;
+        self.jobs.made = outcome.made.clone();
+        self.jobs.undo = outcome.undo;
+        self.jobs.done = Some(outcome);
+        if let Some(folder) = self.jobs.made.as_ref().map(|made| made.folder.clone()) {
+            self.changed(&folder);
+        }
+        self.show_status(ui);
+    }
+
+    /// Says something in the row at the bottom that is no end of any work.
+    pub fn say(&mut self, ui: &mut Ui, words: impl Into<String>) {
+        self.hear(ui);
+        self.jobs.tell(words.into());
+        self.show_status(ui);
+    }
+
+    /// Asks the user what to do with files whose names are taken. The answer
+    /// is [`Work::Settle`].
+    pub fn ask(&mut self, ui: &mut Ui, clashes: Clashes) {
+        self.hear(ui);
+        self.jobs.clashes = Some(clashes);
+        self.ask_next(ui);
+    }
+
+    /// Opens the question of the host unless another dialog is open.
+    fn ask_next(&mut self, ui: &mut Ui) {
+        if self.jobs.dialog.is_some() {
+            return;
+        }
+        if let Some(clashes) = self.jobs.clashes.take() {
+            self.close_overlays(ui);
+            let now = self.tabs[self.current].open.now;
+            let dialog = ClashDialog::open(ui, &self.parts.kit, clashes, now);
+            self.jobs.dialog = Some(Dialog::Clash(dialog));
+        }
+    }
+
+    pub(super) fn has_dialog(&self) -> bool {
+        self.jobs.dialog.is_some()
+    }
+
+    /// Closes the dialog and does nothing of what it is for.
+    pub(super) fn cancel(&mut self, ui: &mut Ui) {
+        if let Some(Dialog::Clash(_)) = self.close_dialog(ui) {
+            self.jobs.asked.push_back(Work::Settle(None));
+        }
+        self.ask_next(ui);
+    }
+
+    fn close_dialog(&mut self, ui: &mut Ui) -> Option<Dialog> {
+        let dialog = self.jobs.dialog.take()?;
+        ui.close_overlay(dialog.node());
+        Some(dialog)
+    }
+
+    pub(super) fn settle_dialog(&mut self, ui: &mut Ui) {
+        if let Some(dialog) = &mut self.jobs.dialog {
+            dialog.settle(ui);
+        }
+    }
+
+    /// Does what a message says about files.
+    pub(super) fn work(&mut self, ui: &mut Ui, message: Message) {
+        let open = &self.tabs[self.current].open;
+        let count = open.selection.count();
+        let some = count > 0;
+        let work = match message {
+            Message::Open => return self.open_selected(ui),
+            Message::NewFolder => return self.name_folder(ui),
+            Message::Rename => return self.rename_selected(ui),
+            Message::Copy if some => {
+                let words = if count == 1 { "is" } else { "are" };
+                let words = format!("{} {words} ready to paste", format::items(count));
+                self.jobs.tell(words);
+                Work::Copy(selected(open))
+            }
+            Message::Paste { moves } if can_change(open) => Work::Paste {
+                folder: open.path().into(),
+                moves,
+            },
+            Message::Send { moves } if some => Work::Send {
+                files: selected(open),
+                moves,
+            },
+            Message::Trash if some => Work::Trash(selected(open)),
+            Message::Undo => Work::Undo(None),
+            Message::UndoThis => Work::Undo(self.jobs.undo),
+            Message::Stop => Work::Stop,
+            Message::Confirm => return self.confirm(ui),
+            Message::Cancel => return self.cancel(ui),
+            message => return self.change_dialog(ui, message),
+        };
+        self.jobs.asked.push_back(work);
+        self.show_status(ui);
+    }
+
+    /// Goes to the selected folder, or has the selected files opened.
+    pub(super) fn open_selected(&mut self, ui: &mut Ui) {
+        let open = &self.tabs[self.current].open;
+        let single = open.selection.single();
+        let entry = single.map(|i| open.entries.get(i as usize));
+        if let Some(entry) = entry.filter(|entry| entry.folder && !is_app(entry.name)) {
+            let place = crate::folder::Place::Inside {
+                parent: open.path().into(),
+                name: entry.name.into(),
+            };
+            return self.ask_for(place, crate::folder::Travel::To);
+        }
+        let files = files(open);
+        match files.names.len() {
+            0 => {}
+            1..=OPEN => self.jobs.asked.push_back(Work::Open(files)),
+            _ => {
+                self.jobs.tell(format!("At most {OPEN} files open at once"));
+                self.show_status(ui);
+            }
+        }
+    }
+
+    fn name_folder(&mut self, ui: &mut Ui) {
+        let open = &self.tabs[self.current].open;
+        if can_change(open) {
+            let taken = Taken::new(&open.entries, |_| false);
+            let dialog = NameDialog::new_folder(ui, &self.parts.kit, open.path(), taken);
+            self.jobs.dialog = Some(Dialog::Name(dialog));
+        }
+    }
+
+    fn rename_selected(&mut self, ui: &mut Ui) {
+        let (open, kit) = (&self.tabs[self.current].open, &self.parts.kit);
+        let goes = |entry| open.selection.contains(entry);
+        self.jobs.dialog = match open.selection.single() {
+            Some(entry) => {
+                let old = open.entries.get(entry as usize);
+                // Its own name in other capitals is free for it.
+                let taken = Taken::new(&open.entries, goes);
+                let (name, folder) = (old.name, old.folder);
+                let dialog = NameDialog::rename(ui, kit, open.path(), name, folder, taken);
+                Some(Dialog::Name(dialog))
+            }
+            None if open.selection.count() > 0 => {
+                let taken = Taken::new(&open.entries, goes);
+                let chosen = chosen(open).collect::<Vec<_>>();
+                let entries = &open.entries;
+                let dialog = RenameDialog::open(ui, kit, open.path(), entries, &chosen, taken);
+                Some(Dialog::Rename(dialog))
+            }
+            None => None,
+        };
+    }
+
+    fn change_dialog(&mut self, ui: &mut Ui, message: Message) {
+        match (&mut self.jobs.dialog, message) {
+            (Some(Dialog::Name(dialog)), Message::Retype) => dialog.show(ui),
+            (Some(Dialog::Rename(dialog)), Message::Retype) => dialog.show(ui),
+            (Some(Dialog::Rename(dialog)), Message::Letters(letters)) => {
+                dialog.set_letters(ui, letters);
+            }
+            (Some(Dialog::Rename(dialog)), Message::Number(on)) => dialog.set_number(ui, on),
+            (Some(Dialog::Clash(dialog)), Message::Choose { row, choice }) => {
+                dialog.choose(ui, row.map(|row| row.get()), choice);
+            }
+            _ => {}
+        }
+    }
+
+    /// Does what the dialog is for, if what stands in it can be done.
+    fn confirm(&mut self, ui: &mut Ui) {
+        let work = match &self.jobs.dialog {
+            Some(Dialog::Name(dialog)) => dialog.work(ui),
+            Some(Dialog::Rename(dialog)) => dialog.work(),
+            Some(Dialog::Clash(dialog)) => Ok(Some(dialog.work())),
+            None => return,
+        };
+        if let Ok(work) = work {
+            self.close_dialog(ui);
+            self.jobs.asked.extend(work);
+            self.ask_next(ui);
+        }
+    }
+
+    /// Selects the files that were just made, if they are listed by now.
+    pub(super) fn select_made(&mut self, ui: &mut Ui) {
+        let tab = &mut self.tabs[self.current];
+        let Some(made) = self
+            .jobs
+            .made
+            .take_if(|made| made.folder == tab.open.path())
+        else {
+            return;
+        };
+        let open = &mut tab.open;
+        let found = made.names.iter().map(|name| open.entries.position(name));
+        let found: Vec<u32> = found.flatten().map(|entry| entry as u32).collect();
+        if found.len() < made.names.len() && tab.again().is_some() {
+            // The next listing has them.
+            self.jobs.made = Some(made);
+            return;
+        }
+        // The first of them in the order on the screen gets the keys.
+        let order = &tab.open.order;
+        let mut shown: Vec<usize> =
+            (found.iter().filter_map(|&entry| tab.open.index_of(entry))).collect();
+        shown.sort_unstable();
+        let Some(&first) = shown.first() else {
+            return;
+        };
+        let picked: Vec<u32> = shown.iter().map(|&index| order[index]).collect();
+        let open = &mut tab.open;
+        open.selection.clear();
+        open.selection
+            .range(&open.entries, &picked, picked[0], false);
+        self.reveal(ui, Some(first));
+        self.show_selection(ui);
+    }
+}
+
+/// Whether files can be put into the folder.
+fn can_change(open: &Open) -> bool {
+    open.is_here() && open.gone.is_none()
+}
+
+/// The selected entries in the order on the screen.
+fn chosen(open: &Open) -> impl Iterator<Item = u32> + '_ {
+    let shown = open.order.iter().copied();
+    shown.filter(|&entry| open.selection.contains(entry))
+}
+
+fn names(open: &Open, entries: impl Iterator<Item = u32>) -> Selected {
+    Selected {
+        folder: open.path().into(),
+        names: entries
+            .map(|entry| open.entries.get(entry as usize).name.into())
+            .collect(),
+    }
+}
+
+fn selected(open: &Open) -> Selected {
+    names(open, chosen(open))
+}
+
+/// The selected files, without the folders. An application is a folder that opens as a file does.
+fn files(open: &Open) -> Selected {
+    let opens = |entry: &u32| {
+        let entry = open.entries.get(*entry as usize);
+        !entry.folder || is_app(entry.name)
+    };
+    names(open, chosen(open).filter(opens))
+}

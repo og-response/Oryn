@@ -173,8 +173,10 @@ impl Segments {
             .access_label(label)
             .flex_row()
             .gap(2.)
-            .p(2.)
+            .p(1.)
             .rounded(9.)
+            .border(1.)
+            .border_color(kit.colors.line)
             .bg(kit.colors.field)
             .children(choices)
     }

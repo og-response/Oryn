@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Try the New Window in the command palette, on macOS 14 and newer. It opens the folder in Oryn's next window, which starts faster and uses less memory. It has a list and a grid, tabs, search, previews, copy, move, rename, new folders and the Trash, and Undo for all of these. A name that is taken is never replaced without asking, and a replaced file goes to the Trash. Panes, tools, servers and the terminal are not in it yet, so the window you know stays the one that opens.
+
 ### Changed
 - Copying many small files on Windows takes less time. Windows already gives a copy the date and attributes of the original, so Oryn no longer writes them a second time.
 - On Windows, when both disks are SSDs, files up to 1 MB inside a folder are copied eight at a time. Pause, Cancel, the list of failed files and the rule that a name is never replaced without asking work as before. Copies with Verify on, hard disks, network folders and USB drives that do not say they are SSDs still go one file at a time.

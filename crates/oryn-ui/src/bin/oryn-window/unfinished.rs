@@ -1,0 +1,67 @@
+//! Copies that were not whole when the program ended: it was killed, the power
+//! went, or the user closed the window and did not wait. Their names are hidden,
+//! so the program notes where it copies to, and clears up when it runs again.
+
+use std::fs::{self, File};
+use std::io::Write;
+use std::os::unix::ffi::{OsStrExt, OsStringExt};
+use std::path::{Path, PathBuf};
+
+const NAME: &str = "copying-";
+
+/// The note, for as long as a copy runs.
+pub struct Mark {
+    path: PathBuf,
+    /// Nobody else has the lock while this program runs.
+    _file: File,
+}
+
+impl Mark {
+    /// Notes in `notes` that this process copies to the folders. Without a note
+    /// the copy runs too.
+    pub fn new(notes: &Path, to: &[&Path]) -> Option<Mark> {
+        let path = notes.join(format!("{NAME}{}", std::process::id()));
+        fs::create_dir_all(notes).ok()?;
+        let mut file = File::create(&path).ok()?;
+        file.try_lock().ok()?;
+        // No path has a 0 in it.
+        let folders = to.iter().map(|folder| folder.as_os_str().as_bytes());
+        file.write_all(&folders.collect::<Vec<_>>().join(&0)).ok()?;
+        Some(Mark { path, _file: file })
+    }
+}
+
+impl Drop for Mark {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.path);
+    }
+}
+
+/// Removes what the processes left that are noted in `notes` and run no more.
+pub fn clear(notes: &Path) {
+    for file in fs::read_dir(notes).into_iter().flatten().flatten() {
+        let name = file.file_name();
+        let process = name.to_str().and_then(|name| name.strip_prefix(NAME));
+        let Some(process) = process.and_then(|n| n.parse().ok()) else {
+            continue;
+        };
+        let path = file.path();
+        let open = File::open(&path).ok();
+        if open.is_none_or(|file| file.try_lock().is_err()) {
+            continue;
+        }
+        let Ok(folders) = fs::read(&path) else {
+            continue;
+        };
+        let folders = folders
+            .split(|&byte| byte == 0)
+            .filter(|folder| !folder.is_empty());
+        let folders = folders.map(<[u8]>::to_vec);
+        let folders = folders.map(|folder| PathBuf::from(std::ffi::OsString::from_vec(folder)));
+        // A disk that is not there now may come again, and the note waits for it.
+        let stays = |folder: &PathBuf| organza_files::clear_unfinished(folder, process).is_err();
+        if folders.filter(stays).count() == 0 {
+            let _ = fs::remove_file(path);
+        }
+    }
+}

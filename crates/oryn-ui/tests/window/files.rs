@@ -155,11 +155,9 @@ fn a_right_click_selects_the_file_under_it_and_opens_the_menu() {
     let at = stage.middle("Photos");
     stage.press_with(PointerButton::Secondary, at);
     assert!(stage.node(Role::Menu, "Selected files").is_some());
-    let trash = stage
-        .node(Role::MenuItem, "Move to Trash")
-        .expect("the item");
-    assert!(!trash.can_press, "it has no function yet");
-    assert!(trash.disabled);
+    let view = stage.node(Role::MenuItem, "Quick View").expect("the item");
+    assert!(!view.can_press, "it has no function yet");
+    assert!(view.disabled);
     let open = stage.node(Role::MenuItem, "Open").expect("the item").bounds;
     stage.click_at(point(open.x + 10., open.y + 10.));
     assert!(stage.node(Role::Menu, "Selected files").is_none());

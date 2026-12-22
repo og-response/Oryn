@@ -105,6 +105,11 @@ pub(crate) fn kind(name: &str, folder: bool) -> Kind {
     }
 }
 
+/// Whether a folder of this name is an application, which opens as a file does.
+pub(crate) fn is_app(name: &str) -> bool {
+    name.len() > 4 && name.to_lowercase().ends_with(".app")
+}
+
 /// Whether the host can make a picture of a file with this name.
 pub(crate) fn is_picture(name: &str) -> bool {
     ending(name).is_some_and(|ending| PICTURES.iter().any(|p| p.eq_ignore_ascii_case(ending)))

@@ -2,13 +2,20 @@
 //! the files that are selected.
 
 use organza::style::Display;
-use organza::{El, Role, Slot, Ui, div};
+use organza::{El, FONT_SEMIBOLD, Role, Slot, Ui, div};
 
 use crate::folder::Open;
 use crate::format;
 use crate::icons::Glyph;
-use crate::kit::{Kit, at, enable, line, show};
+use crate::kit::{Kit, at, line, show};
 use crate::message::Message;
+
+/// What can be done about the last thing.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Offer {
+    Undo,
+    Stop,
+}
 
 pub(crate) struct Status {
     kit: Kit,
@@ -16,7 +23,8 @@ pub(crate) struct Status {
     actions: Slot,
     /// The actions that a narrow window leaves to the menu of the files.
     more: Slot,
-    open: Slot,
+    undo: Slot,
+    stop: Slot,
 }
 
 impl Status {
@@ -26,12 +34,20 @@ impl Status {
             words: Slot::default(),
             actions: Slot::default(),
             more: Slot::default(),
-            open: Slot::default(),
+            undo: Slot::default(),
+            stop: Slot::default(),
         }
     }
 
     pub fn el(&self) -> El {
         let kit = &self.kit;
+        let offer = |label, message, slot| {
+            kit.text_button(label, "", Some(message))
+                .slot(slot)
+                .text_color(kit.colors.accent)
+                .font_weight(FONT_SEMIBOLD)
+                .hidden()
+        };
         let actions = div()
             .slot(&self.actions)
             .role(Role::Group)
@@ -39,19 +55,16 @@ impl Status {
             .flex_row()
             .flex_shrink_0()
             .gap(2.)
-            .child(
-                kit.text_button("Open", "", Some(Message::Open))
-                    .slot(&self.open),
-            )
+            .child(kit.text_button("Open", "", Some(Message::Open)))
             .child(
                 div()
                     .slot(&self.more)
                     .flex_row()
                     .gap(2.)
                     .child(kit.text_button("Quick View", "F3", None))
-                    .child(kit.text_button("Rename", "F2", None))
+                    .child(kit.text_button("Rename", "F2", Some(Message::Rename)))
                     .child(kit.text_button("Compress", "", None))
-                    .child(kit.text_button("Trash", "F8", None)),
+                    .child(kit.text_button("Trash", "F8", Some(Message::Trash))),
             )
             .child(
                 kit.text_button("Clear", "", Some(Message::ClearSelection))
@@ -69,6 +82,8 @@ impl Status {
             .border_t(1.)
             .border_color(kit.colors.line)
             .child(line("").slot(&self.words).flex_1().tabular_numbers())
+            .child(offer("Undo", Message::UndoThis, &self.undo))
+            .child(offer("Stop", Message::Stop, &self.stop))
             .child(actions)
             .child(
                 div()
@@ -85,9 +100,9 @@ impl Status {
         show(ui, at(&self.more), Display::Flex, wide);
     }
 
-    /// Shows what is selected, or how many files there are. `trouble` comes
-    /// first: it says why a folder did not open.
-    pub fn show(&self, ui: &mut Ui, open: &Open, trouble: Option<&str>) {
+    /// Shows what is selected, or how many files there are. What there is to
+    /// say comes first: why a folder did not open, or how the work goes.
+    pub fn show(&self, ui: &mut Ui, open: &Open, says: Option<(&str, Option<Offer>)>) {
         let (all, count, size) = (
             open.order.len(),
             open.selection.count(),
@@ -100,24 +115,24 @@ impl Status {
                 format::number(all)
             )
         };
-        let words = match trouble {
-            Some(trouble) => trouble.into(),
+        let words = match says {
+            Some((words, _)) => words.into(),
             None if !open.is_here() => String::new(),
             None if count == 0 => format::items(all),
             None if size == 0 => selected(),
             None => format!("{}, {}", selected(), format::size(size)),
         };
         ui.set_text(at(&self.words), &words);
-        let loud = trouble.is_some() || count > 0;
+        let loud = says.is_some() || count > 0;
         let colors = &self.kit.colors;
         ui.set_text_color(
             at(&self.words),
             if loud { colors.text } else { colors.muted },
         );
         show(ui, at(&self.actions), Display::Flex, count > 0);
-        let single = open.selection.single();
-        // Files do not open yet.
-        let folder = single.is_some_and(|i| open.entries.get(i as usize).folder);
-        enable(ui, at(&self.open), folder);
+        let offered = says.and_then(|(_, offer)| offer);
+        for (slot, offer) in [(&self.undo, Offer::Undo), (&self.stop, Offer::Stop)] {
+            show(ui, at(slot), Display::Flex, offered == Some(offer));
+        }
     }
 }

@@ -1,0 +1,402 @@
+//! What the window asks the host to do with files, and what it says about it.
+
+use organza::{AccessValue, EditCommand, KeyModifiers, PointerButton, Role};
+use oryn_ui::{Choice, Clash, Clashes, Facts, Mode, Outcome, Selected, Work};
+
+use crate::stage::{COMMAND, SHIFT, Stage};
+
+fn selected(folder: &str, names: &[&str]) -> Selected {
+    Selected {
+        folder: folder.into(),
+        names: names.iter().map(|name| name.to_string()).collect(),
+    }
+}
+
+fn home(names: &[&str]) -> Selected {
+    selected("/home", names)
+}
+
+/// Selects these files of the folder on the screen.
+fn select(stage: &mut Stage, names: &[&str]) {
+    stage.click(names[0]);
+    for name in &names[1..] {
+        stage.click_with(name, COMMAND);
+    }
+}
+
+fn dialog(stage: &Stage) -> Option<String> {
+    let tree = stage.ui.access_tree();
+    let dialog = tree.into_iter().find(|n| n.role == Role::Dialog);
+    dialog.map(|n| n.label)
+}
+
+/// Types into the field with this name in place of what is there.
+fn fill(stage: &mut Stage, field: &str, text: &str) {
+    let node = stage.node(Role::TextField, field).expect("the field");
+    stage.click_at(node.bounds.center());
+    stage.ui.edit(EditCommand::SelectAll);
+    stage.type_text(text);
+}
+
+/// The names on the right side of the rename dialog.
+fn after(stage: &Stage) -> Vec<String> {
+    let tree = stage.ui.access_tree();
+    let middle = tree
+        .iter()
+        .find(|n| n.label == "After")
+        .expect("the column");
+    let mut names = tree.clone();
+    names.retain(|n| n.bounds.x >= middle.bounds.x && n.bounds.y > middle.bounds.y);
+    names.retain(|n| n.role == Role::Text && n.bounds.bottom() < 640.);
+    names.sort_by(|a, b| a.bounds.y.total_cmp(&b.bounds.y));
+    names.into_iter().map(|n| n.label).collect()
+}
+
+fn clashes() -> Clashes {
+    let clash = |name: &str, modified| Clash {
+        name: name.into(),
+        coming: Facts {
+            size: 10,
+            modified: 100_000,
+            folder: false,
+        },
+        there: Facts {
+            size: 20,
+            modified,
+            folder: false,
+        },
+    };
+    Clashes {
+        moves: false,
+        from: "Photos".into(),
+        to: "Work".into(),
+        count: 5,
+        files: vec![clash("a.jpg", 0), clash("b.jpg", 200_000)],
+    }
+}
+
+#[test]
+fn the_keys_ask_for_what_they_stand_for_with_the_selected_files() {
+    let mut stage = Stage::new(Mode::List);
+    for key in ["f2", "f5", "f6", "f8"] {
+        stage.key(key);
+        assert_eq!(stage.window.next_work(), None, "nothing is selected");
+    }
+    select(&mut stage, &["c.pdf", "Work"]);
+    let files = home(&["Work", "c.pdf"]);
+    let option = KeyModifiers {
+        option: true,
+        ..COMMAND
+    };
+    let send = |moves| Work::Send {
+        files: home(&["Work", "c.pdf"]),
+        moves,
+    };
+    let paste = |moves| Work::Paste {
+        folder: "/home".into(),
+        moves,
+    };
+    for (key, held, work) in [
+        ("c", COMMAND, Work::Copy(files.clone())),
+        ("v", COMMAND, paste(false)),
+        ("v", option, paste(true)),
+        ("f5", KeyModifiers::default(), send(false)),
+        ("f6", KeyModifiers::default(), send(true)),
+        ("f8", KeyModifiers::default(), Work::Trash(files.clone())),
+        ("backspace", COMMAND, Work::Trash(files)),
+        ("z", COMMAND, Work::Undo(None)),
+    ] {
+        stage.key_with(key, held);
+        assert_eq!(stage.window.next_work(), Some(work), "{key}");
+        assert_eq!(stage.window.next_work(), None);
+    }
+}
+
+#[test]
+fn the_menu_and_the_row_at_the_bottom_ask_for_the_same() {
+    let mut stage = Stage::new(Mode::List);
+    stage.click("b.txt");
+    // The sidebar has a "Trash" too.
+    let row = stage.node(Role::Group, "Selected files").expect("the row");
+    let tree = stage.ui.access_tree();
+    let button = tree
+        .iter()
+        .find(|n| n.parent == Some(row.id) && n.label == "Trash");
+    stage.click_at(button.expect("the button").bounds.center());
+    let trash = Work::Trash(home(&["b.txt"]));
+    assert_eq!(stage.window.next_work(), Some(trash.clone()));
+    let at = stage.middle("b.txt");
+    stage.press_with(PointerButton::Secondary, at);
+    let item = stage
+        .node(Role::MenuItem, "Move to Trash")
+        .expect("the item");
+    stage.click_at(item.bounds.center());
+    assert_eq!(stage.window.next_work(), Some(trash));
+    stage.click("Rename");
+    assert_eq!(dialog(&stage).as_deref(), Some("Rename"));
+}
+
+#[test]
+fn files_open_and_a_folder_is_gone_to() {
+    let mut stage = Stage::new(Mode::List);
+    stage.change("/home", |names| names.push("Notes.app/".into()));
+    stage.double_click("b.txt");
+    let open = |names: &[&str]| Some(Work::Open(home(names)));
+    assert_eq!(stage.window.next_work(), open(&["b.txt"]));
+    stage.double_click("Notes.app");
+    assert_eq!(stage.window.next_work(), open(&["Notes.app"]));
+    assert_eq!(stage.tiles().len(), 6, "an application is not gone into");
+    select(&mut stage, &["Photos", "a.jpg", "b.txt"]);
+    stage.key("enter");
+    assert_eq!(stage.window.next_work(), open(&["a.jpg", "b.txt"]));
+    stage.double_click("Photos");
+    assert_eq!(stage.window.next_work(), None);
+    assert_eq!(stage.tiles(), ["one.jpg", "two.jpg"]);
+
+    let mut stage = Stage::at(Mode::List, "/many");
+    stage.key_with("a", COMMAND);
+    stage.key("enter");
+    assert_eq!(stage.window.next_work(), None);
+    assert!(stage.has_text("At most 20 files open at once"));
+}
+
+#[test]
+fn one_file_gets_the_name_that_is_typed_over_its_stem() {
+    let mut stage = Stage::new(Mode::List);
+    stage.click("b.txt");
+    stage.key("f2");
+    assert_eq!(dialog(&stage).as_deref(), Some("Rename"));
+    stage.type_text("Ёлка");
+    stage.key("enter");
+    let names = vec![("b.txt".into(), "Ёлка.txt".into())];
+    let work = Work::Rename {
+        folder: "/home".into(),
+        names,
+    };
+    assert_eq!(stage.window.next_work(), Some(work));
+    assert_eq!(dialog(&stage), None);
+    stage.key("down");
+    assert_eq!(stage.selected(), ["c.pdf"], "the files have the keys again");
+}
+
+#[test]
+fn a_name_that_is_taken_is_not_asked_for() {
+    let mut stage = Stage::new(Mode::List);
+    stage.click("b.txt");
+    stage.key("f2");
+    fill(&mut stage, "Name", "A.JPG");
+    assert!(stage.has_text("This name is taken."));
+    stage.key("enter");
+    assert!(dialog(&stage).is_some(), "it stays open");
+    let go = stage.button("Rename");
+    assert!(!go.can_press);
+    fill(&mut stage, "Name", "B.txt");
+    assert!(!stage.has_text("This name is taken."), "it is its own");
+    stage.key("escape");
+    assert_eq!(dialog(&stage), None);
+    assert_eq!(stage.window.next_work(), None);
+    assert_eq!(stage.selected(), ["b.txt"]);
+    stage.key("f2");
+    stage.key("enter");
+    assert_eq!(dialog(&stage), None);
+    assert_eq!(stage.window.next_work(), None, "the name stayed the same");
+}
+
+#[test]
+fn many_files_get_names_by_a_rule_that_is_shown_first() {
+    let mut stage = Stage::new(Mode::List);
+    select(&mut stage, &["Photos", "a.jpg", "b.txt"]);
+    stage.key("f2");
+    assert!(stage.has_text("Nothing changes yet."));
+    assert!(!stage.button("Rename 0 items").can_press);
+    fill(&mut stage, "Add before the name", "new ");
+    assert_eq!(after(&stage), ["new Photos", "new a.jpg", "new b.txt"]);
+    fill(&mut stage, "Find", "a");
+    fill(&mut stage, "Replace with", "z");
+    stage.click("UPPER");
+    let number = stage.node(Role::Switch, "Number the files").expect("it");
+    stage.click_at(number.bounds.center());
+    assert_eq!(
+        after(&stage),
+        ["NEW PHOTOS-01", "NEW Z-02.jpg", "NEW B-03.txt"]
+    );
+    stage.click("Rename 3 items");
+    let Some(Work::Rename { folder, names }) = stage.window.next_work() else {
+        panic!("no work");
+    };
+    assert_eq!(folder, "/home");
+    assert_eq!(names[1], ("a.jpg".into(), "NEW Z-02.jpg".into()));
+    assert_eq!((names.len(), dialog(&stage)), (3, None));
+}
+
+#[test]
+fn names_that_would_meet_cannot_be_given() {
+    let mut stage = Stage::at(Mode::List, "/many");
+    stage.key_with("a", COMMAND);
+    stage.key("f2");
+    fill(&mut stage, "Find", "file 1");
+    fill(&mut stage, "Replace with", "file ");
+    // 10 meets 0, but 11 may be 1, which is no more. So it is with 12 to 19
+    // and with 120 to 199.
+    assert!(!stage.button("Rename 111 items").can_press);
+    assert!(stage.has_text("89 items would get a name that is taken or not allowed."));
+    fill(&mut stage, "Replace with", "track 1");
+    assert!(stage.button("Rename 111 items").can_press);
+    assert!(stage.has_text("Undo brings the old names back."));
+}
+
+#[test]
+fn a_new_folder_has_a_free_name_from_the_start() {
+    let mut stage = Stage::new(Mode::List);
+    let folder = |name: &str| {
+        Some(Work::NewFolder {
+            folder: "/home".into(),
+            name: name.into(),
+        })
+    };
+    stage.key("f7");
+    stage.key("enter");
+    assert_eq!(stage.window.next_work(), folder("New folder"));
+    stage.change("/home", |names| names.push("new Folder/".into()));
+    stage.click("New folder");
+    stage.key("enter");
+    assert_eq!(stage.window.next_work(), folder("New folder 2"));
+    let held = KeyModifiers {
+        shift: true,
+        ..COMMAND
+    };
+    stage.key_with("n", held);
+    stage.type_text("Отчёт");
+    stage.click("Create");
+    assert_eq!(stage.window.next_work(), folder("Отчёт"));
+}
+
+#[test]
+fn the_work_is_shown_with_a_way_to_stop_it_and_then_to_undo_it() {
+    let mut stage = Stage::new(Mode::List);
+    stage.window.working(&mut stage.ui, "Copying 2 items, 45%");
+    stage.frame();
+    assert!(stage.has_text("Copying 2 items, 45%"));
+    stage.click("b.txt");
+    assert!(stage.has_text("Copying 2 items, 45%"), "it goes on");
+    stage
+        .window
+        .say(&mut stage.ui, "There are no files to paste");
+    stage.frame();
+    assert!(
+        stage.node(Role::Button, "Stop").is_some(),
+        "it can still be stopped"
+    );
+    stage.click("Stop");
+    assert_eq!(stage.window.next_work(), Some(Work::Stop));
+    let outcome = Outcome {
+        words: "Copied 2 items to Work".into(),
+        undo: Some(7),
+        made: None,
+    };
+    stage.window.worked(&mut stage.ui, outcome.clone());
+    stage.settle();
+    assert!(stage.has_text("Copied 2 items to Work"));
+    assert!(stage.node(Role::Button, "Stop").is_none());
+    stage.click("Undo");
+    assert_eq!(stage.window.next_work(), Some(Work::Undo(Some(7))));
+    stage.window.worked(&mut stage.ui, outcome);
+    stage.click("b.txt");
+    assert!(!stage.has_text("Copied 2 items to Work"));
+    assert!(stage.node(Role::Button, "Undo").is_none());
+}
+
+#[test]
+fn what_was_made_is_selected_once_it_is_listed() {
+    let mut stage = Stage::new(Mode::List);
+    let made = |folder: &str, names: &[&str]| Outcome {
+        words: "Copied".into(),
+        undo: Some(7),
+        made: Some(selected(folder, names)),
+    };
+    stage.disk[1].1.extend(["d.txt".into(), "e.txt".into()]);
+    let outcome = made("/home", &["e.txt", "d.txt"]);
+    stage.window.worked(&mut stage.ui, outcome);
+    stage.settle();
+    assert_eq!(stage.selected(), ["d.txt", "e.txt"]);
+    assert!(stage.has_text("Copied"), "the words stay");
+    stage.key_with("down", SHIFT);
+    // Its folder is not on the screen.
+    stage.click("a.jpg");
+    let outcome = made("/home/Work", &["x"]);
+    stage.window.worked(&mut stage.ui, outcome);
+    stage.settle();
+    assert_eq!(stage.selected(), ["a.jpg"]);
+    // The files were there already, and the listing brings nothing new.
+    let outcome = made("/home", &["b.txt"]);
+    stage.window.worked(&mut stage.ui, outcome);
+    stage.settle();
+    assert_eq!(stage.selected(), ["b.txt"]);
+    // A user who goes on is not called back.
+    let outcome = made("/home", &["c.pdf"]);
+    stage.window.worked(&mut stage.ui, outcome);
+    stage.press(stage.middle("a.jpg"));
+    stage.settle();
+    assert_eq!(stage.selected(), ["a.jpg"]);
+}
+
+#[test]
+fn files_whose_names_are_taken_are_asked_about_one_by_one_or_all_at_once() {
+    let mut stage = Stage::new(Mode::List);
+    stage.window.ask(&mut stage.ui, clashes());
+    stage.settle();
+    assert!(stage.has_text("2 of 5 items are already in Work"));
+    let newer: Vec<_> = stage.ui.access_tree();
+    let newer: Vec<_> = newer.iter().filter(|n| n.label == "Newer").collect();
+    assert_eq!(newer.len(), 2);
+    assert!(newer[0].bounds.x < 480. && newer[1].bounds.x > 480.);
+    let press = |stage: &mut Stage, group: &str, nth: usize, label: &str| {
+        let tree = stage.ui.access_tree();
+        let groups = tree.iter().filter(|n| n.label == group);
+        let group = groups.map(|n| n.id).nth(nth).expect("the group");
+        let mut buttons = tree.iter();
+        let button = buttons.find(|n| n.parent == Some(group) && n.label == label);
+        let button = button.expect("the choice");
+        assert_eq!(button.value, AccessValue::Toggled(false), "{label}");
+        stage.click_at(button.bounds.center());
+    };
+    press(&mut stage, "For all files", 0, "Replace");
+    assert!(stage.has_text("What is replaced goes to the Trash."));
+    press(&mut stage, "What to do", 1, "Skip");
+    stage.click("Copy 4 items");
+    let settled = Work::Settle(Some(vec![Choice::Replace, Choice::Skip]));
+    assert_eq!(stage.window.next_work(), Some(settled));
+    assert_eq!(dialog(&stage), None);
+}
+
+#[test]
+fn a_question_waits_for_the_dialog_that_is_open_and_escape_answers_it() {
+    let mut stage = Stage::new(Mode::List);
+    stage.key("f7");
+    stage.window.ask(&mut stage.ui, clashes());
+    stage.settle();
+    assert_eq!(dialog(&stage).as_deref(), Some("New folder"));
+    stage.key("escape");
+    assert_eq!(dialog(&stage).as_deref(), Some("Files with the same name"));
+    stage.key("escape");
+    assert_eq!(stage.window.next_work(), Some(Work::Settle(None)));
+    assert_eq!(stage.window.next_work(), None);
+    // Return is for the button that copies.
+    stage.window.ask(&mut stage.ui, clashes());
+    stage.settle();
+    stage.key("enter");
+    let both = Work::Settle(Some(vec![Choice::KeepBoth; 2]));
+    assert_eq!(stage.window.next_work(), Some(both));
+}
+
+#[test]
+fn a_new_look_asks_no_question_twice_and_leaves_none_open() {
+    let mut stage = Stage::new(Mode::List);
+    stage.window.ask(&mut stage.ui, clashes());
+    stage.settle();
+    let view = stage.window.view();
+    stage.window.set_view(&mut stage.ui, view);
+    stage.settle();
+    assert_eq!(dialog(&stage), None);
+    assert_eq!(stage.window.next_work(), Some(Work::Settle(None)));
+}

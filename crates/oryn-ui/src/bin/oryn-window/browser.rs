@@ -1,7 +1,8 @@
-//! A host for the window that reads the disk and never writes. Oryn's own
-//! services take its place once the crate is part of the app.
+//! The host of the window: it reads the disk for it, watches the open folders
+//! and hands on what the user wants done with files.
 
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -10,10 +11,13 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use organza::{App, FrameInfo, Image, Key, Ui};
 use organza_files::Watch;
+use organza_macos::SystemClipboard;
 use oryn_ui::{
     Crumb, Folder, ListRequest, PictureRequest, PictureTicket, Place, PlaceGroup, PlaceKind,
-    SidebarPlace, View, Window,
+    Selected, SidebarPlace, View, Window, Work, items,
 };
+
+use crate::work::{News, Task, Worker};
 
 /// The most pictures that are made at the same time.
 const PICTURES: usize = 2;
@@ -31,6 +35,11 @@ enum Answer {
         took: Duration,
     },
     Pictured(PictureTicket, Option<Image>),
+    /// The user has chosen where files go.
+    Chosen(Task),
+    /// The files did not open.
+    Closed(String),
+    Work(News),
 }
 
 /// Hears the changes of a folder.
@@ -95,6 +104,12 @@ impl Outbox {
 /// The window and the threads that work for it.
 pub struct Browser {
     pub window: Window,
+    /// Where files are copied to and pasted from.
+    pub clipboard: SystemClipboard,
+    /// The folder in which it notes the copies that run, to clear up if they end in the middle.
+    pub notes: Option<PathBuf>,
+    /// Begins with the first work.
+    worker: Option<Worker>,
     outbox: Outbox,
     answers: Receiver<Answer>,
     /// How many pictures are being made.
@@ -110,11 +125,93 @@ impl Browser {
         let (sender, answers) = channel();
         Browser {
             window,
+            clipboard: SystemClipboard::general(),
+            notes: None,
+            worker: None,
             outbox: Outbox { sender, wake },
             answers,
             making: 0,
             watched: Vec::new(),
         }
+    }
+
+    /// Does what the user wants done with files, or hands it on.
+    fn work(&mut self, ui: &mut Ui, work: Work) {
+        let task = match work {
+            Work::Open(files) => return self.open(&files),
+            Work::Copy(files) => return self.clipboard.set_files(&paths(&files)),
+            Work::Send { files, moves } => return self.send(&files, moves),
+            Work::Stop => return self.worker.iter().for_each(Worker::stop),
+            Work::Settle(choices) => {
+                return self.worker.iter().for_each(|w| w.settle(choices.clone()));
+            }
+            Work::Paste { folder, moves } => {
+                let files = self.clipboard.files();
+                if files.is_empty() {
+                    return self.window.say(ui, "There are no files to paste");
+                }
+                Task::Put {
+                    files,
+                    to: folder.into(),
+                    moves,
+                }
+            }
+            Work::NewFolder { folder, name } => Task::NewFolder {
+                folder: folder.into(),
+                name,
+            },
+            Work::Rename { folder, names } => Task::Rename {
+                folder: folder.into(),
+                names,
+            },
+            Work::Trash(files) => Task::Trash(paths(&files)),
+            Work::Undo(number) => Task::Undo(number),
+        };
+        self.start(task);
+    }
+
+    fn start(&mut self, task: Task) {
+        let (outbox, notes) = (&self.outbox, &self.notes);
+        let worker = self.worker.get_or_insert_with(|| {
+            let outbox = outbox.clone();
+            Worker::start(notes.clone(), move |news| outbox.send(Answer::Work(news)))
+        });
+        worker.ask(task);
+    }
+
+    /// Opens files in the applications that are made for them.
+    fn open(&self, files: &Selected) {
+        let (outbox, paths) = (self.outbox.clone(), paths(files));
+        let words = match &files.names[..] {
+            [name] => format!("Cannot open {name}"),
+            names => format!("Cannot open {}", items(names.len())),
+        };
+        thread::spawn(move || {
+            // Each path starts with a "/", so none is taken for an option.
+            let opened = Command::new("/usr/bin/open").args(paths).output();
+            let why = match opened {
+                Ok(output) if output.status.success() => return,
+                Ok(output) => String::from_utf8_lossy(&output.stderr).trim().to_string(),
+                Err(error) => error.to_string(),
+            };
+            // The system says it in many lines, the reason first.
+            let why = why.lines().next().unwrap_or_default().to_string();
+            outbox.send(Answer::Closed(format!("{words}: {why}")));
+        });
+    }
+
+    /// Asks for the folder that the files go to.
+    fn send(&self, files: &Selected, moves: bool) {
+        let verb = if moves { "Move" } else { "Copy" };
+        let message = format!("{verb} {} to:", items(files.names.len()));
+        let (outbox, files, start) = (
+            self.outbox.clone(),
+            paths(files),
+            PathBuf::from(&files.folder),
+        );
+        organza_macos::choose_folder(&message, verb, &start, move |_, to| {
+            outbox.send(Answer::Chosen(Task::Put { files, to, moves }));
+        });
     }
 
     /// Has a folder listed on another thread, and watched unless it is only read again.
@@ -189,6 +286,17 @@ impl Browser {
                 self.making -= 1;
                 self.window.pictured(ui, ticket, image);
             }
+            Answer::Chosen(task) => self.start(task),
+            Answer::Closed(words) => self.window.say(ui, words),
+            Answer::Work(News::Working(words)) => self.window.working(ui, words),
+            Answer::Work(News::Ask(clashes)) => self.window.ask(ui, clashes),
+            Answer::Work(News::Done(outcome)) => {
+                self.window.worked(ui, outcome);
+                // The system does not tell of the changes in these.
+                for folder in self.watched.iter().filter(|w| w.watch.is_none()) {
+                    self.window.changed(&folder.path);
+                }
+            }
         }
     }
 }
@@ -208,6 +316,9 @@ impl App for Browser {
         // A tab may have been closed, or gone to another folder.
         self.watched
             .retain(|w| window.folders().any(|path| path == w.path));
+        while let Some(work) = self.window.next_work() {
+            self.work(ui, work);
+        }
         while let Some(request) = self.window.next_list() {
             self.list(request);
         }
@@ -221,9 +332,20 @@ impl App for Browser {
     fn key(&mut self, ui: &mut Ui, key: &Key) -> bool {
         self.window.key(ui, key)
     }
+
+    fn closing(&mut self, _: &mut Ui) {
+        if let Some(worker) = self.worker.take() {
+            worker.close();
+        }
+    }
 }
 
-fn home() -> PathBuf {
+fn paths(files: &Selected) -> Vec<PathBuf> {
+    let folder = Path::new(&files.folder);
+    files.names.iter().map(|name| folder.join(name)).collect()
+}
+
+pub fn home() -> PathBuf {
     std::env::home_dir().unwrap_or_else(|| "/".into())
 }
 

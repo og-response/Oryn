@@ -10,12 +10,13 @@ publish = false
 [workspace]
 
 [dependencies]
-organza = { git = "https://github.com/og-response/organza", rev = "187f372e25ac9f1cd5c3e216b20f224bcbb2e5ac" }
-organza-files = { git = "https://github.com/og-response/organza", rev = "187f372e25ac9f1cd5c3e216b20f224bcbb2e5ac" }
-organza-widgets = { git = "https://github.com/og-response/organza", rev = "187f372e25ac9f1cd5c3e216b20f224bcbb2e5ac" }
+organza = { git = "https://github.com/og-response/organza", rev = "30f80717c0b59bf03633edfd217a84705de96d10" }
+organza-files = { git = "https://github.com/og-response/organza", rev = "30f80717c0b59bf03633edfd217a84705de96d10" }
+organza-widgets = { git = "https://github.com/og-response/organza", rev = "30f80717c0b59bf03633edfd217a84705de96d10" }
 
-[target.'cfg(target_os = "macos")'.dev-dependencies]
-organza-macos = { git = "https://github.com/og-response/organza", rev = "187f372e25ac9f1cd5c3e216b20f224bcbb2e5ac" }
+# Only for the program. The window itself reads no disk and knows no system.
+[target.'cfg(target_os = "macos")'.dependencies]
+organza-macos = { git = "https://github.com/og-response/organza", rev = "30f80717c0b59bf03633edfd217a84705de96d10" }
 
 [profile.release]
 opt-level = 3

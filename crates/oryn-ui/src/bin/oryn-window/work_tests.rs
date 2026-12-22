@@ -1,0 +1,553 @@
+use std::os::unix::fs::PermissionsExt;
+use std::sync::atomic::AtomicU32;
+
+use super::past::{PAST, PAST_FILES};
+use super::*;
+
+/// A folder for a test, with a Trash of its own. It goes at the end.
+struct Room(PathBuf);
+
+impl Room {
+    fn new(files: &[&str]) -> Room {
+        static COUNT: AtomicU32 = AtomicU32::new(0);
+        let n = COUNT.fetch_add(1, Ordering::Relaxed);
+        let name = format!("oryn-window-{}-{n}", std::process::id());
+        let room = Room(std::env::temp_dir().join(name));
+        fs::create_dir_all(room.at(".trash")).expect("a folder");
+        for file in files {
+            room.write(file, file);
+        }
+        room
+    }
+
+    fn at(&self, path: &str) -> PathBuf {
+        self.0.join(path)
+    }
+
+    fn paths(&self, paths: &[&str]) -> Vec<PathBuf> {
+        paths.iter().map(|path| self.at(path)).collect()
+    }
+
+    /// Writes a file, or makes the folder when the path ends in "/".
+    fn write(&self, path: &str, text: &str) {
+        let at = self.at(path);
+        let folder = if path.ends_with('/') {
+            Some(at.as_path())
+        } else {
+            at.parent()
+        };
+        fs::create_dir_all(folder.expect("a folder")).expect("a folder");
+        if !path.ends_with('/') {
+            fs::write(at, text).expect("a file");
+        }
+    }
+
+    /// What is in the room, but for its Trash: each file with its text.
+    fn all(&self) -> Vec<String> {
+        let (mut found, mut open) = (Vec::new(), vec![self.0.clone()]);
+        while let Some(folder) = open.pop() {
+            for file in fs::read_dir(folder).expect("a folder").flatten() {
+                let path = file.path();
+                let name = path
+                    .strip_prefix(&self.0)
+                    .expect("in it")
+                    .display()
+                    .to_string();
+                if name == ".trash" {
+                    continue;
+                }
+                if path.is_dir() {
+                    found.push(format!("{name}/"));
+                    open.push(path);
+                } else {
+                    let text = fs::read_to_string(&path).expect("text");
+                    found.push(if text == name {
+                        name
+                    } else {
+                        format!("{name}={text}")
+                    });
+                }
+            }
+        }
+        found.sort();
+        found
+    }
+
+    fn trashed(&self) -> usize {
+        fs::read_dir(self.at(".trash")).expect("it").count()
+    }
+
+    fn put(&self, files: &[&str], to: &str, moves: bool) -> Task {
+        Task::Put {
+            files: self.paths(files),
+            to: self.at(to),
+            moves,
+        }
+    }
+}
+
+impl Drop for Room {
+    fn drop(&mut self) {
+        fs::remove_dir_all(&self.0).expect("the room goes");
+    }
+}
+
+fn to_trash(path: &Path) -> io::Result<PathBuf> {
+    let mut rooms = path.ancestors().map(|above| above.join(".trash"));
+    let trash = rooms.find(|trash| trash.is_dir()).expect("a room");
+    fs::symlink_metadata(path)?;
+    let name = path.file_name().expect("a name");
+    let to = (0..).map(|n| trash.join(format!("{n} {}", name.display())));
+    let to = to.into_iter().find(|to| !to.exists()).expect("a free name");
+    fs::rename(path, &to).map(|()| to)
+}
+
+/// A desk that answers every question with `choices`, and what it told.
+fn desk(choices: Option<Vec<Choice>>) -> (Desk, Receiver<News>) {
+    let ((news, told), (answer, answers)) = (channel(), channel());
+    let desk = Desk {
+        tell: Box::new(move |said| {
+            if matches!(said, News::Ask(_)) {
+                answer.send(choices.clone()).expect("the desk listens");
+            }
+            let _ = news.send(said);
+        }),
+        answers,
+        stop: Arc::default(),
+        trash: to_trash,
+        past: Vec::new(),
+        count: 0,
+        notes: None,
+    };
+    (desk, told)
+}
+
+fn made(outcome: &Outcome) -> Vec<&str> {
+    let made = outcome.made.iter().flat_map(|made| &made.names);
+    made.map(String::as_str).collect()
+}
+
+#[test]
+fn files_are_copied_and_the_copies_go_again() {
+    let room = Room::new(&["a.txt", "Set/b.txt", "Work/"]);
+    let before = room.all();
+    let (mut desk, told) = desk(None);
+    let outcome = desk.work(room.put(&["a.txt", "Set"], "Work", false));
+    assert_eq!(outcome.words, "Copied 2 items to Work");
+    assert_eq!(made(&outcome), ["a.txt", "Set"]);
+    assert_eq!(outcome.undo, Some(1));
+    let copies = ["Work/Set/", "Work/Set/b.txt=Set/b.txt", "Work/a.txt=a.txt"];
+    assert_eq!(room.all()[3..6], copies.map(String::from));
+    let outcome = desk.work(Task::Undo(None));
+    let right = "Undone. The copies are in the Trash";
+    assert_eq!((outcome.words.as_str(), outcome.undo), (right, None));
+    assert_eq!((room.all(), room.trashed()), (before, 2));
+    assert_eq!(
+        desk.work(Task::Undo(None)).words,
+        "There is nothing to undo"
+    );
+    assert!(told.try_iter().next().is_none(), "it was too quick to tell");
+}
+
+#[test]
+fn files_are_moved_and_come_back() {
+    let room = Room::new(&["a.txt", "Set/b.txt", "Work/c.txt"]);
+    let before = room.all();
+    let (mut desk, _) = desk(None);
+    let outcome = desk.work(room.put(&["a.txt", "Set", "Work/c.txt"], "Work", true));
+    assert_eq!(outcome.words, "Moved 2 items to Work", "one was there");
+    assert!(!room.at("a.txt").exists() && !room.at("Set").exists());
+    let outcome = desk.work(Task::Undo(None));
+    assert_eq!(made(&outcome), ["Set", "a.txt"]);
+    assert_eq!((room.all(), room.trashed()), (before, 0));
+    let outcome = desk.work(room.put(&["a.txt"], "", true));
+    assert_eq!(
+        (outcome.words.as_str(), outcome.undo),
+        ("Nothing moved", None)
+    );
+}
+
+#[test]
+fn a_copy_in_the_same_folder_gets_the_next_free_name() {
+    let room = Room::new(&["a.tar.gz", "a.tar 2.gz", "v1.2/", ".rc"]);
+    let (mut desk, told) = desk(None);
+    let outcome = desk.work(room.put(&["a.tar.gz", "v1.2", ".rc"], "", false));
+    assert_eq!(made(&outcome), ["a.tar 3.gz", "v1.2 2", ".rc 2"]);
+    assert!(told.try_iter().next().is_none(), "there is nothing to ask");
+}
+
+#[test]
+fn each_file_whose_name_is_taken_goes_as_the_user_chose() {
+    let files = ["a.txt", "b.txt", "c.txt", "d.txt"];
+    let room = Room::new(&["Work/a.txt", "Work/b.txt", "Work/c.txt"]);
+    for file in files {
+        room.write(file, file);
+    }
+    let before = room.all();
+    for moves in [false, true] {
+        let choices = vec![Choice::KeepBoth, Choice::Replace, Choice::Skip];
+        let (mut desk, told) = desk(Some(choices));
+        let outcome = desk.work(room.put(&files, "Work", moves));
+        let Some(News::Ask(clashes)) = told.try_iter().next() else {
+            panic!("no question");
+        };
+        assert_eq!((clashes.count, clashes.files.len()), (4, 3));
+        assert_eq!(clashes.files[1].name, "b.txt");
+        assert_eq!(clashes.to, "Work");
+        assert_eq!(made(&outcome), ["a 2.txt", "b.txt", "d.txt"]);
+        let there: Vec<_> = room.all();
+        let there: Vec<_> = there.iter().filter(|f| f.starts_with("Work/")).collect();
+        let right = [
+            "Work/",
+            "Work/a 2.txt=a.txt",
+            "Work/a.txt",
+            "Work/b.txt=b.txt",
+            "Work/c.txt",
+            "Work/d.txt=d.txt",
+        ];
+        assert_eq!(there, right);
+        assert_eq!(room.at("a.txt").exists(), !moves);
+        assert!(room.at("c.txt").exists());
+        let undone = desk.work(Task::Undo(None)).words;
+        assert!(undone.starts_with("Undone"), "{undone}");
+        assert_eq!(room.all(), before);
+    }
+}
+
+#[test]
+fn a_question_that_is_cancelled_changes_nothing() {
+    let room = Room::new(&["a.txt", "b.txt", "Work/a.txt"]);
+    let before = room.all();
+    let (mut desk, _) = desk(None);
+    let outcome = desk.work(room.put(&["a.txt", "b.txt"], "Work", false));
+    assert_eq!(
+        (outcome.words.as_str(), outcome.undo),
+        ("Nothing copied", None)
+    );
+    assert_eq!(room.all(), before);
+}
+
+#[test]
+fn a_file_that_cannot_go_there_is_told_and_the_others_go() {
+    let room = Room::new(&["a.txt", "Set/In/", "Set/x.txt"]);
+    let (mut desk, _) = desk(Some(vec![Choice::Replace]));
+    for (moves, words) in [(false, "Copied"), (true, "Moved")] {
+        let outcome = desk.work(room.put(&["gone", "Set", "a.txt"], "Set/In", moves));
+        let right =
+            format!("{words} 1 of 3 items to In. gone: it is not there any more, and 1 more");
+        assert_eq!(outcome.words, right);
+        desk.work(Task::Undo(None));
+    }
+    // The folder that would be replaced has the file in it.
+    room.write("Set/Set/y.txt", "y");
+    let before = room.all();
+    let outcome = desk.work(room.put(&["Set/Set"], "", false));
+    let right = "Nothing copied. Set: it is in the folder it would replace";
+    assert_eq!((outcome.words.as_str(), room.all()), (right, before));
+}
+
+#[test]
+fn a_replaced_file_comes_back_when_the_new_one_does_not_come() {
+    let room = Room::new(&["Work/a.txt"]);
+    room.write("a.txt", "new");
+    let before = room.all();
+    let (mut desk, _) = desk(Some(vec![Choice::Replace]));
+    desk.stop.store(true, Ordering::Release);
+    let mut progress = desk.progress(String::new(), 3);
+    let (file, to) = (room.at("a.txt"), room.at("Work"));
+    let done = desk.put_one(&file, &to, false, Choice::Replace, &mut progress);
+    assert_eq!(done.err().map(|e| e.kind()), Some(ErrorKind::Interrupted));
+    assert_eq!(room.all(), before);
+    let outcome = desk.work(room.put(&["a.txt"], "Work", false));
+    assert_eq!(outcome.words, "Nothing copied", "it was stopped");
+}
+
+#[test]
+fn names_can_change_places_and_go_back() {
+    let room = Room::new(&["a", "b", "c", "1", "2", "3", "x"]);
+    let before = room.all();
+    let (mut desk, _) = desk(None);
+    let names = [
+        ("a", "b"),
+        ("b", "c"),
+        ("c", "a"),
+        ("1", "2"),
+        ("2", "3"),
+        ("3", "4"),
+        ("x", "X"),
+    ];
+    let rename = |names: &[(&str, &str)]| Task::Rename {
+        folder: room.0.clone(),
+        names: names
+            .iter()
+            .map(|&(old, new)| (old.into(), new.into()))
+            .collect(),
+    };
+    let outcome = desk.work(rename(&names));
+    assert_eq!(outcome.words, "Renamed 7 items");
+    let right = ["2=1", "3=2", "4=3", "X=x", "a=c", "b=a", "c=b"];
+    assert_eq!(room.all(), right);
+    assert_eq!(desk.work(Task::Undo(None)).words, "Undone");
+    assert_eq!(room.all(), before);
+    let outcome = desk.work(rename(&[("a", "z")]));
+    assert_eq!(outcome.words, "Renamed a to z");
+    assert_eq!(made(&outcome), ["z"]);
+}
+
+#[test]
+fn all_files_get_their_names_or_none_does() {
+    let room = Room::new(&["a", "b", "c", "taken"]);
+    let before = room.all();
+    let (mut desk, _) = desk(None);
+    let names = [("a", "b"), ("b", "a"), ("c", "taken")];
+    let names = names.map(|(old, new)| (old.to_string(), new.to_string()));
+    let outcome = desk.work(Task::Rename {
+        folder: room.0.clone(),
+        names: names.to_vec(),
+    });
+    assert_eq!(outcome.words, "Nothing renamed. c: the name is taken");
+    assert_eq!((outcome.undo, room.all()), (None, before));
+}
+
+#[test]
+fn a_new_folder_and_the_trash_can_be_taken_back() {
+    let room = Room::new(&["a.txt", "b.txt"]);
+    let before = room.all();
+    let (mut desk, _) = desk(None);
+    let folder = |name: &str| Task::NewFolder {
+        folder: room.0.clone(),
+        name: name.into(),
+    };
+    let outcome = desk.work(folder("Ёлка"));
+    assert_eq!(made(&outcome), ["Ёлка"]);
+    let outcome = desk.work(folder("a.txt"));
+    assert_eq!(outcome.words, "Cannot make a.txt: the name is taken");
+    let outcome = desk.work(Task::Trash(room.paths(&["a.txt", "gone", "b.txt"])));
+    let right = "Moved 2 of 3 items to the Trash. gone: it is not there any more";
+    assert_eq!(outcome.words, right);
+    assert_eq!(room.all(), ["Ёлка/"]);
+    // The place of one is taken by now.
+    room.write("a.txt", "other");
+    let outcome = desk.work(Task::Undo(None));
+    let words = "Undone 1 of 2 items. 0 a.txt: the name is taken";
+    assert_eq!((outcome.words.as_str(), outcome.undo), (words, Some(2)));
+    assert_eq!(made(&outcome), ["b.txt"]);
+    assert_eq!(room.all(), ["a.txt=other", "b.txt", "Ёлка/"]);
+    // Once it is free the other one comes back too.
+    fs::remove_file(room.at("a.txt")).expect("it is there");
+    assert_eq!(desk.work(Task::Undo(None)).words, "Undone");
+    assert_eq!(room.all(), ["a.txt", "b.txt", "Ёлка/"]);
+    // What the user has put into the new folder keeps it there. The second try is the last.
+    room.write("Ёлка/later", "x");
+    for undo in [Some(1), None] {
+        let outcome = desk.work(Task::Undo(None));
+        let words = "Nothing undone. Ёлка: there are files in it by now";
+        assert_eq!((outcome.words.as_str(), outcome.undo), (words, undo));
+    }
+    assert!(room.at("Ёлка/later").exists());
+    assert_eq!(
+        desk.work(Task::Undo(None)).words,
+        "There is nothing to undo"
+    );
+    fs::remove_dir_all(room.at("Ёлка")).expect("it is there");
+    assert_eq!((room.all(), room.trashed()), (before, 0));
+}
+
+#[test]
+fn undo_takes_back_what_was_done_and_nothing_else() {
+    let room = Room::new(&["a.txt", "b.txt", "Work/"]);
+    let (mut desk, _) = desk(None);
+    let first = desk.work(room.put(&["a.txt"], "Work", false)).undo;
+    assert_eq!(first, Some(1));
+    let second = desk.work(room.put(&["b.txt"], "Work", true)).undo;
+    // The button of the first stands there until the second is done.
+    let outcome = desk.work(Task::Undo(first));
+    assert!(outcome.words.starts_with("Something else was done"));
+    assert!(room.at("Work/b.txt").exists());
+    assert_eq!(desk.work(Task::Undo(second)).words, "Undone");
+    // Another file has the name of the copy.
+    fs::remove_file(room.at("Work/a.txt")).expect("the copy");
+    room.write("Work/a.txt", "of the user");
+    let outcome = desk.work(Task::Undo(first));
+    let words = "Nothing undone. a.txt: it is another file by now";
+    assert_eq!((outcome.words.as_str(), room.trashed()), (words, 0));
+}
+
+#[test]
+fn a_file_that_this_task_put_there_is_not_replaced_by_the_next_one() {
+    let room = Room::new(&["x/a.txt", "y/a.txt", "Work/A.TXT"]);
+    let before = room.all();
+    let (mut desk, _) = desk(Some(vec![Choice::Replace; 2]));
+    let outcome = desk.work(room.put(&["x/a.txt", "y/a.txt"], "Work", true));
+    assert_eq!(outcome.words, "Moved 2 items to Work");
+    assert_eq!(made(&outcome), ["a.txt", "a 2.txt"]);
+    assert_eq!(room.trashed(), 1);
+    desk.work(Task::Undo(None));
+    assert_eq!(room.all(), before, "with the capitals that it had");
+}
+
+#[test]
+fn an_application_that_is_kept_beside_another_one_is_still_one() {
+    let room = Room::new(&["Notes.app/x", "Work/Notes.app/x", "v1.2/x", "Work/v1.2/x"]);
+    let (mut desk, _) = desk(Some(vec![Choice::KeepBoth; 2]));
+    let outcome = desk.work(room.put(&["Notes.app", "v1.2"], "Work", false));
+    assert_eq!(made(&outcome), ["Notes 2.app", "v1.2 2"]);
+}
+
+#[test]
+fn names_go_back_all_or_none() {
+    let room = Room::new(&["a", "b", "In/c"]);
+    let (mut desk, _) = desk(None);
+    let names = [("a", "b"), ("b", "a")].map(|(old, new)| (old.to_string(), new.to_string()));
+    desk.work(Task::Rename {
+        folder: room.0.clone(),
+        names: names.to_vec(),
+    });
+    let swapped = room.all();
+    assert_eq!(swapped, ["In/", "In/c", "a=b", "b=a"]);
+    // The name that one of them had for a moment is taken, so the second step back fails.
+    let aside = format!(".rename-{}.part", std::process::id());
+    room.write(&aside, "x");
+    let outcome = desk.work(Task::Undo(None));
+    assert!(
+        outcome.words.starts_with("Nothing undone. "),
+        "{}",
+        outcome.words
+    );
+    fs::remove_file(room.at(&aside)).expect("it is there");
+    assert_eq!(room.all(), swapped);
+    // Also when the window closes meanwhile, no name is left on the way.
+    desk.stop.store(true, Ordering::Release);
+    assert_eq!(desk.undo(None).words, "Undone");
+    assert_eq!(room.all(), ["In/", "In/c", "a", "b"]);
+}
+
+#[test]
+fn the_right_thing_is_said_to_be_gone() {
+    let room = Room::new(&["a.txt", "Work/", "In/b.txt"]);
+    let (mut desk, _) = desk(None);
+    let outcome = desk.work(room.put(&["a.txt"], "Gone", false));
+    assert_eq!(
+        outcome.words,
+        "Nothing copied. Gone: it is not there any more"
+    );
+    desk.work(room.put(&["In/b.txt"], "Work", true));
+    fs::remove_dir(room.at("In")).expect("it is empty");
+    let outcome = desk.work(Task::Undo(None));
+    assert_eq!(
+        outcome.words,
+        "Nothing undone. In: it is not there any more"
+    );
+    room.write("In/", "");
+    assert_eq!(desk.work(Task::Undo(None)).words, "Undone");
+    // A file inside is named too.
+    room.write("Set/In/secret", "x");
+    let closed = room.at("Set/In/secret");
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o000)).expect("it is mine");
+    let outcome = desk.work(room.put(&["Set"], "Work", false));
+    let right = "Nothing copied. Set: secret: there is no permission for it";
+    assert_eq!(outcome.words, right);
+}
+
+#[test]
+fn copies_that_were_not_finished_are_cleared_by_the_next_program() {
+    let room = Room::new(&["Work/.copy-7-0.part/a", "Work/.copy-8-0.part/a", "Work/b"]);
+    let notes = room.at("notes");
+    let to = [room.at("Work"), room.at("Gone")];
+    let to: Vec<&Path> = to.iter().map(PathBuf::as_path).collect();
+    // This program runs, so what it copies stays.
+    let mark = Mark::new(&notes, &to[..1]).expect("a note");
+    let own = format!("Work/.copy-{}-0.part", std::process::id());
+    room.write(&own, "half");
+    unfinished::clear(&notes);
+    assert!(room.at(&own).exists());
+    drop(mark);
+    assert_eq!(fs::read_dir(&notes).expect("it").count(), 0);
+    // One that was killed left its note.
+    fs::write(
+        notes.join("copying-7"),
+        to[0].as_os_str().as_encoded_bytes(),
+    )
+    .expect("a note");
+    fs::write(
+        notes.join("copying-9"),
+        to[1].as_os_str().as_encoded_bytes(),
+    )
+    .expect("a note");
+    fs::write(notes.join("state"), "x").expect("another file");
+    unfinished::clear(&notes);
+    assert!(!room.at("Work/.copy-7-0.part").exists());
+    assert!(room.at("Work/.copy-8-0.part").exists() && room.at("Work/b").exists());
+    let mut left: Vec<_> = fs::read_dir(&notes)
+        .expect("it")
+        .flatten()
+        .map(|f| f.file_name())
+        .collect();
+    left.sort();
+    assert_eq!(left, ["copying-9", "state"], "its folder may come back");
+}
+
+#[test]
+fn only_so_much_of_the_past_is_kept() {
+    let (mut desk, _) = desk(None);
+    let step = |n: usize| Step::Folder(PathBuf::from(n.to_string()));
+    assert_eq!(desk.keep(Vec::new(), false), None);
+    for n in 0..PAST + 3 {
+        assert!(desk.keep(vec![step(n)], false).is_some());
+    }
+    assert_eq!((desk.past.len(), &desk.past[0].steps[0]), (PAST, &step(3)));
+    desk.keep((0..PAST_FILES).map(step).collect(), false);
+    assert_eq!(desk.past.len(), 1, "the last thing always stays");
+}
+
+#[test]
+fn the_thread_tells_how_far_it_is_and_ends_with_the_program() {
+    let room = Room::new(&["Work/"]);
+    let (news, told) = channel();
+    let worker = Worker::start(None, move |said| {
+        let _ = news.send(said);
+    });
+    worker.ask(Task::NewFolder {
+        folder: room.0.clone(),
+        name: "New".into(),
+    });
+    let said = told.recv_timeout(Duration::from_secs(5)).expect("news");
+    assert!(matches!(said, News::Done(outcome) if outcome.undo.is_some()));
+    room.write("Work/a.txt", "there");
+    room.write("a.txt", "new");
+    worker.ask(room.put(&["a.txt"], "Work", false));
+    let said = told.recv_timeout(Duration::from_secs(5)).expect("news");
+    assert!(matches!(said, News::Ask(_)));
+    // The window closes while it asks.
+    let start = Instant::now();
+    worker.close();
+    assert!(start.elapsed() < PARTING, "the thread has ended");
+    assert_eq!(room.all().len(), 4);
+}
+
+#[test]
+fn the_window_hears_of_work_that_takes_long() {
+    let (desk, told) = desk(None);
+    let mut progress = desk.progress("Copying 2 items to Work".into(), 200);
+    assert!(progress.at(10));
+    assert!(told.try_recv().is_err(), "it has only begun");
+    progress.next = Instant::now();
+    progress.at(90);
+    progress.at(92);
+    progress.next = Instant::now();
+    progress.at(91);
+    progress.done = 200;
+    progress.at(50);
+    let said: Vec<_> = told.try_iter().collect();
+    let right = ["45%", "99%"].map(|n| News::Working(format!("Copying 2 items to Work, {n}")));
+    assert_eq!(said, right);
+    desk.stop.store(true, Ordering::Release);
+    assert!(!progress.at(60));
+    // What cannot be counted is told too, so that there is a way to stop it.
+    let mut progress = desk.progress("Undoing".into(), 0);
+    progress.next = Instant::now();
+    progress.at(0);
+    progress.at(0);
+    let said: Vec<_> = told.try_iter().collect();
+    assert_eq!(said, [News::Working("Undoing".into())]);
+}

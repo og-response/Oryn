@@ -309,9 +309,16 @@ impl Stage {
     }
 
     pub fn key_with(&mut self, name: &str, held: KeyModifiers) -> bool {
+        if name == "enter" && self.ui.focused_input().is_some() {
+            // The system makes this of the key.
+            self.ui.edit(EditCommand::Enter);
+            self.settle();
+            return true;
+        }
         let key = Key {
             name: name.into(),
             shift: held.shift,
+            option: held.option,
             command: held.command,
             ..Key::default()
         };

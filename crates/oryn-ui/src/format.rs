@@ -21,7 +21,7 @@ pub(crate) fn size(bytes: u64) -> String {
 }
 
 /// A count of things: `1 item`, `12 items`.
-pub(crate) fn items(count: usize) -> String {
+pub fn items(count: usize) -> String {
     if count == 1 {
         "1 item".into()
     } else {

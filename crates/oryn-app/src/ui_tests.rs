@@ -3845,6 +3845,7 @@ mod batch_safe;
 mod batch_undo;
 mod extra_data;
 mod keep_never_replaces;
+mod new_window;
 mod tags;
 mod tags_follow;
 mod work_names;
