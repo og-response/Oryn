@@ -12,6 +12,7 @@ static ALLOCATOR: organza_macos::PageAlloc = organza_macos::PageAlloc;
 #[cfg(target_os = "macos")]
 fn main() {
     use std::path::PathBuf;
+    use std::time::Instant;
 
     use organza::WindowOptions;
     use oryn_ui::{Mode, Theme, View};
@@ -41,7 +42,8 @@ fn main() {
         ..Default::default()
     };
     organza_macos::run(options, move |ui| {
-        let wake = || organza_macos::on_main(|ui| ui.request_frame());
+        // The frame is drawn only if the news changes what is shown.
+        let wake = || organza_macos::on_main(|ui| ui.wake_at(Instant::now()));
         Box::new(disk::Browser::new(ui, &folder, view, wake))
     })
 }

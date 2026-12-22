@@ -726,6 +726,25 @@ fn a_change_leaves_the_pictures_of_the_other_files_and_what_the_window_said() {
 }
 
 #[test]
+fn a_change_out_of_sight_draws_nothing() {
+    let mut stage = Stage::with(View::default(), "/many");
+    stage.window.changed("/many");
+    let request = stage.window.next_list().expect("it is read again");
+    let mut names = stage.disk.pop().expect("it is the last one").1;
+    names[999] = "file 1000.txt".into();
+    let again = folder("/many", &names);
+    stage
+        .window
+        .listed(&mut stage.ui, request.ticket, Ok(again));
+    let info = FrameInfo {
+        frame: 1,
+        time: Instant::now(),
+    };
+    stage.window.frame(&mut stage.ui, &info);
+    assert!(!stage.ui.wants_frame());
+}
+
+#[test]
 fn a_folder_in_a_tab_behind_is_listed_again_only_when_the_tab_is_in_front() {
     let mut stage = Stage::new(Mode::List);
     stage.key_with("t", COMMAND);
