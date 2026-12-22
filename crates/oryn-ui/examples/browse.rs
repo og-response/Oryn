@@ -37,7 +37,7 @@ fn main() {
         width: 1440.,
         height: 900.,
         clear: view.theme.window_color(),
-        fit_screen: true,
+        min_size: Some((640., 420.)),
         ..Default::default()
     };
     organza_macos::run(options, move |ui| {

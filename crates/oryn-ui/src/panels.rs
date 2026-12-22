@@ -1,33 +1,21 @@
-//! What opens above the window: the View panel and the menus of the files.
+//! The View panel.
 
 use organza::taffy::style::Display;
 use organza::{
-    AccessValue, Color, El, FONT_SEMIBOLD, NodeId, Overlay, Point, Role, Slot, Ui, div, point, text,
+    AccessValue, Anchor, AnchorAlign, Color, El, FONT_SEMIBOLD, NodeId, Overlay, Role, Slot, Ui,
+    div, text,
 };
+use organza_files::SortKey;
 
-use crate::kit::{Kit, SMALL, Segments, at, show};
+use crate::kit::{Kit, Segments, at, show};
 use crate::message::Message;
-use crate::order::SortKey;
-use crate::view::{ICON, Mode, RowHeight, VIEWS, View, ViewInfo};
+use crate::view::{ICON, Mode, RowHeight, VIEWS, View, ViewInfo, sort_arrow};
 
 const SORTS: [(&str, SortKey); 3] = [
     ("Name", SortKey::Name),
     ("Date", SortKey::Modified),
     ("Size", SortKey::Size),
 ];
-
-/// Opens `panel` above the window. A press outside and Escape close it.
-fn open(ui: &mut Ui, kit: &Kit, panel: El) -> NodeId {
-    let dismiss = Box::new(kit.inbox.sends(Message::ClosePanel));
-    ui.open_overlay(
-        panel,
-        Overlay {
-            modal: true,
-            on_dismiss: Some(dismiss),
-            ..Default::default()
-        },
-    )
-}
 
 /// The View panel: the views, and the options of the one that is on.
 pub(crate) struct ViewPanel {
@@ -48,11 +36,6 @@ impl ViewPanel {
 
     /// Opens the panel under `button`, with their right edges in line.
     pub fn open(ui: &mut Ui, kit: &Kit, button: NodeId, view: &View) -> ViewPanel {
-        let under = ui.bounds(button).unwrap_or_default();
-        let corner = point(
-            (under.x + under.w - Self::WIDTH).max(8.),
-            under.y + under.h + 8.,
-        );
         let (sorts, rows, size) = (Segments::new(3), Segments::new(3), Slot::default());
         let (list, grid) = (Slot::default(), Slot::default());
         let views: [(Slot, Slot); 6] = Default::default();
@@ -74,7 +57,7 @@ impl ViewPanel {
             .child(option(kit, "Row height", rows.el(kit, "Row height", heights)).slot(&list))
             .child(option(kit, "Sort by", sorts.el(kit, "Sort by", sort)));
         let el = kit
-            .panel("View", corner, 14.)
+            .panel("View", 14.)
             .role(Role::Dialog)
             .w(Self::WIDTH)
             .p(12.)
@@ -82,7 +65,19 @@ impl ViewPanel {
             .gap(14.)
             .child(tiles)
             .child(options);
-        let node = open(ui, kit, el);
+        let overlay = Overlay {
+            modal: true,
+            // A press outside and Escape.
+            on_dismiss: Some(Box::new(kit.inbox.sends(Message::ClosePanel))),
+            anchor: Some(Anchor {
+                node: button,
+                gap: 8.,
+                align: AnchorAlign::End,
+                match_width: false,
+            }),
+            ..Default::default()
+        };
+        let node = ui.open_overlay(el, overlay);
         let panel = ViewPanel {
             kit: kit.clone(),
             node,
@@ -113,7 +108,7 @@ impl ViewPanel {
             let on = view.sort.key == key;
             (
                 if on {
-                    format!("{label} {}", view.sort.arrow())
+                    format!("{label} {}", sort_arrow(view.sort))
                 } else {
                     label.into()
                 },
@@ -222,90 +217,4 @@ fn icon_size(kit: &Kit, size: f32, shown: &Slot) -> El {
                 .tabular_numbers()
                 .text_color(kit.colors.dim),
         )
-}
-
-/// A line of a menu.
-pub(crate) enum Item {
-    Line,
-    /// Words, the key that does the same, and what it does, if that is built.
-    Act(&'static str, &'static str, Option<Message>),
-    /// An act that takes files away.
-    Danger(&'static str, &'static str),
-}
-
-const MENU_WIDTH: f32 = 264.;
-const ITEM: f32 = 30.;
-
-/// Opens a menu at `pointer`, or as near as the window has room for it.
-pub(crate) fn open_menu(
-    ui: &mut Ui,
-    kit: &Kit,
-    label: &str,
-    pointer: Point,
-    items: &[Item],
-) -> NodeId {
-    let height = 14.
-        + items
-            .iter()
-            .map(|i| if matches!(i, Item::Line) { 13. } else { ITEM })
-            .sum::<f32>();
-    let view = ui.viewport();
-    let corner = point(
-        pointer.x.min(view.w - MENU_WIDTH - 8.).max(8.),
-        pointer.y.min(view.h - height - 8.).max(8.),
-    );
-    let menu = kit
-        .panel(label, corner, 12.)
-        .role(Role::Menu)
-        .w(MENU_WIDTH)
-        .p(6.)
-        .flex_col()
-        .children(items.iter().map(|item| menu_item(kit, item)))
-        .on_key(|ui, _, key| {
-            match key.name.as_str() {
-                "down" => ui.focus_next(),
-                "up" => ui.focus_previous(),
-                _ => return false,
-            }
-            true
-        });
-    open(ui, kit, menu)
-}
-
-fn menu_item(kit: &Kit, item: &Item) -> El {
-    let colors = &kit.colors;
-    let (label, key, message, ink) = match item {
-        Item::Line => {
-            return div()
-                .px(10.)
-                .py(6.)
-                .flex_shrink_0()
-                .child(div().h(1.).bg(colors.line));
-        }
-        Item::Act(label, key, message) => (label, key, message.clone(), colors.text),
-        Item::Danger(label, key) => (label, key, None, colors.danger),
-    };
-    let works = message.is_some();
-    let el = kit
-        .control(label, message)
-        .role(Role::MenuItem)
-        .h(ITEM)
-        .px(10.)
-        .gap(10.)
-        .text_color(ink)
-        .child(text(*label).whitespace_nowrap().flex_1())
-        .child(
-            text(*key)
-                .whitespace_nowrap()
-                .text_size(SMALL)
-                .text_color(colors.dim),
-        );
-    if works {
-        let close = kit.inbox.sends(Message::ClosePanel);
-        el.hover_bg(colors.selected)
-            .focus_bg(colors.selected)
-            .on_click(close)
-    } else {
-        el.hover_bg(Color::TRANSPARENT)
-    }
 }

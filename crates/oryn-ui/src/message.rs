@@ -6,8 +6,8 @@ use std::collections::VecDeque;
 use std::rc::Rc;
 
 use organza::{Key, NodeId, PressEvent, Ui};
+use organza_files::SortKey;
 
-use crate::order::SortKey;
 use crate::view::{Mode, RowHeight};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -31,10 +31,8 @@ pub(crate) enum Message {
     ToggleDetails,
     ToggleViewPanel,
     ClosePanel,
-    /// A press in the file area.
-    Press(PressEvent),
-    /// A press of a screen reader on this tile.
-    PressTile(NodeId),
+    /// A press on a tile of the file area, or beside them.
+    Press(Option<NodeId>, PressEvent),
     /// Move the cursor, and stretch the selection to it if `extend`.
     Step {
         step: Step,

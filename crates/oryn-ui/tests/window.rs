@@ -5,12 +5,12 @@ use std::time::{Duration, Instant};
 
 use organza::text::FakeText;
 use organza::{
-    AccessNode, AccessValue, App, EditCommand, Event, FrameInfo, Key, KeyModifiers, Point,
+    AccessNode, AccessValue, App, EditCommand, Event, FrameInfo, Image, Key, KeyModifiers, Point,
     PointerButton, Role, Ui, div, point, size,
 };
+use organza_files::{Entry, ListingBuilder};
 use oryn_ui::{
-    Crumb, Entry, Folder, Found, Mode, Picture, Place, PlaceGroup, PlaceKind, SidebarPlace, Theme,
-    View, Window,
+    Crumb, Folder, Mode, Place, PlaceGroup, PlaceKind, SidebarPlace, Theme, View, Window,
 };
 
 const SHIFT: KeyModifiers = KeyModifiers {
@@ -55,7 +55,7 @@ fn disk() -> Disk {
 }
 
 fn folder(path: &str, names: &[String]) -> Folder {
-    let mut found = Found::default();
+    let mut found = ListingBuilder::default();
     for (i, name) in names.iter().enumerate() {
         let (folder, name) = (name.ends_with('/'), name.trim_end_matches('/'));
         let size = 1000 * (i as u64 + 1);
@@ -64,6 +64,7 @@ fn folder(path: &str, names: &[String]) -> Folder {
             folder,
             size,
             modified: 1_000_000 * i as i64,
+            ..Entry::default()
         });
     }
     let mut trail = vec![Crumb {
@@ -80,7 +81,7 @@ fn folder(path: &str, names: &[String]) -> Folder {
     }
     Folder {
         trail,
-        entries: found.sorted(),
+        entries: found.build(),
         now: 0,
     }
 }
@@ -179,9 +180,9 @@ impl Stage {
     }
 
     fn tile_nodes(&self) -> Vec<AccessNode> {
-        let files = self.node(Role::Group, "Files").expect("the files");
+        let files = self.node(Role::List, "Files").expect("the files");
         let mut tiles: Vec<_> = self.ui.access_tree();
-        tiles.retain(|n| n.parent == Some(files.id) && n.role == Role::Button);
+        tiles.retain(|n| n.parent == Some(files.id) && n.role == Role::ListItem);
         tiles.sort_by(|a, b| {
             (a.bounds.y, a.bounds.x)
                 .partial_cmp(&(b.bounds.y, b.bounds.x))
@@ -192,12 +193,19 @@ impl Stage {
 
     fn selected(&self) -> Vec<String> {
         let mut tiles = self.tile_nodes();
-        tiles.retain(|n| n.value == AccessValue::Toggled(true));
+        tiles.retain(|n| n.selected);
         tiles.into_iter().map(|n| n.label).collect()
     }
 
+    fn tile(&self, name: &str) -> AccessNode {
+        self.node(Role::ListItem, name)
+            .unwrap_or_else(|| panic!("no file {name:?}"))
+    }
+
+    /// The middle of a file or a button.
     fn middle(&self, label: &str) -> Point {
-        let at = self.button(label).bounds;
+        let tile = self.node(Role::ListItem, label);
+        let at = tile.unwrap_or_else(|| self.button(label)).bounds;
         point(at.x + at.w / 2., at.y + at.h / 2.)
     }
 
@@ -256,7 +264,7 @@ impl Stage {
 
     /// Turns the wheel. More than zero goes down.
     fn scroll(&mut self, by: f32) {
-        let files = self.node(Role::Group, "Files").expect("the files").bounds;
+        let files = self.node(Role::List, "Files").expect("the files").bounds;
         let pos = point(files.x + 20., files.y.max(0.) + 200.);
         self.ui.dispatch(Event::Scroll {
             pos,
@@ -421,7 +429,7 @@ fn a_large_folder_has_nodes_only_for_the_files_near_the_view() {
         );
         assert_eq!(stage.selected(), ["file 999.txt"]);
         let (last, files) = (
-            stage.button("file 999.txt").bounds,
+            stage.tile("file 999.txt").bounds,
             stage.ui.viewport().h - 44.,
         );
         assert!(
@@ -487,7 +495,7 @@ fn a_right_click_selects_the_file_under_it_and_opens_the_menu() {
         .node(Role::MenuItem, "Move to Trash")
         .expect("the item");
     assert!(!trash.can_press, "it has no function yet");
-    assert_eq!(trash.help, "Not available yet");
+    assert!(trash.disabled);
     let open = stage.node(Role::MenuItem, "Open").expect("the item").bounds;
     stage.click_at(point(open.x + 10., open.y + 10.));
     assert!(stage.node(Role::Menu, "Selected files").is_none());
@@ -560,7 +568,7 @@ fn another_window_size_closes_the_menu_and_fits_the_files_in() {
     assert!(stage.node(Role::Menu, "Selected files").is_none());
     let tiles = stage.tile_nodes();
     assert!(tiles.len() < before);
-    let files = stage.node(Role::Group, "Files").expect("the files").bounds;
+    let files = stage.node(Role::List, "Files").expect("the files").bounds;
     let right = tiles
         .iter()
         .map(|n| n.bounds.x + n.bounds.w)
@@ -582,7 +590,7 @@ fn a_narrow_window_leaves_room_for_the_files_and_a_wide_one_gets_everything_back
         stage.ui.set_viewport(size(width, 700.), 2.);
         stage.settle();
         assert_eq!(shown(&stage), expected, "at {width}");
-        let files = stage.node(Role::Group, "Files").expect("the files").bounds;
+        let files = stage.node(Role::List, "Files").expect("the files").bounds;
         assert!(files.w >= 470., "at {width} the files have {}", files.w);
     }
 }
@@ -642,15 +650,10 @@ fn pictures_are_asked_for_only_when_they_are_in_view() {
     }
     let names: Vec<_> = asked.iter().map(|r| r.file.as_str()).collect();
     assert_eq!(names, ["one.jpg", "two.jpg"]);
-    let pixels = vec![255; 224 * 152 * 4];
-    let picture = Picture {
-        width: 224,
-        height: 152,
-        pixels,
-    };
+    let picture = Image::new(224, 152, vec![255; 224 * 152 * 4]);
     stage
         .window
-        .pictured(&mut stage.ui, asked[0].ticket, Some(picture));
+        .pictured(&mut stage.ui, asked[0].ticket, picture);
     assert!(
         stage.window.next_picture().is_none(),
         "none is asked for twice"
@@ -658,9 +661,87 @@ fn pictures_are_asked_for_only_when_they_are_in_view() {
 }
 
 #[test]
+fn what_changes_in_a_folder_is_shown_and_the_rest_stays_as_it_was() {
+    let mut stage = Stage::with(
+        View {
+            mode: Mode::List,
+            ..View::default()
+        },
+        "/many",
+    );
+    stage.scroll(900.);
+    let seen = stage.tiles();
+    stage.click(&seen[10]);
+    stage.click_with(&seen[12], COMMAND);
+    let many = stage.disk.iter_mut().find(|(path, _)| *path == "/many");
+    let many = &mut many.expect("it is there").1;
+    many.retain(|name| *name != seen[12]);
+    many.push("a new one.txt".into());
+    let folders: Vec<_> = stage.window.folders().map(String::from).collect();
+    assert_eq!(folders, ["/many"]);
+    stage.window.changed("/home");
+    assert!(stage.window.next_list().is_none(), "it is not open");
+    stage.window.changed("/many");
+    stage.settle();
+    assert_eq!(stage.selected(), [seen[10].clone()]);
+    assert!(stage.has_text("1 of 1,000 selected, 38 KB"));
+    let now = stage.tiles();
+    assert!(!now.contains(&seen[12]));
+    assert_eq!(now[1..11], seen[..10], "it did not scroll");
+
+    stage.disk.retain(|(path, _)| *path != "/many");
+    stage.window.changed("/many");
+    stage.settle();
+    assert!(stage.tiles().is_empty());
+    assert!(stage.has_text("This folder cannot be read any more"));
+    assert!(stage.has_text("No such folder"));
+}
+
+#[test]
+fn a_change_leaves_the_pictures_of_the_other_files_and_what_the_window_said() {
+    let mut stage = Stage::with(View::default(), "/home/Photos");
+    let asked: Vec<_> = std::iter::from_fn(|| stage.window.next_picture()).collect();
+    assert_eq!(asked.len(), 2);
+    for request in asked {
+        let picture = Image::new(1, 1, vec![255; 4]);
+        stage
+            .window
+            .pictured(&mut stage.ui, request.ticket, picture);
+    }
+    stage.window.visit("/nowhere");
+    stage.settle();
+    assert!(stage.has_text("No such folder"));
+    let photos = stage
+        .disk
+        .iter_mut()
+        .find(|(path, _)| *path == "/home/Photos");
+    photos.expect("it is there").1.push("three.jpg".into());
+    stage.window.changed("/home/Photos");
+    stage.settle();
+    assert_eq!(stage.tiles(), ["one.jpg", "three.jpg", "two.jpg"]);
+    let asked: Vec<_> = std::iter::from_fn(|| stage.window.next_picture()).collect();
+    assert_eq!(asked.len(), 1);
+    assert_eq!(asked[0].file, "three.jpg");
+    assert!(stage.has_text("No such folder"), "it is not read yet");
+}
+
+#[test]
+fn a_folder_in_a_tab_behind_is_listed_again_only_when_the_tab_is_in_front() {
+    let mut stage = Stage::new(Mode::List);
+    stage.key_with("t", COMMAND);
+    stage.window.visit("/many");
+    stage.settle();
+    stage.disk[1].1.push("d.txt".into());
+    stage.window.changed("/home");
+    assert!(stage.window.next_list().is_none());
+    stage.click("home");
+    assert!(stage.tiles().contains(&"d.txt".to_string()));
+}
+
+#[test]
 fn a_screen_reader_can_select_and_open_without_a_mouse() {
     let mut stage = Stage::new(Mode::Grid);
-    let photos = stage.button("Photos");
+    let photos = stage.tile("Photos");
     assert!(stage.ui.access_press(photos.id));
     stage.settle();
     assert_eq!(stage.selected(), ["Photos"]);

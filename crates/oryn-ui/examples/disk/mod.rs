@@ -1,43 +1,106 @@
-//! A host for the window that reads the disk with `std::fs` and never writes.
-//! Oryn's own services take its place once the crate is part of the app.
+//! A host for the window that reads the disk and never writes. Oryn's own
+//! services take its place once the crate is part of the app.
 
-use std::fs;
-use std::os::macos::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use organza::{App, FrameInfo, Key, Ui};
+use organza::{App, FrameInfo, Image, Key, Ui};
+use organza_files::Watch;
 use oryn_ui::{
-    Crumb, Entry, Folder, Found, Picture, PictureRequest, PictureTicket, Place, PlaceGroup,
-    PlaceKind, SidebarPlace, View, Window,
+    Crumb, Folder, ListRequest, PictureRequest, PictureTicket, Place, PlaceGroup, PlaceKind,
+    SidebarPlace, View, Window,
 };
 
-/// The most pictures that are made at the same time. Each needs the whole
-/// picture in memory while it is made small.
+/// The most pictures that are made at the same time.
 const PICTURES: usize = 2;
-/// The largest file a picture is made of, in bytes.
-const LARGEST: u64 = 40 << 20;
-/// The `st_flags` bit of a file the system hides.
-const HIDDEN: u32 = 0x8000;
+/// How long to leave a folder that keeps changing alone, counted in the time
+/// that reading it takes. So it takes a tenth of a processor at most.
+const REST: u32 = 9;
 
 enum Answer {
-    Listed(u32, Result<Folder, String>),
-    Pictured(PictureTicket, Option<Picture>),
+    Listed {
+        ticket: u32,
+        folder: Result<Folder, String>,
+        path: String,
+        /// A new watch on the folder, if it was not open before.
+        watch: Option<Watching>,
+        took: Duration,
+    },
+    Pictured(PictureTicket, Option<Image>),
+}
+
+/// Hears the changes of a folder.
+struct Watching {
+    changed: Arc<AtomicBool>,
+    _watch: Watch,
+}
+
+impl Watching {
+    /// None when the system does not tell of the changes of this folder.
+    fn new(path: &Path, wake: fn()) -> Option<Watching> {
+        let changed = Arc::new(AtomicBool::new(false));
+        let heard = changed.clone();
+        // Many changes are one until a frame sees them, also while the window is hidden.
+        let watch = Watch::new(path, move || {
+            if !heard.swap(true, Ordering::AcqRel) {
+                wake();
+            }
+        });
+        Some(Watching {
+            changed,
+            _watch: watch.ok()?,
+        })
+    }
+
+    fn take(&self) -> bool {
+        self.changed.swap(false, Ordering::AcqRel)
+    }
+}
+
+/// An open folder.
+struct Watched {
+    path: String,
+    watch: Option<Watching>,
+    /// When it was read last, and how long that took.
+    read: Instant,
+    took: Duration,
+}
+
+/// Where the threads bring their answers.
+#[derive(Clone)]
+struct Outbox {
+    sender: Sender<Answer>,
+    /// Asks for a frame, from any thread.
+    wake: fn(),
+}
+
+impl Outbox {
+    fn send(&self, answer: Answer) {
+        // No one listens once the window has closed.
+        let _ = self.sender.send(answer);
+        (self.wake)();
+    }
+
+    /// Does `work` on a thread of its own and has its answer taken in a frame.
+    fn start(&self, work: impl FnOnce(&Outbox) -> Answer + Send + 'static) {
+        let outbox = self.clone();
+        thread::spawn(move || outbox.send(work(&outbox)));
+    }
 }
 
 /// The window and the threads that work for it.
 pub struct Browser {
     pub window: Window,
-    sender: Sender<Answer>,
+    outbox: Outbox,
     answers: Receiver<Answer>,
-    /// The pictures that are being made.
+    /// How many pictures are being made.
     making: usize,
-    /// Asks for a frame, from any thread.
-    wake: fn(),
-    zone: i64,
+    /// The folders that are open.
+    watched: Vec<Watched>,
 }
 
 impl Browser {
@@ -47,46 +110,103 @@ impl Browser {
         let (sender, answers) = channel();
         Browser {
             window,
-            sender,
+            outbox: Outbox { sender, wake },
             answers,
             making: 0,
-            wake,
-            zone: zone(),
+            watched: Vec::new(),
         }
     }
 
-    /// Does `work` on a thread of its own and has its answer taken in a frame.
-    fn start(&self, work: impl FnOnce() -> Answer + Send + 'static) {
-        let (sender, wake) = (self.sender.clone(), self.wake);
-        thread::spawn(move || {
-            // No one listens once the window has closed.
-            let _ = sender.send(work());
-            wake();
+    /// Has a folder listed on another thread, and watched if it is a new one.
+    fn list(&self, request: ListRequest) {
+        let path = match request.place {
+            Place::At(path) => PathBuf::from(path),
+            Place::Inside { parent, name } => Path::new(&parent).join(name),
+        };
+        let name = path.to_string_lossy().to_string();
+        let last = self.watched.iter().find(|w| w.path == name);
+        let rest = last.filter(|_| request.again).map_or(Duration::ZERO, |w| {
+            (w.took * REST).saturating_sub(w.read.elapsed())
         });
+        self.outbox.start(move |outbox| {
+            thread::sleep(rest);
+            // It is there before the folder is read, so that no change is missed.
+            let watch = if request.again {
+                None
+            } else {
+                Watching::new(&path, outbox.wake)
+            };
+            let start = Instant::now();
+            Answer::Listed {
+                ticket: request.ticket,
+                folder: list(&path),
+                path: name,
+                watch,
+                took: start.elapsed(),
+            }
+        });
+    }
+
+    fn picture(&mut self, request: PictureRequest) {
+        self.making += 1;
+        self.outbox.start(move |_| {
+            let path = Path::new(&request.folder).join(&request.file);
+            let image = organza_macos::load_image_covering(&path, request.width, request.height);
+            Answer::Pictured(request.ticket, image.ok())
+        });
+    }
+
+    fn take(&mut self, ui: &mut Ui, answer: Answer) {
+        match answer {
+            Answer::Listed {
+                ticket,
+                folder,
+                path,
+                watch,
+                took,
+            } => {
+                self.window.listed(ui, ticket, folder);
+                let now = Watched {
+                    path,
+                    watch,
+                    read: Instant::now(),
+                    took,
+                };
+                match self.watched.iter_mut().find(|w| w.path == now.path) {
+                    Some(w) if now.watch.is_none() => (w.read, w.took) = (now.read, took),
+                    Some(w) => *w = now,
+                    None => self.watched.push(now),
+                }
+                let window = &self.window;
+                self.watched
+                    .retain(|w| window.folders().any(|path| path == w.path));
+            }
+            Answer::Pictured(ticket, image) => {
+                self.making -= 1;
+                self.window.pictured(ui, ticket, image);
+            }
+        }
     }
 }
 
 impl App for Browser {
     fn frame(&mut self, ui: &mut Ui, info: &FrameInfo) {
         while let Ok(answer) = self.answers.try_recv() {
-            match answer {
-                Answer::Listed(ticket, folder) => self.window.listed(ui, ticket, folder),
-                Answer::Pictured(ticket, picture) => {
-                    self.making -= 1;
-                    self.window.pictured(ui, ticket, picture);
-                }
+            self.take(ui, answer);
+        }
+        for folder in &self.watched {
+            if folder.watch.as_ref().is_some_and(Watching::take) {
+                self.window.changed(&folder.path);
             }
         }
         self.window.frame(ui, info);
         while let Some(request) = self.window.next_list() {
-            let zone = self.zone;
-            self.start(move || Answer::Listed(request.ticket, list(&request.place, zone)));
+            self.list(request);
         }
         while self.making < PICTURES
             && let Some(request) = self.window.next_picture()
         {
-            self.making += 1;
-            self.start(move || Answer::Pictured(request.ticket, picture(&request)));
+            self.picture(request);
         }
     }
 
@@ -100,41 +220,14 @@ fn home() -> PathBuf {
 }
 
 /// Lists a folder without the files the system hides.
-pub fn list(place: &Place, zone: i64) -> Result<Folder, String> {
-    let path = match place {
-        Place::At(path) => PathBuf::from(path),
-        Place::Inside { parent, name } => Path::new(parent).join(name),
-    };
-    let files = fs::read_dir(&path).map_err(|e| format!("Cannot open {}: {e}", path.display()))?;
-    let mut found = Found::default();
-    // A file that goes away while the folder is read is left out.
-    for file in files.flatten() {
-        let name = file.file_name();
-        let name = name.to_string_lossy();
-        let Ok(facts) = file.metadata() else { continue };
-        if name.starts_with('.') || facts.st_flags() & HIDDEN != 0 {
-            continue;
-        }
-        let folder = if facts.is_symlink() {
-            file.path().is_dir()
-        } else {
-            facts.is_dir()
-        };
-        let modified = facts.st_mtime() + zone;
-        found.push(Entry {
-            name: &name,
-            folder,
-            size: facts.len(),
-            modified,
-        });
-    }
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs() as i64);
+pub fn list(path: &Path) -> Result<Folder, String> {
+    let entries = organza_files::list(path, |file| !file.hidden)
+        .map_err(|e| format!("Cannot open {}: {e}", path.display()))?;
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
     Ok(Folder {
-        trail: trail(&path),
-        entries: found.sorted(),
-        now: now + zone,
+        trail: trail(path),
+        entries,
+        now: now.map_or(0, |d| d.as_secs() as i64),
     })
 }
 
@@ -185,56 +278,4 @@ fn places() -> Vec<PlaceGroup> {
             vec![place(PlaceKind::Disk, "Macintosh HD", "/".into())],
         ),
     ]
-}
-
-/// The seconds that local time is ahead of UTC. `std` does not know them.
-pub fn zone() -> i64 {
-    let read = || {
-        let out = Command::new("date").arg("+%z").output().ok()?;
-        let offset: i64 = String::from_utf8(out.stdout).ok()?.trim().parse().ok()?;
-        Some((offset / 100 * 60 + offset % 100) * 60)
-    };
-    read().unwrap_or(0)
-}
-
-/// Makes a picture small, on the thread that calls. It keeps the middle and
-/// takes the mean of the pixels that fall on one.
-fn picture(request: &PictureRequest) -> Option<Picture> {
-    let path = Path::new(&request.folder).join(&request.file);
-    if fs::metadata(&path).ok()?.len() > LARGEST {
-        return None;
-    }
-    let whole = organza_macos::load_image(&path).ok()?;
-    let (width, height) = (request.width as usize, request.height as usize);
-    let (from_w, from_h) = (whole.width as usize, whole.height as usize);
-    let scale = (from_w as f64 / width as f64).min(from_h as f64 / height as f64);
-    let left = (from_w as f64 - width as f64 * scale) / 2.;
-    let top = (from_h as f64 - height as f64 * scale) / 2.;
-    let span = |start: f64, i: usize, end: usize| {
-        let from = ((start + i as f64 * scale) as usize).min(end - 1);
-        let to = ((start + (i + 1) as f64 * scale) as usize).clamp(from + 1, end);
-        from..to
-    };
-    let mut pixels = Vec::with_capacity(width * height * 4);
-    for y in 0..height {
-        for x in 0..width {
-            let (columns, rows) = (span(left, x, from_w), span(top, y, from_h));
-            let count = (columns.len() * rows.len()) as u32;
-            let mut sum = [0u32; 4];
-            for row in rows {
-                let line = &whole.pixels[(row * from_w + columns.start) * 4..][..columns.len() * 4];
-                for pixel in line.as_chunks::<4>().0 {
-                    sum.iter_mut()
-                        .zip(pixel)
-                        .for_each(|(sum, part)| *sum += u32::from(*part));
-                }
-            }
-            pixels.extend(sum.map(|sum| (sum / count) as u8));
-        }
-    }
-    Some(Picture {
-        width: request.width,
-        height: request.height,
-        pixels,
-    })
 }

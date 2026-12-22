@@ -3,22 +3,23 @@
 
 use std::collections::VecDeque;
 
-use organza::{App, FrameInfo, Key, NodeId, PointerButton, PressEvent, Size, Ui, div};
+use organza::{App, FrameInfo, Image, Key, NodeId, PointerButton, PressEvent, Size, Slot, Ui, div};
 
 use crate::details::{self, Details};
 use crate::files::{Files, thumb};
-use crate::folder::{Arrival, Folder, Place, Tab, Travel};
+use crate::folder::{Arrival, Folder, Open, Place, Tab, Travel};
 use crate::icons::Icons;
 use crate::kind::is_picture;
-use crate::kit::{Kit, page};
+use crate::kit::{Kit, at, page};
+use crate::menus;
 use crate::message::{Inbox, Message, Step, for_key};
-use crate::panels::{Item, ViewPanel, open_menu};
-use crate::pictures::{Picture, PictureRequest, PictureTicket, Pictures};
+use crate::panels::ViewPanel;
+use crate::pictures::{PictureRequest, PictureTicket, Pictures};
 use crate::sidebar::{self, PlaceGroup, Sidebar};
 use crate::status::Status;
 use crate::strip::Strip;
 use crate::toolbar::Toolbar;
-use crate::view::{ICON, Mode, View};
+use crate::view::{ICON, Mode, View, sort_clicked};
 
 /// The least width that the files get. What stands beside them gives way.
 const FILES: f32 = 480.;
@@ -28,6 +29,8 @@ const FILES: f32 = 480.;
 pub struct ListRequest {
     pub ticket: u32,
     pub place: Place,
+    /// Whether the folder is open and is listed again because it changed.
+    pub again: bool,
 }
 
 /// Oryn's window. The host runs its frames, takes its requests after each one
@@ -45,7 +48,7 @@ pub struct Window {
     lists: VecDeque<ListRequest>,
     thumbs: Pictures,
     preview: Pictures,
-    panel: Option<Panel>,
+    panel: Option<ViewPanel>,
     /// The size of the window at the last frame.
     size: Size,
     beside: Beside,
@@ -72,11 +75,6 @@ struct Parts {
     status: Status,
 }
 
-enum Panel {
-    View(Box<ViewPanel>),
-    Menu(NodeId),
-}
-
 /// How a press or a key changes the selection.
 #[derive(Clone, Copy, PartialEq)]
 enum Pick {
@@ -90,33 +88,30 @@ enum Pick {
 
 impl Parts {
     fn mount(ui: &mut Ui, kit: Kit, places: &[PlaceGroup]) -> Parts {
-        let mut parts = Parts {
-            root: None,
-            sidebar: Sidebar::new(kit.clone()),
-            strip: Strip::new(kit.clone()),
-            toolbar: Toolbar::new(kit.clone()),
-            files: Files::new(kit.clone()),
-            details: Details::new(kit.clone()),
-            status: Status::new(kit.clone()),
-            kit,
-        };
-        let middle = div()
-            .flex_1()
-            .min_h_0()
-            .flex_row()
-            .child(parts.files.el())
-            .child(parts.details.el());
+        let mut sidebar = Sidebar::new(kit.clone());
+        let strip = Strip::new(kit.clone());
+        let toolbar = Toolbar::new(kit.clone());
+        let details = Details::new(kit.clone());
+        let status = Status::new(kit.clone());
+        let middle = Slot::default();
         let main = div()
             .flex_1()
             .min_w_0()
             .flex_col()
-            .child(parts.strip.el())
-            .child(parts.toolbar.el())
-            .child(middle)
-            .child(parts.status.el());
-        let (keys, buttons) = (parts.kit.inbox.clone(), parts.kit.inbox.clone());
-        let page = page(&parts.kit.colors)
-            .child(parts.sidebar.el(places))
+            .child(strip.el())
+            .child(toolbar.el())
+            .child(
+                div()
+                    .slot(&middle)
+                    .flex_1()
+                    .min_h_0()
+                    .flex_row()
+                    .child(details.el()),
+            )
+            .child(status.el());
+        let (keys, buttons) = (kit.inbox.clone(), kit.inbox.clone());
+        let page = page(&kit.colors)
+            .child(sidebar.el(places))
             .child(main)
             // Organza ends the focus with Escape, so the page has to hear it first.
             .on_key(move |ui, _, key| {
@@ -135,8 +130,16 @@ impl Parts {
                 buttons.send(ui, message);
                 true
             });
-        parts.root = ui.append(ui.root(), page);
-        parts
+        Parts {
+            root: ui.append(ui.root(), page),
+            sidebar,
+            strip,
+            toolbar,
+            files: Files::mount(ui, kit.clone(), at(&middle)),
+            details,
+            status,
+            kit,
+        }
     }
 }
 
@@ -195,6 +198,21 @@ impl Window {
         self.ask(Place::At(path.into()), Travel::To);
     }
 
+    /// The folders of all tabs, by their paths.
+    pub fn folders(&self) -> impl Iterator<Item = &str> {
+        let open = self.tabs.iter().map(|tab| &tab.open);
+        open.filter(|open| open.is_here()).map(Open::path)
+    }
+
+    /// Says that something changed in the folder at `path`. The tab in front
+    /// asks for its files again, and another tab does when it comes to the front.
+    pub fn changed(&mut self, path: &str) {
+        for tab in self.tabs.iter_mut().filter(|tab| tab.open.path() == path) {
+            tab.is_stale();
+        }
+        self.list_again();
+    }
+
     /// The next folder to list.
     pub fn next_list(&mut self) -> Option<ListRequest> {
         self.lists.pop_front()
@@ -216,9 +234,15 @@ impl Window {
 
     /// Brings the answer to a [`ListRequest`]: the folder, or why it cannot be shown.
     pub fn listed(&mut self, ui: &mut Ui, ticket: u32, folder: Result<Folder, String>) {
-        let Some(index) = self.tabs.iter().position(|t| t.is_waiting_for(ticket)) else {
+        let mut tabs = self.tabs.iter().enumerate();
+        let Some((index, travel)) = tabs.find_map(|(i, tab)| Some((i, tab.waiting(ticket)?)))
+        else {
             return;
         };
+        if travel == Travel::Stay {
+            self.refresh(ui, index, folder);
+            return self.list_again();
+        }
         let front = index == self.current;
         let tab = &mut self.tabs[index];
         let offset = if front {
@@ -232,12 +256,39 @@ impl Window {
                 self.tabs[index].open.offset = arrival.offset;
                 self.show_tabs(ui);
             }
-            None => self.show_status(ui),
+            None => {
+                self.show_status(ui);
+                self.list_again();
+            }
         }
     }
 
+    /// Shows what is in the folder of a tab now, and leaves the rest as it was.
+    fn refresh(&mut self, ui: &mut Ui, index: usize, folder: Result<Folder, String>) {
+        let front = index == self.current;
+        let shown: Vec<u32> = if front {
+            self.thumbs
+                .entries()
+                .chain(self.preview.entries())
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let tab = &mut self.tabs[index];
+        let Some(moves) = tab.refresh(folder, &shown).filter(|_| front) else {
+            return;
+        };
+        self.ticket += 2;
+        self.thumbs
+            .carry(ui, self.ticket - 1, |entry| moves.to_same(entry));
+        self.preview
+            .carry(ui, self.ticket, |entry| moves.to_same(entry));
+        self.parts.files.refill(ui, &self.tabs[index].open);
+        self.show_selection(ui);
+    }
+
     /// Brings the answer to a [`PictureRequest`]. Without a picture the file keeps its symbol.
-    pub fn pictured(&mut self, ui: &mut Ui, ticket: PictureTicket, picture: Option<Picture>) {
+    pub fn pictured(&mut self, ui: &mut Ui, ticket: PictureTicket, picture: Option<Image>) {
         let open = &self.tabs[self.current].open;
         if self.thumbs.is(ticket.set) {
             if self.thumbs.arrived(ui, ticket, picture) {
@@ -258,7 +309,15 @@ impl Window {
         self.lists.push_back(ListRequest {
             ticket: self.ticket,
             place,
+            again: travel == Travel::Stay,
         });
+    }
+
+    /// Has the folder in front listed again if it changed.
+    fn list_again(&mut self) {
+        if let Some(path) = self.tabs[self.current].again().map(String::from) {
+            self.ask(Place::At(path), Travel::Stay);
+        }
     }
 
     fn travel(&mut self, travel: Travel) {
@@ -308,10 +367,11 @@ impl Window {
                 self.restyle(ui);
             }
             Message::Sort(key) => {
-                self.view.sort = self.view.sort.clicked(key);
-                self.tabs[self.current].open.sort(self.view.sort);
+                self.view.sort = sort_clicked(self.view.sort, key);
+                let open = &mut self.tabs[self.current].open;
+                open.sort(self.view.sort);
                 self.parts.files.show_titles(ui, &self.view);
-                self.parts.files.refill();
+                self.parts.files.refill(ui, open);
                 self.show_options(ui);
             }
             Message::ToggleSidebar => {
@@ -326,15 +386,12 @@ impl Window {
             Message::ToggleViewPanel => {
                 let button = self.parts.toolbar.view_button();
                 self.close_panel(ui);
-                let panel = ViewPanel::open(ui, &self.parts.kit, button, &self.view);
-                self.panel = Some(Panel::View(Box::new(panel)));
+                self.panel = Some(ViewPanel::open(ui, &self.parts.kit, button, &self.view));
             }
             Message::ClosePanel => self.close_panel(ui),
-            Message::Press(press) => self.press(ui, press),
-            Message::PressTile(node) => {
-                if let Some(index) = self.parts.files.tile_of(node) {
-                    self.pick(ui, index, Pick::Only);
-                }
+            Message::Press(tile, press) => {
+                let index = tile.and_then(|node| self.parts.files.tile_of(node));
+                self.press(ui, index, press);
             }
             Message::Step { step, extend } => self.step(ui, step, extend),
             Message::Open => self.open_selected(),
@@ -364,7 +421,7 @@ impl Window {
                 let open = &mut self.tabs[self.current].open;
                 if open.filter != filter {
                     open.filter(filter);
-                    self.parts.files.refill();
+                    self.parts.files.refill(ui, open);
                     self.show_selection(ui);
                 }
             }
@@ -372,16 +429,17 @@ impl Window {
         }
     }
 
-    fn press(&mut self, ui: &mut Ui, press: PressEvent) {
-        let open = &mut self.tabs[self.current].open;
-        let index = self.parts.files.tile_at(press.local, open.order.len());
+    fn press(&mut self, ui: &mut Ui, index: Option<usize>, press: PressEvent) {
+        let open = &self.tabs[self.current].open;
         let held = press.modifiers;
         if press.button == PointerButton::Secondary {
             match index {
-                Some(index) if !open.selection.contains(open.order[index]) => {
-                    self.pick(ui, index, Pick::Only);
+                Some(index) => {
+                    let entry = open.order.get(index);
+                    if !entry.is_some_and(|&entry| open.selection.contains(entry)) {
+                        self.pick(ui, index, Pick::Only);
+                    }
                 }
-                Some(_) => {}
                 None => self.update(ui, Message::ClearSelection),
             }
             return self.open_file_menu(ui, press.pos);
@@ -429,7 +487,7 @@ impl Window {
             .selection
             .cursor
             .and_then(|cursor| open.index_of(cursor));
-        let Some(index) = self.parts.files.stepped(from, step, open.order.len()) else {
+        let Some(index) = self.parts.files.stepped(from, step) else {
             return;
         };
         self.pick(
@@ -441,9 +499,7 @@ impl Window {
                 Pick::Only
             },
         );
-        self.parts
-            .files
-            .reveal(ui, &self.tabs[self.current].open, &self.view, index);
+        self.parts.files.reveal(ui, index);
         self.parts.files.focus(ui);
     }
 
@@ -467,59 +523,21 @@ impl Window {
     }
 
     fn open_file_menu(&mut self, ui: &mut Ui, at: organza::Point) {
-        use Item::{Act, Danger, Line};
         let open = &self.tabs[self.current].open;
-        let single = open
-            .selection
-            .single()
-            .map(|i| open.entries.get(i as usize));
-        let (label, items) = if open.selection.count() > 0 {
-            let opens = single.filter(|file| file.folder).map(|_| Message::Open);
-            let items = vec![
-                Act("Open", "↩", opens),
-                Act("Quick View", "F3", None),
-                Line,
-                Act("Copy to…", "F5", None),
-                Act("Move to…", "F6", None),
-                Act("Add to Shelf", "", None),
-                Line,
-                Act("Rename", "F2", None),
-                Act("Compress", "", None),
-                Line,
-                Danger("Move to Trash", "F8"),
-                Line,
-                Act("All commands", "⌘P", None),
-            ];
-            ("Selected files", items)
+        let kit = &self.parts.kit;
+        let menu = if open.selection.count() > 0 {
+            let single = open.selection.single();
+            let folder = single.is_some_and(|i| open.entries.get(i as usize).folder);
+            menus::files(&kit.inbox, folder)
         } else {
-            let items = vec![
-                Act("New folder", "F7", None),
-                Act("Open in Terminal", "F9", None),
-                Line,
-                Act("List", "⌘1", Some(Message::Show(Mode::List))),
-                Act("Grid", "⌘2", Some(Message::Show(Mode::Grid))),
-                Act("Select all", "⌘A", Some(Message::SelectAll)),
-                Line,
-                Act("Search everywhere", "⇧⌘F", None),
-                Act("All commands", "⌘P", None),
-            ];
-            ("Folder", items)
+            menus::folder(&kit.inbox)
         };
-        self.close_panel(ui);
-        self.panel = Some(Panel::Menu(open_menu(
-            ui,
-            &self.parts.kit,
-            label,
-            at,
-            &items,
-        )));
+        kit.menus.open_menu(ui, at, menu);
     }
 
     fn close_panel(&mut self, ui: &mut Ui) {
-        match self.panel.take() {
-            Some(Panel::View(panel)) => ui.close_overlay(panel.node),
-            Some(Panel::Menu(menu)) => ui.close_overlay(menu),
-            None => {}
+        if let Some(panel) = self.panel.take() {
+            ui.close_overlay(panel.node);
         }
     }
 
@@ -592,6 +610,7 @@ impl Window {
                 cursor: None,
             },
         );
+        self.list_again();
     }
 
     fn show_tabs(&self, ui: &mut Ui) {
@@ -608,12 +627,10 @@ impl Window {
         toolbar.show_steps(ui, back.is_some(), forward.is_some());
         toolbar.show_search(ui, &tab.open);
         self.parts.sidebar.mark(ui, tab.open.path());
-        self.parts.files.refill();
-        self.parts
-            .files
-            .scroll_to(ui, &tab.open, &self.view, arrival.offset);
+        self.parts.files.refill(ui, &tab.open);
+        self.parts.files.scroll_to(ui, arrival.offset);
         if let Some(index) = arrival.cursor {
-            self.parts.files.reveal(ui, &tab.open, &self.view, index);
+            self.parts.files.reveal(ui, index);
         }
         self.parts.files.focus(ui);
         self.restart_pictures(ui);
@@ -628,7 +645,7 @@ impl Window {
     }
 
     fn show_options(&self, ui: &mut Ui) {
-        if let Some(Panel::View(panel)) = &self.panel {
+        if let Some(panel) = &self.panel {
             panel.show(ui, &self.view);
         }
     }
@@ -654,7 +671,6 @@ impl Window {
     }
 
     fn show_selection(&mut self, ui: &mut Ui) {
-        self.tabs[self.current].trouble = None;
         let open = &self.tabs[self.current].open;
         self.parts.files.mark(ui, open);
         let shown = open
@@ -670,15 +686,15 @@ impl Window {
 impl App for Window {
     fn frame(&mut self, ui: &mut Ui, _: &FrameInfo) {
         if self.size != ui.viewport() {
-            // A panel stands where its button or the pointer was.
             self.size = ui.viewport();
-            self.close_panel(ui);
             if self.room() != self.beside {
                 self.show_beside(ui);
                 self.show_selection(ui);
             }
         }
         while let Some(message) = self.inbox.next() {
+            // The user has gone on.
+            self.tabs[self.current].trouble = None;
             self.update(ui, message);
         }
         let open = &self.tabs[self.current].open;

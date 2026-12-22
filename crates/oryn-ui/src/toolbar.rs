@@ -8,7 +8,7 @@ use organza::{
 
 use crate::folder::{Crumb, Open};
 use crate::icons::Glyph;
-use crate::kit::{Kit, at, line, show};
+use crate::kit::{Kit, at, enable, line, show};
 use crate::message::Message;
 use crate::view::{Mode, View};
 
@@ -20,14 +20,16 @@ const SEARCH: [f32; 2] = [238., 160.];
 
 pub(crate) struct Toolbar {
     kit: Kit,
-    /// Back and Forward: one that works and one that does not, of which one is shown.
-    back: [Slot; 2],
-    forward: [Slot; 2],
+    back: Slot,
+    forward: Slot,
     path: Slot,
-    search: Slot,
     search_box: Slot,
+    /// The search field.
     field: Slot,
+    /// The button of the View panel, its icon and its word.
     view: Slot,
+    view_icon: Slot,
+    view_word: Slot,
     panes: Slot,
     details: Slot,
 }
@@ -36,13 +38,14 @@ impl Toolbar {
     pub fn new(kit: Kit) -> Toolbar {
         Toolbar {
             kit,
-            back: Default::default(),
-            forward: Default::default(),
+            back: Slot::default(),
+            forward: Slot::default(),
             path: Slot::default(),
-            search: Slot::default(),
             search_box: Slot::default(),
             field: Slot::default(),
             view: Slot::default(),
+            view_icon: Slot::default(),
+            view_word: Slot::default(),
             panes: Slot::default(),
             details: Slot::default(),
         }
@@ -50,20 +53,24 @@ impl Toolbar {
 
     pub fn el(&self) -> El {
         let kit = &self.kit;
-        let step = |glyph, label: &str, message: Message, slots: &[Slot; 2]| {
-            div()
-                .flex_row()
-                .child(
-                    kit.icon_button(glyph, 18., label, Some(message))
-                        .slot(&slots[0])
-                        .hidden(),
-                )
-                .child(
-                    kit.icon_button(glyph, 18., label, None)
-                        .access_help("")
-                        .slot(&slots[1]),
-                )
+        let step = |glyph, label: &str, message: Message, slot: &Slot| {
+            kit.icon_button(glyph, 18., label, Some(message)).slot(slot)
         };
+        let inbox = kit.inbox.clone();
+        let field = text_input("")
+            .slot(&self.field)
+            .access_label("Search")
+            .w_full()
+            .h(26.)
+            .px(6.)
+            .py(4.)
+            .rounded(7.)
+            .text_color(kit.colors.text)
+            .focus_ring(kit.colors.accent, 2., -1.)
+            .on_change(move |ui, id| {
+                let text = ui.input_text(id).unwrap_or_default().to_string();
+                inbox.send(ui, Message::Filter(text));
+            });
         let path = div()
             .flex_1()
             .min_w_0()
@@ -98,13 +105,7 @@ impl Toolbar {
                     .w(SEARCH[0])
                     .text_color(kit.colors.muted)
                     .child(kit.icon(Glyph::Search, 15.))
-                    .child(
-                        div()
-                            .slot(&self.search)
-                            .flex_1()
-                            .min_w_0()
-                            .overflow_hidden(),
-                    ),
+                    .child(div().flex_1().min_w_0().overflow_hidden().child(field)),
             );
         let button = |glyph, size, label: &str| {
             kit.control(label, None)
@@ -139,7 +140,7 @@ impl Toolbar {
             )
             .child(path)
             .child(button(Glyph::Plus, 15., "New"))
-            .child(div().slot(&self.view).flex_shrink_0())
+            .child(self.view_el())
             .child(button(Glyph::Panes, 17., "Two panes").slot(&self.panes))
             .child(
                 kit.icon_button(Glyph::Details, 17., "Details", Some(Message::ToggleDetails))
@@ -175,10 +176,8 @@ impl Toolbar {
 
     /// Shows whether there is a way back and forward.
     pub fn show_steps(&self, ui: &mut Ui, back: bool, forward: bool) {
-        for (slots, works) in [(&self.back, back), (&self.forward, forward)] {
-            show(ui, at(&slots[0]), Display::Flex, works);
-            show(ui, at(&slots[1]), Display::Flex, !works);
-        }
+        enable(ui, at(&self.back), back);
+        enable(ui, at(&self.forward), forward);
     }
 
     fn crumb(&self, crumb: &Crumb, last: bool) -> El {
@@ -202,26 +201,13 @@ impl Toolbar {
             .text_color(self.kit.colors.dim)
     }
 
-    /// Puts a search field for the folder in place, with what was searched for in it.
+    /// Shows which folder the search is for, and what is searched for in it.
     pub fn show_search(&self, ui: &mut Ui, open: &Open) {
-        let (kit, inbox) = (&self.kit, self.kit.inbox.clone());
-        let field = text_input(&open.filter)
-            .slot(&self.field)
-            .access_label("Search")
-            .placeholder(&format!("Search {}", open.label()))
-            .w_full()
-            .h(26.)
-            .px(6.)
-            .py(4.)
-            .rounded(7.)
-            .text_color(kit.colors.text)
-            .focus_ring(kit.colors.accent, 2., -1.)
-            .on_change(move |ui, id| {
-                let text = ui.input_text(id).unwrap_or_default().to_string();
-                inbox.send(ui, Message::Filter(text));
-            });
-        ui.clear_children(at(&self.search));
-        ui.append(at(&self.search), field);
+        let field = at(&self.field);
+        ui.set_placeholder(field, &format!("Search {}", open.label()));
+        if ui.input_text(field) != Some(&open.filter) {
+            ui.set_input_text(field, &open.filter);
+        }
     }
 
     pub fn focus_search(&self, ui: &mut Ui) {
@@ -234,9 +220,12 @@ impl Toolbar {
 
     /// Shows the name and the icon of the view, and whether the details are open.
     pub fn show_view(&self, ui: &mut Ui, view: &View) {
-        let kit = &self.kit;
-        ui.clear_children(at(&self.view));
-        ui.append(at(&self.view), view_button(kit, view.mode));
+        let (kit, label) = (&self.kit, view.mode.label());
+        ui.set_access(at(&self.view), |a| a.label = Some(format!("View: {label}")));
+        ui.set_text(at(&self.view_word), label);
+        if let Some(icon) = kit.icons.get(view.mode.glyph()) {
+            ui.set_icon(at(&self.view_icon), icon);
+        }
         let on = view.details;
         ui.set_access(at(&self.details), |a| a.value = AccessValue::Toggled(on));
         ui.set_paint(at(&self.details), |p| {
@@ -253,24 +242,23 @@ impl Toolbar {
         });
     }
 
+    fn view_el(&self) -> El {
+        let kit = &self.kit;
+        kit.control("View", Some(Message::ToggleViewPanel))
+            .slot(&self.view)
+            .role(Role::PopUpButton)
+            .gap(7.)
+            .h(HEIGHT)
+            .px(11.)
+            .rounded(9.)
+            .bg(kit.colors.field)
+            .child(kit.icon(Mode::default().glyph(), 16.).slot(&self.view_icon))
+            .child(text("").slot(&self.view_word).whitespace_nowrap())
+            .child(kit.icon(Glyph::Down, 12.))
+    }
+
     /// The button under which the View panel opens.
     pub fn view_button(&self) -> NodeId {
         at(&self.view)
     }
-}
-
-fn view_button(kit: &Kit, mode: Mode) -> El {
-    kit.control(
-        &format!("View: {}", mode.label()),
-        Some(Message::ToggleViewPanel),
-    )
-    .role(Role::PopUpButton)
-    .gap(7.)
-    .h(HEIGHT)
-    .px(11.)
-    .rounded(9.)
-    .bg(kit.colors.field)
-    .child(kit.icon(mode.glyph(), 16.))
-    .child(text(mode.label()).whitespace_nowrap())
-    .child(kit.icon(Glyph::Down, 12.))
 }

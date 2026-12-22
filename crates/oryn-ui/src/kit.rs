@@ -2,8 +2,8 @@
 
 use organza::taffy::style::Display;
 use organza::{
-    AccessValue, Color, El, FONT_SEMIBOLD, NodeId, Point, Role, Slot, Ui, div, icon as icon_el,
-    point, span, text,
+    AccessValue, Color, El, FONT_SEMIBOLD, NodeId, Role, Slot, Ui, div, icon as icon_el, point,
+    span, text,
 };
 
 use crate::icons::{Glyph, Icons};
@@ -25,6 +25,8 @@ pub(crate) struct Kit {
     pub icons: Icons,
     pub inbox: Inbox,
     pub widgets: organza_widgets::Theme,
+    /// How a context menu looks.
+    pub menus: organza_widgets::Theme,
 }
 
 impl Kit {
@@ -41,14 +43,23 @@ impl Kit {
             hover: colors.hover,
             pressed: colors.hover,
             focus: colors.accent,
+            danger: colors.danger,
             radius: 7.,
             text_size: TEXT,
+        };
+        let menus = organza_widgets::Theme {
+            surface: colors.panel,
+            border: colors.line,
+            hover: colors.selected,
+            pressed: colors.selected,
+            ..widgets.clone()
         };
         Kit {
             colors,
             icons,
             inbox,
             widgets,
+            menus,
         }
     }
 
@@ -68,7 +79,10 @@ impl Kit {
                 .focusable()
                 .hover_bg(self.colors.hover)
                 .on_click(self.inbox.sends(message)),
-            None => el.opacity(OFF).access_help("Not available yet"),
+            None => el
+                .opacity(OFF)
+                .disabled(true)
+                .access_help("Not available yet"),
         }
     }
 
@@ -113,13 +127,10 @@ impl Kit {
             .flex_shrink_0()
     }
 
-    /// A box above the window, with its corner at `at`.
-    pub fn panel(&self, label: &str, at: Point, radius: f32) -> El {
+    /// A box above the window.
+    pub fn panel(&self, label: &str, radius: f32) -> El {
         div()
             .access_label(label)
-            .absolute()
-            .left(at.x)
-            .top(at.y)
             .text_size(TEXT)
             .line_height(LINE)
             .text_color(self.colors.text)
@@ -206,6 +217,12 @@ pub(crate) fn line(content: impl Into<String>) -> El {
         .truncate()
         .min_w_0()
         .overflow_hidden()
+}
+
+/// Turns a control on or off. One that is off is faint and takes no press.
+pub(crate) fn enable(ui: &mut Ui, id: NodeId, on: bool) {
+    ui.set_disabled(id, !on);
+    ui.set_opacity(id, if on { 1. } else { OFF });
 }
 
 /// Shows or hides a node. A hidden node takes no room.

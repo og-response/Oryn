@@ -22,14 +22,6 @@ pub struct PictureTicket {
     pub(crate) entry: u32,
 }
 
-/// The pixels of a picture, four bytes each: red, green, blue and alpha, with
-/// the colours already multiplied by the alpha.
-pub struct Picture {
-    pub width: u32,
-    pub height: u32,
-    pub pixels: Vec<u8>,
-}
-
 enum State {
     Wanted,
     Asked,
@@ -84,6 +76,28 @@ impl Pictures {
         }
     }
 
+    /// The entries that have a picture or wait for one.
+    pub fn entries(&self) -> impl Iterator<Item = u32> {
+        self.states.iter().map(|&(entry, _)| entry)
+    }
+
+    /// The folder was listed again, and `to` says where an entry with the same
+    /// content is now. Its picture stays. `set` is a number not used before, so
+    /// what is being made now is dropped when it comes, and made again.
+    pub fn carry(&mut self, ui: &mut Ui, set: u32, to: impl Fn(u32) -> Option<u32>) {
+        self.set = set;
+        self.states.retain_mut(|(entry, state)| {
+            let now = to(*entry);
+            match (now, &state) {
+                (None, State::Here(id)) => ui.remove_image(*id),
+                (Some(_), State::Asked) => *state = State::Wanted,
+                _ => {}
+            }
+            *entry = now.unwrap_or(*entry);
+            now.is_some()
+        });
+    }
+
     /// The next picture to ask the host for.
     pub fn next(&mut self) -> Option<(PictureTicket, (u32, u32))> {
         let (entry, state) = self
@@ -101,12 +115,7 @@ impl Pictures {
     }
 
     /// Takes an answer of the host. Returns whether there is a new picture to show.
-    pub fn arrived(
-        &mut self,
-        ui: &mut Ui,
-        ticket: PictureTicket,
-        picture: Option<Picture>,
-    ) -> bool {
+    pub fn arrived(&mut self, ui: &mut Ui, ticket: PictureTicket, picture: Option<Image>) -> bool {
         if ticket.set != self.set {
             return false;
         }
@@ -114,8 +123,7 @@ impl Pictures {
         let Some((_, state)) = self.states.iter_mut().find(|(e, _)| *e == ticket.entry) else {
             return false;
         };
-        let image = picture.and_then(|p| Image::new(p.width, p.height, p.pixels));
-        *state = image.map_or(State::Missing, |image| State::Here(ui.add_image(image)));
+        *state = picture.map_or(State::Missing, |image| State::Here(ui.add_image(image)));
         matches!(state, State::Here(_))
     }
 
@@ -134,12 +142,8 @@ mod tests {
 
     use super::*;
 
-    fn picture() -> Option<Picture> {
-        Some(Picture {
-            width: 1,
-            height: 1,
-            pixels: vec![255; 4],
-        })
+    fn picture() -> Option<Image> {
+        Image::new(1, 1, vec![255; 4])
     }
 
     fn asked(p: &mut Pictures) -> Vec<u32> {
@@ -166,6 +170,23 @@ mod tests {
         );
         assert_eq!(p.get(3), None);
         assert!(ui.image(three).is_none(), "its pixels are gone too");
+    }
+
+    #[test]
+    fn pictures_go_with_their_files_when_the_folder_is_listed_again() {
+        let mut ui = Ui::new(Box::new(FakeText::default()), size(100., 100.), 1., div());
+        let mut p = Pictures::new();
+        p.want(&mut ui, [1, 2, 3]);
+        let tickets: Vec<_> = std::iter::from_fn(|| p.next()).map(|(t, _)| t).collect();
+        assert!(p.arrived(&mut ui, tickets[0], picture()));
+        assert!(p.arrived(&mut ui, tickets[1], picture()));
+        let (one, two) = (p.get(1).expect("it came"), p.get(2).expect("it came"));
+        // The first file moved, the second went, and the third is still being made.
+        p.carry(&mut ui, 9, |entry| (entry != 2).then_some(entry + 1));
+        assert_eq!((p.get(2), p.get(1)), (Some(one), None));
+        assert!(ui.image(two).is_none(), "its pixels are gone");
+        assert!(!p.arrived(&mut ui, tickets[2], picture()));
+        assert_eq!(asked(&mut p), [4]);
     }
 
     #[test]

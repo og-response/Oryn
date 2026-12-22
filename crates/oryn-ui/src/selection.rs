@@ -1,6 +1,6 @@
 //! Which entries are selected.
 
-use crate::entries::Entries;
+use organza_files::Listing;
 
 /// A set of entries by their index, one bit each, with their count and size.
 #[derive(Default)]
@@ -44,25 +44,38 @@ impl Selection {
         self.iter().next().filter(|_| self.count == 1)
     }
 
+    /// The same selection in another listing. `to` says where an entry is there, if it is.
+    pub fn moved(&self, entries: &Listing, to: impl Fn(u32) -> Option<u32>) -> Selection {
+        let mut moved = Selection {
+            anchor: self.anchor.and_then(&to),
+            cursor: self.cursor.and_then(&to),
+            ..Selection::default()
+        };
+        for index in self.iter().filter_map(&to) {
+            moved.set(entries, index, true);
+        }
+        moved
+    }
+
     pub fn clear(&mut self) {
         *self = Selection::default();
     }
 
     /// Selects `index` and nothing else.
-    pub fn only(&mut self, entries: &Entries, index: u32) {
+    pub fn only(&mut self, entries: &Listing, index: u32) {
         self.clear();
         self.toggle(entries, index);
     }
 
     /// Selects `index`, or no longer.
-    pub fn toggle(&mut self, entries: &Entries, index: u32) {
+    pub fn toggle(&mut self, entries: &Listing, index: u32) {
         self.set(entries, index, !self.contains(index));
         (self.anchor, self.cursor) = (Some(index), Some(index));
     }
 
     /// Selects `range`, in place of what was selected unless `keep`. The
     /// cursor goes to `to` and the anchor stays.
-    pub fn range(&mut self, entries: &Entries, range: &[u32], to: u32, keep: bool) {
+    pub fn range(&mut self, entries: &Listing, range: &[u32], to: u32, keep: bool) {
         let anchor = self.anchor;
         if !keep {
             self.clear();
@@ -73,7 +86,7 @@ impl Selection {
         (self.anchor, self.cursor) = (anchor.or(Some(to)), Some(to));
     }
 
-    fn set(&mut self, entries: &Entries, index: u32, on: bool) {
+    fn set(&mut self, entries: &Listing, index: u32, on: bool) {
         if self.contains(index) == on {
             return;
         }
@@ -96,7 +109,7 @@ impl Selection {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::entries::tests::entries;
+    use crate::folder::tests::listing;
 
     fn chosen(s: &Selection) -> Vec<u32> {
         s.iter().collect()
@@ -105,7 +118,7 @@ mod tests {
     #[test]
     fn it_counts_the_entries_and_their_bytes_but_not_those_of_folders() {
         // The sizes are 0, 1000, 2000, 3000 in the order given.
-        let e = entries(&["a", "b", "c", "folder/"]);
+        let e = listing(&["a", "b", "c", "folder/"]);
         let mut s = Selection::default();
         s.only(&e, 2);
         s.toggle(&e, 0);
@@ -124,7 +137,7 @@ mod tests {
     #[test]
     fn a_range_replaces_the_selection_or_adds_to_it_and_keeps_its_anchor() {
         let names: Vec<String> = (0..200).map(|i| format!("{i}")).collect();
-        let e = entries(&names.iter().map(String::as_str).collect::<Vec<_>>());
+        let e = listing(&names.iter().map(String::as_str).collect::<Vec<_>>());
         let mut s = Selection::default();
         s.only(&e, 100);
         s.range(&e, &[100, 101, 102], 102, false);

@@ -30,7 +30,7 @@ mod run {
 
     use organza::{EditCommand, Event, Key, KeyModifiers, Role, WindowOptions, point};
     use organza_macos::Headless;
-    use oryn_ui::{Mode, Place, View};
+    use oryn_ui::{Mode, View};
 
     use crate::disk::{self, Browser};
 
@@ -43,9 +43,8 @@ mod run {
 
     pub fn all(folder: &Path, mode: Mode) {
         println!("{mode:?}");
-        let place = Place::At(folder.to_string_lossy().into());
         report("read the folder, on a thread", 5, |_| {
-            drop(disk::list(&place, 0))
+            drop(disk::list(folder))
         });
         let options = WindowOptions {
             width: 1440.,

@@ -1,7 +1,8 @@
 //! How the files are shown. One view applies to every folder.
 
+use organza_files::{Sort, SortKey};
+
 use crate::icons::Glyph;
-use crate::order::Sort;
 use crate::theme::Theme;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -101,6 +102,18 @@ impl RowHeight {
     }
 }
 
+/// The sort after a click on `key`: a second click turns it round.
+pub(crate) fn sort_clicked(sort: Sort, key: SortKey) -> Sort {
+    Sort {
+        key,
+        descending: sort.key == key && !sort.descending,
+    }
+}
+
+pub(crate) fn sort_arrow(sort: Sort) -> char {
+    if sort.descending { '↓' } else { '↑' }
+}
+
 /// The least and the greatest [`View::icon`].
 pub(crate) const ICON: (f32, f32) = (64., 220.);
 
@@ -128,5 +141,23 @@ impl Default for View {
             sidebar: true,
             details: true,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_second_click_on_a_column_turns_it_round_and_another_column_starts_up() {
+        let sort = |key, descending| Sort { key, descending };
+        let by_size = sort_clicked(Sort::default(), SortKey::Size);
+        assert_eq!(by_size, sort(SortKey::Size, false));
+        let turned = sort_clicked(by_size, SortKey::Size);
+        assert_eq!(turned, sort(SortKey::Size, true));
+        assert_eq!(
+            sort_clicked(turned, SortKey::Name),
+            sort(SortKey::Name, false)
+        );
     }
 }

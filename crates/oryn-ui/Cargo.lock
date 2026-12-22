@@ -223,6 +223,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "organza-files"
+version = "0.1.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "organza-macos"
 version = "0.1.0"
 dependencies = [
@@ -252,6 +259,7 @@ name = "oryn-ui"
 version = "0.0.20"
 dependencies = [
  "organza",
+ "organza-files",
  "organza-macos",
  "organza-widgets",
 ]

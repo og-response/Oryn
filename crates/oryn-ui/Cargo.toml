@@ -6,11 +6,12 @@ edition = "2024"
 license = "AGPL-3.0-only"
 publish = false
 
-# Apart from the workspace until the packages of oryn-core are allowed on this machine.
+# Apart from the workspace: it needs none of the packages of the other crates.
 [workspace]
 
 [dependencies]
 organza = { path = "../../../organza/crates/organza" }
+organza-files = { path = "../../../organza/crates/organza-files" }
 organza-widgets = { path = "../../../organza/crates/organza-widgets" }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]

@@ -7,7 +7,7 @@ use organza::{El, Role, Slot, Ui, div};
 use crate::folder::Open;
 use crate::format;
 use crate::icons::Glyph;
-use crate::kit::{Kit, at, line, show};
+use crate::kit::{Kit, at, enable, line, show};
 use crate::message::Message;
 
 pub(crate) struct Status {
@@ -16,8 +16,7 @@ pub(crate) struct Status {
     actions: Slot,
     /// The actions that a narrow window leaves to the menu of the files.
     more: Slot,
-    /// Open, as it is for a folder and as it is for what does not open yet.
-    open: [Slot; 2],
+    open: Slot,
 }
 
 impl Status {
@@ -27,7 +26,7 @@ impl Status {
             words: Slot::default(),
             actions: Slot::default(),
             more: Slot::default(),
-            open: Default::default(),
+            open: Slot::default(),
         }
     }
 
@@ -42,9 +41,8 @@ impl Status {
             .gap(2.)
             .child(
                 kit.text_button("Open", "", Some(Message::Open))
-                    .slot(&self.open[0]),
+                    .slot(&self.open),
             )
-            .child(kit.text_button("Open", "", None).slot(&self.open[1]))
             .child(
                 div()
                     .slot(&self.more)
@@ -118,8 +116,8 @@ impl Status {
         );
         show(ui, at(&self.actions), Display::Flex, count > 0);
         let single = open.selection.single();
+        // Files do not open yet.
         let folder = single.is_some_and(|i| open.entries.get(i as usize).folder);
-        show(ui, at(&self.open[0]), Display::Flex, folder);
-        show(ui, at(&self.open[1]), Display::Flex, !folder);
+        enable(ui, at(&self.open), folder);
     }
 }

@@ -112,25 +112,6 @@ fn ending(name: &str) -> Option<&str> {
     (!stem.is_empty() && plain).then_some(ending)
 }
 
-/// Where a name is cut in two so that its ending stays in sight when the name
-/// is too long: two characters before the last dot. A folder is not cut.
-pub(crate) fn cut(name: &str, folder: bool) -> usize {
-    let Some(ending) = ending(name).filter(|_| !folder) else {
-        return name.len();
-    };
-    let dot = name.len() - ending.len() - 1;
-    name[..dot]
-        .char_indices()
-        .rev()
-        .nth(1)
-        .map_or(0, |(i, _)| i)
-        .max(first_char(name))
-}
-
-fn first_char(name: &str) -> usize {
-    name.chars().next().map_or(0, char::len_utf8)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -159,25 +140,5 @@ mod tests {
         assert_eq!(words(".gitignore"), (String::new(), "File".into()));
         assert_eq!(kind("photos.jpg", true), Kind::Folder);
         assert!(is_picture("DSC_0412.JPG") && !is_picture("jpg") && !is_picture("a.jpg.txt"));
-    }
-
-    #[test]
-    fn a_name_is_cut_two_characters_before_its_ending() {
-        let parts = |name: &str| {
-            let at = cut(name, false);
-            (name[..at].to_string(), name[at..].to_string())
-        };
-        assert_eq!(
-            parts("brand-guidelines.pdf"),
-            ("brand-guidelin".into(), "es.pdf".into())
-        );
-        assert_eq!(parts("отчёт.pdf"), ("отч".into(), "ёт.pdf".into()));
-        assert_eq!(parts("a.b"), ("a".into(), ".b".into()));
-        assert_eq!(parts("Makefile"), ("Makefile".into(), String::new()));
-        assert_eq!(
-            parts("v1. final draft"),
-            ("v1. final draft".into(), String::new())
-        );
-        assert_eq!(cut("folder.app", true), 10);
     }
 }
