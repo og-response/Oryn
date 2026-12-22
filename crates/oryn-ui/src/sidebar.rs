@@ -1,6 +1,6 @@
 //! The places on the left: home, pinned folders, disks and servers, tags and the trash.
 
-use organza::taffy::style::Display;
+use organza::style::Display;
 use organza::{Color, El, FONT_SEMIBOLD, Role, Slot, Ui, div, text};
 
 use crate::icons::Glyph;

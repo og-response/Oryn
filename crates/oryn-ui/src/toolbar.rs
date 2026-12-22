@@ -1,7 +1,6 @@
 //! Back, forward, the path with the search in it, and how the files are shown.
 
-use organza::taffy::prelude::Dimension;
-use organza::taffy::style::Display;
+use organza::style::{Dimension, Display};
 use organza::{
     AccessValue, Color, El, FONT_SEMIBOLD, NodeId, Role, Slot, Ui, div, text, text_input,
 };
@@ -153,7 +152,7 @@ impl Toolbar {
         show(ui, at(&self.panes), Display::Flex, wide);
         show(ui, at(&self.details), Display::Flex, wide);
         ui.set_style(at(&self.search_box), |s| {
-            s.size.width = Dimension::length(SEARCH[usize::from(!wide)]);
+            s.size.width = Dimension::Length(SEARCH[usize::from(!wide)]);
         });
     }
 

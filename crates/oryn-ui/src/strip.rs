@@ -1,6 +1,6 @@
 //! The tabs.
 
-use organza::taffy::style::Display;
+use organza::style::Display;
 use organza::{AccessValue, Color, Corners, El, FONT_SEMIBOLD, Role, Slot, Ui, div};
 
 use crate::icons::Glyph;

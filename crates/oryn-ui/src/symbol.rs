@@ -1,7 +1,7 @@
 //! The symbol of a file: a folder, a sheet with its ending on a band, or a
 //! picture of what is in it.
 
-use organza::taffy::style::Display;
+use organza::style::Display;
 use organza::{El, FONT_BOLD, Fit, ImageFill, ImageId, Slot, Ui, div, text};
 
 use crate::icons::Glyph;

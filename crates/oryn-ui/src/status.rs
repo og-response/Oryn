@@ -1,7 +1,7 @@
 //! The row at the bottom: what is in the folder, and what can be done with
 //! the files that are selected.
 
-use organza::taffy::style::Display;
+use organza::style::Display;
 use organza::{El, Role, Slot, Ui, div};
 
 use crate::folder::Open;

@@ -1,8 +1,7 @@
 //! The file area: the files of a folder as a list or as a grid. Only the tiles
 //! in view are nodes.
 
-use organza::taffy::prelude::LengthPercentageAuto;
-use organza::taffy::style::Display;
+use organza::style::{Display, LengthPercentageAuto};
 use organza::{
     Color, El, FONT_SEMIBOLD, GridCell, GridShape, NodeId, PointerButton, PressEvent, Role, Slot,
     Ui, VirtualGrid, div, text,
@@ -357,7 +356,7 @@ impl Tile {
                 .pt(12.)
                 .px(8.)
                 .child(tile.symbol.el(kit, thumb(view.icon)))
-                .child(name.style(|s| s.max_size.width = LengthPercentageAuto::percent(1.))),
+                .child(name.style(|s| s.max_size.width = LengthPercentageAuto::Percent(1.))),
         };
         (el.on_press(presses(kit, Some)), tile)
     }

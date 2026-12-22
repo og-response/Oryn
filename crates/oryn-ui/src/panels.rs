@@ -1,6 +1,6 @@
 //! The View panel.
 
-use organza::taffy::style::Display;
+use organza::style::Display;
 use organza::{
     AccessValue, Anchor, AnchorAlign, Color, El, FONT_SEMIBOLD, NodeId, Overlay, Role, Slot, Ui,
     div, text,

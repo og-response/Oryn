@@ -1,6 +1,6 @@
 //! The controls the parts of the window are made of.
 
-use organza::taffy::style::Display;
+use organza::style::Display;
 use organza::{
     AccessValue, Color, El, FONT_SEMIBOLD, NodeId, Role, Slot, Ui, div, icon as icon_el, point,
     span, text,

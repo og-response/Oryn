@@ -1,6 +1,6 @@
 //! The panel on the right: a preview of the selected file and its facts.
 
-use organza::taffy::style::Display;
+use organza::style::Display;
 use organza::{El, FONT_SEMIBOLD, Fit, ImageFill, Role, Slot, Ui, div, text};
 use organza_files::local_time;
 
