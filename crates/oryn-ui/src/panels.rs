@@ -208,7 +208,7 @@ fn icon_size(kit: &Kit, size: f32, shown: &Slot) -> El {
             );
         })
         .access_label("Icon size")
-        .w(204.);
+        .w(214.);
     div()
         .flex_row()
         .items_center()

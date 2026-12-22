@@ -1,5 +1,6 @@
 //! Back, forward, the path with the search in it, and how the files are shown.
 
+use organza::taffy::prelude::Dimension;
 use organza::taffy::style::Display;
 use organza::{
     AccessValue, Color, El, FONT_SEMIBOLD, NodeId, Role, Slot, Ui, div, text, text_input,
@@ -12,8 +13,10 @@ use crate::message::Message;
 use crate::view::{Mode, View};
 
 const HEIGHT: f32 = 34.;
-/// The most folders of a path that are shown.
-const CRUMBS: usize = 4;
+/// The most folders of a path that are shown, in a wide window and in a narrow one.
+const CRUMBS: [usize; 2] = [4, 1];
+/// The width of the search, in a wide window and in a narrow one.
+const SEARCH: [f32; 2] = [238., 160.];
 
 pub(crate) struct Toolbar {
     kit: Kit,
@@ -22,8 +25,10 @@ pub(crate) struct Toolbar {
     forward: [Slot; 2],
     path: Slot,
     search: Slot,
+    search_box: Slot,
     field: Slot,
     view: Slot,
+    panes: Slot,
     details: Slot,
 }
 
@@ -35,8 +40,10 @@ impl Toolbar {
             forward: Default::default(),
             path: Slot::default(),
             search: Slot::default(),
+            search_box: Slot::default(),
             field: Slot::default(),
             view: Slot::default(),
+            panes: Slot::default(),
             details: Slot::default(),
         }
     }
@@ -82,22 +89,33 @@ impl Toolbar {
             )
             .child(
                 div()
+                    .slot(&self.search_box)
                     .flex_row()
                     .items_center()
                     .flex_shrink_0()
                     .gap(8.)
                     .pl(8.)
-                    .w(238.)
+                    .w(SEARCH[0])
                     .text_color(kit.colors.muted)
                     .child(kit.icon(Glyph::Search, 15.))
-                    .child(div().slot(&self.search).flex_1().min_w_0()),
+                    .child(
+                        div()
+                            .slot(&self.search)
+                            .flex_1()
+                            .min_w_0()
+                            .overflow_hidden(),
+                    ),
             );
-        let new = kit
-            .text_button("New", "", None)
-            .h(HEIGHT)
-            .px(13.)
-            .rounded(9.)
-            .bg(kit.colors.field);
+        let button = |glyph, size, label: &str| {
+            kit.control(label, None)
+                .gap(7.)
+                .h(HEIGHT)
+                .px(11.)
+                .rounded(9.)
+                .bg(kit.colors.field)
+                .child(kit.icon(glyph, size))
+                .child(text(label).whitespace_nowrap())
+        };
         div()
             .h(52.)
             .flex_shrink_0()
@@ -120,33 +138,29 @@ impl Toolbar {
                     )),
             )
             .child(path)
-            .child(new)
+            .child(button(Glyph::Plus, 15., "New"))
             .child(div().slot(&self.view).flex_shrink_0())
-            .child(
-                kit.control("Two panes", None)
-                    .gap(7.)
-                    .h(HEIGHT)
-                    .px(10.)
-                    .rounded(9.)
-                    .child(kit.icon(Glyph::Panes, 17.))
-                    .child(text("Two panes").whitespace_nowrap()),
-            )
+            .child(button(Glyph::Panes, 17., "Two panes").slot(&self.panes))
             .child(
                 kit.icon_button(Glyph::Details, 17., "Details", Some(Message::ToggleDetails))
                     .slot(&self.details),
             )
     }
 
-    /// Shows where the window is and whether there is a way back and forward.
-    pub fn show_path(&self, ui: &mut Ui, open: &Open, back: bool, forward: bool) {
-        let trail = &open.trail;
-        for (slots, works) in [(&self.back, back), (&self.forward, forward)] {
-            show(ui, at(&slots[0]), Display::Flex, works);
-            show(ui, at(&slots[1]), Display::Flex, !works);
-        }
+    /// Leaves out what a narrow window has no room for.
+    pub fn fit(&self, ui: &mut Ui, wide: bool) {
+        show(ui, at(&self.panes), Display::Flex, wide);
+        show(ui, at(&self.details), Display::Flex, wide);
+        ui.set_style(at(&self.search_box), |s| {
+            s.size.width = Dimension::length(SEARCH[usize::from(!wide)]);
+        });
+    }
+
+    /// Shows the way to the folder that is open.
+    pub fn show_path(&self, ui: &mut Ui, trail: &[Crumb], wide: bool) {
         let path = at(&self.path);
         ui.clear_children(path);
-        let hidden = trail.len().saturating_sub(CRUMBS);
+        let hidden = trail.len().saturating_sub(CRUMBS[usize::from(!wide)]);
         if hidden > 0 {
             ui.append(path, self.separator("… ›").pl(8.));
         }
@@ -157,7 +171,14 @@ impl Toolbar {
                 ui.append(path, self.separator("›"));
             }
         }
-        self.show_search(ui, open);
+    }
+
+    /// Shows whether there is a way back and forward.
+    pub fn show_steps(&self, ui: &mut Ui, back: bool, forward: bool) {
+        for (slots, works) in [(&self.back, back), (&self.forward, forward)] {
+            show(ui, at(&slots[0]), Display::Flex, works);
+            show(ui, at(&slots[1]), Display::Flex, !works);
+        }
     }
 
     fn crumb(&self, crumb: &Crumb, last: bool) -> El {
@@ -182,7 +203,7 @@ impl Toolbar {
     }
 
     /// Puts a search field for the folder in place, with what was searched for in it.
-    fn show_search(&self, ui: &mut Ui, open: &Open) {
+    pub fn show_search(&self, ui: &mut Ui, open: &Open) {
         let (kit, inbox) = (&self.kit, self.kit.inbox.clone());
         let field = text_input(&open.filter)
             .slot(&self.field)

@@ -125,7 +125,9 @@ impl Files {
             .flex_shrink_0()
             .gap(GAP)
             .h(32.)
-            .px(20.)
+            .pl(20.)
+            // The rows end before the scroll bar, which is 8 wide.
+            .pr(28.)
             .text_size(SMALL)
             .children(titles);
         let empty = div()

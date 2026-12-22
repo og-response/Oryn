@@ -14,6 +14,8 @@ pub(crate) struct Status {
     kit: Kit,
     words: Slot,
     actions: Slot,
+    /// The actions that a narrow window leaves to the menu of the files.
+    more: Slot,
     /// Open, as it is for a folder and as it is for what does not open yet.
     open: [Slot; 2],
 }
@@ -24,6 +26,7 @@ impl Status {
             kit,
             words: Slot::default(),
             actions: Slot::default(),
+            more: Slot::default(),
             open: Default::default(),
         }
     }
@@ -42,10 +45,16 @@ impl Status {
                     .slot(&self.open[0]),
             )
             .child(kit.text_button("Open", "", None).slot(&self.open[1]))
-            .child(kit.text_button("Quick View", "F3", None))
-            .child(kit.text_button("Rename", "F2", None))
-            .child(kit.text_button("Compress", "", None))
-            .child(kit.text_button("Trash", "F8", None))
+            .child(
+                div()
+                    .slot(&self.more)
+                    .flex_row()
+                    .gap(2.)
+                    .child(kit.text_button("Quick View", "F3", None))
+                    .child(kit.text_button("Rename", "F2", None))
+                    .child(kit.text_button("Compress", "", None))
+                    .child(kit.text_button("Trash", "F8", None)),
+            )
             .child(
                 kit.text_button("Clear", "", Some(Message::ClearSelection))
                     .text_color(kit.colors.muted),
@@ -71,6 +80,11 @@ impl Status {
             )
             .child(kit.icon_button(Glyph::Commands, 16., "All commands", None))
             .child(kit.icon_button(Glyph::Terminal, 16., "Terminal", None))
+    }
+
+    /// Leaves out what a narrow window has no room for.
+    pub fn fit(&self, ui: &mut Ui, wide: bool) {
+        show(ui, at(&self.more), Display::Flex, wide);
     }
 
     /// Shows what is selected, or how many files there are. `trouble` comes

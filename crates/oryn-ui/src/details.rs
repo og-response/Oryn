@@ -10,7 +10,7 @@ use crate::kit::{Kit, at, show};
 use crate::pictures::Pictures;
 use crate::symbol::{Frame, Symbol};
 
-const WIDTH: f32 = 268.;
+pub(crate) const WIDTH: f32 = 268.;
 const PAD: f32 = 20.;
 /// The box of the preview: square, and lower for a picture.
 const INNER: f32 = WIDTH - 2. * PAD - 1.;

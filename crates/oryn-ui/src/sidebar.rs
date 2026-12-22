@@ -8,6 +8,8 @@ use crate::kit::{Kit, SMALL, at, line, show};
 use crate::message::Message;
 use crate::theme::TAGS;
 
+pub(crate) const WIDTH: f32 = 224.;
+
 /// What a place is, for its icon.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlaceKind {
@@ -82,7 +84,7 @@ impl Sidebar {
             .slot(&self.root)
             .role(Role::Group)
             .access_label("Places")
-            .w(224.)
+            .w(WIDTH)
             .flex_shrink_0()
             .flex_col()
             .px(10.)

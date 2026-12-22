@@ -4,6 +4,11 @@
 #[cfg(target_os = "macos")]
 mod disk;
 
+/// Gives large blocks back to the system as soon as they are free.
+#[cfg(target_os = "macos")]
+#[global_allocator]
+static ALLOCATOR: organza_macos::PageAlloc = organza_macos::PageAlloc;
+
 #[cfg(target_os = "macos")]
 fn main() {
     use std::path::PathBuf;

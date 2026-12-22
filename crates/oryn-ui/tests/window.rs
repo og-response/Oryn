@@ -537,6 +537,57 @@ fn the_view_panel_changes_the_view_and_says_which_one_is_on() {
 }
 
 #[test]
+fn a_second_click_on_the_view_button_closes_its_panel() {
+    let mut stage = Stage::new(Mode::Grid);
+    let button = stage
+        .node(Role::PopUpButton, "View: Grid")
+        .expect("the button")
+        .bounds;
+    let at = point(button.x + 5., button.y + 5.);
+    stage.click_at(at);
+    assert!(stage.node(Role::Button, "List").is_some());
+    stage.click_at(at);
+    assert!(stage.node(Role::Button, "List").is_none());
+}
+
+#[test]
+fn another_window_size_closes_the_menu_and_fits_the_files_in() {
+    let mut stage = Stage::with(View::default(), "/many");
+    let (at, before) = (stage.middle("file 0.txt"), stage.tiles().len());
+    stage.press_with(PointerButton::Secondary, at);
+    stage.ui.set_viewport(size(900., 500.), 2.);
+    stage.settle();
+    assert!(stage.node(Role::Menu, "Selected files").is_none());
+    let tiles = stage.tile_nodes();
+    assert!(tiles.len() < before);
+    let files = stage.node(Role::Group, "Files").expect("the files").bounds;
+    let right = tiles
+        .iter()
+        .map(|n| n.bounds.x + n.bounds.w)
+        .fold(0., f32::max);
+    assert!(right <= files.x + files.w, "no tile is cut off at the side");
+}
+
+#[test]
+fn a_narrow_window_leaves_room_for_the_files_and_a_wide_one_gets_everything_back() {
+    let mut stage = Stage::new(Mode::List);
+    let shown =
+        |stage: &Stage| ["Places", "Details"].map(|label| stage.node(Role::Group, label).is_some());
+    let wide = stage.ui.viewport();
+    for (width, expected) in [
+        (900., [true, false]),
+        (600., [false, false]),
+        (wide.w, [true, true]),
+    ] {
+        stage.ui.set_viewport(size(width, 700.), 2.);
+        stage.settle();
+        assert_eq!(shown(&stage), expected, "at {width}");
+        let files = stage.node(Role::Group, "Files").expect("the files").bounds;
+        assert!(files.w >= 470., "at {width} the files have {}", files.w);
+    }
+}
+
+#[test]
 fn a_tab_keeps_its_folder_its_selection_and_its_place() {
     let mut stage = Stage::with(
         View {

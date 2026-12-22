@@ -3,7 +3,7 @@
 
 use std::collections::VecDeque;
 
-use organza::{App, FrameInfo, Key, NodeId, PointerButton, PressEvent, Ui, div};
+use organza::{App, FrameInfo, Key, NodeId, PointerButton, PressEvent, Size, Ui, div};
 
 use crate::details::{self, Details};
 use crate::files::{Files, thumb};
@@ -14,11 +14,14 @@ use crate::kit::{Kit, page};
 use crate::message::{Inbox, Message, Step, for_key};
 use crate::panels::{Item, ViewPanel, open_menu};
 use crate::pictures::{Picture, PictureRequest, PictureTicket, Pictures};
-use crate::sidebar::{PlaceGroup, Sidebar};
+use crate::sidebar::{self, PlaceGroup, Sidebar};
 use crate::status::Status;
 use crate::strip::Strip;
 use crate::toolbar::Toolbar;
 use crate::view::{ICON, Mode, View};
+
+/// The least width that the files get. What stands beside them gives way.
+const FILES: f32 = 480.;
 
 /// A folder the host should list. It answers with [`Window::listed`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -43,6 +46,18 @@ pub struct Window {
     thumbs: Pictures,
     preview: Pictures,
     panel: Option<Panel>,
+    /// The size of the window at the last frame.
+    size: Size,
+    beside: Beside,
+}
+
+/// What stands beside the files.
+#[derive(Clone, Copy, Default, PartialEq)]
+struct Beside {
+    sidebar: bool,
+    details: bool,
+    /// Whether the details have room.
+    wide: bool,
 }
 
 /// The parts of the window that show the state.
@@ -147,6 +162,8 @@ impl Window {
             thumbs: Pictures::new(),
             preview: Pictures::new(),
             panel: None,
+            size: ui.viewport(),
+            beside: Beside::default(),
         };
         window.show_all(ui);
         window
@@ -299,11 +316,11 @@ impl Window {
             }
             Message::ToggleSidebar => {
                 self.view.sidebar = !self.view.sidebar;
-                self.show_sides(ui);
+                self.show_beside(ui);
             }
             Message::ToggleDetails => {
                 self.view.details = !self.view.details;
-                self.show_sides(ui);
+                self.show_beside(ui);
                 self.show_selection(ui);
             }
             Message::ToggleViewPanel => {
@@ -525,16 +542,42 @@ impl Window {
     /// Shows the whole state on parts that were just mounted.
     fn show_all(&mut self, ui: &mut Ui) {
         self.parts.files.restyle(ui, &self.view);
-        self.parts.toolbar.show_view(ui, &self.view);
-        self.show_sides(ui);
+        self.show_beside(ui);
         self.show_tab(ui);
     }
 
-    fn show_sides(&mut self, ui: &mut Ui) {
-        self.parts.sidebar.show(ui, self.view.sidebar);
+    /// What the view asks for beside the files, as far as there is room.
+    fn room(&self) -> Beside {
+        let room = self.size.w - FILES;
+        let sidebar = self.view.sidebar && room >= sidebar::WIDTH;
+        let taken = if sidebar { sidebar::WIDTH } else { 0. };
+        let wide = room - taken >= details::WIDTH;
+        Beside {
+            sidebar,
+            details: self.view.details && wide,
+            wide,
+        }
+    }
+
+    fn show_beside(&mut self, ui: &mut Ui) {
+        self.beside = self.room();
+        let Beside {
+            sidebar,
+            details,
+            wide,
+        } = self.beside;
+        self.parts.sidebar.show(ui, sidebar);
         self.parts.strip.offer_sidebar(ui, !self.view.sidebar);
-        self.parts.details.show(ui, self.view.details);
+        self.parts.details.show(ui, details);
         self.parts.toolbar.show_view(ui, &self.view);
+        self.parts.toolbar.fit(ui, wide);
+        self.parts.status.fit(ui, wide);
+        self.show_path(ui);
+    }
+
+    fn show_path(&self, ui: &mut Ui) {
+        let trail = &self.tabs[self.current].open.trail;
+        self.parts.toolbar.show_path(ui, trail, self.beside.wide);
     }
 
     /// Shows the tab in front as it was left.
@@ -558,11 +601,12 @@ impl Window {
 
     fn show_folder(&mut self, ui: &mut Ui, arrival: Arrival) {
         self.show_tabs(ui);
+        self.show_path(ui);
         let tab = &self.tabs[self.current];
         let (back, forward) = (tab.next(Travel::Back), tab.next(Travel::Forward));
-        self.parts
-            .toolbar
-            .show_path(ui, &tab.open, back.is_some(), forward.is_some());
+        let toolbar = &self.parts.toolbar;
+        toolbar.show_steps(ui, back.is_some(), forward.is_some());
+        toolbar.show_search(ui, &tab.open);
         self.parts.sidebar.mark(ui, tab.open.path());
         self.parts.files.refill();
         self.parts
@@ -616,7 +660,7 @@ impl Window {
         let shown = open
             .selection
             .single()
-            .filter(|&i| self.view.details && is_picture(open.entries.get(i as usize).name));
+            .filter(|&i| self.beside.details && is_picture(open.entries.get(i as usize).name));
         self.preview.want(ui, shown);
         self.parts.details.select(ui, open, &self.preview);
         self.show_status(ui);
@@ -625,6 +669,15 @@ impl Window {
 
 impl App for Window {
     fn frame(&mut self, ui: &mut Ui, _: &FrameInfo) {
+        if self.size != ui.viewport() {
+            // A panel stands where its button or the pointer was.
+            self.size = ui.viewport();
+            self.close_panel(ui);
+            if self.room() != self.beside {
+                self.show_beside(ui);
+                self.show_selection(ui);
+            }
+        }
         while let Some(message) = self.inbox.next() {
             self.update(ui, message);
         }

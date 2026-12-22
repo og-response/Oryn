@@ -32,7 +32,7 @@ impl Kit {
         let colors = theme.palette();
         let widgets = organza_widgets::Theme {
             background: colors.window,
-            surface: Color::WHITE,
+            surface: colors.accent,
             border: colors.segment,
             text: colors.text,
             muted: colors.dim,
