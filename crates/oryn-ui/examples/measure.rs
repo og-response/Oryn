@@ -18,6 +18,10 @@ fn main() {
         eprintln!("usage: measure <folder>");
         std::process::exit(2);
     };
+    if let Err(trouble) = disk::list(&folder) {
+        eprintln!("{trouble}");
+        std::process::exit(1);
+    }
     for mode in [oryn_ui::Mode::List, oryn_ui::Mode::Grid] {
         run::all(&folder, mode);
     }
@@ -68,7 +72,7 @@ mod run {
             .ui()
             .access_tree()
             .iter()
-            .any(|n| n.label.ends_with(" items"))
+            .any(|n| n.label.ends_with(" items") || n.label == "1 item")
         {
             let start = Instant::now();
             app.frame();

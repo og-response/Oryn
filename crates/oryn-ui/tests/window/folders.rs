@@ -333,6 +333,26 @@ fn a_tab_closed_with_the_keyboard_leaves_the_keyboard_with_the_files() {
 }
 
 #[test]
+fn a_click_right_before_command_w_counts() {
+    let mut stage = Stage::new(Mode::List);
+    // Clicks, and leaves the next frame to come after the key.
+    let click = |stage: &mut Stage, label: &str| {
+        let pos = stage.button(label).bounds.center();
+        stage.press(pos);
+        stage.ui.dispatch(Event::MouseUp { pos });
+    };
+    click(&mut stage, "New tab");
+    assert!(stage.send_key("cmd-w"), "it closes the new tab");
+    assert_eq!(stage.window.folders().count(), 1);
+
+    stage.key_with("t", COMMAND);
+    stage.settle();
+    click(&mut stage, "Close home");
+    assert!(!stage.send_key("cmd-w"), "the last goes with the window");
+    assert_eq!(stage.window.folders().count(), 1);
+}
+
+#[test]
 fn the_arrow_keys_go_on_where_files_went() {
     let after = |first: usize, last: usize, key: &str| {
         let mut stage = Stage::at(Mode::List, "/many");

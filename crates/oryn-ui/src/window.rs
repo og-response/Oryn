@@ -807,12 +807,12 @@ impl App for Window {
         let Some(message) = for_key(key) else {
             return false;
         };
+        // A press before the key may have opened something.
+        self.hear(ui);
         if message == Message::CloseThisTab && self.tabs.len() == 1 {
             // The last tab goes with the window, by the menu of the system.
             return false;
         }
-        // A press before the key may have opened something.
-        self.hear(ui);
         // What is open above the window has the keyboard. The View panel shows
         // the keys of the views, so they work there.
         let view = matches!(message, Message::Show(_)) && self.panel.is_some();

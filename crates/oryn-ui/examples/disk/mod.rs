@@ -166,20 +166,24 @@ impl Browser {
                 took,
             } => {
                 self.window.listed(ui, ticket, folder);
-                let now = Watched {
-                    path,
-                    watch,
-                    read: Instant::now(),
-                    took,
-                };
-                match self.watched.iter_mut().find(|w| w.path == now.path) {
-                    Some(w) if now.watch.is_none() => (w.read, w.took) = (now.read, took),
-                    Some(w) => *w = now,
-                    None => self.watched.push(now),
+                let read = Instant::now();
+                let tabs = self.window.folders().filter(|f| *f == path).count();
+                match self.watched.iter_mut().find(|w| w.path == path) {
+                    Some(w) => {
+                        (w.read, w.took) = (read, took);
+                        // Another tab may show the folder as it was before the
+                        // new watch. The old one has heard all since then.
+                        if watch.is_some() && (tabs == 1 || w.watch.is_none()) {
+                            w.watch = watch;
+                        }
+                    }
+                    None => self.watched.push(Watched {
+                        path,
+                        watch,
+                        read,
+                        took,
+                    }),
                 }
-                let window = &self.window;
-                self.watched
-                    .retain(|w| window.folders().any(|path| path == w.path));
             }
             Answer::Pictured(ticket, image) => {
                 self.making -= 1;
@@ -200,6 +204,10 @@ impl App for Browser {
             }
         }
         self.window.frame(ui, info);
+        let window = &self.window;
+        // A tab may have been closed, or gone to another folder.
+        self.watched
+            .retain(|w| window.folders().any(|path| path == w.path));
         while let Some(request) = self.window.next_list() {
             self.list(request);
         }
