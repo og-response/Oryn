@@ -1,0 +1,27 @@
+[package]
+name = "oryn-ui"
+description = "Oryn's window on Organza. It shows rows it is given and says what the user did."
+version = "0.0.20"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+# Apart from the workspace: it needs none of the packages of the other crates.
+[workspace]
+
+[dependencies]
+organza = { git = "https://github.com/og-response/organza", rev = "187f372e25ac9f1cd5c3e216b20f224bcbb2e5ac" }
+organza-files = { git = "https://github.com/og-response/organza", rev = "187f372e25ac9f1cd5c3e216b20f224bcbb2e5ac" }
+organza-widgets = { git = "https://github.com/og-response/organza", rev = "187f372e25ac9f1cd5c3e216b20f224bcbb2e5ac" }
+
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+organza-macos = { git = "https://github.com/og-response/organza", rev = "187f372e25ac9f1cd5c3e216b20f224bcbb2e5ac" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 1
