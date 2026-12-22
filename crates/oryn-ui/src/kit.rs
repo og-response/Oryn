@@ -1,0 +1,228 @@
+//! The controls the parts of the window are made of.
+
+use organza::taffy::style::Display;
+use organza::{
+    AccessValue, Color, El, FONT_SEMIBOLD, NodeId, Point, Role, Slot, Ui, div, icon as icon_el,
+    point, span, text,
+};
+
+use crate::icons::{Glyph, Icons};
+use crate::message::{Inbox, Message};
+use crate::theme::{Palette, SHADOW, Theme};
+
+/// The text size of the window, and of what is smaller.
+pub(crate) const TEXT: f32 = 13.;
+pub(crate) const SMALL: f32 = 12.;
+const LINE: f32 = 18.;
+const FONT_NORMAL: u16 = 400;
+/// How much is left of a control that has no function yet.
+const OFF: f32 = 0.4;
+
+/// What every part needs to build its controls.
+#[derive(Clone)]
+pub(crate) struct Kit {
+    pub colors: Palette,
+    pub icons: Icons,
+    pub inbox: Inbox,
+    pub widgets: organza_widgets::Theme,
+}
+
+impl Kit {
+    pub fn new(theme: Theme, icons: Icons, inbox: Inbox) -> Kit {
+        let colors = theme.palette();
+        let widgets = organza_widgets::Theme {
+            background: colors.window,
+            surface: Color::WHITE,
+            border: colors.segment,
+            text: colors.text,
+            muted: colors.dim,
+            accent: colors.accent,
+            on_accent: Color::WHITE,
+            hover: colors.hover,
+            pressed: colors.hover,
+            focus: colors.accent,
+            radius: 7.,
+            text_size: TEXT,
+        };
+        Kit {
+            colors,
+            icons,
+            inbox,
+            widgets,
+        }
+    }
+
+    /// A control that sends `message`. Without one it has no function yet: it
+    /// is faint, takes no press, and says so to a screen reader.
+    pub fn control(&self, label: &str, message: Option<Message>) -> El {
+        let el = div()
+            .role(Role::Button)
+            .access_label(label)
+            .flex_row()
+            .items_center()
+            .flex_shrink_0()
+            .rounded(7.)
+            .focus_ring(self.colors.accent, 2., -2.);
+        match message {
+            Some(message) => el
+                .focusable()
+                .hover_bg(self.colors.hover)
+                .on_click(self.inbox.sends(message)),
+            None => el.opacity(OFF).access_help("Not available yet"),
+        }
+    }
+
+    /// A square button with an icon of `size`.
+    pub fn icon_button(
+        &self,
+        glyph: Glyph,
+        size: f32,
+        label: &str,
+        message: Option<Message>,
+    ) -> El {
+        self.control(label, message)
+            .justify_center()
+            .w(32.)
+            .h(30.)
+            .text_color(self.colors.muted)
+            .hover_text_color(self.colors.text)
+            .child(self.icon(glyph, size))
+    }
+
+    /// A button with a word on it, and the key that does the same after it.
+    pub fn text_button(&self, label: &str, key: &str, message: Option<Message>) -> El {
+        self.control(label, message)
+            .gap(7.)
+            .h(28.)
+            .px(10.)
+            .child(text(label).whitespace_nowrap())
+            .when(!key.is_empty(), |el| {
+                el.child(text(key).whitespace_nowrap().text_color(self.colors.dim))
+            })
+    }
+
+    pub fn icon(&self, glyph: Glyph, size: f32) -> El {
+        self.shape(glyph).size(size)
+    }
+
+    /// An outline without a size of its own.
+    pub fn shape(&self, glyph: Glyph) -> El {
+        self.icons
+            .get(glyph)
+            .map_or_else(div, icon_el)
+            .flex_shrink_0()
+    }
+
+    /// A box above the window, with its corner at `at`.
+    pub fn panel(&self, label: &str, at: Point, radius: f32) -> El {
+        div()
+            .access_label(label)
+            .absolute()
+            .left(at.x)
+            .top(at.y)
+            .text_size(TEXT)
+            .line_height(LINE)
+            .text_color(self.colors.text)
+            .bg(self.colors.panel)
+            .border(1.)
+            .border_color(self.colors.line)
+            .rounded(radius)
+            .shadow(SHADOW, point(0., 24.), 70., 0.)
+    }
+}
+
+/// A row of choices of which one is on.
+pub(crate) struct Segments {
+    /// The buttons and the words on them.
+    choices: Vec<(Slot, Slot)>,
+}
+
+impl Segments {
+    pub fn new(count: usize) -> Segments {
+        Segments {
+            choices: (0..count).map(|_| Default::default()).collect(),
+        }
+    }
+
+    /// The row, with a message for each choice. [`Segments::show`] gives it its words.
+    pub fn el(&self, kit: &Kit, label: &str, messages: impl IntoIterator<Item = Message>) -> El {
+        let choices = self
+            .choices
+            .iter()
+            .zip(messages)
+            .map(|((button, words), message)| {
+                kit.control("", Some(message))
+                    .slot(button)
+                    .h(28.)
+                    .px(12.)
+                    .child(text("").slot(words).whitespace_nowrap())
+            });
+        div()
+            .role(Role::Group)
+            .access_label(label)
+            .flex_row()
+            .gap(2.)
+            .p(2.)
+            .rounded(9.)
+            .bg(kit.colors.field)
+            .children(choices)
+    }
+
+    /// Writes the words on the choices and marks the one that is on.
+    pub fn show(&self, ui: &mut Ui, kit: &Kit, words: impl IntoIterator<Item = (String, bool)>) {
+        for ((button, text), (label, on)) in self.choices.iter().zip(words) {
+            let weight = if on { FONT_SEMIBOLD } else { FONT_NORMAL };
+            ui.set_rich_text(at(text), [span(&label).font_weight(weight)]);
+            ui.set_access(at(button), |a| {
+                a.label = Some(label);
+                a.value = AccessValue::Toggled(on);
+            });
+            ui.set_paint(at(button), |p| {
+                p.bg = if on {
+                    kit.colors.segment
+                } else {
+                    Color::TRANSPARENT
+                };
+                p.text_color = Some(if on {
+                    kit.colors.text
+                } else {
+                    kit.colors.muted
+                });
+            });
+        }
+    }
+}
+
+/// The node of a slot. Every slot of a part is given to an element that is
+/// mounted together with the part.
+pub(crate) fn at(slot: &Slot) -> NodeId {
+    slot.get().expect("the element of the slot is mounted")
+}
+
+/// A text of one line that ends in an ellipsis when it does not fit.
+pub(crate) fn line(content: impl Into<String>) -> El {
+    text(content)
+        .whitespace_nowrap()
+        .truncate()
+        .min_w_0()
+        .overflow_hidden()
+}
+
+/// Shows or hides a node. A hidden node takes no room.
+pub(crate) fn show(ui: &mut Ui, id: NodeId, shown: Display, visible: bool) {
+    let display = if visible { shown } else { Display::None };
+    if ui.style(id).is_some_and(|s| s.display != display) {
+        ui.set_style(id, |s| s.display = display);
+    }
+}
+
+/// The root of the window: its size, its colours and its text.
+pub(crate) fn page(colors: &Palette) -> El {
+    div()
+        .size_full()
+        .flex_row()
+        .bg(colors.window)
+        .text_size(TEXT)
+        .line_height(LINE)
+        .text_color(colors.text)
+}

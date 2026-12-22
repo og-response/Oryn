@@ -1,0 +1,207 @@
+//! The places on the left: home, pinned folders, disks and servers, tags and the trash.
+
+use organza::taffy::style::Display;
+use organza::{Color, El, FONT_SEMIBOLD, Role, Slot, Ui, div, text};
+
+use crate::icons::Glyph;
+use crate::kit::{Kit, SMALL, at, line, show};
+use crate::message::Message;
+use crate::theme::TAGS;
+
+/// What a place is, for its icon.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PlaceKind {
+    Home,
+    Desktop,
+    Documents,
+    Downloads,
+    Pictures,
+    Folder,
+    Disk,
+    Server,
+}
+
+/// A place in the sidebar.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SidebarPlace {
+    pub kind: PlaceKind,
+    pub label: String,
+    pub path: String,
+    /// A word after the label, such as the size of a disk.
+    pub note: String,
+}
+
+/// Places under a title. The first group has none.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PlaceGroup {
+    pub title: String,
+    pub places: Vec<SidebarPlace>,
+}
+
+impl PlaceKind {
+    fn glyph(self) -> Glyph {
+        match self {
+            PlaceKind::Home => Glyph::Home,
+            PlaceKind::Desktop => Glyph::Desktop,
+            PlaceKind::Documents => Glyph::Documents,
+            PlaceKind::Downloads => Glyph::Downloads,
+            PlaceKind::Pictures => Glyph::Pictures,
+            PlaceKind::Folder => Glyph::Folder,
+            PlaceKind::Disk => Glyph::Disk,
+            PlaceKind::Server => Glyph::Server,
+        }
+    }
+}
+
+pub(crate) struct Sidebar {
+    kit: Kit,
+    root: Slot,
+    /// The path of each place and its node.
+    places: Vec<(String, Slot)>,
+}
+
+impl Sidebar {
+    pub fn new(kit: Kit) -> Sidebar {
+        Sidebar {
+            kit,
+            root: Slot::default(),
+            places: Vec::new(),
+        }
+    }
+
+    pub fn el(&mut self, groups: &[PlaceGroup]) -> El {
+        let kit = self.kit.clone();
+        let groups: Vec<El> = groups.iter().map(|group| self.group(&kit, group)).collect();
+        let hide = kit.icon_button(
+            Glyph::Sidebar,
+            17.,
+            "Hide sidebar",
+            Some(Message::ToggleSidebar),
+        );
+        div()
+            .slot(&self.root)
+            .role(Role::Group)
+            .access_label("Places")
+            .w(224.)
+            .flex_shrink_0()
+            .flex_col()
+            .px(10.)
+            .pb(10.)
+            .bg(kit.colors.side)
+            .border_r(1.)
+            .border_color(kit.colors.line)
+            .text_color(kit.colors.muted)
+            .child(
+                div()
+                    .h(46.)
+                    .flex_shrink_0()
+                    .flex_row()
+                    .items_center()
+                    .justify_end()
+                    .child(hide),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .flex_col()
+                    .gap(18.)
+                    .pt(6.)
+                    .children(groups)
+                    .child(tags(&kit)),
+            )
+            .child(
+                div()
+                    .flex_row()
+                    .items_center()
+                    .gap(4.)
+                    .pt(8.)
+                    .child(item(&kit, Glyph::Trash, "Trash", "", None).flex_1())
+                    .child(kit.icon_button(Glyph::Settings, 17., "Settings", None)),
+            )
+    }
+
+    fn group(&mut self, kit: &Kit, group: &PlaceGroup) -> El {
+        let places = group.places.iter().map(|place| {
+            let slot = Slot::default();
+            self.places.push((place.path.clone(), slot.clone()));
+            let visit = Message::Visit(place.path.clone());
+            item(
+                kit,
+                place.kind.glyph(),
+                &place.label,
+                &place.note,
+                Some(visit),
+            )
+            .slot(&slot)
+        });
+        div()
+            .flex_col()
+            .flex_shrink_0()
+            .gap(1.)
+            .when(!group.title.is_empty(), |el| {
+                el.child(title(kit, &group.title).px(10.))
+            })
+            .children(places)
+    }
+
+    pub fn show(&self, ui: &mut Ui, visible: bool) {
+        show(ui, at(&self.root), Display::Flex, visible);
+    }
+
+    /// Marks the place at `path` as the one that is open.
+    pub fn mark(&self, ui: &mut Ui, path: &str) {
+        let colors = &self.kit.colors;
+        for (place, slot) in &self.places {
+            let on = place == path;
+            ui.set_paint(at(slot), |p| {
+                p.bg = if on { colors.field } else { Color::TRANSPARENT };
+                p.text_color = Some(if on { colors.text } else { colors.muted });
+            });
+        }
+    }
+}
+
+fn title(kit: &Kit, label: &str) -> El {
+    text(label)
+        .role(Role::Heading)
+        .h(22.)
+        .line_height(22.)
+        .text_size(SMALL)
+        .font_weight(FONT_SEMIBOLD)
+        .text_color(kit.colors.dim)
+}
+
+fn item(kit: &Kit, glyph: Glyph, label: &str, note: &str, message: Option<Message>) -> El {
+    kit.control(label, message)
+        .h(30.)
+        .px(10.)
+        .gap(10.)
+        .hover_text_color(kit.colors.text)
+        .child(kit.icon(glyph, 17.))
+        .child(line(label).flex_1())
+        .child(
+            text(note)
+                .whitespace_nowrap()
+                .text_size(SMALL)
+                .text_color(kit.colors.dim),
+        )
+}
+
+/// The tags, which do not find files yet.
+fn tags(kit: &Kit) -> El {
+    let dots = TAGS.iter().map(|&(name, color)| {
+        kit.control(&format!("Files tagged {name}"), None)
+            .size(14.)
+            .rounded_full()
+            .bg(color)
+    });
+    div()
+        .flex_col()
+        .flex_shrink_0()
+        .gap(4.)
+        .px(10.)
+        .child(title(kit, "Tags"))
+        .child(div().flex_row().gap(9.).children(dots))
+}
