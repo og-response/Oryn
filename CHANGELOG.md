@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.21] - 2026-12-22
+
 ### Added
 - Try the New Window in the command palette, on macOS 14 and newer. It opens the folder in Oryn's next window, which starts faster and uses less memory. It has a list and a grid, tabs, search and previews. It copies, moves, renames, makes folders and puts files in the Trash, and Undo takes each of these five back. A name that is taken is never replaced without asking, and a replaced file goes to the Trash. Panes, tools, servers and the terminal are not in it yet, so the window you know stays the one that opens.
 
