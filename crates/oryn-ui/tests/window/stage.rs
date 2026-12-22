@@ -302,6 +302,12 @@ impl Stage {
         self.settle();
     }
 
+    /// Presses a key such as "cmd-f". The next frame has yet to come.
+    pub fn send_key(&mut self, key: &str) -> bool {
+        let key: Key = key.parse().expect("a key");
+        organza::press(&mut self.ui, &mut self.window, &[], &key)
+    }
+
     pub fn key_with(&mut self, name: &str, held: KeyModifiers) -> bool {
         let key = Key {
             name: name.into(),

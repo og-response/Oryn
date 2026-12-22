@@ -1,6 +1,6 @@
 //! The files of a folder: selecting, sorting, finding, and the keyboard.
 
-use organza::{AccessValue, EditCommand, Key, PointerButton, Role, point};
+use organza::{AccessValue, EditCommand, PointerButton, Role, point};
 use oryn_ui::Mode;
 
 use crate::stage::{COMMAND, SHIFT, Stage};
@@ -125,7 +125,7 @@ fn a_column_sorts_and_a_second_click_turns_it_round() {
 #[test]
 fn the_search_field_filters_and_escape_brings_all_files_back() {
     let mut stage = Stage::new(Mode::Grid);
-    assert!(stage.key_with("f", COMMAND));
+    assert!(stage.send_key("cmd-f"));
     stage.type_text("JPG");
     assert_eq!(stage.tiles(), ["a.jpg"]);
     stage.type_text("x");
@@ -270,9 +270,7 @@ fn the_files_get_no_keys_behind_a_menu_or_the_view_panel() {
         let mut stage = Stage::new(Mode::List);
         stage.click("Work");
         open(&mut stage);
-        let pressed: Key = key.parse().expect("a key");
-        let used = organza::press(&mut stage.ui, &mut stage.window, &[], &pressed);
-        assert!(used, "no menu of the system gets {key}");
+        assert!(stage.send_key(key), "no menu of the system gets {key}");
         stage.key("escape");
         assert_eq!(stage.selected(), ["Work"], "after {key}");
         assert!(stage.window.folders().eq(["/home"]), "after {key}");

@@ -2,7 +2,7 @@
 
 use std::time::Instant;
 
-use organza::{AccessNode, App, EditCommand, FrameInfo, Key, PointerButton, Role, point, size};
+use organza::{AccessNode, App, EditCommand, FrameInfo, PointerButton, Role, point, size};
 use oryn_ui::Mode;
 
 use crate::stage::{COMMAND, Stage, folder};
@@ -215,13 +215,10 @@ fn what_is_done_before_a_folder_comes_is_meant_for_the_one_on_the_screen() {
 #[test]
 fn a_new_tab_needs_a_folder_to_open() {
     let mut stage = Stage::new(Mode::List);
-    let tab: Key = "cmd-t".parse().expect("a key");
-    organza::press(&mut stage.ui, &mut stage.window, &[], &tab);
-    stage.frame();
+    stage.send_key("cmd-t");
     assert!(stage.window.next_list().is_some());
     // The new tab still waits for its folder, so there is nothing to open in another.
-    organza::press(&mut stage.ui, &mut stage.window, &[], &tab);
-    stage.frame();
+    stage.send_key("cmd-t");
     assert!(stage.window.next_list().is_none());
 }
 

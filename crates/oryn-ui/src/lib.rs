@@ -9,9 +9,9 @@
 //! share the model of a folder and its order, which are those of `organza_files`.
 //!
 //! Inside, everything goes one way. Handlers send a `Message`. The window
-//! changes its state at the start of the next frame, or just before a folder
-//! comes, and tells the parts that show what changed. No part changes the state
-//! or knows another part.
+//! changes its state at the start of the next frame, or when a key or a folder
+//! comes before it, and tells the parts that show what changed. No part changes
+//! the state or knows another part.
 #![forbid(unsafe_code)]
 
 mod details;

@@ -774,6 +774,8 @@ impl App for Window {
         let view = matches!(message, Message::Show(_)) && self.panel.is_some();
         if view || ui.overlays().is_empty() {
             self.inbox.send(ui, message);
+            // Now, so that what is typed right after Command-F is in the search.
+            self.hear(ui);
         }
         true
     }
