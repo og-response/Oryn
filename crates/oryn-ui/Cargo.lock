@@ -5,14 +5,17 @@ version = 4
 [[package]]
 name = "organza"
 version = "0.1.0"
+source = "git+https://github.com/og-response/organza?rev=97087650683f1d5131e1bc4964b7cfe2b9d039a3#97087650683f1d5131e1bc4964b7cfe2b9d039a3"
 
 [[package]]
 name = "organza-files"
 version = "0.1.0"
+source = "git+https://github.com/og-response/organza?rev=97087650683f1d5131e1bc4964b7cfe2b9d039a3#97087650683f1d5131e1bc4964b7cfe2b9d039a3"
 
 [[package]]
 name = "organza-macos"
 version = "0.1.0"
+source = "git+https://github.com/og-response/organza?rev=97087650683f1d5131e1bc4964b7cfe2b9d039a3#97087650683f1d5131e1bc4964b7cfe2b9d039a3"
 dependencies = [
  "organza",
 ]
@@ -20,6 +23,7 @@ dependencies = [
 [[package]]
 name = "organza-widgets"
 version = "0.1.0"
+source = "git+https://github.com/og-response/organza?rev=97087650683f1d5131e1bc4964b7cfe2b9d039a3#97087650683f1d5131e1bc4964b7cfe2b9d039a3"
 dependencies = [
  "organza",
 ]

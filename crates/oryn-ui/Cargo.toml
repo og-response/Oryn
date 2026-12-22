@@ -10,12 +10,12 @@ publish = false
 [workspace]
 
 [dependencies]
-organza = { path = "../../../organza/crates/organza" }
-organza-files = { path = "../../../organza/crates/organza-files" }
-organza-widgets = { path = "../../../organza/crates/organza-widgets" }
+organza = { git = "https://github.com/og-response/organza", rev = "97087650683f1d5131e1bc4964b7cfe2b9d039a3" }
+organza-files = { git = "https://github.com/og-response/organza", rev = "97087650683f1d5131e1bc4964b7cfe2b9d039a3" }
+organza-widgets = { git = "https://github.com/og-response/organza", rev = "97087650683f1d5131e1bc4964b7cfe2b9d039a3" }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
-organza-macos = { path = "../../../organza/crates/organza-macos" }
+organza-macos = { git = "https://github.com/og-response/organza", rev = "97087650683f1d5131e1bc4964b7cfe2b9d039a3" }
 
 [profile.release]
 opt-level = 3

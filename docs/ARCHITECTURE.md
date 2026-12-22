@@ -44,6 +44,12 @@ graph TD
 - `quick_view.rs` and `terminal.rs` (alacritty_terminal and portable-pty) are the overlays.
 - `theme.rs` holds the six accent trays and the palette; `icons.rs` maps file types to Lucide and Oryn icons.
 
+`crates/oryn-ui` (edition 2024) is the new window, on [Organza](https://github.com/og-response/organza). It is not part of the app yet: it shows and orders folders, finds names and previews pictures, and it changes no file. It stands apart from the workspace, with a `Cargo.lock` of its own, because it needs none of the packages of the other two crates:
+
+- `window.rs` owns the state. The parts send it a `Message` and are told what to show; no part knows another.
+- The crate reads no disk. A host lists the folders and makes the pictures that `Window` asks for. `examples/browse.rs` is such a host.
+- `cd crates/oryn-ui && cargo run --release --example browse -- <folder>` opens the window on macOS, and `--example measure -- <folder>` times it without one. `cargo test` runs there too.
+
 ## Packaging and releases
 
 `scripts/package.sh` builds the release binary and wraps it for the platform it runs on: an `.app` inside a `.dmg` on macOS, an NSIS installer and a portable `.exe` on Windows, and a `.deb` and `.tar.gz` on Linux. `.github/workflows/release.yml` runs it on all three platforms and uploads the results to a draft GitHub release named after the version in `Cargo.toml`. Run the workflow with `publish` on, or push a `v*` tag, to publish it. The macOS app is signed ad hoc unless the Developer ID secrets are set: `MACOS_CERTIFICATE_P12` (base64 of the .p12), `MACOS_CERTIFICATE_PASSWORD` and `MACOS_SIGNING_IDENTITY` sign it, and `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID` and `APPLE_API_ISSUER` (an App Store Connect API key) notarize and staple the app and the `.dmg`. The script stops if the binary links to a library under `/opt/homebrew` or `/usr/local`, because users do not have it. SFTP uses `ssh2` with OpenSSL built in on macOS for the same reason, and FTPS uses `suppaftp` with rustls, so it links no system TLS library.
