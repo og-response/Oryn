@@ -49,7 +49,8 @@ impl Strip {
                     .access_label("Tabs")
                     .flex_row()
                     .gap(2.)
-                    .min_w_0(),
+                    .min_w_0()
+                    .overflow_x_scroll(),
             )
             .child(div().flex_shrink_0().pl(4.).pb(5.).child(kit.icon_button(
                 Glyph::Plus,
@@ -67,12 +68,13 @@ impl Strip {
     /// Shows the tabs by their labels, with the one at `current` in front. One
     /// tab alone cannot be closed.
     pub fn show(&self, ui: &mut Ui, labels: &[&str], current: usize) {
-        let strip = at(&self.tabs);
+        let (strip, mut front) = (at(&self.tabs), None);
         ui.clear_children(strip);
         for (index, label) in labels.iter().enumerate() {
             let on = index == current;
             let tab = self.tab(index, label, on, labels.len() > 1);
-            if let Some(tab) = ui.append(strip, tab).filter(|_| on) {
+            let tab = ui.append(strip, tab);
+            if let Some(tab) = tab.filter(|_| on) {
                 // The lower edge joins the toolbar.
                 ui.set_paint(tab, |p| {
                     p.radius = Corners {
@@ -82,7 +84,12 @@ impl Strip {
                         bl: 0.,
                     }
                 });
+                front = Some(tab);
             }
+        }
+        if let Some(tab) = front {
+            ui.layout();
+            ui.reveal(tab);
         }
     }
 
@@ -111,8 +118,9 @@ impl Strip {
         div()
             .flex_row()
             .items_center()
+            // When there is no room for more of them, they scroll.
             .w(190.)
-            .min_w_0()
+            .min_w(90.)
             .h(38.)
             .pl(14.)
             .pr(6.)

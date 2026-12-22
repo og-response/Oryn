@@ -134,16 +134,19 @@ impl Details {
         show(ui, at(&self.one), Display::Flex, single.is_some());
         let [title, note] = &self.other;
         show(ui, at(title), Display::Block, count > 1);
-        show(ui, at(note), Display::Block, count != 1);
+        let size = open.selection.size();
+        show(
+            ui,
+            at(note),
+            Display::Block,
+            count == 0 || count > 1 && size > 0,
+        );
         if let Some(entry) = single {
             self.describe(ui, open, entry);
             self.show_picture(ui, pictures, entry);
         } else if count > 1 {
             ui.set_text(at(title), &format!("{} selected", format::items(count)));
-            ui.set_text(
-                at(note),
-                &format!("{} in total", format::size(open.selection.size())),
-            );
+            ui.set_text(at(note), &format!("{} in total", format::size(size)));
         } else {
             ui.set_text(
                 at(note),

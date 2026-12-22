@@ -47,19 +47,24 @@ const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
+/// The days from 1 January 1970 to that of `at`.
+pub(crate) fn day(at: i64) -> i64 {
+    at.div_euclid(DAY)
+}
+
 /// A date for someone whose clock shows `now`: `Today, 14:05`,
 /// `Yesterday, 09:30`, `21 Sep, 17:31`, and with the year when it is another one.
 pub(crate) fn date(at: i64, now: i64) -> String {
-    let (day, seconds) = (at.div_euclid(DAY), at.rem_euclid(DAY));
+    let seconds = at.rem_euclid(DAY);
     let time = format!("{:02}:{:02}", seconds / 3600, seconds / 60 % 60);
-    let today = now.div_euclid(DAY);
-    if day == today {
+    let (that, today) = (day(at), day(now));
+    if that == today {
         return format!("Today, {time}");
     }
-    if day == today - 1 {
+    if that == today - 1 {
         return format!("Yesterday, {time}");
     }
-    let (year, month, date) = civil(day);
+    let (year, month, date) = civil(that);
     let month = MONTHS[month as usize - 1];
     if year == civil(today).0 {
         format!("{date} {month}, {time}")

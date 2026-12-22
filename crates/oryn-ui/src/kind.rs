@@ -29,6 +29,7 @@ const COAL: Color = rgb(0x40444F);
 const KNOWN: &[(&str, Color, &str)] = &[
     ("7z", OCHRE, "7-Zip archive"),
     ("app", GREY, "Application"),
+    ("bmp", VIOLET, "BMP image"),
     ("css", BLUE, "Style sheet"),
     ("csv", GREEN, "CSV table"),
     ("doc", BLUE, "Word document"),
@@ -36,6 +37,7 @@ const KNOWN: &[(&str, Color, &str)] = &[
     ("gif", VIOLET, "GIF image"),
     ("gz", OCHRE, "Gzip archive"),
     ("heic", VIOLET, "HEIC photo"),
+    ("heif", VIOLET, "HEIF photo"),
     ("html", RUST, "HTML page"),
     ("jpeg", VIOLET, "JPEG photo"),
     ("jpg", VIOLET, "JPEG photo"),
@@ -57,6 +59,7 @@ const KNOWN: &[(&str, Color, &str)] = &[
     ("svg", VIOLET, "SVG image"),
     ("swift", RUST, "Swift source"),
     ("tar", OCHRE, "Tar archive"),
+    ("tif", VIOLET, "TIFF image"),
     ("tiff", VIOLET, "TIFF image"),
     ("toml", GREY, "TOML text"),
     ("ttc", COAL, "Font"),
@@ -69,7 +72,9 @@ const KNOWN: &[(&str, Color, &str)] = &[
     ("zip", OCHRE, "ZIP archive"),
 ];
 
-const PICTURES: &[&str] = &["gif", "heic", "jpeg", "jpg", "png", "tiff", "webp"];
+const PICTURES: &[&str] = &[
+    "bmp", "gif", "heic", "heif", "jpeg", "jpg", "png", "tif", "tiff", "webp",
+];
 
 /// The most letters a symbol has room for.
 const BADGE: usize = 4;

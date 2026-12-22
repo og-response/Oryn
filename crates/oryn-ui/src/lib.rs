@@ -5,12 +5,13 @@
 //! [`Window::next_list`] names a folder to list and [`Window::next_picture`] a
 //! picture to make. The host does the work on other threads and brings the
 //! answers with [`Window::listed`] and [`Window::pictured`]. It watches
-//! [`Window::folders`] and says what changed with [`Window::changed`]. Only the
-//! model of a folder, [`organza_files::Listing`], is shared by the two.
+//! [`Window::folders`] and says what changed with [`Window::changed`]. The two
+//! share the model of a folder and its order, which are those of `organza_files`.
 //!
-//! Inside, everything goes one way. Handlers send a `Message`, the window
-//! changes its state at the start of the next frame, and tells the parts that
-//! show what changed. No part changes the state or knows another part.
+//! Inside, everything goes one way. Handlers send a `Message`. The window
+//! changes its state at the start of the next frame, or just before a folder
+//! comes, and tells the parts that show what changed. No part changes the state
+//! or knows another part.
 #![forbid(unsafe_code)]
 
 mod details;

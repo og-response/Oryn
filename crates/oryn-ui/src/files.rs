@@ -3,8 +3,8 @@
 
 use organza::style::{Display, LengthPercentageAuto};
 use organza::{
-    Color, El, FONT_SEMIBOLD, GridCell, GridShape, NodeId, PointerButton, PressEvent, Role, Slot,
-    Ui, VirtualGrid, div, text,
+    AccessValue, Color, El, FONT_SEMIBOLD, GridCell, GridShape, NodeId, Point, PointerButton,
+    PressEvent, Role, Slot, Ui, VirtualGrid, div, text,
 };
 use organza_files::{SortKey, local_time};
 
@@ -55,9 +55,13 @@ struct Tile {
 }
 
 impl Files {
-    /// Puts the file area into `parent`, before what is there.
-    pub fn mount(ui: &mut Ui, kit: Kit, parent: NodeId) -> Files {
-        let slots = Slots::default();
+    /// Puts the file area into `parent`, before what is there. `body` gets the
+    /// node that takes the keyboard.
+    pub fn mount(ui: &mut Ui, kit: Kit, parent: NodeId, body: Slot) -> Files {
+        let slots = Slots {
+            body,
+            ..Slots::default()
+        };
         ui.insert(parent, 0, Files::el(&kit, &slots));
         let grid = VirtualGrid::new(at(&slots.body), GridShape::rows(1.));
         Files { kit, slots, grid }
@@ -187,6 +191,17 @@ impl Files {
                 label.into()
             };
             ui.set_text(at(slot), &label);
+            if let Some(button) = ui.parent(at(slot)) {
+                let order = if view.sort.descending {
+                    "Descending"
+                } else {
+                    "Ascending"
+                };
+                ui.set_access(button, |a| {
+                    a.value = AccessValue::Toggled(on);
+                    a.help = on.then(|| order.into());
+                });
+            }
             ui.set_text_color(
                 at(slot),
                 if on {
@@ -216,10 +231,23 @@ impl Files {
         self.grid.reveal(ui, index);
     }
 
-    /// The index of the tile that `node` is.
-    pub fn tile_of(&self, node: NodeId) -> Option<usize> {
-        let cell = self.grid.cells().iter().find(|cell| cell.node == node)?;
-        Some(cell.index)
+    /// The index of the tile that `node` is, or else of the one at `local`: the
+    /// line between two rows of the list is the upper one's.
+    pub fn tile_at(&self, node: Option<NodeId>, local: Point) -> Option<usize> {
+        let Some(node) = node else {
+            return self.grid.item_at(local);
+        };
+        let mut cells = self.grid.cells().iter();
+        cells.find(|cell| cell.node == node).map(|cell| cell.index)
+    }
+
+    /// Whether a part of the tile at `index` is in view.
+    pub fn shows(&self, ui: &Ui, index: usize) -> bool {
+        let Some(view) = ui.parent(self.grid.body()).and_then(|view| ui.bounds(view)) else {
+            return false;
+        };
+        let (tile, offset) = (self.grid.place(index), self.offset(ui));
+        tile.bottom() > offset && tile.y < offset + view.h
     }
 
     /// The tile that is `step` away from the tile at `from`.
@@ -255,11 +283,13 @@ impl Files {
     /// every frame. Returns whether other files are in view.
     pub fn settle(&mut self, ui: &mut Ui, open: &Open, view: &View, pictures: &Pictures) -> bool {
         let kit = &self.kit;
-        self.grid
+        let filled = self
+            .grid
             .update(ui, &mut |_| Tile::new(kit, view), &mut |ui, cell| {
                 fill(ui, cell, open, pictures);
                 mark(ui, cell, kit, open);
-            })
+            });
+        filled || open.order.is_empty()
     }
 
     /// The entries that are nodes now.
@@ -285,8 +315,17 @@ impl Files {
     }
 }
 
+/// The width and the height of the pictures to make for tiles whose symbols are
+/// `size` wide. They grow in steps, one of which is the size a view starts
+/// with, so that a drag of the slider has few of them made again.
+pub(crate) fn picture(size: f32) -> (f32, f32) {
+    const STEP: f32 = 28.;
+    let frame = thumb((size / STEP).ceil() * STEP);
+    (frame.width, frame.height)
+}
+
 /// The box of a symbol in the grid, for a picture `size` wide.
-pub(crate) fn thumb(size: f32) -> Frame {
+fn thumb(size: f32) -> Frame {
     Frame {
         width: size,
         height: (size * 0.68).round(),
@@ -356,7 +395,10 @@ impl Tile {
                 .pt(12.)
                 .px(8.)
                 .child(tile.symbol.el(kit, thumb(view.icon)))
-                .child(name.style(|s| s.max_size.width = LengthPercentageAuto::Percent(1.))),
+                .child(
+                    name.text_center()
+                        .style(|s| s.max_size.width = LengthPercentageAuto::Percent(1.)),
+                ),
         };
         (el.on_press(presses(kit, Some)), tile)
     }

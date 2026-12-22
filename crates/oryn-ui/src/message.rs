@@ -47,6 +47,8 @@ pub(crate) enum Message {
     /// The text of the search field changed.
     Filter(String),
     FocusFilter,
+    /// Go on with the files, from the search.
+    FocusFiles,
 }
 
 /// Where a key moves the cursor.

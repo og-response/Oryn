@@ -55,7 +55,7 @@ impl Toolbar {
         let step = |glyph, label: &str, message: Message, slot: &Slot| {
             kit.icon_button(glyph, 18., label, Some(message)).slot(slot)
         };
-        let inbox = kit.inbox.clone();
+        let (inbox, done) = (kit.inbox.clone(), kit.inbox.clone());
         let field = text_input("")
             .slot(&self.field)
             .access_label("Search")
@@ -69,7 +69,8 @@ impl Toolbar {
             .on_change(move |ui, id| {
                 let text = ui.input_text(id).unwrap_or_default().to_string();
                 inbox.send(ui, Message::Filter(text));
-            });
+            })
+            .on_submit(move |ui, _| done.send(ui, Message::FocusFiles));
         let path = div()
             .flex_1()
             .min_w_0()

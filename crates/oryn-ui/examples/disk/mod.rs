@@ -26,7 +26,7 @@ enum Answer {
         ticket: u32,
         folder: Result<Folder, String>,
         path: String,
-        /// A new watch on the folder, if it was not open before.
+        /// A new watch on the folder, unless it was only read again.
         watch: Option<Watching>,
         took: Duration,
     },
@@ -117,7 +117,7 @@ impl Browser {
         }
     }
 
-    /// Has a folder listed on another thread, and watched if it is a new one.
+    /// Has a folder listed on another thread, and watched unless it is only read again.
     fn list(&self, request: ListRequest) {
         let path = match request.place {
             Place::At(path) => PathBuf::from(path),

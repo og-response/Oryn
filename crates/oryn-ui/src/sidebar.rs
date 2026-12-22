@@ -1,7 +1,7 @@
 //! The places on the left: home, pinned folders, disks and servers, tags and the trash.
 
 use organza::style::Display;
-use organza::{Color, El, FONT_SEMIBOLD, Role, Slot, Ui, div, text};
+use organza::{AccessValue, Color, El, FONT_SEMIBOLD, Role, Slot, Ui, div, text};
 
 use crate::icons::Glyph;
 use crate::kit::{Kit, SMALL, at, line, show};
@@ -157,6 +157,7 @@ impl Sidebar {
         let colors = &self.kit.colors;
         for (place, slot) in &self.places {
             let on = place == path;
+            ui.set_access(at(slot), |a| a.value = AccessValue::Toggled(on));
             ui.set_paint(at(slot), |p| {
                 p.bg = if on { colors.field } else { Color::TRANSPARENT };
                 p.text_color = Some(if on { colors.text } else { colors.muted });

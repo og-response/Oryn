@@ -6,7 +6,7 @@ use std::collections::VecDeque;
 use organza::{App, FrameInfo, Image, Key, NodeId, PointerButton, PressEvent, Size, Slot, Ui, div};
 
 use crate::details::{self, Details};
-use crate::files::{Files, thumb};
+use crate::files::{self, Files};
 use crate::folder::{Arrival, Folder, Open, Place, Tab, Travel};
 use crate::icons::Icons;
 use crate::kind::is_picture;
@@ -43,14 +43,15 @@ pub struct Window {
     parts: Parts,
     tabs: Vec<Tab>,
     current: usize,
-    /// The number of the last listing or set of pictures asked for.
+    /// The number of the last listing or picture asked for.
     ticket: u32,
     lists: VecDeque<ListRequest>,
     thumbs: Pictures,
     preview: Pictures,
     panel: Option<ViewPanel>,
-    /// The size of the window at the last frame.
+    /// The size of the window at the last frame, and its pixels for a point.
     size: Size,
+    scale: f32,
     beside: Beside,
 }
 
@@ -110,6 +111,8 @@ impl Parts {
             )
             .child(status.el());
         let (keys, buttons) = (kit.inbox.clone(), kit.inbox.clone());
+        let body = Slot::default();
+        let keyboard = body.clone();
         let page = page(&kit.colors)
             .child(sidebar.el(places))
             .child(main)
@@ -125,7 +128,13 @@ impl Parts {
                 let message = match press.button {
                     PointerButton::Back => Message::Back,
                     PointerButton::Forward => Message::Forward,
-                    _ => return false,
+                    _ => {
+                        // The files keep the keyboard, whatever is pressed beside them.
+                        if ui.focused_input().is_none() {
+                            ui.focus(at(&keyboard));
+                        }
+                        return false;
+                    }
                 };
                 buttons.send(ui, message);
                 true
@@ -135,7 +144,7 @@ impl Parts {
             sidebar,
             strip,
             toolbar,
-            files: Files::mount(ui, kit.clone(), at(&middle)),
+            files: Files::mount(ui, kit.clone(), at(&middle), body),
             details,
             status,
             kit,
@@ -162,10 +171,11 @@ impl Window {
             current: 0,
             ticket: 0,
             lists: VecDeque::new(),
-            thumbs: Pictures::new(),
-            preview: Pictures::new(),
+            thumbs: Pictures::default(),
+            preview: Pictures::default(),
             panel: None,
             size: ui.viewport(),
+            scale: ui.scale(),
             beside: Beside::default(),
         };
         window.show_all(ui);
@@ -195,7 +205,15 @@ impl Window {
 
     /// Goes to the folder at `path`.
     pub fn visit(&mut self, path: impl Into<String>) {
-        self.ask(Place::At(path.into()), Travel::To);
+        let path = path.into();
+        // The open folder again is no step.
+        let open = &self.tabs[self.current].open;
+        let travel = if open.path() == path {
+            Travel::Stay
+        } else {
+            Travel::To
+        };
+        self.ask(Place::At(path), travel);
     }
 
     /// The folders of all tabs, by their paths.
@@ -208,7 +226,7 @@ impl Window {
     /// asks for its files again, and another tab does when it comes to the front.
     pub fn changed(&mut self, path: &str) {
         for tab in self.tabs.iter_mut().filter(|tab| tab.open.path() == path) {
-            tab.is_stale();
+            tab.went_stale();
         }
         self.list_again();
     }
@@ -221,12 +239,15 @@ impl Window {
     /// The next picture to make. Ask only when there is room to make it: what
     /// has left the view by then is not asked for.
     pub fn next_picture(&mut self) -> Option<PictureRequest> {
-        let (ticket, (width, height)) = self.preview.next().or_else(|| self.thumbs.next())?;
+        let ticket = PictureTicket(self.ticket + 1);
+        let next = self.preview.next(ticket);
+        let (entry, (width, height)) = next.or_else(|| self.thumbs.next(ticket))?;
+        self.ticket += 1;
         let open = &self.tabs[self.current].open;
         Some(PictureRequest {
             ticket,
             folder: open.path().into(),
-            file: open.entries.get(ticket.entry as usize).name.into(),
+            file: open.entries.get(entry as usize).name.into(),
             width,
             height,
         })
@@ -234,6 +255,8 @@ impl Window {
 
     /// Brings the answer to a [`ListRequest`]: the folder, or why it cannot be shown.
     pub fn listed(&mut self, ui: &mut Ui, ticket: u32, folder: Result<Folder, String>) {
+        // What the user did so far is meant for the files on the screen.
+        self.hear(ui);
         let mut tabs = self.tabs.iter().enumerate();
         let Some((index, travel)) = tabs.find_map(|(i, tab)| Some((i, tab.waiting(ticket)?)))
         else {
@@ -257,6 +280,7 @@ impl Window {
                 self.show_tabs(ui);
             }
             None => {
+                self.show_steps(ui);
                 self.show_status(ui);
                 self.list_again();
             }
@@ -271,26 +295,20 @@ impl Window {
             return;
         };
         let to = |entry| moves.to_same(entry, &self.tabs[index].open.entries);
-        self.ticket += 2;
-        self.thumbs.carry(ui, self.ticket - 1, to);
-        self.preview.carry(ui, self.ticket, to);
+        self.thumbs.carry(ui, to);
+        self.preview.carry(ui, to);
         self.parts.files.refill(ui, &self.tabs[index].open);
         self.show_selection(ui);
     }
 
     /// Brings the answer to a [`PictureRequest`]. Without a picture the file keeps its symbol.
     pub fn pictured(&mut self, ui: &mut Ui, ticket: PictureTicket, picture: Option<Image>) {
-        let open = &self.tabs[self.current].open;
-        if self.thumbs.is(ticket.set) {
-            if self.thumbs.arrived(ui, ticket, picture) {
-                self.parts
-                    .files
-                    .show_picture(ui, open, ticket.entry, &self.thumbs);
-            }
-        } else if self.preview.arrived(ui, ticket, picture) {
-            self.parts
-                .details
-                .show_picture(ui, &self.preview, ticket.entry);
+        let (parts, picture) = (&self.parts, picture.as_ref());
+        if let Some(entry) = self.thumbs.arrived(ui, ticket, picture) {
+            let open = &self.tabs[self.current].open;
+            parts.files.show_picture(ui, open, entry, &self.thumbs);
+        } else if let Some(entry) = self.preview.arrived(ui, ticket, picture) {
+            parts.details.show_picture(ui, &self.preview, entry);
         }
     }
 
@@ -317,6 +335,17 @@ impl Window {
         }
     }
 
+    /// Does what the user asked for since the last time.
+    fn hear(&mut self, ui: &mut Ui) {
+        while let Some(message) = self.inbox.next() {
+            // The user has gone on.
+            if self.tabs[self.current].trouble.take().is_some() {
+                self.show_status(ui);
+            }
+            self.update(ui, message);
+        }
+    }
+
     fn update(&mut self, ui: &mut Ui, message: Message) {
         match message {
             Message::Visit(path) => self.visit(path),
@@ -330,6 +359,9 @@ impl Window {
             }
             Message::NewTab => {
                 let path = self.tabs[self.current].open.path().to_string();
+                if path.is_empty() {
+                    return;
+                }
                 self.leave_tab(ui);
                 self.current += 1;
                 self.tabs.insert(self.current, Tab::default());
@@ -344,18 +376,11 @@ impl Window {
             Message::PickTab(_) => {}
             Message::CloseTab(index) => self.close_tab(ui, index),
             Message::CloseThisTab => self.close_tab(ui, self.current),
-            Message::Show(mode) => {
-                self.view.mode = mode;
-                self.restyle(ui);
-                self.parts.toolbar.show_view(ui, &self.view);
-            }
-            Message::RowHeight(row) => {
-                self.view.row = row;
-                self.restyle(ui);
-            }
+            Message::Show(mode) => self.restyle(ui, View { mode, ..self.view }),
+            Message::RowHeight(row) => self.restyle(ui, View { row, ..self.view }),
             Message::IconSize(size) => {
-                self.view.icon = size.clamp(ICON.0, ICON.1);
-                self.restyle(ui);
+                let icon = size.clamp(ICON.0, ICON.1);
+                self.restyle(ui, View { icon, ..self.view });
             }
             Message::Sort(key) => {
                 self.view.sort = sort_clicked(self.view.sort, key);
@@ -363,6 +388,7 @@ impl Window {
                 open.sort(self.view.sort);
                 self.parts.files.show_titles(ui, &self.view);
                 self.parts.files.refill(ui, open);
+                self.reveal(ui, self.cursor());
                 self.show_options(ui);
             }
             Message::ToggleSidebar => {
@@ -372,7 +398,6 @@ impl Window {
             Message::ToggleDetails => {
                 self.view.details = !self.view.details;
                 self.show_beside(ui);
-                self.show_selection(ui);
             }
             Message::ToggleViewPanel => {
                 let button = self.parts.toolbar.view_button();
@@ -381,7 +406,7 @@ impl Window {
             }
             Message::ClosePanel => self.close_panel(ui),
             Message::Press(tile, press) => {
-                let index = tile.and_then(|node| self.parts.files.tile_of(node));
+                let index = self.parts.files.tile_at(tile, press.local);
                 self.press(ui, index, press);
             }
             Message::Step { step, extend } => self.step(ui, step, extend),
@@ -398,6 +423,7 @@ impl Window {
                 self.tabs[self.current].open.selection.clear();
                 self.show_selection(ui);
             }
+            // The panel opened in this frame, so it did not hear the key.
             Message::Escape if self.panel.is_some() => self.close_panel(ui),
             Message::Escape => {
                 if self.tabs[self.current].open.filter.is_empty() {
@@ -417,6 +443,8 @@ impl Window {
                 }
             }
             Message::FocusFilter => self.parts.toolbar.focus_search(ui),
+            Message::FocusFiles if self.cursor().is_none() => self.step(ui, Step::First, false),
+            Message::FocusFiles => self.parts.files.focus(ui),
         }
     }
 
@@ -473,12 +501,7 @@ impl Window {
     }
 
     fn step(&mut self, ui: &mut Ui, step: Step, extend: bool) {
-        let open = &self.tabs[self.current].open;
-        let from = open
-            .selection
-            .cursor
-            .and_then(|cursor| open.index_of(cursor));
-        let Some(index) = self.parts.files.stepped(from, step) else {
+        let Some(index) = self.parts.files.stepped(self.cursor(), step) else {
             return;
         };
         self.pick(
@@ -540,17 +563,22 @@ impl Window {
         if self.tabs.len() < 2 || index >= self.tabs.len() {
             return;
         }
-        self.leave_tab(ui);
+        let front = index == self.current;
         self.tabs.remove(index);
         if index < self.current || self.current == self.tabs.len() {
             self.current -= 1;
         }
-        self.show_tab(ui);
+        if front {
+            self.show_tab(ui);
+        } else {
+            self.show_tabs(ui);
+        }
     }
 
     /// Shows the whole state on parts that were just mounted.
     fn show_all(&mut self, ui: &mut Ui) {
         self.parts.files.restyle(ui, &self.view);
+        self.size_pictures(ui);
         self.show_beside(ui);
         self.show_tab(ui);
     }
@@ -569,6 +597,7 @@ impl Window {
     }
 
     fn show_beside(&mut self, ui: &mut Ui) {
+        let seen = self.cursor_in_view(ui);
         self.beside = self.room();
         let Beside {
             sidebar,
@@ -582,6 +611,24 @@ impl Window {
         self.parts.toolbar.fit(ui, wide);
         self.parts.status.fit(ui, wide);
         self.show_path(ui);
+        self.show_selection(ui);
+        self.reveal(ui, seen);
+    }
+
+    /// The tile the arrow keys start from.
+    fn cursor(&self) -> Option<usize> {
+        self.tabs[self.current].open.cursor()
+    }
+
+    fn cursor_in_view(&self, ui: &Ui) -> Option<usize> {
+        let files = &self.parts.files;
+        self.cursor().filter(|&index| files.shows(ui, index))
+    }
+
+    fn reveal(&mut self, ui: &mut Ui, index: Option<usize>) {
+        if let Some(index) = index {
+            self.parts.files.reveal(ui, index);
+        }
     }
 
     fn show_path(&self, ui: &mut Ui) {
@@ -612,26 +659,41 @@ impl Window {
     fn show_folder(&mut self, ui: &mut Ui, arrival: Arrival) {
         self.show_tabs(ui);
         self.show_path(ui);
+        self.show_steps(ui);
+        let open = &self.tabs[self.current].open;
+        self.parts.toolbar.show_search(ui, open);
+        self.parts.sidebar.mark(ui, open.path());
+        self.parts.files.refill(ui, open);
+        self.parts.files.scroll_to(ui, arrival.offset);
+        self.reveal(ui, arrival.cursor);
+        self.parts.files.focus(ui);
+        // The pictures of another folder go.
+        self.thumbs.clear(ui);
+        self.preview.clear(ui);
+        self.show_selection(ui);
+    }
+
+    fn show_steps(&self, ui: &mut Ui) {
         let tab = &self.tabs[self.current];
         let (back, forward) = (tab.next(Travel::Back), tab.next(Travel::Forward));
         let toolbar = &self.parts.toolbar;
         toolbar.show_steps(ui, back.is_some(), forward.is_some());
-        toolbar.show_search(ui, &tab.open);
-        self.parts.sidebar.mark(ui, tab.open.path());
-        self.parts.files.refill(ui, &tab.open);
-        self.parts.files.scroll_to(ui, arrival.offset);
-        if let Some(index) = arrival.cursor {
-            self.parts.files.reveal(ui, index);
-        }
-        self.parts.files.focus(ui);
-        self.restart_pictures(ui);
-        self.show_selection(ui);
     }
 
-    /// Shows the files with the options of the view as they are now.
-    fn restyle(&mut self, ui: &mut Ui) {
+    /// Shows the files in another way.
+    fn restyle(&mut self, ui: &mut Ui, view: View) {
+        if view == self.view {
+            return;
+        }
+        if view.mode != self.view.mode {
+            // The rows of the list have no pictures.
+            self.thumbs.clear(ui);
+        }
+        self.view = view;
         self.parts.files.restyle(ui, &self.view);
-        self.restart_pictures(ui);
+        self.size_pictures(ui);
+        self.reveal(ui, self.cursor());
+        self.parts.toolbar.show_view(ui, &self.view);
         self.show_options(ui);
     }
 
@@ -641,17 +703,12 @@ impl Window {
         }
     }
 
-    /// Lets go of the pictures of another folder.
-    fn restart_pictures(&mut self, ui: &mut Ui) {
-        self.ticket += 2;
-        let pixels = |(w, h): (f32, f32)| ((w * ui.scale()) as u32, (h * ui.scale()) as u32);
-        let frame = thumb(self.view.icon);
-        let (thumb, preview) = (
-            pixels((frame.width, frame.height)),
-            pixels(details::PICTURE),
-        );
-        self.thumbs.restart(ui, self.ticket - 1, thumb);
-        self.preview.restart(ui, self.ticket, preview);
+    /// Has the pictures made as large as this view and this screen show them.
+    fn size_pictures(&mut self, ui: &Ui) {
+        let scale = ui.scale();
+        let pixels = |(w, h): (f32, f32)| ((w * scale) as u32, (h * scale) as u32);
+        self.thumbs.resize(pixels(files::picture(self.view.icon)));
+        self.preview.resize(pixels(details::PICTURE));
     }
 
     fn show_status(&self, ui: &mut Ui) {
@@ -667,49 +724,57 @@ impl Window {
         let shown = open
             .selection
             .single()
-            .filter(|&i| self.beside.details && is_picture(open.entries.get(i as usize).name));
+            .filter(|&i| self.beside.details && has_picture(open, i));
         self.preview.want(ui, shown);
         self.parts.details.select(ui, open, &self.preview);
         self.show_status(ui);
     }
 }
 
+/// Whether the host is asked for a picture of the entry.
+fn has_picture(open: &Open, entry: u32) -> bool {
+    let file = open.entries.get(entry as usize);
+    !file.folder && is_picture(file.name)
+}
+
 impl App for Window {
     fn frame(&mut self, ui: &mut Ui, _: &FrameInfo) {
         if self.size != ui.viewport() {
+            let seen = self.cursor_in_view(ui);
             self.size = ui.viewport();
             if self.room() != self.beside {
                 self.show_beside(ui);
-                self.show_selection(ui);
             }
+            self.reveal(ui, seen);
         }
-        while let Some(message) = self.inbox.next() {
-            // The user has gone on.
-            self.tabs[self.current].trouble = None;
-            self.update(ui, message);
+        if self.scale != ui.scale() {
+            self.scale = ui.scale();
+            self.size_pictures(ui);
         }
+        self.hear(ui);
         let open = &self.tabs[self.current].open;
         if self.parts.files.settle(ui, open, &self.view, &self.thumbs)
             && self.view.mode == Mode::Grid
         {
             let near = self.parts.files.near(open).iter().copied();
-            let file = |i: &u32| open.entries.get(*i as usize);
-            self.thumbs.want(
-                ui,
-                near.filter(|i| !file(i).folder && is_picture(file(i).name)),
-            );
+            self.thumbs.want(ui, near.filter(|&i| has_picture(open, i)));
         }
     }
 
     fn key(&mut self, ui: &mut Ui, key: &Key) -> bool {
-        let message = for_key(key).filter(|message| {
+        let Some(message) = for_key(key) else {
+            return false;
+        };
+        if message == Message::CloseThisTab && self.tabs.len() == 1 {
             // The last tab goes with the window, by the menu of the system.
-            !matches!(message, Message::CloseThisTab) || self.tabs.len() > 1
-        });
-        let used = message.is_some();
-        if let Some(message) = message {
+            return false;
+        }
+        // What is open above the window has the keyboard. The View panel shows
+        // the keys of the views, so they work there.
+        let view = matches!(message, Message::Show(_)) && self.panel.is_some();
+        if view || ui.overlays().is_empty() {
             self.inbox.send(ui, message);
         }
-        used
+        true
     }
 }

@@ -1,7 +1,10 @@
 //! An open folder, and the tab that shows it.
 
+use std::path::Path;
+
 use organza_files::{Listing, Sort, local_time};
 
+use crate::format;
 use crate::selection::Selection;
 
 /// A folder on the way to the open one.
@@ -80,14 +83,12 @@ impl Open {
         self.trail.last().map_or("", |c| &c.label)
     }
 
-    /// Puts the files in the order of `sort`. Returns whether that changed anything.
-    pub fn sort(&mut self, sort: Sort) -> bool {
-        let changed = self.sort != sort;
-        if changed {
+    /// Puts the files in the order of `sort`.
+    pub fn sort(&mut self, sort: Sort) {
+        if self.sort != sort {
             self.sort = sort;
             self.order = self.entries.order(sort, &self.filter);
         }
-        changed
     }
 
     /// Shows the files with `filter` in their names. The selection goes, so
@@ -102,23 +103,34 @@ impl Open {
     /// more. What was selected stays so, by its name. Returns where the
     /// entries went, or None when nothing changed.
     pub fn refresh(&mut self, folder: Result<Folder, String>) -> Option<Moves> {
-        let (entries, gone) = match folder {
-            Ok(folder) => {
-                self.now = local_time(folder.now);
-                (folder.entries, None)
-            }
-            Err(why) => (Listing::default(), Some(why)),
+        let (entries, now, gone) = match folder {
+            Ok(folder) => (folder.entries, local_time(folder.now), None),
+            Err(why) => (Listing::default(), self.now, Some(why)),
         };
-        if gone == self.gone && entries == self.entries {
+        // Another day has other words for the dates.
+        let same_day = format::day(now) == format::day(self.now);
+        if gone == self.gone && entries == self.entries && same_day {
             return None;
         }
+        self.now = now;
+        let at = self.cursor();
         let old = std::mem::replace(&mut self.entries, entries);
         let places = old.places_in(&self.entries);
         let moves = Moves { old, places };
         self.selection = self.selection.moved(&self.entries, |entry| moves.to(entry));
         self.order = self.entries.order(self.sort, &self.filter);
+        if self.selection.cursor.is_none() {
+            // Its file went. From the one above it, Down goes to the one that took its place.
+            let above = &self.order[..at.unwrap_or(0).min(self.order.len())];
+            self.selection.cursor = above.last().copied();
+        }
         self.gone = gone;
         Some(moves)
+    }
+
+    /// Where the arrow keys start: the place of the cursor among the entries shown.
+    pub fn cursor(&self) -> Option<usize> {
+        self.selection.cursor.and_then(|entry| self.index_of(entry))
     }
 
     /// Where the entry stands among those shown.
@@ -198,7 +210,7 @@ impl Tab {
     }
 
     /// The files of the open folder changed.
-    pub fn is_stale(&mut self) {
+    pub fn went_stale(&mut self) {
         self.stale = self.open.is_here();
     }
 
@@ -236,6 +248,12 @@ impl Tab {
             Ok(folder) => folder,
             Err(why) => {
                 self.trouble = Some(why);
+                // The next step goes past it.
+                match travel {
+                    Travel::Back => drop(self.back.pop()),
+                    Travel::Forward => drop(self.forward.pop()),
+                    Travel::To | Travel::Stay => {}
+                }
                 return None;
             }
         };
@@ -264,8 +282,8 @@ impl Tab {
             .as_ref()
             .filter(|_| travel == Travel::To)
             .and_then(|left| {
-                let name = left.path.strip_prefix(open.path())?;
-                Some(name.trim_matches(['/', '\\']).to_string())
+                let below = Path::new(&left.path).strip_prefix(open.path()).ok()?;
+                Some(below.iter().next()?.to_str()?.to_string())
             });
         match travel {
             Travel::Back => self.forward.extend(left),
@@ -343,9 +361,21 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_folder_without_a_change_is_shown_anew_only_on_another_day() {
+        let at = |now| Folder {
+            now,
+            ..folder(&["a"])
+        };
+        let mut open = Open::new(at(0), Sort::default());
+        assert!(open.refresh(Ok(at(60))).is_none());
+        assert!(open.refresh(Ok(at(86_400))).is_some());
+        assert!(open.refresh(Ok(at(86_460))).is_none());
+    }
+
+    #[test]
     fn a_tab_asks_again_once_for_what_changed_while_it_waited() {
         let mut tab = Tab::default();
-        tab.is_stale();
+        tab.went_stale();
         assert_eq!(tab.again(), None, "it has no folder yet");
         tab.waits_for(1, Travel::To);
         let at = |path: &str| Crumb {
@@ -357,11 +387,11 @@ pub(crate) mod tests {
             ..folder(&["b"])
         };
         assert!(tab.arrive(Ok(there), Sort::default(), 0.).is_some());
-        tab.is_stale();
+        tab.went_stale();
         assert_eq!(tab.again(), Some("/a"));
         tab.waits_for(2, Travel::Stay);
         assert_eq!(tab.again(), None);
-        tab.is_stale();
+        tab.went_stale();
         assert!(tab.refresh(Ok(folder(&["b", "c"]))).is_some());
         assert_eq!(tab.again(), Some("/a"), "it changed again meanwhile");
         tab.waits_for(3, Travel::Stay);
