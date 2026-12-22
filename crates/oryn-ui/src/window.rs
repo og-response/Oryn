@@ -18,7 +18,7 @@ use crate::message::{Inbox, Message, Step, for_key};
 use crate::panels::ViewPanel;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
 use crate::sidebar::{self, PlaceGroup, Sidebar};
-use crate::status::Status;
+use crate::status::{Offer, Status};
 use crate::strip::Strip;
 use crate::toolbar::Toolbar;
 use crate::view::{ICON, Mode, View, sort_clicked};
@@ -747,8 +747,12 @@ impl Window {
 
     fn show_status(&self, ui: &mut Ui) {
         let tab = &self.tabs[self.current];
-        let trouble = tab.trouble.as_deref().map(|why| (why, None));
-        let says = trouble.or_else(|| self.jobs.say());
+        let mut says = self.jobs.say();
+        if let Some(why) = &tab.trouble {
+            // Work that goes on can be stopped all the same.
+            let stop = says.and_then(|(_, offer)| offer.filter(|o| *o == Offer::Stop));
+            says = Some((why, stop));
+        }
         self.parts.status.show(ui, &tab.open, says);
     }
 

@@ -38,7 +38,8 @@ impl State {
         if let Some(folder) = path.parent() {
             fs::create_dir_all(folder)?;
         }
-        let part = path.with_extension("part");
+        // Another window may be closing too.
+        let part = path.with_extension(format!("{}.part", std::process::id()));
         fs::write(&part, self.write())?;
         fs::rename(part, path)
     }
@@ -46,7 +47,7 @@ impl State {
     fn read(text: &str) -> State {
         let mut state = State::default();
         let view = &mut state.view;
-        for (name, value) in text.lines().filter_map(|line| line.split_once('=')) {
+        for (name, value) in text.split('\n').filter_map(|line| line.split_once('=')) {
             match name {
                 "mode" => pick(&MODES, value, &mut view.mode),
                 "row" => pick(&ROWS, value, &mut view.row),
@@ -123,7 +124,7 @@ mod tests {
             details: false,
             ..View::default()
         };
-        let folder = Some("/tmp/a = b/Ёлка".into());
+        let folder = Some("/tmp/a = b/Ёлка\r".into());
         let state = State { view, folder };
         assert_eq!(State::read(&state.write()), state);
         let state = State {

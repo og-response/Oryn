@@ -187,6 +187,10 @@ impl Window {
         }
         let files = files(open);
         match files.names.len() {
+            0 if open.selection.count() > 0 => {
+                self.jobs.tell("Folders open one at a time".into());
+                self.show_status(ui);
+            }
             0 => {}
             1..=OPEN => self.jobs.asked.push_back(Work::Open(files)),
             _ => {

@@ -149,6 +149,10 @@ fn files_open_and_a_folder_is_gone_to() {
     select(&mut stage, &["Photos", "a.jpg", "b.txt"]);
     stage.key("enter");
     assert_eq!(stage.window.next_work(), open(&["a.jpg", "b.txt"]));
+    select(&mut stage, &["Photos", "Work"]);
+    stage.key("enter");
+    assert_eq!(stage.window.next_work(), None);
+    assert!(stage.has_text("Folders open one at a time"));
     stage.double_click("Photos");
     assert_eq!(stage.window.next_work(), None);
     assert_eq!(stage.tiles(), ["one.jpg", "two.jpg"]);
@@ -287,6 +291,13 @@ fn the_work_is_shown_with_a_way_to_stop_it_and_then_to_undo_it() {
         stage.node(Role::Button, "Stop").is_some(),
         "it can still be stopped"
     );
+    stage.click("Stop");
+    assert_eq!(stage.window.next_work(), Some(Work::Stop));
+    stage.window.visit("/gone");
+    stage.settle();
+    stage.window.working(&mut stage.ui, "Copying 2 items, 46%");
+    stage.frame();
+    assert!(stage.has_text("No such folder"));
     stage.click("Stop");
     assert_eq!(stage.window.next_work(), Some(Work::Stop));
     let outcome = Outcome {

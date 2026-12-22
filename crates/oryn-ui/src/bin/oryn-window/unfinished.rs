@@ -13,7 +13,10 @@ const NAME: &str = "copying-";
 pub struct Mark {
     path: PathBuf,
     /// Nobody else has the lock while this program runs.
-    _file: File,
+    file: File,
+    /// The length of what another process with this number left in the note.
+    /// The disk of its copy may still come again.
+    before: u64,
 }
 
 impl Mark {
@@ -22,18 +25,25 @@ impl Mark {
     pub fn new(notes: &Path, to: &[&Path]) -> Option<Mark> {
         let path = notes.join(format!("{NAME}{}", std::process::id()));
         fs::create_dir_all(notes).ok()?;
-        let mut file = File::create(&path).ok()?;
+        let mut options = File::options();
+        let options = options.read(true).append(true).create(true);
+        let mut file = options.open(&path).ok()?;
         file.try_lock().ok()?;
-        // No path has a 0 in it.
+        let before = file.metadata().ok()?.len();
+        // No path has a 0 in it, so each ends with one.
         let folders = to.iter().map(|folder| folder.as_os_str().as_bytes());
-        file.write_all(&folders.collect::<Vec<_>>().join(&0)).ok()?;
-        Some(Mark { path, _file: file })
+        let text: Vec<u8> = folders.flat_map(|folder| [folder, &[0]].concat()).collect();
+        file.write_all(&text).ok()?;
+        Some(Mark { path, file, before })
     }
 }
 
 impl Drop for Mark {
     fn drop(&mut self) {
-        let _ = fs::remove_file(&self.path);
+        let _ = match self.before {
+            0 => fs::remove_file(&self.path),
+            before => self.file.set_len(before),
+        };
     }
 }
 
@@ -46,10 +56,11 @@ pub fn clear(notes: &Path) {
             continue;
         };
         let path = file.path();
+        // The lock holds until the note is gone.
         let open = File::open(&path).ok();
-        if open.is_none_or(|file| file.try_lock().is_err()) {
+        let Some(_lock) = open.filter(|file| file.try_lock().is_ok()) else {
             continue;
-        }
+        };
         let Ok(folders) = fs::read(&path) else {
             continue;
         };

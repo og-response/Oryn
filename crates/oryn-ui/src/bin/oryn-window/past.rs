@@ -160,7 +160,7 @@ impl Desk {
                 Step::Moved { before, now } => {
                     relocate(now, before, &mut |bytes| progress.at(bytes)).map(|moved| {
                         if let Moved::Left(error) = moved {
-                            count.left(now, &error);
+                            count.left(now, &super::why(&error));
                         }
                     })
                 }
@@ -220,9 +220,10 @@ impl Desk {
         match fs::remove_dir(path) {
             Err(error) if error.kind() == ErrorKind::DirectoryNotEmpty => {
                 // The Finder may have written how it looks.
-                let mut files = fs::read_dir(path)?.flatten();
-                if files.any(|file| file.file_name() != ".DS_Store") {
-                    return Err(io::Error::other("there are files in it by now"));
+                for file in fs::read_dir(path)? {
+                    if file?.file_name() != ".DS_Store" {
+                        return Err(io::Error::other("there are files in it by now"));
+                    }
                 }
                 (self.trash)(path).map(drop)
             }

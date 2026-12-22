@@ -238,8 +238,8 @@ impl Count {
     }
 
     /// The file is in its new place, and all or a part of it in the old one too.
-    fn left(&mut self, path: &Path, error: &io::Error) {
-        let words = format!("the original could not be removed. {}", why(error));
+    fn left(&mut self, path: &Path, why: &str) {
+        let words = format!("the original could not be removed. {why}");
         self.say(path, &words);
     }
 
@@ -339,8 +339,8 @@ impl Desk {
                     made.push(name_of(&put.path));
                     filled.extend(Id::of(&put.path));
                     steps.extend(put.steps);
-                    if let Some(error) = put.left {
-                        count.left(file, &error);
+                    if let Some(why) = put.left {
+                        count.left(file, &why);
                     }
                 }
                 Err(error) if error.kind() == ErrorKind::Interrupted => break,
@@ -446,8 +446,15 @@ impl Desk {
         };
         if let Moved::Left(error) = moved {
             // There is no way back while the original is in its place.
-            let (steps, left) = (Vec::new(), Some(error));
-            return Ok(Put { path, steps, left });
+            let mut left = why(&error);
+            if old.is_some() {
+                left.push_str(". The file that was replaced is in the Trash");
+            }
+            return Ok(Put {
+                path,
+                steps: Vec::new(),
+                left: Some(left),
+            });
         }
         let old = old.map(|(before, now)| Step::Moved { before, now });
         let new = if moves {
@@ -555,7 +562,7 @@ struct Put {
     /// What takes it back.
     steps: Vec<Step>,
     /// Why the original of a move is still there.
-    left: Option<io::Error>,
+    left: Option<String>,
 }
 
 /// Gives files other names in an order in which each name is free when its turn
@@ -704,10 +711,11 @@ impl Id {
         })
     }
 
-    /// Whether it is the same file, which may have changed. Some disks give an
-    /// empty file another number each time.
+    /// Whether it is the same file, which may have changed. Some disks give a
+    /// file with nothing in it another number each time.
     fn is_same(&self, other: &Id) -> bool {
-        self.number == other.number || (self.size, self.modified) == (other.size, other.modified)
+        let empty = self.size == 0 && other.size == 0;
+        self.number == other.number || (empty && self.modified == other.modified)
     }
 }
 

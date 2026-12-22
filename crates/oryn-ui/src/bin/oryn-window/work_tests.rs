@@ -122,6 +122,21 @@ fn desk(choices: Option<Vec<Choice>>) -> (Desk, Receiver<News>) {
     (desk, told)
 }
 
+/// Whether the desk had a question. How far it is depends on the computer.
+fn asked(told: &Receiver<News>) -> bool {
+    told.try_iter().any(|said| matches!(said, News::Ask(_)))
+}
+
+/// What the worker says when it asks or is done.
+fn answer(told: &Receiver<News>) -> News {
+    loop {
+        let said = told.recv_timeout(Duration::from_secs(20)).expect("news");
+        if !matches!(said, News::Working(_)) {
+            return said;
+        }
+    }
+}
+
 fn made(outcome: &Outcome) -> Vec<&str> {
     let made = outcome.made.iter().flat_map(|made| &made.names);
     made.map(String::as_str).collect()
@@ -146,7 +161,7 @@ fn files_are_copied_and_the_copies_go_again() {
         desk.work(Task::Undo(None)).words,
         "There is nothing to undo"
     );
-    assert!(told.try_iter().next().is_none(), "it was too quick to tell");
+    assert!(!asked(&told), "no name is taken");
 }
 
 #[test]
@@ -173,7 +188,7 @@ fn a_copy_in_the_same_folder_gets_the_next_free_name() {
     let (mut desk, told) = desk(None);
     let outcome = desk.work(room.put(&["a.tar.gz", "v1.2", ".rc"], "", false));
     assert_eq!(made(&outcome), ["a.tar 3.gz", "v1.2 2", ".rc 2"]);
-    assert!(told.try_iter().next().is_none(), "there is nothing to ask");
+    assert!(!asked(&told), "there is nothing to ask");
 }
 
 #[test]
@@ -365,9 +380,16 @@ fn undo_takes_back_what_was_done_and_nothing_else() {
     assert!(outcome.words.starts_with("Something else was done"));
     assert!(room.at("Work/b.txt").exists());
     assert_eq!(desk.work(Task::Undo(second)).words, "Undone");
-    // Another file has the name of the copy.
-    fs::remove_file(room.at("Work/a.txt")).expect("the copy");
-    room.write("Work/a.txt", "of the user");
+    // Another file has the name of the copy, and its size and time.
+    let copy = room.at("Work/a.txt");
+    let facts = fs::metadata(&copy).expect("the copy");
+    let kept = room.at("kept.txt");
+    fs::rename(&copy, &kept).expect("the copy");
+    room.write("Work/a.txt", "z.txt");
+    let file = fs::File::options().write(true).open(&copy).expect("it");
+    file.set_modified(facts.modified().expect("a time"))
+        .expect("it");
+    assert_eq!(fs::metadata(&copy).expect("it").len(), facts.len());
     let outcome = desk.work(Task::Undo(first));
     let words = "Nothing undone. a.txt: it is another file by now";
     assert_eq!((outcome.words.as_str(), room.trashed()), (words, 0));
@@ -375,7 +397,10 @@ fn undo_takes_back_what_was_done_and_nothing_else() {
 
 #[test]
 fn a_file_that_this_task_put_there_is_not_replaced_by_the_next_one() {
-    let room = Room::new(&["x/a.txt", "y/a.txt", "Work/A.TXT"]);
+    // Most disks take the two names for one.
+    let one = Room::new(&["A"]).at("a").exists();
+    let old = if one { "Work/A.TXT" } else { "Work/a.txt" };
+    let room = Room::new(&["x/a.txt", "y/a.txt", old]);
     let before = room.all();
     let (mut desk, _) = desk(Some(vec![Choice::Replace; 2]));
     let outcome = desk.work(room.put(&["x/a.txt", "y/a.txt"], "Work", true));
@@ -463,6 +488,12 @@ fn copies_that_were_not_finished_are_cleared_by_the_next_program() {
     assert!(room.at(&own).exists());
     drop(mark);
     assert_eq!(fs::read_dir(&notes).expect("it").count(), 0);
+    // Another one with the number of this one had left a note, which stays.
+    let own = notes.join(format!("copying-{}", std::process::id()));
+    fs::write(&own, b"/of the other\0").expect("a note");
+    drop(Mark::new(&notes, &to[..1]).expect("a note"));
+    assert_eq!(fs::read(&own).expect("it"), b"/of the other\0");
+    fs::remove_file(own).expect("it");
     // One that was killed left its note.
     fs::write(
         notes.join("copying-7"),
@@ -511,13 +542,11 @@ fn the_thread_tells_how_far_it_is_and_ends_with_the_program() {
         folder: room.0.clone(),
         name: "New".into(),
     });
-    let said = told.recv_timeout(Duration::from_secs(5)).expect("news");
-    assert!(matches!(said, News::Done(outcome) if outcome.undo.is_some()));
+    assert!(matches!(answer(&told), News::Done(outcome) if outcome.undo.is_some()));
     room.write("Work/a.txt", "there");
     room.write("a.txt", "new");
     worker.ask(room.put(&["a.txt"], "Work", false));
-    let said = told.recv_timeout(Duration::from_secs(5)).expect("news");
-    assert!(matches!(said, News::Ask(_)));
+    assert!(matches!(answer(&told), News::Ask(_)));
     // The window closes while it asks.
     let start = Instant::now();
     worker.close();
@@ -529,10 +558,14 @@ fn the_thread_tells_how_far_it_is_and_ends_with_the_program() {
 fn the_window_hears_of_work_that_takes_long() {
     let (desk, told) = desk(None);
     let mut progress = desk.progress("Copying 2 items to Work".into(), 200);
+    let later = Instant::now() + Duration::from_secs(3600);
+    assert!(progress.next > Instant::now(), "it has only begun");
+    progress.next = later;
     assert!(progress.at(10));
-    assert!(told.try_recv().is_err(), "it has only begun");
+    assert!(told.try_recv().is_err());
     progress.next = Instant::now();
     progress.at(90);
+    progress.next = later;
     progress.at(92);
     progress.next = Instant::now();
     progress.at(91);
