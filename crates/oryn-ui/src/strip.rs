@@ -68,13 +68,12 @@ impl Strip {
     /// Shows the tabs by their labels, with the one at `current` in front. One
     /// tab alone cannot be closed.
     pub fn show(&self, ui: &mut Ui, labels: &[&str], current: usize) {
-        let (strip, mut front) = (at(&self.tabs), None);
+        let strip = at(&self.tabs);
         ui.clear_children(strip);
         for (index, label) in labels.iter().enumerate() {
             let on = index == current;
             let tab = self.tab(index, label, on, labels.len() > 1);
-            let tab = ui.append(strip, tab);
-            if let Some(tab) = tab.filter(|_| on) {
+            if let Some(tab) = ui.append(strip, tab).filter(|_| on) {
                 // The lower edge joins the toolbar.
                 ui.set_paint(tab, |p| {
                     p.radius = Corners {
@@ -84,11 +83,13 @@ impl Strip {
                         bl: 0.,
                     }
                 });
-                front = Some(tab);
             }
         }
-        if let Some(tab) = front {
-            ui.layout();
+    }
+
+    /// Scrolls to the tab at `index`, once the tabs are laid out.
+    pub fn reveal(&self, ui: &mut Ui, index: usize) {
+        if let Some(&tab) = ui.children(at(&self.tabs)).get(index) {
             ui.reveal(tab);
         }
     }

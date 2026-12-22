@@ -43,6 +43,8 @@ pub struct Window {
     parts: Parts,
     tabs: Vec<Tab>,
     current: usize,
+    /// Whether the tab in front may be out of view.
+    tabs_moved: bool,
     /// The number of the last listing or picture asked for.
     ticket: u32,
     lists: VecDeque<ListRequest>,
@@ -169,6 +171,7 @@ impl Window {
             view,
             tabs: vec![Tab::default()],
             current: 0,
+            tabs_moved: true,
             ticket: 0,
             lists: VecDeque::new(),
             thumbs: Pictures::default(),
@@ -651,7 +654,8 @@ impl Window {
         self.list_again();
     }
 
-    fn show_tabs(&self, ui: &mut Ui) {
+    fn show_tabs(&mut self, ui: &mut Ui) {
+        self.tabs_moved = true;
         let labels: Vec<&str> = self.tabs.iter().map(|tab| tab.open.label()).collect();
         self.parts.strip.show(ui, &labels, self.current);
     }
@@ -742,6 +746,7 @@ impl App for Window {
         if self.size != ui.viewport() {
             let seen = self.cursor_in_view(ui);
             self.size = ui.viewport();
+            self.tabs_moved = true;
             if self.room() != self.beside {
                 self.show_beside(ui);
             }
@@ -758,6 +763,10 @@ impl App for Window {
         {
             let near = self.parts.files.near(open).iter().copied();
             self.thumbs.want(ui, near.filter(|&i| has_picture(open, i)));
+        }
+        // The tabs were laid out with the files just now.
+        if std::mem::take(&mut self.tabs_moved) {
+            self.parts.strip.reveal(ui, self.current);
         }
     }
 

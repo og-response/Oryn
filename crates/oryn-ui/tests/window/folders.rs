@@ -225,7 +225,6 @@ fn a_new_tab_needs_a_folder_to_open() {
 #[test]
 fn every_tab_can_be_picked_however_many_there_are() {
     let mut stage = Stage::new(Mode::List);
-    stage.ui.set_viewport(size(640., 420.), 2.);
     for _ in 0..24 {
         stage.key_with("t", COMMAND);
     }
@@ -239,11 +238,12 @@ fn every_tab_can_be_picked_however_many_there_are() {
         let within = |n: &AccessNode| n.bounds.x >= room.x && n.bounds.right() <= room.right();
         tabs.into_iter().filter(within).collect::<Vec<_>>()
     };
-    assert_eq!(
-        shown(&stage, "Work").len(),
-        1,
-        "the tab in front is in view"
-    );
+    for width in [1200., 640.] {
+        stage.ui.set_viewport(size(width, 420.), 2.);
+        stage.settle();
+        let front = shown(&stage, "Work").len();
+        assert_eq!(front, 1, "the tab in front, in a window {width} wide");
+    }
     let others = shown(&stage, "home");
     assert!(others.len() >= 3);
     stage.click_at(others[0].bounds.center());
