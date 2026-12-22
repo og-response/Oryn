@@ -106,13 +106,14 @@ impl Desk {
         let mut count = Count::default();
         count.fail(&now, before.parent(), &error);
         // What cannot get its new name again has gone back for good.
+        undone.reverse();
+        undone.retain(|&i| match &past.steps[i] {
+            Step::Moved { before, now } => rename(before, now).is_err(),
+            _ => false,
+        });
+        count.done = undone.len();
         for i in undone.into_iter().rev() {
-            if let Step::Moved { before, now } = &past.steps[i]
-                && rename(before, now).is_err()
-            {
-                past.steps.remove(i);
-                count.done += 1;
-            }
+            past.steps.remove(i);
         }
         Outcome {
             words: count.words("Undone", "", all),
