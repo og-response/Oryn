@@ -6583,6 +6583,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "organza"
+version = "0.1.0"
+source = "git+https://github.com/og-response/organza?rev=93365225e42a392ca55fbe860435db3334832d39#93365225e42a392ca55fbe860435db3334832d39"
+
+[[package]]
+name = "organza-files"
+version = "0.1.0"
+source = "git+https://github.com/og-response/organza?rev=93365225e42a392ca55fbe860435db3334832d39#93365225e42a392ca55fbe860435db3334832d39"
+
+[[package]]
+name = "organza-macos"
+version = "0.1.0"
+source = "git+https://github.com/og-response/organza?rev=93365225e42a392ca55fbe860435db3334832d39#93365225e42a392ca55fbe860435db3334832d39"
+dependencies = [
+ "organza",
+]
+
+[[package]]
+name = "organza-widgets"
+version = "0.1.0"
+source = "git+https://github.com/og-response/organza?rev=93365225e42a392ca55fbe860435db3334832d39#93365225e42a392ca55fbe860435db3334832d39"
+dependencies = [
+ "organza",
+]
+
+[[package]]
 name = "oryn-app"
 version = "0.0.21"
 dependencies = [
@@ -6596,6 +6622,7 @@ dependencies = [
  "libc",
  "open",
  "oryn-core",
+ "oryn-ui",
  "parking_lot",
  "portable-pty",
  "rodio",
@@ -6669,6 +6696,16 @@ dependencies = [
  "zeroize",
  "zip",
  "zstd",
+]
+
+[[package]]
+name = "oryn-ui"
+version = "0.0.21"
+dependencies = [
+ "organza",
+ "organza-files",
+ "organza-macos",
+ "organza-widgets",
 ]
 
 [[package]]

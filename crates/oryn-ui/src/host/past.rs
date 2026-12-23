@@ -1,46 +1,30 @@
-//! What was done, and how it is taken back.
-
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
+use crate::{Outcome, Selected};
 use organza_files::{Moved, relocate, rename};
-use oryn_ui::{Outcome, Selected};
 
 use super::{Count, Desk, Id, facts, name_of, says, selected};
 
-/// How much can be taken back: so many things, with so many files in all.
 pub const PAST: usize = 50;
 pub const PAST_FILES: usize = 200_000;
 
-/// A change to the disk, as it is to be taken back.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Step {
-    /// This is a copy. Another file may have its name by now.
-    Copied {
-        path: PathBuf,
-        id: Id,
-    },
-    /// This folder is new. There was nothing in it.
+    Copied { path: PathBuf, id: Id },
     Folder(PathBuf),
-    Moved {
-        before: PathBuf,
-        now: PathBuf,
-    },
+    Moved { before: PathBuf, now: PathBuf },
 }
 
-/// One thing that was done.
 pub struct Past {
     pub number: u64,
     pub steps: Vec<Step>,
-    /// All of it goes back, or nothing does.
     pub whole: bool,
-    /// It could not be taken back once already.
     pub tried: bool,
 }
 
 impl Desk {
-    /// Keeps what was done, to take it back. Returns its number if there is anything.
     pub(super) fn keep(&mut self, steps: Vec<Step>, whole: bool) -> Option<u64> {
         if steps.is_empty() {
             return None;
@@ -64,7 +48,6 @@ impl Desk {
         Some(number)
     }
 
-    /// Takes the last thing back, or none if it is not the one with this number.
     pub(super) fn undo(&mut self, number: Option<u64>) -> Outcome {
         let last = self.past.last().map(|past| past.number);
         if number.is_some() && last != number {
@@ -77,8 +60,6 @@ impl Desk {
         }
     }
 
-    /// Gives files their old names. It is not stopped halfway: a file may have
-    /// a name that nobody sees then.
     fn undo_names(&mut self, mut past: Past) -> Outcome {
         let all = past.steps.len();
         let mut progress = self.progress("Undoing".into(), all as u64);
@@ -105,7 +86,6 @@ impl Desk {
         };
         let mut count = Count::default();
         count.fail(&now, before.parent(), &error);
-        // What cannot get its new name again has gone back for good.
         undone.reverse();
         undone.retain(|&i| match &past.steps[i] {
             Step::Moved { before, now } => rename(before, now).is_err(),
@@ -122,7 +102,6 @@ impl Desk {
         }
     }
 
-    /// Takes back each step that can be, the last one first.
     fn undo_steps(&mut self, mut past: Past) -> Outcome {
         let steps = std::mem::take(&mut past.steps);
         let all = steps.len();
@@ -199,8 +178,6 @@ impl Desk {
         }
     }
 
-    /// Keeps what could not be taken back, for one more try: what is in the way
-    /// may go. After that, what was done before it has its turn.
     fn keep_again(&mut self, mut past: Past) -> Option<u64> {
         if past.steps.is_empty() || past.tried {
             return None;
@@ -219,7 +196,6 @@ impl Desk {
     fn remove_new_folder(&self, path: &Path) -> io::Result<()> {
         match fs::remove_dir(path) {
             Err(error) if error.kind() == ErrorKind::DirectoryNotEmpty => {
-                // The Finder may have written how it looks.
                 for file in fs::read_dir(path)? {
                     if file?.file_name() != ".DS_Store" {
                         return Err(io::Error::other("there are files in it by now"));
@@ -232,7 +208,6 @@ impl Desk {
     }
 }
 
-/// The files that are in their old places again, to select those of one folder.
 fn back(went: &[Step]) -> Option<Selected> {
     let before = went.iter().filter_map(|step| match step {
         Step::Moved { before, .. } => Some(before),
@@ -240,7 +215,6 @@ fn back(went: &[Step]) -> Option<Selected> {
     });
     let before: Vec<_> = before.collect();
     let folder = before.last()?.parent()?;
-    // A name on the way to another one is there no more.
     let here = before.iter().filter(|path| path.parent() == Some(folder));
     let names = here.filter(|path| facts(path).is_ok()).map(|p| name_of(p));
     selected(folder, names.collect())

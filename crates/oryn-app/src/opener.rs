@@ -37,13 +37,6 @@ pub fn launch(program: &str, args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// The app with the new window, if it lies in the bundle whose program is `exe`.
-pub fn new_window_app(exe: &Path) -> Option<PathBuf> {
-    let contents = exe.parent()?.parent()?;
-    let app = contents.join("Applications/Oryn Window.app");
-    app.is_dir().then_some(app)
-}
-
 static COPIES: parking_lot::Mutex<Vec<(PathBuf, PathBuf, bool)>> =
     parking_lot::Mutex::new(Vec::new());
 
