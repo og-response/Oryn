@@ -4,7 +4,6 @@ use std::sync::atomic::AtomicU32;
 use super::past::{PAST, PAST_FILES};
 use super::*;
 
-/// A folder for a test, with a Trash of its own. It goes at the end.
 struct Room(PathBuf);
 
 impl Room {
@@ -28,7 +27,6 @@ impl Room {
         paths.iter().map(|path| self.at(path)).collect()
     }
 
-    /// Writes a file, or makes the folder when the path ends in "/".
     fn write(&self, path: &str, text: &str) {
         let at = self.at(path);
         let folder = if path.ends_with('/') {
@@ -42,7 +40,6 @@ impl Room {
         }
     }
 
-    /// What is in the room, but for its Trash: each file with its text.
     fn all(&self) -> Vec<String> {
         let (mut found, mut open) = (Vec::new(), vec![self.0.clone()]);
         while let Some(folder) = open.pop() {
@@ -102,7 +99,6 @@ fn to_trash(path: &Path) -> io::Result<PathBuf> {
     fs::rename(path, &to).map(|()| to)
 }
 
-/// A desk that answers every question with `choices`, and what it told.
 fn desk(choices: Option<Vec<Choice>>) -> (Desk, Receiver<News>) {
     let ((news, told), (answer, answers)) = (channel(), channel());
     let desk = Desk {
@@ -122,12 +118,10 @@ fn desk(choices: Option<Vec<Choice>>) -> (Desk, Receiver<News>) {
     (desk, told)
 }
 
-/// Whether the desk had a question. How far it is depends on the computer.
 fn asked(told: &Receiver<News>) -> bool {
     told.try_iter().any(|said| matches!(said, News::Ask(_)))
 }
 
-/// What the worker says when it asks or is done.
 fn answer(told: &Receiver<News>) -> News {
     loop {
         let said = told.recv_timeout(Duration::from_secs(20)).expect("news");
@@ -253,7 +247,6 @@ fn a_file_that_cannot_go_there_is_told_and_the_others_go() {
         assert_eq!(outcome.words, right);
         desk.work(Task::Undo(None));
     }
-    // The folder that would be replaced has the file in it.
     room.write("Set/Set/y.txt", "y");
     let before = room.all();
     let outcome = desk.work(room.put(&["Set/Set"], "", false));
@@ -341,18 +334,15 @@ fn a_new_folder_and_the_trash_can_be_taken_back() {
     let right = "Moved 2 of 3 items to the Trash. gone: it is not there any more";
     assert_eq!(outcome.words, right);
     assert_eq!(room.all(), ["Ёлка/"]);
-    // The place of one is taken by now.
     room.write("a.txt", "other");
     let outcome = desk.work(Task::Undo(None));
     let words = "Undone 1 of 2 items. 0 a.txt: the name is taken";
     assert_eq!((outcome.words.as_str(), outcome.undo), (words, Some(2)));
     assert_eq!(made(&outcome), ["b.txt"]);
     assert_eq!(room.all(), ["a.txt=other", "b.txt", "Ёлка/"]);
-    // Once it is free the other one comes back too.
     fs::remove_file(room.at("a.txt")).expect("it is there");
     assert_eq!(desk.work(Task::Undo(None)).words, "Undone");
     assert_eq!(room.all(), ["a.txt", "b.txt", "Ёлка/"]);
-    // What the user has put into the new folder keeps it there. The second try is the last.
     room.write("Ёлка/later", "x");
     for undo in [Some(1), None] {
         let outcome = desk.work(Task::Undo(None));
@@ -375,12 +365,10 @@ fn undo_takes_back_what_was_done_and_nothing_else() {
     let first = desk.work(room.put(&["a.txt"], "Work", false)).undo;
     assert_eq!(first, Some(1));
     let second = desk.work(room.put(&["b.txt"], "Work", true)).undo;
-    // The button of the first stands there until the second is done.
     let outcome = desk.work(Task::Undo(first));
     assert!(outcome.words.starts_with("Something else was done"));
     assert!(room.at("Work/b.txt").exists());
     assert_eq!(desk.work(Task::Undo(second)).words, "Undone");
-    // Another file has the name of the copy, and its size and time.
     let copy = room.at("Work/a.txt");
     let facts = fs::metadata(&copy).expect("the copy");
     let kept = room.at("kept.txt");
@@ -397,7 +385,6 @@ fn undo_takes_back_what_was_done_and_nothing_else() {
 
 #[test]
 fn a_file_that_this_task_put_there_is_not_replaced_by_the_next_one() {
-    // Most disks take the two names for one.
     let one = Room::new(&["A"]).at("a").exists();
     let old = if one { "Work/A.TXT" } else { "Work/a.txt" };
     let room = Room::new(&["x/a.txt", "y/a.txt", old]);
@@ -430,7 +417,6 @@ fn names_go_back_all_or_none() {
     });
     let swapped = room.all();
     assert_eq!(swapped, ["In/", "In/c", "a=b", "b=a"]);
-    // The name that one of them had for a moment is taken, so the second step back fails.
     let aside = format!(".rename-{}.part", std::process::id());
     room.write(&aside, "x");
     let outcome = desk.work(Task::Undo(None));
@@ -441,7 +427,6 @@ fn names_go_back_all_or_none() {
     );
     fs::remove_file(room.at(&aside)).expect("it is there");
     assert_eq!(room.all(), swapped);
-    // Also when the window closes meanwhile, no name is left on the way.
     desk.stop.store(true, Ordering::Release);
     assert_eq!(desk.undo(None).words, "Undone");
     assert_eq!(room.all(), ["In/", "In/c", "a", "b"]);
@@ -465,7 +450,6 @@ fn the_right_thing_is_said_to_be_gone() {
     );
     room.write("In/", "");
     assert_eq!(desk.work(Task::Undo(None)).words, "Undone");
-    // A file inside is named too.
     room.write("Set/In/secret", "x");
     let closed = room.at("Set/In/secret");
     fs::set_permissions(&closed, fs::Permissions::from_mode(0o000)).expect("it is mine");
@@ -480,7 +464,6 @@ fn copies_that_were_not_finished_are_cleared_by_the_next_program() {
     let notes = room.at("notes");
     let to = [room.at("Work"), room.at("Gone")];
     let to: Vec<&Path> = to.iter().map(PathBuf::as_path).collect();
-    // This program runs, so what it copies stays.
     let mark = Mark::new(&notes, &to[..1]).expect("a note");
     let own = format!("Work/.copy-{}-0.part", std::process::id());
     room.write(&own, "half");
@@ -488,13 +471,11 @@ fn copies_that_were_not_finished_are_cleared_by_the_next_program() {
     assert!(room.at(&own).exists());
     drop(mark);
     assert_eq!(fs::read_dir(&notes).expect("it").count(), 0);
-    // Another one with the number of this one had left a note, which stays.
     let own = notes.join(format!("copying-{}", std::process::id()));
     fs::write(&own, b"/of the other\0").expect("a note");
     drop(Mark::new(&notes, &to[..1]).expect("a note"));
     assert_eq!(fs::read(&own).expect("it"), b"/of the other\0");
     fs::remove_file(own).expect("it");
-    // One that was killed left its note.
     fs::write(
         notes.join("copying-7"),
         to[0].as_os_str().as_encoded_bytes(),
@@ -535,7 +516,7 @@ fn only_so_much_of_the_past_is_kept() {
 fn the_thread_tells_how_far_it_is_and_ends_with_the_program() {
     let room = Room::new(&["Work/"]);
     let (news, told) = channel();
-    let worker = Worker::start(None, move |said| {
+    let worker = Worker::start(None, Duty::default(), move |said| {
         let _ = news.send(said);
     });
     worker.ask(Task::NewFolder {
@@ -547,11 +528,50 @@ fn the_thread_tells_how_far_it_is_and_ends_with_the_program() {
     room.write("a.txt", "new");
     worker.ask(room.put(&["a.txt"], "Work", false));
     assert!(matches!(answer(&told), News::Ask(_)));
-    // The window closes while it asks.
     let start = Instant::now();
     worker.close();
     assert!(start.elapsed() < PARTING, "the thread has ended");
     assert_eq!(room.all().len(), 4);
+}
+
+#[test]
+fn work_counts_until_the_thread_is_done_with_it() {
+    let room = Room::new(&[]);
+    let (news, told) = channel();
+    let (duty, (open, gate)) = (Duty::default(), channel::<()>());
+    let first = Worker::start(None, duty.clone(), move |_| {
+        let _ = gate.recv();
+    });
+    let make = |name: &str| Task::NewFolder {
+        folder: room.0.clone(),
+        name: name.into(),
+    };
+    let busy = duty.turn(|| ());
+    first.ask(make("One"));
+    first.ask(make("Two"));
+    assert_eq!(duty.unfinished(), 2);
+    first.close();
+    assert_eq!(
+        duty.unfinished(),
+        2,
+        "its window is closed, its thread is not"
+    );
+    let second = Worker::start(None, duty.clone(), move |said| {
+        let _ = news.send(said);
+    });
+    second.ask(make("Three"));
+    let waits = told.recv_timeout(Duration::from_secs(20)).expect("news");
+    assert_eq!(waits, News::Working(WAITS.into()));
+    assert_eq!(duty.unfinished(), 3);
+    drop((busy, open));
+    assert!(matches!(answer(&told), News::Done(_)));
+    second.close();
+    let end = Instant::now() + Duration::from_secs(20);
+    while duty.unfinished() > 0 && Instant::now() < end {
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(duty.unfinished(), 0);
+    assert_eq!(room.all(), ["Three/"]);
 }
 
 #[test]
@@ -576,7 +596,6 @@ fn the_window_hears_of_work_that_takes_long() {
     assert_eq!(said, right);
     desk.stop.store(true, Ordering::Release);
     assert!(!progress.at(60));
-    // What cannot be counted is told too, so that there is a way to stop it.
     let mut progress = desk.progress("Undoing".into(), 0);
     progress.next = Instant::now();
     progress.at(0);

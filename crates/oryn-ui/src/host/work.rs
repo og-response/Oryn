@@ -1,24 +1,17 @@
-//! Does what the user wants done with files: one thing after another, on a
-//! thread of its own.
-//!
-//! Nothing is removed for good but the original of a move to another disk, once
-//! its copy is there. What else goes away goes to the Trash, and what was done
-//! can be taken back, the last thing first.
-
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 use std::thread;
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
+use crate::{Choice, Clash, Clashes, Facts, Outcome, Selected, items};
 use organza_files::Moved;
-use oryn_ui::{Choice, Clash, Clashes, Facts, Outcome, Selected, items};
 
 #[path = "past.rs"]
 mod past;
@@ -28,16 +21,13 @@ pub mod unfinished;
 use past::{Past, Step};
 use unfinished::Mark;
 
-/// How long work goes on before the window says so, and how often it does then.
 const QUIET: Duration = Duration::from_millis(250);
 const PACE: Duration = Duration::from_millis(100);
-/// How long the end of the program waits for the work to stop.
 const PARTING: Duration = Duration::from_secs(3);
+const WAITS: &str = "Waiting for earlier work to stop";
 
-/// One thing to do.
 #[derive(Debug)]
 pub enum Task {
-    /// Copy or move files into a folder.
     Put {
         files: Vec<PathBuf>,
         to: PathBuf,
@@ -47,38 +37,70 @@ pub enum Task {
         folder: PathBuf,
         name: String,
     },
-    /// Give files of a folder other names: each old one with its new one.
     Rename {
         folder: PathBuf,
         names: Vec<(String, String)>,
     },
     Trash(Vec<PathBuf>),
-    /// Take back the last thing, if it has this number.
     Undo(Option<u64>),
 }
 
-/// What there is to tell the window.
 #[derive(Debug, PartialEq)]
 pub enum News {
-    /// What is being done.
     Working(String),
-    /// A question. The work waits for [`Worker::settle`].
     Ask(Clashes),
     Done(Outcome),
 }
 
-/// The thread and the ways to it.
+#[derive(Clone, Default)]
+pub struct Duty {
+    unfinished: Arc<AtomicUsize>,
+    turn: Arc<Mutex<()>>,
+}
+
+impl Duty {
+    pub fn unfinished(&self) -> usize {
+        self.unfinished.load(Ordering::SeqCst)
+    }
+
+    fn take(&self) -> Unfinished {
+        self.unfinished.fetch_add(1, Ordering::SeqCst);
+        Unfinished(self.unfinished.clone())
+    }
+
+    fn turn(&self, waits: impl FnOnce()) -> MutexGuard<'_, ()> {
+        match self.turn.try_lock() {
+            Ok(turn) => return turn,
+            Err(TryLockError::Poisoned(turn)) => return turn.into_inner(),
+            Err(TryLockError::WouldBlock) => waits(),
+        }
+        self.turn.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+struct Unfinished(Arc<AtomicUsize>);
+
+impl Drop for Unfinished {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 pub struct Worker {
-    tasks: Sender<Task>,
+    duty: Duty,
+    closed: Arc<AtomicBool>,
+    tasks: Sender<(Task, Unfinished)>,
     answers: Sender<Option<Vec<Choice>>>,
     stop: Arc<AtomicBool>,
-    /// Hears that the thread has ended.
     ended: Receiver<()>,
 }
 
 impl Worker {
-    /// Starts the thread. It notes in the folder `notes` where it copies to.
-    pub fn start(notes: Option<PathBuf>, tell: impl Fn(News) + Send + 'static) -> Worker {
+    pub fn start(
+        notes: Option<PathBuf>,
+        duty: Duty,
+        tell: impl Fn(News) + Send + 'static,
+    ) -> Worker {
         let ((tasks, next), (answers, heard)) = (channel(), channel());
         let (end, ended) = channel();
         let stop = Arc::new(AtomicBool::new(false));
@@ -91,16 +113,25 @@ impl Worker {
             count: 0,
             notes,
         };
+        let closed = Arc::new(AtomicBool::new(false));
+        let (shared, shut) = (duty.clone(), closed.clone());
         thread::spawn(move || {
-            // Lives as long as the thread does.
             let _end: Sender<()> = end;
-            for task in next {
-                desk.stop.store(false, Ordering::Release);
+            for (task, unfinished) in next {
+                let waits = || (desk.tell)(News::Working(WAITS.into()));
+                let turn = shared.turn(waits);
+                desk.stop.store(false, Ordering::SeqCst);
+                if shut.load(Ordering::SeqCst) {
+                    return;
+                }
                 let outcome = desk.work(task);
+                drop((turn, unfinished));
                 (desk.tell)(News::Done(outcome));
             }
         });
         Worker {
+            duty,
+            closed,
             tasks,
             answers,
             stop,
@@ -109,33 +140,31 @@ impl Worker {
     }
 
     pub fn ask(&self, task: Task) {
-        // The thread listens for as long as this is here.
-        let _ = self.tasks.send(task);
+        let _ = self.tasks.send((task, self.duty.take()));
     }
 
-    /// Answers [`News::Ask`].
     pub fn settle(&self, choices: Option<Vec<Choice>>) {
         let _ = self.answers.send(choices);
     }
 
-    /// Ends what is being done. What was done so far stays.
     pub fn stop(&self) {
         self.stop.store(true, Ordering::Release);
     }
 
-    /// Ends the work and waits until no half of a copy is left on the disk.
     pub fn close(self) {
         let Worker {
+            closed,
             tasks,
             answers,
             stop,
             ended,
+            ..
         } = self;
+        closed.store(true, Ordering::SeqCst);
         drop((tasks, answers));
-        // A thing that waits its turn begins as if nothing had been stopped.
         let end = Instant::now() + PARTING;
         while Instant::now() < end {
-            stop.store(true, Ordering::Release);
+            stop.store(true, Ordering::SeqCst);
             match ended.recv_timeout(Duration::from_millis(10)) {
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
                 _ => return,
@@ -148,33 +177,23 @@ struct Desk {
     tell: Box<dyn Fn(News) + Send>,
     answers: Receiver<Option<Vec<Choice>>>,
     stop: Arc<AtomicBool>,
-    /// Puts a file in the Trash. The tests have one of their own.
     trash: fn(&Path) -> io::Result<PathBuf>,
-    /// What was done, the last thing at the end, and how many things in all.
     past: Vec<Past>,
     count: u64,
-    /// Where it notes what it copies.
     notes: Option<PathBuf>,
 }
 
-/// How far the work has come.
 struct Progress<'a> {
     desk: &'a Desk,
-    /// Such as "Copying 3 items to Work".
     words: String,
-    /// How much there is to do, and how much of it is done. The unit is a byte
-    /// or a file. 0 is for what cannot be counted.
     whole: u64,
     done: u64,
-    /// When there may be news again.
     next: Instant,
     percent: Option<u64>,
 }
 
 impl Progress<'_> {
-    /// Hears how much of the file at hand is done. Returns whether to go on.
     fn at(&mut self, part: u64) -> bool {
-        // More may have come since it was counted.
         let percent = (self.done + part) * 100 / self.whole.max(1);
         let percent = percent.min(99);
         if self.percent != Some(percent) && Instant::now() >= self.next {
@@ -189,7 +208,6 @@ impl Progress<'_> {
         self.goes_on()
     }
 
-    /// How many bytes a file or all files in a folder have.
     fn size(&mut self, path: &Path) -> u64 {
         let (mut size, mut open) = (0, vec![path.to_path_buf()]);
         while let Some(path) = open.pop() {
@@ -214,11 +232,9 @@ impl Progress<'_> {
     }
 }
 
-/// How many files something was done with, and what went wrong.
 #[derive(Default)]
 struct Count {
     done: usize,
-    /// How many files there is something to say about, and what about the first of them.
     trouble: usize,
     why: Option<String>,
 }
@@ -231,19 +247,16 @@ impl Count {
         self.why.get_or_insert_with(|| format!("{name}{words}"));
     }
 
-    /// Nothing was done with the file at `path`, which was to go to `folder`.
     fn fail(&mut self, path: &Path, folder: Option<&Path>, error: &io::Error) {
         let gone = folder.filter(|folder| facts(path).is_ok() && facts(folder).is_err());
         self.say(gone.unwrap_or(path), &why(error));
     }
 
-    /// The file is in its new place, and all or a part of it in the old one too.
     fn left(&mut self, path: &Path, why: &str) {
         let words = format!("the original could not be removed. {why}");
         self.say(path, &words);
     }
 
-    /// Such as "Copied 2 of 3 items to Work. a.txt: the disk is full".
     fn words(&self, done: &str, to: &str, all: usize) -> String {
         let mut words = if self.done == all {
             format!("{done} {}{to}", items(all))
@@ -284,7 +297,6 @@ impl Desk {
         }
     }
 
-    /// Notes where a copy goes, until the mark is dropped.
     fn mark(&self, to: &[&Path]) -> Option<Mark> {
         let notes = self.notes.as_deref().filter(|_| !to.is_empty());
         notes.and_then(|notes| Mark::new(notes, to))
@@ -297,7 +309,6 @@ impl Desk {
             ("Copying", "Copied")
         };
         if moves {
-            // What is there already stays as it is.
             files.retain(|file| !is_in(file, to));
         }
         let all = files.len();
@@ -312,7 +323,6 @@ impl Desk {
         let label = name_of(to);
         let words = format!("{doing} {} to {label}", items(chosen));
         let mut progress = self.progress(words, 0);
-        // A move on the same disk writes no bytes.
         let writes = |file: &PathBuf| !moves || !is_same_disk(file, to);
         let mut size = |file| if writes(file) { progress.size(file) } else { 0 };
         let sizes: Vec<u64> = files.iter().map(&mut size).collect();
@@ -320,7 +330,6 @@ impl Desk {
         let _mark = files.iter().any(writes).then(|| self.mark(&[to]));
         let (mut count, mut steps) = (Count::default(), Vec::new());
         let mut made = Vec::new();
-        // Two files of one name may come from two folders. The second does not replace the first.
         let mut filled = HashSet::new();
         for (file, size) in files.iter().zip(sizes) {
             if !progress.at(0) {
@@ -355,8 +364,6 @@ impl Desk {
         }
     }
 
-    /// Asks what to do with the files whose names are taken in `to`. None when
-    /// the user wants nothing done at all.
     fn choose(
         &self,
         files: &[PathBuf],
@@ -392,7 +399,6 @@ impl Desk {
         Some(asked.into_iter().zip(choices).collect())
     }
 
-    /// Puts one file into the folder `to`.
     fn put_one(
         &self,
         file: &Path,
@@ -415,7 +421,6 @@ impl Desk {
             }
         };
         let target = to.join(name);
-        // The old file with the path that it had, and the one that it has in the Trash.
         let old = if choice == Choice::Replace && facts(&target).is_ok() {
             if holds(&target, file) {
                 return Err(io::Error::other("it is in the folder it would replace"));
@@ -426,7 +431,6 @@ impl Desk {
             None
         };
         let placed = match put(&target) {
-            // Also when another program has just made it.
             Err(error) if error.kind() == ErrorKind::AlreadyExists => {
                 to_free_name(to, name, folder, &mut put)
             }
@@ -445,7 +449,6 @@ impl Desk {
             (placed, _) => placed?,
         };
         if let Moved::Left(error) = moved {
-            // There is no way back while the original is in its place.
             let mut left = why(&error);
             if old.is_some() {
                 left.push_str(". The file that was replaced is in the Trash");
@@ -488,7 +491,6 @@ impl Desk {
         }
     }
 
-    /// Gives all files their names, or none of them.
     fn rename(&mut self, folder: &Path, names: Vec<(String, String)>) -> Outcome {
         let all = names.len();
         let mut progress = self.progress(format!("Renaming {}", items(all)), all as u64);
@@ -556,38 +558,30 @@ impl Desk {
     }
 }
 
-/// A file that was put into a folder.
 struct Put {
     path: PathBuf,
-    /// What takes it back.
     steps: Vec<Step>,
-    /// Why the original of a move is still there.
     left: Option<String>,
 }
 
-/// Gives files other names in an order in which each name is free when its turn
-/// comes. An error comes with the old name of its file.
 fn rename_all(
     folder: &Path,
     names: &[(String, String)],
     steps: &mut Vec<Step>,
     progress: &mut Progress,
 ) -> Result<(), (String, io::Error)> {
-    // Most disks take "a" and "A" for one name.
     let owners = names.iter().enumerate();
     let owners: HashMap<String, usize> = owners
         .map(|(i, (old, _))| (old.to_lowercase(), i))
         .collect();
     let mut started = HashSet::new();
     for first in 0..names.len() {
-        // The file that has the name goes before the one that wants it.
         let (mut chain, mut next) = (Vec::new(), Some(first));
         while let Some(i) = next.filter(|&i| started.insert(i)) {
             chain.push(i);
             let owner = owners.get(&names[i].1.to_lowercase()).copied();
             next = owner.filter(|&owner| owner != i);
         }
-        // Names that go in a circle need one file to step aside.
         let circle = chain.len() > 1 && next == chain.first().copied();
         let mut aside = None;
         let mut give = |old: &Path, new: PathBuf| {
@@ -619,7 +613,6 @@ fn rename_all(
     Ok(())
 }
 
-/// Has `put` put a file under the first free name of "a 2.txt", "a 3.txt" and so on.
 fn to_free_name(
     to: &Path,
     name: &OsStr,
@@ -653,7 +646,6 @@ fn to_free_name(
     Err(ErrorKind::AlreadyExists.into())
 }
 
-/// Whether a folder with this ending opens as a file does. It would not with another one.
 fn is_package(ending: &OsStr) -> bool {
     const ENDINGS: [&str; 25] = [
         "app",
@@ -685,7 +677,6 @@ fn is_package(ending: &OsStr) -> bool {
     ENDINGS.iter().any(|e| ending.eq_ignore_ascii_case(e))
 }
 
-/// The path with the name as the disk has it, which may differ in its capital letters.
 fn as_written(path: &Path) -> PathBuf {
     let link = fs::symlink_metadata(path).is_ok_and(|facts| facts.is_symlink());
     let whole = path.canonicalize().ok().filter(|_| !link);
@@ -693,7 +684,6 @@ fn as_written(path: &Path) -> PathBuf {
     name.map_or_else(|| path.into(), |name| path.with_file_name(name))
 }
 
-/// What tells a file from another one that has its name later.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct Id {
     number: (u64, u64),
@@ -711,8 +701,6 @@ impl Id {
         })
     }
 
-    /// Whether it is the same file, which may have changed. Some disks give a
-    /// file with nothing in it another number each time.
     fn is_same(&self, other: &Id) -> bool {
         let empty = self.size == 0 && other.size == 0;
         self.number == other.number || (empty && self.modified == other.modified)
@@ -730,7 +718,6 @@ fn facts(path: &Path) -> io::Result<Facts> {
     })
 }
 
-/// Whether the folder `above` is `path` or has it somewhere in it.
 fn holds(above: &Path, path: &Path) -> bool {
     let whole = |path: &Path| path.canonicalize().ok();
     match (whole(above), whole(path)) {
@@ -739,7 +726,6 @@ fn holds(above: &Path, path: &Path) -> bool {
     }
 }
 
-/// Whether the file is right in the folder `to`, whatever its path.
 fn is_in(file: &Path, to: &Path) -> bool {
     let id = |path: &Path| fs::metadata(path).map(|facts| (facts.dev(), facts.ino()));
     let folder = file.parent().and_then(|folder| id(folder).ok());
@@ -763,7 +749,6 @@ fn selected(folder: &Path, names: Vec<String>) -> Option<Selected> {
     })
 }
 
-/// An outcome that changed nothing.
 fn says(words: String) -> Outcome {
     Outcome {
         words,
@@ -771,7 +756,6 @@ fn says(words: String) -> Outcome {
     }
 }
 
-/// An error in words for people. That of a file in a folder starts with its name.
 fn why(error: &io::Error) -> String {
     let words = match error.kind() {
         ErrorKind::NotFound => "it is not there any more",

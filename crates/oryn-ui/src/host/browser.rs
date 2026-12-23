@@ -1,6 +1,3 @@
-//! The host of the window: it reads the disk for it, watches the open folders
-//! and hands on what the user wants done with files.
-
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::Arc;
@@ -9,20 +6,17 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use organza::{App, FrameInfo, Image, Key, Ui};
-use organza_files::Watch;
-use organza_macos::SystemClipboard;
-use oryn_ui::{
+use crate::{
     Crumb, Folder, ListRequest, PictureRequest, PictureTicket, Place, PlaceGroup, PlaceKind,
     Selected, SidebarPlace, View, Window, Work, items,
 };
+use organza::{App, FrameInfo, Image, Key, Ui};
+use organza_files::Watch;
+use organza_macos::SystemClipboard;
 
-use crate::work::{News, Task, Worker};
+use super::work::{Duty, News, Task, Worker};
 
-/// The most pictures that are made at the same time.
 const PICTURES: usize = 2;
-/// How long to leave a folder that keeps changing alone, counted in the time
-/// that reading it takes. So it takes a tenth of a processor at most.
 const REST: u32 = 9;
 
 enum Answer {
@@ -30,30 +24,25 @@ enum Answer {
         ticket: u32,
         folder: Result<Folder, String>,
         path: String,
-        /// A new watch on the folder, unless it was only read again.
         watch: Option<Watching>,
         took: Duration,
     },
     Pictured(PictureTicket, Option<Image>),
-    /// The user has chosen where files go.
+    Visit(PathBuf),
     Chosen(Task),
-    /// The files did not open.
     Closed(String),
     Work(News),
 }
 
-/// Hears the changes of a folder.
 struct Watching {
     changed: Arc<AtomicBool>,
     _watch: Watch,
 }
 
 impl Watching {
-    /// None when the system does not tell of the changes of this folder.
     fn new(path: &Path, wake: fn()) -> Option<Watching> {
         let changed = Arc::new(AtomicBool::new(false));
         let heard = changed.clone();
-        // Many changes are one until a frame sees them, also while the window is hidden.
         let watch = Watch::new(path, move || {
             if !heard.swap(true, Ordering::AcqRel) {
                 wake();
@@ -70,51 +59,50 @@ impl Watching {
     }
 }
 
-/// An open folder.
 struct Watched {
     path: String,
     watch: Option<Watching>,
-    /// When it was read last, and how long that took.
     read: Instant,
     took: Duration,
 }
 
-/// Where the threads bring their answers.
 #[derive(Clone)]
 struct Outbox {
     sender: Sender<Answer>,
-    /// Asks for a frame, from any thread.
     wake: fn(),
 }
 
 impl Outbox {
     fn send(&self, answer: Answer) {
-        // No one listens once the window has closed.
         let _ = self.sender.send(answer);
         (self.wake)();
     }
 
-    /// Does `work` on a thread of its own and has its answer taken in a frame.
     fn start(&self, work: impl FnOnce(&Outbox) -> Answer + Send + 'static) {
         let outbox = self.clone();
         thread::spawn(move || outbox.send(work(&outbox)));
     }
 }
 
-/// The window and the threads that work for it.
+pub struct Remote {
+    outbox: Outbox,
+}
+
+impl Remote {
+    pub fn visit(&self, folder: &Path) {
+        self.outbox.send(Answer::Visit(folder.into()));
+    }
+}
+
 pub struct Browser {
     pub window: Window,
-    /// Where files are copied to and pasted from.
     pub clipboard: SystemClipboard,
-    /// The folder in which it notes the copies that run, to clear up if they end in the middle.
     pub notes: Option<PathBuf>,
-    /// Begins with the first work.
+    pub(super) duty: Duty,
     worker: Option<Worker>,
     outbox: Outbox,
     answers: Receiver<Answer>,
-    /// How many pictures are being made.
     making: usize,
-    /// The folders that are open.
     watched: Vec<Watched>,
 }
 
@@ -127,6 +115,7 @@ impl Browser {
             window,
             clipboard: SystemClipboard::general(),
             notes: None,
+            duty: Duty::default(),
             worker: None,
             outbox: Outbox { sender, wake },
             answers,
@@ -135,7 +124,12 @@ impl Browser {
         }
     }
 
-    /// Does what the user wants done with files, or hands it on.
+    pub fn remote(&self) -> Remote {
+        Remote {
+            outbox: self.outbox.clone(),
+        }
+    }
+
     fn work(&mut self, ui: &mut Ui, work: Work) {
         let task = match work {
             Work::Open(files) => return self.open(&files),
@@ -171,15 +165,16 @@ impl Browser {
     }
 
     fn start(&mut self, task: Task) {
-        let (outbox, notes) = (&self.outbox, &self.notes);
+        let (outbox, notes, duty) = (&self.outbox, &self.notes, &self.duty);
         let worker = self.worker.get_or_insert_with(|| {
             let outbox = outbox.clone();
-            Worker::start(notes.clone(), move |news| outbox.send(Answer::Work(news)))
+            Worker::start(notes.clone(), duty.clone(), move |news| {
+                outbox.send(Answer::Work(news));
+            })
         });
         worker.ask(task);
     }
 
-    /// Opens files in the applications that are made for them.
     fn open(&self, files: &Selected) {
         let (outbox, paths) = (self.outbox.clone(), paths(files));
         let words = match &files.names[..] {
@@ -187,20 +182,17 @@ impl Browser {
             names => format!("Cannot open {}", items(names.len())),
         };
         thread::spawn(move || {
-            // Each path starts with a "/", so none is taken for an option.
             let opened = Command::new("/usr/bin/open").args(paths).output();
             let why = match opened {
                 Ok(output) if output.status.success() => return,
                 Ok(output) => String::from_utf8_lossy(&output.stderr).trim().to_string(),
                 Err(error) => error.to_string(),
             };
-            // The system says it in many lines, the reason first.
             let why = why.lines().next().unwrap_or_default().to_string();
             outbox.send(Answer::Closed(format!("{words}: {why}")));
         });
     }
 
-    /// Asks for the folder that the files go to.
     fn send(&self, files: &Selected, moves: bool) {
         let verb = if moves { "Move" } else { "Copy" };
         let message = format!("{verb} {} to:", items(files.names.len()));
@@ -214,7 +206,6 @@ impl Browser {
         });
     }
 
-    /// Has a folder listed on another thread, and watched unless it is only read again.
     fn list(&self, request: ListRequest) {
         let path = match request.place {
             Place::At(path) => PathBuf::from(path),
@@ -227,7 +218,6 @@ impl Browser {
         });
         self.outbox.start(move |outbox| {
             thread::sleep(rest);
-            // It is there before the folder is read, so that no change is missed.
             let watch = if request.again {
                 None
             } else {
@@ -268,8 +258,6 @@ impl Browser {
                 match self.watched.iter_mut().find(|w| w.path == path) {
                     Some(w) => {
                         (w.read, w.took) = (read, took);
-                        // Another tab may show the folder as it was before the
-                        // new watch. The old one has heard all since then.
                         if watch.is_some() && (tabs == 1 || w.watch.is_none()) {
                             w.watch = watch;
                         }
@@ -286,13 +274,13 @@ impl Browser {
                 self.making -= 1;
                 self.window.pictured(ui, ticket, image);
             }
+            Answer::Visit(folder) => self.window.visit(folder.to_string_lossy()),
             Answer::Chosen(task) => self.start(task),
             Answer::Closed(words) => self.window.say(ui, words),
             Answer::Work(News::Working(words)) => self.window.working(ui, words),
             Answer::Work(News::Ask(clashes)) => self.window.ask(ui, clashes),
             Answer::Work(News::Done(outcome)) => {
                 self.window.worked(ui, outcome);
-                // The system does not tell of the changes in these.
                 for folder in self.watched.iter().filter(|w| w.watch.is_none()) {
                     self.window.changed(&folder.path);
                 }
@@ -313,7 +301,6 @@ impl App for Browser {
         }
         self.window.frame(ui, info);
         let window = &self.window;
-        // A tab may have been closed, or gone to another folder.
         self.watched
             .retain(|w| window.folders().any(|path| path == w.path));
         while let Some(work) = self.window.next_work() {
@@ -349,7 +336,6 @@ pub fn home() -> PathBuf {
     std::env::home_dir().unwrap_or_else(|| "/".into())
 }
 
-/// Lists a folder without the files the system hides.
 pub fn list(path: &Path) -> Result<Folder, String> {
     let entries = organza_files::list(path, |file| !file.hidden)
         .map_err(|e| format!("Cannot open {}: {e}", path.display()))?;
@@ -361,7 +347,6 @@ pub fn list(path: &Path) -> Result<Folder, String> {
     })
 }
 
-/// The folders on the way to `path`, from the home folder or else from the disk.
 fn trail(path: &Path) -> Vec<Crumb> {
     let home = home();
     let mut trail: Vec<Crumb> = path

@@ -1,13 +1,9 @@
-//! What the window looked like when it was closed, to open it so again. The
-//! file has a line with a name and a value for each thing. What is not in it,
-//! or cannot be read, is as in a new window.
-
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
+use crate::{Mode, RowHeight, View};
 use organza_files::{Sort, SortKey};
-use oryn_ui::{Mode, RowHeight, View};
 
 const MODES: [(&str, Mode); 2] = [("list", Mode::List), ("grid", Mode::Grid)];
 const ROWS: [(&str, RowHeight); 3] = [
@@ -33,12 +29,10 @@ impl State {
         State::read(&text)
     }
 
-    /// Writes the file whole or not at all.
     pub fn save(&self, path: &Path) -> io::Result<()> {
         if let Some(folder) = path.parent() {
             fs::create_dir_all(folder)?;
         }
-        // Another window may be closing too.
         let part = path.with_extension(format!("{}.part", std::process::id()));
         fs::write(&part, self.write())?;
         fs::rename(part, path)
@@ -80,7 +74,6 @@ impl State {
             view.sidebar,
             view.details,
         );
-        // A name may have a line break in it.
         let folder = self.folder.as_deref().and_then(Path::to_str);
         if let Some(folder) = folder.filter(|folder| !folder.contains('\n')) {
             text.push_str(&format!("folder={folder}\n"));

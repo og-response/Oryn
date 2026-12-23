@@ -437,8 +437,8 @@ impl Workspace {
         if self.quitting || matches!(self.dialog, Some(Dialog::Quit { .. })) {
             return;
         }
-        if self.has_jobs() {
-            let jobs = self.job_paths().len();
+        let jobs = self.job_paths().len() + self.next_window.unfinished();
+        if jobs > 0 {
             self.open_dialog(Dialog::Quit { jobs }, "", window, cx);
         } else {
             self.quit_app(cx);
@@ -454,7 +454,7 @@ impl Workspace {
         }
     }
 
-    pub(super) fn quit_anyway(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn quit_anyway(&mut self, cx: &mut Context<Self>) {
         self.quitting = true;
         let waiting: Vec<_> = self.queue.waiting().into_iter().map(|(id, _)| id).collect();
         for id in waiting {

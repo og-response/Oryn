@@ -6,17 +6,15 @@ edition = "2024"
 license = "AGPL-3.0-only"
 publish = false
 
-# Apart from the workspace: it needs none of the packages of the other crates.
 [workspace]
 
 [dependencies]
-organza = { git = "https://github.com/og-response/organza", rev = "30f80717c0b59bf03633edfd217a84705de96d10" }
-organza-files = { git = "https://github.com/og-response/organza", rev = "30f80717c0b59bf03633edfd217a84705de96d10" }
-organza-widgets = { git = "https://github.com/og-response/organza", rev = "30f80717c0b59bf03633edfd217a84705de96d10" }
+organza = { git = "https://github.com/og-response/organza", rev = "93365225e42a392ca55fbe860435db3334832d39" }
+organza-files = { git = "https://github.com/og-response/organza", rev = "93365225e42a392ca55fbe860435db3334832d39" }
+organza-widgets = { git = "https://github.com/og-response/organza", rev = "93365225e42a392ca55fbe860435db3334832d39" }
 
-# Only for the program. The window itself reads no disk and knows no system.
 [target.'cfg(target_os = "macos")'.dependencies]
-organza-macos = { git = "https://github.com/og-response/organza", rev = "30f80717c0b59bf03633edfd217a84705de96d10" }
+organza-macos = { git = "https://github.com/og-response/organza", rev = "93365225e42a392ca55fbe860435db3334832d39" }
 
 [profile.release]
 opt-level = 3

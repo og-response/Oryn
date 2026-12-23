@@ -1,20 +1,8 @@
-//! Measures what the main thread does for each act of the user, without a
-//! window: `cargo run --release --example measure -- <folder>`
-//!
-//! A time is that of a whole frame: the act, the layout and the list of what
-//! to draw. The work of Metal comes on top.
-
-#[cfg(target_os = "macos")]
-#[path = "../src/bin/oryn-window/browser.rs"]
-mod browser;
-#[cfg(target_os = "macos")]
-#[allow(dead_code, reason = "it does no work with files")]
-#[path = "../src/bin/oryn-window/work.rs"]
-mod work;
-
 #[cfg(target_os = "macos")]
 fn main() {
     use std::path::Path;
+
+    use oryn_ui::host::list;
 
     let Some(folder) = std::env::args()
         .nth(1)
@@ -23,7 +11,7 @@ fn main() {
         eprintln!("usage: measure <folder>");
         std::process::exit(2);
     };
-    if let Err(trouble) = browser::list(&folder) {
+    if let Err(trouble) = list(&folder) {
         eprintln!("{trouble}");
         std::process::exit(1);
     }
@@ -39,9 +27,8 @@ mod run {
 
     use organza::{EditCommand, Event, Key, KeyModifiers, Role, WindowOptions, point};
     use organza_macos::Headless;
+    use oryn_ui::host::{Browser, list};
     use oryn_ui::{Mode, View};
-
-    use crate::browser::{self, Browser};
 
     const COMMAND: KeyModifiers = KeyModifiers {
         shift: false,
@@ -52,9 +39,7 @@ mod run {
 
     pub fn all(folder: &Path, mode: Mode) {
         println!("{mode:?}");
-        report("read the folder, on a thread", 5, |_| {
-            drop(browser::list(folder))
-        });
+        report("read the folder, on a thread", 5, |_| drop(list(folder)));
         let options = WindowOptions {
             width: 1440.,
             height: 900.,
@@ -71,7 +56,6 @@ mod run {
         .expect("a Mac with Metal");
         app.frame();
         println!("  {:32} {:>10.1?}", "build the window", start.elapsed());
-        // The slowest of these frames is the one that takes the listing.
         let mut slowest = Duration::ZERO;
         while !app
             .ui()
@@ -155,7 +139,6 @@ mod run {
         app.frame();
     }
 
-    /// Runs `act` a number of times and prints the median and the slow end.
     fn report(name: &str, times: usize, mut act: impl FnMut(usize)) {
         let mut took: Vec<Duration> = (0..times)
             .map(|i| {
