@@ -1,7 +1,7 @@
 [package]
 name = "oryn-ui"
 description = "Oryn's window on Organza. It shows rows it is given and says what the user did."
-version = "0.0.21"
+version = "0.0.22"
 edition = "2024"
 license = "AGPL-3.0-only"
 publish = false
