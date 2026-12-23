@@ -1,7 +1,5 @@
-use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -16,7 +14,7 @@ use organza::{App, FrameInfo, Image, Key, Ui};
 use organza_files::Watch;
 use organza_macos::SystemClipboard;
 
-use super::work::{News, Task, Worker};
+use super::work::{Duty, News, Task, Worker};
 
 const PICTURES: usize = 2;
 const REST: u32 = 9;
@@ -88,16 +86,11 @@ impl Outbox {
 
 pub struct Remote {
     outbox: Outbox,
-    unfinished: Rc<Cell<usize>>,
 }
 
 impl Remote {
     pub fn visit(&self, folder: &Path) {
         self.outbox.send(Answer::Visit(folder.into()));
-    }
-
-    pub fn unfinished(&self) -> usize {
-        self.unfinished.get()
     }
 }
 
@@ -105,8 +98,8 @@ pub struct Browser {
     pub window: Window,
     pub clipboard: SystemClipboard,
     pub notes: Option<PathBuf>,
+    pub(super) duty: Duty,
     worker: Option<Worker>,
-    unfinished: Rc<Cell<usize>>,
     outbox: Outbox,
     answers: Receiver<Answer>,
     making: usize,
@@ -122,8 +115,8 @@ impl Browser {
             window,
             clipboard: SystemClipboard::general(),
             notes: None,
+            duty: Duty::default(),
             worker: None,
-            unfinished: Rc::default(),
             outbox: Outbox { sender, wake },
             answers,
             making: 0,
@@ -134,7 +127,6 @@ impl Browser {
     pub fn remote(&self) -> Remote {
         Remote {
             outbox: self.outbox.clone(),
-            unfinished: self.unfinished.clone(),
         }
     }
 
@@ -173,12 +165,13 @@ impl Browser {
     }
 
     fn start(&mut self, task: Task) {
-        let (outbox, notes) = (&self.outbox, &self.notes);
+        let (outbox, notes, duty) = (&self.outbox, &self.notes, &self.duty);
         let worker = self.worker.get_or_insert_with(|| {
             let outbox = outbox.clone();
-            Worker::start(notes.clone(), move |news| outbox.send(Answer::Work(news)))
+            Worker::start(notes.clone(), duty.clone(), move |news| {
+                outbox.send(Answer::Work(news));
+            })
         });
-        self.unfinished.update(|count| count + 1);
         worker.ask(task);
     }
 
@@ -287,7 +280,6 @@ impl Browser {
             Answer::Work(News::Working(words)) => self.window.working(ui, words),
             Answer::Work(News::Ask(clashes)) => self.window.ask(ui, clashes),
             Answer::Work(News::Done(outcome)) => {
-                self.unfinished.update(|count| count.saturating_sub(1));
                 self.window.worked(ui, outcome);
                 for folder in self.watched.iter().filter(|w| w.watch.is_none()) {
                     self.window.changed(&folder.path);

@@ -1,11 +1,15 @@
+use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
 use gpui_kit::*;
+use oryn_core::settings::Settings;
 
 use super::Workspace;
 use super::dialog::Dialog;
 use crate::actions::OpenNewWindow;
+use crate::start_dir;
+use crate::window_place::window_options;
 
 pub(crate) type AskToQuit = Box<dyn Fn()>;
 
@@ -72,20 +76,50 @@ impl Workspace {
     }
 
     fn quit_from_outside(&self, cx: &mut Context<Self>) -> AskToQuit {
-        let (window, this, cx) = (self.window_handle, cx.weak_entity(), cx.to_async());
+        let asked = RefCell::new((self.window_handle, cx.weak_entity()));
+        let (next, cx) = (self.next_window.clone(), cx.to_async());
         Box::new(move || {
             let mut cx = cx.clone();
-            let asked = window.update(&mut cx, |_, window, cx| {
-                this.update(cx, |this, cx| {
-                    this.request_quit(window, cx);
-                    if matches!(this.dialog, Some(Dialog::Quit { .. })) {
-                        window.activate_window();
-                    }
-                })
-            });
-            if !matches!(asked, Ok(Ok(()))) {
-                cx.update(|cx| cx.quit());
+            let (window, this) = asked.borrow().clone();
+            if ask(window, &this, &mut cx) {
+                return;
+            }
+            if next.unfinished() == 0 {
+                return cx.update(|cx| cx.quit());
+            }
+            if let Ok((window, this)) = cx.update(|cx| open_again(next.clone(), cx)) {
+                asked.replace((window, this.clone()));
+                ask(window, &this, &mut cx);
             }
         })
     }
+}
+
+fn ask(window: AnyWindowHandle, this: &WeakEntity<Workspace>, cx: &mut AsyncApp) -> bool {
+    let asked = window.update(cx, |_, window, cx| {
+        this.update(cx, |this, cx| {
+            this.request_quit(window, cx);
+            if matches!(this.dialog, Some(Dialog::Quit { .. })) {
+                window.activate_window();
+            }
+        })
+    });
+    matches!(asked, Ok(Ok(())))
+}
+
+fn open_again(
+    next: Rc<dyn NextWindow>,
+    cx: &mut App,
+) -> Result<(AnyWindowHandle, WeakEntity<Workspace>)> {
+    let saved = Settings::load();
+    let options = window_options(&saved, cx);
+    let (left, right) = (start_dir(saved.left), start_dir(saved.right));
+    let (window, this) = open_window(options, cx, |window, cx| {
+        cx.new(|cx| {
+            let mut this = Workspace::new(left, right, window, cx);
+            this.next_window = next;
+            this
+        })
+    })?;
+    Ok((window, this.downgrade()))
 }

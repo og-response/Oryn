@@ -148,3 +148,34 @@ fn quit_in_the_new_window_works_after_the_first_window_closed(cx: &mut TestAppCo
     quit_from(cx, &next);
     assert!(!quit_asked(cx, &ws));
 }
+
+#[gpui_kit::test]
+fn quit_still_asks_after_the_first_window_closed(cx: &mut TestAppContext) {
+    let _serial = serial();
+    let (_tmp, a, b) = dirs();
+    let (window, ws) = open(cx, &a, &b);
+    let busy = FakeWindow {
+        unfinished: 1,
+        ..FakeWindow::default()
+    };
+    let next = with_window(cx, &ws, busy);
+    send(cx, window, OpenNewWindow);
+    cx.update_window(window, |_, window, _| window.remove_window())
+        .unwrap();
+    cx.run_until_parked();
+    assert!(cx.windows().is_empty());
+    for _ in 0..2 {
+        quit_from(cx, &next);
+        let windows = cx.windows();
+        assert_eq!(windows.len(), 1);
+        let dialog = cx
+            .update_window(windows[0], |root, _, cx| {
+                let root = root.downcast::<gpui_kit::base::Root>().unwrap();
+                let ws = root.read(cx).view().clone();
+                let ws = ws.downcast::<Workspace>().unwrap();
+                ws.read(cx).dialog_kind()
+            })
+            .unwrap();
+        assert_eq!(dialog, Some("quit"));
+    }
+}

@@ -4,9 +4,9 @@ use std::fs;
 use std::io::{self, ErrorKind};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 use std::thread;
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
@@ -24,6 +24,7 @@ use unfinished::Mark;
 const QUIET: Duration = Duration::from_millis(250);
 const PACE: Duration = Duration::from_millis(100);
 const PARTING: Duration = Duration::from_secs(3);
+const WAITS: &str = "Waiting for earlier work to stop";
 
 #[derive(Debug)]
 pub enum Task {
@@ -51,15 +52,55 @@ pub enum News {
     Done(Outcome),
 }
 
+#[derive(Clone, Default)]
+pub struct Duty {
+    unfinished: Arc<AtomicUsize>,
+    turn: Arc<Mutex<()>>,
+}
+
+impl Duty {
+    pub fn unfinished(&self) -> usize {
+        self.unfinished.load(Ordering::SeqCst)
+    }
+
+    fn take(&self) -> Unfinished {
+        self.unfinished.fetch_add(1, Ordering::SeqCst);
+        Unfinished(self.unfinished.clone())
+    }
+
+    fn turn(&self, waits: impl FnOnce()) -> MutexGuard<'_, ()> {
+        match self.turn.try_lock() {
+            Ok(turn) => return turn,
+            Err(TryLockError::Poisoned(turn)) => return turn.into_inner(),
+            Err(TryLockError::WouldBlock) => waits(),
+        }
+        self.turn.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+struct Unfinished(Arc<AtomicUsize>);
+
+impl Drop for Unfinished {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
 pub struct Worker {
-    tasks: Sender<Task>,
+    duty: Duty,
+    closed: Arc<AtomicBool>,
+    tasks: Sender<(Task, Unfinished)>,
     answers: Sender<Option<Vec<Choice>>>,
     stop: Arc<AtomicBool>,
     ended: Receiver<()>,
 }
 
 impl Worker {
-    pub fn start(notes: Option<PathBuf>, tell: impl Fn(News) + Send + 'static) -> Worker {
+    pub fn start(
+        notes: Option<PathBuf>,
+        duty: Duty,
+        tell: impl Fn(News) + Send + 'static,
+    ) -> Worker {
         let ((tasks, next), (answers, heard)) = (channel(), channel());
         let (end, ended) = channel();
         let stop = Arc::new(AtomicBool::new(false));
@@ -72,15 +113,25 @@ impl Worker {
             count: 0,
             notes,
         };
+        let closed = Arc::new(AtomicBool::new(false));
+        let (shared, shut) = (duty.clone(), closed.clone());
         thread::spawn(move || {
             let _end: Sender<()> = end;
-            for task in next {
-                desk.stop.store(false, Ordering::Release);
+            for (task, unfinished) in next {
+                let waits = || (desk.tell)(News::Working(WAITS.into()));
+                let turn = shared.turn(waits);
+                desk.stop.store(false, Ordering::SeqCst);
+                if shut.load(Ordering::SeqCst) {
+                    return;
+                }
                 let outcome = desk.work(task);
+                drop((turn, unfinished));
                 (desk.tell)(News::Done(outcome));
             }
         });
         Worker {
+            duty,
+            closed,
             tasks,
             answers,
             stop,
@@ -89,7 +140,7 @@ impl Worker {
     }
 
     pub fn ask(&self, task: Task) {
-        let _ = self.tasks.send(task);
+        let _ = self.tasks.send((task, self.duty.take()));
     }
 
     pub fn settle(&self, choices: Option<Vec<Choice>>) {
@@ -102,15 +153,18 @@ impl Worker {
 
     pub fn close(self) {
         let Worker {
+            closed,
             tasks,
             answers,
             stop,
             ended,
+            ..
         } = self;
+        closed.store(true, Ordering::SeqCst);
         drop((tasks, answers));
         let end = Instant::now() + PARTING;
         while Instant::now() < end {
-            stop.store(true, Ordering::Release);
+            stop.store(true, Ordering::SeqCst);
             match ended.recv_timeout(Duration::from_millis(10)) {
                 Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
                 _ => return,

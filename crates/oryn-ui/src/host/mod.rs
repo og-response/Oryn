@@ -12,7 +12,7 @@ use organza::{App, FrameInfo, Key, Ui, WindowOptions};
 use crate::{Mode, Theme};
 use browser::Remote;
 use state::State;
-use work::unfinished;
+use work::{Duty, unfinished};
 
 pub use browser::{Browser, list};
 
@@ -25,6 +25,7 @@ pub struct Start {
 
 thread_local! {
     static REMOTE: RefCell<Option<Remote>> = const { RefCell::new(None) };
+    static DUTY: Duty = Duty::default();
 }
 
 pub fn run(start: Start) -> ! {
@@ -48,7 +49,7 @@ pub fn open(folder: &Path, quit: impl Fn() + 'static) -> io::Result<()> {
 }
 
 pub fn unfinished() -> usize {
-    REMOTE.with_borrow(|remote| remote.as_ref().map_or(0, Remote::unfinished))
+    DUTY.with(Duty::unfinished)
 }
 
 struct Launch {
@@ -96,6 +97,7 @@ impl Launch {
         let wake = || organza_macos::on_main(|ui| ui.wake_at(Instant::now()));
         let mut browser = Browser::new(ui, &folder, state.view, wake);
         browser.notes = Some(notes.clone());
+        browser.duty = DUTY.with(Duty::clone);
         REMOTE.set(Some(browser.remote()));
         let file = notes.join("state");
         std::thread::spawn(move || unfinished::clear(&notes));

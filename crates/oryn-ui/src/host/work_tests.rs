@@ -516,7 +516,7 @@ fn only_so_much_of_the_past_is_kept() {
 fn the_thread_tells_how_far_it_is_and_ends_with_the_program() {
     let room = Room::new(&["Work/"]);
     let (news, told) = channel();
-    let worker = Worker::start(None, move |said| {
+    let worker = Worker::start(None, Duty::default(), move |said| {
         let _ = news.send(said);
     });
     worker.ask(Task::NewFolder {
@@ -532,6 +532,46 @@ fn the_thread_tells_how_far_it_is_and_ends_with_the_program() {
     worker.close();
     assert!(start.elapsed() < PARTING, "the thread has ended");
     assert_eq!(room.all().len(), 4);
+}
+
+#[test]
+fn work_counts_until_the_thread_is_done_with_it() {
+    let room = Room::new(&[]);
+    let (news, told) = channel();
+    let (duty, (open, gate)) = (Duty::default(), channel::<()>());
+    let first = Worker::start(None, duty.clone(), move |_| {
+        let _ = gate.recv();
+    });
+    let make = |name: &str| Task::NewFolder {
+        folder: room.0.clone(),
+        name: name.into(),
+    };
+    let busy = duty.turn(|| ());
+    first.ask(make("One"));
+    first.ask(make("Two"));
+    assert_eq!(duty.unfinished(), 2);
+    first.close();
+    assert_eq!(
+        duty.unfinished(),
+        2,
+        "its window is closed, its thread is not"
+    );
+    let second = Worker::start(None, duty.clone(), move |said| {
+        let _ = news.send(said);
+    });
+    second.ask(make("Three"));
+    let waits = told.recv_timeout(Duration::from_secs(20)).expect("news");
+    assert_eq!(waits, News::Working(WAITS.into()));
+    assert_eq!(duty.unfinished(), 3);
+    drop((busy, open));
+    assert!(matches!(answer(&told), News::Done(_)));
+    second.close();
+    let end = Instant::now() + Duration::from_secs(20);
+    while duty.unfinished() > 0 && Instant::now() < end {
+        thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(duty.unfinished(), 0);
+    assert_eq!(room.all(), ["Three/"]);
 }
 
 #[test]
