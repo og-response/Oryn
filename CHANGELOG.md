@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.22] - 2026-12-23
+
 ### Changed
 - On macOS the new window opens inside Oryn and is no longer a second app. There is one Oryn in Spotlight and one icon in the Dock. Try the New Window again shows the window that is open and goes to the folder. Quit in either window quits Oryn, and asks first while either of them still works on files.
 
