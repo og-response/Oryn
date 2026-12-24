@@ -1,6 +1,6 @@
 use serde::Deserialize;
 
-pub const LATEST_URL: &str = "https://api.github.com/repos/kaventro/Oryn/releases/latest";
+pub const LATEST_URL: &str = "https://api.github.com/repos/og-response/Oryn/releases/latest";
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct Asset {

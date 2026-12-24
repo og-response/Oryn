@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The update window shows a progress bar, how much is downloaded, and when Oryn checks, installs and restarts. Before, it showed the same text from start to end and looked stuck on a slow connection.
 
+### Fixed
+- Oryn looks for updates at the current address of its repository. Before, it used the old one and relied on GitHub to redirect it.
+
 ## [0.0.22] - 2026-12-23
 
 ### Changed
