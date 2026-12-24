@@ -1406,7 +1406,11 @@ impl crate::update::UpdateSource for FakeUpdates {
         self.plan.clone()
     }
 
-    fn install(&self, _: &oryn_core::update::Release) -> anyhow::Result<PathBuf> {
+    fn install(
+        &self,
+        _: &oryn_core::update::Release,
+        _: &oryn_core::update::UpdateProgress,
+    ) -> anyhow::Result<PathBuf> {
         self.results.lock().remove(0).map_err(anyhow::Error::msg)
     }
 
@@ -1491,6 +1495,31 @@ pub(crate) fn a_failed_update_can_be_tried_again_and_then_restarts(cx: &mut Test
     frame(cx, window);
     click(cx, window, "dialog-Hide");
     assert_eq!(prompt(cx, &ws), None);
+}
+
+#[gpui_kit::test]
+pub(crate) fn the_update_dialog_shows_how_far_the_download_is(cx: &mut TestAppContext) {
+    let _serial = serial();
+    let fake = std::sync::Arc::new(FakeUpdates::new(automatic(), Vec::new()));
+    let (_tmp, window, ws) = with_updates(cx, fake);
+    let progress = std::sync::Arc::new(oryn_core::update::UpdateProgress::default());
+    cx.update(|cx| ws.update(cx, |w, cx| w.follow_update(progress.clone(), cx)));
+    click(cx, window, "update-pill");
+    assert_eq!(prompt(cx, &ws).map(|p| p.0), Some("Working".into()));
+    let bar = |cx: &mut TestAppContext| bounds_of(cx, window, "update-bar").size.width;
+    let empty = bar(cx);
+    progress.expect_bytes(Some(100));
+    progress.add_bytes(50);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(150));
+    cx.run_until_parked();
+    let half = bar(cx);
+    assert!(half > empty);
+    progress.enter(oryn_core::update::UpdateStep::Checking);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(150));
+    cx.run_until_parked();
+    assert!(bar(cx) > half * 1.9);
 }
 
 #[gpui_kit::test]

@@ -577,7 +577,7 @@ impl Dialog {
                 ),
                 UpdateStage::Manual(reason) => (*reason).into(),
                 UpdateStage::Working => {
-                    "Downloading and checking the update. Oryn restarts when it's ready.".into()
+                    "Oryn restarts when the update is ready.".into()
                 }
                 UpdateStage::Failed => "The update didn't install. Oryn is unchanged.".into(),
             },
@@ -1760,6 +1760,16 @@ impl Workspace {
                                     },
                                 )
                                 .when_some(found, |d, found| d.child(clash_body(found, p)))
+                                .when_some(
+                                    match dialog {
+                                        Dialog::Update {
+                                            stage: UpdateStage::Working,
+                                            ..
+                                        } => self.update_progress(p),
+                                        _ => None,
+                                    },
+                                    |d, progress| d.child(progress),
+                                )
                                 .when(dialog.has_input(), |d| {
                                     let input = Input::new(&self.dialog_input);
                                     d.child(input_box(

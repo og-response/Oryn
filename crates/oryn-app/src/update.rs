@@ -1,9 +1,12 @@
 use std::fs::File;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use oryn_core::update::{Fetch, LATEST_URL, Plan, Platform, Release, Updater, parse_latest, plan};
+use oryn_core::update::{
+    Fetch, LATEST_URL, Plan, Platform, Release, UpdateProgress, Updater, parse_latest, plan,
+};
 
 const USER_AGENT: &str = concat!("Oryn/", env!("CARGO_PKG_VERSION"));
 const MAX_DOWNLOAD: u64 = 512 * 1024 * 1024;
@@ -11,7 +14,7 @@ const MAX_DOWNLOAD: u64 = 512 * 1024 * 1024;
 pub trait UpdateSource: Send + Sync {
     fn latest(&self) -> Option<Release>;
     fn plan(&self, release: &Release) -> Plan;
-    fn install(&self, release: &Release) -> Result<PathBuf>;
+    fn install(&self, release: &Release, progress: &UpdateProgress) -> Result<PathBuf>;
     fn open_page(&self, url: &str);
 }
 
@@ -47,11 +50,11 @@ impl UpdateSource for GitHubUpdates {
         }
     }
 
-    fn install(&self, release: &Release) -> Result<PathBuf> {
+    fn install(&self, release: &Release, progress: &UpdateProgress) -> Result<PathBuf> {
         let Plan::Automatic(target) = self.plan(release) else {
             anyhow::bail!("Oryn can't update itself here.");
         };
-        Updater::new(GitHub::new(), self.work.clone()).install(release, &target)
+        Updater::new(GitHub::new(), self.work.clone()).install(release, &target, progress)
     }
 
     fn open_page(&self, url: &str) {
@@ -94,6 +97,19 @@ impl GitHub {
     }
 }
 
+struct Counted<'a, R> {
+    inner: R,
+    progress: &'a UpdateProgress,
+}
+
+impl<R: Read> Read for Counted<'_, R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        let count = self.inner.read(buf)?;
+        self.progress.add_bytes(count as u64);
+        Ok(count)
+    }
+}
+
 impl Fetch for GitHub {
     fn text(&self, url: &str) -> Result<String> {
         Ok(self
@@ -105,21 +121,25 @@ impl Fetch for GitHub {
             .read_to_string()?)
     }
 
-    fn save(&self, url: &str, dest: &Path) -> Result<()> {
+    fn save(&self, url: &str, dest: &Path, progress: &UpdateProgress) -> Result<()> {
         let mut response = self
             .downloads
             .get(url)
             .header("Accept", "application/octet-stream")
             .header("User-Agent", USER_AGENT)
             .call()?;
-        let mut reader = response
-            .body_mut()
-            .with_config()
-            .limit(MAX_DOWNLOAD)
-            .reader();
+        progress.expect_bytes(response.body().content_length());
+        let mut reader = Counted {
+            inner: response
+                .body_mut()
+                .with_config()
+                .limit(MAX_DOWNLOAD)
+                .reader(),
+            progress,
+        };
         let mut file =
             File::create(dest).with_context(|| format!("can't write {}", dest.display()))?;
-        std::io::copy(&mut reader, &mut file)?;
+        io::copy(&mut reader, &mut file)?;
         file.sync_all()?;
         Ok(())
     }
@@ -128,7 +148,7 @@ impl Fetch for GitHub {
 #[cfg(test)]
 mod tests {
     use super::{Fetch, GitHub, GitHubUpdates, UpdateSource, fetch};
-    use oryn_core::update::{Arch, Asset, Os, Plan, Platform, Release};
+    use oryn_core::update::{Arch, Asset, Os, Plan, Platform, Release, UpdateProgress, UpdateStep};
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpListener;
     use std::path::PathBuf;
@@ -194,7 +214,13 @@ mod tests {
         let (url, server) = serve_once("200 OK", "binary");
         let dir = tempfile::tempdir().unwrap();
         let dest = dir.path().join("asset");
-        GitHub::new().save(&url, &dest).unwrap();
+        let progress = UpdateProgress::default();
+        GitHub::new().save(&url, &dest, &progress).unwrap();
+        assert_eq!(progress.step(), UpdateStep::Downloading);
+        assert_eq!(
+            (progress.bytes_done(), progress.bytes_total()),
+            (6, Some(6))
+        );
         assert_eq!(std::fs::read(&dest).unwrap(), b"binary");
         let headers = server.join().unwrap();
         assert!(
@@ -299,7 +325,11 @@ mod tests {
             dir.path().into(),
         );
         assert!(matches!(found.plan(&release), Plan::Automatic(_)));
-        assert!(missing.install(&release).is_err());
+        assert!(
+            missing
+                .install(&release, &UpdateProgress::default())
+                .is_err()
+        );
     }
 
     #[test]
@@ -313,7 +343,10 @@ mod tests {
         let exe = dir.path().join("Oryn.exe");
         std::fs::write(&exe, b"old").unwrap();
         let updates = source(String::new(), Some(exe.clone()), dir.path().join("work"));
-        assert_eq!(updates.install(&release(&base)).unwrap(), exe);
+        let progress = UpdateProgress::default();
+        assert_eq!(updates.install(&release(&base), &progress).unwrap(), exe);
+        assert_eq!(progress.step(), UpdateStep::Installing);
+        assert_eq!(progress.bytes_done(), body.len() as u64);
         assert_eq!(std::fs::read(&exe).unwrap(), body);
     }
 

@@ -4,12 +4,13 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 
 use super::checksums::Checksums;
+use super::progress::{UpdateProgress, UpdateStep};
 use super::release::Release;
 use super::target::Target;
 
 pub trait Fetch: Send + Sync {
     fn text(&self, url: &str) -> Result<String>;
-    fn save(&self, url: &str, dest: &Path) -> Result<()>;
+    fn save(&self, url: &str, dest: &Path, progress: &UpdateProgress) -> Result<()>;
 }
 
 pub struct Updater<F: Fetch> {
@@ -22,15 +23,25 @@ impl<F: Fetch> Updater<F> {
         Self { fetch, work }
     }
 
-    pub fn install(&self, release: &Release, target: &Target) -> Result<PathBuf> {
+    pub fn install(
+        &self,
+        release: &Release,
+        target: &Target,
+        progress: &UpdateProgress,
+    ) -> Result<PathBuf> {
         let _ = fs::remove_dir_all(&self.work);
         fs::create_dir_all(&self.work)?;
-        let result = self.run(release, target);
+        let result = self.run(release, target, progress);
         let _ = fs::remove_dir_all(&self.work);
         result
     }
 
-    fn run(&self, release: &Release, target: &Target) -> Result<PathBuf> {
+    fn run(
+        &self,
+        release: &Release,
+        target: &Target,
+        progress: &UpdateProgress,
+    ) -> Result<PathBuf> {
         let asset = release
             .asset(&target.asset)
             .context("This release has no download for your system yet.")?;
@@ -45,9 +56,11 @@ impl<F: Fetch> Updater<F> {
         );
         let file = self.work.join(&asset.name);
         self.fetch
-            .save(&asset.url, &file)
+            .save(&asset.url, &file, progress)
             .context("Oryn couldn't download the update.")?;
+        progress.enter(UpdateStep::Checking);
         checksums.verify(&asset.name, &file)?;
+        progress.enter(UpdateStep::Installing);
         target.installer().install(&file, &self.work)
     }
 }
@@ -66,8 +79,11 @@ mod tests {
             Ok(String::from_utf8(self.0.get(url).context("404")?.clone())?)
         }
 
-        fn save(&self, url: &str, dest: &Path) -> Result<()> {
-            fs::write(dest, self.0.get(url).context("404")?)?;
+        fn save(&self, url: &str, dest: &Path, progress: &UpdateProgress) -> Result<()> {
+            let body = self.0.get(url).context("404")?;
+            progress.expect_bytes(Some(body.len() as u64));
+            fs::write(dest, body)?;
+            progress.add_bytes(body.len() as u64);
             Ok(())
         }
     }
@@ -115,12 +131,15 @@ mod tests {
             ("exe", b"new".to_vec()),
             ("sums", sums_for(b"new")),
         ]));
+        let progress = UpdateProgress::default();
         let back = Updater::new(fetch, work.clone())
-            .install(&release(), &target(&exe))
+            .install(&release(), &target(&exe), &progress)
             .unwrap();
         assert_eq!(back, exe);
         assert_eq!(fs::read(&exe).unwrap(), b"new");
         assert!(!work.exists());
+        assert_eq!(progress.step(), UpdateStep::Installing);
+        assert_eq!(progress.bytes_done(), 3);
     }
 
     #[test]
@@ -132,10 +151,12 @@ mod tests {
             ("exe", b"tampered".to_vec()),
             ("sums", sums_for(b"new")),
         ]));
+        let progress = UpdateProgress::default();
         let err = Updater::new(fetch, dir.path().join("work"))
-            .install(&release(), &target(&exe))
+            .install(&release(), &target(&exe), &progress)
             .unwrap_err();
         assert!(err.to_string().contains("damaged"));
+        assert_eq!(progress.step(), UpdateStep::Checking);
         assert_eq!(fs::read(&exe).unwrap(), b"old");
     }
 
@@ -148,7 +169,7 @@ mod tests {
         release.assets.pop();
         let fetch = Canned(HashMap::from([("exe", b"new".to_vec())]));
         assert!(Updater::new(fetch, dir.path().join("work"))
-            .install(&release, &target(&exe))
+            .install(&release, &target(&exe), &UpdateProgress::default())
             .is_err());
         assert_eq!(fs::read(&exe).unwrap(), b"old");
     }
