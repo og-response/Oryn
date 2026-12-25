@@ -38,7 +38,7 @@ fn the_synced_pill_sits_below_the_size_header_and_the_last_row_in_every_view(
     let (window, _ws) = open(cx, &a, &b);
     send(cx, window, crate::actions::ToggleSyncBrowsing);
 
-    resize_to(cx, window, 386.0);
+    resize_to(cx, window, 422.0);
     send(cx, window, ViewList);
     let pill = bounds_of(cx, window, "sync-badge-0");
     let header = bounds_of(cx, window, "head-size");
@@ -48,11 +48,11 @@ fn the_synced_pill_sits_below_the_size_header_and_the_last_row_in_every_view(
     );
 
     assert_pill_clear_of_last_row(cx, window, "list", "row-f02.txt");
-    resize_to(cx, window, 587.0);
+    resize_to(cx, window, 623.0);
     send(cx, window, ViewGrid);
     assert_pill_clear_of_last_row(cx, window, "grid", "row-f02.txt");
 
-    resize_to(cx, window, 314.0);
+    resize_to(cx, window, 350.0);
     send(cx, window, ViewColumns);
     assert_pill_clear_of_last_row(cx, window, "columns", "col-0-f02.txt");
 }
