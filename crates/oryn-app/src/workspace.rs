@@ -1729,6 +1729,9 @@ impl Workspace {
                 )
             })
             .when(inline_tools, |d| d.child(self.render_toolbar(p, cx)))
+            .when(inline_tools && self.path_bar_per_pane(), |d| {
+                d.child(self.render_search(p, cx))
+            })
             .child(
                 self.drag_region(header_drag(), cx)
                     .flex_1()
@@ -2153,6 +2156,10 @@ impl Workspace {
             )
     }
 
+    fn path_bar_per_pane(&self) -> bool {
+        self.dual && self.settings.path_bar_per_pane
+    }
+
     /// The path of one pane. `prefix` tells the two bars apart in tests.
     fn render_path_bar(
         &self,
@@ -2275,6 +2282,30 @@ impl Workspace {
                     this.navigate_history(true, w, cx)
                 }),
             )
+    }
+
+    /// One pane, under its own path bar when each pane has one.
+    fn render_side(&self, side: usize, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let pane = self.pane(side).clone();
+        if !self.path_bar_per_pane() {
+            return pane.into_any_element();
+        }
+        let prefix = ["pane-0-", "pane-1-"][side];
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .gap(px(8.0))
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .child(self.render_path_bar(side, prefix, p, cx)),
+            )
+            .child(div().flex().flex_1().min_h_0().child(pane))
+            .into_any_element()
     }
 
     fn render_nav_bar(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
@@ -2444,7 +2475,15 @@ impl Workspace {
         let p = palette(cx);
         let width = crate::scale::logical(window.viewport_size().width.as_f32());
         let narrow = width < NARROW_HEADER;
-        let inline_tools = self.header_room(width, cx) >= TOOLBAR_WIDTH;
+        // With a path above each pane there is no shared path row, so the search
+        // field stands next to the tools.
+        let split_paths = self.path_bar_per_pane();
+        let tools_width = if split_paths {
+            TOOLBAR_WIDTH + 16.0 + SEARCH_WIDTH
+        } else {
+            TOOLBAR_WIDTH
+        };
+        let inline_tools = self.header_room(width, cx) >= tools_width;
         let (title, path) = {
             let a = self.active_pane().read(cx);
             (a.title(), a.path.clone())
@@ -2695,13 +2734,23 @@ impl Workspace {
                     .child(self.render_header(narrow, inline_tools, &p, cx))
                     .when(!inline_tools, |d| {
                         d.child(
-                            self.render_toolbar(&p, cx)
+                            div()
+                                .flex()
+                                .flex_none()
+                                .flex_wrap()
+                                .items_center()
+                                .gap_x(px(10.0))
+                                .gap_y(px(8.0))
                                 .min_h(px(46.0))
                                 .py(px(9.0))
-                                .px(px(18.0)),
+                                .px(px(18.0))
+                                .child(self.render_toolbar(&p, cx).max_w_full())
+                                .when(split_paths, |d| {
+                                    d.child(self.render_search(&p, cx).flex_grow(1.0))
+                                }),
                         )
                     })
-                    .child(self.render_nav_bar(&p, cx))
+                    .when(!split_paths, |d| d.child(self.render_nav_bar(&p, cx)))
                     .child(
                         div()
                             .flex()
@@ -2710,8 +2759,8 @@ impl Workspace {
                             .gap(px(12.0))
                             .px(px(16.0))
                             .pb(px(12.0))
-                            .child(self.pane(0).clone())
-                            .when(self.dual, |d| d.child(self.pane(1).clone()))
+                            .child(self.render_side(0, &p, cx))
+                            .when(self.dual, |d| d.child(self.render_side(1, &p, cx)))
                             .when(show_preview, |d| {
                                 d.child(self.active_pane().read(cx).render_preview_panel(&p, cx))
                             }),
