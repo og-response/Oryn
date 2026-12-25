@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Path bar in each pane (Settings, Window), off at first. With two panes, each one gets its own path above its files, so one click opens a folder in either pane without selecting that pane first. The pencil and folders that open while you drag work on the pane they belong to. The search field moves next to the toolbar.
+
 ## [0.0.22] - 2026-12-23
 
 ### Changed
