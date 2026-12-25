@@ -64,6 +64,7 @@ pub struct Settings {
     pub spring_loading: bool,
     pub spring_delay: Delay,
     pub dual: bool,
+    pub path_bar_per_pane: bool,
     pub sidebar: bool,
     pub folders_on_top: FoldersOnTop,
     pub check_updates: bool,
@@ -100,6 +101,7 @@ impl Default for Settings {
             spring_loading: true,
             spring_delay: Delay::Normal,
             dual: true,
+            path_bar_per_pane: false,
             sidebar: true,
             folders_on_top: FoldersOnTop::Always,
             check_updates: true,
@@ -450,6 +452,21 @@ mod tests {
         fs::write(&path, r#"{"tray": 1}"#).unwrap();
         assert_eq!(Settings::load_from(&path).tray, 1);
         assert!(!bad.exists());
+    }
+
+    #[test]
+    fn a_path_bar_in_each_pane_is_off_until_chosen_and_old_files_keep_it_off() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("settings.json");
+        assert!(!Settings::default().path_bar_per_pane);
+        fs::write(&path, r#"{"tray": 1}"#).unwrap();
+        assert!(!Settings::load_from(&path).path_bar_per_pane);
+        let on = Settings {
+            path_bar_per_pane: true,
+            ..Default::default()
+        };
+        on.save_to(&path).unwrap();
+        assert_eq!(Settings::load_from(&path), on);
     }
 
     #[test]
