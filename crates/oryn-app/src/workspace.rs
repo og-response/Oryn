@@ -808,6 +808,10 @@ impl Workspace {
             pane.update(cx, |p, _| p.dual = dual);
         }
         if !self.dual {
+            // The path was for the pane that goes away, not for the one that stays.
+            if self.active == 1 && matches!(self.dialog, Some(Dialog::GoTo)) {
+                self.close_prompt(window, cx);
+            }
             self.stop_sync(cx);
             self.focus_pane(0, window, cx);
         }

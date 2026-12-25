@@ -19,6 +19,20 @@ fn switch_in_settings(cx: &mut TestAppContext, window: AnyWindowHandle) {
     send(cx, window, crate::actions::CancelPrompt);
 }
 
+fn type_path(
+    cx: &mut TestAppContext,
+    window: AnyWindowHandle,
+    ws: &Entity<Workspace>,
+    path: &Path,
+) {
+    cx.update_window(window, |_, w, cx| {
+        ws.update(cx, |ws, cx| {
+            ws.set_dialog_value(path.to_str().unwrap(), w, cx)
+        })
+    })
+    .unwrap();
+}
+
 fn last_crumb(cx: &mut TestAppContext, window: AnyWindowHandle, prefix: &str) -> usize {
     (0..64)
         .take_while(|i| shown(cx, window, leak(format!("{prefix}crumb-{i}"))))
@@ -82,12 +96,36 @@ fn one_click_on_the_other_path_moves_that_pane_and_makes_it_active(cx: &mut Test
 fn the_pencil_opens_the_path_of_its_own_pane(cx: &mut TestAppContext) {
     let _serial = serial();
     let (_tmp, a, b) = dirs();
+    let sub = b.join("sub");
+    std::fs::create_dir_all(&sub).unwrap();
     let (window, ws) = open_with_bars(cx, &a, &b);
     click(cx, window, "pane-1-path-edit");
+    assert_eq!(dialog_kind_of(cx, &ws), Some("goto"));
+    type_path(cx, window, &ws, &sub);
     keys(cx, window, "enter");
+    settle(cx, &ws, 1);
+    assert_eq!(dialog_kind_of(cx, &ws), None);
     assert_eq!(active(cx, &ws), 1);
-    assert_eq!(pane_path(cx, &ws, 1), b);
+    assert_eq!(pane_path(cx, &ws, 1), sub);
     assert_eq!(pane_path(cx, &ws, 0), a);
+}
+
+#[gpui_kit::test]
+fn hiding_the_right_pane_closes_its_path_dialog_and_keeps_the_left_one(cx: &mut TestAppContext) {
+    let _serial = serial();
+    let (_tmp, a, b) = dirs();
+    let (window, ws) = open_with_bars(cx, &a, &b);
+    click(cx, window, "pane-1-path-edit");
+    assert_eq!(dialog_kind_of(cx, &ws), Some("goto"));
+    send(cx, window, crate::actions::TogglePanes);
+    assert_eq!(dialog_kind_of(cx, &ws), None);
+    assert_eq!(active(cx, &ws), 0);
+    assert_eq!(pane_path(cx, &ws, 0), a);
+
+    send(cx, window, crate::actions::TogglePanes);
+    click(cx, window, "pane-0-path-edit");
+    send(cx, window, crate::actions::TogglePanes);
+    assert_eq!(dialog_kind_of(cx, &ws), Some("goto"));
 }
 
 #[gpui_kit::test]
