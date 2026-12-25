@@ -5,7 +5,7 @@
 - Two independent panes, each with its own tabs, history and selection. Switch with Tab, or go single-pane with Ctrl+\\.
 - List, grid and column views. Grid view shows image thumbnails.
 - A sidebar with favourites, drives, saved servers and colour tags. Add a folder to Favourites with + or Ctrl+D, remove it with the × on hover, and click a section title to collapse it.
-- Breadcrumbs, Go to Folder (Ctrl+L or the pencil in the path bar), a filter box per pane, and a command palette (Ctrl+P) that runs any command or jumps to a typed path such as `~/Downloads`.
+- Breadcrumbs, one path bar for the active pane or one in each pane (Settings, Window), Go to Folder (Ctrl+L or the pencil in the path bar), a filter box per pane, and a command palette (Ctrl+P) that runs any command or jumps to a typed path such as `~/Downloads`.
 - The More menu (…) holds view, sort and hidden-file options and the folder commands.
 - Git status letters and tag colours appear next to each file.
 - Oryn reopens the folders you had open last time.
