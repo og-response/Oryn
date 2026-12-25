@@ -10,11 +10,12 @@ impl Workspace {
 
     pub(super) fn spring_crumb(
         &mut self,
+        side: usize,
         dir: &std::path::Path,
         inside: bool,
         cx: &mut Context<Self>,
     ) {
-        let pane = self.active_pane().clone();
+        let pane = self.pane(side).clone();
         pane.update(cx, |p, cx| p.spring_move(dir, inside, cx));
     }
 
