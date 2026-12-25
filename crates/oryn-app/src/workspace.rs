@@ -82,6 +82,7 @@ use oryn_core::closed_tabs::ClosedTabs;
 const NARROW_HEADER: f32 = 700.0;
 const TOOLBAR_WIDTH: f32 = 740.0;
 const SEARCH_WIDTH: f32 = 250.0;
+const SEARCH_ALONE_WIDTH: f32 = 350.0;
 const TAB_ROOM: f32 = 140.0;
 const TRAFFIC_LIGHTS: f32 = 78.0;
 
@@ -1683,6 +1684,7 @@ impl Workspace {
         &self,
         narrow: bool,
         inline_tools: bool,
+        inline_search: bool,
         p: &Palette,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
@@ -1732,6 +1734,7 @@ impl Workspace {
                 )
             })
             .when(inline_tools, |d| d.child(self.render_toolbar(p, cx)))
+            .when(inline_search, |d| d.child(self.render_search(p, cx)))
             .child(
                 self.drag_region(header_drag(), cx)
                     .flex_1()
@@ -2174,6 +2177,10 @@ impl Workspace {
             )
     }
 
+    fn path_bar_per_pane(&self) -> bool {
+        self.dual && self.settings.path_bar_per_pane
+    }
+
     /// The path of one pane. `prefix` tells the two bars apart in tests.
     fn render_path_bar(
         &self,
@@ -2296,6 +2303,30 @@ impl Workspace {
                     this.navigate_history(true, w, cx)
                 }),
             )
+    }
+
+    /// One pane, under its own path bar when each pane has one.
+    fn render_side(&self, side: usize, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let pane = self.pane(side).clone();
+        if !self.path_bar_per_pane() {
+            return pane.into_any_element();
+        }
+        let prefix = ["pane-0-", "pane-1-"][side];
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .gap(px(8.0))
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .child(self.render_path_bar(side, prefix, p, cx)),
+            )
+            .child(div().flex().flex_1().min_h_0().child(pane))
+            .into_any_element()
     }
 
     fn render_nav_bar(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
@@ -2490,8 +2521,18 @@ impl Workspace {
         let narrow = width < NARROW_HEADER;
         let place = self.settings.toolbar_place;
         let look = self.update_toolbar_look(window, cx);
-        let inline_tools = place == ToolbarPlace::Top
-            && self.header_room(width, cx) >= TOOLBAR_WIDTH + look.extra_width;
+        let tools_on_top = place == ToolbarPlace::Top;
+        // With a path above each pane there is no shared path row, so the search
+        // field stands next to the tools, or alone when they are not at the top.
+        let split_paths = self.path_bar_per_pane();
+        let top_width = match (tools_on_top, split_paths) {
+            (true, true) => TOOLBAR_WIDTH + look.extra_width + 16.0 + SEARCH_WIDTH,
+            (true, false) => TOOLBAR_WIDTH + look.extra_width,
+            (false, _) => SEARCH_ALONE_WIDTH,
+        };
+        let fits = self.header_room(width, cx) >= top_width;
+        let inline_tools = tools_on_top && fits;
+        let inline_search = split_paths && fits;
         let column = look.column_width();
         let column_room = if column > 0.0 { column + 12.0 } else { 0.0 };
         let (title, path) = {
@@ -2742,16 +2783,28 @@ impl Workspace {
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .child(self.render_header(narrow, inline_tools, &p, cx))
-                    .when(place == ToolbarPlace::Top && !inline_tools, |d| {
+                    .child(self.render_header(narrow, inline_tools, inline_search, &p, cx))
+                    .when((tools_on_top || split_paths) && !fits, |d| {
                         d.child(
-                            self.render_toolbar(&p, cx)
+                            div()
+                                .flex()
+                                .flex_none()
+                                .flex_wrap()
+                                .items_center()
+                                .gap_x(px(10.0))
+                                .gap_y(px(8.0))
                                 .min_h(px(46.0))
                                 .py(px(9.0))
-                                .px(px(18.0)),
+                                .px(px(18.0))
+                                .when(tools_on_top, |d| {
+                                    d.child(self.render_toolbar(&p, cx).max_w_full())
+                                })
+                                .when(split_paths, |d| {
+                                    d.child(self.render_search(&p, cx).flex_grow(1.0))
+                                }),
                         )
                     })
-                    .child(self.render_nav_bar(&p, cx))
+                    .when(!split_paths, |d| d.child(self.render_nav_bar(&p, cx)))
                     .child(
                         div()
                             .flex()
@@ -2763,8 +2816,8 @@ impl Workspace {
                             .when(place == ToolbarPlace::Left, |d| {
                                 d.child(self.render_tool_column(column, &p, cx))
                             })
-                            .child(self.pane(0).clone())
-                            .when(self.dual, |d| d.child(self.pane(1).clone()))
+                            .child(self.render_side(0, &p, cx))
+                            .when(self.dual, |d| d.child(self.render_side(1, &p, cx)))
                             .when(show_preview, |d| {
                                 d.child(self.active_pane().read(cx).render_preview_panel(&p, cx))
                             })
