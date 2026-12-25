@@ -5538,6 +5538,7 @@ mod terminal;
 mod theme;
 mod theme_review;
 mod theme_surfaces;
+mod toolbar_place;
 mod trash_error;
 mod type_chips;
 mod type_jump;

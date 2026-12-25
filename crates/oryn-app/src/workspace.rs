@@ -13,7 +13,7 @@ use oryn_core::eject::ejectable;
 use oryn_core::file_types::FileType;
 use oryn_core::format::{fmt_size, plural};
 use oryn_core::media_columns::MediaColumn;
-use oryn_core::settings::Settings;
+use oryn_core::settings::{Settings, ToolbarPlace};
 use oryn_core::shown::{SidebarSection, ToolbarButton};
 use oryn_core::stats::{Volume, list_volumes, volume_icon, volume_label, volume_label_parts};
 use oryn_core::tools::launch::Os;
@@ -55,6 +55,7 @@ mod spring;
 mod sync;
 mod title_bar;
 mod tool_sheet;
+mod toolbar;
 mod trash_bin;
 mod updates;
 pub(crate) mod user_commands;
@@ -129,6 +130,7 @@ pub struct Workspace {
     pub(crate) theme_focus: [FocusHandle; 3],
     pub(crate) cipher_focus: [FocusHandle; 2],
     pub(crate) row_height_focus: [FocusHandle; 3],
+    pub(crate) toolbar_place_focus: [FocusHandle; 4],
     settings_scroll: crate::scrollbar::Scroll,
     settings_section: oryn_core::settings_sections::Section,
     settings_search: Option<Entity<InputState>>,
@@ -461,6 +463,7 @@ impl Workspace {
             theme_focus: [(); 3].map(|_| cx.focus_handle().tab_stop(true)),
             cipher_focus: [(); 2].map(|_| cx.focus_handle().tab_stop(true)),
             row_height_focus: [(); 3].map(|_| cx.focus_handle().tab_stop(true)),
+            toolbar_place_focus: [(); 4].map(|_| cx.focus_handle().tab_stop(true)),
             settings_scroll: Default::default(),
             settings_section: oryn_core::settings_sections::Section::Look,
             settings_search: None,
@@ -1978,10 +1981,31 @@ impl Workspace {
             .aria_label(aria)
             .tooltip(tip(aria));
         Self::button_face(button, name, active, p)
+            .size_auto()
+            .max_w_full()
+            .min_w(px(32.0))
+            .min_h(px(32.0))
+            .px(px(7.0))
+            .flex_wrap()
+            .content_center()
+            .child(toolbar::ToolKeys {
+                id,
+                color: if active {
+                    p.text_strong
+                } else {
+                    p.text_secondary
+                },
+            })
     }
 
     fn group() -> Div {
-        div().flex().flex_none().items_center().gap(px(6.0))
+        div()
+            .flex()
+            .flex_none()
+            .flex_wrap()
+            .max_w_full()
+            .items_center()
+            .gap(px(6.0))
     }
 
     fn render_toolbar(&self, p: &Palette, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -2105,9 +2129,7 @@ impl Workspace {
                     .child(
                         Self::tool("file-types", "filter", "File types", typed, p).on_click(
                             cx.listener(|this, ev: &ClickEvent, w, cx| {
-                                let at = ev.position();
-                                let at = point(at.x, at.y + px(14.0));
-                                this.open_type_menu(at, w, cx)
+                                this.open_type_menu(ev.position(), w, cx)
                             }),
                         ),
                     )
@@ -2134,9 +2156,7 @@ impl Workspace {
                         p,
                     )
                     .on_click(cx.listener(|this, ev: &ClickEvent, w, cx| {
-                        let at = ev.position();
-                        let at = point(at.x - px(200.0), at.y + px(14.0));
-                        this.open_more_menu(at, w, cx)
+                        this.open_more_menu(ev.position(), w, cx)
                     })),
                 ),
             )
@@ -2393,6 +2413,29 @@ impl Render for Workspace {
 }
 
 impl Workspace {
+    fn render_tool_column(&self, width: f32, p: &Palette, cx: &mut Context<Self>) -> Stateful<Div> {
+        self.render_toolbar(p, cx)
+            .debug_selector(|| "toolbar-column".into())
+            .flex_col()
+            .flex_nowrap()
+            .items_start()
+            .gap_y(px(10.0))
+            .w(px(width))
+            .min_h_0()
+            .overflow_y_scroll()
+    }
+
+    fn render_job_cards(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        div()
+            .absolute()
+            .w(px(340.0))
+            .flex()
+            .flex_col()
+            .gap(px(8.0))
+            .children(self.render_failed(p, cx))
+            .children(self.render_job(p, cx))
+    }
+
     fn render_root(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Stateful<Div> {
         for i in 0..2 {
             if self.pane(i).read(cx).focus.contains_focused(window, cx) {
@@ -2402,7 +2445,12 @@ impl Workspace {
         let p = palette(cx);
         let width = crate::scale::logical(window.viewport_size().width.as_f32());
         let narrow = width < NARROW_HEADER;
-        let inline_tools = self.header_room(width, cx) >= TOOLBAR_WIDTH;
+        let place = self.settings.toolbar_place;
+        let look = self.update_toolbar_look(window, cx);
+        let inline_tools = place == ToolbarPlace::Top
+            && self.header_room(width, cx) >= TOOLBAR_WIDTH + look.extra_width;
+        let column = look.column_width();
+        let column_room = if column > 0.0 { column + 12.0 } else { 0.0 };
         let (title, path) = {
             let a = self.active_pane().read(cx);
             (a.title(), a.path.clone())
@@ -2416,10 +2464,11 @@ impl Workspace {
         let terminal = self.show_terminal.then(|| self.terminal.clone()).flatten();
         let show_preview = self.preview_panel
             && oryn_core::ui::preview::fits(
-                crate::scale::logical(window.viewport_size().width.as_f32()),
+                width - column_room,
                 self.sidebar,
                 1 + usize::from(self.dual),
             );
+        let cards_clear_toolbar = matches!(place, ToolbarPlace::Bottom | ToolbarPlace::Right);
         let active = self.active;
         for i in 0..2 {
             for (ix, pane) in self.tabs[i].clone().into_iter().enumerate() {
@@ -2651,7 +2700,7 @@ impl Workspace {
                     .min_w_0()
                     .h_full()
                     .child(self.render_header(narrow, inline_tools, &p, cx))
-                    .when(!inline_tools, |d| {
+                    .when(place == ToolbarPlace::Top && !inline_tools, |d| {
                         d.child(
                             self.render_toolbar(&p, cx)
                                 .min_h(px(46.0))
@@ -2668,10 +2717,16 @@ impl Workspace {
                             .gap(px(12.0))
                             .px(px(16.0))
                             .pb(px(12.0))
+                            .when(place == ToolbarPlace::Left, |d| {
+                                d.child(self.render_tool_column(column, &p, cx))
+                            })
                             .child(self.pane(0).clone())
                             .when(self.dual, |d| d.child(self.pane(1).clone()))
                             .when(show_preview, |d| {
                                 d.child(self.active_pane().read(cx).render_preview_panel(&p, cx))
+                            })
+                            .when(place == ToolbarPlace::Right, |d| {
+                                d.child(self.render_tool_column(column, &p, cx))
                             }),
                     )
                     .when_some(terminal, |d, t| {
@@ -2688,21 +2743,33 @@ impl Workspace {
                                 .child(t),
                         )
                     })
+                    .when(cards_clear_toolbar, |d| {
+                        d.child(
+                            div().relative().flex_none().h(px(0.0)).child(
+                                self.render_job_cards(&p, cx)
+                                    .right(px(20.0 + column_room))
+                                    .bottom(px(12.0)),
+                            ),
+                        )
+                    })
+                    .when(place == ToolbarPlace::Bottom, |d| {
+                        d.child(
+                            self.render_toolbar(&p, cx)
+                                .debug_selector(|| "toolbar-row".into())
+                                .pb(px(9.0))
+                                .px(px(18.0)),
+                        )
+                    })
                     .child(self.render_status(&p, cx)),
             )
             .children(self.render_shelf(&p, cx))
-            .child(
-                div()
-                    .absolute()
-                    .right(px(20.0))
-                    .bottom(px(40.0))
-                    .w(px(340.0))
-                    .flex()
-                    .flex_col()
-                    .gap(px(8.0))
-                    .children(self.render_failed(&p, cx))
-                    .children(self.render_job(&p, cx)),
-            )
+            .when(!cards_clear_toolbar, |d| {
+                d.child(
+                    self.render_job_cards(&p, cx)
+                        .right(px(20.0))
+                        .bottom(px(40.0)),
+                )
+            })
             .children(self.render_batch_rename(&p, cx))
             .children(self.render_palette(&p, cx))
             .children(self.render_settings(&p, cx))
