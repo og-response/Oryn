@@ -6671,6 +6671,7 @@ dependencies = [
  "parking_lot",
  "rcgen",
  "regex",
+ "ring",
  "same-file",
  "self-replace",
  "serde",

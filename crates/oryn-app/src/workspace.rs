@@ -80,7 +80,7 @@ pub(crate) use next_window::{AskToQuit, NextWindow};
 use oryn_core::closed_tabs::ClosedTabs;
 
 const NARROW_HEADER: f32 = 700.0;
-const TOOLBAR_WIDTH: f32 = 580.0;
+const TOOLBAR_WIDTH: f32 = 740.0;
 const TAB_ROOM: f32 = 140.0;
 const TRAFFIC_LIGHTS: f32 = 78.0;
 
@@ -2088,6 +2088,7 @@ impl Workspace {
                         ),
                     ),
             )
+            .child(self.other_pane_tools(p, cx))
             .child(
                 Self::group()
                     .child(

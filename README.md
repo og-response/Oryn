@@ -10,8 +10,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/kaventro/Oryn/actions/workflows/ci.yml"><img src="https://github.com/kaventro/Oryn/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
-  <a href="https://codecov.io/gh/kaventro/Oryn"><img src="https://codecov.io/gh/kaventro/Oryn/branch/main/graph/badge.svg" alt="Codecov coverage" /></a>
+  <a href="https://github.com/og-response/Oryn/actions/workflows/ci.yml"><img src="https://github.com/og-response/Oryn/actions/workflows/ci.yml/badge.svg" alt="CI status" /></a>
+  <a href="https://codecov.io/gh/og-response/Oryn"><img src="https://codecov.io/gh/og-response/Oryn/branch/main/graph/badge.svg" alt="Codecov coverage" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0-blue.svg" alt="AGPL-3.0 license" /></a>
 </p>
 
@@ -66,7 +66,7 @@ See [the feature guide](docs/FEATURES.md) for the full list and [keyboard shortc
 
 ## Install
 
-Download the latest build from [Releases](https://github.com/kaventro/Oryn/releases/latest):
+Download the latest build from [Releases](https://github.com/og-response/Oryn/releases/latest):
 
 - macOS (Apple silicon): `Oryn_<version>_aarch64.dmg`
 - Windows: `Oryn_<version>_x64-setup.exe`, or the portable `.exe`
@@ -86,7 +86,7 @@ sudo apt-get install libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvul
 Then:
 
 ```sh
-git clone https://github.com/kaventro/Oryn.git
+git clone https://github.com/og-response/Oryn.git
 cd Oryn
 cargo run -p oryn-app --release
 ```

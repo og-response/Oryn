@@ -144,7 +144,7 @@ fn the_toolbar_takes_the_title_spot_in_a_wide_window_and_its_own_row_in_a_small_
     let _serial = serial();
     let (_tmp, a, b) = dirs();
     let (window, _ws) = open(cx, &a, &b);
-    VisualTestContext::from_window(window, cx).simulate_resize(size(px(1440.0), px(900.0)));
+    VisualTestContext::from_window(window, cx).simulate_resize(size(px(1600.0), px(900.0)));
     cx.run_until_parked();
     let up = bounds_of(cx, window, "tool-up");
     let settings = bounds_of(cx, window, "btn-settings");
