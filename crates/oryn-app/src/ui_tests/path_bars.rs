@@ -211,3 +211,33 @@ fn the_search_field_stands_next_to_the_tools_and_no_empty_row_is_left(cx: &mut T
     assert!(search.top() > up.bottom(), "{search:?} {up:?}");
     assert!(search.size.width > px(400.0), "{search:?}");
 }
+
+#[gpui_kit::test]
+fn the_search_field_stays_wherever_the_toolbar_sits(cx: &mut TestAppContext) {
+    let _serial = serial();
+    let (_tmp, a, b) = dirs();
+    let (window, _ws) = open_with_bars(cx, &a, &b);
+    for place in ["top", "bottom", "left", "right"] {
+        send(cx, window, crate::actions::OpenSettings);
+        click(cx, window, "section-toolbar");
+        click(cx, window, leak(format!("settings-toolbar-{place}")));
+        click(cx, window, "btn-settings-done");
+        for (width, height) in [(1800.0, 900.0), (1440.0, 900.0), (900.0, 560.0)] {
+            VisualTestContext::from_window(window, cx).simulate_resize(size(px(width), px(height)));
+            cx.run_until_parked();
+            let search = bounds_of(cx, window, "search-field");
+            let path = bounds_of(cx, window, "pane-0-path-edit");
+            let tab = bounds_of(cx, window, "tab-0");
+            assert!(search.right() <= px(width), "{place} {width}: {search:?}");
+            assert!(
+                search.bottom() < path.top(),
+                "{place} {width}: {search:?} {path:?}"
+            );
+            assert!(
+                search.right() < tab.left() || search.top() > tab.bottom(),
+                "{place} {width}: {search:?} {tab:?}"
+            );
+            assert!(shown(cx, window, "tool-up"), "{place} {width}");
+        }
+    }
+}
