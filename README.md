@@ -5,7 +5,7 @@
 <h1 align="center">Oryn</h1>
 
 <p align="center">
-  A two-pane file manager for macOS, Windows, and Linux.<br />
+  A file manager for macOS, Windows, and Linux.<br />
   Move files, browse projects, and work from the keyboard.
 </p>
 
@@ -57,26 +57,30 @@ Git status appears beside files and folders. Open the Git panel to inspect the c
 
 ## What you can do
 
+On Windows and Linux:
+
 - Work in two independent panes with tabs and list, grid, or column views. Copy or move a selection between panes; rename several files with a preview.
 - Preview files, edit text, search by name or content, and browse ZIP and TAR archives.
 - See Git status in the file list, inspect diffs, and use a terminal in the current directory.
 - Connect to remote directories over SFTP, FTPS or FTP.
 
-See [the feature guide](docs/FEATURES.md) for the full list and [keyboard shortcuts](docs/SHORTCUTS.md) for the keymap. For a quick start: `Tab` switches panes, `F5` copies to the other pane, `F6` moves, and `F9` toggles the terminal.
+On macOS Oryn has a new window with tabs, a list and a grid, search by name, picture previews, and copy, move, rename and Trash with Undo. It has one pane, and the terminal, servers, Git and the other tools are not in it yet. The pictures and videos above show Oryn on Windows and Linux.
+
+See [the feature guide](docs/FEATURES.md) for the full list and [keyboard shortcuts](docs/SHORTCUTS.md) for the keymap. For a quick start on Windows and Linux: `Tab` switches panes, `F5` copies to the other pane, `F6` moves, and `F9` toggles the terminal.
 
 ## Install
 
 Download the latest build from [Releases](https://github.com/og-response/Oryn/releases/latest):
 
-- macOS (Apple silicon): `Oryn_<version>_aarch64.dmg`
+- macOS 14 or newer (Apple silicon): `Oryn_<version>_aarch64.dmg`
 - Windows: `Oryn_<version>_x64-setup.exe`, or the portable `.exe`
 - Linux: `oryn_<version>_amd64.deb`, or the `.tar.gz`
 
-Oryn checks GitHub for a newer release when it starts and shows an Update button in the header. Click it to download, verify and install the update, and Oryn restarts on the new version. The `.deb` is updated through your package manager instead. You can turn the check off in Settings.
+Oryn checks GitHub for a newer release when it starts and shows an Update button in the header. Click it to download, verify and install the update, and Oryn restarts on the new version. On macOS the button is at the bottom of the window. The `.deb` is updated through your package manager instead. You can turn the check off in Settings.
 
 ## Run from source
 
-Oryn is a native Rust app built on [GPUI Kit](https://crates.io/crates/gpui-kit), with no WebView. You need a recent stable Rust toolchain. On Linux, install the GPU and windowing libraries first:
+Oryn is a native Rust app with no WebView, built on [GPUI Kit](https://crates.io/crates/gpui-kit) on Windows and Linux and on [Organza](https://github.com/og-response/organza) on macOS. You need a recent stable Rust toolchain. On Linux, install the GPU and windowing libraries first:
 
 ```sh
 sudo apt-get install libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
@@ -99,7 +103,7 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 ```
 
-`scripts/package.sh` builds the installers for the platform it runs on into `dist/`. The interface lives in `crates/oryn-app`; file services, the VFS and the logic behind every tool live in `crates/oryn-core`. See [architecture](docs/ARCHITECTURE.md) and [contributing](CONTRIBUTING.md) for the repository layout and development conventions.
+`scripts/package.sh` builds the installers for the platform it runs on into `dist/`. The interface lives in `crates/oryn-app`, and for macOS in `crates/oryn-ui`; file services, the VFS and the logic behind every tool live in `crates/oryn-core`. See [architecture](docs/ARCHITECTURE.md) and [contributing](CONTRIBUTING.md) for the repository layout and development conventions.
 
 ## License
 

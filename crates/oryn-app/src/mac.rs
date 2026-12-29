@@ -1,0 +1,145 @@
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use oryn_core::favorites::Favorites;
+use oryn_core::plain_error::plain_error;
+use oryn_core::settings::Settings;
+use oryn_core::update::{Plan, Release};
+use oryn_ui::host::{self, Newer, PageAlloc, Start};
+
+use crate::update::{GitHubUpdates, UpdateSource};
+
+#[global_allocator]
+static ALLOCATOR: PageAlloc = PageAlloc;
+
+pub fn run() -> ! {
+    let settings = Settings::load();
+    let looks = settings.check_updates && std::env::var_os("ORYN_NO_UPDATE_CHECK").is_none();
+    host::run(Start {
+        folder: std::env::args_os().nth(1).map(PathBuf::from),
+        last: settings.left.map(PathBuf::from),
+        pins: pins(),
+        updates: looks.then(|| Box::new(|| newer(Arc::new(GitHubUpdates::default()))) as _),
+        ..Start::default()
+    })
+}
+
+fn pins() -> Vec<PathBuf> {
+    let saved = Favorites::path().filter(|path| path.is_file());
+    saved.map_or_else(Vec::new, |path| {
+        Favorites::load_from(&path, &host::home()).paths
+    })
+}
+
+fn newer(source: Arc<dyn UpdateSource>) -> Option<Newer> {
+    let release = source.latest()?;
+    Some(Newer {
+        version: release.version.clone(),
+        install: Arc::new(move || install(source.as_ref(), &release)),
+    })
+}
+
+fn install(source: &dyn UpdateSource, release: &Release) -> Result<PathBuf, String> {
+    if let Plan::Manual(why) = source.plan(release) {
+        source.open_page(&release.url);
+        return Err(why.into());
+    }
+    let done = source.install(release);
+    done.map_err(|error| plain_error(&format!("{error:#}")))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+    use std::sync::Mutex;
+
+    use anyhow::{Result, bail};
+    use oryn_core::update::{Method, Target};
+
+    use super::*;
+
+    #[derive(Default)]
+    struct Canned {
+        release: Option<Release>,
+        manual: Option<&'static str>,
+        fails: bool,
+        pages: Mutex<Vec<String>>,
+    }
+
+    impl UpdateSource for Canned {
+        fn latest(&self) -> Option<Release> {
+            self.release.clone()
+        }
+
+        fn plan(&self, release: &Release) -> Plan {
+            let app = "/Applications/Oryn.app".into();
+            self.manual.map_or_else(
+                || {
+                    Plan::Automatic(Target {
+                        asset: release.version.clone(),
+                        checksums: String::new(),
+                        method: Method::Bundle { app },
+                    })
+                },
+                Plan::Manual,
+            )
+        }
+
+        fn install(&self, _: &Release) -> Result<PathBuf> {
+            if self.fails {
+                bail!("No network");
+            }
+            Ok("/Applications/Oryn.app".into())
+        }
+
+        fn open_page(&self, url: &str) {
+            self.pages.lock().unwrap().push(url.into());
+        }
+    }
+
+    fn release() -> Release {
+        Release {
+            version: "9.9.9".into(),
+            url: "page".into(),
+            assets: Vec::new(),
+        }
+    }
+
+    fn canned() -> Canned {
+        Canned {
+            release: Some(release()),
+            ..Canned::default()
+        }
+    }
+
+    #[test]
+    fn a_newer_release_is_offered_and_put_in_place() {
+        assert!(newer(Arc::new(Canned::default())).is_none());
+        let found = newer(Arc::new(canned())).expect("a release");
+        assert_eq!(found.version, "9.9.9");
+        let app = (found.install)().expect("it is in place");
+        assert_eq!(app, Path::new("/Applications/Oryn.app"));
+    }
+
+    #[test]
+    fn an_update_that_fails_says_why() {
+        let source = Canned {
+            fails: true,
+            ..canned()
+        };
+        let trouble = install(&source, &release()).expect_err("no update");
+        assert!(trouble.contains("No network"), "{trouble}");
+        assert!(source.pages.lock().unwrap().is_empty());
+    }
+
+    #[test]
+    fn an_app_that_cannot_update_itself_opens_the_page_of_the_release() {
+        let source = Canned {
+            manual: Some("Move Oryn to Applications."),
+            ..canned()
+        };
+        let trouble = install(&source, &release()).expect_err("no update");
+        assert_eq!(trouble, "Move Oryn to Applications.");
+        assert_eq!(*source.pages.lock().unwrap(), ["page"]);
+    }
+}

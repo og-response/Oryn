@@ -14,7 +14,8 @@ use organza::{App, FrameInfo, Image, Key, Ui};
 use organza_files::Watch;
 use organza_macos::SystemClipboard;
 
-use super::work::{Duty, News, Task, Worker};
+use super::Newer;
+use super::work::{News, Task, Worker};
 
 const PICTURES: usize = 2;
 const REST: u32 = 9;
@@ -28,10 +29,25 @@ enum Answer {
         took: Duration,
     },
     Pictured(PictureTicket, Option<Image>),
-    Visit(PathBuf),
     Chosen(Task),
     Closed(String),
     Work(News),
+    Newer(Newer),
+    Installed(Newer, Result<PathBuf, String>),
+}
+
+#[derive(Default)]
+enum Update {
+    #[default]
+    None,
+    Newer(Newer),
+    Getting,
+    Ready(PathBuf),
+}
+
+pub enum Leave {
+    Quit,
+    Restart(PathBuf),
 }
 
 struct Watching {
@@ -84,21 +100,12 @@ impl Outbox {
     }
 }
 
-pub struct Remote {
-    outbox: Outbox,
-}
-
-impl Remote {
-    pub fn visit(&self, folder: &Path) {
-        self.outbox.send(Answer::Visit(folder.into()));
-    }
-}
-
 pub struct Browser {
     pub window: Window,
     pub clipboard: SystemClipboard,
     pub notes: Option<PathBuf>,
-    pub(super) duty: Duty,
+    pub leaves: Option<Leave>,
+    update: Update,
     worker: Option<Worker>,
     outbox: Outbox,
     answers: Receiver<Answer>,
@@ -107,15 +114,16 @@ pub struct Browser {
 }
 
 impl Browser {
-    pub fn new(ui: &mut Ui, folder: &Path, view: View, wake: fn()) -> Browser {
-        let mut window = Window::new(ui, places(), view);
+    pub fn new(ui: &mut Ui, folder: &Path, pins: &[PathBuf], view: View, wake: fn()) -> Browser {
+        let mut window = Window::new(ui, places(pins), view);
         window.visit(folder.to_string_lossy());
         let (sender, answers) = channel();
         Browser {
             window,
             clipboard: SystemClipboard::general(),
             notes: None,
-            duty: Duty::default(),
+            leaves: None,
+            update: Update::None,
             worker: None,
             outbox: Outbox { sender, wake },
             answers,
@@ -124,9 +132,47 @@ impl Browser {
         }
     }
 
-    pub fn remote(&self) -> Remote {
-        Remote {
-            outbox: self.outbox.clone(),
+    pub fn look_for_newer(&self, look: impl FnOnce() -> Option<Newer> + Send + 'static) {
+        let outbox = self.outbox.clone();
+        thread::spawn(move || {
+            if let Some(newer) = look() {
+                outbox.send(Answer::Newer(newer));
+            }
+        });
+    }
+
+    fn is_busy(&self) -> bool {
+        matches!(self.update, Update::Getting) || self.worker.as_ref().is_some_and(Worker::is_busy)
+    }
+
+    fn offer(&mut self, ui: &mut Ui, update: Update) {
+        let word = match &update {
+            Update::Newer(newer) => Some(format!("Update to {}", newer.version)),
+            Update::Ready(_) => Some("Restart to update".into()),
+            Update::None | Update::Getting => None,
+        };
+        self.update = update;
+        self.window.offer_update(ui, word);
+    }
+
+    fn go_on_with_update(&mut self, ui: &mut Ui) {
+        match std::mem::take(&mut self.update) {
+            Update::Newer(newer) => {
+                let words = format!("Getting Oryn {}. You can go on working", newer.version);
+                self.offer(ui, Update::Getting);
+                self.window.say(ui, words);
+                self.outbox.start(move |_| {
+                    let done = (newer.install)();
+                    Answer::Installed(newer, done)
+                });
+            }
+            Update::Ready(app) if self.is_busy() => {
+                self.update = Update::Ready(app);
+                let words = "Oryn is still working. Restart it when that is done";
+                self.window.say(ui, words);
+            }
+            Update::Ready(app) => self.leaves = Some(Leave::Restart(app)),
+            update => self.update = update,
         }
     }
 
@@ -160,17 +206,17 @@ impl Browser {
             },
             Work::Trash(files) => Task::Trash(paths(&files)),
             Work::Undo(number) => Task::Undo(number),
+            Work::Update => return self.go_on_with_update(ui),
+            Work::Quit => return self.leaves = Some(Leave::Quit),
         };
         self.start(task);
     }
 
     fn start(&mut self, task: Task) {
-        let (outbox, notes, duty) = (&self.outbox, &self.notes, &self.duty);
+        let (outbox, notes) = (&self.outbox, &self.notes);
         let worker = self.worker.get_or_insert_with(|| {
             let outbox = outbox.clone();
-            Worker::start(notes.clone(), duty.clone(), move |news| {
-                outbox.send(Answer::Work(news));
-            })
+            Worker::start(notes.clone(), move |news| outbox.send(Answer::Work(news)))
         });
         worker.ask(task);
     }
@@ -274,9 +320,18 @@ impl Browser {
                 self.making -= 1;
                 self.window.pictured(ui, ticket, image);
             }
-            Answer::Visit(folder) => self.window.visit(folder.to_string_lossy()),
             Answer::Chosen(task) => self.start(task),
             Answer::Closed(words) => self.window.say(ui, words),
+            Answer::Newer(newer) => self.offer(ui, Update::Newer(newer)),
+            Answer::Installed(newer, Ok(app)) => {
+                self.offer(ui, Update::Ready(app));
+                let words = format!("Oryn {} is in place. Restart to use it", newer.version);
+                self.window.say(ui, words);
+            }
+            Answer::Installed(newer, Err(why)) => {
+                self.offer(ui, Update::Newer(newer));
+                self.window.say(ui, format!("Oryn is not updated. {why}"));
+            }
             Answer::Work(News::Working(words)) => self.window.working(ui, words),
             Answer::Work(News::Ask(clashes)) => self.window.ask(ui, clashes),
             Answer::Work(News::Done(outcome)) => {
@@ -317,6 +372,9 @@ impl App for Browser {
     }
 
     fn key(&mut self, ui: &mut Ui, key: &Key) -> bool {
+        if is_quit(key) && self.is_busy() && self.window.ask_to_quit(ui) {
+            return true;
+        }
         self.window.key(ui, key)
     }
 
@@ -325,6 +383,10 @@ impl App for Browser {
             worker.close();
         }
     }
+}
+
+fn is_quit(key: &Key) -> bool {
+    key.name == "q" && key.command && !key.shift && !key.option && !key.control
 }
 
 fn paths(files: &Selected) -> Vec<PathBuf> {
@@ -363,8 +425,8 @@ fn trail(path: &Path) -> Vec<Crumb> {
     trail
 }
 
-fn places() -> Vec<PlaceGroup> {
-    let place = |kind, label: &str, path: PathBuf| SidebarPlace {
+fn places(pins: &[PathBuf]) -> Vec<PlaceGroup> {
+    let place = |kind, label: &str, path: &Path| SidebarPlace {
         kind,
         label: label.into(),
         path: path.to_string_lossy().into(),
@@ -374,23 +436,34 @@ fn places() -> Vec<PlaceGroup> {
         title: title.into(),
         places,
     };
-    let pinned = [
-        (PlaceKind::Desktop, "Desktop"),
-        (PlaceKind::Documents, "Documents"),
-        (PlaceKind::Downloads, "Downloads"),
-        (PlaceKind::Pictures, "Pictures"),
+    let home = home();
+    let usual = [
+        (PlaceKind::Desktop, home.join("Desktop")),
+        (PlaceKind::Documents, home.join("Documents")),
+        (PlaceKind::Downloads, home.join("Downloads")),
+        (PlaceKind::Pictures, home.join("Pictures")),
     ];
+    let pin = |path: &PathBuf| {
+        let known = usual.iter().find(|(_, usual)| usual == path);
+        let kind = known.map_or(PlaceKind::Folder, |(kind, _)| *kind);
+        let name = path.file_name().unwrap_or(path.as_os_str());
+        place(kind, &name.to_string_lossy(), path)
+    };
+    let pinned = if pins.is_empty() {
+        usual.iter().map(|(_, path)| pin(path)).collect()
+    } else {
+        pins.iter().map(pin).collect()
+    };
     vec![
-        group("", vec![place(PlaceKind::Home, "Home", home())]),
-        group(
-            "Pinned",
-            pinned
-                .map(|(kind, name)| place(kind, name, home().join(name)))
-                .into(),
-        ),
+        group("", vec![place(PlaceKind::Home, "Home", &home)]),
+        group("Pinned", pinned),
         group(
             "Disks and servers",
-            vec![place(PlaceKind::Disk, "Macintosh HD", "/".into())],
+            vec![place(PlaceKind::Disk, "Macintosh HD", Path::new("/"))],
         ),
     ]
 }
+
+#[cfg(test)]
+#[path = "browser_tests.rs"]
+mod tests;

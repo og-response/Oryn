@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- On macOS the new window is now Oryn. It opens when Oryn starts, with the folder you had open last and your Favourites in the sidebar. The button for an update is at the bottom of the window.
+- Oryn for macOS needs macOS 14 or newer. 0.0.22 is the last version for macOS 11 to 13.
+
+### Removed
+- The old window on macOS, and with it what the new one does not have yet: two panes, column view, the terminal, servers, archives, the tools, Quick View, the command palette, settings, hidden files, deleting for good, tags, and dragging files. Windows and Linux keep all of this. Your settings, tags and saved servers stay on the disk.
+
 ### Security
 - Updates are signed. Oryn installs an update only when its checksums carry the signature of the Oryn release key.
 - Oryn looks for updates by the number of its GitHub repository, so they keep working when the account or the repository is renamed.

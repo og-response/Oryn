@@ -255,10 +255,6 @@ pub const COMMANDS: &[(&str, &str, &str, Make)] = &[
     ("square-terminal", "Open in Terminal", "", || {
         Box::new(OpenInTerminal)
     }),
-    #[cfg(target_os = "macos")]
-    ("app-window", "Try the New Window", "", || {
-        Box::new(OpenNewWindow)
-    }),
     ("arrow-left-right", "Swap Panes", "Ctrl+U", || {
         Box::new(SwapPanes)
     }),

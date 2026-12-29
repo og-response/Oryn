@@ -173,7 +173,6 @@ actions!(
         SortBySize,
         ShowProperties,
         OpenInTerminal,
-        OpenNewWindow,
         SwapPanes,
         CutItems,
         CopyItems,

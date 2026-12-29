@@ -1,5 +1,5 @@
-//! What the user wants done with files. The window only asks: the host does it
-//! and tells how it went.
+//! What the user wants done, mostly with files. The window only asks: the host
+//! does it and tells how it went.
 
 /// Files and folders of one folder, by their names.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -50,6 +50,14 @@ pub enum Work {
     ///
     /// [`Window::ask`]: crate::Window::ask
     Settle(Option<Vec<Choice>>),
+    /// Do what the button of [`Window::offer_update`] says.
+    ///
+    /// [`Window::offer_update`]: crate::Window::offer_update
+    Update,
+    /// Quit, whatever the host is at: see [`Window::ask_to_quit`].
+    ///
+    /// [`Window::ask_to_quit`]: crate::Window::ask_to_quit
+    Quit,
 }
 
 /// How something went.
