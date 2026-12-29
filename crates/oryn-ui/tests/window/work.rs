@@ -274,7 +274,7 @@ fn a_new_folder_has_a_free_name_from_the_start() {
             name: name.into(),
         })
     };
-    stage.key("f7");
+    stage.click("New folder");
     stage.key("enter");
     assert_eq!(stage.window.next_work(), folder("New folder"));
     let taken = if TWO_NAMES {
@@ -283,7 +283,7 @@ fn a_new_folder_has_a_free_name_from_the_start() {
         "new Folder/"
     };
     stage.change("/home", |names| names.push(taken.into()));
-    stage.click("New folder");
+    stage.key("f7");
     stage.key("enter");
     assert_eq!(stage.window.next_work(), folder("New folder 2"));
     let held = KeyModifiers {

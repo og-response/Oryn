@@ -52,14 +52,8 @@ jobs:
         if: runner.os == 'Linux'
         run: cargo fmt -p oryn-app -p oryn-core --check
 
-      - name: Show the lock file that Cargo wants
-        if: runner.os == 'Linux'
-        run: |
-          cargo metadata --format-version 1 > /dev/null
-          git diff -U3 Cargo.lock
-
       - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
   test:
     name: oryn-app (${{ matrix.os }}, ${{ matrix.part }})
@@ -86,7 +80,7 @@ jobs:
         uses: taiki-e/install-action@6e06ae492485e6fb46d19b2658b80975e90a0b9e # nextest
 
       - name: Test
-        run: cargo nextest run --workspace --no-fail-fast --partition slice:${{ matrix.part }}
+        run: cargo nextest run --locked --workspace --no-fail-fast --partition slice:${{ matrix.part }}
 
   window:
     name: oryn-ui (${{ matrix.os }})
@@ -178,7 +172,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build release
-        run: cargo build --release -p oryn-app
+        run: cargo build --release --locked -p oryn-app
 
       - name: Package
         shell: bash
