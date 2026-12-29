@@ -5458,6 +5458,7 @@ mod closed_tabs;
 mod cloud;
 mod colored_icons;
 mod copy_contents;
+mod copy_move_buttons;
 mod copy_path;
 mod custom_keys;
 mod danger_buttons;
