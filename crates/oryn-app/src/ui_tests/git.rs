@@ -52,3 +52,17 @@ fn git_cuts_a_diff_longer_than_the_limit(cx: &mut TestAppContext) {
         )
     );
 }
+
+#[gpui_kit::test]
+fn a_long_file_name_stops_before_the_stage_button(cx: &mut TestAppContext) {
+    let _serial = serial();
+    let (_tmp, a, b) = dirs();
+    std::fs::write(a.join("notes.txt"), "hello\n").unwrap();
+    repo_with_first_commit(&a);
+    std::fs::write(a.join(format!("{}.txt", "long-name-".repeat(14))), "x").unwrap();
+    let (window, _ws) = open(cx, &a, &b);
+    send(cx, window, crate::actions::ShowGit);
+    let name = bounds_of(cx, window, "unstaged-name-0");
+    let stage = bounds_of(cx, window, "unstaged-toggle-0");
+    assert!(name.right() <= stage.left(), "{name:?} {stage:?}");
+}

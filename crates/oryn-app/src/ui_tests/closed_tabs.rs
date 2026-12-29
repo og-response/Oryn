@@ -1,6 +1,5 @@
 use super::*;
 use crate::actions::{CloseTab, NewTab, ReopenClosedTab};
-use oryn_core::ui::arrange::ViewMode;
 
 struct Tree {
     _tmp: tempfile::TempDir,
@@ -57,11 +56,6 @@ fn three_tabs(cx: &mut TestAppContext, window: AnyWindowHandle, ws: &Entity<Work
     new_tab_at(cx, window, ws, &t.f2);
     navigate_pane(cx, ws, 0, t.sub.clone());
     cursor_to(cx, ws, "y.txt");
-    cx.update(|cx| {
-        ws.read(cx)
-            .pane_at(0)
-            .update(cx, |p, cx| p.set_view(ViewMode::Grid, cx))
-    });
     new_tab_at(cx, window, ws, &t.f3);
     assert_eq!(paths(cx, ws), [t.f1.clone(), t.sub.clone(), t.f3.clone()]);
 }
@@ -91,7 +85,7 @@ fn two_closed_tabs_come_back_newest_first_in_their_old_places(cx: &mut TestAppCo
 }
 
 #[gpui_kit::test]
-fn a_reopened_tab_keeps_its_history_view_and_cursor(cx: &mut TestAppContext) {
+fn a_reopened_tab_keeps_its_history_and_cursor(cx: &mut TestAppContext) {
     let _serial = serial();
     let t = tree();
     let (window, ws) = open(cx, &t.a, &t.b);
@@ -103,7 +97,6 @@ fn a_reopened_tab_keeps_its_history_view_and_cursor(cx: &mut TestAppContext) {
     let pane = cx.update(|cx| ws.read(cx).pane_at(0));
     cx.update(|cx| {
         let p = pane.read(cx);
-        assert_eq!(p.view, ViewMode::Grid);
         assert_eq!(p.cursor_entry().unwrap().0, "y.txt");
         assert!(p.can_go_back());
         assert!(!p.can_go_forward());

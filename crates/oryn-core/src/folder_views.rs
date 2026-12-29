@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use crate::json_store;
 use serde::{Deserialize, Serialize};
 
-use crate::ui::arrange::{SortOrder, ViewMode};
+use crate::ui::arrange::SortOrder;
 
 const LIMIT: usize = 500;
 
@@ -18,22 +18,11 @@ pub fn step_icon(current: u16, steps: i32) -> u16 {
     ICON_SIZES[(at + steps).clamp(0, ICON_SIZES.len() as i32 - 1) as usize]
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct FolderView {
-    pub view: ViewMode,
     pub order: SortOrder,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<u16>,
-}
-
-impl Default for FolderView {
-    fn default() -> Self {
-        Self {
-            view: ViewMode::List,
-            order: SortOrder::default(),
-            icon: None,
-        }
-    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -112,7 +101,6 @@ mod tests {
 
     fn grid_by_date() -> FolderView {
         FolderView {
-            view: ViewMode::Grid,
             order: SortOrder {
                 field: SortField::Date,
                 ascending: false,

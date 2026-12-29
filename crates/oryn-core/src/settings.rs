@@ -1,7 +1,7 @@
 use crate::json_store;
 use crate::shown::{Shown, SidebarSection, ToolbarButton};
 use crate::spring::Delay;
-use crate::ui::arrange::FoldersOnTop;
+use crate::ui::arrange::{FoldersOnTop, ViewMode};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::fs;
@@ -54,6 +54,16 @@ impl RowHeight {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ToolbarPlace {
+    #[default]
+    Top,
+    Bottom,
+    Left,
+    Right,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WindowPlace {
     pub x: i32,
@@ -68,7 +78,8 @@ pub struct WindowPlace {
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
     pub tray: usize,
-    pub view: String,
+    #[serde(rename = "folderView")]
+    pub view: ViewMode,
     pub show_hidden: bool,
     pub confirm_delete: bool,
     pub use_trash: bool,
@@ -79,6 +90,7 @@ pub struct Settings {
     pub spring_loading: bool,
     pub spring_delay: Delay,
     pub dual: bool,
+    pub path_bar_per_pane: bool,
     pub sidebar: bool,
     pub folders_on_top: FoldersOnTop,
     pub check_updates: bool,
@@ -97,6 +109,8 @@ pub struct Settings {
     pub selection_bar: bool,
     pub sidebar_sections: Shown<SidebarSection>,
     pub toolbar_buttons: Shown<ToolbarButton>,
+    pub toolbar_place: ToolbarPlace,
+    pub toolbar_shortcuts: bool,
     pub window: Option<WindowPlace>,
 }
 
@@ -104,7 +118,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             tray: 0,
-            view: "list".into(),
+            view: ViewMode::default(),
             show_hidden: true,
             confirm_delete: true,
             use_trash: true,
@@ -115,6 +129,7 @@ impl Default for Settings {
             spring_loading: true,
             spring_delay: Delay::Normal,
             dual: true,
+            path_bar_per_pane: false,
             sidebar: true,
             folders_on_top: FoldersOnTop::Always,
             check_updates: true,
@@ -133,6 +148,8 @@ impl Default for Settings {
             selection_bar: true,
             sidebar_sections: Shown::default(),
             toolbar_buttons: Shown::default(),
+            toolbar_place: ToolbarPlace::Top,
+            toolbar_shortcuts: false,
             window: None,
         }
     }
@@ -233,7 +250,7 @@ mod tests {
         assert_eq!(Settings::load_from(&path), Settings::default());
         let s = Settings {
             tray: 3,
-            view: "grid".into(),
+            view: ViewMode::Columns,
             show_hidden: false,
             ..Default::default()
         };
@@ -433,17 +450,28 @@ mod tests {
     }
 
     #[test]
+    fn the_folder_view_is_grid_until_one_is_picked_and_the_old_view_key_is_ignored() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("settings.json");
+        assert_eq!(Settings::default().view, ViewMode::Grid);
+        fs::write(&path, r#"{"view": "list"}"#).unwrap();
+        assert_eq!(Settings::load_from(&path).view, ViewMode::Grid);
+        fs::write(&path, r#"{"folderView": "list"}"#).unwrap();
+        assert_eq!(Settings::load_from(&path).view, ViewMode::List);
+    }
+
+    #[test]
     fn one_value_that_cannot_be_read_resets_only_its_own_setting() {
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("settings.json");
         fs::write(
             &path,
-            r#"{"tray": 2, "view": 3, "showLength": true, "springDelay": "huge"}"#,
+            r#"{"tray": 2, "folderView": 3, "showLength": true, "springDelay": "huge"}"#,
         )
         .unwrap();
         let loaded = Settings::load_from(&path);
         assert_eq!(loaded.tray, 2);
-        assert_eq!(loaded.view, "list");
+        assert_eq!(loaded.view, ViewMode::Grid);
         assert!(loaded.show_length);
         assert_eq!(loaded.spring_delay, Delay::Normal);
     }
@@ -485,6 +513,21 @@ mod tests {
         fs::write(&path, r#"{"tray": 1}"#).unwrap();
         assert_eq!(Settings::load_from(&path).tray, 1);
         assert!(!bad.exists());
+    }
+
+    #[test]
+    fn a_path_bar_in_each_pane_is_off_until_chosen_and_old_files_keep_it_off() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("settings.json");
+        assert!(!Settings::default().path_bar_per_pane);
+        fs::write(&path, r#"{"tray": 1}"#).unwrap();
+        assert!(!Settings::load_from(&path).path_bar_per_pane);
+        let on = Settings {
+            path_bar_per_pane: true,
+            ..Default::default()
+        };
+        on.save_to(&path).unwrap();
+        assert_eq!(Settings::load_from(&path), on);
     }
 
     #[test]
@@ -583,6 +626,58 @@ mod tests {
         let loaded = Settings::load_from(&path);
         assert_eq!(loaded.row_height, RowHeight::Normal);
         assert!(loaded.show_length);
+    }
+
+    #[test]
+    fn the_toolbar_is_at_the_top_until_chosen_and_each_place_survives_a_save() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("settings.json");
+        assert_eq!(Settings::default().toolbar_place, ToolbarPlace::Top);
+        fs::write(&path, r#"{"tray": 1}"#).unwrap();
+        assert_eq!(Settings::load_from(&path).toolbar_place, ToolbarPlace::Top);
+        for (choice, name) in [
+            (ToolbarPlace::Top, "top"),
+            (ToolbarPlace::Bottom, "bottom"),
+            (ToolbarPlace::Left, "left"),
+            (ToolbarPlace::Right, "right"),
+        ] {
+            let s = Settings {
+                toolbar_place: choice,
+                ..Default::default()
+            };
+            s.save_to(&path).unwrap();
+            assert_eq!(Settings::load_from(&path).toolbar_place, choice);
+            let text = fs::read_to_string(&path).unwrap();
+            assert!(text.contains(&format!(r#""toolbarPlace": "{name}""#)));
+        }
+    }
+
+    #[test]
+    fn an_unknown_toolbar_place_resets_only_the_toolbar_place() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("settings.json");
+        fs::write(&path, r#"{"toolbarPlace": "middle", "showLength": true}"#).unwrap();
+        let loaded = Settings::load_from(&path);
+        assert_eq!(loaded.toolbar_place, ToolbarPlace::Top);
+        assert!(loaded.show_length);
+    }
+
+    #[test]
+    fn toolbar_shortcuts_are_off_for_an_old_file_and_the_flag_survives_a_save() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("settings.json");
+        assert!(!Settings::default().toolbar_shortcuts);
+        fs::write(&path, r#"{"tray": 1}"#).unwrap();
+        assert!(!Settings::load_from(&path).toolbar_shortcuts);
+        let on = Settings {
+            toolbar_shortcuts: true,
+            ..Default::default()
+        };
+        on.save_to(&path).unwrap();
+        assert!(fs::read_to_string(&path)
+            .unwrap()
+            .contains(r#""toolbarShortcuts": true"#));
+        assert!(Settings::load_from(&path).toolbar_shortcuts);
     }
 
     #[test]

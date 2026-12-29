@@ -1,11 +1,24 @@
 # Oryn features
 
+## On a Mac
+
+On macOS 14 and newer Oryn has a new window, and it is the only one there. This part is about it. The rest of this guide describes Oryn on Windows and Linux.
+
+- Tabs, a list and a grid, sorting, and a search by name in the open folder. A side panel shows a picture, size and dates of the selected file.
+- Copy and move with F5 and F6 to a folder you choose, or with Cmd+C, Cmd+V and Cmd+Option+V. Rename one file or several, make folders, and put files in the Trash. Cmd+Z takes each of these back.
+- A name that is taken is never replaced without asking, and a replaced file goes to the Trash.
+- The sidebar shows the folders from your Favourites. Oryn opens the folder you had open last.
+- When a newer release is out, Update to its version stands at the bottom of the window. Click it, go on working, and click Restart to update when it is there. Oryn looks for a release when it starts, unless you had turned that off.
+- Cmd+Q asks first while Oryn still works on files.
+
+It does not have these yet: two panes, column view, the terminal, servers, archives, the tools, Quick View, the command palette, settings, hidden files, deleting for good, favourites that you change, tags, and dragging files.
+
 ## Workspace
 
 - Two independent panes, each with its own tabs, history and selection. Switch with Tab, or go single-pane with Ctrl+\\.
 - List, grid and column views. Grid view shows image thumbnails.
 - A sidebar with favourites, drives, saved servers and colour tags. Add a folder to Favourites with + or Ctrl+D, remove it with the × on hover, and click a section title to collapse it.
-- Breadcrumbs, Go to Folder (Ctrl+L or the pencil in the path bar), a filter box per pane, and a command palette (Ctrl+P) that runs any command or jumps to a typed path such as `~/Downloads`.
+- Breadcrumbs, one path bar for the active pane or one in each pane (Settings, Window), Go to Folder (Ctrl+L or the pencil in the path bar), a filter box per pane, and a command palette (Ctrl+P) that runs any command or jumps to a typed path such as `~/Downloads`.
 - The More menu (…) holds view, sort and hidden-file options and the folder commands.
 - Git status letters and tag colours appear next to each file.
 - Oryn reopens the folders you had open last time.
@@ -22,6 +35,7 @@
 - Conflicts ask whether to skip or replace before anything is overwritten.
 - Long operations run in the background with a progress bar, Pause and Cancel buttons. A paused job shows Paused and can still be cancelled.
 - Verify after copy (Settings, or Copy and verify in the copy dialog for one job) reads each copy back and compares its BLAKE3 hash with the source before the file counts as done. A mismatch is listed as failed, the bad copy is removed, a file already at the target stays as it was and a move keeps the original. Verify covers copies between folders on this computer, not files inside archives or on servers. Files of 64 MB or more are written to disk before they are put in place.
+- On Windows, small files (up to 1 MB) inside a folder are copied eight at a time when both disks are SSDs.
 - An optional speed limit (Settings, Copy and move: 10, 50 or 100 MB/s) for copies and moves between folders on this computer. Server transfers are not limited.
 - Move to Trash or delete permanently, with an optional confirmation.
 - Batch rename with a live preview.
@@ -62,4 +76,4 @@ Ctrl+\` or F9 opens a terminal drawer in the active pane's folder. It follows th
 
 ## Updates
 
-Oryn checks GitHub for a newer release when it starts and shows an Update button in the header. Click it and choose Update and restart: Oryn downloads the build for your system, checks it against the release's SHA-256 checksums, puts it in place and restarts. On macOS it replaces the whole Oryn.app and checks its code signature first. Copies installed by a package manager, such as the `.deb`, are updated from the package manager instead, and the button opens the release page. Turn the check off in Settings.
+Oryn checks GitHub for a newer release when it starts and shows an Update button in the header. Click it and choose Update and restart: Oryn downloads the build for your system, checks the signature of the release and its SHA-256 checksums, puts it in place and restarts. On macOS it replaces the whole Oryn.app and checks its code signature first. Copies installed by a package manager, such as the `.deb`, are updated from the package manager instead, and the button opens the release page. Turn the check off in Settings.

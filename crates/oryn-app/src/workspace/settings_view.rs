@@ -5,7 +5,9 @@ use gpui_kit::*;
 use crate::scale::px;
 
 use oryn_core::media_columns::MediaColumn;
-use oryn_core::settings::{DEFAULT_TEXT_SIZE, RowHeight, ThemeChoice, step_text_size};
+use oryn_core::settings::{
+    DEFAULT_TEXT_SIZE, RowHeight, ThemeChoice, ToolbarPlace, step_text_size,
+};
 use oryn_core::settings_sections::{Section, matches};
 use oryn_core::shown::{SidebarSection, ToolbarButton, Visibility};
 use oryn_core::ui::arrange::FoldersOnTop;
@@ -29,6 +31,7 @@ enum Toggle {
     UseTrash,
     VerifyCopies,
     Dual,
+    PathBars,
     Sidebar,
     StartOnHome,
     FolderSizes,
@@ -39,6 +42,7 @@ enum Toggle {
     Length,
     Preview,
     SelectionBar,
+    ToolbarShortcuts,
     Section(SidebarSection),
     Button(ToolbarButton),
 }
@@ -51,7 +55,7 @@ pub(crate) const HIDDEN_HELP: &str = if cfg!(windows) {
     "List files and folders whose names start with a dot."
 };
 
-const TOGGLES: [(Toggle, Section, &str, &str, &str); 23] = [
+const TOGGLES: [(Toggle, Section, &str, &str, &str); 25] = [
     (
         Toggle::ShowHidden,
         Section::Files,
@@ -93,6 +97,13 @@ const TOGGLES: [(Toggle, Section, &str, &str, &str); 23] = [
         "settings-dual",
         "Dual pane",
         "Show two file panes side by side.",
+    ),
+    (
+        Toggle::PathBars,
+        Section::Window,
+        "settings-path-bars",
+        "Path bar in each pane",
+        "With two panes, show a path above each one, so one click opens a folder in either pane.",
     ),
     (
         Toggle::Sidebar,
@@ -172,6 +183,13 @@ const TOGGLES: [(Toggle, Section, &str, &str, &str); 23] = [
         "Show your colour tags in the sidebar.",
     ),
     (
+        Toggle::ToolbarShortcuts,
+        Section::Toolbar,
+        "settings-toolbar-shortcuts",
+        "Show shortcuts",
+        "Show the keyboard shortcut of each command on its toolbar button.",
+    ),
+    (
         Toggle::Button(ToolbarButton::Sync),
         Section::Toolbar,
         "settings-show-sync",
@@ -216,6 +234,13 @@ const TOGGLES: [(Toggle, Section, &str, &str, &str); 23] = [
 ];
 
 const ROW_HEIGHTS: [RowHeight; 3] = [RowHeight::Compact, RowHeight::Normal, RowHeight::Roomy];
+
+const TOOLBAR_PLACES: [ToolbarPlace; 4] = [
+    ToolbarPlace::Top,
+    ToolbarPlace::Bottom,
+    ToolbarPlace::Left,
+    ToolbarPlace::Right,
+];
 
 const DELAY_TITLE: &str = "How long to hold a drag over a folder before it opens";
 
@@ -335,6 +360,7 @@ impl Workspace {
             Toggle::UseTrash => self.settings.use_trash,
             Toggle::VerifyCopies => self.settings.verify_copies,
             Toggle::Dual => self.dual,
+            Toggle::PathBars => self.settings.path_bar_per_pane,
             Toggle::Sidebar => self.sidebar,
             Toggle::StartOnHome => self.settings.start_on_home,
             Toggle::FolderSizes => self.settings.auto_folder_sizes,
@@ -345,6 +371,7 @@ impl Workspace {
             Toggle::Length => self.settings.show_length,
             Toggle::Preview => self.preview_panel,
             Toggle::SelectionBar => self.settings.selection_bar,
+            Toggle::ToolbarShortcuts => self.settings.toolbar_shortcuts,
             Toggle::Section(section) => self.settings.sidebar_sections.shows(section),
             Toggle::Button(button) => self.settings.toolbar_buttons.shows(button),
         }
@@ -371,9 +398,13 @@ impl Workspace {
                     window.focus(f, cx);
                 }
             }
+            Toggle::PathBars => self.settings.path_bar_per_pane = !self.settings.path_bar_per_pane,
             Toggle::Sidebar => self.toggle_sidebar(&ToggleSidebar, window, cx),
             Toggle::Preview => self.toggle_preview_panel(&TogglePreviewPanel, window, cx),
             Toggle::SelectionBar => self.settings.selection_bar = !self.settings.selection_bar,
+            Toggle::ToolbarShortcuts => {
+                self.settings.toolbar_shortcuts = !self.settings.toolbar_shortcuts
+            }
             Toggle::Section(section) => self.settings.sidebar_sections.toggle(section),
             Toggle::Button(button) => self.settings.toolbar_buttons.toggle(button),
             Toggle::StartOnHome => self.settings.start_on_home = !self.settings.start_on_home,
@@ -483,13 +514,33 @@ impl Workspace {
         cx.notify();
     }
 
-    fn pick_view(&mut self, view: ViewMode, window: &mut Window, cx: &mut Context<Self>) {
+    fn step_toolbar_place(&mut self, step: isize, window: &mut Window, cx: &mut Context<Self>) {
+        let current = TOOLBAR_PLACES
+            .iter()
+            .position(|c| *c == self.settings.toolbar_place)
+            .unwrap_or(0) as isize;
+        let next = (current + step).clamp(0, TOOLBAR_PLACES.len() as isize - 1) as usize;
+        window.focus(&self.toolbar_place_focus[next], cx);
+        self.pick_toolbar_place(TOOLBAR_PLACES[next], cx);
+    }
+
+    fn pick_toolbar_place(&mut self, place: ToolbarPlace, cx: &mut Context<Self>) {
+        self.settings.toolbar_place = place;
+        self.persist(cx);
+        cx.notify();
+    }
+
+    pub(super) fn show_view(&mut self, view: ViewMode, cx: &mut Context<Self>) {
         self.view = view;
         for pane in self.tabs.iter().flatten().cloned().collect::<Vec<_>>() {
-            pane.update(cx, |p, cx| p.set_default_view(view, cx));
+            pane.update(cx, |p, cx| p.set_view(view, cx));
         }
         self.persist(cx);
         cx.notify();
+    }
+
+    fn pick_view(&mut self, view: ViewMode, window: &mut Window, cx: &mut Context<Self>) {
+        self.show_view(view, cx);
         if let Some(f) = &self.settings_open {
             window.focus(f, cx);
         }
@@ -567,7 +618,11 @@ fn settings_controls(ws: &Workspace, p: &Palette, cx: &mut Context<Workspace>) -
     ];
     let mut spring = Some(choices::spring_delay_control(ws, p, cx));
     let mut speed = Some(choices::speed_limit_control(ws, p, cx));
+    let mut place = Some(choices::toolbar_place_control(ws, p, cx));
     for entry in TOGGLES {
+        if entry.1 == Section::Toolbar {
+            controls.extend(place.take());
+        }
         let after = match entry.0 {
             Toggle::Spring => spring.take(),
             Toggle::VerifyCopies => speed.take(),

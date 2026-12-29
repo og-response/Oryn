@@ -1,0 +1,213 @@
+//! What the user asks for. Handlers only send messages and the window reads
+//! them, so one place changes the state.
+
+use std::cell::{Cell, RefCell};
+use std::collections::VecDeque;
+use std::rc::Rc;
+
+use organza::{Key, NodeId, PressEvent, Ui};
+use organza_files::SortKey;
+
+use crate::rename::Letters;
+use crate::view::{Mode, RowHeight};
+use crate::work::Choice;
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Message {
+    /// Go to the folder with this path.
+    Visit(String),
+    Back,
+    Forward,
+    /// Go to the folder that holds this one.
+    Up,
+    NewTab,
+    PickTab(usize),
+    CloseTab(usize),
+    CloseThisTab,
+    Show(Mode),
+    Sort(SortKey),
+    RowHeight(RowHeight),
+    /// The width of a picture in the grid, in logical pixels.
+    IconSize(f32),
+    ToggleSidebar,
+    ToggleDetails,
+    ToggleViewPanel,
+    ClosePanel,
+    /// A press on a tile of the file area, or beside them.
+    Press(Option<NodeId>, PressEvent),
+    /// Move the cursor, and stretch the selection to it if `extend`.
+    Step {
+        step: Step,
+        extend: bool,
+    },
+    /// Go to the selected folder, or open the selected files.
+    Open,
+    /// Ask for the name of a new folder, or for new names for the selected files.
+    NewFolder,
+    Rename,
+    /// Hold the selected files for Paste.
+    Copy,
+    Paste {
+        moves: bool,
+    },
+    /// Copy or move the selected files to a folder the user chooses.
+    Send {
+        moves: bool,
+    },
+    Trash,
+    Undo,
+    /// Undo what the row at the bottom speaks of.
+    UndoThis,
+    /// Stop what the host does.
+    Stop,
+    /// Go on with the update of Oryn.
+    Update,
+    /// What stands in a field of the dialog changed.
+    Retype,
+    Letters(Letters),
+    Number(bool),
+    /// What happens to a file whose name is taken: the one that `row` shows
+    /// when the message is heard, or all of them.
+    Choose {
+        row: Option<Rc<Cell<usize>>>,
+        choice: Choice,
+    },
+    /// Do what the dialog is for, or close it without.
+    Confirm,
+    Cancel,
+    SelectAll,
+    ClearSelection,
+    /// Leave the search, or else clear the selection.
+    Escape,
+    /// The text of the search field changed.
+    Filter(String),
+    FocusFilter,
+    /// Go on with the files, from the search.
+    FocusFiles,
+}
+
+/// Where a key moves the cursor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Step {
+    Left,
+    Right,
+    Up,
+    Down,
+    PageUp,
+    PageDown,
+    First,
+    Last,
+}
+
+/// The messages that wait for the window: until the next frame, or until a key
+/// or a folder comes before it.
+#[derive(Clone, Default)]
+pub(crate) struct Inbox(Rc<RefCell<VecDeque<Message>>>);
+
+impl Inbox {
+    pub fn send(&self, ui: &mut Ui, message: Message) {
+        self.0.borrow_mut().push_back(message);
+        ui.request_frame();
+    }
+
+    pub fn next(&self) -> Option<Message> {
+        self.0.borrow_mut().pop_front()
+    }
+
+    /// A click handler that sends `message`.
+    pub fn sends(&self, message: Message) -> impl FnMut(&mut Ui, NodeId) + 'static {
+        let inbox = self.clone();
+        move |ui, _| inbox.send(ui, message.clone())
+    }
+}
+
+/// The message of a key that nothing with the focus used.
+pub(crate) fn for_key(key: &Key) -> Option<Message> {
+    let step = |step| {
+        Some(Message::Step {
+            step,
+            extend: key.shift,
+        })
+    };
+    let name = key.name.as_str();
+    let moves = key.option;
+    match (key.command, key.option || key.control) {
+        (false, false) => match name {
+            "left" => step(Step::Left),
+            "right" => step(Step::Right),
+            "up" => step(Step::Up),
+            "down" => step(Step::Down),
+            "pageup" => step(Step::PageUp),
+            "pagedown" => step(Step::PageDown),
+            "home" => step(Step::First),
+            "end" => step(Step::Last),
+            "enter" => Some(Message::Open),
+            "escape" => Some(Message::Escape),
+            "f2" => Some(Message::Rename),
+            "f5" => Some(Message::Send { moves: false }),
+            "f6" => Some(Message::Send { moves: true }),
+            "f7" => Some(Message::NewFolder),
+            "f8" => Some(Message::Trash),
+            _ => None,
+        },
+        (true, false) if !key.shift => match name {
+            "[" | "left" => Some(Message::Back),
+            "]" | "right" => Some(Message::Forward),
+            "up" => Some(Message::Up),
+            "down" | "o" => Some(Message::Open),
+            "a" => Some(Message::SelectAll),
+            "f" => Some(Message::FocusFilter),
+            "t" => Some(Message::NewTab),
+            "w" => Some(Message::CloseThisTab),
+            "1" => Some(Message::Show(Mode::List)),
+            "2" => Some(Message::Show(Mode::Grid)),
+            "c" => Some(Message::Copy),
+            "v" => Some(Message::Paste { moves }),
+            "z" => Some(Message::Undo),
+            "backspace" => Some(Message::Trash),
+            _ => None,
+        },
+        (true, false) if name == "n" => Some(Message::NewFolder),
+        // Where the Finder has it: the files that were copied move here.
+        (true, true) if name == "v" && !key.control && !key.shift => Some(Message::Paste { moves }),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn message(key: &str) -> Option<Message> {
+        for_key(&key.parse().expect("a key"))
+    }
+
+    #[test]
+    fn keys_give_their_messages_and_other_modifiers_give_none() {
+        assert_eq!(
+            message("down"),
+            Some(Message::Step {
+                step: Step::Down,
+                extend: false
+            })
+        );
+        assert_eq!(
+            message("shift-home"),
+            Some(Message::Step {
+                step: Step::First,
+                extend: true
+            })
+        );
+        assert_eq!(message("cmd-up"), Some(Message::Up));
+        assert_eq!(message("cmd-1"), Some(Message::Show(Mode::List)));
+        assert_eq!(message("cmd-shift-a"), None);
+        assert_eq!(message("cmd-shift-n"), Some(Message::NewFolder));
+        for (key, moves) in [("cmd-v", false), ("cmd-alt-v", true)] {
+            assert_eq!(message(key), Some(Message::Paste { moves }));
+        }
+        assert_eq!(message("cmd-ctrl-v"), None);
+        assert_eq!(message("cmd-shift-backspace"), None);
+        assert_eq!(message("ctrl-down"), None);
+        assert_eq!(message("alt-enter"), None);
+    }
+}

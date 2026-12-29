@@ -13,7 +13,7 @@ use oryn_core::eject::ejectable;
 use oryn_core::file_types::FileType;
 use oryn_core::format::{fmt_size, plural};
 use oryn_core::media_columns::MediaColumn;
-use oryn_core::settings::Settings;
+use oryn_core::settings::{Settings, ToolbarPlace};
 use oryn_core::shown::{SidebarSection, ToolbarButton};
 use oryn_core::stats::{Volume, list_volumes, volume_icon, volume_label, volume_label_parts};
 use oryn_core::tools::launch::Os;
@@ -54,6 +54,7 @@ mod spring;
 mod sync;
 mod title_bar;
 mod tool_sheet;
+mod toolbar;
 mod trash_bin;
 mod updates;
 pub(crate) mod user_commands;
@@ -76,7 +77,9 @@ pub use jobs::{JobView, after_next_job, hold_next_job};
 use oryn_core::closed_tabs::ClosedTabs;
 
 const NARROW_HEADER: f32 = 700.0;
-const TOOLBAR_WIDTH: f32 = 580.0;
+const TOOLBAR_WIDTH: f32 = 740.0;
+const SEARCH_WIDTH: f32 = 250.0;
+const SEARCH_ALONE_WIDTH: f32 = 350.0;
 const TAB_ROOM: f32 = 140.0;
 const TRAFFIC_LIGHTS: f32 = 78.0;
 
@@ -125,6 +128,7 @@ pub struct Workspace {
     pub(crate) theme_focus: [FocusHandle; 3],
     pub(crate) cipher_focus: [FocusHandle; 2],
     pub(crate) row_height_focus: [FocusHandle; 3],
+    pub(crate) toolbar_place_focus: [FocusHandle; 4],
     settings_scroll: crate::scrollbar::Scroll,
     settings_section: oryn_core::settings_sections::Section,
     settings_search: Option<Entity<InputState>>,
@@ -230,10 +234,10 @@ fn crumb_item() -> Div {
         .h(px(CRUMB_HEIGHT))
 }
 
-fn crumb_link(i: usize, label: &str) -> Stateful<Div> {
+fn crumb_link(prefix: &'static str, i: usize, label: &str) -> Stateful<Div> {
     div()
         .id(("crumb", i))
-        .debug_selector(move || format!("crumb-{i}"))
+        .debug_selector(move || format!("{prefix}crumb-{i}"))
         .role(Role::Link)
         .aria_label(label.to_string())
 }
@@ -322,7 +326,7 @@ impl Workspace {
     pub fn new(left: PathBuf, right: PathBuf, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let settings = Settings::load();
         crate::scale::apply(settings.text_size, window);
-        let view = ViewMode::from_name(&settings.view);
+        let view = settings.view;
         ViewStore::install(cx);
         Self::cancel_drags_on_escape(cx);
         crate::size_store::SizeStore::install(cx);
@@ -331,7 +335,7 @@ impl Workspace {
         let r = Self::spawn_pane(right, settings.dual, window, cx);
         for pane in [&l, &r] {
             pane.update(cx, |p, cx| {
-                p.default_view = view;
+                p.view = view;
                 p.auto_sizes = settings.auto_folder_sizes;
                 p.set_spring(settings.spring_loading, settings.spring_delay, cx);
                 p.type_chips = settings.type_chips;
@@ -467,6 +471,7 @@ impl Workspace {
             theme_focus: [(); 3].map(|_| cx.focus_handle().tab_stop(true)),
             cipher_focus: [(); 2].map(|_| cx.focus_handle().tab_stop(true)),
             row_height_focus: [(); 3].map(|_| cx.focus_handle().tab_stop(true)),
+            toolbar_place_focus: [(); 4].map(|_| cx.focus_handle().tab_stop(true)),
             settings_scroll: Default::default(),
             settings_section: oryn_core::settings_sections::Section::Look,
             settings_search: None,
@@ -618,7 +623,7 @@ impl Workspace {
             p.row_height = row_height;
             p.show_dimensions = dimensions;
             p.show_length = length;
-            p.default_view = view;
+            p.view = view;
             p.set_folders_on_top(folders, cx);
             if !hidden {
                 p.show_hidden = false;
@@ -694,8 +699,7 @@ impl Workspace {
     }
 
     pub(super) fn set_view(&mut self, view: ViewMode, window: &mut Window, cx: &mut Context<Self>) {
-        let pane = self.active_pane().clone();
-        pane.update(cx, |p, cx| p.change_view(view, cx));
+        self.show_view(view, cx);
         self.focus_pane(self.active, window, cx);
     }
 
@@ -814,6 +818,10 @@ impl Workspace {
             pane.update(cx, |p, _| p.dual = dual);
         }
         if !self.dual {
+            // The path was for the pane that goes away, not for the one that stays.
+            if matches!(self.dialog, Some(Dialog::GoTo { side: 1 })) {
+                self.close_prompt(window, cx);
+            }
             self.stop_sync(cx);
             self.focus_pane(0, window, cx);
         }
@@ -900,7 +908,7 @@ impl Workspace {
 
     pub(super) fn persist(&mut self, cx: &mut Context<Self>) {
         let s = &mut self.settings;
-        s.view = self.view.name().into();
+        s.view = self.view;
         s.dual = self.dual;
         s.sidebar = self.sidebar;
         s.preview_panel = self.preview_panel;
@@ -913,9 +921,19 @@ impl Workspace {
     }
 
     fn go_to(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        let pane = self.active_pane().clone();
+        self.go_to_in(self.active, path, window, cx);
+    }
+
+    fn go_to_in(
+        &mut self,
+        side: usize,
+        path: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let pane = self.pane(side).clone();
         pane.update(cx, |p, cx| p.navigate(path, cx));
-        self.focus_pane(self.active, window, cx);
+        self.focus_pane(side, window, cx);
     }
 
     fn with_pane(
@@ -1676,6 +1694,7 @@ impl Workspace {
         &self,
         narrow: bool,
         inline_tools: bool,
+        inline_search: bool,
         p: &Palette,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
@@ -1725,6 +1744,7 @@ impl Workspace {
                 )
             })
             .when(inline_tools, |d| d.child(self.render_toolbar(p, cx)))
+            .when(inline_search, |d| d.child(self.render_search(p, cx)))
             .child(
                 self.drag_region(header_drag(), cx)
                     .flex_1()
@@ -1985,10 +2005,31 @@ impl Workspace {
             .aria_label(aria)
             .tooltip(tip(aria));
         Self::button_face(button, name, active, p)
+            .size_auto()
+            .max_w_full()
+            .min_w(px(32.0))
+            .min_h(px(32.0))
+            .px(px(7.0))
+            .flex_wrap()
+            .content_center()
+            .child(toolbar::ToolKeys {
+                id,
+                color: if active {
+                    p.text_strong
+                } else {
+                    p.text_secondary
+                },
+            })
     }
 
     fn group() -> Div {
-        div().flex().flex_none().items_center().gap(px(6.0))
+        div()
+            .flex()
+            .flex_none()
+            .flex_wrap()
+            .max_w_full()
+            .items_center()
+            .gap(px(6.0))
     }
 
     fn render_toolbar(&self, p: &Palette, cx: &mut Context<Self>) -> Stateful<Div> {
@@ -2071,6 +2112,7 @@ impl Workspace {
                         ),
                     ),
             )
+            .child(self.other_pane_tools(p, cx))
             .child(
                 Self::group()
                     .child(
@@ -2112,9 +2154,7 @@ impl Workspace {
                     .child(
                         Self::tool("file-types", "filter", "File types", typed, p).on_click(
                             cx.listener(|this, ev: &ClickEvent, w, cx| {
-                                let at = ev.position();
-                                let at = point(at.x, at.y + px(14.0));
-                                this.open_type_menu(at, w, cx)
+                                this.open_type_menu(ev.position(), w, cx)
                             }),
                         ),
                     )
@@ -2141,28 +2181,38 @@ impl Workspace {
                         p,
                     )
                     .on_click(cx.listener(|this, ev: &ClickEvent, w, cx| {
-                        let at = ev.position();
-                        let at = point(at.x - px(200.0), at.y + px(14.0));
-                        this.open_more_menu(at, w, cx)
+                        this.open_more_menu(ev.position(), w, cx)
                     })),
                 ),
             )
     }
 
-    fn render_nav_bar(&self, path: &Path, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        let armed_target = self
-            .active_pane()
-            .read(cx)
-            .spring_target()
-            .map(Path::to_path_buf);
-        let crumbs = crumbs(path, &home_dir(), system_drive().label);
+    fn path_bar_per_pane(&self) -> bool {
+        self.dual && self.settings.path_bar_per_pane
+    }
+
+    /// The path of one pane. `prefix` tells the two bars apart in tests.
+    fn render_path_bar(
+        &self,
+        side: usize,
+        prefix: &'static str,
+        p: &Palette,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let (armed_target, crumbs) = {
+            let pane = self.pane(side).read(cx);
+            (
+                pane.spring_target().map(Path::to_path_buf),
+                crumbs(&pane.path, &home_dir(), system_drive().label),
+            )
+        };
         let last = crumbs.len().saturating_sub(1);
         let children = crumbs.into_iter().enumerate().map(|(i, (label, target))| {
             let is_last = i == last;
             let armed = armed_target.as_deref() == Some(target.as_path());
             let watch = target.clone();
             crumb_item()
-                .debug_selector(move || format!("crumb-item-{i}"))
+                .debug_selector(move || format!("{prefix}crumb-item-{i}"))
                 .when(i > 0, |d| {
                     d.child(
                         div()
@@ -2174,7 +2224,7 @@ impl Workspace {
                     )
                 })
                 .child(
-                    crumb_link(i, &label)
+                    crumb_link(prefix, i, &label)
                         .relative()
                         .min_w_0()
                         .truncate()
@@ -2193,15 +2243,15 @@ impl Workspace {
                             d.on_drag_move::<DragItem>(cx.listener(
                                 move |this, ev: &DragMoveEvent<DragItem>, _, cx| {
                                     let inside = ev.bounds.contains(&ev.event.position);
-                                    this.spring_crumb(&watch, inside, cx);
+                                    this.spring_crumb(side, &watch, inside, cx);
                                 },
                             ))
                         })
                         .when(armed, |d| {
-                            d.child(spring_pulse(&format!("crumb-{i}"), p.accent))
+                            d.child(spring_pulse(&format!("{prefix}crumb-{i}"), p.accent))
                         })
                         .on_click(cx.listener(move |this, _, window, cx| {
-                            this.go_to(target.clone(), window, cx)
+                            this.go_to_in(side, target.clone(), window, cx)
                         }))
                         .child(label),
                 )
@@ -2210,6 +2260,100 @@ impl Workspace {
         let mut crumb_row: Vec<AnyElement> = children.collect();
         crumb_row.reverse();
         div()
+            .id(("path-bar", side))
+            .flex()
+            .flex_1()
+            .min_w_0()
+            .items_center()
+            .h(px(30.0))
+            .px(px(12.0))
+            .rounded_full()
+            .bg(p.ink(0.04))
+            .border_1()
+            .border_color(p.card_border)
+            .overflow_hidden()
+            .child(
+                div()
+                    .debug_selector(move || format!("{prefix}crumbs"))
+                    .flex()
+                    .flex_row_reverse()
+                    .flex_wrap()
+                    .justify_start()
+                    .flex_1()
+                    .min_w_0()
+                    .h(px(CRUMB_HEIGHT))
+                    .overflow_hidden()
+                    .children(crumb_row)
+                    .child(
+                        crumb_item()
+                            .pr(px(4.0))
+                            .child(icon("folder", 13.0, p.text_muted)),
+                    ),
+            )
+            .child(
+                div()
+                    .id("path-edit")
+                    .debug_selector(move || format!("{prefix}path-edit"))
+                    .role(Role::Button)
+                    .aria_label("Type a path")
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .justify_center()
+                    .size(px(22.0))
+                    .rounded(px(4.0))
+                    .cursor_pointer()
+                    .hover(|s| s.bg(p.ink(0.08)))
+                    .on_click(cx.listener(move |this, _, w, cx| {
+                        this.focus_pane(side, w, cx);
+                        this.go_to_path(&GoToPath, w, cx)
+                    }))
+                    .child(oryn_icon("rename", 12.0, p.icon_dim)),
+            )
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Back),
+                cx.listener(move |this, _: &MouseDownEvent, w, cx| {
+                    cx.stop_propagation();
+                    this.active = side;
+                    this.navigate_history(false, w, cx)
+                }),
+            )
+            .on_mouse_down(
+                MouseButton::Navigate(NavigationDirection::Forward),
+                cx.listener(move |this, _: &MouseDownEvent, w, cx| {
+                    cx.stop_propagation();
+                    this.active = side;
+                    this.navigate_history(true, w, cx)
+                }),
+            )
+    }
+
+    /// One pane, under its own path bar when each pane has one.
+    fn render_side(&self, side: usize, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
+        let pane = self.pane(side).clone();
+        if !self.path_bar_per_pane() {
+            return pane.into_any_element();
+        }
+        let prefix = ["pane-0-", "pane-1-"][side];
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .gap(px(8.0))
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .child(self.render_path_bar(side, prefix, p, cx)),
+            )
+            .child(div().flex().flex_1().min_h_0().child(pane))
+            .into_any_element()
+    }
+
+    fn render_nav_bar(&self, p: &Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
             .flex()
             .flex_none()
             .items_center()
@@ -2217,108 +2361,61 @@ impl Workspace {
             .px(px(18.0))
             .pb(px(8.0))
             .h(px(38.0))
+            .child(self.render_path_bar(self.active, "", p, cx))
+            .child(self.render_search(p, cx))
+    }
+
+    fn render_search(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(8.0))
+            .w(px(SEARCH_WIDTH))
+            .h(px(30.0))
+            .pl(px(12.0))
+            .pr(px(10.0))
+            .rounded_full()
+            .bg(p.control)
+            .border_1()
+            .border_color(p.control_border)
+            .relative()
+            .debug_selector(|| "search-field".into())
+            .capture_key_down(cx.listener(|this, ev: &KeyDownEvent, w, cx| {
+                if this.instant_key(ev, w, cx) {
+                    cx.stop_propagation();
+                }
+            }))
+            .children(self.render_instant(p, cx))
+            .child(oryn_icon("search", 14.0, p.text_muted))
             .child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .min_w_0()
-                    .items_center()
-                    .h(px(30.0))
-                    .px(px(12.0))
-                    .rounded_full()
-                    .bg(p.ink(0.04))
-                    .border_1()
-                    .border_color(p.card_border)
-                    .overflow_hidden()
-                    .child(
-                        div()
-                            .debug_selector(|| "crumbs".into())
-                            .flex()
-                            .flex_row_reverse()
-                            .flex_wrap()
-                            .justify_start()
-                            .flex_1()
-                            .min_w_0()
-                            .h(px(CRUMB_HEIGHT))
-                            .overflow_hidden()
-                            .children(crumb_row)
-                            .child(crumb_item().pr(px(4.0)).child(icon(
-                                "folder",
-                                13.0,
-                                p.text_muted,
-                            ))),
-                    )
-                    .child(
-                        div()
-                            .id("path-edit")
-                            .debug_selector(|| "path-edit".into())
-                            .role(Role::Button)
-                            .aria_label("Type a path")
-                            .flex()
-                            .flex_none()
-                            .items_center()
-                            .justify_center()
-                            .size(px(22.0))
-                            .rounded(px(4.0))
-                            .cursor_pointer()
-                            .hover(|s| s.bg(p.ink(0.08)))
-                            .on_click(
-                                cx.listener(|this, _, w, cx| this.go_to_path(&GoToPath, w, cx)),
-                            )
-                            .child(oryn_icon("rename", 12.0, p.icon_dim)),
-                    ),
+                div().flex_1().min_w_0().text_size(px(14.0)).child(
+                    Input::new(&self.search)
+                        .appearance(false)
+                        .text_size(px(14.0))
+                        .text_color(p.text),
+                ),
             )
-            .child(
-                div()
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .gap(px(8.0))
-                    .w(px(250.0))
-                    .h(px(30.0))
-                    .pl(px(12.0))
-                    .pr(px(10.0))
-                    .rounded_full()
-                    .bg(p.control)
-                    .border_1()
-                    .border_color(p.control_border)
-                    .relative()
-                    .capture_key_down(cx.listener(|this, ev: &KeyDownEvent, w, cx| {
-                        if this.instant_key(ev, w, cx) {
-                            cx.stop_propagation();
-                        }
-                    }))
-                    .children(self.render_instant(p, cx))
-                    .child(oryn_icon("search", 14.0, p.text_muted))
-                    .child(
-                        div().flex_1().min_w_0().text_size(px(14.0)).child(
-                            Input::new(&self.search)
-                                .appearance(false)
-                                .text_size(px(14.0))
-                                .text_color(p.text),
-                        ),
-                    )
-                    .when(!self.search.read(cx).value().is_empty(), |d| {
-                        d.child(
-                            div()
-                                .id("filter-clear")
-                                .debug_selector(|| "filter-clear".into())
-                                .role(Role::Button)
-                                .aria_label("Clear the filter")
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .size(px(18.0))
-                                .rounded_full()
-                                .text_size(px(14.0))
-                                .text_color(p.text_muted)
-                                .cursor_pointer()
-                                .hover(|s| s.bg(p.ink(0.1)).text_color(p.text_strong))
-                                .on_click(cx.listener(|this, _, w, cx| this.clear_filter(w, cx)))
-                                .child("\u{00d7}"),
-                        )
-                    }),
-            )
+            .when(!self.search.read(cx).value().is_empty(), |d| {
+                d.child(
+                    div()
+                        .id("filter-clear")
+                        .debug_selector(|| "filter-clear".into())
+                        .role(Role::Button)
+                        .aria_label("Clear the filter")
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .size(px(18.0))
+                        .rounded_full()
+                        .text_size(px(14.0))
+                        .text_color(p.text_muted)
+                        .cursor_pointer()
+                        .hover(|s| s.bg(p.ink(0.1)).text_color(p.text_strong))
+                        .on_click(cx.listener(|this, _, w, cx| this.clear_filter(w, cx)))
+                        .child("\u{00d7}"),
+                )
+            })
     }
 
     pub(crate) fn status_text(&self, cx: &App) -> String {
@@ -2414,6 +2511,29 @@ impl Render for Workspace {
 }
 
 impl Workspace {
+    fn render_tool_column(&self, width: f32, p: &Palette, cx: &mut Context<Self>) -> Stateful<Div> {
+        self.render_toolbar(p, cx)
+            .debug_selector(|| "toolbar-column".into())
+            .flex_col()
+            .flex_nowrap()
+            .items_start()
+            .gap_y(px(10.0))
+            .w(px(width))
+            .min_h_0()
+            .overflow_y_scroll()
+    }
+
+    fn render_job_cards(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        div()
+            .absolute()
+            .w(px(340.0))
+            .flex()
+            .flex_col()
+            .gap(px(8.0))
+            .children(self.render_failed(p, cx))
+            .children(self.render_job(p, cx))
+    }
+
     fn render_root(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Stateful<Div> {
         for i in 0..2 {
             if self.pane(i).read(cx).focus.contains_focused(window, cx) {
@@ -2423,7 +2543,22 @@ impl Workspace {
         let p = palette(cx);
         let width = crate::scale::logical(window.viewport_size().width.as_f32());
         let narrow = width < NARROW_HEADER;
-        let inline_tools = self.header_room(width, cx) >= TOOLBAR_WIDTH;
+        let place = self.settings.toolbar_place;
+        let look = self.update_toolbar_look(window, cx);
+        let tools_on_top = place == ToolbarPlace::Top;
+        // With a path above each pane there is no shared path row, so the search
+        // field stands next to the tools, or alone when they are not at the top.
+        let split_paths = self.path_bar_per_pane();
+        let top_width = match (tools_on_top, split_paths) {
+            (true, true) => TOOLBAR_WIDTH + look.extra_width + 16.0 + SEARCH_WIDTH,
+            (true, false) => TOOLBAR_WIDTH + look.extra_width,
+            (false, _) => SEARCH_ALONE_WIDTH,
+        };
+        let fits = self.header_room(width, cx) >= top_width;
+        let inline_tools = tools_on_top && fits;
+        let inline_search = split_paths && fits;
+        let column = look.column_width();
+        let column_room = if column > 0.0 { column + 12.0 } else { 0.0 };
         let (title, path) = {
             let a = self.active_pane().read(cx);
             (a.title(), a.path.clone())
@@ -2437,10 +2572,11 @@ impl Workspace {
         let terminal = self.show_terminal.then(|| self.terminal.clone()).flatten();
         let show_preview = self.preview_panel
             && oryn_core::ui::preview::fits(
-                crate::scale::logical(window.viewport_size().width.as_f32()),
+                width - column_room,
                 self.sidebar,
                 1 + usize::from(self.dual),
             );
+        let cards_clear_toolbar = matches!(place, ToolbarPlace::Bottom | ToolbarPlace::Right);
         let active = self.active;
         for i in 0..2 {
             for (ix, pane) in self.tabs[i].clone().into_iter().enumerate() {
@@ -2673,16 +2809,28 @@ impl Workspace {
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .child(self.render_header(narrow, inline_tools, &p, cx))
-                    .when(!inline_tools, |d| {
+                    .child(self.render_header(narrow, inline_tools, inline_search, &p, cx))
+                    .when((tools_on_top || split_paths) && !fits, |d| {
                         d.child(
-                            self.render_toolbar(&p, cx)
+                            div()
+                                .flex()
+                                .flex_none()
+                                .flex_wrap()
+                                .items_center()
+                                .gap_x(px(10.0))
+                                .gap_y(px(8.0))
                                 .min_h(px(46.0))
                                 .py(px(9.0))
-                                .px(px(18.0)),
+                                .px(px(18.0))
+                                .when(tools_on_top, |d| {
+                                    d.child(self.render_toolbar(&p, cx).max_w_full())
+                                })
+                                .when(split_paths, |d| {
+                                    d.child(self.render_search(&p, cx).flex_grow(1.0))
+                                }),
                         )
                     })
-                    .child(self.render_nav_bar(&path, &p, cx))
+                    .when(!split_paths, |d| d.child(self.render_nav_bar(&p, cx)))
                     .child(
                         div()
                             .flex()
@@ -2691,10 +2839,16 @@ impl Workspace {
                             .gap(px(12.0))
                             .px(px(16.0))
                             .pb(px(12.0))
-                            .child(self.pane(0).clone())
-                            .when(self.dual, |d| d.child(self.pane(1).clone()))
+                            .when(place == ToolbarPlace::Left, |d| {
+                                d.child(self.render_tool_column(column, &p, cx))
+                            })
+                            .child(self.render_side(0, &p, cx))
+                            .when(self.dual, |d| d.child(self.render_side(1, &p, cx)))
                             .when(show_preview, |d| {
                                 d.child(self.active_pane().read(cx).render_preview_panel(&p, cx))
+                            })
+                            .when(place == ToolbarPlace::Right, |d| {
+                                d.child(self.render_tool_column(column, &p, cx))
                             }),
                     )
                     .when_some(terminal, |d, t| {
@@ -2711,21 +2865,33 @@ impl Workspace {
                                 .child(t),
                         )
                     })
+                    .when(cards_clear_toolbar, |d| {
+                        d.child(
+                            div().relative().flex_none().h(px(0.0)).child(
+                                self.render_job_cards(&p, cx)
+                                    .right(px(20.0 + column_room))
+                                    .bottom(px(12.0)),
+                            ),
+                        )
+                    })
+                    .when(place == ToolbarPlace::Bottom, |d| {
+                        d.child(
+                            self.render_toolbar(&p, cx)
+                                .debug_selector(|| "toolbar-row".into())
+                                .pb(px(9.0))
+                                .px(px(18.0)),
+                        )
+                    })
                     .child(self.render_status(&p, cx)),
             )
             .children(self.render_shelf(&p, cx))
-            .child(
-                div()
-                    .absolute()
-                    .right(px(20.0))
-                    .bottom(px(40.0))
-                    .w(px(340.0))
-                    .flex()
-                    .flex_col()
-                    .gap(px(8.0))
-                    .children(self.render_failed(&p, cx))
-                    .children(self.render_job(&p, cx)),
-            )
+            .when(!cards_clear_toolbar, |d| {
+                d.child(
+                    self.render_job_cards(&p, cx)
+                        .right(px(20.0))
+                        .bottom(px(40.0)),
+                )
+            })
             .children(self.render_batch_rename(&p, cx))
             .children(self.render_palette(&p, cx))
             .children(self.render_settings(&p, cx))
@@ -2749,7 +2915,7 @@ mod spoken_name_tests {
 
     #[test]
     fn a_path_part_is_read_by_its_text() {
-        let name = spoken(crumb_link(2, "Documents"));
+        let name = spoken(crumb_link("", 2, "Documents"));
         assert_eq!(name.as_deref(), Some("Documents"));
     }
 }

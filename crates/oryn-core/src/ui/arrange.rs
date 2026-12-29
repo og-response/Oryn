@@ -23,28 +23,10 @@ pub struct SortOrder {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ViewMode {
-    #[default]
     List,
+    #[default]
     Grid,
     Columns,
-}
-
-impl ViewMode {
-    pub fn name(self) -> &'static str {
-        match self {
-            ViewMode::List => "list",
-            ViewMode::Grid => "grid",
-            ViewMode::Columns => "columns",
-        }
-    }
-
-    pub fn from_name(name: &str) -> Self {
-        match name {
-            "grid" => ViewMode::Grid,
-            "columns" => ViewMode::Columns,
-            _ => ViewMode::List,
-        }
-    }
 }
 
 impl Default for SortOrder {
@@ -249,14 +231,6 @@ pub fn arrange<E: ArrangeEntry>(
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn view_names_round_trip_and_unknown_names_mean_list() {
-        for view in [ViewMode::List, ViewMode::Grid, ViewMode::Columns] {
-            assert_eq!(ViewMode::from_name(view.name()), view);
-        }
-        assert_eq!(ViewMode::from_name("other"), ViewMode::List);
-    }
 
     #[test]
     fn natural_order_puts_numbers_in_sequence() {

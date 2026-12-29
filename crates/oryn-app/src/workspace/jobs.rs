@@ -966,6 +966,39 @@ impl Workspace {
         self.transfer(BatchKind::Move, w, cx);
     }
 
+    pub(super) fn other_pane_tools(&self, p: &Palette, cx: &mut Context<Self>) -> Div {
+        let copy = Self::tool(
+            "copy-to-other",
+            "copy-to-other",
+            "Copy to other pane",
+            false,
+            p,
+        );
+        let move_ = Self::tool(
+            "move-to-other",
+            "move-to-other",
+            "Move to other pane",
+            false,
+            p,
+        );
+        if !self.dual {
+            return Self::group()
+                .child(copy.opacity(0.45))
+                .child(move_.opacity(0.45));
+        }
+        Self::group()
+            .child(
+                copy.on_click(
+                    cx.listener(|this, _, w, cx| this.copy_to_other(&CopyToOther, w, cx)),
+                ),
+            )
+            .child(
+                move_.on_click(
+                    cx.listener(|this, _, w, cx| this.move_to_other(&MoveToOther, w, cx)),
+                ),
+            )
+    }
+
     fn delete(&mut self, permanent: bool, window: &mut Window, cx: &mut Context<Self>) {
         if self.busy(cx) || self.read_only(cx) {
             return;

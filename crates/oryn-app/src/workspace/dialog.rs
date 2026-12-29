@@ -77,7 +77,9 @@ pub enum Dialog {
         sources: Vec<PathBuf>,
         permanent: bool,
     },
-    GoTo,
+    GoTo {
+        side: usize,
+    },
     Info {
         path: PathBuf,
         rows: Vec<(&'static str, String)>,
@@ -362,7 +364,7 @@ impl Dialog {
                 sources,
                 permanent: true,
             } => format!("Delete {} permanently?", count(sources.len())),
-            Dialog::GoTo => "Go to folder".into(),
+            Dialog::GoTo { .. } => "Go to folder".into(),
             Dialog::Permissions(edit) => edit.title(),
             Dialog::Info { path, .. } => path
                 .file_name()
@@ -430,7 +432,7 @@ impl Dialog {
             Dialog::TransferRename { .. } => "transfer-rename",
             Dialog::Download { .. } => "download",
             Dialog::Delete { .. } => "delete",
-            Dialog::GoTo => "goto",
+            Dialog::GoTo { .. } => "goto",
             Dialog::Info { .. } => "info",
             Dialog::Permissions(_) => "permissions",
             Dialog::Update { .. } => "update",
@@ -559,7 +561,7 @@ impl Dialog {
                 "{} will be deleted for good. This can't be undone.",
                 count(entries.len())
             ),
-            Dialog::GoTo => "Type or paste a path. ~ stands for your home folder.".into(),
+            Dialog::GoTo { .. } => "Type or paste a path. ~ stands for your home folder.".into(),
             Dialog::KeyClash { command, other, .. } => format!(
                 "It runs \u{201c}{}\u{201d}. Replace it to run \u{201c}{}\u{201d} instead.",
                 super::palette::label_of(other),
@@ -754,7 +756,7 @@ impl Dialog {
                 vec![("Delete Permanently".into(), Choice::Confirm, Tone::Danger)]
             }
             Dialog::Quit { .. } => vec![("Quit anyway".into(), Choice::QuitNow, Tone::Danger)],
-            Dialog::GoTo => vec![("Go".into(), Choice::Confirm, Tone::Primary)],
+            Dialog::GoTo { .. } => vec![("Go".into(), Choice::Confirm, Tone::Primary)],
             Dialog::Info { editable, .. } if *editable => vec![(
                 permissions::EDIT_LABEL.into(),
                 Choice::Permissions,
@@ -902,7 +904,7 @@ impl Workspace {
 
     pub(super) fn refresh_goto(&mut self, cx: &App) {
         self.goto_sel = None;
-        if !matches!(self.dialog, Some(Dialog::GoTo)) {
+        if !matches!(self.dialog, Some(Dialog::GoTo { .. })) {
             return self.goto.clear();
         }
         let text = self.dialog_input.read(cx).value().to_string();
@@ -1415,7 +1417,9 @@ impl Workspace {
                     );
                 }
             },
-            Dialog::GoTo => {
+            Dialog::GoTo { side } => {
+                // The other pane becomes the active one when a slow folder opens in it meanwhile.
+                self.active = side;
                 let here = self.active_pane().read(cx).path.clone();
                 let picked = self.goto_sel.and_then(|i| self.goto.get(i)).cloned();
                 let target = picked.unwrap_or_else(|| {
@@ -1433,7 +1437,7 @@ impl Workspace {
                         .clone()
                         .update(cx, |p, cx| p.reveal(&target, cx));
                 } else {
-                    self.dialog = Some(Dialog::GoTo);
+                    self.dialog = Some(Dialog::GoTo { side });
                     self.fail("That folder doesn't exist.", cx);
                 }
             }
@@ -1649,7 +1653,7 @@ impl Workspace {
                 .on_action(cx.listener(Self::cancel_prompt))
                 .on_action(cx.listener(Self::confirm_prompt))
                 .capture_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {
-                    if !matches!(this.dialog, Some(Dialog::GoTo)) {
+                    if !matches!(this.dialog, Some(Dialog::GoTo { .. })) {
                         return;
                     }
                     match ev.keystroke.key.as_str() {

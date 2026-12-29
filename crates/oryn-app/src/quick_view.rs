@@ -537,7 +537,14 @@ impl QuickView {
                                     .text_color(p.text_dim)
                                     .child(format!("{:08x}", line.offset)),
                             )
-                            .child(div().w(px(400.0)).text_color(p.text).child(line.hex))
+                            .child(
+                                div()
+                                    .flex_none()
+                                    .w(px(412.0))
+                                    .whitespace_nowrap()
+                                    .text_color(p.text)
+                                    .child(line.hex),
+                            )
                             .child(div().text_color(p.text_muted).child(line.ascii))
                             .into_any_element()
                     })

@@ -228,8 +228,9 @@ impl GitTool {
         };
         let p2 = path.clone();
         let change = c.clone();
+        let group = if staged { "staged" } else { "unstaged" };
         div()
-            .id((if staged { "staged" } else { "unstaged" }, ix))
+            .id((group, ix))
             .group("change")
             .h(px(28.0))
             .px(px(10.0))
@@ -264,7 +265,15 @@ impl GitTool {
                     .flex()
                     .gap(px(6.0))
                     .text_size(px(14.0))
-                    .child(div().flex_none().text_color(p.text_strong).child(name))
+                    .child(
+                        div()
+                            .debug_selector(move || format!("{group}-name-{ix}"))
+                            .flex_none()
+                            .max_w_full()
+                            .truncate()
+                            .text_color(p.text_strong)
+                            .child(name),
+                    )
                     .child(
                         div()
                             .min_w_0()
@@ -292,6 +301,7 @@ impl GitTool {
             .child(
                 div()
                     .id((if staged { "unstage" } else { "stage" }, ix))
+                    .debug_selector(move || format!("{group}-toggle-{ix}"))
                     .px(px(6.0))
                     .rounded(px(4.0))
                     .text_size(px(14.0))

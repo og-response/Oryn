@@ -150,9 +150,12 @@ pub const COMMANDS: &[(&str, &str, &str, Make)] = &[
         Box::new(CalculateFolderSizes)
     }),
     ("folder-tree", "Flat View", "", || Box::new(ToggleFlatView)),
-    ("refresh-cw", "Reset View for This Folder", "", || {
-        Box::new(ResetFolderView)
-    }),
+    (
+        "refresh-cw",
+        "Reset Sort and Icon Size for This Folder",
+        "",
+        || Box::new(ResetFolderView),
+    ),
     ("folder-plus", "New Tab", "Ctrl+T", || Box::new(NewTab)),
     ("external-link", "Open in New Tab", "", || {
         Box::new(OpenInNewTab)
@@ -904,6 +907,11 @@ pub(super) fn label_of(key: &str) -> String {
             .map_or(key, |c| c.1)
             .to_string(),
     }
+}
+
+pub(super) fn listed_keys(name: &str, cx: &App) -> Option<String> {
+    let ix = COMMANDS.iter().position(|c| (c.3)().name() == name)?;
+    Some(command_keys(ix, cx))
 }
 
 fn command_keys(ix: usize, cx: &App) -> String {

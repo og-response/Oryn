@@ -1,0 +1,454 @@
+//! The file area: the files of a folder as a list or as a grid. Only the tiles
+//! in view are nodes.
+
+use organza::style::{Display, LengthPercentageAuto};
+use organza::{
+    AccessValue, Color, El, FONT_SEMIBOLD, GridCell, GridShape, NodeId, Point, PointerButton,
+    PressEvent, Role, Slot, Ui, VirtualGrid, div, text,
+};
+use organza_files::{SortKey, local_time};
+
+use crate::folder::Open;
+use crate::format;
+use crate::kind::kind;
+use crate::kit::{Kit, SMALL, at, line, show};
+use crate::message::{Message, Step};
+use crate::pictures::Pictures;
+use crate::symbol::{Frame, Symbol};
+use crate::view::{Mode, View, sort_arrow};
+
+/// The widths of the date and the size in the list, and the gap before each.
+const DATE: f32 = 160.;
+const SIZE: f32 = 76.;
+const GAP: f32 = 14.;
+const COLUMNS: [(&str, SortKey); 3] = [
+    ("Name", SortKey::Name),
+    ("Modified", SortKey::Modified),
+    ("Size", SortKey::Size),
+];
+
+pub(crate) struct Files {
+    kit: Kit,
+    slots: Slots,
+    /// The tiles. A tile that leaves the view is used for the next file.
+    grid: VirtualGrid<Tile>,
+}
+
+#[derive(Default)]
+struct Slots {
+    header: Slot,
+    titles: [Slot; 3],
+    /// What the tiles lie in. Its parent scrolls.
+    body: Slot,
+    empty: Slot,
+    empty_title: Slot,
+    empty_hint: Slot,
+}
+
+/// What a tile shows.
+struct Tile {
+    selected: bool,
+    symbol: Symbol,
+    name: Slot,
+    /// The date and the size, in the list.
+    facts: Option<[Slot; 2]>,
+}
+
+impl Files {
+    /// Puts the file area into `parent`, before what is there. `body` gets the
+    /// node that takes the keyboard.
+    pub fn mount(ui: &mut Ui, kit: Kit, parent: NodeId, body: Slot) -> Files {
+        let slots = Slots {
+            body,
+            ..Slots::default()
+        };
+        ui.insert(parent, 0, Files::el(&kit, &slots));
+        let grid = VirtualGrid::new(at(&slots.body), GridShape::rows(1.));
+        Files { kit, slots, grid }
+    }
+
+    fn el(kit: &Kit, slots: &Slots) -> El {
+        let titles =
+            COLUMNS
+                .iter()
+                .zip(&slots.titles)
+                .enumerate()
+                .map(|(i, (&(label, key), slot))| {
+                    let el = kit
+                        .control(label, Some(Message::Sort(key)))
+                        .hover_bg(Color::TRANSPARENT)
+                        .h(24.)
+                        .child(text(label).slot(slot).whitespace_nowrap());
+                    match i {
+                        0 => div().flex_1().min_w_0().flex_row().child(el),
+                        1 => div().w(DATE).flex_shrink_0().flex_row().child(el),
+                        _ => div()
+                            .w(SIZE)
+                            .flex_shrink_0()
+                            .flex_row()
+                            .justify_end()
+                            .child(el),
+                    }
+                });
+        let header = div()
+            .slot(&slots.header)
+            .flex_row()
+            .items_center()
+            .flex_shrink_0()
+            .gap(GAP)
+            .h(32.)
+            .pl(20.)
+            // The rows end before the scroll bar, which is 8 wide.
+            .pr(28.)
+            .text_size(SMALL)
+            .children(titles);
+        let empty = div()
+            .slot(&slots.empty)
+            .absolute()
+            .left(0.)
+            .right(0.)
+            .top(72.)
+            .flex_col()
+            .items_center()
+            .gap(4.)
+            .text_color(kit.colors.muted)
+            .child(
+                text("")
+                    .slot(&slots.empty_title)
+                    .font_weight(FONT_SEMIBOLD)
+                    .text_color(kit.colors.text),
+            )
+            .child(text("").slot(&slots.empty_hint))
+            .hidden();
+        let body = div()
+            .slot(&slots.body)
+            .relative()
+            .role(Role::List)
+            .access_label("Files")
+            .focusable()
+            .child(empty)
+            .on_press(presses(kit, |_| None));
+        div()
+            .flex_1()
+            .min_w_0()
+            .min_h_0()
+            .flex_col()
+            .child(header)
+            .child(kit.widgets.scroll_area(body).flex_1().min_h_0())
+    }
+
+    /// The files or their order changed.
+    pub fn refill(&mut self, ui: &mut Ui, open: &Open) {
+        self.grid.set_count(open.order.len());
+        let empty = open.is_here() && open.order.is_empty();
+        show(ui, at(&self.slots.empty), Display::Flex, empty);
+        if empty {
+            let (title, hint) = if let Some(why) = &open.gone {
+                ("This folder cannot be read any more".into(), why.as_str())
+            } else if open.filter.is_empty() {
+                ("This folder is empty".into(), "")
+            } else {
+                (
+                    format!("Nothing here matches “{}”", open.filter),
+                    "Press Escape to clear the search.",
+                )
+            };
+            ui.set_text(at(&self.slots.empty_title), &title);
+            ui.set_text(at(&self.slots.empty_hint), hint);
+        }
+    }
+
+    /// The view changed: other tiles, or another sort.
+    pub fn restyle(&mut self, ui: &mut Ui, view: &View) {
+        self.grid.clear(ui);
+        self.grid.set_shape(match view.mode {
+            Mode::List => GridShape::rows(view.row.sizes().0)
+                .gap(1.)
+                .padding(8., 0., 12.),
+            Mode::Grid => {
+                let height = 12. + thumb(view.icon).height + 9. + 18. + 10.;
+                GridShape::columns(view.icon + 18., height)
+                    .gap(6.)
+                    .padding(14., 14., 14.)
+            }
+        });
+        self.show_titles(ui, view);
+    }
+
+    /// Shows by which column the files are sorted.
+    pub fn show_titles(&self, ui: &mut Ui, view: &View) {
+        show(
+            ui,
+            at(&self.slots.header),
+            Display::Flex,
+            view.mode == Mode::List,
+        );
+        for (&(label, key), slot) in COLUMNS.iter().zip(&self.slots.titles) {
+            let on = view.sort.key == key;
+            let label = if on {
+                format!("{label} {}", sort_arrow(view.sort))
+            } else {
+                label.into()
+            };
+            ui.set_text(at(slot), &label);
+            if let Some(button) = ui.parent(at(slot)) {
+                let order = if view.sort.descending {
+                    "Descending"
+                } else {
+                    "Ascending"
+                };
+                ui.set_access(button, |a| {
+                    a.value = AccessValue::Toggled(on);
+                    a.help = on.then(|| order.into());
+                });
+            }
+            ui.set_text_color(
+                at(slot),
+                if on {
+                    self.kit.colors.text
+                } else {
+                    self.kit.colors.dim
+                },
+            );
+        }
+    }
+
+    pub fn focus(&self, ui: &mut Ui) {
+        ui.focus(self.grid.body());
+    }
+
+    /// How far the files are scrolled.
+    pub fn offset(&self, ui: &Ui) -> f32 {
+        self.grid.offset(ui)
+    }
+
+    pub fn scroll_to(&mut self, ui: &mut Ui, offset: f32) {
+        self.grid.scroll_to(ui, offset);
+    }
+
+    /// Scrolls as little as shows the tile at `index` whole.
+    pub fn reveal(&mut self, ui: &mut Ui, index: usize) {
+        self.grid.reveal(ui, index);
+    }
+
+    /// The index of the tile that `node` is, or else of the one at `local`: the
+    /// line between two rows of the list is the upper one's.
+    pub fn tile_at(&self, node: Option<NodeId>, local: Point) -> Option<usize> {
+        let Some(node) = node else {
+            return self.grid.item_at(local);
+        };
+        let mut cells = self.grid.cells().iter();
+        cells.find(|cell| cell.node == node).map(|cell| cell.index)
+    }
+
+    /// Whether a part of the tile at `index` is in view.
+    pub fn shows(&self, ui: &Ui, index: usize) -> bool {
+        let Some(view) = ui.parent(self.grid.body()).and_then(|view| ui.bounds(view)) else {
+            return false;
+        };
+        let (tile, offset) = (self.grid.place(index), self.offset(ui));
+        tile.bottom() > offset && tile.y < offset + view.h
+    }
+
+    /// The tile that is `step` away from the tile at `from`.
+    pub fn stepped(&self, from: Option<usize>, step: Step) -> Option<usize> {
+        let last = self.grid.count().checked_sub(1)?;
+        let Some(from) = from else {
+            return Some(if matches!(step, Step::Up | Step::Last | Step::PageUp) {
+                last
+            } else {
+                0
+            });
+        };
+        let columns = self.grid.columns();
+        let page = self.grid.rows_in_view() * columns;
+        let to = match step {
+            Step::Left | Step::Right if columns == 1 => return None,
+            Step::Left => from.checked_sub(1)?,
+            Step::Right => from + 1,
+            Step::Up => from.checked_sub(columns)?,
+            // From above a last row that is not full, down goes to its end.
+            Step::Down if from + columns > last && from / columns < last / columns => last,
+            Step::Down => from + columns,
+            Step::PageUp => from.saturating_sub(page),
+            Step::PageDown => (from + page).min(last),
+            Step::First => 0,
+            Step::Last => last,
+        };
+        (to <= last).then_some(to)
+    }
+
+    /// Brings the tiles in line with the scroll, the size of the view and the
+    /// files. Does next to nothing when none of them changed, so it runs in
+    /// every frame. Returns whether the files in view may be others.
+    pub fn settle(&mut self, ui: &mut Ui, open: &Open, view: &View, pictures: &Pictures) -> bool {
+        let kit = &self.kit;
+        let filled = self
+            .grid
+            .update(ui, &mut |_| Tile::new(kit, view), &mut |ui, cell| {
+                fill(ui, cell, open, pictures);
+                mark(ui, cell, kit, open);
+            });
+        filled || open.order.is_empty()
+    }
+
+    /// The entries that are nodes now.
+    pub fn near<'a>(&self, open: &'a Open) -> &'a [u32] {
+        open.order.get(self.grid.range()).unwrap_or_default()
+    }
+
+    /// Shows what is selected on the tiles whose state changed.
+    pub fn mark(&mut self, ui: &mut Ui, open: &Open) {
+        for cell in self.grid.cells_mut() {
+            mark(ui, cell, &self.kit, open);
+        }
+    }
+
+    /// Shows the picture of `entry`, which has just come.
+    pub fn show_picture(&self, ui: &mut Ui, open: &Open, entry: u32, pictures: &Pictures) {
+        let mut cells = self.grid.cells().iter();
+        if let Some(cell) = cells.find(|cell| open.order.get(cell.index) == Some(&entry)) {
+            let file = open.entries.get(entry as usize);
+            let kind = kind(file.name, file.folder);
+            cell.state.symbol.show(ui, &kind, pictures.get(entry));
+        }
+    }
+}
+
+/// The width and the height of the pictures to make for tiles whose symbols are
+/// `size` wide. They grow in steps, one of which is the size a view starts
+/// with, so that a drag of the slider has few of them made again.
+pub(crate) fn picture(size: f32) -> (f32, f32) {
+    const STEP: f32 = 28.;
+    let frame = thumb((size / STEP).ceil() * STEP);
+    (frame.width, frame.height)
+}
+
+/// The box of a symbol in the grid, for a picture `size` wide.
+fn thumb(size: f32) -> Frame {
+    Frame {
+        width: size,
+        height: (size * 0.68).round(),
+        folder: (size * 0.72).round(),
+        radius: 8.,
+    }
+}
+
+impl Tile {
+    fn new(kit: &Kit, view: &View) -> (El, Tile) {
+        let tile = Tile {
+            selected: false,
+            symbol: Symbol::default(),
+            name: Slot::default(),
+            facts: (view.mode == Mode::List).then(Default::default),
+        };
+        // The start and the ending of a long name both stay in sight.
+        let name = text("").slot(&tile.name).truncate_middle().min_w_0();
+        let el = div()
+            .role(Role::ListItem)
+            .rounded(if view.mode == Mode::List { 6. } else { 12. })
+            .hover_bg(kit.colors.hover);
+        let el = match &tile.facts {
+            Some([date, size]) => {
+                let side = view.row.sizes().1;
+                let frame = Frame {
+                    width: side,
+                    height: side,
+                    folder: side,
+                    radius: 4.,
+                };
+                el.flex_row()
+                    .items_center()
+                    .gap(GAP)
+                    .px(12.)
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .flex_row()
+                            .items_center()
+                            .gap(10.)
+                            .child(tile.symbol.el(kit, frame))
+                            .child(name),
+                    )
+                    .child(
+                        line("")
+                            .slot(date)
+                            .w(DATE)
+                            .flex_shrink_0()
+                            .text_color(kit.colors.muted),
+                    )
+                    .child(
+                        line("")
+                            .slot(size)
+                            .w(SIZE)
+                            .flex_shrink_0()
+                            .text_right()
+                            .tabular_numbers()
+                            .text_color(kit.colors.muted),
+                    )
+            }
+            None => el
+                .flex_col()
+                .items_center()
+                .gap(9.)
+                .pt(12.)
+                .px(8.)
+                .child(tile.symbol.el(kit, thumb(view.icon)))
+                .child(
+                    name.text_center()
+                        .style(|s| s.max_size.width = LengthPercentageAuto::Percent(1.)),
+                ),
+        };
+        (el.on_press(presses(kit, Some)), tile)
+    }
+}
+
+/// Sends the presses that are for the files. `tile` says on which tile they are.
+fn presses(
+    kit: &Kit,
+    tile: fn(NodeId) -> Option<NodeId>,
+) -> impl FnMut(&mut Ui, NodeId, PressEvent) -> bool + 'static {
+    let inbox = kit.inbox.clone();
+    move |ui, id, press| {
+        let mine = matches!(
+            press.button,
+            PointerButton::Primary | PointerButton::Secondary
+        );
+        if mine {
+            inbox.send(ui, Message::Press(tile(id), press));
+        }
+        mine
+    }
+}
+
+fn fill(ui: &mut Ui, cell: &GridCell<Tile>, open: &Open, pictures: &Pictures) {
+    let Some(&entry) = open.order.get(cell.index) else {
+        return;
+    };
+    let file = open.entries.get(entry as usize);
+    let tile = &cell.state;
+    let kind = kind(file.name, file.folder);
+    tile.symbol.show(ui, &kind, pictures.get(entry));
+    ui.set_text(at(&tile.name), file.name);
+    if let Some([date, size]) = &tile.facts {
+        let modified = local_time(file.modified);
+        ui.set_text(at(date), &format::date(modified, open.now));
+        ui.set_text(at(size), &format::size(file.size));
+    }
+    ui.set_access(cell.node, |a| a.label = Some(file.name.into()));
+}
+
+fn mark(ui: &mut Ui, cell: &mut GridCell<Tile>, kit: &Kit, open: &Open) {
+    let entry = open.order.get(cell.index);
+    let on = entry.is_some_and(|&entry| open.selection.contains(entry));
+    if std::mem::replace(&mut cell.state.selected, on) == on {
+        return;
+    }
+    let selected = kit.colors.selected;
+    ui.set_bg(cell.node, if on { selected } else { Color::TRANSPARENT });
+    ui.set_hover(cell.node, |h| {
+        h.bg = Some(if on { selected } else { kit.colors.hover })
+    });
+    ui.set_access(cell.node, |a| a.selected = on);
+}

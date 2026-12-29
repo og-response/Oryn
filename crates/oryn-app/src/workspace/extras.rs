@@ -297,7 +297,7 @@ impl Workspace {
 
     pub(super) fn go_to_path(&mut self, _: &GoToPath, window: &mut Window, cx: &mut Context<Self>) {
         let here = self.active_pane().read(cx).path.display().to_string();
-        self.open_dialog(Dialog::GoTo, &here, window, cx);
+        self.open_dialog(Dialog::GoTo { side: self.active }, &here, window, cx);
     }
 
     pub(super) fn toggle_hidden(
@@ -578,6 +578,10 @@ impl Workspace {
     ) {
         if !self.dual {
             return;
+        }
+        // The path was for a pane that now stands on the other side.
+        if matches!(self.dialog, Some(Dialog::GoTo { .. })) {
+            self.close_prompt(window, cx);
         }
         self.tabs.swap(0, 1);
         self.tab_ix.swap(0, 1);

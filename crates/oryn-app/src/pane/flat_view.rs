@@ -1,5 +1,12 @@
 use super::*;
 
+pub(super) fn shown(view: ViewMode) -> ViewMode {
+    match view {
+        ViewMode::Columns => ViewMode::List,
+        other => other,
+    }
+}
+
 impl FilePane {
     pub fn is_flat(&self) -> bool {
         self.flat.current.is_some()
@@ -31,9 +38,7 @@ impl FilePane {
             fresh: false,
             prior_view: self.view,
         });
-        if self.view == ViewMode::Columns {
-            self.set_view(ViewMode::List, cx);
-        }
+        self.set_view(self.view, cx);
         self.all_rows.clear();
         self.selection = Selection::default();
         self.notice = None;

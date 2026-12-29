@@ -9,16 +9,60 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Ctrl+= (or Ctrl++, also on the number pad) makes the whole interface larger, Ctrl+- makes it smaller and Ctrl+0 puts it back to 14 px. On macOS the keys use Cmd. The choice is kept after a restart. The commands are also in the command palette and on the Keyboard page.
+- On Windows and Linux, Ctrl+= (or Ctrl++, also on the number pad) makes the whole interface larger, Ctrl+- makes it smaller and Ctrl+0 puts it back to 14 px. The choice is kept after a restart. The commands are also in the command palette and on the Keyboard page.
 
 ### Changed
-- Interface scale in Settings is now Interface size with three choices: 12, 14 or 16 px. That is the size of the main text, and rows, buttons, icons and columns follow it. 14 px is the default. A scale of 80% or 90% becomes 12 px, 100% or 110% becomes 14 px, and 125% or 150% becomes 16 px.
+- On Windows and Linux, Interface scale in Settings is now Interface size with three choices: 12, 14 or 16 px. That is the size of the main text, and rows, buttons, icons and columns follow it. 14 px is the default. A scale of 80% or 90% becomes 12 px, 100% or 110% becomes 14 px, and 125% or 150% becomes 16 px.
 - Text in the whole app uses the same three steps: 12 px for dates and notes, 14 px for names and buttons and 16 px for titles, instead of ten sizes from 10.5 to 18 px. The terminal text is 14 px.
-- The size of the icons in Grid View is now Ctrl+Alt+= and Ctrl+Alt+- (Cmd+Option on macOS), because Ctrl+= and Ctrl+- scale the interface. Ctrl with the mouse wheel works as before.
+- The size of the icons in Grid View is now Ctrl+Alt+= and Ctrl+Alt+-, because Ctrl+= and Ctrl+- scale the interface. Ctrl with the mouse wheel works as before.
 
 ### Fixed
 - The list no longer cuts its dates or pushes the size to the edge when the interface is large or the window is small. The columns share the room there is, and a tight list writes the date shorter, such as `19:03`, `Yesterday` or `28 Sep`. When even that does not fit, Dimensions, Length and then the date make way so file names stay readable. The path in the status bar no longer touches the Terminal button.
 - A long path in the path bar hides whole parent folders instead of cutting a name in half.
+- A long file name in the Git tool no longer covers the Discard and stage buttons.
+
+## [0.1.1] - 2026-12-29
+
+### Added
+- Choose where the toolbar sits, on Windows and Linux. Settings > Toolbar > Position puts it at the top, at the bottom above the status bar, or in a column on the left or right of the files. It starts at the top, moves at once and stays there after a restart. Show shortcuts, in the same place and off by default, writes the keyboard shortcut of each command on its button and follows the keys you set in Settings > Keyboard.
+- Copy to other pane and Move to other pane buttons in the toolbar, on Windows and Linux. They do the same as F5 and F6. With one pane they are dimmed.
+- Path bar in each pane, on Windows and Linux (Settings, Window), off at first. With two panes, each one gets its own path above its files, so one click opens a folder in either pane without selecting that pane first. The pencil and folders that open while you drag work on the pane they belong to. The search field moves next to the toolbar, or stays at the top of the window when the toolbar is somewhere else.
+
+### Changed
+- On macOS the new window is now Oryn. It opens when Oryn starts, with the folder you had open last and your Favourites in the sidebar. The button for an update is at the bottom of the window.
+- Oryn for macOS needs macOS 14 or newer. 0.0.22 is the last version for macOS 11 to 13.
+
+### Removed
+- The old window on macOS, and with it what the new one does not have yet: two panes, column view, the terminal, servers, archives, the tools, Quick View, the command palette, settings, hidden files, deleting for good, tags, and dragging files. Windows and Linux keep all of this. Your settings, tags and saved servers stay on the disk.
+
+### Fixed
+- Quitting Oryn on macOS while an update is put in place no longer risks losing the app.
+
+### Security
+- Updates are signed. Oryn installs an update only when its checksums carry the signature of the Oryn release key.
+- Oryn looks for updates by the number of its GitHub repository, so they keep working when the account or the repository is renamed.
+
+## [0.0.22] - 2026-12-23
+
+### Changed
+- On macOS the new window opens inside Oryn and is no longer a second app. There is one Oryn in Spotlight and one icon in the Dock. Try the New Window again shows the window that is open and goes to the folder. Quit in either window quits Oryn, and asks first while either of them still works on files.
+
+## [0.0.21] - 2026-12-22
+
+### Added
+- Try the New Window in the command palette, on macOS 14 and newer. It opens the folder in Oryn's next window, which starts faster and uses less memory. It has a list and a grid, tabs, search and previews. It copies, moves, renames, makes folders and puts files in the Trash, and Undo takes each of these five back. A name that is taken is never replaced without asking, and a replaced file goes to the Trash. Panes, tools, servers and the terminal are not in it yet, so the window you know stays the one that opens.
+
+### Changed
+- Copying many small files on Windows takes less time. Windows already gives a copy the date and attributes of the original, so Oryn no longer writes them a second time.
+- On Windows, when both disks are SSDs, files up to 1 MB inside a folder are copied eight at a time. Pause, Cancel, the list of failed files and the rule that a name is never replaced without asking work as before. Copies with Verify on, hard disks, network folders and USB drives that do not say they are SSDs still go one file at a time.
+
+## [0.0.20] - 2026-12-20
+
+### Changed
+- One view for every folder. The view you pick with the toolbar, the keyboard, the View menu or Settings stays when you open another folder, in both panes, in every tab and after a restart. It starts as Grid, also once after this update. Each folder still remembers its sort order and icon size, and Reset Sort and Icon Size for This Folder in the command palette (before: Reset View for This Folder) forgets them.
+
+### Fixed
+- Opening another folder no longer switches the view back to the list.
 
 ## [0.0.19] - 2026-12-10
 

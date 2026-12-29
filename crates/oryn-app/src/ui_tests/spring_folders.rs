@@ -405,6 +405,37 @@ fn hovering_a_path_segment_opens_that_folder_in_the_active_pane(cx: &mut TestApp
 }
 
 #[gpui_kit::test]
+fn hovering_the_path_above_the_other_pane_opens_the_folder_there(cx: &mut TestAppContext) {
+    let _serial = serial();
+    let (_tmp, a, b) = dirs();
+    let deep = b.join("sub");
+    std::fs::create_dir_all(&deep).unwrap();
+    let (window, ws) = open(cx, &a, &deep);
+    visual(cx, window).simulate_resize(size(px(1440.0), px(1800.0)));
+    send(cx, window, crate::actions::OpenSettings);
+    click(cx, window, "section-window");
+    click(cx, window, "settings-path-bars");
+    send(cx, window, crate::actions::CancelPrompt);
+    let last = (0..64)
+        .take_while(|i| {
+            frame(cx, window);
+            visual(cx, window)
+                .debug_bounds(leak(format!("pane-1-crumb-{i}")))
+                .is_some()
+        })
+        .count()
+        - 1;
+
+    grab(cx, window, "row-notes.txt");
+    hover(cx, window, leak(format!("pane-1-crumb-{}", last - 1)));
+    wait(cx, NORMAL);
+    settle(cx, &ws, 1);
+    assert_eq!(pane_path(cx, &ws, 1), b);
+    assert_eq!(pane_path(cx, &ws, 0), a);
+    assert!(dragging(cx));
+}
+
+#[gpui_kit::test]
 fn the_setting_turns_it_off_and_the_delay_can_be_short_or_long(cx: &mut TestAppContext) {
     let _serial = serial();
     let (_tmp, a, b) = nested();
