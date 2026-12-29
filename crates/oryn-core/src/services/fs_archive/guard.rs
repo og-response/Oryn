@@ -10,6 +10,24 @@ const MAX_RATIO: u64 = 1_000;
 const RATIO_FLOOR: u64 = 256 * 1024 * 1024;
 const MAX_HEADER_BYTES: u64 = 1024 * 1024;
 
+#[cfg(test)]
+thread_local! {
+    static FLOOR: Cell<u64> = const { Cell::new(RATIO_FLOOR) };
+}
+
+/// Lowers the floor of the limit on this thread, so that a test needs only a small bomb.
+#[cfg(test)]
+pub(crate) fn set_floor(bytes: u64) {
+    FLOOR.set(bytes);
+}
+
+fn ratio_floor() -> u64 {
+    #[cfg(test)]
+    return FLOOR.get();
+    #[cfg(not(test))]
+    RATIO_FLOOR
+}
+
 #[derive(Debug)]
 pub struct Cancelled;
 
@@ -41,7 +59,7 @@ pub(crate) struct Guard<'a> {
 
 impl<'a> Guard<'a> {
     pub(crate) fn new(archive_len: u64, cancelled: &'a dyn Fn() -> bool) -> Self {
-        let by_ratio = archive_len.saturating_mul(MAX_RATIO).max(RATIO_FLOOR);
+        let by_ratio = archive_len.saturating_mul(MAX_RATIO).max(ratio_floor());
         Self {
             limit: by_ratio.min(MAX_TOTAL_EXTRACT_BYTES),
             written: Cell::new(0),

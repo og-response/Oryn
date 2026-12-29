@@ -4,3 +4,13 @@ system-clipboard-and-trash = { max-threads = 1 }
 [[profile.default.overrides]]
 filter = "(package(oryn-core) & test(file_clipboard::)) | test(trash)"
 test-group = "system-clipboard-and-trash"
+
+# The longest tests start first, so that none of them is left running alone at the end.
+[[profile.default.overrides]]
+filter = """
+test(ten_thousand_sources_with_one_clashing_name_all_arrive)
+| test(a_clipboard_held_by_another_program_gives_the_busy_message)
+| test(five_thousand_files_answer_twenty_queries_without_the_disk)
+| test(a_walk_stopped_inside_a_big_folder_returns_nothing)
+"""
+priority = 100

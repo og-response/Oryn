@@ -20,10 +20,19 @@ concurrency:
 permissions:
   contents: read
 
+# Every job builds with the Rust that the runner image has, and saves its cache
+# when the dependencies change, on a pull request too. When they do not change,
+# the cache of main fits and nothing is saved.
+env:
+  # Nobody debugs these builds. Without debug info they link faster.
+  CARGO_PROFILE_DEV_DEBUG: 0
+
 jobs:
   lint:
     name: Lint (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    env:
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
     strategy:
       fail-fast: false
       matrix:
@@ -32,21 +41,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libssl-dev
-
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
-        with:
-          components: clippy, rustfmt
+      - name: Show the Rust of the runner
+        run: rustc --version && cargo --version
 
       - name: Rust Cache
         uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Format
         if: runner.os == 'Linux'
@@ -56,35 +55,39 @@ jobs:
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
   test:
-    name: oryn-app (${{ matrix.os }}, ${{ matrix.part }})
+    name: oryn-app (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    env:
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: macos-latest, part: 1/1 }
-          - { os: windows-latest, part: 1/1 }
+        os: [macos-latest, windows-latest]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
+      - name: Show the Rust of the runner
+        run: rustc --version && cargo --version
 
       - name: Rust Cache
         uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install cargo-nextest
         uses: taiki-e/install-action@6e06ae492485e6fb46d19b2658b80975e90a0b9e # nextest
 
       - name: Test
-        run: cargo nextest run --locked --workspace --no-fail-fast --partition slice:${{ matrix.part }}
+        # On Windows the usual temp folder is on the slow system disk.
+        env:
+          TEMP: ${{ runner.temp }}
+          TMP: ${{ runner.temp }}
+        run: cargo nextest run --locked --workspace --no-fail-fast
 
   window:
     name: oryn-ui (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    env:
+      CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
     strategy:
       fail-fast: false
       matrix:
@@ -109,16 +112,13 @@ jobs:
             libgdk-pixbuf-2.0-0 \
             fonts-noto-core
 
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
-        with:
-          components: clippy, rustfmt
+      - name: Show the Rust of the runner
+        run: rustc --version && cargo --version
 
       - name: Rust Cache
         uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: crates/oryn-ui
-          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Format
         if: runner.os == 'Linux'
@@ -157,19 +157,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libssl-dev
-
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
+      - name: Show the Rust of the runner
+        run: rustc --version && cargo --version
 
       - name: Rust Cache
         uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
-        with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Build release
         run: cargo build --release --locked -p oryn-app
