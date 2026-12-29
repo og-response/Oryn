@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Choose where the toolbar sits. Settings > Toolbar > Position puts it at the top, at the bottom above the status bar, or in a column on the left or right of the files. It starts at the top, moves at once and stays there after a restart. Show shortcuts, in the same place and off by default, writes the keyboard shortcut of each command on its button and follows the keys you set in Settings > Keyboard.
+
 ### Security
 - Updates are signed. Oryn installs an update only when its checksums carry the signature of the Oryn release key.
 - Oryn looks for updates by the number of its GitHub repository, so they keep working when the account or the repository is renamed.

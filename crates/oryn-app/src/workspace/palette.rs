@@ -900,6 +900,11 @@ pub(super) fn label_of(key: &str) -> String {
     }
 }
 
+pub(super) fn listed_keys(name: &str, cx: &App) -> Option<String> {
+    let ix = COMMANDS.iter().position(|c| (c.3)().name() == name)?;
+    Some(command_keys(ix, cx))
+}
+
 fn command_keys(ix: usize, cx: &App) -> String {
     let (_, _, keys, make) = COMMANDS[ix];
     crate::keys::hint(

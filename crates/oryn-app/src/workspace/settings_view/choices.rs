@@ -7,7 +7,7 @@ use crate::actions::*;
 use crate::pane::ViewMode;
 use crate::scale::px;
 use crate::theme::{OrynTheme, Palette, TRAYS, hex, with_alpha};
-use oryn_core::settings::{RowHeight, ThemeChoice, UI_SCALES};
+use oryn_core::settings::{RowHeight, ThemeChoice, ToolbarPlace, UI_SCALES};
 use oryn_core::settings_sections::Section;
 use oryn_core::spring::Delay;
 use oryn_core::ui::arrange::FoldersOnTop;
@@ -228,6 +228,68 @@ pub(super) fn row_height_control(
                     }))
                     .role(Role::RadioGroup)
                     .aria_label("Row height")
+                    .flex()
+                    .p(px(2.0))
+                    .gap(px(2.0))
+                    .rounded(px(8.0))
+                    .bg(p.ink(0.06))
+                    .children(modes),
+            )
+            .into_any_element(),
+    }
+}
+
+pub(super) fn toolbar_place_control(
+    ws: &Workspace,
+    p: &Palette,
+    cx: &mut Context<Workspace>,
+) -> Control {
+    let place = ws.settings.toolbar_place;
+    let modes = [
+        (ToolbarPlace::Top, "Top"),
+        (ToolbarPlace::Bottom, "Bottom"),
+        (ToolbarPlace::Left, "Left"),
+        (ToolbarPlace::Right, "Right"),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(ix, (choice, label))| {
+        let on = place == choice;
+        let handle = ws.toolbar_place_focus[ix].clone().tab_stop(on);
+        choice_button(p, ("toolbar-place", ix), label, on)
+            .debug_selector(move || format!("settings-toolbar-{}", label.to_lowercase()))
+            .track_focus(&handle)
+            .cursor_pointer()
+            .on_click(cx.listener(move |this, _, w, cx| {
+                w.focus(&this.toolbar_place_focus[ix], cx);
+                this.pick_toolbar_place(choice, cx)
+            }))
+    });
+    Control {
+        section: Section::Toolbar,
+        title: "Position".into(),
+        words: "Toolbar position. Where the toolbar sits in the window. Top Bottom Left Right",
+        el: div()
+            .flex()
+            .flex_col()
+            .child(section_label(
+                p,
+                "Position",
+                "Where the toolbar sits in the window.",
+            ))
+            .child(
+                div()
+                    .id("toolbar-place-group")
+                    .debug_selector(|| "toolbar-place-group".into())
+                    .key_context("ToolbarPlaceGroup")
+                    .on_action(cx.listener(|this, _: &PickToolbarPlaceBefore, w, cx| {
+                        this.step_toolbar_place(-1, w, cx)
+                    }))
+                    .on_action(cx.listener(|this, _: &PickToolbarPlaceAfter, w, cx| {
+                        this.step_toolbar_place(1, w, cx)
+                    }))
+                    .role(Role::RadioGroup)
+                    .aria_label("Toolbar position")
                     .flex()
                     .p(px(2.0))
                     .gap(px(2.0))

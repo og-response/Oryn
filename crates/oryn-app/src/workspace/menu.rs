@@ -22,6 +22,7 @@ use oryn_core::ui::arrange::SortField;
 
 pub struct Menu {
     position: Point<Pixels>,
+    anchor: Anchor,
     entries: Vec<Entry>,
     selected: Option<usize>,
     scroll: ScrollHandle,
@@ -119,7 +120,7 @@ fn read_image(path: &std::path::Path, format: Format) -> std::io::Result<(Image,
     Ok((Image::from_bytes(format, bytes), size))
 }
 
-fn menu_keys(keys: &str, mac: bool) -> String {
+pub(super) fn menu_keys(keys: &str, mac: bool) -> String {
     keys.replace("Shift+", ["Shift+", "\u{21e7}"][mac as usize])
 }
 
@@ -641,6 +642,7 @@ impl Workspace {
         window.focus(&focus, cx);
         self.menu = Some(Menu {
             position,
+            anchor: Anchor::TopLeft,
             entries,
             selected: None,
             scroll: ScrollHandle::new(),
@@ -730,10 +732,12 @@ impl Workspace {
                 missing: row.missing,
             })
             .collect();
+        let (position, anchor) = self.toolbar_menu_place(position, Point::default());
         self.show_menu(position, entries, window, cx);
-        self.menu
-            .iter_mut()
-            .for_each(|menu| menu.history = Some(back));
+        self.menu.iter_mut().for_each(|menu| {
+            menu.history = Some(back);
+            menu.anchor = anchor;
+        });
     }
 
     pub(super) fn open_more_menu(
@@ -750,8 +754,13 @@ impl Workspace {
             favorite: self.favorites.contains(&pane.path),
             flat: pane.is_flat(),
         };
+        let (position, anchor) = self.toolbar_menu_place(position, point(px(-200.0), px(14.0)));
         self.show_menu(position, more_entries(&ctx), window, cx);
-        self.menu = self.menu.take().map(|m| Menu { more: true, ..m });
+        self.menu = self.menu.take().map(|m| Menu {
+            more: true,
+            anchor,
+            ..m
+        });
     }
 
     pub(super) fn open_type_menu(
@@ -761,7 +770,9 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let picked = self.active_pane().read(cx).picked_types().to_vec();
+        let (position, anchor) = self.toolbar_menu_place(position, point(px(0.0), px(14.0)));
         self.show_menu(position, type_entries(&picked), window, cx);
+        self.menu = self.menu.take().map(|m| Menu { anchor, ..m });
     }
 
     pub(super) fn open_context_menu(
@@ -1197,6 +1208,7 @@ impl Workspace {
                 )
                 .child(deferred(
                     anchored()
+                        .anchor(menu.anchor)
                         .position(menu.position)
                         .snap_to_window_with_margin(px(8.0))
                         .child(
