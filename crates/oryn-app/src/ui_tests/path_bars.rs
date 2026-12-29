@@ -111,6 +111,28 @@ fn the_pencil_opens_the_path_of_its_own_pane(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_folder_that_opens_late_in_the_other_pane_does_not_take_the_typed_path(
+    cx: &mut TestAppContext,
+) {
+    let _serial = serial();
+    let (_tmp, a, b) = dirs();
+    let (late, sub) = (a.join("late"), b.join("sub"));
+    std::fs::create_dir_all(&late).unwrap();
+    std::fs::create_dir_all(&sub).unwrap();
+    let (window, ws) = open_with_bars(cx, &a, &b);
+    click(cx, window, "pane-1-path-edit");
+    navigate_pane(cx, &ws, 0, late.clone());
+    assert_eq!(active(cx, &ws), 0);
+    assert_eq!(dialog_kind_of(cx, &ws), Some("goto"));
+    type_path(cx, window, &ws, &sub);
+    keys(cx, window, "enter");
+    settle(cx, &ws, 1);
+    assert_eq!(pane_path(cx, &ws, 1), sub);
+    assert_eq!(pane_path(cx, &ws, 0), late);
+    assert_eq!(active(cx, &ws), 1);
+}
+
+#[gpui_kit::test]
 fn hiding_the_right_pane_closes_its_path_dialog_and_keeps_the_left_one(cx: &mut TestAppContext) {
     let _serial = serial();
     let (_tmp, a, b) = dirs();

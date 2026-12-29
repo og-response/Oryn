@@ -813,7 +813,7 @@ impl Workspace {
         }
         if !self.dual {
             // The path was for the pane that goes away, not for the one that stays.
-            if self.active == 1 && matches!(self.dialog, Some(Dialog::GoTo)) {
+            if matches!(self.dialog, Some(Dialog::GoTo { side: 1 })) {
                 self.close_prompt(window, cx);
             }
             self.stop_sync(cx);
