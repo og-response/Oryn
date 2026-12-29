@@ -579,6 +579,10 @@ impl Workspace {
         if !self.dual {
             return;
         }
+        // The path was for a pane that now stands on the other side.
+        if matches!(self.dialog, Some(Dialog::GoTo)) {
+            self.close_prompt(window, cx);
+        }
         self.tabs.swap(0, 1);
         self.tab_ix.swap(0, 1);
         self.remember_paths(cx);

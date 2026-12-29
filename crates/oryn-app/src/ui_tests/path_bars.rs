@@ -129,6 +129,25 @@ fn hiding_the_right_pane_closes_its_path_dialog_and_keeps_the_left_one(cx: &mut 
 }
 
 #[gpui_kit::test]
+fn swapping_the_panes_closes_the_path_dialog_so_no_other_pane_moves(cx: &mut TestAppContext) {
+    let _serial = serial();
+    let (_tmp, a, b) = dirs();
+    let sub = b.join("sub");
+    std::fs::create_dir_all(&sub).unwrap();
+    let (window, ws) = open_with_bars(cx, &a, &b);
+    for pencil in ["pane-1-path-edit", "pane-0-path-edit"] {
+        let (left, right) = (pane_path(cx, &ws, 0), pane_path(cx, &ws, 1));
+        click(cx, window, pencil);
+        assert_eq!(dialog_kind_of(cx, &ws), Some("goto"));
+        type_path(cx, window, &ws, &sub);
+        send(cx, window, crate::actions::SwapPanes);
+        assert_eq!(dialog_kind_of(cx, &ws), None, "{pencil}");
+        assert_eq!(pane_path(cx, &ws, 0), right, "{pencil}");
+        assert_eq!(pane_path(cx, &ws, 1), left, "{pencil}");
+    }
+}
+
+#[gpui_kit::test]
 fn a_mouse_back_button_over_a_path_steps_that_pane(cx: &mut TestAppContext) {
     let _serial = serial();
     let (_tmp, a, b) = dirs();
