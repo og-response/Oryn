@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Choose where the toolbar sits, on Windows and Linux. Settings > Toolbar > Position puts it at the top, at the bottom above the status bar, or in a column on the left or right of the files. It starts at the top, moves at once and stays there after a restart. Show shortcuts, in the same place and off by default, writes the keyboard shortcut of each command on its button and follows the keys you set in Settings > Keyboard.
 - Copy to other pane and Move to other pane buttons in the toolbar, on Windows and Linux. They do the same as F5 and F6. With one pane they are dimmed.
+- Path bar in each pane, on Windows and Linux (Settings, Window), off at first. With two panes, each one gets its own path above its files, so one click opens a folder in either pane without selecting that pane first. The pencil and folders that open while you drag work on the pane they belong to. The search field moves next to the toolbar, or stays at the top of the window when the toolbar is somewhere else.
 
 ### Changed
 - On macOS the new window is now Oryn. It opens when Oryn starts, with the folder you had open last and your Favourites in the sidebar. The button for an update is at the bottom of the window.

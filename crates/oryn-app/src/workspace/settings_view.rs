@@ -29,6 +29,7 @@ enum Toggle {
     UseTrash,
     VerifyCopies,
     Dual,
+    PathBars,
     Sidebar,
     StartOnHome,
     FolderSizes,
@@ -52,7 +53,7 @@ pub(crate) const HIDDEN_HELP: &str = if cfg!(windows) {
     "List files and folders whose names start with a dot."
 };
 
-const TOGGLES: [(Toggle, Section, &str, &str, &str); 24] = [
+const TOGGLES: [(Toggle, Section, &str, &str, &str); 25] = [
     (
         Toggle::ShowHidden,
         Section::Files,
@@ -94,6 +95,13 @@ const TOGGLES: [(Toggle, Section, &str, &str, &str); 24] = [
         "settings-dual",
         "Dual pane",
         "Show two file panes side by side.",
+    ),
+    (
+        Toggle::PathBars,
+        Section::Window,
+        "settings-path-bars",
+        "Path bar in each pane",
+        "With two panes, show a path above each one, so one click opens a folder in either pane.",
     ),
     (
         Toggle::Sidebar,
@@ -350,6 +358,7 @@ impl Workspace {
             Toggle::UseTrash => self.settings.use_trash,
             Toggle::VerifyCopies => self.settings.verify_copies,
             Toggle::Dual => self.dual,
+            Toggle::PathBars => self.settings.path_bar_per_pane,
             Toggle::Sidebar => self.sidebar,
             Toggle::StartOnHome => self.settings.start_on_home,
             Toggle::FolderSizes => self.settings.auto_folder_sizes,
@@ -387,6 +396,7 @@ impl Workspace {
                     window.focus(f, cx);
                 }
             }
+            Toggle::PathBars => self.settings.path_bar_per_pane = !self.settings.path_bar_per_pane,
             Toggle::Sidebar => self.toggle_sidebar(&ToggleSidebar, window, cx),
             Toggle::Preview => self.toggle_preview_panel(&TogglePreviewPanel, window, cx),
             Toggle::SelectionBar => self.settings.selection_bar = !self.settings.selection_bar,
