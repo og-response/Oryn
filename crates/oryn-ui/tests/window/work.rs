@@ -5,6 +5,8 @@ use oryn_ui::{Choice, Clash, Clashes, Facts, Mode, Outcome, Selected, Work};
 
 use crate::stage::{COMMAND, SHIFT, Stage};
 
+/// Whether "a" and "A" are two names.
+const TWO_NAMES: bool = cfg!(target_os = "linux");
 const TRASH: &str = if cfg!(windows) {
     "Recycle Bin"
 } else {
@@ -201,6 +203,8 @@ fn a_name_that_is_taken_is_not_asked_for() {
     stage.click("b.txt");
     stage.key("f2");
     fill(&mut stage, "Name", "A.JPG");
+    assert_eq!(stage.has_text("This name is taken."), !TWO_NAMES);
+    fill(&mut stage, "Name", "a.jpg");
     assert!(stage.has_text("This name is taken."));
     stage.key("enter");
     assert!(dialog(&stage).is_some(), "it stays open");
@@ -273,7 +277,12 @@ fn a_new_folder_has_a_free_name_from_the_start() {
     stage.key("f7");
     stage.key("enter");
     assert_eq!(stage.window.next_work(), folder("New folder"));
-    stage.change("/home", |names| names.push("new Folder/".into()));
+    let taken = if TWO_NAMES {
+        "New folder/"
+    } else {
+        "new Folder/"
+    };
+    stage.change("/home", |names| names.push(taken.into()));
     stage.click("New folder");
     stage.key("enter");
     assert_eq!(stage.window.next_work(), folder("New folder 2"));
