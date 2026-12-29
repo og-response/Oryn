@@ -9,6 +9,7 @@ use organza::{Key, NodeId, PressEvent, Ui};
 use organza_files::SortKey;
 
 use crate::rename::Letters;
+use crate::system::MAC;
 use crate::view::{Mode, RowHeight};
 use crate::work::Choice;
 
@@ -45,8 +46,10 @@ pub(crate) enum Message {
     /// Ask for the name of a new folder, or for new names for the selected files.
     NewFolder,
     Rename,
-    /// Hold the selected files for Paste.
-    Copy,
+    /// Hold the selected files for Paste, which moves them if `moves`.
+    Copy {
+        moves: bool,
+    },
     Paste {
         moves: bool,
     },
@@ -123,6 +126,26 @@ impl Inbox {
 
 /// The message of a key that nothing with the focus used.
 pub(crate) fn for_key(key: &Key) -> Option<Message> {
+    let own = if MAC { None } else { off_the_mac(key) };
+    own.or_else(|| on_every_system(key))
+}
+
+/// What people press on Windows and Linux, and on macOS for nothing or for something else.
+fn off_the_mac(key: &Key) -> Option<Message> {
+    if key.shift || key.control {
+        return None;
+    }
+    match (key.command, key.option, key.name.as_str()) {
+        (false, false, "delete") => Some(Message::Trash),
+        (false, false, "backspace") | (false, true, "up") => Some(Message::Up),
+        (false, true, "left") => Some(Message::Back),
+        (false, true, "right") => Some(Message::Forward),
+        (true, false, "x") => Some(Message::Copy { moves: true }),
+        _ => None,
+    }
+}
+
+fn on_every_system(key: &Key) -> Option<Message> {
     let step = |step| {
         Some(Message::Step {
             step,
@@ -161,7 +184,7 @@ pub(crate) fn for_key(key: &Key) -> Option<Message> {
             "w" => Some(Message::CloseThisTab),
             "1" => Some(Message::Show(Mode::List)),
             "2" => Some(Message::Show(Mode::Grid)),
-            "c" => Some(Message::Copy),
+            "c" => Some(Message::Copy { moves: false }),
             "v" => Some(Message::Paste { moves }),
             "z" => Some(Message::Undo),
             "backspace" => Some(Message::Trash),
@@ -209,5 +232,20 @@ mod tests {
         assert_eq!(message("cmd-shift-backspace"), None);
         assert_eq!(message("ctrl-down"), None);
         assert_eq!(message("alt-enter"), None);
+    }
+
+    #[test]
+    fn windows_and_linux_have_keys_of_their_own() {
+        for (key, right) in [
+            ("delete", Message::Trash),
+            ("backspace", Message::Up),
+            ("alt-up", Message::Up),
+            ("alt-left", Message::Back),
+            ("alt-right", Message::Forward),
+            ("cmd-x", Message::Copy { moves: true }),
+        ] {
+            assert_eq!(message(key), (!MAC).then_some(right), "{key}");
+            assert_eq!(message(&format!("shift-{key}")), None);
+        }
     }
 }

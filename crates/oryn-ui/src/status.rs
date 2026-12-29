@@ -9,6 +9,7 @@ use crate::format;
 use crate::icons::Glyph;
 use crate::kit::{Kit, at, line, show};
 use crate::message::Message;
+use crate::system::TRASH;
 
 /// What can be done about the last thing.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -68,7 +69,7 @@ impl Status {
                     .child(kit.text_button("Quick View", "F3", None))
                     .child(kit.text_button("Rename", "F2", Some(Message::Rename)))
                     .child(kit.text_button("Compress", "", None))
-                    .child(kit.text_button("Trash", "F8", Some(Message::Trash))),
+                    .child(kit.text_button(TRASH, "F8", Some(Message::Trash))),
             )
             .child(
                 kit.text_button("Clear", "", Some(Message::ClearSelection))

@@ -390,7 +390,10 @@ mod tests {
             ..Rule::default()
         };
         assert_eq!(renamed(&rule("1", ""), &["a1.png", "a.png"]).1, 1);
-        assert_eq!(renamed(&rule("a1", "taken"), &["a1.png"]).1, 1);
+        assert_eq!(renamed(&rule("a1", "Taken"), &["a1.png"]).1, 1);
+        // On Linux it is another name.
+        let same = usize::from(!cfg!(target_os = "linux"));
+        assert_eq!(renamed(&rule("a1", "taken"), &["a1.png"]).1, same);
         assert_eq!(renamed(&rule("a1", ""), &["a1.png", "b.png"]).1, 1);
         assert_eq!(renamed(&rule("a", "a/b"), &["a.png"]).1, 1);
         // `2` goes to `22` and `22` to `2222`: none is in the way of another.

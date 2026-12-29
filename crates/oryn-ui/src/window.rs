@@ -20,6 +20,7 @@ use crate::pictures::{PictureRequest, PictureTicket, Pictures};
 use crate::sidebar::{self, PlaceGroup, Sidebar};
 use crate::status::{Offer, Status};
 use crate::strip::Strip;
+use crate::system::MAC;
 use crate::toolbar::Toolbar;
 use crate::view::{ICON, Mode, View, sort_clicked};
 use jobs::Jobs;
@@ -194,6 +195,16 @@ impl Window {
 
     pub fn view(&self) -> View {
         self.view
+    }
+
+    /// Shows other places in the sidebar.
+    pub fn set_places(&mut self, ui: &mut Ui, places: Vec<PlaceGroup>) {
+        if places != self.places {
+            self.places = places;
+            self.parts.sidebar.fill(ui, &self.places);
+            let open = &self.tabs[self.current].open;
+            self.parts.sidebar.mark(ui, open.path());
+        }
     }
 
     /// Changes how everything looks. Another theme builds the window again.
@@ -813,8 +824,11 @@ impl App for Window {
         // A press before the key may have opened something.
         self.hear(ui);
         if message == Message::CloseThisTab && self.tabs.len() == 1 {
-            // The last tab goes with the window, by the menu of the system.
-            return false;
+            // The last tab goes with the window. On macOS the menu of the system closes it.
+            if !MAC {
+                ui.close_window();
+            }
+            return !MAC;
         }
         // What is open above the window has the keyboard. The View panel shows
         // the keys of the views, so they work there.

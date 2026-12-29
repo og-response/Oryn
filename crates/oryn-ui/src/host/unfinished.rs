@@ -1,6 +1,5 @@
 use std::fs::{self, File};
-use std::io::Write;
-use std::os::unix::ffi::{OsStrExt, OsStringExt};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 const NAME: &str = "copying-";
@@ -15,14 +14,16 @@ impl Mark {
     pub fn new(notes: &Path, to: &[&Path]) -> Option<Mark> {
         let path = notes.join(format!("{NAME}{}", std::process::id()));
         fs::create_dir_all(notes).ok()?;
+        let folders = to.iter().map(|folder| folder.to_str());
+        let text: String = folders
+            .map(|folder| Some(format!("{}\0", folder?)))
+            .collect::<Option<_>>()?;
         let mut options = File::options();
-        let options = options.read(true).append(true).create(true);
+        let options = options.read(true).write(true).create(true).truncate(false);
         let mut file = options.open(&path).ok()?;
         file.try_lock().ok()?;
-        let before = file.metadata().ok()?.len();
-        let folders = to.iter().map(|folder| folder.as_os_str().as_bytes());
-        let text: Vec<u8> = folders.flat_map(|folder| [folder, &[0]].concat()).collect();
-        file.write_all(&text).ok()?;
+        let before = file.seek(SeekFrom::End(0)).ok()?;
+        file.write_all(text.as_bytes()).ok()?;
         Some(Mark { path, file, before })
     }
 }
@@ -45,18 +46,18 @@ pub fn clear(notes: &Path) {
         };
         let path = file.path();
         let open = File::open(&path).ok();
-        let Some(_lock) = open.filter(|file| file.try_lock().is_ok()) else {
+        let Some(mut locked) = open.filter(|file| file.try_lock().is_ok()) else {
             continue;
         };
-        let Ok(folders) = fs::read(&path) else {
+        let mut folders = String::new();
+        if locked.read_to_string(&mut folders).is_err() {
             continue;
+        }
+        let folders = folders.split('\0').filter(|folder| !folder.is_empty());
+        let stays = |folder: &&str| {
+            let folder = Path::new(folder);
+            organza_files::clear_unfinished(folder, process).is_err()
         };
-        let folders = folders
-            .split(|&byte| byte == 0)
-            .filter(|folder| !folder.is_empty());
-        let folders = folders.map(<[u8]>::to_vec);
-        let folders = folders.map(|folder| PathBuf::from(std::ffi::OsString::from_vec(folder)));
-        let stays = |folder: &PathBuf| organza_files::clear_unfinished(folder, process).is_err();
         if folders.filter(stays).count() == 0 {
             let _ = fs::remove_file(path);
         }

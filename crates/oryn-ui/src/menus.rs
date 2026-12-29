@@ -3,24 +3,31 @@
 use organza::{Key, Menu, MenuItem};
 
 use crate::message::{Inbox, Message};
+use crate::system::{MAC, TRASH};
 use crate::view::Mode;
 
 /// The menu of the selected files.
 pub(crate) fn files(inbox: &Inbox) -> Menu {
     let item = |title, key, message| item(inbox, title, key, message);
-    Menu::new("Selected files")
+    let menu = Menu::new("Selected files")
         .item(item("Open", "enter", Some(Message::Open)))
         .item(item("Quick View", "f3", None))
         .separator()
         .item(item("Copy to…", "f5", Some(Message::Send { moves: false })))
         .item(item("Move to…", "f6", Some(Message::Send { moves: true })))
-        .item(item("Copy", "cmd-c", Some(Message::Copy)))
-        .item(item("Add to Shelf", "", None))
+        .item(item("Copy", "cmd-c", Some(Message::Copy { moves: false })));
+    // The Finder has none for files: there Paste says whether they move.
+    let menu = if MAC {
+        menu
+    } else {
+        menu.item(item("Cut", "cmd-x", Some(Message::Copy { moves: true })))
+    };
+    menu.item(item("Add to Shelf", "", None))
         .separator()
         .item(item("Rename", "f2", Some(Message::Rename)))
         .item(item("Compress", "", None))
         .separator()
-        .item(item("Move to Trash", "f8", Some(Message::Trash)).danger())
+        .item(item(&format!("Move to {TRASH}"), "f8", Some(Message::Trash)).danger())
         .separator()
         .item(item("All commands", "cmd-p", None))
 }
@@ -70,13 +77,15 @@ mod tests {
             let keys = menu.items.iter().filter_map(MenuItem::key);
             keys.map(Key::label).collect()
         };
-        assert_eq!(
-            keys(files(&inbox)),
-            ["↩", "F3", "F5", "F6", "⌘C", "F2", "F8", "⌘P"]
-        );
-        assert_eq!(
-            keys(folder(&inbox)),
-            ["F7", "⌘V", "F9", "⌘1", "⌘2", "⌘A", "⇧⌘F", "⌘P"]
-        );
+        let (of_files, of_folder) = if MAC {
+            ("↩ F3 F5 F6 ⌘C F2 F8 ⌘P", "F7 ⌘V F9 ⌘1 ⌘2 ⌘A ⇧⌘F ⌘P")
+        } else {
+            (
+                "Enter F3 F5 F6 Ctrl+C Ctrl+X F2 F8 Ctrl+P",
+                "F7 Ctrl+V F9 Ctrl+1 Ctrl+2 Ctrl+A Ctrl+Shift+F Ctrl+P",
+            )
+        };
+        assert_eq!(keys(files(&inbox)).join(" "), of_files);
+        assert_eq!(keys(folder(&inbox)).join(" "), of_folder);
     }
 }

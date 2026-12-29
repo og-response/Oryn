@@ -22,6 +22,7 @@ See [README.md](README.md#run-from-source) for the Linux system libraries.
    cargo fmt -p oryn-app -p oryn-core --check
    cargo clippy --workspace --all-targets -- -D warnings
    cargo test --workspace
+   (cd crates/oryn-ui && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test)
    ```
 
 4. Open a **Pull Request** against `main`.
@@ -30,13 +31,14 @@ See [README.md](README.md#run-from-source) for the Linux system libraries.
 
 ### Rust
 
-- Run `cargo fmt -p oryn-app -p oryn-core` before committing.
+- Run `cargo fmt -p oryn-app -p oryn-core`, and `cargo fmt` in `crates/oryn-ui`, before committing.
 - All Clippy warnings are treated as errors in CI (`-D warnings`).
 - Prefer `?` and error values over `.unwrap()`, because a panic closes the app.
 - Layering:
   - `crates/oryn-core` holds file services, the VFS, safe file operations and the logic behind search, Git, compare, find and replace, checksums, tags, previews and updates. Put testable logic here.
-  - `crates/oryn-app` holds the GPUI interface: the workspace, panes, dialogs, Quick View, the terminal and the tool sheets.
-- Run slow work off the UI thread with `cx.background_spawn` (see `tools::run_bg`).
+  - `crates/oryn-ui` holds the window, on [Organza](https://github.com/og-response/organza). Outside `src/host` it reads no disk.
+  - `crates/oryn-app` is the program: it starts the window and updates Oryn.
+- Run slow work off the UI thread (see `Outbox::start` in `crates/oryn-ui/src/host/browser.rs`).
 - Give every interactive element a role and an accessible label.
 
 ## What to Work On

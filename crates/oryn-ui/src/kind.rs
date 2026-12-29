@@ -2,6 +2,8 @@
 
 use organza::{Color, rgb};
 
+use crate::system::MAC;
+
 /// The look and the words for a file.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Kind {
@@ -107,7 +109,7 @@ pub(crate) fn kind(name: &str, folder: bool) -> Kind {
 
 /// Whether a folder of this name is an application, which opens as a file does.
 pub(crate) fn is_app(name: &str) -> bool {
-    name.len() > 4 && name.to_lowercase().ends_with(".app")
+    MAC && name.len() > 4 && name.to_lowercase().ends_with(".app")
 }
 
 /// Whether the host can make a picture of a file with this name.

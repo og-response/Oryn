@@ -2,10 +2,10 @@
 Type=Application
 Name=Oryn
 GenericName=File Manager
-Comment=Fast dual-pane file manager
-Exec=oryn %F
+Comment=Fast file manager
+Exec=oryn %f
 Icon=com.kaventro.Oryn
 Terminal=false
 Categories=System;FileTools;FileManager;Utility;
 MimeType=inode/directory;
-StartupWMClass=com.kaventro.Oryn
+StartupWMClass=oryn

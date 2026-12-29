@@ -9,6 +9,7 @@ use organza_files::SortKey;
 
 use crate::kit::{Kit, Segments, at, show};
 use crate::message::Message;
+use crate::system;
 use crate::view::{ICON, Mode, RowHeight, VIEWS, View, ViewInfo, sort_arrow};
 
 const SORTS: [(&str, SortKey); 3] = [
@@ -173,7 +174,7 @@ fn view_tile(kit: &Kit, info: &ViewInfo, (tile, tone_slot): &(Slot, Slot)) -> El
                 .w_full()
                 .px(2.)
                 .child(text(info.label).font_weight(FONT_SEMIBOLD))
-                .child(text(info.key).text_color(colors.dim)),
+                .child(text(system::key(info.key)).text_color(colors.dim)),
         )
 }
 

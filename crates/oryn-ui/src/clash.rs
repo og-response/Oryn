@@ -12,6 +12,7 @@ use crate::kind::kind;
 use crate::kit::{Kit, SMALL, Segments, at, line};
 use crate::message::Message;
 use crate::symbol::{Frame, Symbol};
+use crate::system::TRASH;
 use crate::work::{Choice, Clash, Clashes, Facts, Work};
 
 const CHOICES: [(&str, Choice); 3] = [
@@ -175,11 +176,11 @@ impl ClashDialog {
             count => format!("Copy {}", format::items(count)),
         };
         let note = if self.choices.contains(&Choice::Replace) {
-            "What is replaced goes to the Trash."
+            format!("What is replaced goes to the {TRASH}.")
         } else {
-            "Keep both adds a number to the new name."
+            "Keep both adds a number to the new name.".into()
         };
-        self.bar.show(ui, &self.kit, &go, true, note, false);
+        self.bar.show(ui, &self.kit, &go, true, &note, false);
     }
 
     pub fn settle(&mut self, ui: &mut Ui) {

@@ -8,20 +8,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Added
-- On Windows and Linux, Ctrl+= (or Ctrl++, also on the number pad) makes the whole interface larger, Ctrl+- makes it smaller and Ctrl+0 puts it back to 14 px. The choice is kept after a restart. The commands are also in the command palette and on the Keyboard page.
+## [0.1.2] - 2026-12-29
 
 ### Changed
-- On Windows and Linux, Interface scale in Settings is now Interface size with three choices: 12, 14 or 16 px. That is the size of the main text, and rows, buttons, icons and columns follow it. 14 px is the default. A scale of 80% or 90% becomes 12 px, 100% or 110% becomes 14 px, and 125% or 150% becomes 16 px.
-- Text in the whole app uses the same three steps: 12 px for dates and notes, 14 px for names and buttons and 16 px for titles, instead of ten sizes from 10.5 to 18 px. The terminal text is 14 px.
-- The size of the icons in Grid View is now Ctrl+Alt+= and Ctrl+Alt+-, because Ctrl+= and Ctrl+- scale the interface. Ctrl with the mouse wheel works as before.
+- The new window is now Oryn on macOS, Windows and Linux: tabs, a list and a grid, search by name, picture previews, and copy, move, rename and Trash with Undo. It opens with the folder you had open last and your Favourites in the sidebar. The button for an update is at the bottom of the window.
+- On Windows and Linux it has the keys people know there: Delete, Backspace, Alt with the arrows, and Ctrl+X. On Windows it says Recycle Bin, and refuses names that Windows cannot have.
+- The sidebar shows all disks, on every system.
+- Oryn for macOS needs macOS 14 or newer. On macOS 11 to 13 stay on 0.0.22 and do not click Update: the new version does not open there.
 
-### Fixed
-- The list no longer cuts its dates or pushes the size to the edge when the interface is large or the window is small. The columns share the room there is, and a tight list writes the date shorter, such as `19:03`, `Yesterday` or `28 Sep`. When even that does not fit, Dimensions, Length and then the date make way so file names stay readable. The path in the status bar no longer touches the Terminal button.
-- A long path in the path bar hides whole parent folders instead of cutting a name in half.
-- A long file name in the Git tool no longer covers the Discard and stage buttons. Rest the pointer on it to see the full path.
+### Removed
+- The old window, on every system, and with it what the new one does not have yet: two panes, column view, the terminal, servers, archives, encryption, the tools, Quick View, the command palette, settings, hidden files, deleting for good, permissions, tags, and dragging files. Your settings, tags and saved servers stay on the disk. 0.0.22 is the last version with the old window.
+
+### Security
+- Updates are signed. Oryn installs an update only when its checksums carry the signature of the Oryn release key.
 
 ## [0.1.1] - 2026-12-29
+
+Not published. 0.1.2 came out in its place.
 
 ### Added
 - Choose where the toolbar sits, on Windows and Linux. Settings > Toolbar > Position puts it at the top, at the bottom above the status bar, or in a column on the left or right of the files. It starts at the top, moves at once and stays there after a restart. Show shortcuts, in the same place and off by default, writes the keyboard shortcut of each command on its button and follows the keys you set in Settings > Keyboard.

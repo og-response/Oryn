@@ -2,16 +2,16 @@ use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::fs;
 use std::io::{self, ErrorKind};
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
-use std::time::{Duration, Instant, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use crate::system::{TRASH, folded};
 use crate::{Choice, Clash, Clashes, Facts, Outcome, Selected, items};
-use organza_files::Moved;
+use organza_files::{FileId, Moved};
 
 #[path = "past.rs"]
 mod past;
@@ -405,7 +405,7 @@ impl Desk {
                 return Err(match organza_files::rename(now, before) {
                     Ok(()) => error,
                     Err(_) => io::Error::other(format!(
-                        "{}. The file that it was to replace is in the Trash",
+                        "{}. The file that it was to replace is in the {TRASH}",
                         why(&error)
                     )),
                 });
@@ -415,7 +415,7 @@ impl Desk {
         if let Moved::Left(error) = moved {
             let mut left = why(&error);
             if old.is_some() {
-                left.push_str(". The file that was replaced is in the Trash");
+                left.push_str(&format!(". The file that was replaced is in the {TRASH}"));
             }
             return Ok(Put {
                 path,
@@ -495,7 +495,7 @@ impl Desk {
     }
 
     fn throw(&mut self, files: &[PathBuf]) -> Outcome {
-        let words = format!("Moving {} to the Trash", items(files.len()));
+        let words = format!("Moving {} to the {TRASH}", items(files.len()));
         let mut progress = self.progress(words, files.len() as u64);
         let (mut count, mut steps) = (Count::default(), Vec::new());
         for file in files {
@@ -515,7 +515,7 @@ impl Desk {
             progress.done += 1;
         }
         Outcome {
-            words: count.words("Moved", " to the Trash", files.len()),
+            words: count.words("Moved", &format!(" to the {TRASH}"), files.len()),
             undo: self.keep(steps, false),
             made: None,
         }
@@ -535,15 +535,13 @@ fn rename_all(
     progress: &mut Progress,
 ) -> Result<(), (String, io::Error)> {
     let owners = names.iter().enumerate();
-    let owners: HashMap<String, usize> = owners
-        .map(|(i, (old, _))| (old.to_lowercase(), i))
-        .collect();
+    let owners: HashMap<String, usize> = owners.map(|(i, (old, _))| (folded(old), i)).collect();
     let mut started = HashSet::new();
     for first in 0..names.len() {
         let (mut chain, mut next) = (Vec::new(), Some(first));
         while let Some(i) = next.filter(|&i| started.insert(i)) {
             chain.push(i);
-            let owner = owners.get(&names[i].1.to_lowercase()).copied();
+            let owner = owners.get(&folded(&names[i].1)).copied();
             next = owner.filter(|&owner| owner != i);
         }
         let circle = chain.len() > 1 && next == chain.first().copied();
@@ -650,24 +648,24 @@ fn as_written(path: &Path) -> PathBuf {
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 struct Id {
-    number: (u64, u64),
+    file: FileId,
     size: u64,
-    modified: (i64, i64),
+    modified: Option<SystemTime>,
 }
 
 impl Id {
     fn of(path: &Path) -> io::Result<Id> {
         let facts = fs::symlink_metadata(path)?;
         Ok(Id {
-            number: (facts.dev(), facts.ino()),
+            file: FileId::of(path)?,
             size: facts.len(),
-            modified: (facts.mtime(), facts.mtime_nsec()),
+            modified: facts.modified().ok(),
         })
     }
 
     fn is_same(&self, other: &Id) -> bool {
         let empty = self.size == 0 && other.size == 0;
-        self.number == other.number || (empty && self.modified == other.modified)
+        self.file == other.file || (empty && self.modified == other.modified)
     }
 }
 
@@ -691,14 +689,16 @@ fn holds(above: &Path, path: &Path) -> bool {
 }
 
 fn is_in(file: &Path, to: &Path) -> bool {
-    let id = |path: &Path| fs::metadata(path).map(|facts| (facts.dev(), facts.ino()));
-    let folder = file.parent().and_then(|folder| id(folder).ok());
-    folder.is_some() && folder == id(to).ok()
+    let id = |path: &Path| FileId::of(&path.canonicalize().ok()?).ok();
+    let folder = file.parent().and_then(id);
+    folder.is_some() && folder == id(to)
 }
 
 fn is_same_disk(a: &Path, b: &Path) -> bool {
-    let disk = |path: &Path| fs::symlink_metadata(path).map(|facts| facts.dev()).ok();
-    disk(a) == disk(b)
+    match (FileId::of(a), FileId::of(b)) {
+        (Ok(a), Ok(b)) => a.is_on_disk_of(b),
+        (a, b) => a.is_err() && b.is_err(),
+    }
 }
 
 fn name_of(path: &Path) -> String {

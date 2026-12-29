@@ -17,8 +17,12 @@ pub struct Selected {
 pub enum Work {
     /// Open the files in the applications that are made for them.
     Open(Selected),
-    /// Hold the files for [`Work::Paste`], here and in other applications.
-    Copy(Selected),
+    /// Hold the files for [`Work::Paste`], here and in other applications. That
+    /// moves them if `moves`, whatever it says itself.
+    Copy {
+        files: Selected,
+        moves: bool,
+    },
     /// Put the files that were copied into this folder, or move them there.
     Paste {
         folder: String,

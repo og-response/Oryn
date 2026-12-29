@@ -1,7 +1,7 @@
 [package]
 name = "oryn-ui"
 description = "Oryn's window on Organza. It shows rows it is given and says what the user did."
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 license = "AGPL-3.0-only"
 publish = false
@@ -9,12 +9,13 @@ publish = false
 [workspace]
 
 [dependencies]
-organza = { git = "https://github.com/og-response/organza", rev = "93365225e42a392ca55fbe860435db3334832d39" }
-organza-files = { git = "https://github.com/og-response/organza", rev = "93365225e42a392ca55fbe860435db3334832d39" }
-organza-widgets = { git = "https://github.com/og-response/organza", rev = "93365225e42a392ca55fbe860435db3334832d39" }
+organza = { git = "https://github.com/og-response/organza", rev = "c9a63430846b7b419d6f578184b1493889306a45" }
+organza-desktop = { git = "https://github.com/og-response/organza", rev = "c9a63430846b7b419d6f578184b1493889306a45" }
+organza-files = { git = "https://github.com/og-response/organza", rev = "c9a63430846b7b419d6f578184b1493889306a45" }
+organza-widgets = { git = "https://github.com/og-response/organza", rev = "c9a63430846b7b419d6f578184b1493889306a45" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-organza-macos = { git = "https://github.com/og-response/organza", rev = "93365225e42a392ca55fbe860435db3334832d39" }
+organza-macos = { git = "https://github.com/og-response/organza", rev = "c9a63430846b7b419d6f578184b1493889306a45" }
 
 [profile.release]
 opt-level = 3

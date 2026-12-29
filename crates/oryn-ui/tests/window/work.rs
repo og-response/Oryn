@@ -5,6 +5,14 @@ use oryn_ui::{Choice, Clash, Clashes, Facts, Mode, Outcome, Selected, Work};
 
 use crate::stage::{COMMAND, SHIFT, Stage};
 
+/// Whether "a" and "A" are two names.
+const TWO_NAMES: bool = cfg!(target_os = "linux");
+const TRASH: &str = if cfg!(windows) {
+    "Recycle Bin"
+} else {
+    "Trash"
+};
+
 fn selected(folder: &str, names: &[&str]) -> Selected {
     Selected {
         folder: folder.into(),
@@ -92,12 +100,16 @@ fn the_keys_ask_for_what_they_stand_for_with_the_selected_files() {
         files: home(&["Work", "c.pdf"]),
         moves,
     };
+    let copy = |files| Work::Copy {
+        files,
+        moves: false,
+    };
     let paste = |moves| Work::Paste {
         folder: "/home".into(),
         moves,
     };
     for (key, held, work) in [
-        ("c", COMMAND, Work::Copy(files.clone())),
+        ("c", COMMAND, copy(files.clone())),
         ("v", COMMAND, paste(false)),
         ("v", option, paste(true)),
         ("f5", KeyModifiers::default(), send(false)),
@@ -116,19 +128,19 @@ fn the_keys_ask_for_what_they_stand_for_with_the_selected_files() {
 fn the_menu_and_the_row_at_the_bottom_ask_for_the_same() {
     let mut stage = Stage::new(Mode::List);
     stage.click("b.txt");
-    // The sidebar has a "Trash" too.
+    // The sidebar has it too.
     let row = stage.node(Role::Group, "Selected files").expect("the row");
     let tree = stage.ui.access_tree();
     let button = tree
         .iter()
-        .find(|n| n.parent == Some(row.id) && n.label == "Trash");
+        .find(|n| n.parent == Some(row.id) && n.label == TRASH);
     stage.click_at(button.expect("the button").bounds.center());
     let trash = Work::Trash(home(&["b.txt"]));
     assert_eq!(stage.window.next_work(), Some(trash.clone()));
     let at = stage.middle("b.txt");
     stage.press_with(PointerButton::Secondary, at);
     let item = stage
-        .node(Role::MenuItem, "Move to Trash")
+        .node(Role::MenuItem, &format!("Move to {TRASH}"))
         .expect("the item");
     stage.click_at(item.bounds.center());
     assert_eq!(stage.window.next_work(), Some(trash));
@@ -143,9 +155,11 @@ fn files_open_and_a_folder_is_gone_to() {
     stage.double_click("b.txt");
     let open = |names: &[&str]| Some(Work::Open(home(names)));
     assert_eq!(stage.window.next_work(), open(&["b.txt"]));
-    stage.double_click("Notes.app");
-    assert_eq!(stage.window.next_work(), open(&["Notes.app"]));
-    assert_eq!(stage.tiles().len(), 6, "an application is not gone into");
+    if cfg!(target_os = "macos") {
+        stage.double_click("Notes.app");
+        assert_eq!(stage.window.next_work(), open(&["Notes.app"]));
+        assert_eq!(stage.tiles().len(), 6, "an application is not gone into");
+    }
     select(&mut stage, &["Photos", "a.jpg", "b.txt"]);
     stage.key("enter");
     assert_eq!(stage.window.next_work(), open(&["a.jpg", "b.txt"]));
@@ -189,6 +203,8 @@ fn a_name_that_is_taken_is_not_asked_for() {
     stage.click("b.txt");
     stage.key("f2");
     fill(&mut stage, "Name", "A.JPG");
+    assert_eq!(stage.has_text("This name is taken."), !TWO_NAMES);
+    fill(&mut stage, "Name", "a.jpg");
     assert!(stage.has_text("This name is taken."));
     stage.key("enter");
     assert!(dialog(&stage).is_some(), "it stays open");
@@ -258,11 +274,16 @@ fn a_new_folder_has_a_free_name_from_the_start() {
             name: name.into(),
         })
     };
-    stage.key("f7");
+    stage.click("New folder");
     stage.key("enter");
     assert_eq!(stage.window.next_work(), folder("New folder"));
-    stage.change("/home", |names| names.push("new Folder/".into()));
-    stage.click("New folder");
+    let taken = if TWO_NAMES {
+        "New folder/"
+    } else {
+        "new Folder/"
+    };
+    stage.change("/home", |names| names.push(taken.into()));
+    stage.key("f7");
     stage.key("enter");
     assert_eq!(stage.window.next_work(), folder("New folder 2"));
     let held = KeyModifiers {
@@ -393,7 +414,7 @@ fn files_whose_names_are_taken_are_asked_about_one_by_one_or_all_at_once() {
         stage.click_at(button.bounds.center());
     };
     press(&mut stage, "For all files", 0, "Replace");
-    assert!(stage.has_text("What is replaced goes to the Trash."));
+    assert!(stage.has_text(&format!("What is replaced goes to the {TRASH}.")));
     press(&mut stage, "What to do", 1, "Skip");
     stage.click("Copy 4 items");
     let settled = Work::Settle(Some(vec![Choice::Replace, Choice::Skip]));
