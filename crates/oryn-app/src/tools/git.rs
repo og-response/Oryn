@@ -5,6 +5,7 @@ use oryn_core::tools::repo::{self, Change, Commit, DiffLine, LineKind, Status};
 
 use super::*;
 use crate::theme::{mono_font, palette};
+use crate::tooltip::tip;
 
 pub struct GitTool {
     dir: PathBuf,
@@ -260,6 +261,15 @@ impl GitTool {
             )
             .child(
                 div()
+                    .id((
+                        if staged {
+                            "staged-path"
+                        } else {
+                            "unstaged-path"
+                        },
+                        ix,
+                    ))
+                    .tooltip(tip(c.path.clone()))
                     .flex_1()
                     .min_w_0()
                     .flex()

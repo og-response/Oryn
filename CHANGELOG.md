@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - The list no longer cuts its dates or pushes the size to the edge when the interface is large or the window is small. The columns share the room there is, and a tight list writes the date shorter, such as `19:03`, `Yesterday` or `28 Sep`. When even that does not fit, Dimensions, Length and then the date make way so file names stay readable. The path in the status bar no longer touches the Terminal button.
 - A long path in the path bar hides whole parent folders instead of cutting a name in half.
-- A long file name in the Git tool no longer covers the Discard and stage buttons.
+- A long file name in the Git tool no longer covers the Discard and stage buttons. Rest the pointer on it to see the full path.
 
 ## [0.1.1] - 2026-12-29
 
