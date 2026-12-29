@@ -5,6 +5,7 @@ use oryn_core::tools::repo::{self, Change, Commit, DiffLine, LineKind, Status};
 
 use super::*;
 use crate::theme::{mono_font, palette};
+use crate::tooltip::tip;
 
 pub struct GitTool {
     dir: PathBuf,
@@ -228,8 +229,9 @@ impl GitTool {
         };
         let p2 = path.clone();
         let change = c.clone();
+        let group = if staged { "staged" } else { "unstaged" };
         div()
-            .id((if staged { "staged" } else { "unstaged" }, ix))
+            .id((group, ix))
             .group("change")
             .h(px(28.0))
             .px(px(10.0))
@@ -248,7 +250,7 @@ impl GitTool {
             .child(
                 div()
                     .w(px(14.0))
-                    .text_size(px(11.0))
+                    .text_size(px(12.0))
                     .font_weight(FontWeight::BOLD)
                     .text_color(hex(kind_color(c)))
                     .child(
@@ -259,12 +261,29 @@ impl GitTool {
             )
             .child(
                 div()
+                    .id((
+                        if staged {
+                            "staged-path"
+                        } else {
+                            "unstaged-path"
+                        },
+                        ix,
+                    ))
+                    .tooltip(tip(c.path.clone()))
                     .flex_1()
                     .min_w_0()
                     .flex()
                     .gap(px(6.0))
-                    .text_size(px(12.5))
-                    .child(div().flex_none().text_color(p.text_strong).child(name))
+                    .text_size(px(14.0))
+                    .child(
+                        div()
+                            .debug_selector(move || format!("{group}-name-{ix}"))
+                            .flex_none()
+                            .max_w_full()
+                            .truncate()
+                            .text_color(p.text_strong)
+                            .child(name),
+                    )
                     .child(
                         div()
                             .min_w_0()
@@ -279,7 +298,7 @@ impl GitTool {
                         .id(("discard", ix))
                         .invisible()
                         .group_hover("change", |s| s.visible())
-                        .text_size(px(11.0))
+                        .text_size(px(12.0))
                         .text_color(p.text_muted)
                         .hover(|s| s.text_color(p.tone(0xff6961)))
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -292,6 +311,7 @@ impl GitTool {
             .child(
                 div()
                     .id((if staged { "unstage" } else { "stage" }, ix))
+                    .debug_selector(move || format!("{group}-toggle-{ix}"))
                     .px(px(6.0))
                     .rounded(px(4.0))
                     .text_size(px(14.0))
@@ -345,7 +365,7 @@ impl GitTool {
                         .items_center()
                         .px(px(10.0))
                         .py(px(6.0))
-                        .text_size(px(11.0))
+                        .text_size(px(12.0))
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(p.text_muted)
                         .child(div().flex_1().child(format!(

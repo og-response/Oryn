@@ -95,12 +95,12 @@ fn with_one_pane_a_click_changes_no_files_and_the_shortcuts_still_ask(cx: &mut T
 }
 
 #[gpui_kit::test]
-fn every_toolbar_button_fits_a_small_window_at_150_percent(cx: &mut TestAppContext) {
+fn every_toolbar_button_fits_a_small_window_at_the_largest_size(cx: &mut TestAppContext) {
     let _serial = serial();
     let (_tmp, a, b) = dirs();
     let (window, _ws) = open(cx, &a, &b);
     send(cx, window, OpenSettings);
-    click(cx, window, "settings-scale-150");
+    click(cx, window, "settings-size-16");
     click(cx, window, "btn-settings-done");
     VisualTestContext::from_window(window, cx).simulate_resize(size(px(900.0), px(560.0)));
     cx.run_until_parked();

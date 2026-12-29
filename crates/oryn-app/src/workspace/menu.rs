@@ -1090,7 +1090,7 @@ impl Workspace {
                         .px(px(8.0))
                         .py(px(4.0))
                         .rounded(px(4.0))
-                        .text_size(px(12.5))
+                        .text_size(px(14.0))
                         .text_color(if selected { p.accent } else { p.text })
                         .when(missing, |d| d.opacity(0.4))
                         .when(!missing, |d| {
@@ -1116,7 +1116,7 @@ impl Workspace {
                                 .flex_1()
                                 .min_w_0()
                                 .truncate()
-                                .text_size(px(11.0))
+                                .text_size(px(12.0))
                                 .text_color(p.text_muted)
                                 .child(parent.clone()),
                         )
@@ -1148,7 +1148,7 @@ impl Workspace {
                         .px(px(8.0))
                         .py(px(4.0))
                         .rounded(px(4.0))
-                        .text_size(px(12.5))
+                        .text_size(px(14.0))
                         .text_color(if selected { hot } else { base })
                         .cursor_pointer()
                         .when(selected, |d| d.bg(p.ink(0.08)))
@@ -1168,7 +1168,7 @@ impl Workspace {
                             d.child(
                                 div()
                                     .pl(px(10.0))
-                                    .text_size(px(11.0))
+                                    .text_size(px(12.0))
                                     .text_color(if selected { hot } else { p.text_muted })
                                     .child(keys),
                             )

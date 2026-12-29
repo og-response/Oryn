@@ -42,6 +42,9 @@ Every command is also in the command palette (Ctrl+P), which shows its shortcut.
 | Alt+A | Clear the selection |
 | Alt+E | Select every file with the cursor's extension |
 | Ctrl+1, Ctrl+2, Ctrl+3 | List, grid or column view |
+| Ctrl+= or Ctrl++, Ctrl+- | Make the whole interface larger or smaller: 12, 14 or 16 px main text |
+| Ctrl+0 | Set the interface back to 14 px |
+| Ctrl+Alt+=, Ctrl+Alt+-, Ctrl+wheel | Make the icons in grid view larger or smaller |
 | Ctrl+T, Ctrl+W | New tab, close tab |
 | Ctrl+Tab, Ctrl+Shift+Tab | Next tab, previous tab |
 | Tab | Switch pane |

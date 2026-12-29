@@ -191,7 +191,7 @@ fn the_bottom_toolbar_sits_below_the_terminal(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_bottom_buttons_stay_inside_a_small_window_at_150_percent(cx: &mut TestAppContext) {
+fn the_bottom_buttons_stay_inside_a_small_window_at_the_largest_size(cx: &mut TestAppContext) {
     let _serial = serial();
     for shortcuts in [false, true] {
         write_settings(&format!(
@@ -200,7 +200,7 @@ fn the_bottom_buttons_stay_inside_a_small_window_at_150_percent(cx: &mut TestApp
         let (_tmp, a, b) = dirs();
         let (window, _ws) = open(cx, &a, &b);
         send(cx, window, crate::actions::OpenSettings);
-        click(cx, window, "settings-scale-150");
+        click(cx, window, "settings-size-16");
         click(cx, window, "btn-settings-done");
         fit(cx, window, 900.0, 560.0);
         let status = bounds_of(cx, window, "status-term");
@@ -213,7 +213,7 @@ fn the_bottom_buttons_stay_inside_a_small_window_at_150_percent(cx: &mut TestApp
             seen.push(b);
         }
         send(cx, window, crate::actions::OpenSettings);
-        click(cx, window, "settings-scale-100");
+        click(cx, window, "settings-size-14");
     }
 }
 
