@@ -322,7 +322,11 @@ fn a_device_file_in_a_tar_xz_is_named_and_not_made() {
     assert!(out.join("null").symlink_metadata().is_err());
 }
 
-const BOMB: u64 = 300 * 1024 * 1024;
+const BOMB: u64 = 20 * 1024 * 1024;
+
+fn a_small_bomb_is_enough() {
+    super::guard::set_floor(16 * 1024 * 1024);
+}
 
 fn zst_bomb(path: &Path) {
     let encoder = crate::services::archive_format::tar_encoder(
@@ -341,19 +345,19 @@ fn zst_bomb(path: &Path) {
             .unwrap();
     }
     builder.into_inner().unwrap().finish().unwrap();
-    assert!(fs::metadata(path).unwrap().len() < 1024 * 1024);
+    assert!(fs::metadata(path).unwrap().len() < 16 * 1024);
 }
 
 fn is_stopped(err: anyhow::Error) {
-    let err = err.to_string();
-    assert!(
-        err.starts_with("Stopped: the archive unpacks to more than"),
-        "{err}"
+    assert_eq!(
+        err.to_string(),
+        "Stopped: the archive unpacks to more than 16.0 MB, too much for its size"
     );
 }
 
 #[test]
 fn a_tar_zst_or_7z_bomb_stops_and_leaves_no_folder() {
+    a_small_bomb_is_enough();
     let tmp = tempdir().unwrap();
     let zst = tmp.path().join("bomb.tar.zst");
     zst_bomb(&zst);
@@ -361,7 +365,7 @@ fn a_tar_zst_or_7z_bomb_stops_and_leaves_no_folder() {
     let zeros = vec![0u8; BOMB as usize];
     seven_z(&seven, &[Item::File("zeros.bin", &zeros)]);
     drop(zeros);
-    assert!(fs::metadata(&seven).unwrap().len() < 1024 * 1024);
+    assert!(fs::metadata(&seven).unwrap().len() < 16 * 1024);
     for path in [zst, seven] {
         let out = tmp.path().join("out");
         is_stopped(extract_archive(&path, &out).unwrap_err());
@@ -372,6 +376,7 @@ fn a_tar_zst_or_7z_bomb_stops_and_leaves_no_folder() {
 #[test]
 fn browsing_or_copying_out_of_a_bomb_stops_too() {
     use crate::vfs::types::VirtualFileSystem;
+    a_small_bomb_is_enough();
     let router = crate::vfs::VfsRouter::new();
     let tmp = tempdir().unwrap();
     let zst = tmp.path().join("bomb.tar.zst");

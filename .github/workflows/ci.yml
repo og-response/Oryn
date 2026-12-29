@@ -16,6 +16,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # Coverage does not read debug info. Without it the tests link faster.
+  CARGO_PROFILE_DEV_DEBUG: 0
+
 jobs:
   coverage:
     name: Rust (Tests & Coverage)
@@ -23,35 +27,46 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Install Linux dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            openssh-server \
-            libssl-dev
-
-      - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
         with:
-          components: llvm-tools-preview
+          fetch-depth: 2
+
+      # main needs this job, so it always runs. A pull request that changes only
+      # .md files has nothing to test: HEAD^1 is the branch it merges into.
+      - name: See if there is anything to test
+        id: changed
+        run: |
+          code=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] &&
+            git diff --quiet HEAD^1 HEAD -- . ':(exclude,glob)**/*.md'; then
+            code=false
+          fi
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Add the coverage tools to the Rust of the runner
+        if: steps.changed.outputs.code == 'true'
+        run: rustup component add llvm-tools && rustc --version
 
       - name: Rust Cache
+        if: steps.changed.outputs.code == 'true'
         uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
+          save-if: ${{ github.event.pull_request.user.login != 'dependabot[bot]' }}
           prefix-key: v1-rust
-          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Install cargo-llvm-cov
+        if: steps.changed.outputs.code == 'true'
         uses: taiki-e/install-action@41e135bca37b18b5a9cc134855b5b3bccbedbf26 # cargo-llvm-cov
 
       - name: Install cargo-nextest
+        if: steps.changed.outputs.code == 'true'
         uses: taiki-e/install-action@6e06ae492485e6fb46d19b2658b80975e90a0b9e # nextest
 
       - name: Test & Coverage
+        if: steps.changed.outputs.code == 'true'
         run: cargo llvm-cov nextest --workspace --no-fail-fast --lcov --output-path rust-coverage.lcov
 
       - name: Upload coverage to Codecov
+        if: steps.changed.outputs.code == 'true'
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
