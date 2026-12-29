@@ -23,6 +23,8 @@ permissions:
 # Every job builds with the Rust that the runner image has, and saves its cache
 # when the dependencies change, on a pull request too. When they do not change,
 # the cache of main fits and nothing is saved.
+# Dependabot saves nothing: its pull requests are pushed once, and a few of them
+# at a time would push the caches of main over the limit of 10 GB.
 env:
   # Nobody debugs these builds. Without debug info they link faster.
   CARGO_PROFILE_DEV_DEBUG: 0
@@ -46,6 +48,8 @@ jobs:
 
       - name: Rust Cache
         uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.event.pull_request.user.login != 'dependabot[bot]' }}
 
       - name: Format
         if: runner.os == 'Linux'
@@ -72,6 +76,8 @@ jobs:
 
       - name: Rust Cache
         uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.event.pull_request.user.login != 'dependabot[bot]' }}
 
       - name: Install cargo-nextest
         uses: taiki-e/install-action@6e06ae492485e6fb46d19b2658b80975e90a0b9e # nextest
@@ -118,6 +124,7 @@ jobs:
       - name: Rust Cache
         uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
+          save-if: ${{ github.event.pull_request.user.login != 'dependabot[bot]' }}
           workspaces: crates/oryn-ui
 
       - name: Format
@@ -162,6 +169,8 @@ jobs:
 
       - name: Rust Cache
         uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: ${{ github.event.pull_request.user.login != 'dependabot[bot]' }}
 
       - name: Build release
         run: cargo build --release --locked -p oryn-app
