@@ -286,13 +286,16 @@ fn the_work_is_shown_with_a_way_to_stop_it_and_then_to_undo_it() {
     stage
         .window
         .say(&mut stage.ui, "There are no files to paste");
+    stage.window.working(&mut stage.ui, "Copying 2 items, 46%");
     stage.frame();
+    assert!(stage.has_text("There are no files to paste"));
     assert!(
         stage.node(Role::Button, "Stop").is_some(),
         "it can still be stopped"
     );
     stage.click("Stop");
     assert_eq!(stage.window.next_work(), Some(Work::Stop));
+    assert!(stage.has_text("Copying 2 items, 46%"), "it is read by now");
     stage.window.visit("/gone");
     stage.settle();
     stage.window.working(&mut stage.ui, "Copying 2 items, 46%");
@@ -315,6 +318,24 @@ fn the_work_is_shown_with_a_way_to_stop_it_and_then_to_undo_it() {
     stage.click("b.txt");
     assert!(!stage.has_text("Copied 2 items to Work"));
     assert!(stage.node(Role::Button, "Undo").is_none());
+}
+
+#[test]
+fn what_is_said_during_the_work_is_not_lost_when_the_work_ends() {
+    let mut stage = Stage::new(Mode::List);
+    stage.window.working(&mut stage.ui, "Copying 2 items, 99%");
+    stage.window.say(&mut stage.ui, "Oryn is not updated");
+    let outcome = Outcome {
+        words: "Copied 2 items to Work".into(),
+        undo: Some(7),
+        made: None,
+    };
+    stage.window.worked(&mut stage.ui, outcome);
+    stage.frame();
+    assert!(stage.has_text("Copied 2 items to Work. Oryn is not updated"));
+    stage.click("Undo");
+    assert_eq!(stage.window.next_work(), Some(Work::Undo(Some(7))));
+    assert!(!stage.has_text("Copied 2 items to Work. Oryn is not updated"));
 }
 
 #[test]
@@ -398,6 +419,39 @@ fn a_question_waits_for_the_dialog_that_is_open_and_escape_answers_it() {
     stage.key("enter");
     let both = Work::Settle(Some(vec![Choice::KeepBoth; 2]));
     assert_eq!(stage.window.next_work(), Some(both));
+}
+
+#[test]
+fn the_question_whether_to_quit_stands_above_the_others() {
+    let mut stage = Stage::new(Mode::Grid);
+    stage.window.ask(&mut stage.ui, clashes());
+    stage.frame();
+    let below = dialog(&stage);
+    assert!(below.is_some());
+    assert!(stage.window.ask_to_quit(&mut stage.ui));
+    assert!(!stage.window.ask_to_quit(&mut stage.ui), "it is open");
+    stage.key("escape");
+    assert_eq!(dialog(&stage), below, "the other question still stands");
+    assert_eq!(stage.window.next_work(), None);
+    assert!(stage.window.ask_to_quit(&mut stage.ui));
+    stage.key("enter");
+    assert_eq!(stage.window.next_work(), Some(Work::Quit));
+}
+
+#[test]
+fn the_button_for_the_update_is_there_while_it_is_offered() {
+    let mut stage = Stage::new(Mode::Grid);
+    assert!(!stage.has_text("Update to 1.2.3"));
+    let offer = Some("Update to 1.2.3".to_string());
+    stage.window.offer_update(&mut stage.ui, offer);
+    let view = stage.window.view();
+    stage.window.set_view(&mut stage.ui, view);
+    stage.frame();
+    stage.click("Update to 1.2.3");
+    assert_eq!(stage.window.next_work(), Some(Work::Update));
+    stage.window.offer_update(&mut stage.ui, None);
+    stage.frame();
+    assert!(!stage.has_text("Update to 1.2.3"));
 }
 
 #[test]

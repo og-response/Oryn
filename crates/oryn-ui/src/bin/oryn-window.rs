@@ -1,6 +1,6 @@
 #[cfg(target_os = "macos")]
 #[global_allocator]
-static ALLOCATOR: organza_macos::PageAlloc = organza_macos::PageAlloc;
+static ALLOCATOR: oryn_ui::host::PageAlloc = oryn_ui::host::PageAlloc;
 
 #[cfg(target_os = "macos")]
 fn main() {

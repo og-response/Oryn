@@ -9,8 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
-- Choose where the toolbar sits. Settings > Toolbar > Position puts it at the top, at the bottom above the status bar, or in a column on the left or right of the files. It starts at the top, moves at once and stays there after a restart. Show shortcuts, in the same place and off by default, writes the keyboard shortcut of each command on its button and follows the keys you set in Settings > Keyboard.
-- Path bar in each pane (Settings, Window), off at first. With two panes, each one gets its own path above its files, so one click opens a folder in either pane without selecting that pane first. The pencil and folders that open while you drag work on the pane they belong to. The search field moves next to the toolbar, or stays at the top of the window when the toolbar is somewhere else.
+- Choose where the toolbar sits, on Windows and Linux. Settings > Toolbar > Position puts it at the top, at the bottom above the status bar, or in a column on the left or right of the files. It starts at the top, moves at once and stays there after a restart. Show shortcuts, in the same place and off by default, writes the keyboard shortcut of each command on its button and follows the keys you set in Settings > Keyboard.
+- Copy to other pane and Move to other pane buttons in the toolbar, on Windows and Linux. They do the same as F5 and F6. With one pane they are dimmed.
+- Path bar in each pane, on Windows and Linux (Settings, Window), off at first. With two panes, each one gets its own path above its files, so one click opens a folder in either pane without selecting that pane first. The pencil and folders that open while you drag work on the pane they belong to. The search field moves next to the toolbar, or stays at the top of the window when the toolbar is somewhere else.
+
+### Changed
+- On macOS the new window is now Oryn. It opens when Oryn starts, with the folder you had open last and your Favourites in the sidebar. The button for an update is at the bottom of the window.
+- Oryn for macOS needs macOS 14 or newer. 0.0.22 is the last version for macOS 11 to 13.
+
+### Removed
+- The old window on macOS, and with it what the new one does not have yet: two panes, column view, the terminal, servers, archives, the tools, Quick View, the command palette, settings, hidden files, deleting for good, tags, and dragging files. Windows and Linux keep all of this. Your settings, tags and saved servers stay on the disk.
+
+### Fixed
+- Quitting Oryn on macOS while an update is put in place no longer risks losing the app.
 
 ### Security
 - Updates are signed. Oryn installs an update only when its checksums carry the signature of the Oryn release key.

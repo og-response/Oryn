@@ -199,7 +199,7 @@ impl Window {
     /// Changes how everything looks. Another theme builds the window again.
     pub fn set_view(&mut self, ui: &mut Ui, view: View) {
         self.close_panel(ui);
-        self.cancel(ui);
+        self.cancel_all(ui);
         let offset = self.parts.files.offset(ui);
         self.view = View {
             icon: view.icon.clamp(ICON.0, ICON.1),
@@ -601,6 +601,7 @@ impl Window {
         self.size_pictures(ui);
         self.show_beside(ui);
         self.show_tab(ui);
+        self.show_update(ui);
     }
 
     /// What the view asks for beside the files, as far as there is room.

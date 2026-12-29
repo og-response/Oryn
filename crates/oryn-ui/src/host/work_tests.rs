@@ -516,7 +516,7 @@ fn only_so_much_of_the_past_is_kept() {
 fn the_thread_tells_how_far_it_is_and_ends_with_the_program() {
     let room = Room::new(&["Work/"]);
     let (news, told) = channel();
-    let worker = Worker::start(None, Duty::default(), move |said| {
+    let worker = Worker::start(None, move |said| {
         let _ = news.send(said);
     });
     worker.ask(Task::NewFolder {
@@ -535,43 +535,28 @@ fn the_thread_tells_how_far_it_is_and_ends_with_the_program() {
 }
 
 #[test]
-fn work_counts_until_the_thread_is_done_with_it() {
-    let room = Room::new(&[]);
+fn the_worker_is_busy_until_all_is_done_and_begins_nothing_after_the_close() {
+    let room = Room::new(&["Work/", "Work/a.txt", "a.txt"]);
     let (news, told) = channel();
-    let (duty, (open, gate)) = (Duty::default(), channel::<()>());
-    let first = Worker::start(None, duty.clone(), move |_| {
-        let _ = gate.recv();
+    let worker = Worker::start(None, move |said| {
+        let _ = news.send(said);
     });
     let make = |name: &str| Task::NewFolder {
         folder: room.0.clone(),
         name: name.into(),
     };
-    let busy = duty.turn(|| ());
-    first.ask(make("One"));
-    first.ask(make("Two"));
-    assert_eq!(duty.unfinished(), 2);
-    first.close();
-    assert_eq!(
-        duty.unfinished(),
-        2,
-        "its window is closed, its thread is not"
-    );
-    let second = Worker::start(None, duty.clone(), move |said| {
-        let _ = news.send(said);
-    });
-    second.ask(make("Three"));
-    let waits = told.recv_timeout(Duration::from_secs(20)).expect("news");
-    assert_eq!(waits, News::Working(WAITS.into()));
-    assert_eq!(duty.unfinished(), 3);
-    drop((busy, open));
+    assert!(!worker.is_busy());
+    worker.ask(make("One"));
     assert!(matches!(answer(&told), News::Done(_)));
-    second.close();
-    let end = Instant::now() + Duration::from_secs(20);
-    while duty.unfinished() > 0 && Instant::now() < end {
-        thread::sleep(Duration::from_millis(5));
-    }
-    assert_eq!(duty.unfinished(), 0);
-    assert_eq!(room.all(), ["Three/"]);
+    assert!(!worker.is_busy());
+    worker.ask(room.put(&["a.txt"], "Work", false));
+    worker.ask(make("Two"));
+    assert!(matches!(answer(&told), News::Ask(_)));
+    assert!(worker.is_busy(), "it waits for an answer");
+    worker.close();
+    let there = room.all();
+    assert!(there.iter().any(|name| name.starts_with("One")));
+    assert!(!there.iter().any(|name| name.starts_with("Two")));
 }
 
 #[test]

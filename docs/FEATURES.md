@@ -1,5 +1,18 @@
 # Oryn features
 
+## On a Mac
+
+On macOS 14 and newer Oryn has a new window, and it is the only one there. This part is about it. The rest of this guide describes Oryn on Windows and Linux.
+
+- Tabs, a list and a grid, sorting, and a search by name in the open folder. A side panel shows a picture, size and dates of the selected file.
+- Copy and move with F5 and F6 to a folder you choose, or with Cmd+C, Cmd+V and Cmd+Option+V. Rename one file or several, make folders, and put files in the Trash. Cmd+Z takes each of these back.
+- A name that is taken is never replaced without asking, and a replaced file goes to the Trash.
+- The sidebar shows the folders from your Favourites. Oryn opens the folder you had open last.
+- When a newer release is out, Update to its version stands at the bottom of the window. Click it, go on working, and click Restart to update when it is there. Oryn looks for a release when it starts, unless you had turned that off.
+- Cmd+Q asks first while Oryn still works on files.
+
+It does not have these yet: two panes, column view, the terminal, servers, archives, the tools, Quick View, the command palette, settings, hidden files, deleting for good, favourites that you change, tags, and dragging files.
+
 ## Workspace
 
 - Two independent panes, each with its own tabs, history and selection. Switch with Tab, or go single-pane with Ctrl+\\.
@@ -11,7 +24,6 @@
 - Oryn reopens the folders you had open last time.
 - Folders refresh on their own when files change on disk.
 - Six accent colours and the other preferences live in Settings (Ctrl+,).
-- On macOS 14 and newer, Try the New Window in the command palette opens the folder in Oryn's next window. It has tabs, search, previews, copy, move, rename and the Trash with Undo; panes, tools, servers and the terminal are still only here.
 
 ## File operations
 

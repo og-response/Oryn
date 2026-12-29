@@ -38,7 +38,6 @@ mod instant;
 mod jobs;
 mod links;
 mod menu;
-mod next_window;
 mod pack;
 pub(crate) mod palette;
 mod paste_file;
@@ -75,8 +74,6 @@ use dialog::Dialog;
 use jobs::Job;
 #[cfg(test)]
 pub use jobs::{JobView, after_next_job, hold_next_job};
-#[cfg(test)]
-pub(crate) use next_window::{AskToQuit, NextWindow};
 use oryn_core::closed_tabs::ClosedTabs;
 
 const NARROW_HEADER: f32 = 700.0;
@@ -94,7 +91,6 @@ pub struct Workspace {
     profiles: Vec<oryn_core::services::remote::profile::RemoteProfile>,
     clipboard: Option<(oryn_core::batch::BatchKind, Vec<PathBuf>)>,
     pub(crate) drag_out: Option<drag_out::SystemDrag>,
-    pub(crate) next_window: std::rc::Rc<dyn next_window::NextWindow>,
     journal: oryn_core::undo::Journal,
     info_task: Option<Task<()>>,
     save_timer: Option<Task<()>>,
@@ -427,7 +423,6 @@ impl Workspace {
             profiles: oryn_core::services::remote::profile::load_profiles().unwrap_or_default(),
             clipboard: None,
             drag_out: drag_out::system_drag(),
-            next_window: next_window::system_window(),
             journal: Default::default(),
             info_task: None,
             save_timer: None,
@@ -2755,7 +2750,6 @@ impl Workspace {
             }))
             .on_action(cx.listener(Self::show_properties))
             .on_action(cx.listener(Self::open_in_terminal))
-            .on_action(cx.listener(Self::open_new_window))
             .on_action(cx.listener(Self::open_with))
             .on_action(cx.listener(Self::open_in_editor))
             .on_action(cx.listener(Self::set_editor))

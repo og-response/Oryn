@@ -1,10 +1,10 @@
 # Oryn architecture
 
-Oryn is a native Rust app. The interface is drawn with [GPUI Kit](https://crates.io/crates/gpui-kit) on the GPU, with no WebView, HTML, CSS or JavaScript. The repository is one Cargo workspace with two crates.
+Oryn is a native Rust app. The interface is drawn on the GPU, with no WebView, HTML, CSS or JavaScript: with [GPUI Kit](https://crates.io/crates/gpui-kit) on Windows and Linux, and with [Organza](https://github.com/og-response/organza) on macOS. The repository is one Cargo workspace with two crates, and a third beside it for the window on macOS.
 
 ```mermaid
 graph TD
-    subgraph App ["crates/oryn-app (GPUI)"]
+    subgraph App ["crates/oryn-app (GPUI, Windows and Linux)"]
         Workspace["Workspace: sidebar, header, tabs, dialogs, jobs"]
         Panes["FilePane: list, grid and column views"]
         Tools["Tool sheets: search, Git, compare, duplicates, checksums, disk, tags, replace, SFTP"]
@@ -36,7 +36,7 @@ graph TD
 - `settings` stores preferences. `update` checks GitHub for a newer release, plans how to install it on this platform (`Plan`, `Target`), checks the signature of the release checksums and the download against them ([RELEASING.md](RELEASING.md)), and installs it through an `Installer`: the whole bundle on macOS, the portable `.exe` on Windows, and the binary from the `.tar.gz` on Linux.
 - `fs_safe` resolves every write inside a root directory, so archive entries and remote names cannot escape it.
 
-`crates/oryn-app` (edition 2024) is the GPUI interface:
+`crates/oryn-app` (edition 2024) is the program. `update.rs` is the same everywhere. On macOS `mac.rs` starts the window of `crates/oryn-ui` and gives it the saved favourites, the last folder and the updates. All else is the GPUI interface, which is built for Windows and Linux only:
 
 - `workspace.rs` owns the window: the two pane stacks, tabs, the header and toolbar, settings, the command palette, the context menu, the job bar, the folder watcher and the update check. Its submodules under `workspace/` split these parts out.
 - `pane.rs` is one file list with its cursor, selection, sorting, filter and the three views.
@@ -44,11 +44,11 @@ graph TD
 - `quick_view.rs` and `terminal.rs` (alacritty_terminal and portable-pty) are the overlays.
 - `theme.rs` holds the six accent trays and the palette; `icons.rs` maps file types to Lucide and Oryn icons.
 
-`crates/oryn-ui` (edition 2024) is the new window, on [Organza](https://github.com/og-response/organza). It shows and orders folders, finds names, previews pictures, and copies, moves, renames and trashes files, with Undo. On macOS `oryn-app` links it, and Try the New Window in the command palette opens it inside the running app: one process, one Dock icon and one Quit. The window of `oryn-app` stays the default. `workspace/next_window.rs` is the seam between the two: the trait `NextWindow` opens a folder and is given a way to quit, so Quit in the new window goes through the same question about unfinished jobs. If the window of `oryn-app` was closed, it opens again to ask. Work counts as unfinished until its thread is done, also after the new window closed, and only one thread works on files at a time. The crate stands apart from the workspace, with a `Cargo.lock` of its own, because it needs none of the packages of the other two crates:
+`crates/oryn-ui` (edition 2024) is the window on macOS, on [Organza](https://github.com/og-response/organza). It shows and orders folders, finds names, previews pictures, and copies, moves, renames and trashes files, with Undo. The crate stands apart from the workspace, with a `Cargo.lock` of its own, because it needs none of the packages of the other two crates:
 
 - `window.rs` owns the state. The parts send it a `Message` and are told what to show; no part knows another.
 - Outside `host/` the library reads no disk. The host lists the folders, makes the pictures and does the work on files that `Window` asks for.
-- `src/host` is that host on macOS. `host::open` opens the window in a running program and shows it again when it is open already, and `host::run` runs it alone, for `src/bin/oryn-window.rs`, which is for development and is in no release. `browser.rs` answers the window, and `work.rs` changes files on a thread of its own, one task at a time. What a task replaces or takes back goes to the Trash. `past.rs` takes things back, and `unfinished.rs` clears up the copies of a program that was killed.
+- `src/host` is that host on macOS. `host::run` runs the window until the user quits. `oryn-app` calls it, and so does `src/bin/oryn-window.rs`, which is for development and is in no release. `browser.rs` answers the window, goes through an update, and asks before Cmd+Q while there is work. `work.rs` changes files on a thread of its own, one task at a time. What a task replaces or takes back goes to the Trash. `past.rs` takes things back, and `unfinished.rs` clears up the copies of a program that was killed.
 - `cd crates/oryn-ui && cargo run --release --bin oryn-window -- <folder>` opens the window, and `cargo run --release --example measure -- <folder>` times it without one. `cargo test` runs there too.
 
 ## Packaging and releases

@@ -60,6 +60,8 @@ pub(crate) enum Message {
     UndoThis,
     /// Stop what the host does.
     Stop,
+    /// Go on with the update of Oryn.
+    Update,
     /// What stands in a field of the dialog changed.
     Retype,
     Letters(Letters),

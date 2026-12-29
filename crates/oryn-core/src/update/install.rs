@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 use anyhow::{bail, Context, Result};
 use flate2::read::GzDecoder;
 
+use crate::no_replace::exchange;
+
 pub trait Installer: Send {
     fn install(&self, download: &Path, work: &Path) -> Result<PathBuf>;
 }
@@ -97,6 +99,9 @@ impl BundleInstaller {
     }
 
     fn swap(&self, fresh: &Path) -> Result<()> {
+        if exchange(fresh, &self.app).is_ok() {
+            return Ok(());
+        }
         let old = self.sibling("old")?;
         remove_if_present(&old)?;
         fs::rename(&self.app, &old).context("Oryn couldn't move the current version aside.")?;
@@ -287,6 +292,20 @@ mod tests {
         assert!(!app.join("Contents/stale").exists());
         assert!(!dir.path().join(".Oryn.app.old").exists());
         assert!(!dir.path().join(".Oryn.app.update").exists());
+    }
+
+    #[test]
+    fn the_new_app_takes_the_place_of_the_old_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path().join("Oryn.app");
+        let fresh = dir.path().join(".Oryn.app.update/Oryn.app");
+        for (bundle, body) in [(&app, "old"), (&fresh, "new")] {
+            fs::create_dir_all(bundle.join("Contents")).unwrap();
+            fs::write(bundle.join("Contents/oryn"), body).unwrap();
+        }
+        BundleInstaller::new(app.clone()).swap(&fresh).unwrap();
+        assert_eq!(fs::read(app.join("Contents/oryn")).unwrap(), b"new");
+        assert!(!dir.path().join(".Oryn.app.old").exists());
     }
 
     #[test]

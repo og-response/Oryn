@@ -2,7 +2,7 @@
 //! the files that are selected.
 
 use organza::style::Display;
-use organza::{El, FONT_SEMIBOLD, Role, Slot, Ui, div};
+use organza::{El, FONT_SEMIBOLD, Role, Slot, Ui, div, text};
 
 use crate::folder::Open;
 use crate::format;
@@ -25,6 +25,8 @@ pub(crate) struct Status {
     more: Slot,
     undo: Slot,
     stop: Slot,
+    update: Slot,
+    update_word: Slot,
 }
 
 impl Status {
@@ -36,6 +38,8 @@ impl Status {
             more: Slot::default(),
             undo: Slot::default(),
             stop: Slot::default(),
+            update: Slot::default(),
+            update_word: Slot::default(),
         }
     }
 
@@ -71,6 +75,15 @@ impl Status {
                     .text_color(kit.colors.muted),
             )
             .hidden();
+        let update = kit
+            .control("", Some(Message::Update))
+            .slot(&self.update)
+            .h(28.)
+            .px(10.)
+            .text_color(kit.colors.accent)
+            .font_weight(FONT_SEMIBOLD)
+            .child(text("").slot(&self.update_word).whitespace_nowrap())
+            .hidden();
         div()
             .h(44.)
             .flex_shrink_0()
@@ -85,6 +98,7 @@ impl Status {
             .child(offer("Undo", Message::UndoThis, &self.undo))
             .child(offer("Stop", Message::Stop, &self.stop))
             .child(actions)
+            .child(update)
             .child(
                 div()
                     .px(6.)
@@ -98,6 +112,15 @@ impl Status {
     /// Leaves out what a narrow window has no room for.
     pub fn fit(&self, ui: &mut Ui, wide: bool) {
         show(ui, at(&self.more), Display::Flex, wide);
+    }
+
+    /// Shows the button for the update of Oryn with this word on it, or none.
+    pub fn offer_update(&self, ui: &mut Ui, word: Option<&str>) {
+        if let Some(word) = word {
+            ui.set_text(at(&self.update_word), word);
+            ui.set_access(at(&self.update), |a| a.label = Some(word.into()));
+        }
+        show(ui, at(&self.update), Display::Flex, word.is_some());
     }
 
     /// Shows what is selected, or how many files there are. What there is to

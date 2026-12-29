@@ -1,11 +1,11 @@
-//! What the user does with the selected files. The window asks the host for it
-//! and shows how it goes.
+//! What the user has done, mostly with the selected files. The window asks the
+//! host for it and shows how it goes.
 
-use organza::Ui;
+use organza::{NodeId, Ui};
 
 use super::Window;
 use crate::clash::ClashDialog;
-use crate::dialog::Dialog;
+use crate::dialog::{self, Dialog};
 use crate::folder::Open;
 use crate::format;
 use crate::kind::is_app;
@@ -24,6 +24,9 @@ pub(super) struct Jobs {
     asked: std::collections::VecDeque<Work>,
     /// What the host is at.
     doing: Option<String>,
+    /// What there is to say besides, until the user goes on. It stands above
+    /// the work that goes on.
+    said: Option<String>,
     /// How the last thing went, until the user goes on.
     done: Option<Outcome>,
     /// What the button Undo takes back.
@@ -33,34 +36,39 @@ pub(super) struct Jobs {
     dialog: Option<Dialog>,
     /// A question of the host that waits for the dialog to close.
     clashes: Option<Clashes>,
+    /// The question whether to quit, which stands above any other dialog.
+    quit: Option<NodeId>,
+    /// What the button for the update of Oryn says, while there is one.
+    update: Option<String>,
 }
 
 impl Jobs {
     /// The user has gone on. Returns whether there was something to say till now.
     pub fn go_on(&mut self) -> bool {
         self.made = None;
-        self.done.take().is_some()
+        let said = self.said.take().is_some();
+        self.done.take().is_some() || said
     }
 
     /// What the row at the bottom says about it, and the button for it.
     pub fn say(&self) -> Option<(&str, Option<Offer>)> {
-        if let Some(doing) = &self.doing {
-            return Some((doing, Some(Offer::Stop)));
+        // Work that goes on can be stopped all the same.
+        let stop = self.doing.as_ref().map(|_| Offer::Stop);
+        if let Some(words) = self.said.as_ref().or(self.doing.as_ref()) {
+            return Some((words, stop));
         }
         let done = self.done.as_ref()?;
         Some((&done.words, done.undo.map(|_| Offer::Undo)))
     }
 
     fn tell(&mut self, words: String) {
-        self.done = Some(Outcome {
-            words,
-            ..Outcome::default()
-        });
+        self.done = None;
+        self.said = Some(words);
     }
 }
 
 impl Window {
-    /// The next thing to do with files.
+    /// The next thing to do.
     pub fn next_work(&mut self) -> Option<Work> {
         self.jobs.asked.pop_front()
     }
@@ -73,9 +81,12 @@ impl Window {
     }
 
     /// Says how something went that the user asked for.
-    pub fn worked(&mut self, ui: &mut Ui, outcome: Outcome) {
+    pub fn worked(&mut self, ui: &mut Ui, mut outcome: Outcome) {
         // What the user did so far came before it.
         self.hear(ui);
+        if let Some(said) = self.jobs.said.take() {
+            outcome.words = format!("{}. {said}", outcome.words);
+        }
         self.jobs.doing = None;
         self.jobs.made = outcome.made.clone();
         self.jobs.undo = outcome.undo;
@@ -101,9 +112,37 @@ impl Window {
         self.ask_next(ui);
     }
 
+    /// Asks whether to quit although the host is at something. The answer is
+    /// [`Work::Quit`], or nothing. Returns false when the question is open already.
+    pub fn ask_to_quit(&mut self, ui: &mut Ui) -> bool {
+        self.hear(ui);
+        if self.jobs.quit.is_some() {
+            return false;
+        }
+        self.jobs.quit = Some(dialog::ask_to_quit(ui, &self.parts.kit));
+        true
+    }
+
+    fn close_quit(&mut self, ui: &mut Ui) -> bool {
+        let quit = self.jobs.quit.take();
+        quit.inspect(|&quit| ui.close_overlay(quit)).is_some()
+    }
+
+    /// Shows a button for the update of Oryn, such as "Update to 1.2.3", or
+    /// none. A press on it is [`Work::Update`].
+    pub fn offer_update(&mut self, ui: &mut Ui, word: Option<String>) {
+        self.jobs.update = word;
+        self.show_update(ui);
+    }
+
+    pub(super) fn show_update(&self, ui: &mut Ui) {
+        let word = self.jobs.update.as_deref();
+        self.parts.status.offer_update(ui, word);
+    }
+
     /// Opens the question of the host unless another dialog is open.
     fn ask_next(&mut self, ui: &mut Ui) {
-        if self.jobs.dialog.is_some() {
+        if self.has_dialog() {
             return;
         }
         if let Some(clashes) = self.jobs.clashes.take() {
@@ -115,11 +154,20 @@ impl Window {
     }
 
     pub(super) fn has_dialog(&self) -> bool {
-        self.jobs.dialog.is_some()
+        self.jobs.dialog.is_some() || self.jobs.quit.is_some()
     }
 
-    /// Closes the dialog and does nothing of what it is for.
+    /// Closes all dialogs and does nothing of what they are for.
+    pub(super) fn cancel_all(&mut self, ui: &mut Ui) {
+        self.close_quit(ui);
+        self.cancel(ui);
+    }
+
+    /// Closes the dialog in front and does nothing of what it is for.
     pub(super) fn cancel(&mut self, ui: &mut Ui) {
+        if self.close_quit(ui) {
+            return self.ask_next(ui);
+        }
         if let Some(Dialog::Clash(_)) = self.close_dialog(ui) {
             self.jobs.asked.push_back(Work::Settle(None));
         }
@@ -138,7 +186,7 @@ impl Window {
         }
     }
 
-    /// Does what a message says about files.
+    /// Has the host do what a message says.
     pub(super) fn work(&mut self, ui: &mut Ui, message: Message) {
         let open = &self.tabs[self.current].open;
         let count = open.selection.count();
@@ -165,6 +213,7 @@ impl Window {
             Message::Undo => Work::Undo(None),
             Message::UndoThis => Work::Undo(self.jobs.undo),
             Message::Stop => Work::Stop,
+            Message::Update => Work::Update,
             Message::Confirm => return self.confirm(ui),
             Message::Cancel => return self.cancel(ui),
             message => return self.change_dialog(ui, message),
@@ -249,6 +298,9 @@ impl Window {
 
     /// Does what the dialog is for, if what stands in it can be done.
     fn confirm(&mut self, ui: &mut Ui) {
+        if self.close_quit(ui) {
+            return self.jobs.asked.push_back(Work::Quit);
+        }
         let work = match &self.jobs.dialog {
             Some(Dialog::Name(dialog)) => dialog.work(ui),
             Some(Dialog::Rename(dialog)) => dialog.work(),
