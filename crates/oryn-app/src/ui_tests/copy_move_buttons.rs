@@ -133,3 +133,26 @@ fn every_toolbar_button_fits_a_small_window_at_150_percent(cx: &mut TestAppConte
         );
     }
 }
+
+#[gpui_kit::test]
+fn both_of_two_tabs_take_a_click_at_every_width_with_window_buttons(cx: &mut TestAppContext) {
+    let _serial = serial();
+    let (tmp, window, ws, _chrome) = with_chrome(cx);
+    let folder = tmp.path().join("a long name");
+    std::fs::create_dir_all(&folder).unwrap();
+    navigate_pane(cx, &ws, 0, folder);
+    send(cx, window, crate::actions::NewTab);
+    for width in (1300..=1700).step_by(20) {
+        VisualTestContext::from_window(window, cx)
+            .simulate_resize(size(px(width as f32), px(900.0)));
+        cx.run_until_parked();
+        for (ix, tab) in ["tab-0", "tab-1"].into_iter().enumerate() {
+            click(cx, window, tab);
+            assert_eq!(
+                cx.update(|cx| ws.read(cx).tab_index(0)),
+                ix,
+                "{tab} at {width}"
+            );
+        }
+    }
+}
