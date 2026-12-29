@@ -54,7 +54,7 @@ impl Section {
             Section::CopyMove => "How files are copied and moved.",
             Section::Window => "Which panes and bars the window shows.",
             Section::Sidebar => "Which groups the sidebar on the left shows. Pinned folders and Disks are always there.",
-            Section::Toolbar => "Extra buttons for the top bar. New tab, dual pane, terminal and Settings are always there.",
+            Section::Toolbar => "The position of the toolbar, shortcuts on its buttons, and extra buttons for the top bar. New tab, dual pane, terminal and Settings are always in the top bar.",
             Section::Editor => "Programs Oryn opens files with.",
             Section::Commands => "Your own programs, run on the selected files from the command palette.",
             Section::Keyboard => "Shortcuts for every command. Click a shortcut, then press the new keys.",
