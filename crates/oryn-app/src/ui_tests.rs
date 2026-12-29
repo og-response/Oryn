@@ -5556,5 +5556,6 @@ mod checksum_files;
 mod default_view;
 mod failed_open_history;
 mod palette_path;
+mod path_bars;
 mod reopen_pinned;
 mod tilde_dest;

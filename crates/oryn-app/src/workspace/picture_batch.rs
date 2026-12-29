@@ -284,7 +284,7 @@ mod tests {
     #[test]
     fn only_the_pictures_dialog_has_a_form() {
         assert!(form_of(&mut None).is_none());
-        assert!(form_of(&mut Some(Dialog::GoTo)).is_none());
+        assert!(form_of(&mut Some(Dialog::GoTo { side: 0 })).is_none());
         let form = PictureForm {
             sources: Vec::new(),
             other: None,
