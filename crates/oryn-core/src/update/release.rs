@@ -1,6 +1,8 @@
 use serde::Deserialize;
 
-pub const LATEST_URL: &str = "https://api.github.com/repos/kaventro/Oryn/releases/latest";
+/// The number of the repository, which stays the same when the account or the repository is
+/// renamed.
+pub const LATEST_URL: &str = "https://api.github.com/repositories/1353589761/releases/latest";
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 pub struct Asset {

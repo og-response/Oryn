@@ -166,8 +166,32 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  publish:
+  sign:
     needs: [prepare, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Get the checksums of this run
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --dir built
+
+      - name: Sign the checksums
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: scripts/sign-checksums.sh built/*/SHA256SUMS-{linux,macos,windows}.txt
+
+      - name: Upload the signatures
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: gh release upload "$TAG" built/*/SHA256SUMS-*.txt.sig --clobber --repo "$GITHUB_REPOSITORY"
+
+  publish:
+    needs: [prepare, build, sign]
     if: github.event_name == 'push' || inputs.publish
     runs-on: ubuntu-24.04
     steps:

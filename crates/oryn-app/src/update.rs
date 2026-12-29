@@ -3,7 +3,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use oryn_core::update::{Fetch, LATEST_URL, Plan, Platform, Release, Updater, parse_latest, plan};
+use oryn_core::update::{
+    Fetch, LATEST_URL, Plan, Platform, RELEASE_KEY, Release, Updater, parse_latest, plan,
+};
 
 const USER_AGENT: &str = concat!("Oryn/", env!("CARGO_PKG_VERSION"));
 const MAX_DOWNLOAD: u64 = 512 * 1024 * 1024;
@@ -21,6 +23,7 @@ pub struct GitHubUpdates {
     exe: Option<PathBuf>,
     platform: Platform,
     work: PathBuf,
+    key: &'static str,
 }
 
 impl Default for GitHubUpdates {
@@ -31,6 +34,7 @@ impl Default for GitHubUpdates {
             exe: std::env::current_exe().ok(),
             platform: Platform::current(),
             work: std::env::temp_dir().join("oryn-update"),
+            key: RELEASE_KEY,
         }
     }
 }
@@ -51,7 +55,7 @@ impl UpdateSource for GitHubUpdates {
         let Plan::Automatic(target) = self.plan(release) else {
             anyhow::bail!("Oryn can't update itself here.");
         };
-        Updater::new(GitHub::new(), self.work.clone()).install(release, &target)
+        Updater::new(GitHub::new(), self.work.clone(), self.key).install(release, &target)
     }
 
     fn open_page(&self, url: &str) {
@@ -133,6 +137,15 @@ mod tests {
     use std::net::TcpListener;
     use std::path::PathBuf;
     use std::thread;
+
+    /// A throwaway key, and the checksum of `new oryn` signed with it.
+    const TEST_KEY: &str = "-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAdQgQ0aj1DhQERFRrdBtkAsoV2jUW4/63qW9ackbEd68=
+-----END PUBLIC KEY-----
+";
+    const SUMS: &str = "0b0f14b7903fc8aee2b89330ad6c7384a3ae2e96f445085268ce5f8e0d33d549  Oryn_2.0.0_x64_portable.exe\n";
+    const SIGNATURE: &str =
+        "vn2ZABJP3yy42G9Ih4/I2egIIYbm2PPgrHuYrx3WAAh4asRSELAwtHk5sEUKnO92H3X2XrTy8ETFAl6Onq/XBA==";
 
     fn serve_once(
         status: &'static str,
@@ -258,6 +271,7 @@ mod tests {
                 arch: Arch::X86_64,
             },
             work,
+            key: TEST_KEY,
         }
     }
 
@@ -272,6 +286,7 @@ mod tests {
             assets: vec![
                 asset("Oryn_2.0.0_x64_portable.exe", "/exe"),
                 asset("SHA256SUMS-windows.txt", "/sums"),
+                asset("SHA256SUMS-windows.txt.sig", "/sig"),
             ],
         }
     }
@@ -306,10 +321,11 @@ mod tests {
     fn install_downloads_checks_and_replaces_the_program() {
         let dir = tempfile::tempdir().unwrap();
         let body = b"new oryn".to_vec();
-        std::fs::write(dir.path().join("probe"), &body).unwrap();
-        let hash = oryn_core::update::sha256_file(&dir.path().join("probe")).unwrap();
-        let sums = format!("{hash}  Oryn_2.0.0_x64_portable.exe\n").into_bytes();
-        let base = serve_routes(vec![("/sums", sums), ("/exe", body.clone())]);
+        let base = serve_routes(vec![
+            ("/sums", SUMS.into()),
+            ("/sig", SIGNATURE.into()),
+            ("/exe", body.clone()),
+        ]);
         let exe = dir.path().join("Oryn.exe");
         std::fs::write(&exe, b"old").unwrap();
         let updates = source(String::new(), Some(exe.clone()), dir.path().join("work"));
@@ -321,6 +337,7 @@ mod tests {
     fn the_default_source_points_at_github() {
         let updates = GitHubUpdates::default();
         assert_eq!(updates.latest_url, oryn_core::update::LATEST_URL);
+        assert_eq!(updates.key, oryn_core::update::RELEASE_KEY);
         assert_eq!(updates.current, env!("CARGO_PKG_VERSION"));
     }
 }

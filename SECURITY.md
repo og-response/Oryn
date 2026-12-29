@@ -12,7 +12,7 @@ If you discover a security vulnerability in Oryn, **please do not open a public 
 
 Instead, report it privately:
 
-1. **GitHub Security Advisories** (preferred) — go to the [Security tab](https://github.com/kaventro/Oryn/security/advisories) and click **"Report a vulnerability"**.
+1. **GitHub Security Advisories** (preferred) — go to the [Security tab](https://github.com/og-response/Oryn/security/advisories) and click **"Report a vulnerability"**.
 2. **Email** — contact the maintainers directly at the email listed in the GitHub profile.
 
 We will acknowledge receipt within 48 hours and aim to release a fix within 7 days for critical issues.
