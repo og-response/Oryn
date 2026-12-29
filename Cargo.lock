@@ -6610,7 +6610,7 @@ dependencies = [
 
 [[package]]
 name = "oryn-app"
-version = "0.0.22"
+version = "0.1.1"
 dependencies = [
  "accesskit",
  "age",
@@ -6639,7 +6639,7 @@ dependencies = [
 
 [[package]]
 name = "oryn-core"
-version = "0.0.22"
+version = "0.1.1"
 dependencies = [
  "age",
  "anyhow",
@@ -6701,7 +6701,7 @@ dependencies = [
 
 [[package]]
 name = "oryn-ui"
-version = "0.0.22"
+version = "0.1.1"
 dependencies = [
  "organza",
  "organza-files",
