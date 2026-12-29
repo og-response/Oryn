@@ -99,6 +99,7 @@ fn the_toolbar_starts_in_the_header(cx: &mut TestAppContext) {
     let _serial = serial();
     let (_tmp, a, b) = dirs();
     let (window, _ws) = open(cx, &a, &b);
+    fit(cx, window, 1600.0, 900.0);
     let settings = bounds_of(cx, window, "btn-settings");
     for name in TOOLS {
         let tool = bounds_of(cx, window, name);
@@ -145,6 +146,7 @@ fn each_place_moves_the_toolbar_at_once_and_is_saved(cx: &mut TestAppContext) {
     }
     assert_eq!(saved().toolbar_place, ToolbarPlace::Right);
 
+    fit(cx, window, 1600.0, 900.0);
     pick(cx, window, "settings-toolbar-top");
     let up = bounds_of(cx, window, "tool-up");
     let settings = bounds_of(cx, window, "btn-settings");
