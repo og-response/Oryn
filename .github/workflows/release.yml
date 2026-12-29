@@ -11,9 +11,15 @@ on:
         required: false
         default: false
         type: boolean
+      old_key_lost:
+        description: 'The old update key is lost. Installed copies will refuse this release. See docs/RELEASING.md.'
+        required: false
+        default: false
+        type: boolean
 
+# One release at a time: a tag and a run by hand can write to the same draft.
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 permissions:
@@ -179,6 +185,12 @@ jobs:
 
       - name: Get the checksums of this run
         run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --dir built
+
+      # An installed copy checks an update with the key it carries, so that key has to accept the
+      # signature. It differs from the key in this source while the key is being replaced.
+      - name: Get the key of the last release
+        if: ${{ !inputs.old_key_lost }}
+        run: scripts/last-release-key.sh "$RUNNER_TEMP/last-release-key.pub"
 
       - name: Sign the checksums
         env:

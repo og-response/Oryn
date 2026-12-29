@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Signs the checksum files of a release for the updater, and writes <file>.sig next to each.
-# The private key comes in UPDATE_SIGNING_KEY. See docs/RELEASING.md.
+# The private key comes in UPDATE_SIGNING_KEY. UPDATE_PUBLIC_KEY names the public key that has to
+# accept the signatures, by default the one in the source. See docs/RELEASING.md.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -21,7 +22,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 for file in "$@"; do
   openssl pkeyutl -sign -rawin -inkey "$WORK/key.pem" -in "$file" -out "$WORK/signature"
-  # Fails when the secret does not belong to the key that Oryn carries.
+  # Fails when the secret does not belong to the key that installed copies carry.
   openssl pkeyutl -verify -rawin -pubin -inkey "$PUBLIC_KEY" -in "$file" -sigfile "$WORK/signature"
   base64 < "$WORK/signature" | tr -d '\n' > "$file.sig"
 done

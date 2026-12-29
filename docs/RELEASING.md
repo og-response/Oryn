@@ -20,4 +20,25 @@ scripts/new-update-key.sh ~/oryn-update-key.pem
 
 It stores the private key in the `UPDATE_SIGNING_KEY` secret and in the file you name. Keep that file in a password manager. Without a key the tests fail, and Oryn refuses every update.
 
-**If the key is lost or leaked**, installed copies accept only the old key. Make a new one (empty `release_key.pub` first). If the old key is lost, people have to download the next version by hand. If you still have it, sign one more release with it that already carries the new public key, and use the new one after that.
+## Replacing the key
+
+An installed copy accepts only the key it carries. So the Release workflow checks its own signatures with the key of the last published release, and stops when they don't match.
+
+**If the key leaked and you still have it**, one release hands over from the old key to the new one:
+
+1. Make the new key and commit `release_key.pub`. The secret keeps the old key.
+
+   ```bash
+   scripts/new-update-key.sh --replace ~/oryn-update-key-2.pem
+   ```
+
+2. Release as usual. This release carries the new key and is signed with the old one, so installed copies accept it.
+3. When it is published, put the new key in the secret. If you forget, the next release stops before it is published.
+
+   ```bash
+   gh secret set UPDATE_SIGNING_KEY --repo og-response/Oryn < ~/oryn-update-key-2.pem
+   ```
+
+A copy that was not updated to that release refuses all later ones. Its owner has to download Oryn by hand.
+
+**If the key is lost**, no installed copy can accept the next release, and everyone has to download it by hand. Do step 1 and step 3 right away. Then start the Release workflow by hand with `old_key_lost` and `publish` on.
