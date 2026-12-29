@@ -1,24 +1,24 @@
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use crate::system::MAC;
 use crate::{
     Crumb, Folder, ListRequest, PictureRequest, PictureTicket, Place, PlaceGroup, PlaceKind,
     Selected, SidebarPlace, View, Window, Work, items,
 };
-use organza::{App, FrameInfo, Image, Key, Ui};
-use organza_files::Watch;
-use organza_macos::SystemClipboard;
+use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
+use organza_files::{UserFolder, Watch, user_folder};
 
 use super::Newer;
 use super::work::{News, Task, Worker};
 
 const PICTURES: usize = 2;
 const REST: u32 = 9;
+const DISKS_LAST: Duration = Duration::from_secs(5);
 
 enum Answer {
     Listed {
@@ -34,6 +34,7 @@ enum Answer {
     Work(News),
     Newer(Newer),
     Installed(Newer, Result<PathBuf, String>),
+    Disks(Vec<(String, PathBuf)>),
 }
 
 #[derive(Default)]
@@ -102,9 +103,11 @@ impl Outbox {
 
 pub struct Browser {
     pub window: Window,
-    pub clipboard: SystemClipboard,
     pub notes: Option<PathBuf>,
     pub leaves: Option<Leave>,
+    pins: Option<Vec<PathBuf>>,
+    disks_at: Option<Instant>,
+    cut: Vec<PathBuf>,
     update: Update,
     worker: Option<Worker>,
     outbox: Outbox,
@@ -121,14 +124,19 @@ impl Browser {
         view: View,
         wake: fn(),
     ) -> Browser {
-        let mut window = Window::new(ui, places(pins), view);
+        let home = home();
+        let root = home.ancestors().last().unwrap_or(&home);
+        let disks = [(root_name(root), root.to_path_buf())];
+        let mut window = Window::new(ui, places(pins, &disks), view);
         window.visit(folder.to_string_lossy());
         let (sender, answers) = channel();
         Browser {
             window,
-            clipboard: SystemClipboard::general(),
             notes: None,
             leaves: None,
+            pins: pins.map(<[_]>::to_vec),
+            disks_at: None,
+            cut: Vec::new(),
             update: Update::None,
             worker: None,
             outbox: Outbox { sender, wake },
@@ -185,21 +193,27 @@ impl Browser {
     fn work(&mut self, ui: &mut Ui, work: Work) {
         let task = match work {
             Work::Open(files) => return self.open(&files),
-            Work::Copy(files) => return self.clipboard.set_files(&paths(&files)),
-            Work::Send { files, moves } => return self.send(&files, moves),
+            Work::Copy { files, moves } => {
+                let files = paths(&files);
+                ui.copy_files(&files);
+                self.cut = if moves { files } else { Vec::new() };
+                return;
+            }
+            Work::Send { files, moves } => return self.send(ui, &files, moves),
             Work::Stop => return self.worker.iter().for_each(Worker::stop),
             Work::Settle(choices) => {
                 return self.worker.iter().for_each(|w| w.settle(choices.clone()));
             }
             Work::Paste { folder, moves } => {
-                let files = self.clipboard.files();
+                let files = ui.copied_files();
                 if files.is_empty() {
                     return self.window.say(ui, "There are no files to paste");
                 }
+                let cut = std::mem::take(&mut self.cut) == files;
                 Task::Put {
                     files,
                     to: folder.into(),
-                    moves,
+                    moves: moves || cut,
                 }
             }
             Work::NewFolder { folder, name } => Task::NewFolder {
@@ -234,31 +248,41 @@ impl Browser {
             names => format!("Cannot open {}", items(names.len())),
         };
         thread::spawn(move || {
-            let opened = Command::new("/usr/bin/open").args(paths).output();
-            let why = match opened {
-                Ok(output) if output.status.success() => return,
-                Ok(output) => String::from_utf8_lossy(&output.stderr).trim().to_string(),
-                Err(error) => error.to_string(),
-            };
-            let why = why.lines().next().unwrap_or_default().to_string();
-            outbox.send(Answer::Closed(format!("{words}: {why}")));
+            if let Err(why) = organza_files::open(&paths) {
+                outbox.send(Answer::Closed(format!("{words}: {why}")));
+            }
         });
     }
 
-    fn send(&self, files: &Selected, moves: bool) {
+    fn send(&self, ui: &mut Ui, files: &Selected, moves: bool) {
         let verb = if moves { "Move" } else { "Copy" };
-        let message = format!("{verb} {} to:", items(files.names.len()));
-        let (outbox, files, start) = (
-            self.outbox.clone(),
-            paths(files),
-            PathBuf::from(&files.folder),
-        );
-        organza_macos::choose_folder(&message, verb, &start, move |_, to| {
-            outbox.send(Answer::Chosen(Task::Put { files, to, moves }));
+        let dialog = FileDialog::folder()
+            .title(format!("{verb} {} to", items(files.names.len())))
+            .button(verb)
+            .start_in(&files.folder);
+        let (outbox, files) = (self.outbox.clone(), paths(files));
+        ui.choose_files(dialog, move |_, to| {
+            if let Some(to) = to.into_iter().next() {
+                outbox.send(Answer::Chosen(Task::Put { files, to, moves }));
+            }
         });
     }
 
-    fn list(&self, request: ListRequest) {
+    fn look_for_disks(&mut self) {
+        if self.disks_at.is_some_and(|at| at.elapsed() < DISKS_LAST) {
+            return;
+        }
+        self.disks_at = Some(Instant::now());
+        self.outbox.start(|_| {
+            let disks = organza_files::disks().into_iter();
+            Answer::Disks(disks.map(|disk| (disk.name, disk.path)).collect())
+        });
+    }
+
+    fn list(&mut self, request: ListRequest) {
+        if !request.again {
+            self.look_for_disks();
+        }
         let path = match request.place {
             Place::At(path) => PathBuf::from(path),
             Place::Inside { parent, name } => Path::new(&parent).join(name),
@@ -290,7 +314,7 @@ impl Browser {
         self.making += 1;
         self.outbox.start(move |_| {
             let path = Path::new(&request.folder).join(&request.file);
-            let image = organza_macos::load_image_covering(&path, request.width, request.height);
+            let image = organza_desktop::load_image_covering(&path, request.width, request.height);
             Answer::Pictured(request.ticket, image.ok())
         });
     }
@@ -338,6 +362,9 @@ impl Browser {
                 self.offer(ui, Update::Newer(newer));
                 self.window.say(ui, format!("Oryn is not updated. {why}"));
             }
+            Answer::Disks(disks) => self
+                .window
+                .set_places(ui, places(self.pins.as_deref(), &disks)),
             Answer::Work(News::Working(words)) => self.window.working(ui, words),
             Answer::Work(News::Ask(clashes)) => self.window.ask(ui, clashes),
             Answer::Work(News::Done(outcome)) => {
@@ -378,8 +405,15 @@ impl App for Browser {
     }
 
     fn key(&mut self, ui: &mut Ui, key: &Key) -> bool {
-        if is_quit(key) && self.is_busy() && self.window.ask_to_quit(ui) {
-            return true;
+        if is_quit(key) {
+            if self.is_busy() && self.window.ask_to_quit(ui) {
+                return true;
+            }
+            if !MAC {
+                self.leaves = Some(Leave::Quit);
+                ui.request_frame();
+                return true;
+            }
         }
         self.window.key(ui, key)
     }
@@ -423,7 +457,7 @@ fn trail(path: &Path) -> Vec<Crumb> {
         .map(|p| Crumb {
             label: p
                 .file_name()
-                .map_or("Macintosh HD".into(), |n| n.to_string_lossy().into()),
+                .map_or_else(|| root_name(p), |n| n.to_string_lossy().into()),
             path: p.to_string_lossy().into(),
         })
         .collect();
@@ -431,7 +465,16 @@ fn trail(path: &Path) -> Vec<Crumb> {
     trail
 }
 
-fn places(pins: Option<&[PathBuf]>) -> Vec<PlaceGroup> {
+fn root_name(root: &Path) -> String {
+    let own = root.to_string_lossy();
+    match own.trim_end_matches(std::path::MAIN_SEPARATOR) {
+        "" if MAC => "Macintosh HD".into(),
+        "" => "File System".into(),
+        own => own.into(),
+    }
+}
+
+fn places(pins: Option<&[PathBuf]>, disks: &[(String, PathBuf)]) -> Vec<PlaceGroup> {
     let place = |kind, label: &str, path: &Path| SidebarPlace {
         kind,
         label: label.into(),
@@ -444,11 +487,15 @@ fn places(pins: Option<&[PathBuf]>) -> Vec<PlaceGroup> {
     };
     let home = home();
     let usual = [
-        (PlaceKind::Desktop, home.join("Desktop")),
-        (PlaceKind::Documents, home.join("Documents")),
-        (PlaceKind::Downloads, home.join("Downloads")),
-        (PlaceKind::Pictures, home.join("Pictures")),
+        (PlaceKind::Desktop, UserFolder::Desktop),
+        (PlaceKind::Documents, UserFolder::Documents),
+        (PlaceKind::Downloads, UserFolder::Downloads),
+        (PlaceKind::Pictures, UserFolder::Pictures),
     ];
+    let usual = usual
+        .into_iter()
+        .filter_map(|(kind, which)| Some((kind, user_folder(which)?)));
+    let usual: Vec<_> = usual.collect();
     let pin = |path: &PathBuf| {
         let known = usual.iter().find(|(_, usual)| usual == path);
         let kind = known.map_or(PlaceKind::Folder, |(kind, _)| *kind);
@@ -464,7 +511,10 @@ fn places(pins: Option<&[PathBuf]>) -> Vec<PlaceGroup> {
         group("Pinned", pinned),
         group(
             "Disks and servers",
-            vec![place(PlaceKind::Disk, "Macintosh HD", Path::new("/"))],
+            disks
+                .iter()
+                .map(|(name, path)| place(PlaceKind::Disk, name, path))
+                .collect(),
         ),
     ];
     groups.retain(|group| !group.places.is_empty());

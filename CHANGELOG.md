@@ -8,6 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- The new window is now Oryn on Windows and Linux too, the same as on macOS: tabs, a list and a grid, search by name, picture previews, and copy, move, rename and Trash with Undo. It opens with the folder you had open last and your Favourites in the sidebar. The button for an update is at the bottom of the window.
+- On Windows and Linux it has the keys people know there: Delete, Backspace, Alt with the arrows, and Ctrl+X. On Windows it says Recycle Bin, and refuses names that Windows cannot have.
+- The sidebar shows all disks, on every system.
+
+### Removed
+- The old window on Windows and Linux, and with it what the new one does not have yet: two panes, column view, the terminal, servers, archives, encryption, the tools, Quick View, the command palette, settings, hidden files, deleting for good, permissions, tags, and dragging files. Your settings, tags and saved servers stay on the disk. 0.1.1 is the last version with the old window.
+
 ## [0.1.1] - 2026-12-29
 
 ### Added

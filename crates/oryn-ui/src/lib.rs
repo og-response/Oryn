@@ -6,7 +6,6 @@ mod dialog;
 mod files;
 mod folder;
 mod format;
-#[cfg(target_os = "macos")]
 pub mod host;
 mod icons;
 mod kind;
@@ -22,6 +21,7 @@ mod sidebar;
 mod status;
 mod strip;
 mod symbol;
+mod system;
 mod theme;
 mod toolbar;
 mod view;

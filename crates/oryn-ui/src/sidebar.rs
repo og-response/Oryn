@@ -6,6 +6,7 @@ use organza::{AccessValue, Color, El, FONT_SEMIBOLD, Role, Slot, Ui, div, text};
 use crate::icons::Glyph;
 use crate::kit::{Kit, SMALL, at, line, show};
 use crate::message::Message;
+use crate::system::TRASH;
 use crate::theme::TAGS;
 
 pub(crate) const WIDTH: f32 = 224.;
@@ -58,6 +59,7 @@ impl PlaceKind {
 pub(crate) struct Sidebar {
     kit: Kit,
     root: Slot,
+    groups: Slot,
     /// The path of each place and its node.
     places: Vec<(String, Slot)>,
 }
@@ -67,13 +69,14 @@ impl Sidebar {
         Sidebar {
             kit,
             root: Slot::default(),
+            groups: Slot::default(),
             places: Vec::new(),
         }
     }
 
     pub fn el(&mut self, groups: &[PlaceGroup]) -> El {
         let kit = self.kit.clone();
-        let groups: Vec<El> = groups.iter().map(|group| self.group(&kit, group)).collect();
+        let groups = self.groups(groups);
         let hide = kit.icon_button(
             Glyph::Sidebar,
             17.,
@@ -110,7 +113,14 @@ impl Sidebar {
                     .flex_col()
                     .gap(18.)
                     .pt(6.)
-                    .children(groups)
+                    .child(
+                        div()
+                            .slot(&self.groups)
+                            .flex_col()
+                            .flex_shrink_0()
+                            .gap(18.)
+                            .children(groups),
+                    )
                     .child(tags(&kit)),
             )
             .child(
@@ -119,9 +129,24 @@ impl Sidebar {
                     .items_center()
                     .gap(4.)
                     .pt(8.)
-                    .child(item(&kit, Glyph::Trash, "Trash", "", None).flex_1())
+                    .child(item(&kit, Glyph::Trash, TRASH, "", None).flex_1())
                     .child(kit.icon_button(Glyph::Settings, 17., "Settings", None)),
             )
+    }
+
+    /// Shows other places.
+    pub fn fill(&mut self, ui: &mut Ui, groups: &[PlaceGroup]) {
+        let list = at(&self.groups);
+        ui.clear_children(list);
+        for group in self.groups(groups) {
+            ui.append(list, group);
+        }
+    }
+
+    fn groups(&mut self, groups: &[PlaceGroup]) -> Vec<El> {
+        let kit = self.kit.clone();
+        self.places.clear();
+        groups.iter().map(|group| self.group(&kit, group)).collect()
     }
 
     fn group(&mut self, kit: &Kit, group: &PlaceGroup) -> El {

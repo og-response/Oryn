@@ -2,6 +2,7 @@ use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
+use crate::system::{self, TRASH};
 use crate::{Outcome, Selected};
 use organza_files::{Moved, relocate, rename};
 
@@ -9,6 +10,7 @@ use super::{Count, Desk, Id, facts, name_of, says, selected};
 
 pub const PAST: usize = 50;
 pub const PAST_FILES: usize = 200_000;
+const OF_THE_SYSTEM: [&str; 3] = [".DS_Store", "Thumbs.db", "desktop.ini"];
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Step {
@@ -51,7 +53,10 @@ impl Desk {
     pub(super) fn undo(&mut self, number: Option<u64>) -> Outcome {
         let last = self.past.last().map(|past| past.number);
         if number.is_some() && last != number {
-            return says("Something else was done after that. ⌘Z takes it back first".into());
+            let key = system::key("cmd-z");
+            return says(format!(
+                "Something else was done after that. {key} takes it back first"
+            ));
         }
         match self.past.pop() {
             None => says("There is nothing to undo".into()),
@@ -167,8 +172,8 @@ impl Desk {
         let words = match copies {
             _ if count.done < all || count.trouble > 0 => count.words("Undone", "", all),
             0 => "Undone".into(),
-            1 => "Undone. The copy is in the Trash".into(),
-            _ => "Undone. The copies are in the Trash".into(),
+            1 => format!("Undone. The copy is in the {TRASH}"),
+            _ => format!("Undone. The copies are in the {TRASH}"),
         };
         past.tried = past.tried && count.done == 0;
         Outcome {
@@ -197,7 +202,8 @@ impl Desk {
         match fs::remove_dir(path) {
             Err(error) if error.kind() == ErrorKind::DirectoryNotEmpty => {
                 for file in fs::read_dir(path)? {
-                    if file?.file_name() != ".DS_Store" {
+                    let name = file?.file_name();
+                    if !OF_THE_SYSTEM.iter().any(|own| name == *own) {
                         return Err(io::Error::other("there are files in it by now"));
                     }
                 }

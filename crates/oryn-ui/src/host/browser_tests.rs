@@ -69,29 +69,97 @@ impl Desk {
 }
 
 fn pinned(pins: Option<&[PathBuf]>) -> Vec<(PlaceKind, String)> {
-    let pinned = places(pins).swap_remove(1).places;
-    pinned.into_iter().map(|p| (p.kind, p.label)).collect()
+    let groups = places(pins, &[]).into_iter();
+    let pinned = groups.filter(|group| group.title == "Pinned");
+    let pinned = pinned.flat_map(|group| group.places);
+    pinned.map(|p| (p.kind, p.label)).collect()
 }
 
 #[test]
 fn the_folders_that_are_pinned_stand_in_place_of_the_usual_ones() {
-    let usual = pinned(None);
-    let labels: Vec<&str> = usual.iter().map(|(_, label)| &label[..]).collect();
-    assert_eq!(labels, ["Desktop", "Documents", "Downloads", "Pictures"]);
-    let pins = [home().join("Downloads"), "/tmp/Ёлка".into(), "/".into()];
-    let right = [
-        (PlaceKind::Downloads, "Downloads".into()),
+    let usual = [
+        (PlaceKind::Desktop, UserFolder::Desktop),
+        (PlaceKind::Documents, UserFolder::Documents),
+        (PlaceKind::Downloads, UserFolder::Downloads),
+        (PlaceKind::Pictures, UserFolder::Pictures),
+    ];
+    let there = usual.into_iter();
+    let there = there.filter_map(|(kind, which)| Some((kind, user_folder(which)?)));
+    let there: Vec<(PlaceKind, PathBuf)> = there.collect();
+    let named = |(kind, path): &(PlaceKind, PathBuf)| {
+        let name = path.file_name().expect("a name");
+        (*kind, name.to_string_lossy().into_owned())
+    };
+    let right: Vec<_> = there.iter().map(named).collect();
+    assert_eq!(pinned(None), right);
+    let mut pins = vec!["/tmp/Ёлка".into(), "/".into()];
+    let mut right = vec![
         (PlaceKind::Folder, "Ёлка".into()),
         (PlaceKind::Folder, "/".into()),
     ];
+    pins.extend(there.last().map(|(_, path)| path.clone()));
+    right.extend(there.last().map(named));
     assert_eq!(pinned(Some(&pins)), right);
 }
 
 #[test]
 fn a_user_who_took_all_folders_out_gets_none() {
-    let groups = places(Some(&[]));
+    let disk = [("A disk".into(), "/".into())];
+    let groups = places(Some(&[]), &disk);
     let titles: Vec<&str> = groups.iter().map(|group| &group.title[..]).collect();
     assert_eq!(titles, ["", "Disks and servers"]);
+}
+
+#[test]
+fn the_disks_that_are_found_stand_in_the_sidebar() {
+    let mut desk = Desk::new();
+    desk.frame();
+    assert!(!desk.shows("Films"));
+    let end = Instant::now() + Duration::from_secs(20);
+    while !desk.shows("Films") {
+        assert!(Instant::now() < end, "{:?}", desk.labels());
+        // The disks of this computer may be found right after them.
+        let films = ("Films".into(), home().join("Films"));
+        desk.browser.outbox.send(Answer::Disks(vec![films]));
+        desk.frame();
+    }
+    let first = home();
+    let root = root_name(first.ancestors().last().expect("a disk"));
+    assert!(!root.is_empty() && !root.ends_with(['/', '\\']), "{root}");
+}
+
+#[test]
+fn files_that_are_cut_move_once_and_copied_ones_stay() {
+    let mut desk = Desk::new();
+    let folder = std::env::temp_dir().join(format!("oryn-cut-{}", std::process::id()));
+    for name in ["one", "two", "three"] {
+        std::fs::create_dir_all(folder.join(name)).expect("a folder");
+    }
+    std::fs::write(folder.join("one").join("a.txt"), "a").expect("a file");
+    let at = |name: &str| folder.join(name).to_string_lossy().into_owned();
+    let mut go = |from: &str, moves, to: &str, words: &str| {
+        let files = Selected {
+            folder: at(from),
+            names: vec!["a.txt".into()],
+        };
+        let work = Work::Copy { files, moves };
+        desk.browser.work(&mut desk.ui, work);
+        let (folder, moves) = (at(to), false);
+        let work = Work::Paste { folder, moves };
+        desk.browser.work(&mut desk.ui, work);
+        desk.wait_for(words);
+        ["one", "two", "three"].map(|name| Path::new(&at(name)).join("a.txt").exists())
+    };
+    assert_eq!(
+        go("one", true, "two", "Moved 1 item to two"),
+        [false, true, false]
+    );
+    assert_eq!(
+        go("two", false, "three", "Copied 1 item to three"),
+        [false, true, true]
+    );
+    assert!(desk.browser.cut.is_empty());
+    let _ = std::fs::remove_dir_all(folder);
 }
 
 #[test]
@@ -159,10 +227,16 @@ fn an_update_that_fails_during_a_copy_says_why() {
 fn quit_asks_only_while_there_is_work_and_the_second_time_it_quits() {
     let mut desk = Desk::new();
     desk.frame();
-    assert!(!desk.press("cmd-q"), "the system quits");
+    let quits = |desk: &mut Desk| {
+        let used = desk.press("cmd-q");
+        let leaves = matches!(desk.browser.leaves.take(), Some(Leave::Quit));
+        assert_eq!((used, leaves), (!MAC, !MAC), "on macOS the system quits");
+    };
+    quits(&mut desk);
     desk.browser.update = Update::Getting;
     assert!(desk.press("cmd-q"));
-    assert!(!desk.press("cmd-q"), "the system quits");
+    assert!(desk.browser.leaves.is_none());
+    quits(&mut desk);
     desk.browser.work(&mut desk.ui, Work::Quit);
     assert!(matches!(desk.browser.leaves, Some(Leave::Quit)));
 }

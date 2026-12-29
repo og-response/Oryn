@@ -195,11 +195,13 @@ impl Window {
             Message::Open => return self.open_selected(ui),
             Message::NewFolder => return self.name_folder(ui),
             Message::Rename => return self.rename_selected(ui),
-            Message::Copy if some => {
+            Message::Copy { moves } if some => {
                 let words = if count == 1 { "is" } else { "are" };
-                let words = format!("{} {words} ready to paste", format::items(count));
+                let to = if moves { "move" } else { "paste" };
+                let words = format!("{} {words} ready to {to}", format::items(count));
                 self.jobs.tell(words);
-                Work::Copy(selected(open))
+                let files = selected(open);
+                Work::Copy { files, moves }
             }
             Message::Paste { moves } if can_change(open) => Work::Paste {
                 folder: open.path().into(),

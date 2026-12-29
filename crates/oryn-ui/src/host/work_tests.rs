@@ -1,4 +1,3 @@
-use std::os::unix::fs::PermissionsExt;
 use std::sync::atomic::AtomicU32;
 
 use super::past::{PAST, PAST_FILES};
@@ -45,11 +44,8 @@ impl Room {
         while let Some(folder) = open.pop() {
             for file in fs::read_dir(folder).expect("a folder").flatten() {
                 let path = file.path();
-                let name = path
-                    .strip_prefix(&self.0)
-                    .expect("in it")
-                    .display()
-                    .to_string();
+                let name = path.strip_prefix(&self.0).expect("in it");
+                let name = name.to_str().expect("a name").replace('\\', "/");
                 if name == ".trash" {
                     continue;
                 }
@@ -148,8 +144,8 @@ fn files_are_copied_and_the_copies_go_again() {
     let copies = ["Work/Set/", "Work/Set/b.txt=Set/b.txt", "Work/a.txt=a.txt"];
     assert_eq!(room.all()[3..6], copies.map(String::from));
     let outcome = desk.work(Task::Undo(None));
-    let right = "Undone. The copies are in the Trash";
-    assert_eq!((outcome.words.as_str(), outcome.undo), (right, None));
+    let right = format!("Undone. The copies are in the {TRASH}");
+    assert_eq!((outcome.words, outcome.undo), (right, None));
     assert_eq!((room.all(), room.trashed()), (before, 2));
     assert_eq!(
         desk.work(Task::Undo(None)).words,
@@ -331,7 +327,7 @@ fn a_new_folder_and_the_trash_can_be_taken_back() {
     let outcome = desk.work(folder("a.txt"));
     assert_eq!(outcome.words, "Cannot make a.txt: the name is taken");
     let outcome = desk.work(Task::Trash(room.paths(&["a.txt", "gone", "b.txt"])));
-    let right = "Moved 2 of 3 items to the Trash. gone: it is not there any more";
+    let right = format!("Moved 2 of 3 items to the {TRASH}. gone: it is not there any more");
     assert_eq!(outcome.words, right);
     assert_eq!(room.all(), ["Ёлка/"]);
     room.write("a.txt", "other");
@@ -450,7 +446,14 @@ fn the_right_thing_is_said_to_be_gone() {
     );
     room.write("In/", "");
     assert_eq!(desk.work(Task::Undo(None)).words, "Undone");
-    room.write("Set/In/secret", "x");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_file_that_cannot_be_read_stops_the_copy() {
+    use std::os::unix::fs::PermissionsExt;
+    let room = Room::new(&["Set/In/secret", "Work/"]);
+    let (mut desk, _told) = desk(None);
     let closed = room.at("Set/In/secret");
     fs::set_permissions(&closed, fs::Permissions::from_mode(0o000)).expect("it is mine");
     let outcome = desk.work(room.put(&["Set"], "Work", false));

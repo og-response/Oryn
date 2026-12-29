@@ -15,6 +15,7 @@ pub enum Mode {
 /// A view as the View panel lists it.
 pub(crate) struct ViewInfo {
     pub label: &'static str,
+    /// The key that shows it, as `Key` reads it.
     pub key: &'static str,
     /// Its picture: the quiet part and the part that stands out.
     pub picture: (Glyph, Glyph),
@@ -25,37 +26,37 @@ pub(crate) struct ViewInfo {
 pub(crate) const VIEWS: [ViewInfo; 6] = [
     ViewInfo {
         label: "List",
-        key: "⌘1",
+        key: "cmd-1",
         picture: (Glyph::ListDim, Glyph::ListTone),
         mode: Some(Mode::List),
     },
     ViewInfo {
         label: "Grid",
-        key: "⌘2",
+        key: "cmd-2",
         picture: (Glyph::GridDim, Glyph::GridTone),
         mode: Some(Mode::Grid),
     },
     ViewInfo {
         label: "Columns",
-        key: "⌘3",
+        key: "cmd-3",
         picture: (Glyph::ColumnsDim, Glyph::ColumnsTone),
         mode: None,
     },
     ViewInfo {
         label: "Gallery",
-        key: "⌘4",
+        key: "cmd-4",
         picture: (Glyph::GalleryDim, Glyph::GalleryTone),
         mode: None,
     },
     ViewInfo {
         label: "Days",
-        key: "⌘5",
+        key: "cmd-5",
         picture: (Glyph::DaysDim, Glyph::DaysTone),
         mode: None,
     },
     ViewInfo {
         label: "Space",
-        key: "⌘6",
+        key: "cmd-6",
         picture: (Glyph::SpaceDim, Glyph::SpaceTone),
         mode: None,
     },

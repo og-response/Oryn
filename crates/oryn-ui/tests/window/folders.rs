@@ -329,7 +329,7 @@ fn a_tab_closed_with_the_keyboard_leaves_the_keyboard_with_the_files() {
     stage.key("space");
     assert!(stage.window.folders().eq(["/home"]));
     assert!(stage.ui.focused().is_some());
-    assert!(!stage.send_key("cmd-w"), "the last goes with the window");
+    assert!(stage.closes_the_window(), "the last tab goes with it");
 }
 
 #[test]
@@ -342,13 +342,13 @@ fn a_click_right_before_command_w_counts() {
         stage.ui.dispatch(Event::MouseUp { pos });
     };
     click(&mut stage, "New tab");
-    assert!(stage.send_key("cmd-w"), "it closes the new tab");
+    assert!(!stage.closes_the_window(), "it closes the new tab");
     assert_eq!(stage.window.folders().count(), 1);
 
     stage.key_with("t", COMMAND);
     stage.settle();
     click(&mut stage, "Close home");
-    assert!(!stage.send_key("cmd-w"), "the last goes with the window");
+    assert!(stage.closes_the_window(), "the last tab goes with it");
     assert_eq!(stage.window.folders().count(), 1);
 }
 

@@ -2,19 +2,22 @@ mod browser;
 mod state;
 mod work;
 
-use std::path::PathBuf;
-use std::process::Command;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command};
 use std::sync::Arc;
 use std::time::Instant;
 
-use organza::{App, FrameInfo, Key, Ui, WindowOptions};
+use organza::{App, FrameInfo, Key, Ui, WindowIcon, WindowOptions};
 
+use crate::system::{MAC, WINDOWS};
 use crate::{Mode, Theme};
 use browser::Leave;
 use state::State;
 use work::unfinished;
 
 pub use browser::{Browser, home, list};
+#[cfg(target_os = "macos")]
 pub use organza_macos::PageAlloc;
 
 #[derive(Default)]
@@ -34,10 +37,10 @@ pub struct Newer {
 }
 
 pub fn run(start: Start) -> ! {
-    let notes = home().join("Library/Application Support/com.kaventro.Oryn.window");
+    let notes = notes();
     let file = notes.join("state");
     let State { mut view, folder } = State::load(&file);
-    if !organza_macos::dark_appearance() {
+    if !organza_desktop::dark_appearance() {
         view.theme = Theme::Light;
     }
     view.theme = start.theme.unwrap_or(view.theme);
@@ -49,10 +52,12 @@ pub fn run(start: Start) -> ! {
         height: 900.,
         clear: view.theme.window_color(),
         min_size: Some((640., 420.)),
+        icon: if MAC { None } else { icon() },
+        fit_screen: !MAC,
         ..Default::default()
     };
-    organza_macos::run(options, move |ui| {
-        let wake = || organza_macos::on_main(|ui| ui.wake_at(Instant::now()));
+    organza_desktop::run(options, move |ui| {
+        let wake = || organza_desktop::on_main(|ui| ui.wake_at(Instant::now()));
         let mut browser = Browser::new(ui, &folder, start.pins.as_deref(), view, wake);
         browser.notes = Some(notes.clone());
         if let Some(look) = start.updates {
@@ -63,11 +68,31 @@ pub fn run(start: Start) -> ! {
     })
 }
 
+fn icon() -> Option<WindowIcon> {
+    WindowIcon::new(64, 64, include_bytes!("icon.rgba").to_vec())
+}
+
+fn notes() -> PathBuf {
+    let set = |name| {
+        let folder = std::env::var_os(name).map(PathBuf::from);
+        folder.filter(|folder| folder.is_absolute())
+    };
+    if MAC {
+        home().join("Library/Application Support/com.kaventro.Oryn.window")
+    } else if WINDOWS {
+        let local = set("LOCALAPPDATA").unwrap_or_else(|| home().join("AppData").join("Local"));
+        local.join("Oryn").join("Window")
+    } else {
+        let data = set("XDG_DATA_HOME").unwrap_or_else(|| home().join(".local/share"));
+        data.join("Oryn/window")
+    }
+}
+
 fn first_folder(wanted: [Option<PathBuf>; 3]) -> PathBuf {
     let there = wanted
         .into_iter()
         .flatten()
-        .filter_map(|folder| folder.canonicalize().ok());
+        .filter_map(|folder| organza_files::real_path(&folder).ok());
     let mut folders = there.filter(|folder| folder.is_dir());
     folders.next().unwrap_or_else(home)
 }
@@ -80,18 +105,24 @@ struct Program {
 impl Program {
     fn leave(&mut self, ui: &mut Ui, leave: Leave) -> ! {
         self.closing(ui);
-        if let Leave::Restart(app) = leave {
-            let waits = r#"while kill -0 "$0" 2>/dev/null; do sleep 0.1; done; open "$1""#;
-            let opens = Command::new("/bin/sh")
-                .args(["-c", waits, &std::process::id().to_string()])
-                .arg(app)
-                .spawn();
-            if let Err(error) = opens {
-                eprintln!("Oryn does not open again: {error}");
-            }
+        if let Leave::Restart(app) = leave
+            && let Err(error) = start_again(&app)
+        {
+            eprintln!("Oryn does not open again: {error}");
         }
         std::process::exit(0)
     }
+}
+
+fn start_again(app: &Path) -> io::Result<Child> {
+    if !MAC {
+        return Command::new(app).spawn();
+    }
+    let waits = r#"while kill -0 "$0" 2>/dev/null; do sleep 0.1; done; open "$1""#;
+    Command::new("/bin/sh")
+        .args(["-c", waits, &std::process::id().to_string()])
+        .arg(app)
+        .spawn()
 }
 
 impl App for Program {
@@ -125,15 +156,13 @@ mod tests {
 
     #[test]
     fn the_first_folder_that_is_there_opens() {
-        let there = std::env::temp_dir().canonicalize().expect("a folder");
+        let there = organza_files::real_path(&std::env::temp_dir()).expect("a folder");
+        let root = there.ancestors().last().expect("a disk").to_path_buf();
         let gone = || Some(there.join("no such folder"));
         let file = std::env::current_exe().ok();
-        let wanted = [gone(), Some(there.clone()), Some("/".into())];
+        let wanted = [gone(), Some(there.clone()), Some(root.clone())];
         assert_eq!(first_folder(wanted), there);
-        assert_eq!(
-            first_folder([file, None, Some("/".into())]),
-            PathBuf::from("/")
-        );
+        assert_eq!(first_folder([file, None, Some(root.clone())]), root);
         assert_eq!(first_folder([gone(), None, None]), home());
     }
 }

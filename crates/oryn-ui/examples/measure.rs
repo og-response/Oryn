@@ -1,4 +1,3 @@
-#[cfg(target_os = "macos")]
 fn main() {
     use std::path::Path;
 
@@ -6,7 +5,7 @@ fn main() {
 
     let Some(folder) = std::env::args()
         .nth(1)
-        .and_then(|f| Path::new(&f).canonicalize().ok())
+        .and_then(|f| organza_files::real_path(Path::new(&f)).ok())
     else {
         eprintln!("usage: measure <folder>");
         std::process::exit(2);
@@ -20,13 +19,12 @@ fn main() {
     }
 }
 
-#[cfg(target_os = "macos")]
 mod run {
     use std::path::Path;
     use std::time::{Duration, Instant};
 
     use organza::{EditCommand, Event, Key, KeyModifiers, Role, WindowOptions, point};
-    use organza_macos::Headless;
+    use organza_desktop::Headless;
     use oryn_ui::host::{Browser, list};
     use oryn_ui::{Mode, View};
 
@@ -53,7 +51,7 @@ mod run {
         let mut app = Headless::new(&options, 2., |ui| {
             Box::new(Browser::new(ui, folder, None, view, || {}))
         })
-        .expect("a Mac with Metal");
+        .expect("a system that can draw");
         app.frame();
         println!("  {:32} {:>10.1?}", "build the window", start.elapsed());
         let mut slowest = Duration::ZERO;
@@ -156,9 +154,4 @@ mod run {
             at(1.)
         );
     }
-}
-
-#[cfg(not(target_os = "macos"))]
-fn main() {
-    eprintln!("this example runs on macOS");
 }

@@ -7,10 +7,48 @@ use organza_files::Listing;
 
 use crate::dialog::{self, Bar, field, title, typed};
 use crate::kit::{Kit, at};
+use crate::system::{WINDOWS, folded};
 use crate::work::Work;
 
-/// The most bytes in a name.
+/// The most bytes in a name, or units of UTF-16 on Windows.
 const LONGEST: usize = 255;
+
+/// Why no file can have this name, in any folder of the system.
+fn never(name: &str, windows: bool) -> Option<&'static str> {
+    let length = if windows {
+        name.encode_utf16().count()
+    } else {
+        name.len()
+    };
+    if name.trim().is_empty() {
+        Some("It needs a name.")
+    } else if windows && name.contains(|c: char| c < ' ' || r#"/\:*?"<>|"#.contains(c)) {
+        Some(r#"A name cannot have any of / \ : * ? " < > | in it."#)
+    } else if name.contains(['/', '\0']) {
+        Some("A name cannot have a / in it.")
+    } else if name.starts_with('.') {
+        Some("A name that starts with a dot would hide it.")
+    } else if windows && name.ends_with(['.', ' ']) {
+        Some("A name cannot end with a dot or a space.")
+    } else if windows && is_device(name) {
+        Some("Windows keeps this name for itself.")
+    } else if length > LONGEST {
+        Some("The name is too long.")
+    } else {
+        None
+    }
+}
+
+/// Whether Windows takes the name for a device, whatever its ending.
+fn is_device(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or_default().trim_end();
+    let stem = stem.to_ascii_uppercase();
+    let numbered = |port| {
+        let number = stem.strip_prefix(port).unwrap_or_default();
+        matches!(number.as_bytes(), [b'1'..=b'9'])
+    };
+    matches!(&stem[..], "CON" | "PRN" | "AUX" | "NUL") || numbered("COM") || numbered("LPT")
+}
 
 /// The name without its ending, and the ending with its dot. A folder has none.
 pub(crate) fn split(name: &str, folder: bool) -> (&str, &str) {
@@ -20,8 +58,7 @@ pub(crate) fn split(name: &str, folder: bool) -> (&str, &str) {
     }
 }
 
-/// The names that are taken in a folder, for a disk that takes "a" and "A" for
-/// one.
+/// The names that are taken in a folder.
 #[derive(Default)]
 pub(crate) struct Taken(HashSet<String>);
 
@@ -29,29 +66,18 @@ impl Taken {
     /// The names in the folder but those that `goes` says will be free.
     pub fn new(entries: &Listing, goes: impl Fn(u32) -> bool) -> Taken {
         let stay = (0..entries.len()).filter(|&i| !goes(i as u32));
-        Taken(stay.map(|i| entries.get(i).name.to_lowercase()).collect())
+        Taken(stay.map(|i| folded(entries.get(i).name)).collect())
     }
 
     /// Takes a name. Returns whether it was free.
     pub fn take(&mut self, name: &str) -> bool {
-        self.0.insert(name.to_lowercase())
+        self.0.insert(folded(name))
     }
 
     /// Why a file cannot get this name.
     pub fn trouble(&self, name: &str) -> Option<&'static str> {
-        if name.trim().is_empty() {
-            Some("It needs a name.")
-        } else if name.contains('/') || name.contains('\0') {
-            Some("A name cannot have a / in it.")
-        } else if name.starts_with('.') {
-            Some("A name that starts with a dot would hide it.")
-        } else if name.len() > LONGEST {
-            Some("The name is too long.")
-        } else if self.0.contains(&name.to_lowercase()) {
-            Some("This name is taken.")
-        } else {
-            None
-        }
+        let taken = || self.0.contains(&folded(name));
+        never(name, WINDOWS).or_else(|| taken().then_some("This name is taken."))
     }
 }
 
@@ -184,13 +210,38 @@ mod tests {
     fn a_name_that_is_taken_or_that_no_file_can_have_is_told() {
         let entries = listing(&["Ёлка.txt", "b.txt"]);
         let mut taken = Taken::new(&entries, |i| entries.get(i as usize).name == "b.txt");
-        assert!(taken.trouble("ёлка.TXT").is_some(), "capitals do not count");
+        let linux = cfg!(target_os = "linux");
+        assert_eq!(taken.trouble("ёлка.TXT").is_none(), linux, "capitals");
+        assert!(taken.trouble("Ёлка.txt").is_some());
         assert_eq!(taken.trouble("b.txt"), None, "it goes");
-        assert!(taken.take("B.txt") && !taken.take("b.txt"));
-        let long = "ы".repeat(128);
-        for bad in ["", "  ", "a/b", ".hidden", "..", long.as_str()] {
+        assert!(taken.take("b.txt") && !taken.take("b.txt"));
+        for bad in ["", "  ", "a/b", ".hidden", ".."] {
             assert!(taken.trouble(bad).is_some(), "{bad:?}");
         }
-        assert_eq!(taken.trouble(&long[2..]), None);
+    }
+
+    #[test]
+    fn each_system_has_names_that_no_file_can_have() {
+        let long = "ы".repeat(256);
+        for (name, windows, unix) in [
+            ("a b.txt", true, true),
+            ("a:b", false, true),
+            ("a\\b", false, true),
+            ("what?", false, true),
+            ("a\tb", false, true),
+            ("a.", false, true),
+            ("a ", false, true),
+            ("Nul", false, true),
+            ("com1.txt", false, true),
+            ("com0", true, true),
+            ("console", true, true),
+            ("a/b", false, false),
+            (long.as_str(), false, false),
+            (&long[2..], true, false),
+            (&long[258..], true, true),
+        ] {
+            assert_eq!(never(name, true).is_none(), windows, "{name:?} on Windows");
+            assert_eq!(never(name, false).is_none(), unix, "{name:?} elsewhere");
+        }
     }
 }

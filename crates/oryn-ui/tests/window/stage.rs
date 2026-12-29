@@ -6,7 +6,7 @@ use organza::style::Display;
 use organza::text::FakeText;
 use organza::{
     AccessNode, App, EditCommand, Event, FrameInfo, Image, Key, KeyModifiers, Point, PointerButton,
-    Role, Ui, div, point, size,
+    Role, Ui, WindowCommand, div, point, size,
 };
 use organza_files::{Entry, ListingBuilder};
 use oryn_ui::{Crumb, Folder, Mode, Place, PlaceGroup, PlaceKind, SidebarPlace, View, Window};
@@ -306,6 +306,24 @@ impl Stage {
     pub fn send_key(&mut self, key: &str) -> bool {
         let key: Key = key.parse().expect("a key");
         organza::press(&mut self.ui, &mut self.window, &[], &key)
+    }
+
+    /// Presses Command-W, and says whether the window goes with the tab. On
+    /// macOS the menu of the system closes it when nothing uses the key.
+    pub fn closes_the_window(&mut self) -> bool {
+        self.ui.take_window_commands();
+        let used = self.send_key("cmd-w");
+        let asked = self
+            .ui
+            .take_window_commands()
+            .contains(&WindowCommand::Close);
+        if cfg!(target_os = "macos") {
+            assert!(!asked);
+            !used
+        } else {
+            assert!(used);
+            asked
+        }
     }
 
     pub fn key_with(&mut self, name: &str, held: KeyModifiers) -> bool {
