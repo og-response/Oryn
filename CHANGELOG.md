@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- Updates are signed. Oryn installs an update only when its checksums carry the signature of the Oryn release key.
+- Oryn looks for updates by the number of its GitHub repository, so they keep working when the account or the repository is renamed.
+
 ## [0.0.22] - 2026-12-23
 
 ### Changed

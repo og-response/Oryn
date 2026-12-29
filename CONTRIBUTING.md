@@ -5,7 +5,7 @@ Thanks for your interest in contributing! This guide will help you get started.
 ## Quick Start
 
 ```bash
-git clone https://github.com/kaventro/Oryn.git
+git clone https://github.com/og-response/Oryn.git
 cd Oryn
 cargo run -p oryn-app
 ```
@@ -41,13 +41,13 @@ See [README.md](README.md#run-from-source) for the Linux system libraries.
 
 ## What to Work On
 
-- Check the [Issues](https://github.com/kaventro/Oryn/issues) tab for bugs and feature requests.
+- Check the [Issues](https://github.com/og-response/Oryn/issues) tab for bugs and feature requests.
 - Issues labeled **`good first issue`** are great starting points.
 - If you want to tackle something larger, open an issue first to discuss the approach.
 
 ## Reporting Bugs
 
-Please use the [Bug Report](https://github.com/kaventro/Oryn/issues/new?template=bug_report.yml) template and include:
+Please use the [Bug Report](https://github.com/og-response/Oryn/issues/new?template=bug_report.yml) template and include:
 
 - Steps to reproduce
 - Expected vs. actual behavior
@@ -55,7 +55,7 @@ Please use the [Bug Report](https://github.com/kaventro/Oryn/issues/new?template
 
 ## Suggesting Features
 
-Use the [Feature Request](https://github.com/kaventro/Oryn/issues/new?template=feature_request.yml) template.
+Use the [Feature Request](https://github.com/og-response/Oryn/issues/new?template=feature_request.yml) template.
 
 ## License
 
