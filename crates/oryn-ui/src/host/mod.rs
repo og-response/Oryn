@@ -10,6 +10,7 @@ use std::time::Instant;
 
 use organza::{App, FrameInfo, Key, Ui, WindowIcon, WindowOptions};
 
+use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
 use crate::{Mode, Theme};
 use browser::Leave;
@@ -54,6 +55,8 @@ pub fn run(start: Start) -> ! {
         min_size: Some((640., 420.)),
         icon: if MAC { None } else { icon() },
         fit_screen: !MAC,
+        decorations: !MAC,
+        window_buttons: MAC.then_some(WINDOW_BUTTONS),
         ..Default::default()
     };
     organza_desktop::run(options, move |ui| {

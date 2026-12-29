@@ -3,6 +3,7 @@
 
 mod files;
 mod folders;
+mod header;
 mod pictures;
 mod stage;
 mod view;

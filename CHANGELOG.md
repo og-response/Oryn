@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- On macOS the window has no separate title bar any more. The red, yellow and green buttons are in the sidebar, which goes up to the top of the window, and the tabs are in the same row. Drag an empty place of the two top rows to move the window, or double-click it to zoom.
+- With the sidebar hidden, on every system, the tabs, the path and the buttons are in rounded capsules, and the files get more room.
+
 ## [0.1.2] - 2026-12-29
 
 ### Changed

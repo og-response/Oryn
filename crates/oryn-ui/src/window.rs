@@ -5,11 +5,14 @@ mod jobs;
 
 use std::collections::VecDeque;
 
-use organza::{App, FrameInfo, Image, Key, NodeId, PointerButton, PressEvent, Size, Slot, Ui, div};
+use organza::{
+    App, FrameInfo, Image, Key, NodeId, PointerButton, PressEvent, Rect, Size, Slot, Ui, div,
+};
 
 use crate::details::{self, Details};
 use crate::files::{self, Files};
 use crate::folder::{Arrival, Folder, Open, Place, Tab, Travel};
+use crate::header::{Header, Look};
 use crate::icons::Icons;
 use crate::kind::is_picture;
 use crate::kit::{Kit, at, page};
@@ -19,9 +22,7 @@ use crate::panels::ViewPanel;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
 use crate::sidebar::{self, PlaceGroup, Sidebar};
 use crate::status::{Offer, Status};
-use crate::strip::Strip;
 use crate::system::MAC;
-use crate::toolbar::Toolbar;
 use crate::view::{ICON, Mode, View, sort_clicked};
 use jobs::Jobs;
 
@@ -59,6 +60,8 @@ pub struct Window {
     /// The size of the window at the last frame, and its pixels for a point.
     size: Size,
     scale: f32,
+    /// Where the buttons of macOS were at the last frame.
+    buttons: Option<Rect>,
     beside: Beside,
 }
 
@@ -71,13 +74,35 @@ struct Beside {
     wide: bool,
 }
 
+impl Beside {
+    /// What the view asks for, as far as there is room.
+    fn new(view: &View, size: Size) -> Beside {
+        let room = size.w - FILES;
+        let sidebar = view.sidebar && room >= sidebar::WIDTH;
+        let taken = if sidebar { sidebar::WIDTH } else { 0. };
+        let wide = room - taken >= details::WIDTH;
+        Beside {
+            sidebar,
+            details: view.details && wide,
+            wide,
+        }
+    }
+
+    fn look(self) -> Look {
+        if self.sidebar {
+            Look::Plain
+        } else {
+            Look::Capsules
+        }
+    }
+}
+
 /// The parts of the window that show the state.
 struct Parts {
     kit: Kit,
     root: Option<NodeId>,
     sidebar: Sidebar,
-    strip: Strip,
-    toolbar: Toolbar,
+    header: Header,
     files: Files,
     details: Details,
     status: Status,
@@ -95,10 +120,9 @@ enum Pick {
 }
 
 impl Parts {
-    fn mount(ui: &mut Ui, kit: Kit, places: &[PlaceGroup]) -> Parts {
+    fn mount(ui: &mut Ui, kit: Kit, places: &[PlaceGroup], look: Look) -> Parts {
         let mut sidebar = Sidebar::new(kit.clone());
-        let strip = Strip::new(kit.clone());
-        let toolbar = Toolbar::new(kit.clone());
+        let header = Header::new(kit.clone(), look);
         let details = Details::new(kit.clone());
         let status = Status::new(kit.clone());
         let middle = Slot::default();
@@ -106,8 +130,7 @@ impl Parts {
             .flex_1()
             .min_w_0()
             .flex_col()
-            .child(strip.el())
-            .child(toolbar.el())
+            .child(header.el())
             .child(
                 div()
                     .slot(&middle)
@@ -151,8 +174,7 @@ impl Parts {
         Parts {
             root: ui.append(ui.root(), page),
             sidebar,
-            strip,
-            toolbar,
+            header,
             files: Files::mount(ui, kit.clone(), at(&middle), body),
             details,
             status,
@@ -170,8 +192,9 @@ impl Window {
             ..view
         };
         let kit = Kit::new(view.theme, icons.clone(), inbox.clone());
+        let beside = Beside::new(&view, ui.viewport());
         let mut window = Window {
-            parts: Parts::mount(ui, kit, &places),
+            parts: Parts::mount(ui, kit, &places, beside.look()),
             icons,
             inbox,
             places,
@@ -187,7 +210,8 @@ impl Window {
             jobs: Jobs::default(),
             size: ui.viewport(),
             scale: ui.scale(),
-            beside: Beside::default(),
+            buttons: ui.window_buttons(),
+            beside,
         };
         window.show_all(ui);
         window
@@ -220,7 +244,8 @@ impl Window {
             ui.remove(root);
         }
         let kit = Kit::new(view.theme, self.icons.clone(), self.inbox.clone());
-        self.parts = Parts::mount(ui, kit, &self.places);
+        let look = Beside::new(&self.view, self.size).look();
+        self.parts = Parts::mount(ui, kit, &self.places, look);
         self.tabs[self.current].open.offset = offset;
         self.show_all(ui);
     }
@@ -438,7 +463,7 @@ impl Window {
                 self.show_beside(ui);
             }
             Message::ToggleViewPanel => {
-                let button = self.parts.toolbar.view_button();
+                let button = self.parts.header.toolbar.view_button();
                 self.close_panel(ui);
                 self.panel = Some(ViewPanel::open(ui, &self.parts.kit, button, &self.view));
             }
@@ -467,7 +492,7 @@ impl Window {
                 if self.tabs[self.current].open.filter.is_empty() {
                     self.update(ui, Message::ClearSelection);
                 } else {
-                    self.parts.toolbar.clear_search(ui);
+                    self.parts.header.toolbar.clear_search(ui);
                     self.update(ui, Message::Filter(String::new()));
                 }
                 self.parts.files.focus(ui);
@@ -480,7 +505,7 @@ impl Window {
                     self.show_selection(ui);
                 }
             }
-            Message::FocusFilter => self.parts.toolbar.focus_search(ui),
+            Message::FocusFilter => self.parts.header.toolbar.focus_search(ui),
             Message::FocusFiles if self.cursor().is_none() => self.step(ui, Step::First, false),
             Message::FocusFiles => self.parts.files.focus(ui),
             files => self.work(ui, files),
@@ -615,37 +640,58 @@ impl Window {
         self.show_update(ui);
     }
 
-    /// What the view asks for beside the files, as far as there is room.
-    fn room(&self) -> Beside {
-        let room = self.size.w - FILES;
-        let sidebar = self.view.sidebar && room >= sidebar::WIDTH;
-        let taken = if sidebar { sidebar::WIDTH } else { 0. };
-        let wide = room - taken >= details::WIDTH;
-        Beside {
-            sidebar,
-            details: self.view.details && wide,
-            wide,
-        }
-    }
-
     fn show_beside(&mut self, ui: &mut Ui) {
         let seen = self.cursor_in_view(ui);
         self.hold_tab(ui);
-        self.beside = self.room();
+        self.beside = Beside::new(&self.view, self.size);
+        self.dress(ui);
         let Beside {
             sidebar,
             details,
             wide,
         } = self.beside;
         self.parts.sidebar.show(ui, sidebar);
-        self.parts.strip.offer_sidebar(ui, !self.view.sidebar);
+        self.parts
+            .header
+            .strip
+            .offer_sidebar(ui, !self.view.sidebar);
         self.parts.details.show(ui, details);
-        self.parts.toolbar.show_view(ui, &self.view);
-        self.parts.toolbar.fit(ui, wide);
+        self.parts.header.toolbar.show_view(ui, &self.view);
+        self.parts.header.toolbar.fit(ui, wide);
         self.parts.status.fit(ui, wide);
         self.show_path(ui);
         self.show_selection(ui);
         self.reveal(ui, seen);
+    }
+
+    /// Gives the top of the window the look that goes with the sidebar.
+    fn dress(&mut self, ui: &mut Ui) {
+        let (searches, focused) = (
+            self.parts.header.toolbar.is_searching(ui),
+            ui.focused().is_some(),
+        );
+        if self.parts.header.look() != self.beside.look() {
+            // It hangs on a button that goes.
+            self.close_panel(ui);
+            self.parts.header.dress(ui, self.beside.look());
+            self.show_tabs(ui);
+            self.show_steps(ui);
+            let open = &self.tabs[self.current].open;
+            self.parts.header.toolbar.show_search(ui, open);
+            if searches {
+                self.parts.header.toolbar.focus_search(ui);
+            } else if focused && ui.focused().is_none() {
+                self.parts.files.focus(ui);
+            }
+        }
+        self.parts.status.dress(ui, self.beside.look());
+        self.leave_room(ui);
+    }
+
+    /// Leaves the buttons of macOS free.
+    fn leave_room(&self, ui: &mut Ui) {
+        self.parts.sidebar.leave_room(ui);
+        self.parts.header.strip.leave_room(ui);
     }
 
     /// The tile the arrow keys start from.
@@ -672,7 +718,10 @@ impl Window {
 
     fn show_path(&self, ui: &mut Ui) {
         let trail = &self.tabs[self.current].open.trail;
-        self.parts.toolbar.show_path(ui, trail, self.beside.wide);
+        self.parts
+            .header
+            .toolbar
+            .show_path(ui, trail, self.beside.wide);
     }
 
     /// Shows the tab in front as it was left.
@@ -693,12 +742,12 @@ impl Window {
     /// Keeps the tab in front in view through the change that follows, unless
     /// the user has scrolled away from it.
     fn hold_tab(&mut self, ui: &Ui) {
-        self.tabs_moved |= self.parts.strip.shows(ui, self.current);
+        self.tabs_moved |= self.parts.header.strip.shows(ui, self.current);
     }
 
     fn show_tabs(&self, ui: &mut Ui) {
         let labels: Vec<&str> = self.tabs.iter().map(|tab| tab.open.label()).collect();
-        self.parts.strip.show(ui, &labels, self.current);
+        self.parts.header.strip.show(ui, &labels, self.current);
     }
 
     fn show_folder(&mut self, ui: &mut Ui, arrival: Arrival) {
@@ -707,7 +756,7 @@ impl Window {
         self.show_path(ui);
         self.show_steps(ui);
         let open = &self.tabs[self.current].open;
-        self.parts.toolbar.show_search(ui, open);
+        self.parts.header.toolbar.show_search(ui, open);
         self.parts.sidebar.mark(ui, open.path());
         self.parts.files.refill(ui, open);
         self.parts.files.scroll_to(ui, arrival.offset);
@@ -722,7 +771,7 @@ impl Window {
     fn show_steps(&self, ui: &mut Ui) {
         let tab = &self.tabs[self.current];
         let (back, forward) = (tab.next(Travel::Back), tab.next(Travel::Forward));
-        let toolbar = &self.parts.toolbar;
+        let toolbar = &self.parts.header.toolbar;
         toolbar.show_steps(ui, back.is_some(), forward.is_some());
     }
 
@@ -739,7 +788,7 @@ impl Window {
         self.parts.files.restyle(ui, &self.view);
         self.size_pictures(ui);
         self.reveal(ui, self.single());
-        self.parts.toolbar.show_view(ui, &self.view);
+        self.parts.header.toolbar.show_view(ui, &self.view);
         self.show_options(ui);
     }
 
@@ -793,10 +842,15 @@ impl App for Window {
             let seen = self.cursor_in_view(ui);
             self.size = ui.viewport();
             self.hold_tab(ui);
-            if self.room() != self.beside {
+            if Beside::new(&self.view, self.size) != self.beside {
                 self.show_beside(ui);
             }
             self.reveal(ui, seen);
+        }
+        if self.buttons != ui.window_buttons() {
+            self.buttons = ui.window_buttons();
+            self.hold_tab(ui);
+            self.leave_room(ui);
         }
         if self.scale != ui.scale() {
             self.scale = ui.scale();
@@ -813,7 +867,7 @@ impl App for Window {
         }
         // The tabs were laid out with the files just now.
         if std::mem::take(&mut self.tabs_moved) {
-            self.parts.strip.reveal(ui, self.current);
+            self.parts.header.strip.reveal(ui, self.current);
         }
     }
 

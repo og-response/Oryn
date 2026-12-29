@@ -1,8 +1,9 @@
 //! The places on the left: home, pinned folders, disks and servers, tags and the trash.
 
-use organza::style::Display;
+use organza::style::{Display, LengthPercentage};
 use organza::{AccessValue, Color, El, FONT_SEMIBOLD, Role, Slot, Ui, div, text};
 
+use crate::header::{ROW, beside_buttons, moves_window};
 use crate::icons::Glyph;
 use crate::kit::{Kit, SMALL, at, line, show};
 use crate::message::Message;
@@ -10,6 +11,7 @@ use crate::system::TRASH;
 use crate::theme::TAGS;
 
 pub(crate) const WIDTH: f32 = 224.;
+const PAD: f32 = 10.;
 
 /// What a place is, for its icon.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -59,6 +61,8 @@ impl PlaceKind {
 pub(crate) struct Sidebar {
     kit: Kit,
     root: Slot,
+    /// The row that the buttons of macOS are over.
+    top: Slot,
     groups: Slot,
     /// The path of each place and its node.
     places: Vec<(String, Slot)>,
@@ -69,6 +73,7 @@ impl Sidebar {
         Sidebar {
             kit,
             root: Slot::default(),
+            top: Slot::default(),
             groups: Slot::default(),
             places: Vec::new(),
         }
@@ -90,21 +95,23 @@ impl Sidebar {
             .w(WIDTH)
             .flex_shrink_0()
             .flex_col()
-            .px(10.)
+            .px(PAD)
             .pb(10.)
             .bg(kit.colors.side)
             .border_r(1.)
             .border_color(kit.colors.line)
             .text_color(kit.colors.muted)
-            .child(
+            .child(moves_window(
                 div()
-                    .h(46.)
+                    .slot(&self.top)
+                    .h(ROW)
                     .flex_shrink_0()
                     .flex_row()
                     .items_center()
-                    .justify_end()
+                    .justify_between()
+                    .child(name(&kit))
                     .child(hide),
-            )
+            ))
             .child(
                 div()
                     .flex_1()
@@ -177,6 +184,14 @@ impl Sidebar {
         show(ui, at(&self.root), Display::Flex, visible);
     }
 
+    /// Leaves the buttons of macOS free.
+    pub fn leave_room(&self, ui: &mut Ui) {
+        let room = beside_buttons(ui, PAD) - PAD;
+        ui.set_style(at(&self.top), |s| {
+            s.padding.left = LengthPercentage::Length(room);
+        });
+    }
+
     /// Marks the place at `path` as the one that is open.
     pub fn mark(&self, ui: &mut Ui, path: &str) {
         let colors = &self.kit.colors;
@@ -189,6 +204,29 @@ impl Sidebar {
             });
         }
     }
+}
+
+/// The name of the app, in the place of the title bar.
+fn name(kit: &Kit) -> El {
+    div()
+        .h(24.)
+        .flex_row()
+        .items_center()
+        // The last letter has its space after it, too.
+        .pl(13.)
+        .pr(9.)
+        .rounded(12.)
+        .bg(kit.colors.field)
+        .border(1.)
+        .border_color(kit.colors.line)
+        .child(
+            text("Oryn")
+                .whitespace_nowrap()
+                .text_size(SMALL)
+                .font_weight(FONT_SEMIBOLD)
+                .letter_spacing(4.)
+                .text_color(kit.colors.text),
+        )
 }
 
 fn title(kit: &Kit, label: &str) -> El {

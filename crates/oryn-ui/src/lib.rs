@@ -6,6 +6,7 @@ mod dialog;
 mod files;
 mod folder;
 mod format;
+mod header;
 pub mod host;
 mod icons;
 mod kind;
