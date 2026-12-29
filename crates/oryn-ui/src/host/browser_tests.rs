@@ -15,7 +15,7 @@ impl Desk {
         let text = Box::new(FakeText::default());
         let mut ui = Ui::new(text, size(1200., 800.), 2., div().size_full());
         let folder = std::env::temp_dir();
-        let browser = Browser::new(&mut ui, &folder, &[], View::default(), || {});
+        let browser = Browser::new(&mut ui, &folder, None, View::default(), || {});
         Desk { ui, browser }
     }
 
@@ -68,14 +68,14 @@ impl Desk {
     }
 }
 
-fn pinned(pins: &[PathBuf]) -> Vec<(PlaceKind, String)> {
+fn pinned(pins: Option<&[PathBuf]>) -> Vec<(PlaceKind, String)> {
     let pinned = places(pins).swap_remove(1).places;
     pinned.into_iter().map(|p| (p.kind, p.label)).collect()
 }
 
 #[test]
 fn the_folders_that_are_pinned_stand_in_place_of_the_usual_ones() {
-    let usual = pinned(&[]);
+    let usual = pinned(None);
     let labels: Vec<&str> = usual.iter().map(|(_, label)| &label[..]).collect();
     assert_eq!(labels, ["Desktop", "Documents", "Downloads", "Pictures"]);
     let pins = [home().join("Downloads"), "/tmp/Ёлка".into(), "/".into()];
@@ -84,7 +84,14 @@ fn the_folders_that_are_pinned_stand_in_place_of_the_usual_ones() {
         (PlaceKind::Folder, "Ёлка".into()),
         (PlaceKind::Folder, "/".into()),
     ];
-    assert_eq!(pinned(&pins), right);
+    assert_eq!(pinned(Some(&pins)), right);
+}
+
+#[test]
+fn a_user_who_took_all_folders_out_gets_none() {
+    let groups = places(Some(&[]));
+    let titles: Vec<&str> = groups.iter().map(|group| &group.title[..]).collect();
+    assert_eq!(titles, ["", "Disks and servers"]);
 }
 
 #[test]
@@ -134,6 +141,18 @@ fn an_update_that_fails_says_why_and_can_be_tried_again() {
     desk.wait_for("Oryn is not updated. No network");
     assert!(desk.shows("Update to 9.9.9"));
     assert!(desk.browser.leaves.is_none());
+}
+
+#[test]
+fn an_update_that_fails_during_a_copy_says_why() {
+    let mut desk = Desk::new();
+    desk.offer(|| Err("No network".into()));
+    desk.browser.window.working(&mut desk.ui, "Copying, 45%");
+    desk.go_on();
+    desk.wait_for("Oryn is not updated. No network");
+    desk.browser.window.working(&mut desk.ui, "Copying, 46%");
+    desk.frame();
+    assert!(desk.shows("Oryn is not updated. No network"));
 }
 
 #[test]

@@ -83,6 +83,20 @@ fn atomic(from: &Path, to: &Path) -> io::Result<()> {
     checked(result == 0)
 }
 
+/// Puts two folders in each other's place in one step, so none of the names is free at any
+/// moment. Not every disk can do it.
+#[cfg(target_os = "macos")]
+pub(crate) fn exchange(a: &Path, b: &Path) -> io::Result<()> {
+    let (a, b) = (c_path(a)?, c_path(b)?);
+    let result = unsafe { libc::renamex_np(a.as_ptr(), b.as_ptr(), libc::RENAME_SWAP) };
+    checked(result == 0)
+}
+
+#[cfg(not(target_os = "macos"))]
+pub(crate) fn exchange(_a: &Path, _b: &Path) -> io::Result<()> {
+    Err(io::ErrorKind::Unsupported.into())
+}
+
 #[cfg(target_os = "linux")]
 fn atomic(from: &Path, to: &Path) -> io::Result<()> {
     let (from, to) = (c_path(from)?, c_path(to)?);
@@ -160,6 +174,22 @@ mod tests {
 
     fn not_supported() -> io::Error {
         io::ErrorKind::Unsupported.into()
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn two_folders_change_places() {
+        let dir = tempdir().unwrap();
+        let (a, b) = (dir.path().join("a"), dir.path().join("b"));
+        fs::create_dir_all(a.join("was a")).unwrap();
+        fs::create_dir_all(b.join("was b")).unwrap();
+        exchange(&a, &b).unwrap();
+        assert_eq!(
+            (listed(&a), listed(&b)),
+            (vec!["was b".into()], vec!["was a".into()])
+        );
+        assert!(exchange(&dir.path().join("none"), &a).is_err());
+        assert_eq!(listed(&a), ["was b"]);
     }
 
     #[test]

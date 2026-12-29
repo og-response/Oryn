@@ -21,7 +21,8 @@ pub use organza_macos::PageAlloc;
 pub struct Start {
     pub folder: Option<PathBuf>,
     pub last: Option<PathBuf>,
-    pub pins: Vec<PathBuf>,
+    /// The folders in the sidebar, or none to show the usual ones.
+    pub pins: Option<Vec<PathBuf>>,
     pub updates: Option<Box<dyn FnOnce() -> Option<Newer> + Send>>,
     pub theme: Option<Theme>,
     pub mode: Option<Mode>,
@@ -52,7 +53,7 @@ pub fn run(start: Start) -> ! {
     };
     organza_macos::run(options, move |ui| {
         let wake = || organza_macos::on_main(|ui| ui.wake_at(Instant::now()));
-        let mut browser = Browser::new(ui, &folder, &start.pins, view, wake);
+        let mut browser = Browser::new(ui, &folder, start.pins.as_deref(), view, wake);
         browser.notes = Some(notes.clone());
         if let Some(look) = start.updates {
             browser.look_for_newer(look);

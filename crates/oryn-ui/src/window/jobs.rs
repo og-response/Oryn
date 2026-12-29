@@ -24,6 +24,9 @@ pub(super) struct Jobs {
     asked: std::collections::VecDeque<Work>,
     /// What the host is at.
     doing: Option<String>,
+    /// What there is to say besides, until the user goes on. It stands above
+    /// the work that goes on.
+    said: Option<String>,
     /// How the last thing went, until the user goes on.
     done: Option<Outcome>,
     /// What the button Undo takes back.
@@ -43,23 +46,24 @@ impl Jobs {
     /// The user has gone on. Returns whether there was something to say till now.
     pub fn go_on(&mut self) -> bool {
         self.made = None;
-        self.done.take().is_some()
+        let said = self.said.take().is_some();
+        self.done.take().is_some() || said
     }
 
     /// What the row at the bottom says about it, and the button for it.
     pub fn say(&self) -> Option<(&str, Option<Offer>)> {
-        if let Some(doing) = &self.doing {
-            return Some((doing, Some(Offer::Stop)));
+        // Work that goes on can be stopped all the same.
+        let stop = self.doing.as_ref().map(|_| Offer::Stop);
+        if let Some(words) = self.said.as_ref().or(self.doing.as_ref()) {
+            return Some((words, stop));
         }
         let done = self.done.as_ref()?;
         Some((&done.words, done.undo.map(|_| Offer::Undo)))
     }
 
     fn tell(&mut self, words: String) {
-        self.done = Some(Outcome {
-            words,
-            ..Outcome::default()
-        });
+        self.done = None;
+        self.said = Some(words);
     }
 }
 
@@ -77,9 +81,12 @@ impl Window {
     }
 
     /// Says how something went that the user asked for.
-    pub fn worked(&mut self, ui: &mut Ui, outcome: Outcome) {
+    pub fn worked(&mut self, ui: &mut Ui, mut outcome: Outcome) {
         // What the user did so far came before it.
         self.hear(ui);
+        if let Some(said) = self.jobs.said.take() {
+            outcome.words = format!("{}. {said}", outcome.words);
+        }
         self.jobs.doing = None;
         self.jobs.made = outcome.made.clone();
         self.jobs.undo = outcome.undo;

@@ -286,13 +286,16 @@ fn the_work_is_shown_with_a_way_to_stop_it_and_then_to_undo_it() {
     stage
         .window
         .say(&mut stage.ui, "There are no files to paste");
+    stage.window.working(&mut stage.ui, "Copying 2 items, 46%");
     stage.frame();
+    assert!(stage.has_text("There are no files to paste"));
     assert!(
         stage.node(Role::Button, "Stop").is_some(),
         "it can still be stopped"
     );
     stage.click("Stop");
     assert_eq!(stage.window.next_work(), Some(Work::Stop));
+    assert!(stage.has_text("Copying 2 items, 46%"), "it is read by now");
     stage.window.visit("/gone");
     stage.settle();
     stage.window.working(&mut stage.ui, "Copying 2 items, 46%");
@@ -315,6 +318,24 @@ fn the_work_is_shown_with_a_way_to_stop_it_and_then_to_undo_it() {
     stage.click("b.txt");
     assert!(!stage.has_text("Copied 2 items to Work"));
     assert!(stage.node(Role::Button, "Undo").is_none());
+}
+
+#[test]
+fn what_is_said_during_the_work_is_not_lost_when_the_work_ends() {
+    let mut stage = Stage::new(Mode::List);
+    stage.window.working(&mut stage.ui, "Copying 2 items, 99%");
+    stage.window.say(&mut stage.ui, "Oryn is not updated");
+    let outcome = Outcome {
+        words: "Copied 2 items to Work".into(),
+        undo: Some(7),
+        made: None,
+    };
+    stage.window.worked(&mut stage.ui, outcome);
+    stage.frame();
+    assert!(stage.has_text("Copied 2 items to Work. Oryn is not updated"));
+    stage.click("Undo");
+    assert_eq!(stage.window.next_work(), Some(Work::Undo(Some(7))));
+    assert!(!stage.has_text("Copied 2 items to Work. Oryn is not updated"));
 }
 
 #[test]

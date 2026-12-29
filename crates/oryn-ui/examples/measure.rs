@@ -51,7 +51,7 @@ mod run {
         };
         let start = Instant::now();
         let mut app = Headless::new(&options, 2., |ui| {
-            Box::new(Browser::new(ui, folder, &[], view, || {}))
+            Box::new(Browser::new(ui, folder, None, view, || {}))
         })
         .expect("a Mac with Metal");
         app.frame();

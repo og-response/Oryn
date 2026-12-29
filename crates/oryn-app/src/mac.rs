@@ -24,11 +24,10 @@ pub fn run() -> ! {
     })
 }
 
-fn pins() -> Vec<PathBuf> {
-    let saved = Favorites::path().filter(|path| path.is_file());
-    saved.map_or_else(Vec::new, |path| {
-        Favorites::load_from(&path, &host::home()).paths
-    })
+/// The saved favourites. A list that the user has emptied stays empty.
+fn pins() -> Option<Vec<PathBuf>> {
+    let path = Favorites::path().filter(|path| path.is_file())?;
+    Some(Favorites::load_from(&path, &host::home()).paths)
 }
 
 fn newer(source: Arc<dyn UpdateSource>) -> Option<Newer> {

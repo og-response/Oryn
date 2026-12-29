@@ -76,7 +76,10 @@ Download the latest build from [Releases](https://github.com/og-response/Oryn/re
 - Windows: `Oryn_<version>_x64-setup.exe`, or the portable `.exe`
 - Linux: `oryn_<version>_amd64.deb`, or the `.tar.gz`
 
-Oryn checks GitHub for a newer release when it starts and shows an Update button in the header. Click it to download, verify and install the update, and Oryn restarts on the new version. On macOS the button is at the bottom of the window. The `.deb` is updated through your package manager instead. You can turn the check off in Settings.
+Oryn checks GitHub for a newer release when it starts.
+
+- On Windows and Linux an Update button appears in the header. Click it to download, verify and install the update, and Oryn restarts on the new version. The `.deb` is updated through your package manager instead. You can turn the check off in Settings.
+- On macOS the button is at the bottom of the window. Click Update to get, verify and install the new version, then Restart to update to open it. The new window has no Settings yet. If you had turned the check off before, it stays off.
 
 ## Run from source
 

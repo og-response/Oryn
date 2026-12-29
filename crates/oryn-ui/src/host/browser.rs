@@ -114,7 +114,13 @@ pub struct Browser {
 }
 
 impl Browser {
-    pub fn new(ui: &mut Ui, folder: &Path, pins: &[PathBuf], view: View, wake: fn()) -> Browser {
+    pub fn new(
+        ui: &mut Ui,
+        folder: &Path,
+        pins: Option<&[PathBuf]>,
+        view: View,
+        wake: fn(),
+    ) -> Browser {
         let mut window = Window::new(ui, places(pins), view);
         window.visit(folder.to_string_lossy());
         let (sender, answers) = channel();
@@ -425,7 +431,7 @@ fn trail(path: &Path) -> Vec<Crumb> {
     trail
 }
 
-fn places(pins: &[PathBuf]) -> Vec<PlaceGroup> {
+fn places(pins: Option<&[PathBuf]>) -> Vec<PlaceGroup> {
     let place = |kind, label: &str, path: &Path| SidebarPlace {
         kind,
         label: label.into(),
@@ -449,19 +455,20 @@ fn places(pins: &[PathBuf]) -> Vec<PlaceGroup> {
         let name = path.file_name().unwrap_or(path.as_os_str());
         place(kind, &name.to_string_lossy(), path)
     };
-    let pinned = if pins.is_empty() {
-        usual.iter().map(|(_, path)| pin(path)).collect()
-    } else {
-        pins.iter().map(pin).collect()
+    let pinned = match pins {
+        Some(pins) => pins.iter().map(pin).collect(),
+        None => usual.iter().map(|(_, path)| pin(path)).collect(),
     };
-    vec![
+    let mut groups = vec![
         group("", vec![place(PlaceKind::Home, "Home", &home)]),
         group("Pinned", pinned),
         group(
             "Disks and servers",
             vec![place(PlaceKind::Disk, "Macintosh HD", Path::new("/"))],
         ),
-    ]
+    ];
+    groups.retain(|group| !group.places.is_empty());
+    groups
 }
 
 #[cfg(test)]
