@@ -2,10 +2,11 @@
 //! the files that are selected.
 
 use organza::style::Display;
-use organza::{El, FONT_SEMIBOLD, Role, Slot, Ui, div, text};
+use organza::{Color, El, FONT_SEMIBOLD, Role, Slot, Ui, div, text};
 
 use crate::folder::Open;
 use crate::format;
+use crate::header::Look;
 use crate::icons::Glyph;
 use crate::kit::{Kit, at, line, show};
 use crate::message::Message;
@@ -20,6 +21,7 @@ pub(crate) enum Offer {
 
 pub(crate) struct Status {
     kit: Kit,
+    root: Slot,
     words: Slot,
     actions: Slot,
     /// The actions that a narrow window leaves to the menu of the files.
@@ -34,6 +36,7 @@ impl Status {
     pub fn new(kit: Kit) -> Status {
         Status {
             kit,
+            root: Slot::default(),
             words: Slot::default(),
             actions: Slot::default(),
             more: Slot::default(),
@@ -86,6 +89,7 @@ impl Status {
             .child(text("").slot(&self.update_word).whitespace_nowrap())
             .hidden();
         div()
+            .slot(&self.root)
             .h(44.)
             .flex_shrink_0()
             .flex_row()
@@ -108,6 +112,15 @@ impl Status {
             )
             .child(kit.icon_button(Glyph::Commands, 16., "All commands", None))
             .child(kit.icon_button(Glyph::Terminal, 16., "Terminal", None))
+    }
+
+    /// Goes with the look of the top, where the capsules have no lines around them.
+    pub fn dress(&self, ui: &mut Ui, look: Look) {
+        let line = match look {
+            Look::Plain => self.kit.colors.line,
+            Look::Capsules => Color::TRANSPARENT,
+        };
+        ui.set_paint(at(&self.root), |p| p.border_color = line);
     }
 
     /// Leaves out what a narrow window has no room for.

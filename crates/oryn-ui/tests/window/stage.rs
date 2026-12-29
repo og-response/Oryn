@@ -239,8 +239,11 @@ impl Stage {
 
     /// Whether the whole tile of a file is between the toolbar and the status row.
     pub fn in_view(&self, name: &str) -> bool {
+        // The toolbar is higher beside the sidebar.
+        let sidebar = self.node(Role::Group, "Places").is_some();
+        let (top, bottom) = (if sidebar { 100. } else { 96. }, self.ui.viewport().h - 44.);
         let tile = self.node(Role::ListItem, name).map(|n| n.bounds);
-        tile.is_some_and(|t| t.y >= 98. && t.bottom() <= self.ui.viewport().h - 44.)
+        tile.is_some_and(|t| t.y >= top && t.bottom() <= bottom)
     }
 
     pub fn tile(&self, name: &str) -> AccessNode {

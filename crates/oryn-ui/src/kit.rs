@@ -127,6 +127,20 @@ impl Kit {
             .flex_shrink_0()
     }
 
+    /// A round box for controls that belong together.
+    pub fn capsule(&self) -> El {
+        div()
+            .h(36.)
+            .flex_shrink_0()
+            .flex_row()
+            .items_center()
+            .px(3.)
+            .rounded(18.)
+            .bg(self.colors.side)
+            .border(1.)
+            .border_color(self.colors.line)
+    }
+
     /// A box above the window.
     pub fn panel(&self, label: &str, radius: f32) -> El {
         div()

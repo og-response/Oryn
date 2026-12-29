@@ -6,6 +6,7 @@ use organza::{
 };
 
 use crate::folder::{Crumb, Open};
+use crate::header::Look;
 use crate::icons::Glyph;
 use crate::kit::{Kit, at, enable, line, show};
 use crate::message::Message;
@@ -19,6 +20,7 @@ const SEARCH: [f32; 2] = [238., 160.];
 
 pub(crate) struct Toolbar {
     kit: Kit,
+    look: Look,
     back: Slot,
     forward: Slot,
     path: Slot,
@@ -34,9 +36,10 @@ pub(crate) struct Toolbar {
 }
 
 impl Toolbar {
-    pub fn new(kit: Kit) -> Toolbar {
+    pub fn new(kit: Kit, look: Look) -> Toolbar {
         Toolbar {
             kit,
+            look,
             back: Slot::default(),
             forward: Slot::default(),
             path: Slot::default(),
@@ -50,11 +53,39 @@ impl Toolbar {
         }
     }
 
-    pub fn el(&self) -> El {
-        let kit = &self.kit;
+    /// The buttons back and forward, which stand in one of the two rows.
+    pub fn steps_el(&self) -> El {
         let step = |glyph, label: &str, message: Message, slot: &Slot| {
-            kit.icon_button(glyph, 18., label, Some(message)).slot(slot)
+            self.kit
+                .icon_button(glyph, 18., label, Some(message))
+                .rounded(self.round(7.))
+                .slot(slot)
         };
+        let steps = match self.look {
+            Look::Plain => div().flex_row().flex_shrink_0(),
+            Look::Capsules => self.kit.capsule(),
+        };
+        steps
+            .child(step(Glyph::Back, "Back", Message::Back, &self.back))
+            .child(step(
+                Glyph::Forward,
+                "Forward",
+                Message::Forward,
+                &self.forward,
+            ))
+    }
+
+    /// The radius of a control: its own, or that of a capsule it is in.
+    fn round(&self, own: f32) -> f32 {
+        match self.look {
+            Look::Plain => own,
+            Look::Capsules => 15.,
+        }
+    }
+
+    /// The row, with the way back at its start if it is here.
+    pub fn el(&self, steps: Option<El>) -> El {
+        let kit = &self.kit;
         let (inbox, done) = (kit.inbox.clone(), kit.inbox.clone());
         let field = text_input("")
             .slot(&self.field)
@@ -63,7 +94,7 @@ impl Toolbar {
             .h(26.)
             .px(6.)
             .py(4.)
-            .rounded(7.)
+            .rounded(self.round(7.))
             .text_color(kit.colors.text)
             .focus_ring(kit.colors.accent, 2., -1.)
             .on_change(move |ui, id| {
@@ -71,17 +102,21 @@ impl Toolbar {
                 inbox.send(ui, Message::Filter(text));
             })
             .on_submit(move |ui, _| done.send(ui, Message::FocusFiles));
-        let path = div()
+        let path = match self.look {
+            Look::Plain => div()
+                .h(HEIGHT)
+                .flex_row()
+                .items_center()
+                .pl(6.)
+                .pr(4.)
+                .rounded(9.)
+                .bg(kit.colors.field),
+            Look::Capsules => kit.capsule().pl(9.).pr(6.),
+        };
+        let path = path
             .flex_1()
             .min_w_0()
-            .h(HEIGHT)
-            .flex_row()
-            .items_center()
             .gap(2.)
-            .pl(6.)
-            .pr(4.)
-            .rounded(9.)
-            .bg(kit.colors.field)
             .child(
                 div()
                     .slot(&self.path)
@@ -107,51 +142,53 @@ impl Toolbar {
                     .child(kit.icon(Glyph::Search, 15.))
                     .child(div().flex_1().min_w_0().overflow_hidden().child(field)),
             );
-        let button = |glyph, size, label: &str, word: &str, message| {
-            kit.control(label, message)
-                .gap(7.)
-                .h(HEIGHT)
-                .px(11.)
-                .rounded(9.)
-                .bg(kit.colors.field)
-                .child(kit.icon(glyph, size))
-                .child(text(word).whitespace_nowrap())
-        };
-        div()
-            .h(52.)
-            .flex_shrink_0()
-            .flex_row()
-            .items_center()
-            .gap(8.)
-            .px(12.)
-            .border_b(1.)
-            .border_color(kit.colors.line)
-            .child(
-                div()
-                    .flex_row()
-                    .flex_shrink_0()
-                    .child(step(Glyph::Back, "Back", Message::Back, &self.back))
-                    .child(step(
-                        Glyph::Forward,
-                        "Forward",
-                        Message::Forward,
-                        &self.forward,
-                    )),
-            )
-            .child(path)
-            .child(button(
-                Glyph::Plus,
-                15.,
-                "New folder",
-                "New",
-                Some(Message::NewFolder),
-            ))
-            .child(self.view_el())
-            .child(button(Glyph::Panes, 17., "Two panes", "Two panes", None).slot(&self.panes))
-            .child(
-                kit.icon_button(Glyph::Details, 17., "Details", Some(Message::ToggleDetails))
-                    .slot(&self.details),
-            )
+        let new = self
+            .button("New folder", Some(Message::NewFolder))
+            .child(kit.icon(Glyph::Plus, 15.))
+            .child(text("New").whitespace_nowrap());
+        let details = kit
+            .icon_button(Glyph::Details, 17., "Details", Some(Message::ToggleDetails))
+            .rounded(self.round(7.))
+            .slot(&self.details);
+        let row = div().flex_shrink_0().flex_row().items_center().gap(8.);
+        match self.look {
+            Look::Plain => {
+                let panes = self
+                    .button("Two panes", None)
+                    .child(kit.icon(Glyph::Panes, 17.))
+                    .child(text("Two panes").whitespace_nowrap());
+                row.h(52.)
+                    .px(12.)
+                    .border_b(1.)
+                    .border_color(kit.colors.line)
+                    .children(steps)
+                    .child(path)
+                    .child(new)
+                    .child(self.view_el())
+                    .child(panes.slot(&self.panes))
+                    .child(details)
+            }
+            Look::Capsules => {
+                let panes = kit.icon_button(Glyph::Panes, 17., "Two panes", None);
+                let group = kit.capsule().gap(2.);
+                row.h(48.).px(14.).children(steps).child(path).child(
+                    group
+                        .child(new)
+                        .child(self.view_el())
+                        .child(panes.slot(&self.panes))
+                        .child(details),
+                )
+            }
+        }
+    }
+
+    /// A button with an icon and a word, on a field of its own or in a capsule.
+    fn button(&self, label: &str, message: Option<Message>) -> El {
+        let button = self.kit.control(label, message).gap(7.).px(11.);
+        match self.look {
+            Look::Plain => button.h(HEIGHT).rounded(9.).bg(self.kit.colors.field),
+            Look::Capsules => button.h(30.).rounded(self.round(9.)),
+        }
     }
 
     /// Leaves out what a narrow window has no room for.
@@ -216,6 +253,11 @@ impl Toolbar {
         }
     }
 
+    /// Whether what is typed goes into the search.
+    pub fn is_searching(&self, ui: &Ui) -> bool {
+        ui.focused() == self.field.get()
+    }
+
     pub fn focus_search(&self, ui: &mut Ui) {
         ui.focus(at(&self.field));
     }
@@ -233,13 +275,13 @@ impl Toolbar {
             ui.set_icon(at(&self.view_icon), icon);
         }
         let on = view.details;
+        let fill = match self.look {
+            Look::Plain => kit.colors.field,
+            Look::Capsules => kit.colors.segment,
+        };
         ui.set_access(at(&self.details), |a| a.value = AccessValue::Toggled(on));
         ui.set_paint(at(&self.details), |p| {
-            p.bg = if on {
-                kit.colors.field
-            } else {
-                Color::TRANSPARENT
-            };
+            p.bg = if on { fill } else { Color::TRANSPARENT };
             p.text_color = Some(if on {
                 kit.colors.text
             } else {
@@ -250,14 +292,9 @@ impl Toolbar {
 
     fn view_el(&self) -> El {
         let kit = &self.kit;
-        kit.control("View", Some(Message::ToggleViewPanel))
+        self.button("View", Some(Message::ToggleViewPanel))
             .slot(&self.view)
             .role(Role::PopUpButton)
-            .gap(7.)
-            .h(HEIGHT)
-            .px(11.)
-            .rounded(9.)
-            .bg(kit.colors.field)
             .child(kit.icon(Mode::default().glyph(), 16.).slot(&self.view_icon))
             .child(text("").slot(&self.view_word).whitespace_nowrap())
             .child(kit.icon(Glyph::Down, 12.))
