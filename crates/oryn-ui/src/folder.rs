@@ -341,7 +341,10 @@ impl Tab {
             Travel::Back => self.back.pop(),
             Travel::Forward => self.forward.pop(),
             Travel::To | Travel::Stay => {
-                self.forward.clear();
+                // The same folder again is no step.
+                if self.open.path() != open.path() {
+                    self.forward.clear();
+                }
                 None
             }
         };
@@ -367,7 +370,6 @@ impl Tab {
         match travel {
             Travel::Back => self.forward.extend(left),
             Travel::Forward => self.back.extend(left),
-            // The same folder again is no step.
             Travel::To | Travel::Stay => self
                 .back
                 .extend(left.filter(|left| left.path != open.path())),

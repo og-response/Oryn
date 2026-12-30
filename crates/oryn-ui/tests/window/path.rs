@@ -458,6 +458,19 @@ fn a_dialog_and_a_panel_keep_the_key() {
 }
 
 #[test]
+fn a_folder_that_is_open_already_is_no_step() {
+    let mut stage = Stage::new(Mode::List);
+    go(&mut stage, "/home/Photos", None);
+    stage.click("Back");
+    go(&mut stage, "/home/c.pdf", Some("c.pdf"));
+    assert_eq!(stage.selected(), ["c.pdf"]);
+    go(&mut stage, "/home//", None);
+    assert!(!stage.button("Back").can_press);
+    stage.click("Forward");
+    assert_eq!(stage.window.path(), Some("/home/Photos"));
+}
+
+#[test]
 fn a_question_of_the_host_gives_the_field_back() {
     let mut stage = typing();
     stage.type_text("/home/Pho");
