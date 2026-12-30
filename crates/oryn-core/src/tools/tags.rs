@@ -1,7 +1,6 @@
 use crate::json_store;
 use std::collections::BTreeMap;
-use std::fs;
-use std::io::{self, ErrorKind};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
@@ -31,16 +30,12 @@ impl Tags {
     }
 
     /// Changes the tags in `file` as they are there now, so that it keeps what another Oryn has
-    /// changed since. A file that cannot be read stays as it is.
+    /// changed since. A file that cannot be read stays as it is, and one that is damaged is put
+    /// aside.
     pub fn change<T>(file: &Path, change: impl FnOnce(&mut Self) -> T) -> io::Result<(Self, T)> {
         static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
         let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
-        match fs::read(file) {
-            Ok(_) => {}
-            Err(error) if error.kind() == ErrorKind::NotFound => {}
-            Err(error) => return Err(error),
-        }
-        let mut tags = Self::load_from(file);
+        let mut tags = json_store::read::<Self>(file, |_| true)?.unwrap_or_default();
         let before = tags.clone();
         let done = change(&mut tags);
         if tags != before {
@@ -174,6 +169,7 @@ impl Tags {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn toggles_lists_and_persists() {
@@ -266,6 +262,23 @@ mod tests {
         fs::create_dir(&folder).unwrap();
         assert!(give(&folder).is_err());
         assert!(folder.is_dir(), "what is there is not put aside");
+    }
+
+    #[test]
+    fn a_change_takes_the_place_of_a_damaged_file_only_when_that_is_put_aside() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (file, bad) = (
+            tmp.path().join("tags.json"),
+            tmp.path().join("tags.json.bad"),
+        );
+        let give = || Tags::change(&file, |t| t.set(&["/a".into()], "Red", true));
+        fs::write(&file, r#"{"/b": ["Blue"]"#).unwrap();
+        fs::create_dir(&bad).unwrap();
+        assert!(give().is_err());
+        assert_eq!(fs::read_to_string(&file).unwrap(), r#"{"/b": ["Blue"]"#);
+        fs::remove_dir(&bad).unwrap();
+        assert_eq!(give().unwrap().0.files().count(), 1);
+        assert_eq!(fs::read_to_string(&bad).unwrap(), r#"{"/b": ["Blue"]"#);
     }
 
     #[test]
