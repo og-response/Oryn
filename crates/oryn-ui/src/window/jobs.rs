@@ -147,7 +147,7 @@ impl Window {
         }
         if let Some(clashes) = self.jobs.clashes.take() {
             self.close_overlays(ui);
-            let now = self.tabs[self.current].open.now;
+            let now = self.pane.open().now;
             let dialog = ClashDialog::open(ui, &self.parts.kit, clashes, now);
             self.jobs.dialog = Some(Dialog::Clash(dialog));
         }
@@ -188,7 +188,7 @@ impl Window {
 
     /// Has the host do what a message says.
     pub(super) fn work(&mut self, ui: &mut Ui, message: Message) {
-        let open = &self.tabs[self.current].open;
+        let open = self.pane.open();
         let count = open.selection.count();
         let some = count > 0;
         let work = match message {
@@ -226,7 +226,7 @@ impl Window {
 
     /// Goes to the selected folder, or has the selected files opened.
     pub(super) fn open_selected(&mut self, ui: &mut Ui) {
-        let open = &self.tabs[self.current].open;
+        let open = self.pane.open();
         let single = open.selection.single();
         let entry = single.map(|i| open.entries.get(i as usize));
         if let Some(entry) = entry.filter(|entry| entry.folder && !is_app(entry.name)) {
@@ -252,7 +252,7 @@ impl Window {
     }
 
     fn name_folder(&mut self, ui: &mut Ui) {
-        let open = &self.tabs[self.current].open;
+        let open = self.pane.open();
         if can_change(open) {
             let taken = Taken::new(&open.entries, |_| false);
             let dialog = NameDialog::new_folder(ui, &self.parts.kit, open.path(), taken);
@@ -261,7 +261,7 @@ impl Window {
     }
 
     fn rename_selected(&mut self, ui: &mut Ui) {
-        let (open, kit) = (&self.tabs[self.current].open, &self.parts.kit);
+        let (open, kit) = (self.pane.open(), &self.parts.kit);
         let goes = |entry| open.selection.contains(entry);
         self.jobs.dialog = match open.selection.single() {
             Some(entry) => {
@@ -318,7 +318,7 @@ impl Window {
 
     /// Selects the files that were just made, if they are listed by now.
     pub(super) fn select_made(&mut self, ui: &mut Ui) {
-        let tab = &mut self.tabs[self.current];
+        let tab = self.pane.tab_mut();
         let Some(made) = self
             .jobs
             .made
@@ -347,7 +347,7 @@ impl Window {
         open.selection.clear();
         open.selection
             .range(&open.entries, &picked, picked[0], false);
-        self.reveal(ui, Some(first));
+        self.pane.reveal(ui, Some(first));
         self.show_selection(ui);
     }
 }

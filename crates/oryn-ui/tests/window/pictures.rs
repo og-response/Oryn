@@ -72,6 +72,21 @@ fn a_preview_is_made_only_while_the_details_have_room() {
 }
 
 #[test]
+fn a_preview_for_the_screen_before_is_not_shown_after_another_view() {
+    let mut stage = Stage::new(Mode::Grid);
+    stage.click("a.jpg");
+    let asked = stage.window.next_picture().expect("the preview");
+    stage.ui.set_viewport(stage.ui.viewport(), 1.);
+    // Both come before the next frame.
+    stage.send_key("cmd-1");
+    let ui = &mut stage.ui;
+    stage.window.pictured(ui, asked.ticket, picture());
+    assert_eq!(stage.pictures(), 0);
+    assert_eq!(stage.make_pictures(), ["a.jpg 227x151"]);
+    assert_eq!(stage.pictures(), 1);
+}
+
+#[test]
 fn another_screen_gets_pictures_in_its_own_pixels() {
     let mut stage = Stage::at(Mode::Grid, "/home/Photos");
     stage.click("one.jpg");
