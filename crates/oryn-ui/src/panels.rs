@@ -38,8 +38,13 @@ pub(crate) struct ViewPanel {
 impl ViewPanel {
     const WIDTH: f32 = 396.;
 
-    /// Opens the panel under `button`, with their right edges in line.
-    pub fn open(ui: &mut Ui, kit: &Kit, button: NodeId, view: &FileView) -> ViewPanel {
+    /// Opens the panel at `node`, under it or above it, with the edges in line that `align` says.
+    pub fn open(
+        ui: &mut Ui,
+        kit: &Kit,
+        (node, align): (NodeId, AnchorAlign),
+        view: &FileView,
+    ) -> ViewPanel {
         let (sorts, rows, size) = (Segments::new(3), Segments::new(3), Slot::default());
         let hidden = Segments::new(HIDDEN.len());
         let (list, grid) = (Slot::default(), Slot::default());
@@ -83,9 +88,9 @@ impl ViewPanel {
             // A press outside and Escape.
             on_dismiss: Some(Box::new(kit.inbox.sends(Message::ClosePanel))),
             anchor: Some(Anchor {
-                node: button,
+                node,
                 gap: 8.,
-                align: AnchorAlign::End,
+                align,
                 match_width: false,
             }),
             ..Default::default()

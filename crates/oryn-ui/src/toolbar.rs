@@ -68,7 +68,7 @@ impl Toolbar {
             ))
     }
 
-    /// The row, with the way back at its start if it is here, and the `tools` at its end.
+    /// The row, with the way back at its start if it is here, and room for the `tools` at its end.
     pub fn el(&self, steps: Option<El>, tools: El) -> El {
         let kit = &self.kit;
         let (inbox, done) = (kit.inbox.clone(), kit.inbox.clone());

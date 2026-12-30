@@ -74,6 +74,7 @@ fn the_keyboard_goes_into_the_settings_stays_there_and_comes_back() {
         "Close",
         "Look for updates",
         "Compare files with",
+        "Position",
         "Close",
     ] {
         assert_eq!(focused(&stage).as_deref(), Some(label));
@@ -259,6 +260,7 @@ fn comparing(compare: Comparer) -> Settings {
         updates: Some(true),
         compare,
         comparers: Some(vec!["Meld".into(), "VS Code".into()]),
+        ..Settings::default()
     }
 }
 
