@@ -149,9 +149,29 @@ pub(crate) enum Message {
     FocusFilter,
     /// Go on with the files, from the search.
     FocusFiles,
+    /// Type a path in place of the one that is shown.
+    TypePath,
+    /// The path in that field changed.
+    RetypePath,
+    /// Open the folder with that path.
+    GoToPath,
 }
 
 impl Message {
+    /// Whether a key does this too while a path is typed. The others are for the files.
+    pub fn works_beside_path(&self) -> bool {
+        matches!(
+            self,
+            Message::TypePath
+                | Message::FocusFilter
+                | Message::NewTab
+                | Message::CloseThisTab
+                | Message::Show(_)
+                | Message::ToggleHidden
+                | Message::TogglePanes
+        )
+    }
+
     /// The message for the pane with this list of files. What speaks of a node
     /// or an index of a pane needs it, as another one may be active by then.
     pub fn in_pane(self, list: NodeId) -> Message {
@@ -289,6 +309,7 @@ fn on_every_system(key: &Key) -> Option<Message> {
             "down" | "o" => Some(Message::Open),
             "a" => Some(Message::SelectAll),
             "f" => Some(Message::FocusFilter),
+            "l" => Some(Message::TypePath),
             "t" => Some(Message::NewTab),
             "w" => Some(Message::CloseThisTab),
             "1" => Some(Message::Show(Mode::List)),
@@ -339,6 +360,7 @@ mod tests {
         assert_eq!(message("cmd-d"), Some(Message::ToggleFavourite(None)));
         assert_eq!(message("cmd-\\"), Some(Message::TogglePanes));
         assert_eq!(message("cmd-,"), Some(Message::OpenSettings));
+        assert_eq!(message("cmd-l"), Some(Message::TypePath));
         for key in ["f3", "cmd-y"] {
             assert_eq!(message(key), Some(Message::QuickView));
             assert_eq!(message(&format!("shift-{key}")), None);

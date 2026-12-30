@@ -77,10 +77,19 @@ impl Pane {
     /// Takes the folder that a tab waited for. See [`Tab::arrive`].
     pub fn arrive(
         &mut self,
-        ui: &Ui,
+        ui: &mut Ui,
         index: usize,
         folder: Result<Folder, String>,
     ) -> Option<Arrival> {
+        let picks = self.tabs[index].picks.as_deref();
+        if !self.view.hidden
+            && let (Some(name), Ok(folder)) = (picks, &folder)
+            && let Some(entry) = folder.entries.position(name)
+            && folder.entries.get(entry).hidden
+        {
+            // The user asked for a file that would be out of sight.
+            self.show_hidden(ui, true);
+        }
         let in_view = self.shown && index == self.current;
         let tab = &mut self.tabs[index];
         let offset = if in_view {

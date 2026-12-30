@@ -711,6 +711,43 @@ fn a_file_is_found_by_the_name_that_its_folder_has_for_it() {
     let _ = std::fs::remove_dir_all(root);
 }
 
+#[test]
+fn a_typed_path_opens_its_folder_and_selects_the_file() {
+    let mut desk = Desk::new();
+    let (root, [one, two]) = folders("typed", ["one", "two"]);
+    let notes = Path::new(&two).join("Notes.txt");
+    std::fs::write(&notes, "").expect("a file");
+    std::fs::write(Path::new(&two).join(".secret"), "").expect("a file");
+    let selected = |desk: &Desk| {
+        let tree = desk.ui.access_tree().into_iter();
+        let mut selected = tree.filter(|n| n.selected);
+        selected.next().map(|n| n.label)
+    };
+    desk.browser.window.visit(one.clone());
+    desk.wait_for("This folder is empty");
+    desk.press("cmd-l");
+    type_path(&mut desk, &format!("{two}/no"));
+    desk.wait_for("There is no such folder or file.");
+    assert_eq!(desk.browser.window.path(), Some(&one[..]));
+    // Where the disk takes it in other capitals, the file is found all the same.
+    let other = notes.with_file_name("notes.TXT");
+    let typed = if other.exists() { other } else { notes };
+    type_path(&mut desk, &format!("\"{}\"", typed.display()));
+    desk.wait_for("Notes.txt");
+    assert_eq!(desk.browser.window.path(), Some(&two[..]));
+    assert_eq!(selected(&desk).as_deref(), Some("Notes.txt"));
+    if !WINDOWS {
+        desk.press("cmd-l");
+        type_path(&mut desk, &format!("{two}/.secret"));
+        desk.wait_for(".secret");
+        assert_eq!(selected(&desk).as_deref(), Some(".secret"));
+    }
+    desk.press("cmd-[");
+    desk.wait_for("This folder is empty");
+    assert_eq!(desk.browser.window.path(), Some(&one[..]));
+    let _ = std::fs::remove_dir_all(root);
+}
+
 #[cfg(unix)]
 #[test]
 fn a_link_leads_to_its_folder_or_is_the_file() {

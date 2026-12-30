@@ -229,6 +229,8 @@ pub(crate) struct Tab {
     pub asked: String,
     /// Why the last folder did not open.
     pub trouble: Option<String>,
+    /// The file to select in the folder that was asked for.
+    pub picks: Option<String>,
     back: Vec<Stop>,
     forward: Vec<Stop>,
     /// The listing the tab waits for.
@@ -249,6 +251,7 @@ impl Tab {
         self.stale =
             travel != Travel::Stay && (self.stale || matches!(self.waits, Some((_, Travel::Stay))));
         self.waits = Some((ticket, travel));
+        self.picks = None;
     }
 
     /// The path of the open folder, or of the one that was asked for until one has come.
@@ -318,6 +321,7 @@ impl Tab {
         offset: f32,
     ) -> Option<Arrival> {
         let (_, travel) = self.waits.take()?;
+        let picks = self.picks.take();
         let folder = match folder {
             Ok(folder) => folder,
             Err(why) => {
@@ -369,7 +373,7 @@ impl Tab {
                 .extend(left.filter(|left| left.path != open.path())),
         }
         let (offset, name) = stop.map_or((0., came_from), |stop| (stop.offset, stop.cursor));
-        let entry = name.and_then(|name| open.entries.position(&name));
+        let entry = picks.or(name).and_then(|name| open.entries.position(&name));
         let cursor = entry.and_then(|entry| open.index_of(entry as u32));
         if let Some(cursor) = cursor {
             open.selection.only(&open.entries, open.order[cursor]);

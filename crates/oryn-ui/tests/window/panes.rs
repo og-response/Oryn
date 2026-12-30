@@ -64,7 +64,7 @@ fn title(stage: &Stage, side: &str, label: &str) -> AccessNode {
 fn path(stage: &Stage) -> String {
     let path = stage.node(Role::Group, "Path").expect("the path").id;
     let mut tree = stage.ui.access_tree();
-    tree.retain(|n| n.parent == Some(path));
+    tree.retain(|n| n.parent == Some(path) && n.label != "Type a path");
     tree.pop().expect("a folder").label
 }
 

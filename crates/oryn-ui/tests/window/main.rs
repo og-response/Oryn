@@ -6,6 +6,7 @@ mod files;
 mod folders;
 mod header;
 mod panes;
+mod path;
 mod pictures;
 mod quick;
 mod send;
