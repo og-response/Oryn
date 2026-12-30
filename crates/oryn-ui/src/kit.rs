@@ -15,7 +15,7 @@ pub(crate) const TEXT: f32 = 13.;
 pub(crate) const SMALL: f32 = 12.;
 const LINE: f32 = 18.;
 const FONT_NORMAL: u16 = 400;
-/// How much is left of a control that has no function yet.
+/// How much is left of a control that is off, such as Back when there is no way back.
 const OFF: f32 = 0.4;
 
 /// What every part needs to build its controls.
