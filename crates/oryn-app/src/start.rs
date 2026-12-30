@@ -16,7 +16,7 @@ pub fn run() -> ! {
         folder: std::env::args_os().nth(1).map(PathBuf::from),
         last: settings.left.map(PathBuf::from),
         pins: pins(),
-        updates: looks.then(|| Arc::new(|| newer(Arc::new(GitHubUpdates::default()))) as Look),
+        updates: looks.then(|| look_in(Arc::new(GitHubUpdates::default()))),
         ..Start::default()
     })
 }
@@ -25,6 +25,12 @@ pub fn run() -> ! {
 fn pins() -> Option<Vec<PathBuf>> {
     let path = Favorites::path().filter(|path| path.is_file())?;
     Some(Favorites::load_from(&path, &host::home()).paths)
+}
+
+/// Every look asks the source that Oryn started with. It knows where the program is, and Linux gives
+/// another path once the file has been replaced.
+fn look_in(source: Arc<dyn UpdateSource>) -> Look {
+    Arc::new(move || newer(source.clone()))
 }
 
 fn newer(source: Arc<dyn UpdateSource>) -> Result<Option<Newer>, String> {
@@ -60,6 +66,7 @@ mod tests {
         manual: Option<&'static str>,
         fails: bool,
         pages: Mutex<Vec<String>>,
+        installs: Mutex<usize>,
     }
 
     impl UpdateSource for Canned {
@@ -88,6 +95,7 @@ mod tests {
             if self.fails {
                 bail!("No network");
             }
+            *self.installs.lock().unwrap() += 1;
             Ok("/Applications/Oryn.app".into())
         }
 
@@ -119,6 +127,17 @@ mod tests {
         assert_eq!(found.version, "9.9.9");
         let app = (found.install)().expect("it is in place");
         assert_eq!(app, Path::new("/Applications/Oryn.app"));
+    }
+
+    #[test]
+    fn an_update_found_later_goes_where_oryn_started() {
+        let source = Arc::new(canned());
+        let look = look_in(source.clone());
+        for _ in 0..2 {
+            let found = look().expect("an answer").expect("a release");
+            (found.install)().expect("it is in place");
+        }
+        assert_eq!(*source.installs.lock().unwrap(), 2);
     }
 
     #[test]
