@@ -250,7 +250,15 @@ impl PropertiesDialog {
         } else if chosen.files > 0 {
             size.say(ui, &size_words(open.selection.size()));
         }
-        place.say(ui, &files.folder);
+        let several = files.folder.is_empty();
+        place.say(
+            ui,
+            if several {
+                "Several folders"
+            } else {
+                &files.folder
+            },
+        );
         if let Some(file) = single {
             modified.say(ui, &format::date(local_time(file.modified), open.now));
         }

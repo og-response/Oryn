@@ -344,6 +344,24 @@ impl Stage {
         stage
     }
 
+    /// The words in the rows that start like this, from the top to the bottom.
+    fn words_in_rows(&self, start: &str) -> Vec<String> {
+        let (mut words, mut nodes) = (Vec::new(), Vec::new());
+        nodes.extend(self.tile_nodes().iter().map(|n| n.id));
+        while let Some(node) = nodes.pop() {
+            let style = self.ui.style(node).expect("a node");
+            if style.display == Display::None {
+                continue;
+            }
+            let text = self.ui.text(node).filter(|text| text.starts_with(start));
+            let y = self.ui.bounds(node).expect("it is laid out").y;
+            words.extend(text.map(|text| (y, text.to_string())));
+            nodes.extend(self.ui.children(node));
+        }
+        words.sort_by(|a, b| a.0.total_cmp(&b.0));
+        words.into_iter().map(|(_, text)| text).collect()
+    }
+
     /// Clicks the tile at this place in the list, as names may be there twice.
     fn click_tile(&mut self, index: usize, held: KeyModifiers) {
         // Apart from the last click, so that the two are not a double click.
@@ -423,4 +441,32 @@ fn nothing_is_put_into_the_list_of_a_tag() {
     for item in ["New folder", "Paste", "Add to Favourites"] {
         assert!(stage.node(Role::MenuItem, item).is_none(), "{item}");
     }
+}
+
+#[test]
+fn the_list_of_a_tag_says_where_each_file_is() {
+    let files: [(&str, &[&str]); 2] = [("/x/deep", &["a.txt"]), ("/y", &["a.txt"])];
+    let mut stage = Stage::red(&files);
+    assert_eq!(stage.words_in_rows("in "), ["in deep", "in y"]);
+    stage.set_tags(&[("/x/deep", "a.txt", &["Red"])]);
+    stage.list_tag(&files);
+    let help: Vec<String> = stage.tile_nodes().into_iter().map(|n| n.help).collect();
+    assert_eq!(help, ["Tags: Red. In /x/deep", "In /y"]);
+
+    stage.window.visit("/home");
+    stage.settle();
+    assert_eq!(
+        stage.words_in_rows("in "),
+        [""; 0],
+        "all are in the open folder"
+    );
+    assert_eq!(stage.tile("a.jpg").help, "");
+}
+
+#[test]
+fn an_empty_list_of_a_tag_says_so() {
+    let stage = Stage::red(&[]);
+    assert!(stage.has_text("No files have this tag"));
+    let stage = Stage::red(&[("/x", &[".secret"])]);
+    assert!(stage.has_text("All files with this tag are hidden"));
 }

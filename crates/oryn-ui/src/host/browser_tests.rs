@@ -330,7 +330,7 @@ impl Desk {
     /// The names of the files that are shown as red ones.
     fn red(&self) -> Vec<String> {
         let mut tiles = self.ui.access_tree();
-        tiles.retain(|n| n.role == Role::ListItem && n.help == "Tags: Red");
+        tiles.retain(|n| n.role == Role::ListItem && n.help.starts_with("Tags: Red"));
         tiles.into_iter().map(|n| n.label).collect()
     }
 

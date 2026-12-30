@@ -2,6 +2,7 @@
 //! in view are nodes.
 
 use std::cell::Cell;
+use std::path::Path;
 use std::rc::Rc;
 
 use organza::style::{Dimension, Display, LengthPercentage, LengthPercentageAuto};
@@ -91,6 +92,8 @@ struct Tile {
     icon: Slot,
     name: Slot,
     dots: Dots,
+    /// The folder of the file, in a list of files from many.
+    place: Slot,
     /// The date and the size, in the list.
     facts: Option<[Slot; 2]>,
 }
@@ -280,10 +283,18 @@ impl Files {
                     "Press Escape to clear the search.",
                 )
             } else if open.entries.is_empty() {
-                ("This folder is empty".into(), "")
+                let title = match open.is_folder() {
+                    true => "This folder is empty",
+                    false => "No files have this tag",
+                };
+                (title.into(), "")
             } else {
                 hint = format!("Press {} to show them.", system::key(HIDDEN));
-                ("All files in this folder are hidden".into(), &hint[..])
+                let title = match open.is_folder() {
+                    true => "All files in this folder are hidden",
+                    false => "All files with this tag are hidden",
+                };
+                (title.into(), &hint[..])
             };
             ui.set_text(at(&self.slots.empty_title), &title);
             ui.set_text(at(&self.slots.empty_hint), hint);
@@ -511,6 +522,7 @@ impl Tile {
             icon: Slot::default(),
             name: Slot::default(),
             dots: Dots::default(),
+            place: Slot::default(),
             facts: (view.mode == Mode::List).then(Default::default),
         };
         // The start and the ending of a long name both stay in sight.
@@ -547,7 +559,18 @@ impl Tile {
                             .items_center()
                             .gap(10.)
                             .child(tile.symbol.el(kit, frame).slot(&tile.icon))
-                            .child(name),
+                            .child(name)
+                            .child(
+                                line("")
+                                    .slot(&tile.place)
+                                    .text_size(SMALL)
+                                    .text_color(kit.colors.dim)
+                                    // The name keeps its room longer.
+                                    .style(|s| {
+                                        s.display = Display::None;
+                                        s.flex_shrink = 20.;
+                                    }),
+                            ),
                     )
                     .child(
                         line("")
@@ -629,6 +652,12 @@ fn fill(ui: &mut Ui, cell: &mut GridCell<Tile>, kit: &Kit, open: &Open, pictures
         let modified = local_time(file.modified);
         ui.set_text(at(date), &format::date(modified, open.now));
         ui.set_text(at(size), &format::size(file.size));
+        show(ui, at(&tile.place), Display::Block, !open.is_folder());
+        if !open.is_folder() {
+            let folder = Path::new(open.parent(entry));
+            let name = folder.file_name().unwrap_or(folder.as_os_str());
+            ui.set_text(at(&tile.place), &format!("in {}", name.to_string_lossy()));
+        }
     }
     ui.set_access(cell.node, |a| a.label = Some(file.name.into()));
     if std::mem::replace(&mut tile.faint, file.hidden) != file.hidden {
@@ -642,7 +671,8 @@ fn fill(ui: &mut Ui, cell: &mut GridCell<Tile>, kit: &Kit, open: &Open, pictures
     }
 }
 
-/// Shows the colours of the tags of the file, and says their names to a screen reader.
+/// Shows the colours of the tags of the file, and says their names to a screen
+/// reader, and what else the tile shows beside the name.
 fn show_tags(ui: &mut Ui, cell: &GridCell<Tile>, open: &Open, tags: &Tags) {
     let Some(&entry) = open.order.get(cell.index) else {
         return;
@@ -655,12 +685,12 @@ fn show_tags(ui: &mut Ui, cell: &GridCell<Tile>, open: &Open, tags: &Tags) {
     cell.state.dots.show(ui, &tags[..shown]);
     let hidden = open.entries.get(entry as usize).hidden;
     let names: Vec<&str> = tags.iter().map(|tag: &&Tag| &tag.name[..]).collect();
-    let names = (!names.is_empty()).then(|| format!("Tags: {}", names.join(", ")));
-    let help: Vec<String> = hidden
-        .then(|| "Hidden".into())
-        .into_iter()
-        .chain(names)
-        .collect();
+    let help = [
+        hidden.then(|| "Hidden".into()),
+        (!names.is_empty()).then(|| format!("Tags: {}", names.join(", "))),
+        (!open.is_folder()).then(|| format!("In {}", open.parent(entry))),
+    ];
+    let help: Vec<String> = help.into_iter().flatten().collect();
     ui.set_access(cell.node, |a| {
         a.help = (!help.is_empty()).then(|| help.join(". "));
     });
