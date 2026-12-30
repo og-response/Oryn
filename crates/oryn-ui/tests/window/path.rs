@@ -466,9 +466,10 @@ fn tab_leaves_the_field_for_the_control_beside_it() {
 #[test]
 fn a_dialog_and_a_panel_keep_the_key() {
     type Act = fn(&mut Stage);
-    let acts: [(&str, Act); 2] = [
+    let acts: [(&str, Act); 3] = [
         ("a dialog", |s| s.key("f2")),
         ("the panel", |s| s.open_view_panel()),
+        ("the settings", |s| s.open_settings(Some(true))),
     ];
     for (name, open) in acts {
         let mut stage = Stage::new(Mode::List);
@@ -515,6 +516,7 @@ fn what_opens_a_dialog_or_a_panel_ends_the_look_for_the_folder() {
             "Rename",
             trash,
             "Details",
+            "Settings",
             "Hide sidebar",
             "Two panes",
         ] {
@@ -556,6 +558,19 @@ fn what_opens_a_dialog_or_a_panel_ends_the_look_for_the_folder() {
         say(&mut stage, ticket, "/home/Photos", None);
         assert!(!goes_to_photos(&mut stage), "{item}");
     }
+}
+
+#[test]
+fn the_key_for_the_settings_ends_the_field_and_they_give_the_keyboard_to_the_files() {
+    let mut stage = typing();
+    let ticket = enter(&mut stage, "/home/Photos");
+    stage.open_settings(Some(true));
+    assert!(fields(&stage).iter().all(|text| text != "/home/Photos"));
+    say(&mut stage, ticket, "/home/Photos", None);
+    assert!(!goes_to_photos(&mut stage));
+    stage.key("escape");
+    assert!(stage.ui.overlays().is_empty() && files_have_keys(&stage));
+    assert_eq!(crumbs(&stage), ["Disk", "home"]);
 }
 
 #[test]
