@@ -84,6 +84,7 @@ pub fn folder(path: &str, names: &[String]) -> Folder {
     Folder {
         trail,
         entries: found.build(),
+        parents: Vec::new(),
         now: 0,
     }
 }

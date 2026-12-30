@@ -8,7 +8,8 @@ use crate::format::items;
 use crate::rights::Change;
 use crate::settings::Setting;
 
-/// Files and folders of one folder, by their names.
+/// Files and folders of one folder, by their names. Those of more than one have
+/// no `folder`, and their whole paths for names.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Selected {
     pub folder: String,

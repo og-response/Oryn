@@ -124,7 +124,7 @@ impl Pane {
 
     /// Something changed in the folder at `path`.
     pub fn changed(&mut self, path: &str) {
-        for tab in self.tabs.iter_mut().filter(|tab| tab.open.path() == path) {
+        for tab in self.tabs.iter_mut().filter(|tab| tab.open.is_of(path)) {
             tab.went_stale();
         }
     }

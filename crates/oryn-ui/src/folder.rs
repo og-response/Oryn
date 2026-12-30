@@ -1,8 +1,10 @@
 //! An open folder, and the tab that shows it.
 
+use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use organza_files::{Listing, Sort, local_time};
+use organza_files::{Listing, ListingBuilder, Sort, local_time};
 
 use crate::format;
 use crate::message::Step;
@@ -21,9 +23,43 @@ pub struct Folder {
     /// The folders from the outermost to this one, which is the last.
     pub trail: Vec<Crumb>,
     pub entries: Listing,
+    /// The path of the folder that each entry is in, or none when all are in
+    /// this one.
+    pub parents: Vec<Arc<str>>,
     /// The time of the listing, in seconds since 1970 in UTC. The words
     /// "Today" and "Yesterday" go by it.
     pub now: i64,
+}
+
+impl Folder {
+    /// One listing of files from many folders, each a path with what to list
+    /// of it.
+    pub fn of_many(trail: Vec<Crumb>, folders: Vec<(String, Listing)>, now: i64) -> Folder {
+        let mut found = ListingBuilder::default();
+        // Files with one name stay in the order in which they come, and so do folders.
+        let mut parents: HashMap<&str, [VecDeque<Arc<str>>; 2]> = HashMap::new();
+        for (path, listing) in &folders {
+            let path: Arc<str> = path[..].into();
+            for entry in listing.iter() {
+                found.push(entry);
+                let same = parents.entry(entry.name).or_default();
+                same[usize::from(entry.folder)].push_back(path.clone());
+            }
+        }
+        let entries = found.build();
+        let parents = entries.iter().map(|entry| {
+            let same = parents.get_mut(entry.name);
+            let first = same.and_then(|same| same[usize::from(entry.folder)].pop_front());
+            first.unwrap_or_default()
+        });
+        let parents = parents.collect();
+        Folder {
+            trail,
+            entries,
+            parents,
+            now,
+        }
+    }
 }
 
 /// A folder to list.
@@ -60,6 +96,8 @@ pub(crate) struct Arrangement {
 pub(crate) struct Open {
     pub trail: Vec<Crumb>,
     pub entries: Listing,
+    /// The folder of each entry, or none when all are in this one.
+    parents: Vec<Arc<str>>,
     /// The time of the listing on the user's clock.
     pub now: i64,
     /// Why the folder can not be read any more, when it changed and cannot.
@@ -79,6 +117,7 @@ impl Open {
         Open {
             trail: folder.trail,
             entries: folder.entries,
+            parents: folder.parents,
             now: local_time(folder.now),
             gone: None,
             order,
@@ -102,10 +141,21 @@ impl Open {
         self.trail.last().map_or("", |c| &c.label)
     }
 
+    /// The path of the folder that the entry is in.
+    pub fn parent(&self, entry: u32) -> &str {
+        let own = self.parents.get(entry as usize);
+        own.map_or(self.path(), |path| path)
+    }
+
+    /// Whether the folder at `path` is this one, or has some of the entries.
+    pub fn is_of(&self, path: &str) -> bool {
+        self.path() == path || self.parents.iter().any(|parent| **parent == *path)
+    }
+
     /// Where the entry is.
     pub fn place(&self, entry: u32) -> Place {
         Place::Inside {
-            parent: self.path().into(),
+            parent: self.parent(entry).into(),
             name: self.entries.get(entry as usize).name.into(),
         }
     }
@@ -115,9 +165,9 @@ impl Open {
         let Place::Inside { parent, name } = place else {
             return None;
         };
-        let here = parent == self.path();
-        let entry = here.then(|| self.entries.position(name)).flatten();
-        entry.map(|entry| entry as u32)
+        let named = |&entry: &u32| self.entries.get(entry as usize).name == name;
+        let mut entries = 0..self.entries.len() as u32;
+        entries.find(|entry| named(entry) && self.parent(*entry) == parent)
     }
 
     /// The selected entries in the order on the screen.
@@ -132,10 +182,16 @@ impl Open {
 
     /// These entries, as files to do something with.
     pub fn files(&self, entries: impl Iterator<Item = u32>) -> Selected {
-        let name = |entry| self.entries.get(entry as usize).name.into();
+        let entries: Vec<u32> = entries.collect();
+        let folder = entries.first().map_or(self.path(), |&e| self.parent(e));
+        let one = self.parents.is_empty() || entries.iter().all(|&e| self.parent(e) == folder);
+        let name = |entry: u32| match one {
+            true => self.entries.get(entry as usize).name.into(),
+            false => self.place(entry).path().to_string_lossy().into(),
+        };
         Selected {
-            folder: self.path().into(),
-            names: entries.map(name).collect(),
+            folder: if one { folder.into() } else { String::new() },
+            names: entries.into_iter().map(name).collect(),
         }
     }
 
@@ -174,18 +230,27 @@ impl Open {
     /// more. What was selected stays so, by its name. Returns where the
     /// entries went, or None when nothing changed.
     pub fn refresh(&mut self, folder: Result<Folder, String>) -> Option<Moves> {
-        let (entries, now, gone) = match folder {
-            Ok(folder) => (folder.entries, local_time(folder.now), None),
-            Err(why) => (Listing::default(), self.now, Some(why)),
+        let (entries, parents, now, gone) = match folder {
+            Ok(folder) => {
+                let now = local_time(folder.now);
+                (folder.entries, folder.parents, now, None)
+            }
+            Err(why) => (Listing::default(), Vec::new(), self.now, Some(why)),
         };
         // Another day has other words for the dates.
         let same_day = format::day(now) == format::day(self.now);
-        if gone == self.gone && entries == self.entries && same_day {
+        let same = entries == self.entries && parents == self.parents;
+        if gone == self.gone && same && same_day {
             return None;
         }
         self.now = now;
         let old = std::mem::replace(&mut self.entries, entries);
-        let places = old.places_in(&self.entries);
+        let old_parents = std::mem::replace(&mut self.parents, parents);
+        let places = if old_parents.is_empty() {
+            old.places_in(&self.entries)
+        } else {
+            places_in(&self.entries, &self.parents, &old, &old_parents)
+        };
         let moves = Moves { old, places };
         self.show(|entry| moves.to(entry));
         self.gone = gone;
@@ -222,6 +287,23 @@ fn arranged(entries: &Listing, arrangement: Arrangement, filter: &str) -> Vec<u3
         order.retain(|&entry| !entries.get(entry as usize).hidden);
     }
     order
+}
+
+/// Where each of the `old` entries is now, when they are of many folders: a name
+/// may stand for several.
+fn places_in(
+    now: &Listing,
+    parents: &[Arc<str>],
+    old: &Listing,
+    old_parents: &[Arc<str>],
+) -> Vec<Option<u32>> {
+    let now = now.iter().zip(parents).zip(0..);
+    let now: HashMap<_, u32> = now
+        .map(|((entry, parent), i)| ((entry.folder, entry.name, parent), i))
+        .collect();
+    let old = old.iter().zip(old_parents);
+    old.map(|(entry, parent)| now.get(&(entry.folder, entry.name, parent)).copied())
+        .collect()
 }
 
 /// Where entries went when their folder was listed again.
@@ -454,8 +536,78 @@ pub(crate) mod tests {
         Folder {
             trail: Vec::new(),
             entries: listing(names),
+            parents: Vec::new(),
             now: 0,
         }
+    }
+
+    /// The files of many folders, each a path with the names in it.
+    fn many(folders: &[(&str, &[&str])]) -> Folder {
+        let trail = vec![Crumb {
+            label: "Many".into(),
+            path: "many".into(),
+        }];
+        let folders = folders.iter();
+        let folders = folders.map(|(path, names)| (path.to_string(), listing(names)));
+        Folder::of_many(trail, folders.collect(), 0)
+    }
+
+    fn inside(parent: &str, name: &str) -> Place {
+        Place::Inside {
+            parent: parent.into(),
+            name: name.into(),
+        }
+    }
+
+    #[test]
+    fn files_of_many_folders_know_where_they_are() {
+        let folders: [(&str, &[&str]); 3] = [
+            ("/b", &["x", "z"]),
+            ("/a", &["y", "x", "sub/"]),
+            ("/c", &["x/"]),
+        ];
+        let open = Open::new(many(&folders), Arrangement::default());
+        let all: Vec<_> = open.order.iter().map(|&entry| open.place(entry)).collect();
+        let right = [
+            inside("/a", "sub"),
+            inside("/c", "x"),
+            inside("/b", "x"),
+            inside("/a", "x"),
+            inside("/a", "y"),
+            inside("/b", "z"),
+        ];
+        assert_eq!(all, right);
+        for (entry, place) in (0..).zip(&right) {
+            assert_eq!(open.find(place), Some(entry));
+        }
+        assert_eq!(open.find(&inside("/c", "z")), None);
+        assert!(open.is_of("many") && open.is_of("/c") && !open.is_of("/d"));
+
+        let files = open.files([0, 3].into_iter());
+        assert_eq!((&files.folder[..], files.words()), ("/a", "2 items".into()));
+        let both = [right[2].path(), right[3].path()];
+        assert_eq!(open.files([2, 3].into_iter()).paths(), both);
+    }
+
+    #[test]
+    fn a_file_stays_selected_beside_one_of_the_same_name_that_goes() {
+        let mut open = Open::new(
+            many(&[("/a", &["x"]), ("/b", &["x", "y"])]),
+            Arrangement::default(),
+        );
+        open.selection.only(&open.entries, 1);
+        assert_eq!(open.place(1), inside("/b", "x"));
+        let same = many(&[("/a", &["x"]), ("/b", &["x", "y"])]);
+        assert!(open.refresh(Ok(same)).is_none());
+        let moves = open.refresh(Ok(many(&[("/b", &["x", "y"])])));
+        assert_eq!(
+            moves.map(|moves| moves.places),
+            Some(vec![None, Some(0), Some(1)])
+        );
+        assert_eq!(open.selected().paths(), [inside("/b", "x").path()]);
+        // Another file of this name is not the selected one.
+        assert!(open.refresh(Ok(many(&[("/c", &["x", "y"])]))).is_some());
+        assert_eq!(open.selection.count(), 0);
     }
 
     #[test]

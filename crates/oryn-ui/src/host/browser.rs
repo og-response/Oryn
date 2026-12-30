@@ -748,6 +748,7 @@ pub fn list(path: &Path) -> Result<Folder, String> {
     Ok(Folder {
         trail: trail(path),
         entries,
+        parents: Vec::new(),
         now: now.map_or(0, |d| d.as_secs() as i64),
     })
 }

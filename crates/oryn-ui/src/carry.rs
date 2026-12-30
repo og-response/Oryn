@@ -124,6 +124,9 @@ pub(crate) struct Hold {
 impl Hold {
     /// Whether the files are in the folder at `path` already, or it is one of them.
     pub fn stays_in(&self, path: &Path) -> bool {
+        if self.files.folder.is_empty() {
+            return self.files.paths().iter().any(|file| file == path);
+        }
         let folder = Path::new(&self.files.folder);
         let is_there = |path: &Path| {
             let folded = |path: &Path| PathBuf::from(folded(&path.to_string_lossy()));

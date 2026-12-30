@@ -93,7 +93,7 @@ impl Window {
         };
         let file = open.entries.get(entry as usize);
         quick.file = file.name.into();
-        quick.folder = open.path().into();
+        quick.folder = open.parent(entry).into();
         quick.index = index;
         quick.way = Way::Whole;
         (quick.source, quick.bytes) = (false, !file.folder);

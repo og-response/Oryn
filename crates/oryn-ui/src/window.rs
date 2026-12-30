@@ -1319,7 +1319,7 @@ fn picture_request(
 ) -> PictureRequest {
     PictureRequest {
         ticket,
-        folder: open.path().into(),
+        folder: open.parent(entry).into(),
         file: open.entries.get(entry as usize).name.into(),
         width,
         height,
