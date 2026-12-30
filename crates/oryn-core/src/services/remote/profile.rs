@@ -1,7 +1,11 @@
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
+use std::fmt;
 use std::fs;
 use std::path::PathBuf;
+
+/// Stands for a saved password, which is never shown.
+const HIDDEN: &str = "••••••••";
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum AuthMethod {
@@ -35,7 +39,7 @@ impl Protocol {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct RemoteProfile {
     pub id: String,
     pub name: String,
@@ -57,6 +61,28 @@ pub struct RemoteProfile {
     pub accept_unknown_host: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expected_fingerprint: Option<String>,
+}
+
+/// Without the password and the passphrase, so that no log and no error text can have them.
+impl fmt::Debug for RemoteProfile {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let hidden = |secret: &Option<String>| secret.as_ref().map(|_| HIDDEN);
+        f.debug_struct("RemoteProfile")
+            .field("id", &self.id)
+            .field("name", &self.name)
+            .field("protocol", &self.protocol)
+            .field("host", &self.host)
+            .field("port", &self.port)
+            .field("username", &self.username)
+            .field("auth_type", &self.auth_type)
+            .field("password", &hidden(&self.password))
+            .field("key_path", &self.key_path)
+            .field("passphrase", &hidden(&self.passphrase))
+            .field("initial_path", &self.initial_path)
+            .field("accept_unknown_host", &self.accept_unknown_host)
+            .field("expected_fingerprint", &self.expected_fingerprint)
+            .finish()
+    }
 }
 
 impl Default for RemoteProfile {
@@ -139,10 +165,10 @@ impl RemoteProfile {
     pub fn sanitized(&self) -> Self {
         let mut copy = self.clone();
         if copy.password.is_some() {
-            copy.password = Some("••••••••".into());
+            copy.password = Some(HIDDEN.into());
         }
         if copy.passphrase.is_some() {
-            copy.passphrase = Some("••••••••".into());
+            copy.passphrase = Some(HIDDEN.into());
         }
         copy
     }
@@ -165,10 +191,10 @@ pub fn save_profile(mut profile: RemoteProfile) -> Result<Vec<RemoteProfile>> {
     assign_id(&mut profile);
     let mut profiles = load_profiles().unwrap_or_default();
     if let Some(pos) = profiles.iter().position(|p| p.id == profile.id) {
-        if profile.password.as_deref() == Some("••••••••") {
+        if profile.password.as_deref() == Some(HIDDEN) {
             profile.password = profiles[pos].password.clone();
         }
-        if profile.passphrase.as_deref() == Some("••••••••") {
+        if profile.passphrase.as_deref() == Some(HIDDEN) {
             profile.passphrase = profiles[pos].passphrase.clone();
         }
         match profile.expected_fingerprint.as_deref() {
@@ -268,6 +294,21 @@ mod tests {
             [Protocol::Sftp, Protocol::Ftps, Protocol::Ftp].map(Protocol::label),
             ["SFTP", "FTPS", "FTP"]
         );
+    }
+
+    #[test]
+    fn debug_hides_the_secrets() {
+        let p = RemoteProfile {
+            host: "box.example".into(),
+            password: Some("hunter2".into()),
+            passphrase: Some("open sesame".into()),
+            ..RemoteProfile::default()
+        };
+        let shown = format!("{p:?} {p:#?}");
+        assert!(!shown.contains("hunter2"), "{shown}");
+        assert!(!shown.contains("open sesame"), "{shown}");
+        assert!(shown.contains("box.example"), "{shown}");
+        assert!(format!("{:?}", RemoteProfile::default()).contains("password: None"));
     }
 
     #[test]
