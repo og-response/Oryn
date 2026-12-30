@@ -2,12 +2,13 @@
 
 use std::path::PathBuf;
 
-use organza::{NodeId, Slot, Ui, div};
+use organza::{NodeId, Ui, div};
 
-use crate::dialog::{self, Bar, field, title, typed};
+use crate::dialog::{self, Bar, field, title};
 use crate::format;
 use crate::kit::{Kit, at};
 use crate::message::Message;
+use crate::path::PathField;
 use crate::work::{Selected, Work};
 
 pub(crate) struct SendDialog {
@@ -15,10 +16,7 @@ pub(crate) struct SendDialog {
     pub node: NodeId,
     files: Selected,
     moves: bool,
-    /// The folder that stands in the field at first, and how the field has it.
-    start: String,
-    shown: String,
-    path: Slot,
+    path: PathField,
     bar: Bar,
     /// The tickets of what the host was asked and has not answered: whether the
     /// folder in the field is there, and which one the user chooses instead.
@@ -29,9 +27,9 @@ pub(crate) struct SendDialog {
 impl SendDialog {
     /// Asks where `files` go, with the path of the folder `start` in the field.
     pub fn open(ui: &mut Ui, kit: &Kit, files: Selected, moves: bool, start: String) -> SendDialog {
-        let (path, bar) = (Slot::default(), Bar::default());
+        let (mut path, bar) = (PathField::new(start), Bar::default());
         let words = words(&files, moves);
-        let input = field(kit, "Folder", &start, &path);
+        let input = field(kit, "Folder", path.start(), &path.slot);
         let choose = dialog::button(kit, "Choose…", Message::Browse).h(32.);
         let row = div()
             .flex_row()
@@ -45,17 +43,12 @@ impl SendDialog {
             .child(title(&words))
             .child(row);
         let node = dialog::open(ui, kit, &words, (560., None), content, &bar);
-        ui.focus(at(&path));
-        let shown = typed(ui, &path);
-        // The caret at the end brings the end of a long path into view.
-        ui.set_input_selection(at(&path), 0..shown.len());
+        path.open(ui);
         let dialog = SendDialog {
             kit: kit.clone(),
             node,
             files,
             moves,
-            start,
-            shown,
             path,
             bar,
             check: None,
@@ -65,20 +58,9 @@ impl SendDialog {
         dialog
     }
 
-    /// The path in the field, which has a space for a line break. So the one
-    /// that the dialog came with is taken as it was.
-    fn target(&self, ui: &Ui) -> String {
-        let path = typed(ui, &self.path);
-        if path == self.shown {
-            self.start.clone()
-        } else {
-            path
-        }
-    }
-
     /// Says what the button does, and `trouble`, which is why it did not.
     fn show(&self, ui: &mut Ui, trouble: &str) {
-        let empty = self.target(ui).trim().is_empty();
+        let empty = self.path.path(ui).trim().is_empty();
         let (note, bad) = match self.check {
             Some(_) => ("Looking for the folder…", false),
             None if empty => ("It needs a folder.", true),
@@ -97,13 +79,13 @@ impl SendDialog {
 
     /// Has the host look for the folder, unless it does already.
     pub fn check(&mut self, ui: &mut Ui, ticket: u32) -> Option<Work> {
-        let path = self.target(ui);
+        let path = self.path.path(ui);
         if self.check.is_some() || path.trim().is_empty() {
             return None;
         }
         self.check = Some(ticket);
         // The button is off meanwhile, and what is wrong is put right here.
-        ui.focus(at(&self.path));
+        ui.focus(at(&self.path.slot));
         self.show(ui, "");
         Some(Work::FindFolder { ticket, path })
     }
@@ -119,7 +101,7 @@ impl SendDialog {
             ticket,
             title: words(&self.files, self.moves),
             button: verb(self.moves).into(),
-            start: self.start.clone(),
+            start: self.path.start().into(),
         })
     }
 
@@ -139,7 +121,7 @@ impl SendDialog {
                 to,
             }),
             Err(why) => {
-                ui.focus(at(&self.path));
+                ui.focus(at(&self.path.slot));
                 self.show(ui, &why);
                 None
             }
