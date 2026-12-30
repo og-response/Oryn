@@ -469,6 +469,7 @@ fn the_dialog_for_copy_and_move_starts_in_the_other_pane() {
     desk.browser.window.visit(to.clone());
     desk.wait_for("This folder is empty");
     desk.press("cmd-\\");
+    desk.wait_for("to, files on the right");
     desk.browser.window.visit(from.clone());
     desk.wait_for("a.txt");
     desk.press("down");
