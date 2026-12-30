@@ -390,3 +390,47 @@ fn a_restart_waits_for_the_work() {
     assert!(matches!(desk.browser.leaves, Some(Leave::Restart(_))));
     let _ = std::fs::remove_dir_all(folder);
 }
+
+/// Folders of a test's own, by their paths as the window has them.
+fn folders<const N: usize>(name: &str, inside: [&str; N]) -> (PathBuf, [String; N]) {
+    let root = std::env::temp_dir().join(format!("oryn-{name}-{}", std::process::id()));
+    let paths = inside.map(|inside| {
+        let path = root.join(inside);
+        std::fs::create_dir_all(&path).expect("a folder");
+        path.to_string_lossy().into_owned()
+    });
+    (root, paths)
+}
+
+#[test]
+fn the_dialog_for_copy_and_move_starts_in_the_other_pane() {
+    let mut desk = Desk::new();
+    let (root, [from, to]) = folders("send", ["from", "to"]);
+    std::fs::write(Path::new(&from).join("a.txt"), "a").expect("a file");
+    desk.browser.window.visit(to.clone());
+    desk.wait_for("This folder is empty");
+    desk.press("cmd-\\");
+    desk.browser.window.visit(from.clone());
+    desk.wait_for("a.txt");
+    desk.press("down");
+    for (key, verb) in [("f5", "Copy"), ("f6", "Move")] {
+        desk.press(key);
+        let (id, dialog) = desk.ui.take_file_dialog().expect("it asks first");
+        assert_eq!(dialog.folder.as_deref(), Some(Path::new(&to)));
+        assert_eq!(dialog.button.as_deref(), Some(verb));
+        desk.ui.answer_file_dialog(id, Vec::new());
+    }
+    assert!(!Path::new(&to).join("a.txt").exists(), "it was cancelled");
+    desk.press("f5");
+    let (id, dialog) = desk.ui.take_file_dialog().expect("it asks first");
+    desk.ui
+        .answer_file_dialog(id, dialog.folder.into_iter().collect());
+    desk.wait_for("Copied 1 item to to");
+    assert!(Path::new(&to).join("a.txt").exists());
+    // With one pane it starts where the files are.
+    desk.press("cmd-\\");
+    desk.press("f5");
+    let (_, dialog) = desk.ui.take_file_dialog().expect("it asks first");
+    assert_eq!(dialog.folder.as_deref(), Some(Path::new(&from)));
+    let _ = std::fs::remove_dir_all(root);
+}
