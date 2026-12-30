@@ -2409,6 +2409,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "organza-markdown"
+version = "0.1.0"
+source = "git+https://github.com/og-response/organza?rev=7bfd57a5ac67dd91c7a603efc2a71cf158f7ccde#7bfd57a5ac67dd91c7a603efc2a71cf158f7ccde"
+dependencies = [
+ "organza",
+ "organza-widgets",
+]
+
+[[package]]
 name = "organza-shell"
 version = "0.1.0"
 source = "git+https://github.com/og-response/organza?rev=7bfd57a5ac67dd91c7a603efc2a71cf158f7ccde#7bfd57a5ac67dd91c7a603efc2a71cf158f7ccde"
@@ -2517,6 +2526,7 @@ dependencies = [
  "organza-desktop",
  "organza-files",
  "organza-macos",
+ "organza-markdown",
  "organza-widgets",
 ]
 

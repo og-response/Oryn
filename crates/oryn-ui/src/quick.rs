@@ -1,0 +1,361 @@
+//! Quick View: what is in a file, large and above the window.
+
+use organza::style::Display;
+use organza::{
+    AccessValue, Color, El, FONT_SEMIBOLD, Key, NodeId, Overlay, PointerButton, Role, Slot, Ui,
+    VirtualList, div, rich_text, span, text,
+};
+use organza_markdown::{CodeColors, MarkdownStyle};
+
+use crate::contents::{Contents, Line, Tone, Way};
+use crate::format;
+use crate::icons::Glyph;
+use crate::kind::Kind;
+use crate::kit::{Kit, at, line, show};
+use crate::message::{Message, Reach};
+use crate::symbol::{Frame, Symbol};
+use crate::system;
+use crate::theme::VEIL;
+
+/// The window that is left around it.
+const AROUND: f32 = 28.;
+const HEAD: f32 = 48.;
+/// The space beside and above what is shown.
+const PAD: f32 = 18.;
+/// The part of it that is above the first line and below the last.
+const EDGE: f32 = 9.;
+/// The text of lines, their height, and how wide a character of their font is.
+const SMALL: f32 = 12.5;
+const ROW: f32 = 19.;
+const ADVANCE: f32 = SMALL * 0.61;
+/// The rows that a page of the keys leaves in sight.
+const STAYS: f32 = 2. * ROW;
+const FOLDER: f32 = 160.;
+
+pub(crate) struct QuickView {
+    kit: Kit,
+    pub node: NodeId,
+    name: Slot,
+    facts: Slot,
+    bytes: Slot,
+    open: Slot,
+    body: Slot,
+    foot: Slot,
+    style: MarkdownStyle,
+    shown: Shown,
+}
+
+/// What stands in the body.
+#[derive(Default)]
+enum Shown {
+    #[default]
+    Words,
+    Lines {
+        list: Box<VirtualList>,
+        lines: Vec<Line>,
+        /// How wide the marks are.
+        marks: f32,
+    },
+}
+
+impl QuickView {
+    /// Opens it with the keyboard in it. It shows nothing so far.
+    pub fn open(ui: &mut Ui, kit: &Kit) -> QuickView {
+        let [panel, name, facts] = <[Slot; 3]>::default();
+        let [bytes, open, body, foot] = <[Slot; 4]>::default();
+        let button = |label: &str, key: &str, message| {
+            kit.text_button(label, &system::key(key), message)
+                .text_color(kit.colors.muted)
+        };
+        let head = div()
+            .flex_row()
+            .items_center()
+            .gap(6.)
+            .h(HEAD)
+            .flex_shrink_0()
+            .pl(PAD)
+            .pr(10.)
+            .border_b(1.)
+            .border_color(kit.colors.line)
+            .child(
+                line("")
+                    .slot(&name)
+                    .role(Role::Heading)
+                    .font_weight(FONT_SEMIBOLD),
+            )
+            .child(
+                line("")
+                    .slot(&facts)
+                    .flex_1()
+                    .pl(6.)
+                    .text_color(kit.colors.muted),
+            )
+            .child(button("Bytes", "tab", Message::QuickWay(Way::Bytes)).slot(&bytes))
+            .child(button("Open", "cmd-o", Message::QuickOpen).slot(&open))
+            .child(kit.icon_button(Glyph::Close, 14., "Close", Message::CloseQuickView));
+        let foot_el = line("")
+            .slot(&foot)
+            .flex_shrink_0()
+            .px(PAD)
+            .py(8.)
+            .border_t(1.)
+            .border_color(kit.colors.line)
+            .text_color(kit.colors.muted)
+            .hidden();
+        let inbox = kit.inbox.clone();
+        let el = kit
+            .panel("Quick View", 12.)
+            .slot(&panel)
+            .role(Role::Dialog)
+            .focusable()
+            .tab_index(-1)
+            .size_full()
+            .flex_col()
+            .overflow_hidden()
+            .on_key(move |ui, _, key| {
+                let message = for_key(key);
+                message.inspect(|m| inbox.send(ui, m.clone())).is_some()
+            })
+            .child(head)
+            .child(
+                div()
+                    .slot(&body)
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .overflow_y_scroll()
+                    .py(EDGE)
+                    .bg(kit.colors.window),
+            )
+            .child(foot_el);
+        let (inbox, inner) = (kit.inbox.clone(), panel.clone());
+        let veil = div()
+            .size_full()
+            .p(AROUND)
+            .bg(VEIL)
+            .on_press(move |ui, _, press| {
+                let inside = ui.bounds(at(&inner));
+                let beside = !inside.is_some_and(|panel| panel.contains(press.pos));
+                if beside && press.button == PointerButton::Primary {
+                    inbox.send(ui, Message::CloseQuickView);
+                }
+                beside
+            })
+            .child(el);
+        let overlay = Overlay {
+            modal: true,
+            // Escape.
+            on_dismiss: Some(Box::new(kit.inbox.sends(Message::CloseQuickView))),
+            ..Default::default()
+        };
+        let node = ui.open_overlay(veil, overlay);
+        ui.focus(at(&panel));
+        QuickView {
+            kit: kit.clone(),
+            node,
+            name,
+            facts,
+            bytes,
+            open,
+            body,
+            foot,
+            style: MarkdownStyle::new(&kit.widgets),
+            shown: Shown::Words,
+        }
+    }
+
+    pub fn close(mut self, ui: &mut Ui) {
+        self.clear(ui);
+        ui.close_overlay(self.node);
+    }
+
+    /// Whether nothing is shown.
+    pub fn is_blank(&self, ui: &Ui) -> bool {
+        ui.children(at(&self.body)).is_empty()
+    }
+
+    /// Takes away what is shown.
+    pub fn clear(&mut self, ui: &mut Ui) {
+        self.shown = Shown::Words;
+        ui.clear_children(at(&self.body));
+        ui.scroll_to(at(&self.body), 0.);
+        self.end(ui, None, 0);
+    }
+
+    /// Says which file it is.
+    pub fn name(&self, ui: &mut Ui, name: &str, facts: &str) {
+        ui.set_text(at(&self.name), name);
+        ui.set_text(at(&self.facts), facts);
+        show(ui, at(&self.open), Display::Flex, true);
+    }
+
+    /// Shows whether the file is shown as its bytes, and whether it has another way.
+    pub fn mark(&self, ui: &mut Ui, way: Way, bytes: bool) {
+        let (slot, on) = (&self.bytes, way == Way::Bytes);
+        show(ui, at(slot), Display::Flex, bytes);
+        ui.set_access(at(slot), |a| a.value = AccessValue::Toggled(on));
+        let color = if on {
+            self.kit.colors.segment
+        } else {
+            Color::TRANSPARENT
+        };
+        ui.set_paint(at(slot), |p| p.bg = color);
+    }
+
+    /// Says something in place of the file.
+    pub fn say(&mut self, ui: &mut Ui, words: &str) {
+        self.clear(ui);
+        let words = text(words).text_center().text_color(self.kit.colors.muted);
+        ui.append(at(&self.body), middle().child(words));
+    }
+
+    /// Says that the file is not there any more, which leaves nothing to do with it.
+    pub fn gone(&mut self, ui: &mut Ui, name: &str) {
+        self.say(ui, &format!("{name} is not here any more"));
+        for button in [&self.bytes, &self.open] {
+            show(ui, at(button), Display::Flex, false);
+        }
+    }
+
+    pub fn show_folder(&mut self, ui: &mut Ui) {
+        self.clear(ui);
+        let symbol = Symbol::default();
+        let frame = Frame {
+            width: FOLDER,
+            height: FOLDER,
+            folder: FOLDER,
+            radius: 0.,
+        };
+        let el = symbol.el(&self.kit, frame);
+        ui.append(at(&self.body), middle().child(el));
+        symbol.show(ui, &Kind::Folder, None);
+    }
+
+    /// Shows what is in a file of `size` bytes. A file that is read again stays
+    /// where it was scrolled to.
+    pub fn show(&mut self, ui: &mut Ui, contents: Contents, size: u64) {
+        let Contents::Lines { lines, cut, .. } = contents;
+        if lines.is_empty() {
+            return self.say(ui, "This file is empty");
+        }
+        let body = at(&self.body);
+        let offset = ui.scroll_y(body).unwrap_or(0.);
+        self.clear(ui);
+        let marks = lines.iter().map(|line| line.mark.len()).max();
+        let list = VirtualList::new(ui, body, lines.len(), ROW).with_overscan(4. * ROW);
+        self.shown = Shown::Lines {
+            list: Box::new(list),
+            lines,
+            marks: (marks.unwrap_or(0) as f32 * ADVANCE).ceil(),
+        };
+        self.end(ui, cut, size);
+        ui.scroll_to(body, offset);
+    }
+
+    /// Says under a file of `size` bytes that only its first bytes are shown, if so.
+    fn end(&self, ui: &mut Ui, cut: Option<u64>, size: u64) {
+        show(ui, at(&self.foot), Display::Block, cut.is_some());
+        if let Some(cut) = cut {
+            let (cut, size) = (format::size(cut), format::size(size));
+            let words = format!("This is the beginning: the first {cut} of {size}");
+            ui.set_text(at(&self.foot), &words);
+        }
+    }
+
+    pub fn scroll(&self, ui: &mut Ui, reach: Reach) {
+        let body = at(&self.body);
+        let page = ui
+            .layout_size(body)
+            .map_or(0., |size| (size.h - STAYS).max(ROW));
+        let now = ui.scroll_y(body).unwrap_or(0.);
+        let to = match reach {
+            Reach::PageUp => now - page,
+            Reach::PageDown => now + page,
+            Reach::Start => 0.,
+            Reach::End => f32::MAX,
+        };
+        ui.scroll_to(body, to);
+    }
+
+    /// Brings the lines in view in line with the scroll. It runs in every frame.
+    pub fn settle(&mut self, ui: &mut Ui) {
+        let Shown::Lines { list, lines, marks } = &mut self.shown else {
+            return;
+        };
+        let (kit, style) = (&self.kit, &self.style);
+        list.update(ui, &mut |_, index| row(kit, style, &lines[index], *marks));
+    }
+}
+
+fn middle() -> El {
+    div()
+        .size_full()
+        .flex_col()
+        .items_center()
+        .justify_center()
+        .px(PAD)
+        .py(PAD - EDGE)
+}
+
+fn row(kit: &Kit, style: &MarkdownStyle, line: &Line, marks: f32) -> El {
+    let parts = line.parts.iter().map(|(tone, words)| {
+        let part = span(words.as_str());
+        match color(kit, &style.code, *tone) {
+            Some(color) => part.text_color(color),
+            None => part,
+        }
+    });
+    let mark = text(line.mark.as_str())
+        .w(marks)
+        .flex_shrink_0()
+        .whitespace_nowrap()
+        .text_right()
+        .text_color(kit.colors.dim);
+    div()
+        .flex_row()
+        .items_start()
+        .gap(16.)
+        .px(PAD)
+        .font_family(&style.mono)
+        .text_size(SMALL)
+        .line_height(ROW)
+        .child(mark)
+        .child(rich_text(parts).flex_1().min_w_0().min_h(ROW))
+}
+
+fn color(kit: &Kit, colors: &CodeColors, tone: Tone) -> Option<Color> {
+    match tone {
+        Tone::Plain => None,
+        Tone::Keyword => Some(colors.keyword),
+        Tone::Quoted => Some(colors.string),
+        Tone::Number => Some(colors.number),
+        Tone::Comment => Some(colors.comment),
+        Tone::Sign => Some(kit.colors.muted),
+        Tone::Name => Some(colors.name),
+    }
+}
+
+fn for_key(key: &Key) -> Option<Message> {
+    if key.shift || key.option || key.control {
+        return None;
+    }
+    let name = key.name.as_str();
+    if key.command {
+        return match name {
+            "y" => Some(Message::CloseQuickView),
+            "o" | "down" => Some(Message::QuickOpen),
+            _ => None,
+        };
+    }
+    match name {
+        "left" | "up" => Some(Message::QuickStep { forward: false }),
+        "right" | "down" => Some(Message::QuickStep { forward: true }),
+        "pageup" => Some(Message::QuickScroll(Reach::PageUp)),
+        "pagedown" => Some(Message::QuickScroll(Reach::PageDown)),
+        "home" => Some(Message::QuickScroll(Reach::Start)),
+        "end" => Some(Message::QuickScroll(Reach::End)),
+        "tab" => Some(Message::QuickWay(Way::Bytes)),
+        "f3" => Some(Message::CloseQuickView),
+        _ => None,
+    }
+}

@@ -27,6 +27,17 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 - A name that is taken is never replaced without asking, and a replaced file goes to the Trash.
 - Work on files runs in the background and can be stopped. Oryn asks first when you quit while it still works on files.
 
+## Quick View
+
+F3 or Ctrl+Y, or Quick View in the menu of a file, shows what is in the selected file without opening it. The same key or Escape closes it.
+
+- The arrows go to the next file and to the one before, and select it. When several files are selected, they go through these, which stay selected.
+- Text and code have line numbers, and code has colours. Oryn finds out the encoding of a text by itself: UTF-8, UTF-16 or an older one such as Windows-1251.
+- Tab shows the bytes of any file, and goes back. A file that is no text starts with its bytes.
+- Of a long file only the beginning is shown, and a line at the bottom says how much: 1 MB of a text and 262 KB of bytes.
+- A file that changes while it is shown is read again. When it goes, Quick View says so.
+- A file that is only in the cloud is not downloaded for this. Ctrl+O opens a file in its default app, which downloads it.
+
 ## Updates
 
 Oryn looks for a newer release on GitHub when it starts, and every four hours while it is open. If GitHub can't be reached, it tries again after five minutes. When there is one, Update to its version stands at the bottom of the window. Click it and go on working: Oryn downloads the build for your system, checks the signature of the release and its SHA-256 checksums, and puts it in place. Then click Restart to update. On macOS it replaces the whole Oryn.app and checks its code signature first. Copies installed by a package manager, such as the `.deb`, are updated from the package manager instead, and the button opens the release page.
@@ -35,6 +46,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, the terminal, servers (SFTP, FTPS and FTP), archives, encryption, the tools (search in contents, find and replace, Git, compare, duplicates, checksums, disk space and the rest), Quick View, the command palette, all settings but the update check, your own commands and keys, permissions, tags, and dragging files out to other apps.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, the terminal, servers (SFTP, FTPS and FTP), archives, encryption, the tools (search in contents, find and replace, Git, compare, duplicates, checksums, disk space and the rest), the command palette, all settings but the update check, your own commands and keys, permissions, tags, and dragging files out to other apps. Quick View does not show PDF and office documents yet, plays no sound or video, and does not edit files.
 
 Your settings, tags, favourites and saved servers stay on the disk.
