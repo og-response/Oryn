@@ -3,7 +3,7 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use oryn_core::compare::{Comparer, Places, Program, check_command};
+use oryn_core::compare::{Comparer, Places, Program, check_command, same_content};
 use oryn_core::favorites::Favorites;
 use oryn_core::plain_error::plain_error;
 use oryn_core::settings::Settings;
@@ -38,6 +38,9 @@ fn start(settings: Settings, can_look: bool) -> Start {
         set: Some(Box::new(set)),
         read: Some(Arc::new(read)),
         comparers: Some(Arc::new(|| names(&Places::here().programs()))),
+        compare: Some(Arc::new(|files, with| {
+            compare(files, &saved_comparer(with), Places::here)
+        })),
         ..Start::default()
     }
 }
@@ -81,6 +84,32 @@ fn names(programs: &[Program]) -> Vec<String> {
         .iter()
         .map(|program| program.name.clone())
         .collect()
+}
+
+/// Opens two files in the program for that unless they are the same, and says how it went. It looks
+/// for the program only when it needs one.
+fn compare([left, right]: &[PathBuf; 2], with: &Comparer, places: impl Fn() -> Places) -> String {
+    match same_content(left, right) {
+        Err(why) => return plain_error(&why),
+        Ok(true) => return "The two files are the same".into(),
+        Ok(false) => {}
+    }
+    let program = match with {
+        Comparer::Command(line) => places().command(line),
+        Comparer::Automatic => (places().programs().into_iter().next())
+            .ok_or_else(|| "Choose a program to open them with in Settings".into()),
+        Comparer::Program(name) => (places().programs().into_iter())
+            .find(|program| program.name == *name)
+            .ok_or_else(|| format!("{name} was not found. Choose a program in Settings")),
+    };
+    let started = program.and_then(|program| match program.start(left, right) {
+        Ok(()) => Ok(format!("Opening them in {}", program.name)),
+        Err(why) => Err(plain_error(&format!(
+            "Cannot start {}: {why}",
+            program.name
+        ))),
+    });
+    format!("The files differ. {}", started.unwrap_or_else(|why| why))
 }
 
 /// The saved favourites. A list that the user has emptied stays empty.
@@ -150,6 +179,7 @@ mod tests {
     use std::sync::Mutex;
 
     use anyhow::{Result, bail};
+    use oryn_core::tools::launch::Os;
     use oryn_core::update::{Method, Target};
 
     use super::*;
@@ -327,6 +357,113 @@ mod tests {
                 start(Settings::load_from(&file), true).settings.compare,
                 with
             );
+        }
+    }
+
+    /// Two files that differ.
+    fn two_files(room: &Room) -> [PathBuf; 2] {
+        ["a.txt", "b.txt"].map(|name| {
+            let file = room.0.join(name);
+            std::fs::write(&file, name).expect("a file");
+            file
+        })
+    }
+
+    fn nowhere() -> Places {
+        Places {
+            os: Os::current(),
+            apps: Vec::new(),
+            path: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn files_that_are_the_same_or_cannot_be_read_open_nothing() {
+        let room = Room::new("same");
+        let [a, b] = two_files(&room);
+        let no_look = || -> Places { panic!("it needs no program") };
+        let say = |files| compare(&files, &Comparer::Automatic, no_look);
+        std::fs::write(&b, "a.txt").expect("a file");
+        assert_eq!(say([a.clone(), b]), "The two files are the same");
+        let gone = say([a, room.0.join("gone.txt")]);
+        assert!(gone.starts_with("Cannot read gone.txt: "), "{gone}");
+        assert!(!gone.contains("os error"), "{gone}");
+    }
+
+    #[test]
+    fn without_a_program_the_files_are_still_compared() {
+        let room = Room::new("no-program");
+        let files = two_files(&room);
+        for (with, why) in [
+            (
+                Comparer::Automatic,
+                "Choose a program to open them with in Settings",
+            ),
+            (
+                Comparer::Program("Meld".into()),
+                "Meld was not found. Choose a program in Settings",
+            ),
+            (
+                Comparer::Command("mydiff -x".into()),
+                "There is no program mydiff",
+            ),
+        ] {
+            let said = compare(&files, &with, nowhere);
+            assert_eq!(said, format!("The files differ. {why}"));
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn files_that_differ_open_in_the_program_that_is_chosen_the_left_one_first() {
+        use std::os::unix::fs::PermissionsExt;
+        use std::time::{Duration, Instant};
+        let room = Room::new("programs");
+        let files = two_files(&room);
+        // They stand in place of the programs that Oryn knows.
+        let places = || Places {
+            os: Os::Linux,
+            apps: Vec::new(),
+            path: vec![room.0.clone()],
+        };
+        let name = |file: &PathBuf| file.display().to_string();
+        let paths = format!("{}\n{}\n", name(&files[0]), name(&files[1]));
+        for program in ["kdiff3", "code"] {
+            let file = room.0.join(program);
+            let text = "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$0.new\"\nmv \"$0.new\" \"$0.out\"\n";
+            std::fs::write(&file, text).expect("a script");
+            let mode = std::fs::Permissions::from_mode(0o755);
+            std::fs::set_permissions(&file, mode).expect("it runs");
+        }
+        for (with, program, title, args) in [
+            (Comparer::Automatic, "kdiff3", "KDiff3", ""),
+            (
+                Comparer::Program("VS Code".into()),
+                "code",
+                "VS Code",
+                "--diff\n",
+            ),
+            (
+                Comparer::Command("code -n 'a b'".into()),
+                "code",
+                "code",
+                "-n\na b\n",
+            ),
+        ] {
+            let end = Instant::now() + Duration::from_secs(20);
+            let right = format!("The files differ. Opening them in {title}");
+            // Linux starts no script that a thread of another test still holds open.
+            while compare(&files, &with, places) != right {
+                assert!(Instant::now() < end, "{title} does not start");
+            }
+            let out = room.0.join(format!("{program}.out"));
+            while !out.exists() {
+                assert!(Instant::now() < end, "{title} writes nothing");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            let got = std::fs::read_to_string(&out).expect("the arguments");
+            assert_eq!(got, format!("{args}{paths}"));
+            std::fs::remove_file(out).expect("it goes");
         }
     }
 

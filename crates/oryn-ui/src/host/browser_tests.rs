@@ -6,7 +6,7 @@ use organza::{AccessNode, AccessValue, EditCommand, Event, Role, div, size};
 
 use super::super::state::State;
 use super::*;
-use crate::{Mode, Place};
+use crate::{Comparer, Mode};
 
 struct Desk {
     ui: Ui,
@@ -1249,6 +1249,59 @@ fn the_panel_says_so_when_nothing_can_look_for_updates() {
     assert!(!desk.shows("because"));
     let tree = desk.ui.access_tree();
     assert!(tree.iter().all(|node| node.role != Role::Switch));
+}
+
+/// The two files "a" and "b" of a folder.
+fn two_files() -> Work {
+    Work::Compare(["a", "b"].map(|name| Place::Inside {
+        parent: "/files".into(),
+        name: name.into(),
+    }))
+}
+
+#[test]
+fn two_files_are_compared_beside_the_window_with_the_program_that_is_chosen() {
+    let mut desk = Desk::new();
+    let (go, gate) = channel::<()>();
+    let gate = Mutex::new(gate);
+    desk.browser.compare = Some(Arc::new(move |[first, second], with| {
+        let _ = gate.lock().expect("the gate").recv();
+        let right = [Path::new("/files/a"), Path::new("/files/b")];
+        assert_eq!([first, second], right);
+        format!("{with:?}")
+    }));
+    let with = Comparer::Program("Meld".into());
+    desk.browser
+        .work(&mut desk.ui, Work::Set(Setting::Compare(with)));
+    desk.browser.work(&mut desk.ui, two_files());
+    desk.frame();
+    assert!(desk.shows("Comparing two files"));
+    assert!(!desk.browser.is_busy(), "Oryn can quit");
+    go.send(()).expect("it waits");
+    desk.wait_for("Program(\"Meld\")");
+    assert!(!desk.shows("Comparing two files"));
+}
+
+#[test]
+fn a_program_that_cannot_be_kept_is_not_used() {
+    let mut desk = Desk::new();
+    desk.browser.compare = Some(Arc::new(|_, with| format!("{with:?}")));
+    desk.browser.set = Some(Box::new(|_| Err("The disk is full".into())));
+    let with = Comparer::Command("mydiff".into());
+    desk.browser
+        .work(&mut desk.ui, Work::Set(Setting::Compare(with)));
+    desk.frame();
+    assert!(desk.shows("The setting stays as it was. The disk is full"));
+    desk.browser.work(&mut desk.ui, two_files());
+    desk.wait_for("Automatic");
+}
+
+#[test]
+fn a_window_without_a_program_around_it_says_that_it_does_not_compare() {
+    let mut desk = Desk::new();
+    desk.browser.work(&mut desk.ui, two_files());
+    desk.frame();
+    assert!(desk.shows("This window does not compare files"));
 }
 
 #[test]

@@ -14,7 +14,7 @@ use organza::{App, FrameInfo, Key, Ui, WindowIcon, WindowOptions};
 
 use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
-use crate::{Found, Mode, OtherPane, Setting, Settings, Theme, Way};
+use crate::{Comparer, Found, Mode, OtherPane, Setting, Settings, Theme, Way};
 use browser::Leave;
 use state::State;
 use work::unfinished;
@@ -35,6 +35,7 @@ pub struct Start {
     pub set: Option<Set>,
     pub read: Option<Read>,
     pub comparers: Option<FindComparers>,
+    pub compare: Option<Compare>,
     pub theme: Option<Theme>,
     pub mode: Option<Mode>,
 }
@@ -50,6 +51,10 @@ pub type Set = Box<dyn Fn(&Setting) -> Result<(), String>>;
 /// Finds the names of the programs that can compare files, the one to use without a choice of the
 /// user first. It may take a while.
 pub type FindComparers = Arc<dyn Fn() -> Vec<String> + Send + Sync>;
+
+/// Compares two files, opens them in a program when they differ, and returns what there is to say.
+/// It may take a while.
+pub type Compare = Arc<dyn Fn(&[PathBuf; 2], &Comparer) -> String + Send + Sync>;
 
 /// Finds what Quick View shows of a file, or says why it cannot be read. It may take a while.
 pub type Read = Arc<dyn Fn(&Path, Way) -> Result<Found, String> + Send + Sync>;

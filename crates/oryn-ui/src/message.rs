@@ -108,6 +108,8 @@ pub(crate) enum Message {
     QuickScroll(Reach),
     /// Open the file in Quick View.
     QuickOpen,
+    /// Compare the two selected files.
+    CompareFiles,
     /// Ask for the name of a new folder, or for new names for the selected files.
     NewFolder,
     Rename,

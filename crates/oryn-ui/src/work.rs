@@ -29,6 +29,12 @@ impl Selected {
 pub enum Work {
     /// Open the files in the applications that are made for them.
     Open(Selected),
+    /// Say whether two files have the same content, and open them in the program
+    /// for that when they do not, the first one on the left. The host answers
+    /// with [`Window::say`].
+    ///
+    /// [`Window::say`]: crate::Window::say
+    Compare([Place; 2]),
     /// Hold the files for [`Work::Paste`], here and in other applications. That
     /// moves them if `moves`, whatever it says itself.
     Copy {

@@ -647,3 +647,40 @@ fn a_new_look_asks_no_question_twice_and_leaves_none_open() {
     assert_eq!(dialog(&stage), None);
     assert_eq!(stage.window.next_work(), Some(Work::Settle(None)));
 }
+
+/// The titles in the menu of a file.
+fn titles(stage: &mut Stage, name: &str) -> Vec<String> {
+    let at = stage.middle(name);
+    stage.press_with(PointerButton::Secondary, at);
+    let mut tree = stage.ui.access_tree();
+    tree.retain(|n| n.role == Role::MenuItem);
+    stage.key("escape");
+    tree.into_iter().map(|n| n.label).collect()
+}
+
+#[test]
+fn the_menu_compares_two_files_in_the_order_on_the_screen() {
+    let mut stage = Stage::new(Mode::List);
+    let compares = |stage: &mut Stage, name: &str| {
+        let titles = titles(stage, name);
+        titles.iter().any(|title| title == "Compare files")
+    };
+    assert!(!compares(&mut stage, "c.pdf"), "one file");
+    stage.click_with("a.jpg", COMMAND);
+    assert!(compares(&mut stage, "c.pdf"));
+    let at = stage.middle("c.pdf");
+    stage.press_with(PointerButton::Secondary, at);
+    let item = stage.node(Role::MenuItem, "Compare files");
+    stage.click_at(item.expect("the item").bounds.center());
+    let place = |name: &str| Place::Inside {
+        parent: "/home".into(),
+        name: name.into(),
+    };
+    let right = Work::Compare([place("a.jpg"), place("c.pdf")]);
+    assert_eq!(stage.window.next_work(), Some(right));
+    stage.click_with("b.txt", COMMAND);
+    assert!(!compares(&mut stage, "c.pdf"), "three files");
+    stage.click("a.jpg");
+    stage.click_with("Work", COMMAND);
+    assert!(!compares(&mut stage, "a.jpg"), "a folder");
+}

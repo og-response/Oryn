@@ -883,7 +883,8 @@ impl Window {
         let folder = selected_folder(open);
         let favourite = |place: &Place| self.favourite(place).is_some();
         let menu = if open.selection.count() > 0 {
-            menus::files(&kit.inbox, folder.as_ref().map(favourite))
+            let two = self.two_files().is_some();
+            menus::files(&kit.inbox, folder.as_ref().map(favourite), two)
         } else {
             let favourite = favourite(&Place::At(open.path().into()));
             menus::folder(&kit.inbox, favourite, self.pane.view.hidden)

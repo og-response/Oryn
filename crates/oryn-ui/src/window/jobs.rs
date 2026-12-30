@@ -7,7 +7,7 @@ use super::Window;
 use crate::clash::ClashDialog;
 use crate::delete::DeleteDialog;
 use crate::dialog::{self, Dialog};
-use crate::folder::Open;
+use crate::folder::{Open, Place};
 use crate::format;
 use crate::kind::is_app;
 use crate::message::Message;
@@ -214,6 +214,10 @@ impl Window {
                 moves,
             },
             Message::Send { moves } if some => return self.ask_where(ui, moves),
+            Message::CompareFiles => match self.two_files() {
+                Some(files) => Work::Compare(files),
+                None => return,
+            },
             Message::Trash if some => Work::Trash(selected(open)),
             Message::Delete if some => return self.ask_to_delete(ui),
             Message::Undo => Work::Undo(None),
@@ -226,6 +230,25 @@ impl Window {
         };
         self.jobs.asked.push_back(work);
         self.show_status(ui);
+    }
+
+    /// The two files to compare, the left one first: those that are selected in
+    /// the active pane, or the one there and the one in the pane beside it.
+    pub(super) fn two_files(&self) -> Option<[Place; 2]> {
+        let open = self.pane.open();
+        let mut here = chosen(open).take(3);
+        let first = file(open, here.next()?)?;
+        let second = match (here.next(), here.next()) {
+            (Some(second), None) => return Some([first, file(open, second)?]),
+            (None, _) => self.other.as_ref().filter(|other| other.shown)?.open(),
+            _ => return None,
+        };
+        let second = file(second, second.selection.single()?)?;
+        Some(if self.right {
+            [second, first]
+        } else {
+            [first, second]
+        })
     }
 
     /// The folder of the other pane, if it is on the screen and can be used. One
@@ -415,6 +438,15 @@ fn names(open: &Open, entries: impl Iterator<Item = u32>) -> Selected {
 
 pub(super) fn selected(open: &Open) -> Selected {
     names(open, chosen(open))
+}
+
+/// Where the entry is, unless it is a folder.
+fn file(open: &Open, entry: u32) -> Option<Place> {
+    let entry = open.entries.get(entry as usize);
+    (!entry.folder).then(|| Place::Inside {
+        parent: open.path().into(),
+        name: entry.name.into(),
+    })
 }
 
 /// The selected files, without the folders. An application is a folder that opens as a file does.
