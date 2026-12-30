@@ -5,10 +5,11 @@ use organza_files::SortKey;
 
 use super::{has_picture, picture_request, pixels};
 use crate::files::{self, Files, Stand};
-use crate::folder::{Arrival, Folder, Moves, Open, Tab, Travel};
+use crate::folder::{Arrival, Folder, Moves, Open, Place, Tab, Travel};
 use crate::message::Step;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
 use crate::search::Hit;
+use crate::tags::Tags;
 use crate::view::{FileView, ICON, Mode, sort_clicked};
 use crate::work::Selected;
 
@@ -164,7 +165,14 @@ impl Pane {
 
     /// Something changed in the folder at `path`.
     pub fn changed(&mut self, path: &str) {
-        for tab in self.tabs.iter_mut().filter(|tab| tab.open.path() == path) {
+        for tab in self.tabs.iter_mut().filter(|tab| tab.open.is_of(path)) {
+            tab.went_stale();
+        }
+    }
+
+    /// Other files may have the tags whose files are listed.
+    pub fn tags_changed(&mut self) {
+        for tab in self.tabs.iter_mut().filter(|tab| !tab.open.is_folder()) {
             tab.went_stale();
         }
     }
@@ -218,8 +226,8 @@ impl Pane {
 
     /// Shows the folder that came to the front.
     pub fn show_folder(&mut self, ui: &mut Ui, arrival: Arrival) {
-        let results = self.open().is_results();
-        self.files.show_places(ui, &self.view, results);
+        let places = !self.open().is_folder();
+        self.files.show_places(ui, &self.view, places);
         self.files.refill(ui, &self.tabs[self.current].open);
         self.files.name(ui, self.open().label());
         self.files.scroll_to(ui, arrival.offset);
@@ -344,15 +352,21 @@ impl Pane {
     /// Returns whether it did.
     pub fn select_made(&mut self, ui: &mut Ui, made: &mut Option<Selected>) -> bool {
         let tab = &mut self.tabs[self.current];
-        let here = |made: &mut Selected| !tab.open.is_results() && made.folder == tab.open.path();
+        let here = |made: &mut Selected| !tab.open.is_results() && tab.open.is_of(&made.folder);
         let Some(new) = made.take_if(here) else {
             return false;
         };
-        let open = &mut tab.open;
-        let found = new.names.iter().map(|name| open.entries.position(name));
-        let found: Vec<u32> = found.flatten().map(|entry| entry as u32).collect();
-        if found.len() < new.names.len() && tab.again().is_some() {
-            // The next listing has them.
+        let open = &tab.open;
+        let find = |name: &String| {
+            open.find(&Place::Inside {
+                parent: new.folder.clone(),
+                name: name.clone(),
+            })
+        };
+        let found: Vec<u32> = new.names.iter().filter_map(find).collect();
+        let elsewhere = found.is_empty() && !open.is_folder();
+        if elsewhere || found.len() < new.names.len() && tab.again().is_some() {
+            // The next listing has them, or their own folder.
             *made = Some(new);
             return false;
         }
@@ -395,9 +409,10 @@ impl Pane {
     }
 
     /// Brings the files on the screen up to date, in every frame.
-    pub fn settle(&mut self, ui: &mut Ui) {
+    pub fn settle(&mut self, ui: &mut Ui, tags: &Tags) {
         let open = &self.tabs[self.current].open;
-        if self.files.settle(ui, open, &self.view, &self.thumbs) && self.view.mode == Mode::Grid {
+        let filled = (self.files).settle(ui, open, &self.view, &self.thumbs, tags);
+        if filled && self.view.mode == Mode::Grid {
             let near = self.files.near(open).iter().copied();
             self.thumbs.want(ui, near.filter(|&i| has_picture(open, i)));
         }

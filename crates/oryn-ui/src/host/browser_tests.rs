@@ -5,9 +5,10 @@ use std::sync::mpsc::TryRecvError;
 use organza::text::FakeText;
 use organza::{AccessNode, AccessValue, EditCommand, Event, Role, div, size};
 
+use super::super::Tagged;
 use super::super::state::State;
 use super::*;
-use crate::{Comparer, Hit, Mode, Place, ToolbarPlace};
+use crate::{Comparer, Hit, Mode, Place, Tag, ToolbarPlace};
 
 struct Desk {
     ui: Ui,
@@ -154,7 +155,7 @@ impl Desk {
 }
 
 fn pinned(pins: Option<&[PathBuf]>) -> Vec<(PlaceKind, String)> {
-    let groups = places(pins, &[]).into_iter();
+    let groups = places(pins, &[], &[]).into_iter();
     let pinned = groups.filter(|group| group.title == "Favourites");
     let pinned = pinned.flat_map(|group| group.places);
     pinned.map(|p| (p.kind, p.label)).collect()
@@ -190,7 +191,7 @@ fn the_folders_that_are_pinned_stand_in_place_of_the_usual_ones() {
 #[test]
 fn a_user_who_took_all_folders_out_gets_none() {
     let disk = [("A disk".into(), "/".into())];
-    let groups = places(Some(&[]), &disk);
+    let groups = places(Some(&[]), &disk, &[]);
     let titles: Vec<&str> = groups.iter().map(|group| &group.title[..]).collect();
     assert_eq!(titles, ["", "Disks and servers"]);
 }
@@ -290,6 +291,241 @@ fn files_that_are_cut_move_once_and_copied_ones_stay() {
     );
     assert!(desk.browser.cut.is_empty());
     let _ = std::fs::remove_dir_all(folder);
+}
+
+/// Keeps which files are red.
+#[derive(Default)]
+struct RedFiles(Mutex<Vec<PathBuf>>);
+
+impl RedFiles {
+    fn tags(files: &[PathBuf]) -> Tags {
+        let red = Tag {
+            name: "Red".into(),
+            color: 0xff0000,
+        };
+        let names = ["Red".to_string()];
+        let files: Vec<_> = files.iter().map(|file| file.to_string_lossy()).collect();
+        Tags::new(vec![red], files.iter().map(|file| (&file[..], &names[..])))
+    }
+}
+
+impl KeepTags for RedFiles {
+    fn read(&self) -> Tags {
+        RedFiles::tags(&self.0.lock().expect("the files"))
+    }
+
+    fn set(&self, files: &[PathBuf], tag: &str, on: bool) -> Result<Tags, String> {
+        assert_eq!(tag, "Red");
+        if files.iter().any(|file| file.ends_with("fails")) {
+            return Err("The disk is full".into());
+        }
+        let mut red = self.0.lock().expect("the files");
+        red.retain(|file| !files.contains(file));
+        if on {
+            red.extend(files.iter().cloned());
+        }
+        Ok(RedFiles::tags(&red))
+    }
+
+    fn go_along(&self, moves: &[(PathBuf, PathBuf)]) -> Result<Vec<Tagged>, String> {
+        let mut red = self.0.lock().expect("the files");
+        for (from, to) in moves {
+            for file in red.iter_mut().filter(|file| *file == from) {
+                file.clone_from(to);
+            }
+        }
+        Ok(Vec::new())
+    }
+
+    fn go_back(&self, moves: &[(PathBuf, PathBuf)], _: &[Tagged]) -> Result<(), String> {
+        self.go_along(moves).map(drop)
+    }
+}
+
+impl Desk {
+    /// The names of the files that are shown as red ones.
+    fn red(&self) -> Vec<String> {
+        let mut tiles = self.ui.access_tree();
+        tiles.retain(|n| n.role == Role::ListItem && n.help.starts_with("Tags: Red"));
+        tiles.into_iter().map(|n| n.label).collect()
+    }
+
+    fn wait_for_red(&mut self, names: &[&str]) {
+        let end = Instant::now() + Duration::from_secs(20);
+        while self.red() != names {
+            assert!(Instant::now() < end, "red are {:?}", self.red());
+            thread::sleep(Duration::from_millis(2));
+            self.frame();
+        }
+    }
+}
+
+#[test]
+fn the_tags_are_read_again_with_each_folder_that_opens() {
+    let (room, [folder]) = folders("read-tags", ["folder"]);
+    let file = |name: &str| Path::new(&folder).join(name);
+    for name in ["a", "b"] {
+        std::fs::write(file(name), "").expect("a file");
+    }
+    let kept = Arc::new(RedFiles(Mutex::new(vec![file("a")])));
+    let mut desk = Desk::with(Path::new(&folder), FileView::default());
+    desk.browser.tags = Some(kept.clone());
+    desk.wait_for_red(&["a"]);
+
+    // Another Oryn takes the tag from one and gives it to the other.
+    *kept.0.lock().expect("the files") = vec![file("b")];
+    desk.browser.window.visit(folder);
+    desk.wait_for_red(&["b"]);
+    std::fs::remove_dir_all(room).expect("the test folder goes");
+}
+
+#[test]
+fn a_tag_that_is_given_is_shown_and_one_that_cannot_be_kept_says_why() {
+    let (room, [folder]) = folders("give-tags", ["folder"]);
+    for name in ["a", "b", "fails"] {
+        std::fs::write(Path::new(&folder).join(name), "").expect("a file");
+    }
+    let mut desk = Desk::with(Path::new(&folder), FileView::default());
+    let red = |names: &[&str], on| Work::Tag {
+        files: Selected {
+            folder: folder.clone(),
+            names: names.iter().map(|name| name.to_string()).collect(),
+        },
+        tag: "Red".into(),
+        on,
+    };
+    desk.wait_for("fails");
+    desk.browser.work(&mut desk.ui, red(&["a"], true));
+    desk.frame();
+    assert!(desk.shows("The tags stay as they were. This window does not keep them"));
+
+    desk.browser.tags = Some(Arc::<RedFiles>::default());
+    desk.browser.work(&mut desk.ui, red(&["a", "b"], true));
+    desk.browser.work(&mut desk.ui, red(&["b"], false));
+    desk.frame();
+    assert_eq!(desk.red(), ["a"]);
+    desk.browser.work(&mut desk.ui, red(&["b", "fails"], true));
+    desk.frame();
+    assert!(desk.shows("The tags stay as they were. The disk is full"));
+    assert_eq!(desk.red(), ["a"]);
+    std::fs::remove_dir_all(room).expect("the test folder goes");
+}
+
+#[test]
+fn all_files_with_a_tag_are_listed_from_every_folder_without_those_that_are_gone() {
+    let (room, [one, two]) = folders("list-tag", ["one", "two"]);
+    let file = |folder: &str, name: &str| Path::new(folder).join(name);
+    let red = [
+        file(&one, "same"),
+        file(&two, "same"),
+        file(&two, "z"),
+        file(&two, "gone"),
+        file("no such folder", "x"),
+    ];
+    for file in &red[..3] {
+        std::fs::write(file, "text").expect("a file");
+    }
+    std::fs::write(file(&one, "plain"), "").expect("a file");
+    let kept = Arc::new(RedFiles(Mutex::new(red.to_vec())));
+    let mut desk = Desk::with(Path::new("tag:Red"), FileView::default());
+    desk.browser.tags = Some(kept.clone());
+    desk.wait_for_red(&["same", "same", "z"]);
+    assert_eq!(desk.browser.window.path(), Some("tag:Red"));
+
+    // One that loses the tag leaves the list.
+    let work = Work::Tag {
+        files: Selected {
+            folder: one.clone(),
+            names: vec!["same".into()],
+        },
+        tag: "Red".into(),
+        on: false,
+    };
+    desk.browser.work(&mut desk.ui, work);
+    desk.wait_for_red(&["same", "z"]);
+
+    // One with another name stays, and is selected.
+    desk.browser.start(Task::Rename {
+        folder: two.clone().into(),
+        names: vec![("z".into(), "y".into())],
+    });
+    desk.wait_for("Renamed z to y");
+    desk.wait_for_red(&["same", "y"]);
+    let tree = desk.ui.access_tree();
+    let y = tree
+        .iter()
+        .find(|n| n.role == Role::ListItem && n.label == "y");
+    assert!(y.is_some_and(|y| y.selected));
+
+    // One that Oryn deletes goes.
+    desk.browser.start(Task::Delete(vec![file(&two, "y")]));
+    desk.wait_for("Deleted 1 item");
+    desk.wait_for_red(&["same"]);
+    std::fs::remove_dir_all(room).expect("the test folder goes");
+}
+
+#[test]
+fn the_sidebar_shows_the_tags_that_some_file_has() {
+    let tag = |name: &str, color| Tag {
+        name: name.into(),
+        color,
+    };
+    let list = vec![tag("Red", 1), tag("Green", 2), tag("Blue", 3)];
+    let names = ["Blue".to_string(), "Red".to_string()];
+    let tags = Tags::new(list, [("/a", &names[..]), ("/b", &names[..1])]);
+    let mut groups = places(None, &[], &tags.used());
+    let last = groups.pop().expect("a group");
+    assert_eq!(last.title, "Tags");
+    let shown = last
+        .places
+        .iter()
+        .map(|p| (p.kind, &p.label[..], &p.path[..]));
+    let right = [
+        (PlaceKind::Tag(1), "Red", "tag:Red"),
+        (PlaceKind::Tag(3), "Blue", "tag:Blue"),
+    ];
+    assert_eq!(shown.collect::<Vec<_>>(), right);
+}
+
+#[test]
+fn a_tag_goes_from_the_sidebar_with_its_last_file() {
+    let (room, [folder]) = folders("sidebar-tags", ["folder"]);
+    let file = Path::new(&folder).join("a");
+    std::fs::write(&file, "").expect("a file");
+    let kept = Arc::new(RedFiles(Mutex::new(vec![file])));
+    let mut desk = Desk::with(Path::new(&folder), FileView::default());
+    desk.browser.tags = Some(kept.clone());
+    desk.wait_for("Tags");
+    desk.wait_for_red(&["a"]);
+    let work = Work::Tag {
+        files: Selected {
+            folder,
+            names: vec!["a".into()],
+        },
+        tag: "Red".into(),
+        on: false,
+    };
+    desk.browser.work(&mut desk.ui, work);
+    desk.frame();
+    let tree = desk.ui.access_tree();
+    assert!(!tree.iter().any(|n| n.label == "Tags" || n.label == "Red"));
+    std::fs::remove_dir_all(room).expect("the test folder goes");
+}
+
+#[test]
+fn an_answer_with_old_tags_that_comes_late_is_not_shown() {
+    let (room, [folder]) = folders("late-tags", ["folder"]);
+    let file = Path::new(&folder).join("a");
+    std::fs::write(&file, "").expect("a file");
+    let mut desk = Desk::with(Path::new(&folder), FileView::default());
+    let new = Answer::Tags(2, RedFiles::tags(&[file]));
+    desk.browser.take(&mut desk.ui, new);
+    desk.wait_for_red(&["a"]);
+    let old = Answer::Tags(1, Tags::default());
+    desk.browser.take(&mut desk.ui, old);
+    desk.frame();
+    assert_eq!(desk.red(), ["a"]);
+    std::fs::remove_dir_all(room).expect("the test folder goes");
 }
 
 #[test]

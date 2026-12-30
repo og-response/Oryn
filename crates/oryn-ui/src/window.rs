@@ -8,6 +8,7 @@ mod path;
 mod properties;
 mod quick;
 mod search;
+mod tags;
 
 use std::cell::Cell;
 use std::collections::VecDeque;
@@ -34,6 +35,7 @@ use crate::settings::{Comparer, Setting, Settings, SettingsPanel, ToolbarPlace};
 use crate::sidebar::{self, PlaceGroup, Sidebar};
 use crate::status::Status;
 use crate::system::{MAC, folded};
+use crate::tags::{Tags, TagsPanel};
 use crate::toolbar::{self, PathBar};
 use crate::tools;
 use crate::view::{FileView, ICON, OtherPane, View};
@@ -108,6 +110,7 @@ pub struct Window {
     icons: Icons,
     inbox: Inbox,
     places: Vec<PlaceGroup>,
+    tags: Tags,
     view: View,
     parts: Parts,
     /// The active pane. All around the files belongs to it.
@@ -126,6 +129,7 @@ pub struct Window {
     /// The picture in the details.
     preview: Pictures,
     panel: Option<ViewPanel>,
+    tags_panel: Option<TagsPanel>,
     settings: Settings,
     settings_panel: Option<SettingsPanel>,
     jobs: Jobs,
@@ -345,12 +349,14 @@ impl Window {
             icons,
             inbox,
             places,
+            tags: Tags::default(),
             view,
             tabs_moved: true,
             typed: None,
             lists: Lists::default(),
             preview: Pictures::default(),
             panel: None,
+            tags_panel: None,
             settings,
             settings_panel: None,
             jobs: Jobs::default(),
@@ -437,6 +443,7 @@ impl Window {
     /// Changes how the window looks. Another theme builds the window again.
     pub fn set_view(&mut self, ui: &mut Ui, view: View) {
         self.close_panel(ui);
+        self.close_tags(ui);
         self.close_settings(ui);
         self.close_quick(ui);
         self.cancel_all(ui);
@@ -600,6 +607,7 @@ impl Window {
             .carry(ui, |entry| moves.to_same(entry, entries));
         self.show_selection(ui);
         self.select_made(ui);
+        self.renew_tags_panel(ui);
         self.quick_again(ui);
     }
 
@@ -835,6 +843,9 @@ impl Window {
                 self.panel = Some(ViewPanel::open(ui, &self.parts.kit, button, &view));
             }
             Message::ClosePanel => self.close_panel(ui),
+            Message::OpenTags(at) => self.open_tags(ui, at),
+            Message::CloseTags => self.close_tags(ui),
+            Message::ToggleTag(tag) => self.toggle_tag(tag),
             Message::OpenSettings => {
                 self.close_settings(ui);
                 self.close_path(ui);
@@ -1015,9 +1026,12 @@ impl Window {
             menus::beside_results(&kit.inbox)
         } else if count > 0 {
             let two = self.two_files().is_some();
-            menus::files(&kit.inbox, folder.as_ref().map(favourite), two)
+            let tags = (!self.tags.list().is_empty()).then_some(at);
+            menus::files(&kit.inbox, folder.as_ref().map(favourite), two, tags)
         } else {
-            let favourite = favourite(&Place::At(open.path().into()));
+            let favourite = open
+                .is_folder()
+                .then(|| favourite(&Place::At(open.path().into())));
             menus::folder(&kit.inbox, favourite, self.pane.view.hidden)
         };
         kit.menus.open_menu(ui, at, menu);
@@ -1034,10 +1048,8 @@ impl Window {
 
     fn toggle_favourite(&mut self, ui: &mut Ui, folder: Option<Place>) {
         let open = self.pane.open();
-        let here = || {
-            let folder = open.is_here() && !open.is_results();
-            folder.then(|| Place::At(open.path().into()))
-        };
+        let is_folder = open.is_here() && open.is_folder();
+        let here = || is_folder.then(|| Place::At(open.path().into()));
         let Some(folder) = folder.or_else(|| selected_folder(open)).or_else(here) else {
             if open.is_results() {
                 self.jobs
@@ -1058,6 +1070,7 @@ impl Window {
 
     fn close_overlays(&mut self, ui: &mut Ui) {
         self.close_panel(ui);
+        self.close_tags(ui);
         self.close_settings(ui);
         self.close_quick(ui);
         for overlay in ui.overlays() {
@@ -1319,7 +1332,7 @@ impl Window {
         let open = self.pane.open();
         let Header { toolbar, tools, .. } = &self.parts.header;
         toolbar.show_search(ui, open);
-        tools.offer_new(ui, !open.is_results());
+        tools.offer_new(ui, open.is_folder());
         self.parts.sidebar.mark(ui, open.path());
         // Its entries are of the folder before.
         self.preview.clear(ui);
@@ -1346,7 +1359,7 @@ impl Window {
     fn show_view(&self, ui: &mut Ui) {
         let tools = &self.parts.header.tools;
         tools.show_view(ui, self.pane.view.mode, self.two, self.view.details);
-        tools.offer_new(ui, !self.pane.open().is_results());
+        tools.offer_new(ui, self.pane.open().is_folder());
     }
 
     fn show_hidden(&mut self, ui: &mut Ui, hidden: bool) {
@@ -1405,12 +1418,9 @@ fn selected_folder(open: &Open) -> Option<Place> {
 }
 
 /// The entry, when it is one that opens as a folder.
-fn folder_at(open: &Open, index: u32) -> Option<Place> {
-    let entry = open.entries.get(index as usize);
-    (entry.folder && !is_app(entry.name)).then(|| Place::Inside {
-        parent: open.parent(index).into(),
-        name: entry.name.into(),
-    })
+fn folder_at(open: &Open, entry: u32) -> Option<Place> {
+    let file = open.entries.get(entry as usize);
+    (file.folder && !is_app(file.name)).then(|| open.place_of(entry))
 }
 
 /// Whether the host is asked for a picture of the entry.
@@ -1463,8 +1473,9 @@ impl App for Window {
         self.hear(ui);
         self.settle_dialog(ui);
         self.settle_quick(ui, info.time);
-        for pane in self.panes_mut().filter(|pane| pane.shown) {
-            pane.settle(ui);
+        let panes = std::iter::once(&mut self.pane).chain(&mut self.other);
+        for pane in panes.filter(|pane| pane.shown) {
+            pane.settle(ui, &self.tags);
         }
         // The tabs were laid out with the files just now.
         if std::mem::take(&mut self.tabs_moved) {

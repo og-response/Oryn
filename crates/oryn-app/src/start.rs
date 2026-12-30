@@ -15,6 +15,7 @@ use oryn_ui::{Hit, Search, Searched, Setting};
 
 use crate::properties::{examine, permit};
 use crate::read::read;
+use crate::tags::SavedTags;
 use crate::update::{GitHubUpdates, UpdateSource};
 
 /// The most results of a search. The window puts them in order again with every batch.
@@ -53,6 +54,7 @@ fn start(settings: Settings, can_look: bool) -> Start {
         })),
         examine: Some(Arc::new(examine)),
         permit: Some(Arc::new(permit)),
+        tags: Some(Arc::new(SavedTags::here())),
         ..Start::default()
     }
 }
@@ -253,7 +255,7 @@ fn install(source: &dyn UpdateSource, release: &Release) -> Result<PathBuf, Stri
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::path::Path;
     use std::sync::Mutex;
     use std::sync::atomic::AtomicBool;
@@ -324,10 +326,10 @@ mod tests {
     }
 
     /// A folder for one test, which goes with it.
-    struct Room(PathBuf);
+    pub(crate) struct Room(pub PathBuf);
 
     impl Room {
-        fn new(name: &str) -> Room {
+        pub fn new(name: &str) -> Room {
             let room = std::env::temp_dir().join(format!("oryn-{name}-{}", std::process::id()));
             std::fs::create_dir_all(&room).expect("a folder");
             Room(room)

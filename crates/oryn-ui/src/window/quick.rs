@@ -7,7 +7,7 @@ use organza::Ui;
 use super::pane::Pick;
 use super::{Window, folder_at};
 use crate::contents::{Contents, ReadRequest, Way};
-use crate::folder::{Moves, Open};
+use crate::folder::{Moves, Open, Place};
 use crate::format;
 use crate::kind::{Kind, kind};
 use crate::message::Reach;
@@ -20,7 +20,8 @@ const SOON: Duration = Duration::from_millis(300);
 /// The file in Quick View.
 pub(super) struct Quick {
     view: QuickView,
-    /// The path of the folder that the file is in. Each result of a search has its own.
+    /// The path of the folder that the file is in. Each result of a search has its
+    /// own, and so has each file with a tag.
     folder: String,
     file: String,
     /// Its place among the files, or where it was.
@@ -186,7 +187,10 @@ impl Window {
             return;
         };
         let open = self.pane.open();
-        let entry = open.entries.position(&quick.file).map(|entry| entry as u32);
+        let entry = open.find(&Place::Inside {
+            parent: quick.folder.clone(),
+            name: quick.file.clone(),
+        });
         let place = entry.and_then(|entry| Some((entry, open.index_of(entry)?)));
         let Some((entry, index)) = place else {
             if quick.facts.take().is_some() {

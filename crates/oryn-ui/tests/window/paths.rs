@@ -139,6 +139,22 @@ fn the_switch_gives_each_pane_its_path_at_once_and_takes_it_away() {
 }
 
 #[test]
+fn the_list_of_a_tag_has_its_name_in_the_path_of_its_pane() {
+    let mut stage = two();
+    stage.window.visit("tag:Red");
+    stage.frame();
+    stage.list_tag(&[("/x", &["a.txt"]), ("/y", &["b.txt"])]);
+    assert_eq!(crumbs(&stage, "right"), ["Red"]);
+    assert_eq!(crumbs(&stage, "left"), ["Disk", "home", "Work"]);
+    assert!(stage.has_text("Where"));
+
+    stage.key_with("l", COMMAND);
+    assert_eq!(field(&stage), Some(("right", String::new())), "no folder");
+    stage.key("escape");
+    assert_eq!(crumbs(&stage, "right"), ["Red"]);
+}
+
+#[test]
 fn one_pane_looks_as_without_the_option_also_in_a_narrow_window() {
     for width in [1200., 800.] {
         let mut stage = Stage::new(Mode::List);

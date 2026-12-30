@@ -3,7 +3,6 @@
 use organza::Ui;
 
 use super::Window;
-use super::jobs::selected;
 use crate::dialog::Dialog;
 use crate::properties::{ExamineRequest, PropertiesDialog, Traits};
 
@@ -13,7 +12,7 @@ impl Window {
         self.lists.ticket += 1;
         let (kit, open) = (&self.parts.kit, self.pane.open());
         let (dialog, request) =
-            PropertiesDialog::open(ui, kit, open, selected(open), self.lists.ticket);
+            PropertiesDialog::open(ui, kit, open, open.selected(), self.lists.ticket);
         self.jobs.dialog = Some(Dialog::Properties(Box::new(dialog)));
         self.jobs.examine = Some(request);
     }

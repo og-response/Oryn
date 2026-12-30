@@ -21,6 +21,7 @@ use crate::message::{Message, Step};
 use crate::pictures::Pictures;
 use crate::symbol::{Frame, Symbol};
 use crate::system;
+use crate::tags::{Dots, Tag, Tags};
 use crate::theme::HIDDEN_OPACITY;
 use crate::toolbar::PathBar;
 use crate::view::{FileView, HIDDEN, Mode, sort_arrow};
@@ -45,6 +46,8 @@ const SIZE: f32 = 76.;
 /// The height of the line under a name in the grid that says where a result is.
 const PLACE: f32 = 16.;
 const GAP: f32 = 14.;
+/// The most dots of tags in the grid, where they would take the room of the name.
+const DOTS: usize = 4;
 const COLUMNS: [(&str, SortKey); 3] = [
     ("Name", SortKey::Name),
     ("Modified", SortKey::Modified),
@@ -60,7 +63,8 @@ pub(crate) struct Files {
     selected: Color,
     /// The width of the dates.
     date: f32,
-    /// Whether the files are results of a search, which say where they are.
+    /// Whether the files say where they are, as results of a search and the files
+    /// with a tag do.
     places: bool,
     /// Whether there is room for that and for the dates.
     roomy: bool,
@@ -82,7 +86,7 @@ struct Slots {
     titles: [Slot; 3],
     /// What the title of the dates stands in.
     date: Slot,
-    /// The title over the folders of results.
+    /// The title over the folders of the files.
     place: Slot,
     /// What the tiles lie in. Its parent scrolls.
     body: Slot,
@@ -100,7 +104,8 @@ struct Tile {
     symbol: Symbol,
     icon: Slot,
     name: Slot,
-    /// Where it is, when it is a result.
+    dots: Dots,
+    /// Where it is, in a list of files from many folders.
     place: Option<Slot>,
     /// The date and the size, in the list.
     facts: Option<[Slot; 2]>,
@@ -301,8 +306,8 @@ impl Files {
         dates.chain([&self.slots.date])
     }
 
-    /// Leaves out the dates of results when there is no room for them beside
-    /// the names and the folders.
+    /// Leaves out the dates when there is no room for them beside the names and
+    /// the folders.
     pub fn fit(&mut self, ui: &mut Ui, roomy: bool) {
         self.roomy = roomy;
         for date in self.dates() {
@@ -320,7 +325,7 @@ impl Files {
         self.roomy || !self.places
     }
 
-    /// Says of each file where it is, for the results of a search, or not.
+    /// Says of each file where it is, for files of many folders, or not.
     pub fn show_places(&mut self, ui: &mut Ui, view: &FileView, places: bool) {
         if self.places != places {
             self.places = places;
@@ -373,10 +378,18 @@ impl Files {
                     "Press Escape to clear the search.",
                 )
             } else if open.entries.is_empty() {
-                ("This folder is empty".into(), "")
+                let title = match open.is_folder() {
+                    true => "This folder is empty",
+                    false => "No files have this tag",
+                };
+                (title.into(), "")
             } else {
                 hint = format!("Press {} to show them.", system::key(HIDDEN));
-                ("All files in this folder are hidden".into(), &hint[..])
+                let title = match open.is_folder() {
+                    true => "All files in this folder are hidden",
+                    false => "All files with this tag are hidden",
+                };
+                (title.into(), &hint[..])
             };
             ui.set_text(at(&self.slots.empty_title), &title);
             ui.set_text(at(&self.slots.empty_hint), hint);
@@ -539,6 +552,7 @@ impl Files {
         open: &Open,
         view: &FileView,
         pictures: &Pictures,
+        tags: &Tags,
     ) -> bool {
         let date = self.has_dates().then_some(self.date);
         let (kit, selected, places) = (&self.kit, self.selected, self.places);
@@ -547,6 +561,7 @@ impl Files {
             &mut |_| Tile::new(kit, view, date, places),
             &mut |ui, cell| {
                 fill(ui, cell, kit, open, pictures);
+                show_tags(ui, cell, open, tags);
                 mark(ui, cell, kit, selected, open);
             },
         );
@@ -562,6 +577,13 @@ impl Files {
     pub fn mark(&mut self, ui: &mut Ui, open: &Open) {
         for cell in self.grid.cells_mut() {
             mark(ui, cell, &self.kit, self.selected, open);
+        }
+    }
+
+    /// Shows other tags on the tiles.
+    pub fn show_tags(&self, ui: &mut Ui, open: &Open, tags: &Tags) {
+        for cell in self.grid.cells() {
+            show_tags(ui, cell, open, tags);
         }
     }
 
@@ -608,11 +630,19 @@ impl Tile {
             symbol: Symbol::default(),
             icon: Slot::default(),
             name: Slot::default(),
+            dots: Dots::default(),
             place: places.then(Slot::default),
             facts: (view.mode == Mode::List).then(Default::default),
         };
         // The start and the ending of a long name both stay in sight.
         let name = text("").slot(&tile.name).truncate_middle().min_w_0();
+        let name = div()
+            .flex_row()
+            .items_center()
+            .gap(6.)
+            .min_w_0()
+            .child(name.when(view.mode == Mode::Grid, El::text_center))
+            .child(tile.dots.el());
         let place = tile.place.as_ref().map(|place| {
             let el = text("").slot(place).truncate_middle().min_w_0();
             el.text_color(kit.colors.muted)
@@ -738,17 +768,10 @@ fn fill(ui: &mut Ui, cell: &mut GridCell<Tile>, kit: &Kit, open: &Open, pictures
         ui.set_text(at(date), &format::date(modified, open.now));
         ui.set_text(at(size), &format::size(file.size));
     }
-    let place = tile.place.as_ref().map(|slot| {
-        let place = open.place(entry);
-        ui.set_text(at(slot), &place);
-        format!("In {place}")
-    });
-    ui.set_access(cell.node, |a| {
-        a.label = Some(file.name.into());
-        let hidden = file.hidden.then(|| "Hidden".into());
-        let help: Vec<String> = hidden.into_iter().chain(place).collect();
-        a.help = (!help.is_empty()).then(|| help.join(". "));
-    });
+    if let Some(place) = &tile.place {
+        ui.set_text(at(place), &open.place(entry));
+    }
+    ui.set_access(cell.node, |a| a.label = Some(file.name.into()));
     if std::mem::replace(&mut tile.faint, file.hidden) != file.hidden {
         let (opacity, color) = if file.hidden {
             (HIDDEN_OPACITY, kit.colors.muted)
@@ -758,6 +781,31 @@ fn fill(ui: &mut Ui, cell: &mut GridCell<Tile>, kit: &Kit, open: &Open, pictures
         ui.set_opacity(at(&tile.icon), opacity);
         ui.set_text_color(at(&tile.name), color);
     }
+}
+
+/// Shows the colours of the tags of the file, and says their names to a screen
+/// reader, and what else the tile shows beside the name.
+fn show_tags(ui: &mut Ui, cell: &GridCell<Tile>, open: &Open, tags: &Tags) {
+    let Some(&entry) = open.order.get(cell.index) else {
+        return;
+    };
+    let tags = tags.of(&open.place_of(entry));
+    let shown = match cell.state.facts {
+        Some(_) => tags.len(),
+        None => tags.len().min(DOTS),
+    };
+    cell.state.dots.show(ui, &tags[..shown]);
+    let hidden = open.entries.get(entry as usize).hidden;
+    let names: Vec<&str> = tags.iter().map(|tag: &&Tag| &tag.name[..]).collect();
+    let help = [
+        hidden.then(|| "Hidden".into()),
+        (!names.is_empty()).then(|| format!("Tags: {}", names.join(", "))),
+        (!open.is_folder()).then(|| format!("In {}", open.place(entry))),
+    ];
+    let help: Vec<String> = help.into_iter().flatten().collect();
+    ui.set_access(cell.node, |a| {
+        a.help = (!help.is_empty()).then(|| help.join(". "));
+    });
 }
 
 fn mark(ui: &mut Ui, cell: &mut GridCell<Tile>, kit: &Kit, selected: Color, open: &Open) {

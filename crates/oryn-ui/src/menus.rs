@@ -1,6 +1,6 @@
 //! What the context menus hold.
 
-use organza::{Key, Menu, MenuItem};
+use organza::{Key, Menu, MenuItem, Point};
 
 use crate::folder::Place;
 use crate::message::{Inbox, Message};
@@ -19,7 +19,13 @@ const PROPERTIES: &str = if MAC { "cmd-i" } else { "alt-enter" };
 
 /// The menu of the selected files. `favourite` says of a single folder whether
 /// it is one of the Favourites, and `two` whether there are two files to compare.
-pub(crate) fn files(inbox: &Inbox, favourite: Option<bool>, two: bool) -> Menu {
+/// `tags` is where the panel of the tags opens, if there are any.
+pub(crate) fn files(
+    inbox: &Inbox,
+    favourite: Option<bool>,
+    two: bool,
+    tags: Option<Point>,
+) -> Menu {
     let item = |title, key, message| item(inbox, title, key, message);
     let menu = Menu::new("Selected files")
         .item(item("Open", "enter", Message::Open))
@@ -35,6 +41,10 @@ pub(crate) fn files(inbox: &Inbox, favourite: Option<bool>, two: bool) -> Menu {
         menu.item(item("Cut", "cmd-x", Message::Copy { moves: true }))
     };
     let menu = menu.separator().item(item("Rename", "f2", Message::Rename));
+    let menu = match tags {
+        Some(at) => menu.item(item("Tags…", "", Message::OpenTags(at))),
+        None => menu,
+    };
     let menu = match favourite {
         Some(on) => menu.item(favourite_item(inbox, on, None)),
         None => menu,
@@ -91,15 +101,20 @@ fn search_item(inbox: &Inbox) -> MenuItem {
 }
 
 /// The menu of the open folder. `favourite` says whether it is one of the
-/// Favourites, and `hidden` whether it shows hidden files.
-pub(crate) fn folder(inbox: &Inbox, favourite: bool, hidden: bool) -> Menu {
+/// Favourites, unless it is a list of files from many folders, and `hidden`
+/// whether it shows hidden files.
+pub(crate) fn folder(inbox: &Inbox, favourite: Option<bool>, hidden: bool) -> Menu {
     let item = |title, key, message| item(inbox, title, key, message);
-    let menu = Menu::new("Folder")
-        .item(item("New folder", "f7", Message::NewFolder))
-        .item(item("Paste", "cmd-v", Message::Paste { moves: false }))
-        .item(favourite_item(inbox, favourite, None))
-        .item(search_item(inbox))
-        .separator();
+    let menu = Menu::new("Folder");
+    let menu = match favourite {
+        Some(on) => menu
+            .item(item("New folder", "f7", Message::NewFolder))
+            .item(item("Paste", "cmd-v", Message::Paste { moves: false }))
+            .item(favourite_item(inbox, on, None))
+            .item(search_item(inbox))
+            .separator(),
+        None => menu,
+    };
     shown_as(inbox, menu).separator().item(item(
         if hidden {
             "Hide hidden files"
@@ -156,7 +171,9 @@ mod tests {
                 "F7 Ctrl+V Ctrl+D Ctrl+Shift+F Ctrl+1 Ctrl+2 Ctrl+A Ctrl+H",
             )
         };
-        assert_eq!(keys(files(&inbox, Some(false), true)).join(" "), of_files);
-        assert_eq!(keys(folder(&inbox, true, false)).join(" "), of_folder);
+        let tags = Some(Point::default());
+        let menu = files(&inbox, Some(false), true, tags);
+        assert_eq!(keys(menu).join(" "), of_files);
+        assert_eq!(keys(folder(&inbox, Some(true), false)).join(" "), of_folder);
     }
 }

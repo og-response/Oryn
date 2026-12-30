@@ -134,6 +134,11 @@ pub(crate) enum Message {
     Trash,
     /// Show what the selected files are.
     Properties,
+    /// Show the tags of the selected files in a panel at this point.
+    OpenTags(Point),
+    CloseTags,
+    /// Give the selected files the tag with this name, or take it away.
+    ToggleTag(String),
     /// Ask whether to delete the selected files for good.
     Delete,
     Undo,

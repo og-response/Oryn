@@ -9,7 +9,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use super::Permit;
+use super::{KeepTags, Permit, Tagged};
 use crate::format::number;
 use crate::system::{TRASH, folded};
 use crate::{Change, Choice, Clash, Clashes, Facts, Outcome, Selected, Trouble, Troubles, items};
@@ -74,6 +74,7 @@ impl Worker {
     pub fn start(
         notes: Option<PathBuf>,
         permit: Option<Permit>,
+        tags: Option<Arc<dyn KeepTags>>,
         tell: impl Fn(News) + Send + 'static,
     ) -> Worker {
         let ((tasks, next), (answers, heard)) = (channel(), channel());
@@ -88,6 +89,7 @@ impl Worker {
             count: 0,
             notes,
             permit,
+            tags,
         };
         let (unfinished, closed) = (Arc::<AtomicUsize>::default(), Arc::<AtomicBool>::default());
         let (left, shut) = (unfinished.clone(), closed.clone());
@@ -161,6 +163,7 @@ struct Desk {
     count: u64,
     notes: Option<PathBuf>,
     permit: Option<Permit>,
+    tags: Option<Arc<dyn KeepTags>>,
 }
 
 struct Progress<'a> {
@@ -347,12 +350,13 @@ impl Desk {
             }
             progress.done += size;
         }
-        Outcome {
+        let outcome = Outcome {
             words: count.words(did, &format!(" to {label}"), chosen),
-            undo: self.keep(steps, false),
             made: selected(to, made),
             troubles: count.troubles,
-        }
+            ..Outcome::default()
+        };
+        self.keep(steps, false, outcome)
     }
 
     fn choose(
@@ -450,7 +454,7 @@ impl Desk {
                 left: Some(left),
             });
         }
-        let old = old.map(|(before, now)| Step::Moved { before, now });
+        let old = old.map(|(before, now)| Step::Thrown { before, now });
         let new = if moves {
             Step::Moved {
                 before: file.into(),
@@ -473,12 +477,14 @@ impl Desk {
     fn new_folder(&mut self, folder: &Path, name: &str) -> Outcome {
         let path = folder.join(name);
         match fs::create_dir(&path) {
-            Ok(()) => Outcome {
-                words: format!("Made the folder {name}"),
-                undo: self.keep(vec![Step::Folder(path)], false),
-                made: selected(folder, vec![name.into()]),
-                ..Outcome::default()
-            },
+            Ok(()) => {
+                let outcome = Outcome {
+                    words: format!("Made the folder {name}"),
+                    made: selected(folder, vec![name.into()]),
+                    ..Outcome::default()
+                };
+                self.keep(vec![Step::Folder(path)], false, outcome)
+            }
             Err(error) => says(format!("Cannot make {name}: {}", why(&error))),
         }
     }
@@ -488,19 +494,21 @@ impl Desk {
         let mut progress = self.progress(format!("Renaming {}", items(all)), all as u64);
         let mut steps = Vec::new();
         match rename_all(folder, &names, &mut steps, &mut progress) {
-            Ok(()) => Outcome {
-                words: match &names[..] {
-                    [(old, new)] => format!("Renamed {old} to {new}"),
-                    _ => format!("Renamed {}", items(all)),
-                },
-                undo: self.keep(steps, true),
-                made: selected(folder, names.into_iter().map(|(_, new)| new).collect()),
-                ..Outcome::default()
-            },
+            Ok(()) => {
+                let outcome = Outcome {
+                    words: match &names[..] {
+                        [(old, new)] => format!("Renamed {old} to {new}"),
+                        _ => format!("Renamed {}", items(all)),
+                    },
+                    made: selected(folder, names.into_iter().map(|(_, new)| new).collect()),
+                    ..Outcome::default()
+                };
+                self.keep(steps, true, outcome)
+            }
             Err((name, error)) => {
                 let mut left = Vec::new();
                 while let Some(step) = steps.pop() {
-                    if let Step::Moved { before, now } = &step
+                    if let Some((before, now)) = step.went()
                         && organza_files::rename(now, before).is_err()
                     {
                         left.push(step);
@@ -514,11 +522,7 @@ impl Desk {
                 if error.kind() != ErrorKind::Interrupted {
                     words = format!("{words}. {name}: {}", why(&error));
                 }
-                Outcome {
-                    words,
-                    undo: self.keep(left, true),
-                    ..Outcome::default()
-                }
+                self.keep(left, true, says(words))
             }
         }
     }
@@ -534,7 +538,7 @@ impl Desk {
             match (self.trash)(file) {
                 Ok(now) => {
                     count.done += 1;
-                    steps.push(Step::Moved {
+                    steps.push(Step::Thrown {
                         before: file.clone(),
                         now,
                     });
@@ -543,12 +547,12 @@ impl Desk {
             }
             progress.done += 1;
         }
-        Outcome {
+        let outcome = Outcome {
             words: count.words("Moved", &format!(" to the {TRASH}"), files.len()),
-            undo: self.keep(steps, false),
-            made: None,
             troubles: count.troubles,
-        }
+            ..Outcome::default()
+        };
+        self.keep(steps, false, outcome)
     }
 }
 

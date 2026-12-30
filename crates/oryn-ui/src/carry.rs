@@ -10,6 +10,7 @@ use std::rc::Rc;
 use organza::style::{Dimension, Display, LengthPercentageAuto};
 use organza::{DragPhase, El, NodeId, Point, Rect, Size, Slot, Ui, div, point, text};
 
+use crate::folder::Place;
 use crate::kit::{Kit, at, show};
 use crate::message::{Inbox, Message};
 use crate::system::folded;
@@ -115,7 +116,7 @@ pub(crate) struct Hold {
     /// The list of the pane that they are in.
     pub list: NodeId,
     /// The one under the pointer.
-    pub pressed: String,
+    pub pressed: Place,
     /// Whether it was selected before the press.
     pub among: bool,
 }
@@ -123,11 +124,14 @@ pub(crate) struct Hold {
 impl Hold {
     /// Whether the files are in the folder at `path` already, or it is one of them.
     pub fn stays_in(&self, path: &Path) -> bool {
-        let folder = Path::new(&self.files.folder);
-        let is_there = |path: &Path| {
+        let same = |a: &Path, b: &Path| {
             let folded = |path: &Path| PathBuf::from(folded(&path.to_string_lossy()));
-            folded(path) == folded(folder)
+            folded(a) == folded(b)
         };
+        if self.files.folder.is_empty() {
+            return self.files.paths().iter().any(|file| same(file, path));
+        }
+        let is_there = |path: &Path| same(path, Path::new(&self.files.folder));
         let is_one = |name: &OsStr| {
             let name = folded(&name.to_string_lossy());
             self.files.names.iter().any(|own| folded(own) == name)

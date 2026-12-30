@@ -653,6 +653,7 @@ pub fn is_harmless(work: &Work) -> bool {
         | Work::Trash(_)
         | Work::Delete(_)
         | Work::Permit { .. }
+        | Work::Tag { .. }
         | Work::Undo(_)
         | Work::Settle(_) => false,
     }

@@ -4,6 +4,7 @@
 mod properties;
 mod read;
 mod start;
+mod tags;
 mod update;
 
 #[cfg(target_os = "macos")]

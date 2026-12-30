@@ -261,7 +261,7 @@ impl Tools {
         show(ui, at(&self.details), Display::Flex, details);
     }
 
-    /// Shows the button for a new folder, which has no place among results.
+    /// Shows the button for a new folder, which has no place among files of many folders.
     pub fn offer_new(&self, ui: &mut Ui, on: bool) {
         show(ui, at(&self.new), Display::Flex, on);
     }

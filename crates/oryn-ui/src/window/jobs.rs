@@ -224,6 +224,10 @@ impl Window {
         let some = count > 0;
         let work = match message {
             Message::Open => return self.open_selected(ui),
+            Message::NewFolder | Message::Paste { .. } if !open.is_folder() => {
+                self.jobs.tell("Files cannot be put here".into());
+                return self.show_status(ui);
+            }
             Message::ShowInFolder => return self.show_in_folder(ui),
             Message::OpenSearch => return self.ask_what(ui),
             Message::NewFolder => return self.name_folder(ui),
@@ -233,7 +237,7 @@ impl Window {
                 let to = if moves { "move" } else { "paste" };
                 let words = format!("{} {words} ready to {to}", format::items(count));
                 self.jobs.tell(words);
-                let files = selected(open);
+                let files = open.selected();
                 Work::Copy { files, moves }
             }
             Message::Paste { moves } if can_change(open) => Work::Paste {
@@ -245,7 +249,7 @@ impl Window {
                 Some(files) => Work::Compare(files),
                 None => return,
             },
-            Message::Trash if some => Work::Trash(selected(open)),
+            Message::Trash if some => Work::Trash(open.selected()),
             Message::Delete if some => return self.ask_to_delete(ui),
             Message::Properties if some => return self.open_properties(ui),
             Message::ShowTroubles => return self.list_troubles(ui),
@@ -265,7 +269,7 @@ impl Window {
     /// the active pane, or the one there and the one in the pane beside it.
     pub(super) fn two_files(&self) -> Option<[Place; 2]> {
         let open = self.pane.open();
-        let mut here = chosen(open).take(3);
+        let mut here = open.chosen().take(3);
         let first = file(open, here.next()?)?;
         let second = match (here.next(), here.next()) {
             (Some(second), None) => return Some([first, file(open, second)?]),
@@ -293,7 +297,8 @@ impl Window {
         if let Some(place) = super::selected_folder(open) {
             return self.go_to(ui, place);
         }
-        let files: Vec<u32> = chosen(open).filter(|&entry| opens(open, entry)).collect();
+        let files = open.chosen().filter(|&entry| opens(open, entry));
+        let files: Vec<u32> = files.collect();
         match files.len() {
             0 if open.selection.count() > 0 => {
                 self.jobs.tell("Folders open one at a time".into());
@@ -338,6 +343,10 @@ impl Window {
         let open = self.pane.open();
         if !open.is_here() {
             return;
+        }
+        if !open.is_folder() && !open.is_results() {
+            self.jobs.tell("Open a folder to search in it".into());
+            return self.show_status(ui);
         }
         let search = match &open.results {
             Some(results) => results.search.clone(),
@@ -384,21 +393,28 @@ impl Window {
 
     fn rename_selected(&mut self, ui: &mut Ui) {
         let (open, kit) = (self.pane.open(), &self.parts.kit);
-        let goes = |entry| open.selection.contains(entry);
+        let folder = open.selected().folder;
+        if folder.is_empty() {
+            let words = "Only files of one folder can be renamed together";
+            self.jobs.tell(words.into());
+            return self.show_status(ui);
+        }
+        // The names in other folders are free here.
+        let goes = |entry| open.selection.contains(entry) || open.parent(entry) != folder;
         self.jobs.dialog = match open.selection.single() {
             Some(entry) => {
                 let old = open.entries.get(entry as usize);
                 // Its own name in other capitals is free for it.
                 let taken = Taken::new(&open.entries, self.pane.view.hidden, goes);
-                let (name, folder) = (old.name, old.folder);
-                let dialog = NameDialog::rename(ui, kit, open.path(), name, folder, taken);
+                let (name, is_folder) = (old.name, old.folder);
+                let dialog = NameDialog::rename(ui, kit, &folder, name, is_folder, taken);
                 Some(Dialog::Name(dialog))
             }
             None if open.selection.count() > 0 => {
                 let taken = Taken::new(&open.entries, self.pane.view.hidden, goes);
-                let chosen = chosen(open).collect::<Vec<_>>();
+                let chosen = open.chosen().collect::<Vec<_>>();
                 let entries = &open.entries;
-                let dialog = RenameDialog::open(ui, kit, open.path(), entries, &chosen, taken);
+                let dialog = RenameDialog::open(ui, kit, &folder, entries, &chosen, taken);
                 Some(Dialog::Rename(dialog))
             }
             None => None,
@@ -407,7 +423,7 @@ impl Window {
 
     fn ask_to_delete(&mut self, ui: &mut Ui) {
         let open = self.pane.open();
-        let dialog = DeleteDialog::ask(ui, &self.parts.kit, open, selected(open));
+        let dialog = DeleteDialog::ask(ui, &self.parts.kit, open, open.selected());
         self.jobs.dialog = Some(Dialog::Delete(dialog));
     }
 
@@ -415,8 +431,9 @@ impl Window {
     /// other pane when there are two on the screen, or else as their own.
     fn ask_where(&mut self, ui: &mut Ui, moves: bool) {
         let open = self.pane.open();
-        let start = self.beside_folder().unwrap_or(open.path()).into();
-        let dialog = SendDialog::open(ui, &self.parts.kit, selected(open), moves, start);
+        let own = (open.chosen().next()).map_or(open.path(), |entry| open.parent(entry));
+        let start = self.beside_folder().unwrap_or(own).into();
+        let dialog = SendDialog::open(ui, &self.parts.kit, open.selected(), moves, start);
         self.jobs.dialog = Some(Dialog::Send(dialog));
     }
 
@@ -537,36 +554,13 @@ impl Window {
 
 /// Whether files can be put into the folder.
 pub(super) fn can_change(open: &Open) -> bool {
-    open.is_here() && open.gone.is_none() && !open.is_results()
-}
-
-/// The selected entries in the order on the screen.
-fn chosen(open: &Open) -> impl Iterator<Item = u32> + '_ {
-    let shown = open.order.iter().copied();
-    shown.filter(|&entry| open.selection.contains(entry))
-}
-
-/// The selected files, to change them. Results of a search are not in one folder,
-/// so there are none.
-pub(super) fn selected(open: &Open) -> Selected {
-    let chosen = chosen(open).filter(|_| !open.is_results());
-    Selected {
-        folder: open.path().into(),
-        names: chosen.map(|entry| name(open, entry)).collect(),
-    }
-}
-
-fn name(open: &Open, entry: u32) -> String {
-    open.entries.get(entry as usize).name.into()
+    open.is_here() && open.gone.is_none() && open.is_folder()
 }
 
 /// Where the entry is, unless it is a folder.
 fn file(open: &Open, entry: u32) -> Option<Place> {
-    let file = open.entries.get(entry as usize);
-    (!file.folder).then(|| Place::Inside {
-        parent: open.parent(entry).into(),
-        name: file.name.into(),
-    })
+    let folder = open.entries.get(entry as usize).folder;
+    (!folder).then(|| open.place_of(entry))
 }
 
 /// Whether the entry opens as a file does. An application is a folder that does.
@@ -575,7 +569,8 @@ fn opens(open: &Open, entry: u32) -> bool {
     !entry.folder || is_app(entry.name)
 }
 
-/// These entries by their folders, which are more than one only for results.
+/// These entries by their folders, which are more than one only for results and
+/// for the files with a tag.
 fn by_folder(open: &Open, entries: &[u32]) -> impl Iterator<Item = Selected> + use<> {
     let mut files: Vec<Selected> = Vec::new();
     for &entry in entries {
@@ -591,6 +586,10 @@ fn by_folder(open: &Open, entries: &[u32]) -> impl Iterator<Item = Selected> + u
         files[known].names.push(name(open, entry));
     }
     files.into_iter()
+}
+
+fn name(open: &Open, entry: u32) -> String {
+    open.entries.get(entry as usize).name.into()
 }
 
 #[cfg(test)]
@@ -615,13 +614,13 @@ mod tests {
         };
         open.add(vec![hit]);
         open.selection.only(&open.entries, 0);
-        assert_eq!(chosen(&open).count(), 1);
-        assert_eq!(selected(&open), Selected::default());
+        assert_eq!(open.chosen().count(), 1);
+        assert_eq!(open.selected(), Selected::default());
         assert!(!can_change(&open));
         assert_eq!((open.path(), open.root()), ("", "/home"));
         assert_eq!(open.parent(0), "/home/a");
         open.results = None;
-        assert_eq!(selected(&open).names, ["b.txt"]);
+        assert_eq!(open.selected().names, ["b.txt"]);
         assert!(can_change(&open));
     }
 }
