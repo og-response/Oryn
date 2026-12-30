@@ -379,11 +379,7 @@ pub fn verify_ssh_host_key(
             Ok(())
         }
         ssh2::CheckResult::NotFound => {
-            match evaluate_unknown_host(
-                profile.expected_fingerprint.as_deref(),
-                profile.accept_unknown_host == Some(true),
-                &fingerprint,
-            ) {
+            match evaluate_unknown_host(profile.expected_fingerprint.as_deref(), &fingerprint) {
                 HostTrust::PinnedMismatch => return Err(changed(shown)),
                 HostTrust::Untrusted => return Err(ConnectError::UnknownHost(shown)),
                 HostTrust::Trusted => {}
@@ -436,11 +432,6 @@ pub fn verify_ssh_host_key(
                 }
             }
 
-            if profile.expected_fingerprint.is_none() {
-                super::profile::pin_fingerprint(&profile.id, &fingerprint).context(
-                    "Trusted a new SSH host key but could not persist its fingerprint; refusing to continue so TOFU cannot silently re-accept an unknown key on the next connection",
-                )?;
-            }
             Ok(())
         }
         ssh2::CheckResult::Mismatch => Err(changed(shown)),
@@ -460,15 +451,11 @@ enum HostTrust {
     Untrusted,
 }
 
-fn evaluate_unknown_host(
-    expected_fingerprint: Option<&str>,
-    accept_unknown: bool,
-    presented: &str,
-) -> HostTrust {
-    match expected_fingerprint.map(|s| s.trim_start_matches("SHA256:").trim() == presented) {
+fn evaluate_unknown_host(expected_fingerprint: Option<&str>, presented: &str) -> HostTrust {
+    let expected = expected_fingerprint.map(|s| s.trim_start_matches("SHA256:").trim());
+    match expected.filter(|s| !s.is_empty()).map(|s| s == presented) {
         Some(true) => HostTrust::Trusted,
         Some(false) => HostTrust::PinnedMismatch,
-        None if accept_unknown => HostTrust::Trusted,
         None => HostTrust::Untrusted,
     }
 }
@@ -479,21 +466,18 @@ mod tests {
 
     #[test]
     fn unknown_host_trust_decisions() {
-        assert_eq!(evaluate_unknown_host(None, true, "abc"), HostTrust::Trusted);
+        assert_eq!(evaluate_unknown_host(None, "abc"), HostTrust::Untrusted);
+        assert_eq!(evaluate_unknown_host(Some(""), "abc"), HostTrust::Untrusted);
         assert_eq!(
-            evaluate_unknown_host(None, false, "abc"),
-            HostTrust::Untrusted
-        );
-        assert_eq!(
-            evaluate_unknown_host(Some("abc"), false, "abc"),
+            evaluate_unknown_host(Some("abc"), "abc"),
             HostTrust::Trusted
         );
         assert_eq!(
-            evaluate_unknown_host(Some("SHA256:abc"), false, "abc"),
+            evaluate_unknown_host(Some("SHA256:abc"), "abc"),
             HostTrust::Trusted
         );
         assert_eq!(
-            evaluate_unknown_host(Some("abc"), true, "def"),
+            evaluate_unknown_host(Some("abc"), "def"),
             HostTrust::PinnedMismatch
         );
     }

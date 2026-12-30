@@ -60,8 +60,11 @@ pub struct RemoteProfile {
     pub passphrase: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub initial_path: Option<String>,
+    /// Has no effect any more, as it took any key of a new server without a question. It stays in the
+    /// file for older versions of Oryn. `expected_fingerprint` accepts one key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accept_unknown_host: Option<bool>,
+    /// The only key that is taken, as `SHA256:…`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expected_fingerprint: Option<String>,
 }
@@ -216,21 +219,6 @@ pub fn delete_profile(id: &str) -> Result<Vec<RemoteProfile>> {
     profiles.retain(|p| p.id != id);
     save_profiles(&profiles)?;
     Ok(profiles)
-}
-
-pub fn pin_fingerprint(id: &str, fingerprint: &str) -> Result<()> {
-    if id.is_empty() {
-        return Ok(());
-    }
-    let mut profiles = load_profiles()?;
-    let Some(prof) = profiles.iter_mut().find(|p| p.id == id) else {
-        return Ok(());
-    };
-    if prof.expected_fingerprint.is_some() {
-        return Ok(());
-    }
-    prof.expected_fingerprint = Some(format!("SHA256:{}", fingerprint));
-    save_profiles(&profiles)
 }
 
 #[cfg(test)]

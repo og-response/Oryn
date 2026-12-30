@@ -12,7 +12,7 @@ use oryn_core::services::remote::profile::{AuthMethod, RemoteProfile};
 use oryn_core::services::remote::session::RemoteSession;
 use oryn_core::services::remote::ConnectError;
 
-use common::{keygen, start_sshd};
+use common::{fingerprint, keygen, serve, start_sshd};
 
 /// With a known_hosts of its own in `dir`, never that of the user.
 fn connect(profile: &RemoteProfile, dir: &Path) -> Result<RemoteSession, ConnectError> {
@@ -129,4 +129,45 @@ fn a_refused_login_is_told_apart() {
         assert!(matches!(error, ConnectError::Login(_)), "{error:?}");
         assert!(!format!("{error} {error:?}").contains("hunter2"));
     }
+}
+
+#[test]
+fn only_the_key_that_was_shown_is_accepted() {
+    let root = tempfile::tempdir().unwrap();
+    let Some((sshd, accepted)) = start_sshd(root.path()) else {
+        return;
+    };
+    let file = root.path().join("ssh").join("known_hosts");
+    let new = RemoteProfile {
+        accept_unknown_host: Some(true),
+        expected_fingerprint: None,
+        ..accepted.clone()
+    };
+    let shown = match connect(&new, root.path()).err().unwrap() {
+        ConnectError::UnknownHost(key) => key.fingerprint,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(Some(&shown), accepted.expected_fingerprint.as_ref());
+    assert!(!file.exists(), "nothing is saved before a yes");
+
+    drop(sshd);
+    let swapped = keygen(root.path(), "swapped", "ed25519");
+    let Some(sshd) = serve(root.path(), accepted.port, &[&swapped]) else {
+        return;
+    };
+    match connect(&accepted, root.path()).err().unwrap() {
+        ConnectError::ChangedKey { key, known: None } => {
+            assert_eq!(key.fingerprint, fingerprint(&swapped));
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(!file.exists());
+
+    drop(sshd);
+    let host = root.path().join("host");
+    let Some(_sshd) = serve(root.path(), accepted.port, &[&host]) else {
+        return;
+    };
+    connect(&accepted, root.path()).unwrap();
+    connect(&new, root.path()).expect("the server is known now");
 }
