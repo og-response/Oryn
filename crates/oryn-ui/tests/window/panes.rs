@@ -1281,3 +1281,20 @@ fn a_favourite_in_the_sidebar_leaves_both_panes_as_they_are() {
     assert_eq!(active(&stage), Some("right"));
     assert_eq!(stage.ui.focused(), Some(stage.side("right").id));
 }
+
+#[test]
+fn the_settings_give_the_keyboard_back_to_the_pane_that_had_it() {
+    let mut stage = two(Mode::List);
+    for side in ["right", "left"] {
+        assert_eq!(active(&stage), Some(side));
+        stage.key_with(",", COMMAND);
+        assert!(stage.node(Role::Dialog, "Settings").is_some());
+        // Tab stays in the panel, and does not go to the other pane.
+        stage.key("tab");
+        stage.key("escape");
+        assert!(stage.node(Role::Dialog, "Settings").is_none());
+        assert_eq!(active(&stage), Some(side));
+        assert_eq!(stage.ui.focused(), Some(stage.side(side).id));
+        stage.key("tab");
+    }
+}
