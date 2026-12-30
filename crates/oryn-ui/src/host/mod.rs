@@ -52,7 +52,7 @@ pub struct Newer {
     pub install: Arc<dyn Fn() -> Result<PathBuf, String> + Send + Sync>,
 }
 
-pub fn run(start: Start) -> ! {
+pub fn run(mut start: Start) -> ! {
     let notes = notes();
     let file = notes.join("state");
     let State {
@@ -66,7 +66,7 @@ pub fn run(start: Start) -> ! {
     }
     view.theme = start.theme.unwrap_or(view.theme);
     files.mode = start.mode.unwrap_or(files.mode);
-    let folder = first_folder([start.folder, folder, start.last]);
+    let folder = first_folder([start.folder.take(), folder, start.last.take()]);
     let other = other.map(with_folder);
     let options = WindowOptions {
         title: "Oryn".into(),
@@ -84,14 +84,9 @@ pub fn run(start: Start) -> ! {
         let wake = || organza_desktop::on_main(|ui| ui.wake_at(Instant::now()));
         let mut browser = Browser::new(ui, &folder, start.pins.as_deref(), view, files, wake);
         browser.notes = Some(notes.clone());
-        browser.pin = start.pin;
+        browser.begin(ui, start);
         if let Some(other) = other {
             browser.window.open_other(ui, other);
-        }
-        browser.set = start.set;
-        browser.show_settings(ui, start.settings);
-        if let Some(look) = start.updates {
-            browser.look_for_newer(look);
         }
         std::thread::spawn(move || unfinished::clear(&notes));
         Box::new(Program { browser, file })

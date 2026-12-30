@@ -1,7 +1,7 @@
 //! The Settings panel, with the mouse, the keyboard and a screen reader.
 
-use organza::{AccessNode, AccessValue, Role, point, size};
-use oryn_ui::{Mode, Setting, Settings, Theme, View, Work};
+use organza::{AccessNode, AccessValue, Event, PointerButton, Role, point, size};
+use oryn_ui::{Clash, Clashes, Facts, Mode, Setting, Settings, Theme, View, Work};
 
 use crate::stage::{COMMAND, Stage};
 
@@ -107,6 +107,55 @@ fn a_key_that_is_still_held_from_opening_changes_nothing() {
 }
 
 #[test]
+fn only_the_main_button_of_the_mouse_closes_the_settings() {
+    let mut stage = Stage::new(Mode::List);
+    stage.open_settings(Some(true));
+    let pos = point(20., 20.);
+    for button in [
+        PointerButton::Secondary,
+        PointerButton::Back,
+        PointerButton::Forward,
+    ] {
+        stage.ui.dispatch(Event::ButtonDown { pos, button });
+        stage.settle();
+        assert!(is_open(&stage), "{button:?}");
+    }
+    stage.click_at(pos);
+    assert!(!is_open(&stage));
+}
+
+#[test]
+fn a_question_of_the_host_closes_the_settings() {
+    let mut stage = Stage::new(Mode::List);
+    stage.open_settings(Some(true));
+    let facts = Facts::default();
+    let clash = Clash {
+        name: "a.jpg".into(),
+        coming: facts,
+        there: facts,
+    };
+    let clashes = Clashes {
+        moves: false,
+        from: "Photos".into(),
+        to: "Work".into(),
+        count: 1,
+        files: vec![clash],
+    };
+    stage.window.ask(&mut stage.ui, clashes);
+    stage.settle();
+    assert!(!is_open(&stage));
+    stage.key("escape");
+    assert_eq!(focused(&stage).as_deref(), Some("Files"));
+    // The row at the bottom says it, as the panel is not there.
+    let why = Some("The disk is full");
+    stage
+        .window
+        .set_settings(&mut stage.ui, Settings::default(), why);
+    stage.frame();
+    assert!(stage.has_text("The disk is full"));
+}
+
+#[test]
 fn the_key_opens_nothing_above_a_dialog_a_panel_or_a_menu() {
     let mut stage = Stage::new(Mode::List);
     stage.key("f7");
@@ -138,7 +187,8 @@ fn the_key_works_without_the_sidebar_and_the_panel_is_in_the_middle() {
             let (middle, all) = (panel.bounds.center(), panel.bounds);
             assert!((middle.x - width / 2.).abs() < 1.);
             assert!((middle.y - height / 2.).abs() < 1.);
-            assert!(all.x >= 0. && all.y >= 0., "at {width} it is at {all:?}");
+            assert!(all.y >= 0., "at {width} it is at {all:?}");
+            assert_eq!(all.w, (width - 40.).min(440.));
             stage.key("escape");
         }
     }
