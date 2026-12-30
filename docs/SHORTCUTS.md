@@ -35,5 +35,6 @@
 | Arrows | the same | Go to the next file, or to the one before |
 | Page Up, Page Down, Home, End | the same | Scroll |
 | Tab | Tab | Show the bytes of the file, or go back |
+| R, Ctrl+R | R, Cmd+R | Show the source of a Markdown page, or go back. With Ctrl it works in every keyboard layout |
 | Ctrl+O, Ctrl+Down | Cmd+O, Cmd+Down | Open the file |
 | Esc | Esc | Close |

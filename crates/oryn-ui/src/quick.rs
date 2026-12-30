@@ -5,13 +5,13 @@ use organza::{
     AccessValue, Color, El, FONT_SEMIBOLD, Fit, ImageFill, ImageId, Key, NodeId, Overlay,
     PointerButton, Role, Slot, Ui, VirtualList, div, rich_text, span, text,
 };
-use organza_markdown::{CodeColors, MarkdownStyle};
+use organza_markdown::{CodeColors, MarkdownStyle, markdown};
 
 use crate::contents::{Contents, Line, Tone, Way, within};
 use crate::format;
 use crate::icons::Glyph;
 use crate::kind::Kind;
-use crate::kit::{Kit, at, line, show};
+use crate::kit::{Kit, TEXT, at, line, show};
 use crate::message::{Message, Reach};
 use crate::symbol::{Frame, Symbol};
 use crate::system;
@@ -24,6 +24,8 @@ const HEAD: f32 = 48.;
 const PAD: f32 = 18.;
 /// The part of it that is above the first line and below the last.
 const EDGE: f32 = 9.;
+/// The widest that a page of text gets, so that its lines can be read.
+const PAGE: f32 = 820.;
 /// The text of lines, their height, and how wide a character of their font is.
 const SMALL: f32 = 12.5;
 const ROW: f32 = 19.;
@@ -37,6 +39,7 @@ pub(crate) struct QuickView {
     pub node: NodeId,
     name: Slot,
     facts: Slot,
+    source: Slot,
     bytes: Slot,
     open: Slot,
     body: Slot,
@@ -56,6 +59,7 @@ enum Shown {
         /// How wide the marks are.
         marks: f32,
     },
+    Page,
     Picture {
         id: ImageId,
         pixels: (u32, u32),
@@ -66,7 +70,7 @@ enum Shown {
 impl QuickView {
     /// Opens it with the keyboard in it. It shows nothing so far.
     pub fn open(ui: &mut Ui, kit: &Kit) -> QuickView {
-        let [panel, name, facts] = <[Slot; 3]>::default();
+        let [panel, name, facts, source] = <[Slot; 4]>::default();
         let [bytes, open, body, foot] = <[Slot; 4]>::default();
         let button = |label: &str, key: &str, message| {
             kit.text_button(label, &system::key(key), message)
@@ -94,6 +98,11 @@ impl QuickView {
                     .flex_1()
                     .pl(6.)
                     .text_color(kit.colors.muted),
+            )
+            .child(
+                button("Source", "cmd-r", Message::QuickWay(Way::Source))
+                    .slot(&source)
+                    .hidden(),
             )
             .child(button("Bytes", "tab", Message::QuickWay(Way::Bytes)).slot(&bytes))
             .child(button("Open", "cmd-o", Message::QuickOpen).slot(&open))
@@ -160,11 +169,19 @@ impl QuickView {
             node,
             name,
             facts,
+            source,
             bytes,
             open,
             body,
             foot,
-            style: MarkdownStyle::new(&kit.widgets),
+            style: MarkdownStyle {
+                code_bg: kit.colors.field,
+                border: kit.colors.line,
+                muted: kit.colors.muted,
+                size: TEXT + 1.,
+                line_height: 22.,
+                ..MarkdownStyle::new(&kit.widgets)
+            },
             shown: Shown::Words,
         }
     }
@@ -212,17 +229,22 @@ impl QuickView {
         show(ui, at(&self.open), Display::Flex, true);
     }
 
-    /// Shows whether the file is shown as its bytes, and whether it has another way.
-    pub fn mark(&self, ui: &mut Ui, way: Way, bytes: bool) {
-        let (slot, on) = (&self.bytes, way == Way::Bytes);
-        show(ui, at(slot), Display::Flex, bytes);
-        ui.set_access(at(slot), |a| a.value = AccessValue::Toggled(on));
-        let color = if on {
-            self.kit.colors.segment
-        } else {
-            Color::TRANSPARENT
-        };
-        ui.set_paint(at(slot), |p| p.bg = color);
+    /// Shows which way the file is shown, and which ways there are.
+    pub fn mark(&self, ui: &mut Ui, way: Way, source: bool, bytes: bool) {
+        for (slot, is, there) in [
+            (&self.source, Way::Source, source),
+            (&self.bytes, Way::Bytes, bytes),
+        ] {
+            let on = way == is;
+            show(ui, at(slot), Display::Flex, there);
+            ui.set_access(at(slot), |a| a.value = AccessValue::Toggled(on));
+            let color = if on {
+                self.kit.colors.segment
+            } else {
+                Color::TRANSPARENT
+            };
+            ui.set_paint(at(slot), |p| p.bg = color);
+        }
     }
 
     /// Says something in place of the file.
@@ -235,7 +257,7 @@ impl QuickView {
     /// Says that the file is not there any more, which leaves nothing to do with it.
     pub fn gone(&mut self, ui: &mut Ui, name: &str) {
         self.say(ui, &format!("{name} is not here any more"));
-        for button in [&self.bytes, &self.open] {
+        for button in [&self.source, &self.bytes, &self.open] {
             show(ui, at(button), Display::Flex, false);
         }
     }
@@ -272,6 +294,19 @@ impl QuickView {
                     lines,
                     marks: (marks.unwrap_or(0) as f32 * ADVANCE).ceil(),
                 };
+                self.end(ui, cut, size);
+            }
+            Contents::Page { source, cut } => {
+                let page = markdown(&source, &self.style)
+                    .style(|s| s.max_size.width = LengthPercentageAuto::Length(PAGE));
+                let page = div()
+                    .flex_row()
+                    .justify_center()
+                    .px(PAD)
+                    .py(PAD - EDGE)
+                    .child(page);
+                ui.append(body, page);
+                self.shown = Shown::Page;
                 self.end(ui, cut, size);
             }
             Contents::Picture { image, size } => {
@@ -389,6 +424,8 @@ fn for_key(key: &Key) -> Option<Message> {
         return match name {
             "y" => Some(Message::CloseQuickView),
             "o" | "down" => Some(Message::QuickOpen),
+            // Without Command a layout that is not Latin has another letter there.
+            "r" => Some(Message::QuickWay(Way::Source)),
             _ => None,
         };
     }
@@ -400,6 +437,7 @@ fn for_key(key: &Key) -> Option<Message> {
         "home" => Some(Message::QuickScroll(Reach::Start)),
         "end" => Some(Message::QuickScroll(Reach::End)),
         "tab" => Some(Message::QuickWay(Way::Bytes)),
+        "r" => Some(Message::QuickWay(Way::Source)),
         "f3" => Some(Message::CloseQuickView),
         _ => None,
     }

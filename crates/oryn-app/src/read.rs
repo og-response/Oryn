@@ -11,8 +11,9 @@ use oryn_core::preview::{
 };
 use oryn_ui::{Contents, Found, Line, Tone, Way};
 
-/// The most bytes that are shown of a text and of any other file.
+/// The most bytes that are shown of a text, of a page and of any other file.
 const TEXT: usize = 1 << 20;
+const PAGE: usize = 128 << 10;
 const BYTES: usize = 256 << 10;
 /// A picture is read whole, so a larger one is not shown as a picture.
 const PICTURE: u64 = 256 << 20;
@@ -55,6 +56,11 @@ fn plain(error: io::Error) -> String {
 fn whole(path: &Path, size: u64) -> io::Result<Found> {
     match kind_of(path) {
         Kind::Image if size <= PICTURE => Ok(Found::Picture(picture_size(path))),
+        Kind::Markdown if size > 0 && looks_text(path) => {
+            let (source, cut) = read_text(path, PAGE)?;
+            let cut = cut.then_some(PAGE as u64);
+            Ok(Found::Contents(Contents::Page { source, cut }))
+        }
         _ => source(path).map(Found::Contents),
     }
 }
@@ -262,6 +268,12 @@ mod tests {
         let (lines, cut, bytes) = shown(&large, Way::Bytes);
         assert_eq!((lines.len(), cut), (BYTES / 16, Some(BYTES as u64)));
         assert!(bytes);
+        let page = room.file("large.md", "word ".repeat(PAGE / 5 + 1));
+        assert!(matches!(
+            read(&page, Way::Whole),
+            Ok(Found::Contents(Contents::Page { source, cut: Some(cut) }))
+                if source.len() == PAGE && cut == PAGE as u64
+        ));
         let exact = room.file("exact.log", "0123456789abcde\n".repeat(TEXT / 16));
         assert_eq!(shown(&exact, Way::Whole).1, None);
     }
@@ -289,6 +301,17 @@ mod tests {
         for way in [Way::Whole, Way::Source, Way::Bytes] {
             assert_eq!(shown(&file, way), (right.to_vec(), None, true), "{way:?}");
         }
+    }
+
+    #[test]
+    fn a_page_is_shown_as_one_and_as_its_source() {
+        let room = Room::new();
+        let page = room.file("a.md", "# One\n\ntwo");
+        assert!(matches!(
+            read(&page, Way::Whole),
+            Ok(Found::Contents(Contents::Page { source, cut: None })) if source == "# One\n\ntwo"
+        ));
+        assert_eq!(shown(&page, Way::Source).0, ["1|# One", "2|", "3|two"]);
     }
 
     #[test]
