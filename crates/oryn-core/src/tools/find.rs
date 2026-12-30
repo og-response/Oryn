@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 use std::fs;
-use std::io::{self, BufRead, BufReader};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -8,7 +8,7 @@ use regex::{Regex, RegexBuilder};
 use unicode_normalization::{is_nfc_quick, IsNormalized, UnicodeNormalization};
 
 use crate::cloud::{self, CloudState};
-
+use crate::preview::whole_text;
 use crate::tools::filter::{unix_secs, DateRange, SizeRange};
 use crate::tools::wildcard;
 
@@ -142,21 +142,15 @@ fn first_match(
     re: &Regex,
     cancel: &AtomicBool,
 ) -> io::Result<Option<(usize, String)>> {
-    let mut file = BufReader::new(fs::File::open(path)?);
-    if file.fill_buf()?.contains(&0) {
+    let Some(text) = whole_text(path)? else {
         return Ok(None);
-    }
-    for (ix, line) in file.split(b'\n').enumerate() {
+    };
+    for (ix, line) in text.split_terminator('\n').enumerate() {
         if cancel.load(Ordering::Relaxed) {
             break;
         }
-        let line = line?;
-        // Some programs start a text with a mark that is no part of it.
-        let mark: &[u8] = if ix == 0 { b"\xef\xbb\xbf" } else { b"" };
-        let line = line.strip_prefix(mark).unwrap_or(&line);
-        // Text of another encoding still has its plain letters.
-        let line = String::from_utf8_lossy(line.strip_suffix(b"\r").unwrap_or(line));
-        let line = composed(&line);
+        let line = line.strip_suffix('\r').unwrap_or(line);
+        let line = composed(line);
         if re.is_match(&line) {
             let text: String = line.trim().chars().take(200).collect();
             return Ok(Some((ix + 1, text)));
@@ -439,6 +433,38 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(run(&q), ["old.txt"]);
+    }
+
+    #[test]
+    fn a_text_is_found_in_every_encoding_that_quick_view_reads() {
+        let tmp = tempfile::tempdir().unwrap();
+        let text = "Съешь ещё этих булок\r\nПривет, мир\r\n";
+        let units = [0xfeff].into_iter().chain(text.encode_utf16());
+        let little: Vec<u8> = units.clone().flat_map(u16::to_le_bytes).collect();
+        let big: Vec<u8> = units.flat_map(u16::to_be_bytes).collect();
+        for (file, bytes) in [
+            ("1251.txt", &encoding_rs::WINDOWS_1251.encode(text).0[..]),
+            ("16be.txt", &big),
+            ("16le.txt", &little),
+            ("8.txt", text.as_bytes()),
+        ] {
+            fs::write(tmp.path().join(file), bytes).unwrap();
+        }
+        let q = FindQuery {
+            root: tmp.path().to_path_buf(),
+            content: "^привет, мир$".into(),
+            regex: true,
+            ..Default::default()
+        };
+        let mut lines = Vec::new();
+        find(&q, &AtomicBool::new(false), |hit| lines.extend(hit.line)).unwrap();
+        assert_eq!(lines, vec![(2, "Привет, мир".to_string()); 4]);
+        assert_eq!(run(&q), ["1251.txt", "16be.txt", "16le.txt", "8.txt"]);
+        let empty = FindQuery {
+            content: "^$".into(),
+            ..q
+        };
+        assert!(run(&empty).is_empty(), "no line comes after the last one");
     }
 
     /// Which of the files a search for `name` finds.
