@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-12-30
+
 ### Added
 - Hidden files. Ctrl+H, or Cmd+Shift+. on a Mac, shows and hides them, and so do the View panel and the menu of the folder. Oryn remembers the choice. A folder that has only hidden files says so instead of "This folder is empty", and a new name can start with a dot while they are shown.
 - Files can be deleted for good. Shift+Delete, or Cmd+Option+Backspace on a Mac, and Delete permanently… in the menu of the files ask first and then delete them without the Trash. It runs in the background and can be stopped. A link is deleted without what it leads to, and what cannot be deleted is named.
