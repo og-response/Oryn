@@ -1394,7 +1394,7 @@ impl Window {
         }
         let typed = self.typed.as_ref().and_then(TypedPath::says);
         if let Some(why) = typed.or(tab.trouble.as_deref()) {
-            says = Some((why, self.jobs.offers(true)));
+            says = Some((why.into(), self.jobs.offers(true)));
         }
         self.parts.status.show(ui, &tab.open, says);
     }

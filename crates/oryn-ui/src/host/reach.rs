@@ -1,0 +1,154 @@
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+
+use organza_files::FileId;
+
+use super::past::Step;
+use super::{Task, aside_in};
+use crate::system::folded;
+
+#[derive(Debug, Default)]
+struct Paths(HashSet<PathBuf>);
+
+impl Paths {
+    fn of<'a>(paths: impl IntoIterator<Item = &'a Path>) -> Paths {
+        let folded = |path: &Path| PathBuf::from(folded(&path.to_string_lossy()));
+        Paths(paths.into_iter().map(folded).collect())
+    }
+
+    fn is_within(&self, other: &Paths) -> bool {
+        let held = |path: &PathBuf| path.ancestors().any(|above| other.0.contains(above));
+        !other.0.is_empty() && self.0.iter().any(held)
+    }
+
+    fn meets(&self, other: &Paths) -> bool {
+        self.is_within(other) || other.is_within(self)
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct Reach {
+    reads: Paths,
+    adds: Paths,
+    writes: Paths,
+}
+
+impl Reach {
+    pub fn of(task: &Task) -> Reach {
+        let all = |files: &[PathBuf]| Paths::of(files.iter().map(PathBuf::as_path));
+        let writes = |writes| Reach {
+            writes,
+            ..Reach::default()
+        };
+        match task {
+            Task::Put { files, to, moves } => {
+                let new = files
+                    .iter()
+                    .filter_map(|file| Some(to.join(file.file_name()?)));
+                let new: Vec<_> = new.collect();
+                let mut reach = writes(all(&new));
+                if *moves {
+                    reach.writes.0.extend(all(files).0);
+                } else {
+                    reach.reads = all(files);
+                }
+                reach
+            }
+            Task::NewFolder { folder, name } => Reach {
+                adds: Paths::of([folder.join(name).as_path()]),
+                ..Reach::default()
+            },
+            Task::Rename { folder, names } => {
+                let both = names.iter().flat_map(|(old, new)| [old, new]);
+                let mut both: Vec<_> = both.map(|name| folder.join(name)).collect();
+                both.extend((names.len() > 1).then(|| aside_in(folder)));
+                writes(all(&both))
+            }
+            Task::Trash(files) | Task::Delete(files) | Task::Permit(files, _) => writes(all(files)),
+            Task::Undo(_) => Reach::default(),
+        }
+    }
+
+    pub fn back(steps: &[Step]) -> Reach {
+        let both = |step| match step {
+            &Step::Moved {
+                ref before,
+                ref now,
+            }
+            | &Step::Thrown {
+                ref before,
+                ref now,
+            } => [Some(before), Some(now)],
+            Step::Copied { path, .. } | Step::Folder(path) => [Some(path), None],
+        };
+        let paths = steps.iter().flat_map(both).flatten();
+        Reach {
+            writes: Paths::of(paths.map(PathBuf::as_path)),
+            ..Reach::default()
+        }
+    }
+
+    pub fn meets(&self, other: &Reach) -> bool {
+        let one_way = |a: &Reach, b: &Reach| {
+            a.writes.meets(&b.reads) || a.writes.meets(&b.adds) || a.reads.is_within(&b.adds)
+        };
+        self.writes.meets(&other.writes)
+            || self.adds.meets(&other.adds)
+            || one_way(self, other)
+            || one_way(other, self)
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct Disks(Vec<FileId>);
+
+impl Disks {
+    pub fn of(task: &Task) -> Disks {
+        match task {
+            Task::Put { files, to, moves } => {
+                let from = files.iter().filter_map(|file| file.parent());
+                Disks::between(from.map(|from| (from, to.as_path())), !moves)
+            }
+            _ => Disks::default(),
+        }
+    }
+
+    pub fn back(steps: &[Step]) -> Disks {
+        let went = steps.iter().filter_map(Step::went);
+        let folders = went.filter_map(|(before, now)| Some((now.parent()?, before.parent()?)));
+        Disks::between(folders, false)
+    }
+
+    fn between<'a>(ways: impl Iterator<Item = (&'a Path, &'a Path)>, always: bool) -> Disks {
+        let disk = |path: &Path| FileId::of(&path.canonicalize().ok()?).ok();
+        let mut disks = Disks::default();
+        for (from, to) in ways.collect::<HashSet<_>>() {
+            if let (Some(from), Some(to)) = (disk(from), disk(to))
+                && (always || !from.is_on_disk_of(to))
+            {
+                disks.add(from);
+                disks.add(to);
+            }
+        }
+        disks
+    }
+
+    fn add(&mut self, disk: FileId) {
+        if !self.0.iter().any(|known| known.is_on_disk_of(disk)) {
+            self.0.push(disk);
+        }
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub fn meets(&self, other: &Disks) -> bool {
+        let has = |disk: &FileId| other.0.iter().any(|known| known.is_on_disk_of(*disk));
+        self.0.iter().any(has)
+    }
+}
+
+#[cfg(test)]
+#[path = "reach_tests.rs"]
+mod tests;
