@@ -124,8 +124,10 @@ impl Tags {
         self.map.retain(|_, v| !v.is_empty());
     }
 
-    pub fn moved(&mut self, pairs: &[(PathBuf, PathBuf)]) {
-        let mut carried = Vec::new();
+    /// Carries the tags of files that moved, all at the same time, and of what is in them. Returns
+    /// those of the files that they took the place of.
+    pub fn moved(&mut self, pairs: &[(PathBuf, PathBuf)]) -> Vec<(PathBuf, Vec<String>)> {
+        let (mut carried, mut replaced) = (Vec::new(), Vec::new());
         for (from, to) in pairs {
             let prefix = key(from);
             for k in self.within(&prefix) {
@@ -135,10 +137,20 @@ impl Tags {
         }
         for (_, to) in pairs {
             for k in self.within(&key(to)) {
-                self.map.remove(&k);
+                replaced.extend(self.map.remove(&k).map(|v| (PathBuf::from(k), v)));
             }
         }
         self.map.extend(carried);
+        replaced
+    }
+
+    /// Gives files that came back the tags that [`Tags::moved`] took from them.
+    pub fn give_back(&mut self, replaced: &[(PathBuf, Vec<String>)]) {
+        for (path, tags) in replaced {
+            for tag in tags {
+                self.set(std::slice::from_ref(path), tag, true);
+            }
+        }
     }
 
     fn within(&self, prefix: &str) -> Vec<String> {
@@ -278,6 +290,24 @@ mod tests {
         t.toggle(std::slice::from_ref(&old_file), "Blue");
         t.moved(&[(tmp.path().join("gone.txt"), old_file.clone())]);
         assert!(t.of(&old_file).is_empty());
+    }
+
+    #[test]
+    fn what_a_moved_file_took_the_place_of_gets_its_tags_back() {
+        let at = |path: &str| [PathBuf::from(path)];
+        let mut t = Tags::default();
+        t.set(&at("/a/x"), "Red", true);
+        t.set(&at("/b/x"), "Blue", true);
+        t.set(&at("/b/x/in"), "Green", true);
+        let before = t.clone();
+        let there = (PathBuf::from("/a/x"), PathBuf::from("/b/x"));
+        let back = (there.1.clone(), there.0.clone());
+        let replaced = t.moved(&[there]);
+        assert_eq!(t.of(Path::new("/b/x")), ["Red"]);
+        assert_eq!(replaced.len(), 2);
+        assert!(t.moved(&[back]).is_empty());
+        t.give_back(&replaced);
+        assert_eq!(t, before);
     }
 
     #[test]
