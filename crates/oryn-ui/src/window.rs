@@ -1260,7 +1260,7 @@ impl Window {
     fn show_path_of(&self, ui: &mut Ui, pane: &Pane) {
         let (open, list) = (pane.open(), pane.files.list());
         let most = match self.beside.paths {
-            Some(width) => toolbar::fitting(&open.trail, width),
+            Some(width) => toolbar::fitting(open, width),
             None => toolbar::most(self.beside.wide),
         };
         self.path_bar_of(pane).show_path(ui, list, open, most);

@@ -3,13 +3,14 @@
 use std::path::PathBuf;
 
 use organza::{
-    AccessNode, AccessValue, Color, Event, NodeId, Point, PointerButton, Role, WindowCommand,
-    point, size,
+    AccessNode, AccessValue, Color, Event, KeyModifiers, NodeId, Point, PointerButton, Role,
+    WindowCommand, point, size,
 };
-use oryn_ui::{Mode, Place, Setting, Settings, Theme, ToolbarPlace, View, Work};
+use oryn_ui::{Hit, Mode, Place, Setting, Settings, Theme, ToolbarPlace, View, Work};
 
 use crate::drag::{drag, framed, put};
 use crate::path::{NONE, enter, refuse, say};
+use crate::search::{begin, bring, end, hit, tabs};
 use crate::stage::{COMMAND, SHIFT, Stage};
 
 const SIDES: [&str; 2] = ["left", "right"];
@@ -710,5 +711,277 @@ fn a_press_on_files_or_a_button_of_the_mouse_ends_the_field_as_without_the_optio
             assert_eq!(stage.window.path(), Some(path), "{on}");
             assert_eq!(stage.ui.focused_input(), None, "{on}");
         }
+    }
+}
+
+fn found() -> Vec<Hit> {
+    vec![
+        hit("/home/Work/deep", "x.txt", 1000),
+        hit("/home/Photos/deep", "x.txt", 2000),
+    ]
+}
+
+fn other(side: &str) -> &'static str {
+    if side == "left" { "right" } else { "left" }
+}
+
+/// Goes to the pane on this side if it is not active.
+fn go_to(stage: &mut Stage, side: &str) {
+    if active(stage) != side {
+        stage.ui.focus(stage.files().id);
+        stage.key("tab");
+    }
+    assert_eq!(active(stage), side);
+}
+
+/// Two panes, with the results of a search in the open folder on this side.
+fn with_results(side: &str) -> Stage {
+    let mut stage = two();
+    stage.change("/home/Work", |names| names.push("b.txt".into()));
+    go_to(&mut stage, side);
+    let ticket = begin(&mut stage, "x");
+    bring(&mut stage, ticket, found());
+    end(&mut stage, ticket, false, 0);
+    stage
+}
+
+/// Whether the path that is called `name` says that it is of results.
+fn says_results(stage: &Stage, name: &str) -> bool {
+    let bar = stage.node(Role::Group, name).expect("the path").id;
+    let tree = stage.ui.access_tree();
+    tree.iter()
+        .any(|n| n.parent == Some(bar) && n.label == "Results in")
+}
+
+fn of_results(stage: &Stage, side: &str) -> bool {
+    says_results(stage, &format!("Path on the {side}"))
+}
+
+/// The path of the folder that is open on this side at first.
+fn way(side: &str) -> [&'static str; 3] {
+    let folder = if side == "left" { "Work" } else { "Photos" };
+    ["Disk", "home", folder]
+}
+
+/// A file of that folder.
+fn file(side: &str) -> &'static str {
+    if side == "left" { "b.txt" } else { "one.jpg" }
+}
+
+#[test]
+fn the_path_of_results_is_in_their_pane_whichever_is_active() {
+    for side in SIDES {
+        let mut stage = two();
+        go_to(&mut stage, side);
+        let ticket = begin(&mut stage, "x");
+        let right = |stage: &Stage, what: &str| {
+            assert!(of_results(stage, side), "{side}: {what}");
+            assert!(!of_results(stage, other(side)), "{side}: {what}");
+            for side in SIDES {
+                assert_eq!(crumbs(stage, side), way(side), "{side}: {what}");
+            }
+        };
+        right(&stage, "the search goes on");
+        for what in ["the other pane is active", "their pane is active"] {
+            stage.key("tab");
+            right(&stage, what);
+            bring(&mut stage, ticket, found());
+            right(&stage, what);
+        }
+        stage.key("tab");
+        end(&mut stage, ticket, false, 0);
+        right(&stage, "it ends beside the active pane");
+        // The path at the top is that of the active pane.
+        set(&mut stage, false);
+        assert!(!says_results(&stage, "Path"));
+        stage.key("tab");
+        assert!(says_results(&stage, "Path"));
+        set(&mut stage, true);
+        right(&stage, "each pane has its path again");
+        // The folder is in the tab before.
+        stage.key_with("w", COMMAND);
+        assert!(!of_results(&stage, side));
+        assert_eq!(crumbs(&stage, side), way(side));
+    }
+}
+
+#[test]
+fn a_folder_in_the_path_of_results_opens_beside_them_in_their_pane() {
+    for side in SIDES {
+        for from in SIDES {
+            let mut stage = with_results(side);
+            go_to(&mut stage, from);
+            let at = crumb(&stage, side, "home").bounds.center();
+            click_slowly(&mut stage, at);
+            let what = format!("results on the {side}, pressed from the {from}");
+            assert_eq!(active(&stage), side, "{what}");
+            assert_eq!(crumbs(&stage, side), ["Disk", "home"], "{what}");
+            assert!(!of_results(&stage, side), "{what}");
+            assert_eq!(crumbs(&stage, other(side)), way(other(side)), "{what}");
+            assert_eq!(tabs(&stage), [way(side)[2], "Search: x", "home"], "{what}");
+        }
+    }
+}
+
+#[test]
+fn a_path_of_results_takes_no_files() {
+    let files = [PathBuf::from("/other/x.txt")];
+    for side in SIDES {
+        let mut stage = with_results(side);
+        go_to(&mut stage, other(side));
+        for button in bar(&stage, side).1 {
+            let (at, what) = (button.bounds.center(), format!("{side}: {}", button.label));
+            stage.ui.files_over(at, &files);
+            stage.settle();
+            assert_eq!(framed(&stage), None, "{what}");
+            stage.ui.files_drop(at, files.to_vec());
+            stage.settle();
+            assert_eq!(stage.window.next_work(), None, "{what}");
+            let from = stage.middle(file(other(side)));
+            drag(&mut stage, from, at);
+            assert_eq!(framed(&stage), None, "{what}");
+            stage.ui.dispatch(Event::MouseUp { pos: at });
+            stage.settle();
+            assert_eq!(stage.window.next_work(), None, "{what}");
+        }
+        // The path of the folder beside them does.
+        let home = crumb(&stage, other(side), "home").bounds.center();
+        assert!(stage.ui.files_over(home, &files));
+        assert!(stage.ui.files_drop(home, files.to_vec()));
+        stage.settle();
+        let right = put(&["/other/x.txt"], Place::At("/home".into()), false);
+        assert_eq!(stage.window.next_work(), right, "{side}");
+    }
+}
+
+#[test]
+fn a_result_is_not_dragged_to_a_path() {
+    for side in SIDES {
+        let mut stage = with_results(side);
+        for to in SIDES {
+            let at = crumb(&stage, to, "home").bounds.center();
+            let from = stage.middle("x.txt");
+            drag(&mut stage, from, at);
+            assert_eq!(framed(&stage), None, "from the {side} to the {to}");
+            stage.ui.dispatch(Event::MouseUp { pos: at });
+            stage.settle();
+            assert_eq!(stage.window.next_work(), None);
+        }
+    }
+}
+
+#[test]
+fn the_field_opens_in_the_path_of_results_and_leaves_them_in_their_tab() {
+    for side in SIDES {
+        let folder = format!("/home/{}", way(side)[2]);
+        for by_mouse in [false, true] {
+            let mut stage = with_results(side);
+            if by_mouse {
+                go_to(&mut stage, other(side));
+                let at = empty(&stage, side).bounds.center();
+                click_slowly(&mut stage, at);
+            } else {
+                stage.key_with("l", COMMAND);
+            }
+            assert_eq!(active(&stage), side);
+            assert_eq!(field(&stage), Some((side, folder.clone())));
+            stage.key("escape");
+            assert_eq!(field(&stage), None);
+            assert!(of_results(&stage, side));
+            assert_eq!(crumbs(&stage, side), way(side));
+            // A press in the other pane brings the path back too.
+            stage.key_with("l", COMMAND);
+            let files = stage.side(other(side)).bounds;
+            click_slowly(&mut stage, point(files.x + 40., files.bottom() - 20.));
+            assert_eq!((active(&stage), field(&stage)), (other(side), None));
+            assert!(of_results(&stage, side));
+            go_to(&mut stage, side);
+            stage.key_with("l", COMMAND);
+            let ticket = enter(&mut stage, "/home");
+            say(&mut stage, ticket, "/home", None);
+            stage.settle();
+            assert_eq!(crumbs(&stage, side), ["Disk", "home"]);
+            assert_eq!(tabs(&stage), [way(side)[2], "Search: x", "home"]);
+            assert_eq!(crumbs(&stage, other(side)), way(other(side)));
+        }
+    }
+}
+
+#[test]
+fn the_path_of_results_fits_a_narrow_pane() {
+    let mut stage = two();
+    let path = "/ten letter/ten letter/ten letter/ten letter";
+    stage.disk.push((path, Vec::new()));
+    stage.window.visit(path);
+    stage.settle();
+    let narrow = 2. * 440. + 224. + 268.;
+    resize(&mut stage, narrow);
+    assert_eq!(crumbs(&stage, "right").len(), 3);
+    begin(&mut stage, "x");
+    for active in ["right", "left"] {
+        go_to(&mut stage, active);
+        for (width, folders) in [(880., 2), (narrow, 2), (3000., 4)] {
+            resize(&mut stage, width);
+            let what = format!("{width} wide, the {active} is active");
+            assert!(of_results(&stage, "right"), "{what}");
+            assert_eq!(crumbs(&stage, "right").len(), folders, "{what}");
+            let (bar, inside) = bar(&stage, "right");
+            for node in &inside {
+                let b = node.bounds;
+                let is_in = b.x >= bar.bounds.x && b.right() <= bar.bounds.right() + 0.5;
+                assert!(is_in, "{what}: {b:?}");
+            }
+            assert!(empty(&stage, "right").bounds.w >= 24., "{what}");
+        }
+    }
+}
+
+#[test]
+fn results_keep_their_rules_with_a_path_in_each_pane() {
+    let new = |stage: &Stage| stage.node(Role::Button, "New folder").is_some();
+    for side in SIDES {
+        let mut stage = with_results(side);
+        assert!(!new(&stage), "{side}");
+        // Properties take the files of one folder.
+        stage.click("x.txt");
+        let (key, held) = if cfg!(target_os = "macos") {
+            ("i", COMMAND)
+        } else {
+            let option = KeyModifiers {
+                option: true,
+                ..KeyModifiers::default()
+            };
+            ("enter", option)
+        };
+        stage.key_with(key, held);
+        assert!(stage.window.next_examine().is_none());
+        assert!(stage.node(Role::Dialog, "Properties").is_none());
+        go_to(&mut stage, other(side));
+        assert!(new(&stage), "{side}: a folder is active");
+        // A result is compared with a file of the folder beside.
+        let name = file(other(side));
+        let at = stage.middle(name);
+        stage.press_with(PointerButton::Secondary, at);
+        let item = stage.node(Role::MenuItem, "Compare files");
+        stage.click_at(item.expect("the item").bounds.center());
+        let Some(Work::Compare(both)) = stage.window.next_work() else {
+            panic!("{side}: it does not compare");
+        };
+        let place = |parent: &str, name: &str| Place::Inside {
+            parent: parent.into(),
+            name: name.into(),
+        };
+        let folder = format!("/home/{}", way(other(side))[2]);
+        assert!(both.contains(&place(&folder, name)), "{both:?}");
+        let result = |place: &Place| {
+            found().iter().any(|hit| {
+                *place
+                    == Place::Inside {
+                        parent: hit.parent.clone(),
+                        name: hit.name.clone(),
+                    }
+            })
+        };
+        assert!(both.iter().any(result), "{both:?}");
     }
 }

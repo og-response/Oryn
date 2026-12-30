@@ -38,12 +38,18 @@ pub(crate) fn most(wide: bool) -> usize {
     CRUMBS[usize::from(!wide)]
 }
 
+/// What stands before the folder that was searched, in the path of its results.
+const RESULTS: &str = "Results in";
+
 /// How many of the last folders of a path have room in a pane that is `width`
 /// wide. The open folder and the one it is in always stay.
-pub(crate) fn fitting(trail: &[Crumb], width: f32) -> usize {
+pub(crate) fn fitting(open: &Open, width: f32) -> usize {
     // What is left beside the edges, the mark for the other folders and the empty place.
     let mut room = width - 80.;
-    let last = trail.iter().rev().take(CRUMBS[0]);
+    if open.is_results() {
+        room -= RESULTS.len() as f32 * LETTER + AROUND;
+    }
+    let last = open.trail.iter().rev().take(CRUMBS[0]);
     let fits = last.take_while(|crumb| {
         room -= (crumb.label.chars().count() as f32 * LETTER).min(WIDEST) + AROUND;
         room >= 0.
@@ -322,7 +328,7 @@ impl PathBar {
         let (path, trail) = (self.root(), &open.trail);
         ui.clear_children(path);
         if open.is_results() {
-            let words = line("Results in").flex_shrink_0().px(8.);
+            let words = line(RESULTS).flex_shrink_0().px(8.);
             ui.append(path, words.text_color(self.kit.colors.muted));
         }
         let hidden = trail.len().saturating_sub(most);
