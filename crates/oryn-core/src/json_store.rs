@@ -2,6 +2,7 @@ use std::fmt;
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::de::{DeserializeOwned, Deserializer, MapAccess, Visitor};
 use serde::{Deserialize, Serialize, Serializer};
@@ -53,14 +54,21 @@ pub fn load<T: DeserializeOwned>(path: &Path, accept: impl FnOnce(&T) -> bool) -
     value
 }
 
+/// Writes a file of its own beside the old one and puts it in its place, so that the file is whole
+/// also when another Oryn saves at the same time.
 pub fn save<T: Serialize + ?Sized>(path: &Path, value: &T) -> std::io::Result<()> {
+    static SAVES: AtomicU64 = AtomicU64::new(0);
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
     let text = serde_json::to_string_pretty(value).map_err(std::io::Error::other)?;
-    let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, text)?;
-    fs::rename(tmp, path)
+    let (process, save) = (std::process::id(), SAVES.fetch_add(1, Ordering::Relaxed));
+    let tmp = path.with_extension(format!("json.{process}-{save}.tmp"));
+    let done = fs::write(&tmp, text).and_then(|()| fs::rename(&tmp, path));
+    if done.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    done
 }
 
 /// Changes one value in the object in the file, and keeps all others as they are written there, also
@@ -166,7 +174,7 @@ mod tests {
         let file = tmp.path().join("deep").join("sample.json");
         save(&file, &Sample { n: 3 }).unwrap();
         assert_eq!(fs::read_to_string(&file).unwrap(), "{\n  \"n\": 3\n}");
-        assert!(!tmp.path().join("deep").join("sample.json.tmp").exists());
+        assert_eq!(fs::read_dir(tmp.path().join("deep")).unwrap().count(), 1);
         assert_eq!(load::<Sample>(&file, |_| true), Some(Sample { n: 3 }));
     }
 
@@ -216,6 +224,39 @@ mod tests {
     }
 
     #[test]
+    fn saves_at_the_same_time_leave_a_whole_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("sample.json");
+        let (short, long) = (vec![1], vec![2; 2000]);
+        for _ in 0..200 {
+            let gate = std::sync::Barrier::new(2);
+            std::thread::scope(|scope| {
+                for value in [&short, &long] {
+                    let (file, gate) = (&file, &gate);
+                    scope.spawn(move || {
+                        gate.wait();
+                        // Windows may refuse one of two renames. The other is whole.
+                        let done = save(file, value);
+                        assert!(done.is_ok() || cfg!(windows), "{done:?}");
+                    });
+                }
+            });
+            let kept = load::<Vec<u32>>(&file, |_| true).expect("a whole file");
+            assert!(kept == short || kept == long);
+        }
+        assert_eq!(fs::read_dir(tmp.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn a_save_that_fails_leaves_nothing_behind() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("sample.json");
+        fs::create_dir(&file).unwrap();
+        assert!(save(&file, &Sample { n: 1 }).is_err());
+        assert_eq!(fs::read_dir(tmp.path()).unwrap().count(), 1);
+    }
+
+    #[test]
     fn set_changes_one_value_and_keeps_the_others_as_they_are_written() {
         let tmp = tempfile::tempdir().unwrap();
         let file = tmp.path().join("sample.json");
@@ -235,7 +276,7 @@ mod tests {
         set(&file, "more", "x").unwrap();
         let new = new.replace("}\n}", "},\n  \"more\": \"x\"\n}");
         assert_eq!(fs::read_to_string(&file).unwrap(), new);
-        assert!(!tmp.path().join("sample.json.tmp").exists());
+        assert_eq!(fs::read_dir(tmp.path()).unwrap().count(), 1);
     }
 
     #[test]
