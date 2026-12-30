@@ -583,15 +583,17 @@ impl Window {
                     self.show_status(ui);
                 }
             }
+            self.settle_path(ui, Some(&message));
             self.update(ui, message);
         }
-        self.settle_path(ui);
+        self.settle_path(ui, None);
         // A screen reader may have moved the focus into the other pane.
         if self.focus_is_beside(ui) {
             self.switch_pane(ui);
         }
-        // Without a focus the page does not hear Shift+Tab, which would go there.
-        if self.beside.two && ui.focused().is_none() && ui.overlays().is_empty() {
+        // A dialog may give the keyboard back to what is gone. Without a focus the
+        // page does not hear Shift+Tab, which would go to the pane beside.
+        if ui.focused().is_none() && ui.overlays().is_empty() {
             self.pane.files.focus(ui);
         }
     }
@@ -612,7 +614,6 @@ impl Window {
     }
 
     fn switch_pane(&mut self, ui: &mut Ui) {
-        self.close_path(ui);
         let Some(other) = self.other.as_mut().filter(|other| other.shown) else {
             return;
         };
@@ -727,7 +728,6 @@ impl Window {
             Message::ToggleHidden => self.show_hidden(ui, !view.hidden),
             Message::ToggleFavourite(folder) => self.toggle_favourite(folder),
             Message::PlaceMenu { path, at } => {
-                self.close_path(ui);
                 let kit = &self.parts.kit;
                 kit.menus.open_menu(ui, at, menus::place(&kit.inbox, path));
             }
@@ -850,7 +850,6 @@ impl Window {
     }
 
     fn open_file_menu(&mut self, ui: &mut Ui, at: organza::Point) {
-        self.close_path(ui);
         let open = self.pane.open();
         let kit = &self.parts.kit;
         let folder = selected_folder(open);

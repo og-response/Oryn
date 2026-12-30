@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use organza::{
     AccessValue, Color, EditCommand, Event, NodeId, PointerButton, Role, WindowCommand, point, size,
 };
-use oryn_ui::{FoundPath, Mode, Outcome, PlaceGroup, Theme, View, Work};
+use oryn_ui::{FoundPath, Mode, Outcome, Place, PlaceGroup, Theme, View, Work};
 
 use crate::stage::{COMMAND, SHIFT, Stage, folder};
 use crate::work::clashes;
@@ -44,6 +44,16 @@ fn crumbs(stage: &Stage) -> Vec<String> {
     tree.retain(|n| n.parent == Some(path) && n.role == Role::Button);
     let labels = tree.into_iter().map(|n| n.label);
     labels.filter(|label| label != "Type a path").collect()
+}
+
+/// The text of every field in the window, also under a dialog.
+fn fields(stage: &Stage) -> Vec<String> {
+    let (mut found, mut nodes) = (Vec::new(), vec![stage.ui.root()]);
+    while let Some(node) = nodes.pop() {
+        found.extend(stage.ui.input_text(node).map(String::from));
+        nodes.extend(stage.ui.children(node));
+    }
+    found
 }
 
 /// Brings the listing of a folder with one file in it.
@@ -462,6 +472,104 @@ fn a_dialog_and_a_panel_keep_the_key() {
     stage.open_view_panel();
     stage.key_with("l", COMMAND);
     assert_eq!(field(&stage), None);
+}
+
+/// Presses a control as a mouse does, or as a screen reader does, which leaves
+/// the keyboard where it is.
+fn use_control(stage: &mut Stage, label: &str, by_mouse: bool) {
+    let mut tree = stage.ui.access_tree().into_iter();
+    let control = tree.find(|n| n.label == label && n.can_press);
+    let control = control.unwrap_or_else(|| panic!("no {label}"));
+    if by_mouse {
+        stage.click_at(control.bounds.center());
+    } else {
+        stage.ui.access_press(control.id);
+        stage.settle();
+    }
+}
+
+/// Whether the window asks the host for the folder that was typed.
+fn goes_to_photos(stage: &mut Stage) -> bool {
+    let mut asked = std::iter::from_fn(|| stage.window.next_list());
+    asked.any(|request| request.place == Place::At("/home/Photos".into()))
+}
+
+#[test]
+fn what_opens_a_dialog_or_a_panel_ends_the_look_for_the_folder() {
+    let trash = if cfg!(windows) {
+        "Recycle Bin"
+    } else {
+        "Trash"
+    };
+    for by_mouse in [true, false] {
+        for label in [
+            "New folder",
+            "View: List",
+            "Rename",
+            trash,
+            "Details",
+            "Hide sidebar",
+            "Two panes",
+        ] {
+            // Without a mouse the field stays for it, as with its key.
+            if label == "Two panes" && !by_mouse {
+                continue;
+            }
+            let mut stage = typing();
+            let ticket = enter(&mut stage, "/home/Photos");
+            use_control(&mut stage, label, by_mouse);
+            let mut left = fields(&stage);
+            left.retain(|text| text == "/home/Photos");
+            assert!(left.is_empty(), "{label}");
+            say(&mut stage, ticket, "/home/Photos", None);
+            assert!(!goes_to_photos(&mut stage), "{label}");
+            assert_eq!(stage.window.path(), Some("/home"), "{label}");
+        }
+    }
+    for item in [
+        "Copy to…",
+        "Move to…",
+        "Rename",
+        "New folder",
+        "Delete permanently…",
+    ] {
+        let mut stage = typing();
+        let ticket = enter(&mut stage, "/home/Photos");
+        let on = if item == "New folder" {
+            let files = stage.files().bounds;
+            point(files.x + 300., files.bottom() - 20.)
+        } else {
+            stage.middle("b.txt")
+        };
+        stage.press_with(PointerButton::Secondary, on);
+        let node = stage.node(Role::MenuItem, item);
+        let node = node.unwrap_or_else(|| panic!("no {item}"));
+        stage.click_at(node.bounds.center());
+        assert!(!stage.ui.overlays().is_empty(), "{item}");
+        say(&mut stage, ticket, "/home/Photos", None);
+        assert!(!goes_to_photos(&mut stage), "{item}");
+    }
+}
+
+#[test]
+fn an_answer_under_a_question_of_the_host_counts() {
+    for quit in [false, true] {
+        let mut stage = typing();
+        let ticket = enter(&mut stage, "/home/Photos");
+        if quit {
+            assert!(stage.window.ask_to_quit(&mut stage.ui));
+        } else {
+            stage.window.ask(&mut stage.ui, clashes());
+        }
+        stage.settle();
+        say(&mut stage, ticket, "/home/Photos", None);
+        stage.settle();
+        assert_eq!(stage.window.path(), Some("/home/Photos"));
+        assert!(!stage.ui.overlays().is_empty(), "the question stays");
+        stage.key("escape");
+        assert!(stage.ui.overlays().is_empty() && files_have_keys(&stage));
+        assert_eq!(crumbs(&stage), ["Disk", "home", "Photos"]);
+    }
 }
 
 #[test]
