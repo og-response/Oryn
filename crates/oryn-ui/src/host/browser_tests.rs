@@ -6,12 +6,19 @@ use organza::{AccessNode, AccessValue, EditCommand, Event, Role, div, size};
 
 use super::super::state::State;
 use super::*;
-use crate::Mode;
-use crate::Place;
+use crate::{Mode, Place};
 
 struct Desk {
     ui: Ui,
     browser: Browser,
+}
+
+/// The settings with this value for the update check, and the others as they start.
+fn only(updates: Option<bool>) -> Settings {
+    Settings {
+        updates,
+        ..Settings::default()
+    }
 }
 
 impl Desk {
@@ -24,7 +31,7 @@ impl Desk {
         let mut ui = Ui::new(text, size(1200., 800.), 2., div().size_full());
         let mut browser = Browser::new(&mut ui, folder, None, View::default(), files, || {});
         let updates = Some(true);
-        browser.show_settings(&mut ui, Settings { updates });
+        browser.show_settings(&mut ui, only(updates));
         browser.set = Some(Box::new(|_| Ok(())));
         Desk { ui, browser }
     }
@@ -1066,8 +1073,7 @@ fn the_switch_stops_the_looks_and_on_looks_at_once() {
 fn an_oryn_that_starts_with_the_switch_off_looks_only_once_it_is_on() {
     let mut desk = Desk::new();
     let updates = Some(false);
-    desk.browser
-        .show_settings(&mut desk.ui, Settings { updates });
+    desk.browser.show_settings(&mut desk.ui, only(updates));
     let looks = Arc::new(AtomicUsize::new(0));
     let count = looks.clone();
     desk.browser.look_for_newer(Arc::new(move || {
@@ -1171,7 +1177,7 @@ fn the_window_gets_what_it_starts_with() {
             Ok(shown.to_vec())
         })),
         updates: Some(look),
-        settings: Settings { updates },
+        settings: only(updates),
         set: Some(Box::new(move |setting| {
             set.lock().unwrap().push(format!("{setting:?}"));
             Ok(())
@@ -1217,7 +1223,7 @@ fn a_setting_is_kept_as_the_switch_shows_it() {
     let asked = Arc::new(Mutex::new(Vec::new()));
     let heard = asked.clone();
     desk.browser.set = Some(Box::new(move |setting| {
-        heard.lock().unwrap().push(setting);
+        heard.lock().unwrap().push(setting.clone());
         Ok(())
     }));
     desk.switch();
@@ -1230,8 +1236,7 @@ fn a_setting_is_kept_as_the_switch_shows_it() {
 fn the_panel_says_so_when_nothing_can_look_for_updates() {
     let mut desk = Desk::new();
     let updates = None;
-    desk.browser
-        .show_settings(&mut desk.ui, Settings { updates });
+    desk.browser.show_settings(&mut desk.ui, only(updates));
     let (look, _go, looks) = slow("9.9.9");
     desk.browser.look_for_newer(look);
     desk.frame_at(Instant::now() + LOOK_AGAIN);
@@ -1244,4 +1249,25 @@ fn the_panel_says_so_when_nothing_can_look_for_updates() {
     assert!(!desk.shows("because"));
     let tree = desk.ui.access_tree();
     assert!(tree.iter().all(|node| node.role != Role::Switch));
+}
+
+#[test]
+fn the_settings_look_for_programs_each_time_they_open() {
+    let mut desk = Desk::new();
+    let looks = Arc::new(AtomicUsize::new(0));
+    let count = looks.clone();
+    desk.browser.comparers = Some(Arc::new(move || {
+        match count.fetch_add(1, Ordering::SeqCst) {
+            0 => Vec::new(),
+            _ => vec!["Meld".into()],
+        }
+    }));
+    desk.frame();
+    assert_eq!(looks.load(Ordering::SeqCst), 0);
+    for words in ["Oryn found no program", "Opens two files"] {
+        desk.press("cmd-,");
+        desk.wait_for(words);
+        desk.press("escape");
+    }
+    assert_eq!(looks.load(Ordering::SeqCst), 2);
 }

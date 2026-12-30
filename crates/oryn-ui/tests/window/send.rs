@@ -370,9 +370,14 @@ fn the_keys_stay_in_the_dialog() {
 
 #[test]
 fn the_dialog_and_the_settings_open_only_one_at_a_time() {
-    for (first, title, others) in [
-        ("f5", "Copy 1 item to", &["cmd-,"][..]),
-        ("cmd-,", "Settings", &["f5", "f6"]),
+    for (first, title, others, asked) in [
+        ("f5", "Copy 1 item to", &["cmd-,"][..], None),
+        (
+            "cmd-,",
+            "Settings",
+            &["f5", "f6"],
+            Some(Work::FindComparers),
+        ),
     ] {
         let mut stage = Stage::new(Mode::List);
         stage.click("b.txt");
@@ -386,6 +391,7 @@ fn the_dialog_and_the_settings_open_only_one_at_a_time() {
             assert_eq!(dialog(&stage).as_deref(), Some(title), "{key}");
             assert_eq!(stage.ui.overlays().len(), 1);
         }
+        assert_eq!(stage.window.next_work(), asked);
         assert_eq!(stage.window.next_work(), None);
         stage.key("escape");
         assert_eq!(dialog(&stage), None);

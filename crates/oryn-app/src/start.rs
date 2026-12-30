@@ -3,6 +3,7 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use oryn_core::compare::{Comparer, Places, Program, check_command};
 use oryn_core::favorites::Favorites;
 use oryn_core::plain_error::plain_error;
 use oryn_core::settings::Settings;
@@ -31,23 +32,55 @@ fn start(settings: Settings, can_look: bool) -> Start {
         updates: can_look.then(|| look_in(Arc::new(GitHubUpdates::default()))),
         settings: oryn_ui::Settings {
             updates: can_look.then_some(settings.check_updates),
+            compare: shown_comparer(settings.compare_with),
+            comparers: None,
         },
         set: Some(Box::new(set)),
         read: Some(Arc::new(read)),
+        comparers: Some(Arc::new(|| names(&Places::here().programs()))),
         ..Start::default()
     }
 }
 
-fn set(setting: Setting) -> Result<(), String> {
+fn set(setting: &Setting) -> Result<(), String> {
     let file = Settings::path().ok_or("There is no folder to keep it in")?;
     change_setting(&file, setting).map_err(|error| plain_error(&error.to_string()))
 }
 
 /// Changes one value in `file`, which another Oryn may have changed since this one read it.
-fn change_setting(file: &Path, setting: Setting) -> io::Result<()> {
+fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
     match setting {
-        Setting::Updates(on) => Settings::save_check_updates(file, on),
+        Setting::Updates(on) => Settings::save_check_updates(file, *on),
+        Setting::Compare(with) => {
+            if let oryn_ui::Comparer::Command(line) = with {
+                check_command(line).map_err(io::Error::other)?;
+            }
+            Settings::save_compare_with(file, &saved_comparer(with))
+        }
     }
+}
+
+fn shown_comparer(with: Comparer) -> oryn_ui::Comparer {
+    match with {
+        Comparer::Automatic => oryn_ui::Comparer::Automatic,
+        Comparer::Program(name) => oryn_ui::Comparer::Program(name),
+        Comparer::Command(line) => oryn_ui::Comparer::Command(line),
+    }
+}
+
+fn saved_comparer(with: &oryn_ui::Comparer) -> Comparer {
+    match with {
+        oryn_ui::Comparer::Automatic => Comparer::Automatic,
+        oryn_ui::Comparer::Program(name) => Comparer::Program(name.clone()),
+        oryn_ui::Comparer::Command(line) => Comparer::Command(line.clone()),
+    }
+}
+
+fn names(programs: &[Program]) -> Vec<String> {
+    programs
+        .iter()
+        .map(|program| program.name.clone())
+        .collect()
 }
 
 /// The saved favourites. A list that the user has emptied stays empty.
@@ -237,12 +270,12 @@ mod tests {
         let room = Room::new("two-settings");
         let file = room.0.join("settings.json");
         let mut other = Settings::load_from(&file);
-        change_setting(&file, Setting::Updates(false)).expect("it is kept");
+        change_setting(&file, &Setting::Updates(false)).expect("it is kept");
         assert!(!Settings::load_from(&file).check_updates, "a new file");
         // The other window started before that, and saves a value that this one does not show.
         other.tray = 5;
         other.save_to(&file).expect("it is kept");
-        change_setting(&file, Setting::Updates(false)).expect("it is kept");
+        change_setting(&file, &Setting::Updates(false)).expect("it is kept");
         let kept = Settings::load_from(&file);
         assert_eq!((kept.tray, kept.check_updates), (5, false));
     }
@@ -252,7 +285,7 @@ mod tests {
         let room = Room::new("damaged-settings");
         let file = room.0.join("settings.json");
         std::fs::write(&file, "{ \"tray\": 5, ").expect("a file");
-        let error = change_setting(&file, Setting::Updates(false)).expect_err("it is damaged");
+        let error = change_setting(&file, &Setting::Updates(false)).expect_err("it is damaged");
         assert!(error.to_string().contains("settings.json is damaged"));
         assert_eq!(std::fs::read_to_string(&file).unwrap(), "{ \"tray\": 5, ");
     }
@@ -267,6 +300,33 @@ mod tests {
             let start = start(saved, true);
             assert_eq!(start.settings.updates, Some(on));
             assert!(start.updates.is_some() && start.set.is_some());
+        }
+    }
+
+    #[test]
+    fn a_command_that_cannot_be_is_not_kept() {
+        let room = Room::new("command");
+        let file = room.0.join("settings.json");
+        let change = |line: &str| {
+            let with = oryn_ui::Comparer::Command(line.into());
+            change_setting(&file, &Setting::Compare(with))
+        };
+        let error = change("\"mydiff").expect_err("no closing quote");
+        assert_eq!(error.to_string(), "Missing closing quote.");
+        assert!(!file.exists());
+        // It may come later, as with a disk that is away.
+        change("mydiff -x").expect("it is kept");
+        let shown = start(Settings::load_from(&file), true).settings.compare;
+        assert_eq!(shown, oryn_ui::Comparer::Command("mydiff -x".into()));
+        for with in [
+            oryn_ui::Comparer::Program("Meld".into()),
+            oryn_ui::Comparer::Automatic,
+        ] {
+            change_setting(&file, &Setting::Compare(with.clone())).expect("it is kept");
+            assert_eq!(
+                start(Settings::load_from(&file), true).settings.compare,
+                with
+            );
         }
     }
 

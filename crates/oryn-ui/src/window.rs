@@ -28,7 +28,7 @@ use crate::menus;
 use crate::message::{Inbox, Message, Step, for_key};
 use crate::panels::ViewPanel;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
-use crate::settings::{Setting, Settings, SettingsPanel};
+use crate::settings::{Comparer, Setting, Settings, SettingsPanel};
 use crate::sidebar::{self, PlaceGroup, Sidebar};
 use crate::status::{Offer, Status};
 use crate::system::{MAC, folded};
@@ -365,7 +365,7 @@ impl Window {
     /// kept.
     pub fn set_settings(&mut self, ui: &mut Ui, settings: Settings, trouble: Option<&str>) {
         self.settings = settings;
-        match (&self.settings_panel, trouble) {
+        match (&mut self.settings_panel, trouble) {
             (Some(panel), _) => panel.show(ui, &self.settings, trouble),
             // It was closed in the frame of the press.
             (None, Some(why)) => self.say(ui, why),
@@ -742,6 +742,8 @@ impl Window {
                 self.close_path(ui);
                 let panel = SettingsPanel::open(ui, &self.parts.kit, &self.settings);
                 self.settings_panel = Some(panel);
+                // One may have been installed since the last time.
+                self.jobs.ask(Work::FindComparers);
             }
             Message::CloseSettings => self.close_settings(ui),
             Message::ToggleUpdates => {
@@ -749,7 +751,32 @@ impl Window {
                     *on = !*on;
                     self.jobs.ask(Work::Set(Setting::Updates(*on)));
                 }
-                self.set_settings(ui, self.settings, None);
+                self.set_settings(ui, self.settings.clone(), None);
+            }
+            Message::CompareWith(with) => {
+                if let Some(panel) = &mut self.settings_panel {
+                    panel.leave_command();
+                }
+                self.settings.compare = with.clone();
+                self.jobs.ask(Work::Set(Setting::Compare(with)));
+                self.set_settings(ui, self.settings.clone(), None);
+            }
+            Message::OwnCommand => {
+                if let Some(panel) = &mut self.settings_panel {
+                    panel.ask_for_command(ui);
+                }
+            }
+            Message::TypeCommand => {
+                if let Some(panel) = &self.settings_panel {
+                    panel.show_command(ui);
+                }
+            }
+            Message::KeepCommand => {
+                // The field keeps what is typed when the host cannot keep it.
+                if let Some(command) = self.settings_panel.as_ref().and_then(|p| p.command(ui)) {
+                    let with = Comparer::Command(command);
+                    self.jobs.ask(Work::Set(Setting::Compare(with)));
+                }
             }
             Message::Press { tile, press, held } => {
                 let index = self.pane.files.tile_at(tile, press.local);

@@ -11,7 +11,7 @@ use organza::{
 use organza_files::{Entry, ListingBuilder};
 use oryn_ui::{
     Crumb, FileView, Folder, Mode, Place, PlaceGroup, PlaceKind, Settings, SidebarPlace, View,
-    Window,
+    Window, Work,
 };
 
 pub const SHIFT: KeyModifiers = KeyModifiers {
@@ -318,10 +318,18 @@ impl Stage {
 
     /// Opens the Settings panel with the key, where the update check has this value.
     pub fn open_settings(&mut self, updates: Option<bool>) {
-        let settings = Settings { updates };
+        self.show_settings(Settings {
+            updates,
+            ..Settings::default()
+        });
+    }
+
+    /// Opens the Settings panel with these values.
+    pub fn show_settings(&mut self, settings: Settings) {
         self.window.set_settings(&mut self.ui, settings, None);
         self.key_with(",", COMMAND);
         assert!(self.node(Role::Dialog, "Settings").is_some());
+        assert_eq!(self.window.next_work(), Some(Work::FindComparers));
     }
 
     pub fn click(&mut self, label: &str) {

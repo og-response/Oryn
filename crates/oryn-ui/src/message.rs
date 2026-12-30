@@ -13,6 +13,7 @@ use crate::carry::Goal;
 use crate::contents::Way;
 use crate::folder::Place;
 use crate::rename::Letters;
+use crate::settings::Comparer;
 use crate::system::MAC;
 use crate::view::{Mode, RowHeight};
 use crate::work::Choice;
@@ -59,6 +60,12 @@ pub(crate) enum Message {
     CloseSettings,
     /// Look for updates of Oryn, or stop that.
     ToggleUpdates,
+    /// Compare files with this, or show the field for a command of the user.
+    CompareWith(Comparer),
+    OwnCommand,
+    /// The command in the field changed, or is to be kept.
+    TypeCommand,
+    KeepCommand,
     /// A press on a tile of the files, or beside them. When it is `held`, a
     /// release or a drag follows.
     Press {
