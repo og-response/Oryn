@@ -146,6 +146,7 @@ impl Pane {
         }
         self.shown = shown;
         self.files.stand(ui, stand);
+        self.files.name(ui, self.open().label());
         self.mark(ui);
     }
 
@@ -166,6 +167,7 @@ impl Pane {
     /// Shows the folder that came to the front.
     pub fn show_folder(&mut self, ui: &mut Ui, arrival: Arrival) {
         self.files.refill(ui, &self.tabs[self.current].open);
+        self.files.name(ui, self.open().label());
         self.files.scroll_to(ui, arrival.offset);
         self.reveal(ui, arrival.cursor);
         // The pictures of another folder go.

@@ -247,8 +247,10 @@ impl Stage {
 
     /// The list of files on the "left" or on the "right" of two panes.
     pub fn side(&self, side: &str) -> AccessNode {
-        let list = self.node(Role::List, &format!("Files on the {side}"));
-        list.unwrap_or_else(|| panic!("no pane on the {side}"))
+        let (mut tree, end) = (self.ui.access_tree(), format!("iles on the {side}"));
+        tree.retain(|n| n.role == Role::List && n.label.ends_with(&end));
+        tree.pop()
+            .unwrap_or_else(|| panic!("no pane on the {side}"))
     }
 
     /// The tiles of a list, from the first to the last on the screen.
