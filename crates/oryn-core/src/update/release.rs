@@ -1,3 +1,4 @@
+use anyhow::{Context, Result};
 use serde::Deserialize;
 
 /// The number of the repository, which stays the same when the account or the repository is
@@ -59,16 +60,17 @@ pub fn is_newer(candidate: &str, current: &str) -> bool {
     }
 }
 
-pub fn parse_latest(json: &str, current: &str) -> Option<Release> {
-    let raw: Raw = serde_json::from_str(json).ok()?;
+/// The release in GitHub's answer, or none when it is not newer than `current`.
+pub fn parse_latest(json: &str, current: &str) -> Result<Option<Release>> {
+    let raw: Raw = serde_json::from_str(json).context("The answer is not a release.")?;
     if raw.draft || raw.prerelease || !is_newer(&raw.tag_name, current) {
-        return None;
+        return Ok(None);
     }
-    Some(Release {
+    Ok(Some(Release {
         version: raw.tag_name.trim_start_matches(['v', 'V']).to_string(),
         url: raw.html_url,
         assets: raw.assets,
-    })
+    }))
 }
 
 #[cfg(test)]
@@ -96,17 +98,28 @@ mod tests {
     fn latest_skips_drafts_and_old() {
         let new = r#"{"tag_name":"v0.0.9","html_url":"https://example.com/r","draft":false,"prerelease":false}"#;
         assert_eq!(
-            parse_latest(new, "0.0.8"),
+            parse_latest(new, "0.0.8").unwrap(),
             Some(Release {
                 version: "0.0.9".into(),
                 url: "https://example.com/r".into(),
                 assets: Vec::new(),
             })
         );
-        assert_eq!(parse_latest(new, "0.0.9"), None);
+        assert_eq!(parse_latest(new, "0.0.9").unwrap(), None);
         let pre = r#"{"tag_name":"v0.1.0","html_url":"u","prerelease":true}"#;
-        assert_eq!(parse_latest(pre, "0.0.8"), None);
-        assert_eq!(parse_latest("not json", "0.0.8"), None);
+        assert_eq!(parse_latest(pre, "0.0.8").unwrap(), None);
+    }
+
+    #[test]
+    fn an_answer_that_is_no_release_is_an_error() {
+        for answer in [
+            "",
+            "<html>Sign in</html>",
+            "{}",
+            r#"{"message":"Not Found"}"#,
+        ] {
+            assert!(parse_latest(answer, "0.0.8").is_err(), "{answer}");
+        }
     }
 
     #[test]
@@ -114,7 +127,7 @@ mod tests {
         let json = r#"{"tag_name":"v0.0.11","html_url":"u","assets":[
             {"name":"Oryn_0.0.11_aarch64.app.zip","browser_download_url":"https://d/a.zip","size":3},
             {"name":"SHA256SUMS-macos.txt","browser_download_url":"https://d/s.txt"}]}"#;
-        let release = parse_latest(json, "0.0.10").unwrap();
+        let release = parse_latest(json, "0.0.10").unwrap().unwrap();
         assert_eq!(release.assets.len(), 2);
         assert_eq!(
             release
