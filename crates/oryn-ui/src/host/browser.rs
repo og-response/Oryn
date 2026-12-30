@@ -491,7 +491,13 @@ impl Browser {
                 self.window.say(ui, words);
             }
             Answer::Installed(newer, Err(why)) => {
-                self.offer(ui, Update::Newer(newer));
+                // The user may have turned the switch off meanwhile.
+                let again = if self.looks() {
+                    Update::Newer(newer)
+                } else {
+                    Update::None
+                };
+                self.offer(ui, again);
                 self.window.say(ui, format!("Oryn is not updated. {why}"));
             }
             Answer::Disks(disks) => {
