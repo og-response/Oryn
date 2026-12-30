@@ -9,6 +9,7 @@
 | Alt+Left, Alt+Right, Ctrl+[, Ctrl+] | Cmd+Left, Cmd+Right, Cmd+[, Cmd+] | Back, forward |
 | Ctrl+F | Cmd+F | Search in this folder |
 | Ctrl+1, Ctrl+2 | Cmd+1, Cmd+2 | List, grid |
+| Ctrl+H | Cmd+Shift+. | Show or hide hidden files |
 | Ctrl+T, Ctrl+W | Cmd+T, Cmd+W | New tab, close tab |
 | F5, F6 | F5, F6 | Copy or move to a folder you choose |
 | Ctrl+C, Ctrl+V | Cmd+C, Cmd+V | Copy, paste |

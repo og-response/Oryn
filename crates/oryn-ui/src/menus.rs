@@ -4,7 +4,7 @@ use organza::{Key, Menu, MenuItem};
 
 use crate::message::{Inbox, Message};
 use crate::system::{MAC, TRASH};
-use crate::view::Mode;
+use crate::view::{HIDDEN, Mode};
 
 /// The menu of the selected files.
 pub(crate) fn files(inbox: &Inbox) -> Menu {
@@ -27,8 +27,8 @@ pub(crate) fn files(inbox: &Inbox) -> Menu {
         .item(item(&format!("Move to {TRASH}"), "f8", Message::Trash).danger())
 }
 
-/// The menu of the open folder.
-pub(crate) fn folder(inbox: &Inbox) -> Menu {
+/// The menu of the open folder. `hidden` says whether it shows hidden files.
+pub(crate) fn folder(inbox: &Inbox, hidden: bool) -> Menu {
     let item = |title, key, message| item(inbox, title, key, message);
     Menu::new("Folder")
         .item(item("New folder", "f7", Message::NewFolder))
@@ -37,6 +37,16 @@ pub(crate) fn folder(inbox: &Inbox) -> Menu {
         .item(item("List", "cmd-1", Message::Show(Mode::List)))
         .item(item("Grid", "cmd-2", Message::Show(Mode::Grid)))
         .item(item("Select all", "cmd-a", Message::SelectAll))
+        .separator()
+        .item(item(
+            if hidden {
+                "Hide hidden files"
+            } else {
+                "Show hidden files"
+            },
+            HIDDEN,
+            Message::ToggleHidden,
+        ))
 }
 
 fn item(inbox: &Inbox, title: &str, key: &str, message: Message) -> MenuItem {
@@ -60,14 +70,14 @@ mod tests {
             keys.map(Key::label).collect()
         };
         let (of_files, of_folder) = if MAC {
-            ("↩ F5 F6 ⌘C F2 F8", "F7 ⌘V ⌘1 ⌘2 ⌘A")
+            ("↩ F5 F6 ⌘C F2 F8", "F7 ⌘V ⌘1 ⌘2 ⌘A ⇧⌘.")
         } else {
             (
                 "Enter F5 F6 Ctrl+C Ctrl+X F2 F8",
-                "F7 Ctrl+V Ctrl+1 Ctrl+2 Ctrl+A",
+                "F7 Ctrl+V Ctrl+1 Ctrl+2 Ctrl+A Ctrl+H",
             )
         };
         assert_eq!(keys(files(&inbox)).join(" "), of_files);
-        assert_eq!(keys(folder(&inbox)).join(" "), of_folder);
+        assert_eq!(keys(folder(&inbox, false)).join(" "), of_folder);
     }
 }

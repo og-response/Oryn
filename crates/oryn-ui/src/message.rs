@@ -32,6 +32,9 @@ pub(crate) enum Message {
     IconSize(f32),
     ToggleSidebar,
     ToggleDetails,
+    /// Show the files that the system hides, or keep them out of sight.
+    ShowHidden(bool),
+    ToggleHidden,
     ToggleViewPanel,
     ClosePanel,
     /// A press on a tile of the file area, or beside them.
@@ -126,8 +129,20 @@ impl Inbox {
 
 /// The message of a key that nothing with the focus used.
 pub(crate) fn for_key(key: &Key) -> Option<Message> {
-    let own = if MAC { None } else { off_the_mac(key) };
+    let own = if MAC {
+        on_the_mac(key)
+    } else {
+        off_the_mac(key)
+    };
     own.or_else(|| on_every_system(key))
+}
+
+/// What people press on macOS only.
+fn on_the_mac(key: &Key) -> Option<Message> {
+    // The character comes with its Shift: ">" on an American keyboard, ":" on a German one.
+    let dot = matches!(key.name.as_str(), "." | ">" | ":");
+    let held = key.command && key.shift && !key.option && !key.control;
+    (dot && held).then_some(Message::ToggleHidden)
 }
 
 /// What people press on Windows and Linux, and on macOS for nothing or for something else.
@@ -141,6 +156,7 @@ fn off_the_mac(key: &Key) -> Option<Message> {
         (false, true, "left") => Some(Message::Back),
         (false, true, "right") => Some(Message::Forward),
         (true, false, "x") => Some(Message::Copy { moves: true }),
+        (true, false, "h") => Some(Message::ToggleHidden),
         _ => None,
     }
 }
@@ -243,6 +259,7 @@ mod tests {
             ("alt-left", Message::Back),
             ("alt-right", Message::Forward),
             ("cmd-x", Message::Copy { moves: true }),
+            ("cmd-h", Message::ToggleHidden),
         ] {
             assert_eq!(message(key), (!MAC).then_some(right), "{key}");
             assert_eq!(message(&format!("shift-{key}")), None);

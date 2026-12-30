@@ -254,7 +254,7 @@ impl Window {
     fn name_folder(&mut self, ui: &mut Ui) {
         let open = self.pane.open();
         if can_change(open) {
-            let taken = Taken::new(&open.entries, |_| false);
+            let taken = Taken::new(&open.entries, self.pane.view.hidden, |_| false);
             let dialog = NameDialog::new_folder(ui, &self.parts.kit, open.path(), taken);
             self.jobs.dialog = Some(Dialog::Name(dialog));
         }
@@ -267,13 +267,13 @@ impl Window {
             Some(entry) => {
                 let old = open.entries.get(entry as usize);
                 // Its own name in other capitals is free for it.
-                let taken = Taken::new(&open.entries, goes);
+                let taken = Taken::new(&open.entries, self.pane.view.hidden, goes);
                 let (name, folder) = (old.name, old.folder);
                 let dialog = NameDialog::rename(ui, kit, open.path(), name, folder, taken);
                 Some(Dialog::Name(dialog))
             }
             None if open.selection.count() > 0 => {
-                let taken = Taken::new(&open.entries, goes);
+                let taken = Taken::new(&open.entries, self.pane.view.hidden, goes);
                 let chosen = chosen(open).collect::<Vec<_>>();
                 let entries = &open.entries;
                 let dialog = RenameDialog::open(ui, kit, open.path(), entries, &chosen, taken);

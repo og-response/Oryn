@@ -485,7 +485,7 @@ pub fn home() -> PathBuf {
 }
 
 pub fn list(path: &Path) -> Result<Folder, String> {
-    let entries = organza_files::list(path, |file| !file.hidden)
+    let entries = organza_files::list(path, |_| true)
         .map_err(|e| format!("Cannot open {}: {e}", path.display()))?;
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
     Ok(Folder {

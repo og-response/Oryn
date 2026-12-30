@@ -427,6 +427,8 @@ impl Window {
                 self.view.details = !self.view.details;
                 self.show_beside(ui);
             }
+            Message::ShowHidden(hidden) => self.show_hidden(ui, hidden),
+            Message::ToggleHidden => self.show_hidden(ui, !view.hidden),
             Message::ToggleViewPanel => {
                 let button = self.parts.header.toolbar.view_button();
                 self.close_panel(ui);
@@ -532,7 +534,7 @@ impl Window {
         let menu = if open.selection.count() > 0 {
             menus::files(&kit.inbox)
         } else {
-            menus::folder(&kit.inbox)
+            menus::folder(&kit.inbox, self.pane.view.hidden)
         };
         kit.menus.open_menu(ui, at, menu);
     }
@@ -641,9 +643,9 @@ impl Window {
 
     /// Shows the tab in front as it was left.
     fn show_tab(&mut self, ui: &mut Ui) {
-        let sort = self.pane.view.sort;
+        let arrangement = self.pane.view.arrangement();
         let open = self.pane.open_mut();
-        open.sort(sort);
+        open.arrange(arrangement);
         let offset = open.offset;
         self.show_folder(
             ui,
@@ -702,6 +704,12 @@ impl Window {
     fn show_view(&self, ui: &mut Ui) {
         let toolbar = &self.parts.header.toolbar;
         toolbar.show_view(ui, self.pane.view.mode, self.view.details);
+    }
+
+    fn show_hidden(&mut self, ui: &mut Ui, hidden: bool) {
+        self.pane.show_hidden(ui, hidden);
+        self.show_selection(ui);
+        self.show_options(ui);
     }
 
     fn show_options(&self, ui: &mut Ui) {
@@ -809,9 +817,10 @@ impl App for Window {
             }
             return !MAC;
         }
-        // What is open above the window has the keyboard. The View panel shows
-        // the keys of the views, so they work there.
-        let view = matches!(message, Message::Show(_)) && self.panel.is_some();
+        // What is open above the window has the keyboard. The keys of what the
+        // View panel shows work there.
+        let view = matches!(message, Message::Show(_) | Message::ToggleHidden);
+        let view = view && self.panel.is_some();
         if view || ui.overlays().is_empty() {
             self.inbox.send(ui, message);
             // Now, so that what is typed right after Command-F is in the search.

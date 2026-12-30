@@ -18,6 +18,8 @@ const SORTS: [(&str, SortKey); 3] = [
     ("Size", SortKey::Size),
 ];
 
+const HIDDEN: [(&str, bool); 2] = [("Hide", false), ("Show", true)];
+
 /// The View panel: the views, and the options of the one that is on.
 pub(crate) struct ViewPanel {
     kit: Kit,
@@ -26,6 +28,7 @@ pub(crate) struct ViewPanel {
     views: [(Slot, Slot); VIEWS.len()],
     sorts: Segments,
     rows: Segments,
+    hidden: Segments,
     size: Slot,
     /// The line of options of the list and that of the grid.
     list: Slot,
@@ -38,6 +41,7 @@ impl ViewPanel {
     /// Opens the panel under `button`, with their right edges in line.
     pub fn open(ui: &mut Ui, kit: &Kit, button: NodeId, view: &FileView) -> ViewPanel {
         let (sorts, rows, size) = (Segments::new(3), Segments::new(3), Slot::default());
+        let hidden = Segments::new(HIDDEN.len());
         let (list, grid) = (Slot::default(), Slot::default());
         let views: [(Slot, Slot); VIEWS.len()] = Default::default();
         let tiles = VIEWS
@@ -55,7 +59,16 @@ impl ViewPanel {
             .border_color(kit.colors.line)
             .child(option(kit, "Icon size", icon_size(kit, view.icon, &size)).slot(&grid))
             .child(option(kit, "Row height", rows.el(kit, "Row height", heights)).slot(&list))
-            .child(option(kit, "Sort by", sorts.el(kit, "Sort by", sort)));
+            .child(option(kit, "Sort by", sorts.el(kit, "Sort by", sort)))
+            .child(option(
+                kit,
+                "Hidden files",
+                hidden.el(
+                    kit,
+                    "Hidden files",
+                    HIDDEN.map(|(_, on)| Message::ShowHidden(on)),
+                ),
+            ));
         let el = kit
             .panel("View", 14.)
             .role(Role::Dialog)
@@ -84,6 +97,7 @@ impl ViewPanel {
             views,
             sorts,
             rows,
+            hidden,
             size,
             list,
             grid,
@@ -104,6 +118,10 @@ impl ViewPanel {
             .iter()
             .map(|&(label, row)| (label.into(), row == view.row));
         self.rows.show(ui, &self.kit, rows);
+        let hidden = HIDDEN
+            .iter()
+            .map(|&(label, on)| (label.into(), on == view.hidden));
+        self.hidden.show(ui, &self.kit, hidden);
         let sorts = SORTS.iter().map(|&(label, key)| {
             let on = view.sort.key == key;
             (
