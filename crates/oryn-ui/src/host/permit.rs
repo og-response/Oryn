@@ -48,6 +48,10 @@ impl Desk {
             done if done == all => format!("Changed the {WHAT} of {}", items(all)),
             done => format!("Changed the {WHAT} of {} of {}", number(done), items(all)),
         };
-        says(count.with_reason(words))
+        Outcome {
+            words: count.with_reason(words),
+            troubles: count.troubles,
+            ..Outcome::default()
+        }
     }
 }

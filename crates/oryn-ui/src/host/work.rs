@@ -10,8 +10,9 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::Permit;
+use crate::format::number;
 use crate::system::{TRASH, folded};
-use crate::{Change, Choice, Clash, Clashes, Facts, Outcome, Selected, items};
+use crate::{Change, Choice, Clash, Clashes, Facts, Outcome, Selected, Trouble, Troubles, items};
 use organza_files::{FileId, Moved};
 
 #[path = "delete.rs"]
@@ -29,6 +30,8 @@ use unfinished::Mark;
 const QUIET: Duration = Duration::from_millis(250);
 const PACE: Duration = Duration::from_millis(100);
 const PARTING: Duration = Duration::from_secs(3);
+/// The most files that are listed when something cannot be done with them.
+const LISTED: usize = 1000;
 
 #[derive(Debug)]
 pub enum Task {
@@ -212,16 +215,19 @@ impl Progress<'_> {
 #[derive(Default)]
 struct Count {
     done: usize,
-    trouble: usize,
-    why: Option<String>,
+    troubles: Troubles,
 }
 
 impl Count {
     fn say(&mut self, path: &Path, words: &str) {
-        self.trouble += 1;
-        let name = format!("{}: ", name_of(path));
-        let words = words.strip_prefix(&name).unwrap_or(words);
-        self.why.get_or_insert_with(|| format!("{name}{words}"));
+        self.troubles.count += 1;
+        if self.troubles.list.len() < LISTED {
+            let name = format!("{}: ", name_of(path));
+            self.troubles.list.push(Trouble {
+                path: path.display().to_string(),
+                why: words.strip_prefix(&name).unwrap_or(words).into(),
+            });
+        }
     }
 
     fn fail(&mut self, path: &Path, folder: Option<&Path>, error: &io::Error) {
@@ -247,10 +253,10 @@ impl Count {
 
     /// Adds why something was not done.
     fn with_reason(&self, mut words: String) -> String {
-        if let Some(why) = &self.why {
-            words = format!("{words}. {why}");
-            if self.trouble > 1 {
-                words = format!("{words}, and {} more", self.trouble - 1);
+        if let Some(Trouble { path, why }) = self.troubles.list.first() {
+            words = format!("{words}. {}: {why}", name_of(Path::new(path)));
+            if self.troubles.count > 1 {
+                words = format!("{words}, and {} more", number(self.troubles.count - 1));
             }
         }
         words
@@ -345,6 +351,7 @@ impl Desk {
             words: count.words(did, &format!(" to {label}"), chosen),
             undo: self.keep(steps, false),
             made: selected(to, made),
+            troubles: count.troubles,
         }
     }
 
@@ -470,6 +477,7 @@ impl Desk {
                 words: format!("Made the folder {name}"),
                 undo: self.keep(vec![Step::Folder(path)], false),
                 made: selected(folder, vec![name.into()]),
+                ..Outcome::default()
             },
             Err(error) => says(format!("Cannot make {name}: {}", why(&error))),
         }
@@ -487,6 +495,7 @@ impl Desk {
                 },
                 undo: self.keep(steps, true),
                 made: selected(folder, names.into_iter().map(|(_, new)| new).collect()),
+                ..Outcome::default()
             },
             Err((name, error)) => {
                 let mut left = Vec::new();
@@ -508,7 +517,7 @@ impl Desk {
                 Outcome {
                     words,
                     undo: self.keep(left, true),
-                    made: None,
+                    ..Outcome::default()
                 }
             }
         }
@@ -538,6 +547,7 @@ impl Desk {
             words: count.words("Moved", &format!(" to the {TRASH}"), files.len()),
             undo: self.keep(steps, false),
             made: None,
+            troubles: count.troubles,
         }
     }
 }

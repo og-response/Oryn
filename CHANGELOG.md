@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The toolbar can move again. Position in Settings puts its buttons at the top, at the bottom, or in a column on the left or right of the files, while the path and the search stay at the top. Show shortcuts, off by default, writes the keys of a command on its button. Both work at once, and what you chose in the old window counts again. (#456)
 - Properties of the selected files, with Alt+Enter (Cmd+I on macOS) or at the end of their menu: kind, size, place, dates, and what a link leads to. The size of a folder and the number of files in it are counted while the dialog is open.
 - Permissions can be changed in Properties again, on macOS and Linux: tick read, write and execute for the owner, the group and others, or type the octal value. It works for one file, for many, and with Apply to the contents for all that is in a folder, where files never gain execute. On Windows the same place has Read-only and Hidden. It runs in the background and can be stopped.
+- Show all, in the row at the bottom, lists every file that could not be copied, moved, deleted or changed, with the reason. Before, only the first one was named.
 
 ### Changed
 - F5 and F6, and Copy to… and Move to… in the menu, ask for the folder in a small dialog of Oryn, with its path in a field. Enter takes it, or type another one, also with `~` for the home folder. Choose… opens the folder dialog of the system as before. A path that is no folder is told, and nothing is copied. (#465)

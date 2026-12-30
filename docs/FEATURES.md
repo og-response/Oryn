@@ -30,6 +30,7 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 - Compare files, in the menu of a file, says whether two files are the same, and opens them in another program when they differ. See [below](#comparing-two-files).
 - Ctrl+Z takes back each of these: copy, move, rename, new folder and Trash.
 - A name that is taken is never replaced without asking, and a replaced file goes to the Trash.
+- When something cannot be done with some of the files, the row at the bottom names the first of them and why. Show all lists each one with its reason.
 - Work on files runs in the background and can be stopped. Oryn asks first when you quit while it still works on files.
 
 ## Quick View

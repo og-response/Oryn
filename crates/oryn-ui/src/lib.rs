@@ -36,6 +36,7 @@ mod system;
 mod theme;
 mod toolbar;
 mod tools;
+mod troubles;
 mod view;
 mod window;
 mod work;
@@ -51,4 +52,6 @@ pub use sidebar::{PlaceGroup, PlaceKind, SidebarPlace};
 pub use theme::Theme;
 pub use view::{FileView, Mode, OtherPane, RowHeight, View};
 pub use window::{ListRequest, Window};
-pub use work::{Choice, Clash, Clashes, Facts, FoundPath, Outcome, Selected, Work};
+pub use work::{
+    Choice, Clash, Clashes, Facts, FoundPath, Outcome, Selected, Trouble, Troubles, Work,
+};

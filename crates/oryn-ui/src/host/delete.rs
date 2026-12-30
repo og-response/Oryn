@@ -29,6 +29,7 @@ impl Desk {
         };
         Outcome {
             words: count.with_reason(words),
+            troubles: count.troubles,
             ..Outcome::default()
         }
     }
