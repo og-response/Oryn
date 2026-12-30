@@ -1,6 +1,7 @@
 mod guard;
 pub(crate) mod sevenz;
 mod tar_pack;
+mod zip_crew;
 
 pub use guard::Cancelled;
 pub(crate) use guard::{Exact, Guard, Metered, Step, Stoppable, MAX_LINK_BYTES};
@@ -21,6 +22,7 @@ use zip::read::ZipFile;
 use zip::unstable::write::FileOptionsExt;
 use zip::write::{FileOptions, SimpleFileOptions};
 use zip::{AesMode, CompressionMethod, DateTime as ZipDate};
+use zip_crew::{Crew, SMALL_FILE};
 
 const FILE_MODE: u32 = 0o644;
 const FOLDER_MODE: u32 = 0o755;
@@ -163,38 +165,50 @@ fn write_zip(
     lock: Option<&ZipLock>,
     step: Step<'_>,
 ) -> Result<()> {
-    let mut zip_writer = zip::write::ZipWriter::new(file);
-    let mut buffer = vec![0u8; 64 * 1024];
-
-    each_item(sources, step, |name, item| {
-        match item {
+    std::thread::scope(|scope| {
+        let mut crew = Crew::start(scope, file, step);
+        each_item(sources, step, |name, item| match item {
             Item::Dir(path) => {
                 let dir_entry = format!("{name}/");
-                zip_writer.add_directory(&dir_entry, entry_options(path, FOLDER_MODE, level))?;
+                let options = entry_options(path, FOLDER_MODE, level);
+                crew.add(move |zip| Ok(zip.add_directory(dir_entry, options)?))
             }
             Item::File(path) => {
-                let mut f =
-                    Stoppable::new(File::open(path).map_err(|e| unreadable(path, e))?, step);
-                let options = locked(entry_options(path, FILE_MODE, level), lock)?;
-                zip_writer.start_file(name, options)?;
-                loop {
-                    let count = f.read(&mut buffer).map_err(|e| unreadable(path, e))?;
-                    if count == 0 {
-                        break;
-                    }
-                    zip_writer.write_all(&buffer[..count])?;
+                let options = entry_options(path, FILE_MODE, level);
+                let small = fs::metadata(path).is_ok_and(|facts| facts.len() <= SMALL_FILE);
+                if small && lock.is_none() {
+                    return crew.add_file(name, path, options);
                 }
+                let options = locked(options, lock)?;
+                stream_file(crew.caught_up()?, name, path, options, step)
             }
             Item::Link(target) => {
                 let options = locked(SimpleFileOptions::default().system(zip::System::Unix), lock)?;
-                zip_writer.add_symlink(name, target.to_string_lossy(), options)?;
+                let zip = crew.caught_up()?;
+                Ok(zip.add_symlink(name, target.to_string_lossy(), options)?)
             }
-        }
-        Ok(())
-    })?;
+        })?;
+        crew.finish()
+    })
+}
 
-    zip_writer.finish()?;
-    Ok(())
+fn stream_file(
+    zip: &mut zip::ZipWriter<File>,
+    name: &str,
+    path: &Path,
+    options: FileOptions<'_, 'static, ()>,
+    step: Step<'_>,
+) -> Result<()> {
+    let mut file = Stoppable::new(File::open(path).map_err(|e| unreadable(path, e))?, step);
+    let mut buffer = vec![0u8; 64 * 1024];
+    zip.start_file(name, options)?;
+    loop {
+        let count = file.read(&mut buffer).map_err(|e| unreadable(path, e))?;
+        if count == 0 {
+            return Ok(());
+        }
+        zip.write_all(&buffer[..count])?;
+    }
 }
 
 fn locked(
