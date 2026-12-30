@@ -12,7 +12,7 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 - The sidebar shows your home folder, the folders from your Favourites (or Desktop, Documents, Downloads and Pictures when you have none), and the disks.
 - Ctrl+D adds the selected folder to your Favourites, or the open one when none is selected, and takes it away again. The menu of a folder does the same, and so does a right click on a favourite in the sidebar.
 - Oryn opens the folder you had open last, or the one you start it with, and the other pane as it was, without its other tabs. A folder refreshes on its own when files change on the disk.
-- Hidden files stay out of sight until you press Ctrl+H, or choose Show in the View panel. They are fainter than the others then, and Oryn remembers the choice.
+- Hidden files stay out of sight until you press Ctrl+H, or choose Show in the View panel. They are fainter than the others then, and Oryn remembers the choice. Each of two panes has its own.
 - It is dark or light, as the system is when Oryn starts.
 
 ## Files
