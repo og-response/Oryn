@@ -12,15 +12,18 @@ use crate::kind::is_app;
 use crate::system::{MAC, WINDOWS};
 use crate::{
     Contents, Crumb, ExamineRequest, FileView, Folder, FoundPath, ListRequest, PictureRequest,
-    PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, Selected, Setting, Settings,
-    SidebarPlace, Traits, View, Window, Work, items,
+    PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, Search, Searched, Selected, Setting,
+    Settings, SidebarPlace, Traits, View, Window, Work, items,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
 
 use super::read::contents;
+use super::search::Running;
 use super::work::{News, Task, Worker, why};
-use super::{Compare, Examine, FindComparers, Look, Newer, Permit, Pin, Read, Set, Start, note};
+use super::{
+    Compare, Examine, Find, FindComparers, Look, Newer, Permit, Pin, Read, Set, Start, note,
+};
 
 const PICTURES: usize = 2;
 /// The most files that are read for Quick View at once. One on a slow disk keeps none waiting.
@@ -44,6 +47,7 @@ enum Answer {
     Read(u32, Result<Contents, String>),
     Found(u32, Result<FoundPath, String>),
     Examined(u32, Result<Traits, String>),
+    Searched(u32, Option<Searched>),
     Closed(String),
     Work(News),
     Looked(Result<Option<Newer>, String>),
@@ -134,6 +138,9 @@ pub struct Browser {
     pub compare: Option<Compare>,
     pub examine: Option<Examine>,
     pub permit: Option<Permit>,
+    pub find: Option<Find>,
+    /// The search that goes on.
+    search: Option<Running>,
     settings: Settings,
     pins: Option<Vec<PathBuf>>,
     disks: Vec<(String, PathBuf)>,
@@ -175,6 +182,8 @@ impl Browser {
             compare: None,
             examine: None,
             permit: None,
+            find: None,
+            search: None,
             settings: Settings::default(),
             pins: pins.map(<[_]>::to_vec),
             disks,
@@ -200,6 +209,7 @@ impl Browser {
         self.compare = start.compare;
         self.examine = start.examine;
         self.permit = start.permit;
+        self.find = start.find;
         self.show_settings(ui, start.settings);
         if let Some(look) = start.updates {
             self.look_for_newer(look);
@@ -329,6 +339,11 @@ impl Browser {
     }
 
     fn work(&mut self, ui: &mut Ui, work: Work) {
+        if !work.is_whole() {
+            return self
+                .window
+                .say(ui, "Nothing was done, as the folder is not known");
+        }
         let task = match work {
             Work::Open(files) => return self.open(&files),
             Work::Compare(files) => return self.compare(ui, &files),
@@ -361,6 +376,7 @@ impl Browser {
                     outbox.send(Answer::Found(ticket, to.ok_or_else(String::new)));
                 });
             }
+            Work::Search { ticket, search } => return self.search(ui, ticket, &search),
             Work::Send { files, moves, to } => Task::Put {
                 files: files.paths(),
                 to,
@@ -405,6 +421,41 @@ impl Browser {
             Work::Quit => return self.leaves = Some(Leave::Quit),
         };
         self.start(task);
+    }
+
+    /// Begins a search, which ends the one before.
+    fn search(&mut self, ui: &mut Ui, ticket: u32, search: &Search) {
+        let hunt = match &self.find {
+            Some(find) => find(search),
+            None => Err("This window does not search".into()),
+        };
+        let hunt = match hunt {
+            Ok(hunt) => hunt,
+            Err(why) => return self.window.search_begins(ui, ticket, Err(why)),
+        };
+        self.window.search_begins(ui, ticket, Ok(now()));
+        // The user may have closed the panel by now.
+        if self.window.searching() == Some(ticket) {
+            let (running, work) = Running::new(ticket, hunt, self.outbox.wake);
+            self.search = Some(running);
+            self.outbox.start(move |_| Answer::Searched(ticket, work()));
+        }
+    }
+
+    /// Stops the search if the user has stopped it or closed its tab.
+    fn end_unwanted_search(&mut self) {
+        let wanted = self.window.searching();
+        self.search.take_if(|search| Some(search.ticket) != wanted);
+    }
+
+    /// Brings the window what the search has found since the last time.
+    fn bring_hits(&mut self, ui: &mut Ui) {
+        if let Some(search) = &mut self.search {
+            let hits = search.take_when_due(ui, Instant::now());
+            if !hits.is_empty() {
+                self.window.hits(ui, search.ticket, hits);
+            }
+        }
     }
 
     fn pin(&mut self, ui: &mut Ui, folder: &Path, on: bool) {
@@ -600,6 +651,12 @@ impl Browser {
                 self.settings.comparers = Some(found.clone());
                 self.window.set_comparers(ui, found);
             }
+            Answer::Searched(ticket, how) => {
+                if let Some(search) = self.search.take_if(|search| search.ticket == ticket) {
+                    self.window.hits(ui, ticket, search.take());
+                    self.window.searched(ui, ticket, how);
+                }
+            }
             Answer::Looked(found) => self.looked(ui, found),
             Answer::Installed(newer, Ok(app)) => {
                 self.offer(ui, Update::Ready(app));
@@ -637,6 +694,7 @@ impl App for Browser {
         while let Ok(answer) = self.answers.try_recv() {
             self.take(ui, answer);
         }
+        self.bring_hits(ui);
         self.look_when_due(ui, info.time);
         for folder in &self.watched {
             if folder.watch.as_ref().is_some_and(Watching::take) {
@@ -644,6 +702,7 @@ impl App for Browser {
             }
         }
         self.window.frame(ui, info);
+        self.end_unwanted_search();
         let window = &self.window;
         self.watched
             .retain(|w| window.folders().any(|path| path == w.path));
@@ -683,6 +742,7 @@ impl App for Browser {
     }
 
     fn closing(&mut self, _: &mut Ui) {
+        self.search = None;
         if let Some(worker) = self.worker.take() {
             worker.close();
         }
@@ -700,12 +760,17 @@ pub fn home() -> PathBuf {
 pub fn list(path: &Path) -> Result<Folder, String> {
     let entries = organza_files::list(path, |_| true)
         .map_err(|e| format!("Cannot open {}: {e}", path.display()))?;
-    let now = SystemTime::now().duration_since(UNIX_EPOCH);
     Ok(Folder {
         trail: trail(path),
         entries,
-        now: now.map_or(0, |d| d.as_secs() as i64),
+        now: now(),
     })
+}
+
+/// The time in seconds since 1970 in UTC.
+fn now() -> i64 {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    now.map_or(0, |d| d.as_secs() as i64)
 }
 
 /// What a user means with `path`, as `at` finds it, or why it is nothing. A name

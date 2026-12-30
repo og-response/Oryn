@@ -9,6 +9,7 @@ use crate::format;
 use crate::header::Look;
 use crate::kit::{Kit, at, line, show};
 use crate::message::Message;
+use crate::results::Results;
 use crate::system::TRASH;
 
 /// What can be done about the last thing.
@@ -28,8 +29,12 @@ pub(crate) struct Status {
     /// The actions that a narrow window leaves to the menu of the files.
     more: Slot,
     troubles: Slot,
+    /// The actions for the files of a folder, and the one for a result.
+    changes: Slot,
+    show: Slot,
     undo: Slot,
     stop: Slot,
+    stop_search: Slot,
     update: Slot,
     update_word: Slot,
 }
@@ -43,8 +48,11 @@ impl Status {
             actions: Slot::default(),
             more: Slot::default(),
             troubles: Slot::default(),
+            changes: Slot::default(),
+            show: Slot::default(),
             undo: Slot::default(),
             stop: Slot::default(),
+            stop_search: Slot::default(),
             update: Slot::default(),
             update_word: Slot::default(),
         }
@@ -68,12 +76,19 @@ impl Status {
             .gap(2.)
             .child(kit.text_button("Open", "", Message::Open))
             .child(
-                div()
-                    .slot(&self.more)
-                    .flex_row()
-                    .gap(2.)
-                    .child(kit.text_button("Rename", "F2", Message::Rename))
-                    .child(kit.text_button(TRASH, "F8", Message::Trash)),
+                kit.text_button("Show in Folder", "", Message::ShowInFolder)
+                    .slot(&self.show)
+                    .hidden(),
+            )
+            .child(
+                div().slot(&self.changes).child(
+                    div()
+                        .slot(&self.more)
+                        .flex_row()
+                        .gap(2.)
+                        .child(kit.text_button("Rename", "F2", Message::Rename))
+                        .child(kit.text_button(TRASH, "F8", Message::Trash)),
+                ),
             )
             .child(
                 kit.text_button("Clear", "", Message::ClearSelection)
@@ -104,6 +119,7 @@ impl Status {
             .child(offer("Show all", Message::ShowTroubles, &self.troubles))
             .child(offer("Undo", Message::UndoThis, &self.undo))
             .child(offer("Stop", Message::Stop, &self.stop))
+            .child(offer("Stop search", Message::StopSearch, &self.stop_search))
             .child(actions)
             .child(update)
     }
@@ -149,18 +165,29 @@ impl Status {
         let words = match says {
             Some((words, _)) => words.into(),
             None if !open.is_here() => String::new(),
-            None if count == 0 => format::items(all),
-            None if size == 0 => selected(),
-            None => format!("{}, {}", selected(), format::size(size)),
+            None => {
+                let words = match (count, size) {
+                    (0, _) => format::items(all),
+                    (_, 0) => selected(),
+                    _ => format!("{}, {}", selected(), format::size(size)),
+                };
+                let results = open.results.as_ref();
+                results.map_or(words.clone(), |results| results.says(&words))
+            }
         };
         ui.set_text(at(&self.words), &words);
-        let loud = says.is_some() || count > 0;
+        let results = open.is_results();
+        let loud = says.is_some() || count > 0 || results;
         let colors = &self.kit.colors;
         ui.set_text_color(
             at(&self.words),
             if loud { colors.text } else { colors.muted },
         );
         show(ui, at(&self.actions), Display::Flex, count > 0);
+        show(ui, at(&self.changes), Display::Flex, !results);
+        show(ui, at(&self.show), Display::Flex, results && count == 1);
+        let searches = open.results.as_ref().is_some_and(Results::is_searching);
+        show(ui, at(&self.stop_search), Display::Flex, searches);
         let offers = says.map_or(Offers::default(), |(_, offers)| offers);
         for (slot, offered) in [
             (&self.troubles, offers.troubles),

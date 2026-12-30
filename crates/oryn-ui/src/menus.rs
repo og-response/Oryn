@@ -51,28 +51,64 @@ pub(crate) fn files(inbox: &Inbox, favourite: Option<bool>, two: bool) -> Menu {
         .item(item("Properties", PROPERTIES, Message::Properties))
 }
 
+/// The menu of the selected results of a search. `favourite` is as in [`files`],
+/// and what changes files is left out.
+pub(crate) fn results(inbox: &Inbox, favourite: Option<bool>, single: bool) -> Menu {
+    let item = |title, key, message| item(inbox, title, key, message);
+    let menu = Menu::new("Selected files")
+        .item(item("Open", "enter", Message::Open))
+        .item(item("Quick View", "f3", Message::QuickView));
+    let menu = match single {
+        true => menu.item(item("Show in Folder", "", Message::ShowInFolder)),
+        false => menu,
+    };
+    match favourite {
+        Some(on) => menu.separator().item(favourite_item(inbox, on, None)),
+        None => menu,
+    }
+}
+
+/// The menu beside the results of a search.
+pub(crate) fn beside_results(inbox: &Inbox) -> Menu {
+    shown_as(inbox, Menu::new("Results"))
+        .separator()
+        .item(search_item(inbox))
+}
+
+fn shown_as(inbox: &Inbox, menu: Menu) -> Menu {
+    menu.item(item(inbox, "List", "cmd-1", Message::Show(Mode::List)))
+        .item(item(inbox, "Grid", "cmd-2", Message::Show(Mode::Grid)))
+        .item(item(inbox, "Select all", "cmd-a", Message::SelectAll))
+}
+
+fn search_item(inbox: &Inbox) -> MenuItem {
+    item(
+        inbox,
+        "Search in all folders below…",
+        "cmd-shift-f",
+        Message::OpenSearch,
+    )
+}
+
 /// The menu of the open folder. `favourite` says whether it is one of the
 /// Favourites, and `hidden` whether it shows hidden files.
 pub(crate) fn folder(inbox: &Inbox, favourite: bool, hidden: bool) -> Menu {
     let item = |title, key, message| item(inbox, title, key, message);
-    Menu::new("Folder")
+    let menu = Menu::new("Folder")
         .item(item("New folder", "f7", Message::NewFolder))
         .item(item("Paste", "cmd-v", Message::Paste { moves: false }))
         .item(favourite_item(inbox, favourite, None))
-        .separator()
-        .item(item("List", "cmd-1", Message::Show(Mode::List)))
-        .item(item("Grid", "cmd-2", Message::Show(Mode::Grid)))
-        .item(item("Select all", "cmd-a", Message::SelectAll))
-        .separator()
-        .item(item(
-            if hidden {
-                "Hide hidden files"
-            } else {
-                "Show hidden files"
-            },
-            HIDDEN,
-            Message::ToggleHidden,
-        ))
+        .item(search_item(inbox))
+        .separator();
+    shown_as(inbox, menu).separator().item(item(
+        if hidden {
+            "Hide hidden files"
+        } else {
+            "Show hidden files"
+        },
+        HIDDEN,
+        Message::ToggleHidden,
+    ))
 }
 
 /// The menu of the favourite with this path in the sidebar.
@@ -113,11 +149,11 @@ mod tests {
             keys.map(Key::label).collect()
         };
         let (of_files, of_folder) = if MAC {
-            ("↩ F3 F5 F6 ⌘C F2 ⌘D F8 ⌥⌘⌫ ⌘I", "F7 ⌘V ⌘D ⌘1 ⌘2 ⌘A ⇧⌘.")
+            ("↩ F3 F5 F6 ⌘C F2 ⌘D F8 ⌥⌘⌫ ⌘I", "F7 ⌘V ⌘D ⇧⌘F ⌘1 ⌘2 ⌘A ⇧⌘.")
         } else {
             (
                 "Enter F3 F5 F6 Ctrl+C Ctrl+X F2 Ctrl+D F8 Shift+Delete Alt+Enter",
-                "F7 Ctrl+V Ctrl+D Ctrl+1 Ctrl+2 Ctrl+A Ctrl+H",
+                "F7 Ctrl+V Ctrl+D Ctrl+Shift+F Ctrl+1 Ctrl+2 Ctrl+A Ctrl+H",
             )
         };
         assert_eq!(keys(files(&inbox, Some(false), true)).join(" "), of_files);

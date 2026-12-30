@@ -6,14 +6,19 @@ use std::sync::Arc;
 use oryn_core::compare::{Comparer, Places, Program, check_command, same_content};
 use oryn_core::favorites::Favorites;
 use oryn_core::plain_error::plain_error;
+use oryn_core::saved_searches::SavedSearch;
 use oryn_core::settings::{Settings, ToolbarPlace};
+use oryn_core::tools::find::{self, FindQuery, Finder};
 use oryn_core::update::{Plan, Release};
-use oryn_ui::Setting;
-use oryn_ui::host::{self, Look, Newer, Start};
+use oryn_ui::host::{self, Hunt, Look, Newer, Start};
+use oryn_ui::{Hit, Search, Searched, Setting};
 
 use crate::properties::{examine, permit};
 use crate::read::read;
 use crate::update::{GitHubUpdates, UpdateSource};
+
+/// The most results of a search. The window puts them in order again with every batch.
+const MOST: usize = 10_000;
 
 pub fn run() -> ! {
     let can_look = std::env::var_os("ORYN_NO_UPDATE_CHECK").is_none();
@@ -21,6 +26,7 @@ pub fn run() -> ! {
         folder: std::env::args_os().nth(1).map(PathBuf::from),
         pins: pins(),
         pin: Some(Box::new(pin)),
+        find: Some(Box::new(find)),
         ..start(Settings::load(), can_look)
     })
 }
@@ -175,6 +181,52 @@ fn change_favourites(
     Ok(favourites.paths)
 }
 
+/// Reads what the user searches for.
+fn find(search: &Search) -> Result<Hunt, String> {
+    let here = search.here;
+    let search = search.clone();
+    let search = SavedSearch {
+        name: String::new(),
+        root: search.folder.into(),
+        name_query: search.name,
+        content: search.text,
+        size: search.size,
+        modified: search.modified,
+        case: search.case,
+        regex: search.regex,
+        hidden: search.hidden,
+    };
+    let finder = Finder::new(FindQuery {
+        limit: MOST,
+        here,
+        ..search.query()?
+    })?;
+    Ok(Box::new(move |stop, pass_on| {
+        let done = finder.run(stop, |found| pass_on(hit(&found)));
+        Searched {
+            more: done.more,
+            unread: done.unread,
+        }
+    }))
+}
+
+/// What the window shows of a file that was found.
+fn hit(found: &find::Hit) -> Hit {
+    let path = &found.path;
+    let name = path.file_name().unwrap_or(path.as_os_str());
+    let parent = path.parent().unwrap_or(path);
+    Hit {
+        parent: parent.to_string_lossy().into(),
+        name: name.to_string_lossy().into(),
+        // A link to a folder opens as a folder.
+        folder: found.is_dir || (found.is_link && path.is_dir()),
+        link: found.is_link,
+        hidden: found.hidden,
+        size: found.size,
+        modified: found.modified,
+    }
+}
+
 /// Every look asks the source that Oryn started with. It knows where the program is, and Linux gives
 /// another path once the file has been replaced.
 fn look_in(source: Arc<dyn UpdateSource>) -> Look {
@@ -202,6 +254,7 @@ fn install(source: &dyn UpdateSource, release: &Release) -> Result<PathBuf, Stri
 mod tests {
     use std::path::Path;
     use std::sync::Mutex;
+    use std::sync::atomic::AtomicBool;
 
     use anyhow::{Result, bail};
     use oryn_core::tools::launch::Os;
@@ -533,6 +586,99 @@ mod tests {
         let start = start(Settings::default(), false);
         assert!(start.updates.is_none());
         assert_eq!(start.settings.updates, None);
+    }
+
+    /// What a search for this finds, as "folder/name" below the room, or why it cannot be done.
+    fn found(room: &Room, search: Search) -> Result<(Vec<String>, Searched), String> {
+        let search = Search {
+            folder: room.0.to_string_lossy().into(),
+            ..search
+        };
+        let (mut all, mut hits) = (Vec::new(), Vec::new());
+        let done = find(&search)?(&AtomicBool::new(false), &mut |hit| hits.push(hit));
+        for hit in hits {
+            let below = Path::new(&hit.parent).strip_prefix(&room.0);
+            let path = below.expect("it is in the room").join(&hit.name);
+            let end = if hit.folder { "/" } else { "" };
+            all.push(path.to_string_lossy().replace('\\', "/") + end);
+        }
+        all.sort();
+        Ok((all, done))
+    }
+
+    #[test]
+    fn a_search_finds_what_the_window_asks_for_and_tells_where_it_is() {
+        let room = Room::new("search");
+        std::fs::create_dir_all(room.0.join("a/.b")).expect("folders");
+        for (path, text) in [
+            ("same.txt", "one"),
+            ("a/same.txt", "two"),
+            ("a/.b/same.txt", "two"),
+        ] {
+            std::fs::write(room.0.join(path), text).expect("a file");
+        }
+        let named = |name: &str| Search {
+            name: name.into(),
+            ..Search::default()
+        };
+        let all = |search| found(&room, search).expect("it can be done").0;
+        assert_eq!(all(named("same")), ["a/same.txt", "same.txt"]);
+        assert_eq!(all(named("a")), ["a/", "a/same.txt", "same.txt"]);
+        let here = Search {
+            here: true,
+            ..named("a")
+        };
+        assert_eq!(all(here), ["a/", "same.txt"]);
+        let text = Search {
+            text: "TWO".into(),
+            hidden: true,
+            ..Search::default()
+        };
+        assert_eq!(all(text.clone()), ["a/.b/same.txt", "a/same.txt"]);
+        assert!(all(Search { case: true, ..text }).is_empty());
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&room.0, room.0.join("a/link")).expect("a link");
+            assert_eq!(all(named("link")), ["a/link/"], "it is not followed");
+        }
+    }
+
+    #[test]
+    fn a_search_that_cannot_be_done_says_why_before_it_begins() {
+        let room = Room::new("no-search");
+        let trouble = |search| found(&room, search).expect_err("it cannot be done");
+        let blank = trouble(Search::default());
+        assert!(blank.starts_with("Type a name"), "{blank}");
+        let size = Search {
+            size: "10".into(),
+            ..Search::default()
+        };
+        assert!(trouble(size).starts_with("Size: "));
+        let modified = Search {
+            modified: "soon".into(),
+            ..Search::default()
+        };
+        assert!(trouble(modified).starts_with("Modified: "));
+        let name = Search {
+            name: "(".into(),
+            regex: true,
+            ..Search::default()
+        };
+        assert_eq!(trouble(name), "Name: unclosed group");
+    }
+
+    #[test]
+    fn a_search_says_when_it_found_too_much() {
+        let room = Room::new("too-much");
+        for i in 0..=MOST {
+            std::fs::write(room.0.join(format!("{i}")), "").expect("a file");
+        }
+        let all = Search {
+            name: "*".into(),
+            ..Search::default()
+        };
+        let (names, done) = found(&room, all).expect("it can be done");
+        assert_eq!((names.len(), done.more), (MOST, true));
     }
 
     #[test]
