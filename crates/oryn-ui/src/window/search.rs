@@ -77,10 +77,10 @@ impl Window {
         }
     }
 
-    /// Says that a search has ended on its own.
-    pub fn searched(&mut self, ui: &mut Ui, ticket: u32, how: Searched) {
+    /// Says that a search has ended on its own, or without `how` that it broke.
+    pub fn searched(&mut self, ui: &mut Ui, ticket: u32, how: Option<Searched>) {
         self.hear(ui);
-        self.end_search(ui, ticket, State::Done(how));
+        self.end_search(ui, ticket, how.map_or(State::Failed, State::Done));
     }
 
     pub(super) fn stop_search(&mut self, ui: &mut Ui) {

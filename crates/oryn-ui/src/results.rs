@@ -13,6 +13,7 @@ use crate::search::{Hit, Search, Searched};
 pub(crate) enum State {
     Searching,
     Stopped,
+    Failed,
     Done(Searched),
 }
 
@@ -107,6 +108,7 @@ impl Results {
         match self.state {
             State::Searching => format!("Searching… {words}"),
             State::Stopped => format!("Stopped early. {words}"),
+            State::Failed => format!("The search failed. {words}"),
             State::Done(Searched { more, unread }) => {
                 let more = if more {
                     "Too many to show them all. "
@@ -126,6 +128,7 @@ impl Results {
     pub fn says_empty(&self) -> &'static str {
         match self.state {
             State::Searching => "Searching…",
+            State::Failed => "The search failed",
             State::Stopped => "Stopped before anything was found",
             State::Done(_) => "Nothing was found",
         }

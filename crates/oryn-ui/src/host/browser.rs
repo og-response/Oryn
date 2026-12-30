@@ -47,7 +47,7 @@ enum Answer {
     Read(u32, Result<Contents, String>),
     Found(u32, Result<FoundPath, String>),
     Examined(u32, Result<Traits, String>),
-    Searched(u32, Searched),
+    Searched(u32, Option<Searched>),
     Closed(String),
     Work(News),
     Looked(Result<Option<Newer>, String>),

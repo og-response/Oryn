@@ -1646,3 +1646,18 @@ fn nothing_is_done_in_a_folder_that_is_not_known() {
         assert!(desk.browser.cut.is_empty() && desk.ui.copied_files().is_empty());
     }
 }
+
+#[test]
+fn a_search_that_breaks_says_so_and_keeps_what_it_found() {
+    let mut desk = Desk::new();
+    desk.browser.find = Some(Box::new(|_| {
+        Ok(Box::new(|_: &AtomicBool, on_hit| {
+            on_hit(hit("first.txt"));
+            panic!("a test breaks it");
+        }))
+    }));
+    search_for(&mut desk, "x");
+    desk.wait_for("The search failed. 1 item");
+    assert!(desk.shows("first.txt") && !desk.shows("Stop search"));
+    assert!(desk.browser.search.is_none());
+}

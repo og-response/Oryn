@@ -81,7 +81,7 @@ fn bring(stage: &mut Stage, ticket: u32, hits: Vec<Hit>) {
 }
 
 fn end(stage: &mut Stage, ticket: u32, more: bool, unread: usize) {
-    let how = Searched { more, unread };
+    let how = Some(Searched { more, unread });
     stage.window.searched(&mut stage.ui, ticket, how);
     stage.settle();
 }
@@ -1103,4 +1103,14 @@ fn a_window_with_results_closes_as_any_other() {
     let mut stage = results(Mode::List);
     stage.key_with("w", COMMAND);
     assert!(stage.closes_the_window());
+}
+
+#[test]
+fn a_search_that_broke_says_so() {
+    let mut stage = Stage::new(Mode::List);
+    let ticket = begin(&mut stage, "x");
+    stage.window.searched(&mut stage.ui, ticket, None);
+    stage.settle();
+    assert_eq!(stage.window.searching(), None);
+    assert!(stage.has_text("The search failed. 0 items") && stage.has_text("The search failed"));
 }

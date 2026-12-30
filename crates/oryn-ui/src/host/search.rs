@@ -1,5 +1,6 @@
 //! A search that goes on, on a thread of its own.
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -25,8 +26,13 @@ pub struct Running {
 
 impl Running {
     /// The search with this ticket, and what is to be done for it on a thread. That
-    /// calls `wake` when there is something to take after there was nothing.
-    pub fn new(ticket: u32, hunt: Hunt, wake: fn()) -> (Running, impl FnOnce() -> Searched) {
+    /// calls `wake` when there is something to take after there was nothing. It
+    /// returns nothing if the search broke.
+    pub fn new(
+        ticket: u32,
+        hunt: Hunt,
+        wake: fn(),
+    ) -> (Running, impl FnOnce() -> Option<Searched>) {
         let running = Running {
             ticket,
             stop: Arc::default(),
@@ -35,13 +41,14 @@ impl Running {
         };
         let (stop, found) = (running.stop.clone(), running.found.clone());
         let work = move || {
-            hunt(&stop, &mut |hit| {
+            let mut pass_on = |hit| {
                 let mut found = found.lock().unwrap_or_else(PoisonError::into_inner);
                 found.push(hit);
                 if found.len() == 1 {
                     wake();
                 }
-            })
+            };
+            catch_unwind(AssertUnwindSafe(|| hunt(&stop, &mut pass_on))).ok()
         };
         (running, work)
     }
