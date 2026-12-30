@@ -1,9 +1,9 @@
 //! The look of the window: the View panel, its size and its colours.
 
-use organza::{AccessValue, Event, PointerButton, Role, point, size};
+use organza::{AccessValue, Event, KeyModifiers, PointerButton, Role, point, size};
 use oryn_ui::{Mode, Theme, View};
 
-use crate::stage::{COMMAND, Stage};
+use crate::stage::{COMMAND, SHIFT, Stage};
 
 #[test]
 fn the_view_panel_changes_the_view_and_says_which_one_is_on() {
@@ -23,6 +23,78 @@ fn the_view_panel_changes_the_view_and_says_which_one_is_on() {
     assert!(stage.node(Role::PopUpButton, "View: List").is_some());
     let rows = stage.tile_nodes();
     assert_eq!(rows[0].bounds.h, 42.);
+}
+
+/// Presses the key that shows and hides hidden files.
+fn press_hidden_key(stage: &mut Stage) {
+    if cfg!(target_os = "macos") {
+        let held = KeyModifiers {
+            command: true,
+            ..SHIFT
+        };
+        assert!(stage.key_with(">", held));
+    } else {
+        assert!(stage.key_with("h", COMMAND));
+    }
+}
+
+#[test]
+fn the_key_shows_and_hides_hidden_files_in_every_tab() {
+    let mut stage = Stage::new(Mode::List);
+    stage.change("/home", |names| {
+        names.extend([".git/", ".env"].map(Into::into))
+    });
+    let usual = ["Photos", "Work", "a.jpg", "b.txt", "c.pdf"];
+    assert_eq!(stage.tiles(), usual);
+    assert!(stage.has_text("5 items"));
+    press_hidden_key(&mut stage);
+    let all = [".git", "Photos", "Work", ".env", "a.jpg", "b.txt", "c.pdf"];
+    assert_eq!(stage.tiles(), all);
+    assert_eq!(stage.tile(".env").help, "Hidden");
+    assert_eq!(stage.tile("a.jpg").help, "");
+    stage.key_with("t", COMMAND);
+    assert_eq!(stage.tiles(), all, "a new tab");
+    stage.click(".env");
+    stage.click_with("b.txt", COMMAND);
+    press_hidden_key(&mut stage);
+    assert_eq!(stage.tiles(), usual);
+    assert_eq!(stage.selected(), ["b.txt"]);
+    assert_eq!(stage.tile("a.jpg").help, "", "its tile was that of .env");
+    stage.key_with("w", COMMAND);
+    assert_eq!(stage.tiles(), usual, "the tab that was behind");
+}
+
+#[test]
+fn the_panel_and_the_menu_show_whether_hidden_files_are_shown() {
+    let mut stage = Stage::at(Mode::List, "/home/Work");
+    let menu = |stage: &mut Stage, item: &str| {
+        stage.press_with(PointerButton::Secondary, point(500., 400.));
+        let item = stage.node(Role::MenuItem, item).expect("the item");
+        stage.click_at(item.bounds.center());
+    };
+    stage.open_view_panel();
+    assert_eq!(stage.button("Hide").value, AccessValue::Toggled(true));
+    stage.click("Show");
+    stage.click("Show");
+    assert_eq!(stage.button("Show").value, AccessValue::Toggled(true));
+    assert!(stage.window.file_view().hidden);
+    press_hidden_key(&mut stage);
+    assert_eq!(stage.button("Hide").value, AccessValue::Toggled(true));
+    stage.key("escape");
+    menu(&mut stage, "Show hidden files");
+    assert!(stage.window.file_view().hidden);
+    menu(&mut stage, "Hide hidden files");
+    assert!(!stage.window.file_view().hidden);
+}
+
+#[test]
+fn a_folder_with_only_hidden_files_does_not_say_that_it_is_empty() {
+    let mut stage = Stage::at(Mode::List, "/home/Work");
+    assert!(stage.has_text("This folder is empty"));
+    stage.change("/home/Work", |names| names.push(".env".into()));
+    assert!(stage.has_text("All files in this folder are hidden"));
+    press_hidden_key(&mut stage);
+    assert_eq!(stage.tiles(), [".env"]);
 }
 
 #[test]

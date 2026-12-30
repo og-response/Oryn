@@ -15,7 +15,9 @@ use crate::kit::{Kit, SMALL, at, line, show};
 use crate::message::{Message, Step};
 use crate::pictures::Pictures;
 use crate::symbol::{Frame, Symbol};
-use crate::view::{FileView, Mode, sort_arrow};
+use crate::system;
+use crate::theme::HIDDEN_OPACITY;
+use crate::view::{FileView, HIDDEN, Mode, sort_arrow};
 
 /// The widths of the date and the size in the list, and the gap before each.
 const DATE: f32 = 160.;
@@ -48,7 +50,10 @@ struct Slots {
 /// What a tile shows.
 struct Tile {
     selected: bool,
+    /// Whether its file is one that the system hides.
+    faint: bool,
     symbol: Symbol,
+    icon: Slot,
     name: Slot,
     /// The date and the size, in the list.
     facts: Option<[Slot; 2]>,
@@ -143,15 +148,19 @@ impl Files {
         let empty = open.is_here() && open.order.is_empty();
         show(ui, at(&self.slots.empty), Display::Flex, empty);
         if empty {
+            let hint;
             let (title, hint) = if let Some(why) = &open.gone {
                 ("This folder cannot be read any more".into(), why.as_str())
-            } else if open.filter.is_empty() {
-                ("This folder is empty".into(), "")
-            } else {
+            } else if !open.filter.is_empty() {
                 (
                     format!("Nothing here matches “{}”", open.filter),
                     "Press Escape to clear the search.",
                 )
+            } else if open.entries.is_empty() {
+                ("This folder is empty".into(), "")
+            } else {
+                hint = format!("Press {} to show them.", system::key(HIDDEN));
+                ("All files in this folder are hidden".into(), &hint[..])
             };
             ui.set_text(at(&self.slots.empty_title), &title);
             ui.set_text(at(&self.slots.empty_hint), hint);
@@ -292,7 +301,7 @@ impl Files {
         let filled = self
             .grid
             .update(ui, &mut |_| Tile::new(kit, view), &mut |ui, cell| {
-                fill(ui, cell, open, pictures);
+                fill(ui, cell, kit, open, pictures);
                 mark(ui, cell, kit, open);
             });
         filled || open.order.is_empty()
@@ -344,7 +353,9 @@ impl Tile {
     fn new(kit: &Kit, view: &FileView) -> (El, Tile) {
         let tile = Tile {
             selected: false,
+            faint: false,
             symbol: Symbol::default(),
+            icon: Slot::default(),
             name: Slot::default(),
             facts: (view.mode == Mode::List).then(Default::default),
         };
@@ -374,7 +385,7 @@ impl Tile {
                             .flex_row()
                             .items_center()
                             .gap(10.)
-                            .child(tile.symbol.el(kit, frame))
+                            .child(tile.symbol.el(kit, frame).slot(&tile.icon))
                             .child(name),
                     )
                     .child(
@@ -400,7 +411,7 @@ impl Tile {
                 .gap(9.)
                 .pt(12.)
                 .px(8.)
-                .child(tile.symbol.el(kit, thumb(view.icon)))
+                .child(tile.symbol.el(kit, thumb(view.icon)).slot(&tile.icon))
                 .child(
                     name.text_center()
                         .style(|s| s.max_size.width = LengthPercentageAuto::Percent(1.)),
@@ -428,12 +439,12 @@ fn presses(
     }
 }
 
-fn fill(ui: &mut Ui, cell: &GridCell<Tile>, open: &Open, pictures: &Pictures) {
+fn fill(ui: &mut Ui, cell: &mut GridCell<Tile>, kit: &Kit, open: &Open, pictures: &Pictures) {
     let Some(&entry) = open.order.get(cell.index) else {
         return;
     };
     let file = open.entries.get(entry as usize);
-    let tile = &cell.state;
+    let tile = &mut cell.state;
     let kind = kind(file.name, file.folder);
     tile.symbol.show(ui, &kind, pictures.get(entry));
     ui.set_text(at(&tile.name), file.name);
@@ -442,7 +453,19 @@ fn fill(ui: &mut Ui, cell: &GridCell<Tile>, open: &Open, pictures: &Pictures) {
         ui.set_text(at(date), &format::date(modified, open.now));
         ui.set_text(at(size), &format::size(file.size));
     }
-    ui.set_access(cell.node, |a| a.label = Some(file.name.into()));
+    ui.set_access(cell.node, |a| {
+        a.label = Some(file.name.into());
+        a.help = file.hidden.then(|| "Hidden".into());
+    });
+    if std::mem::replace(&mut tile.faint, file.hidden) != file.hidden {
+        let (opacity, color) = if file.hidden {
+            (HIDDEN_OPACITY, kit.colors.muted)
+        } else {
+            (1., kit.colors.text)
+        };
+        ui.set_opacity(at(&tile.icon), opacity);
+        ui.set_text_color(at(&tile.name), color);
+    }
 }
 
 fn mark(ui: &mut Ui, cell: &mut GridCell<Tile>, kit: &Kit, open: &Open) {

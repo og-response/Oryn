@@ -2,7 +2,9 @@
 
 use organza_files::{Sort, SortKey};
 
+use crate::folder::Arrangement;
 use crate::icons::Glyph;
+use crate::system::MAC;
 use crate::theme::Theme;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -90,6 +92,9 @@ pub(crate) fn sort_arrow(sort: Sort) -> char {
     if sort.descending { '↓' } else { '↑' }
 }
 
+/// The key that shows and hides hidden files. On macOS it is that of the Finder, as Command-H hides the app.
+pub(crate) const HIDDEN: &str = if MAC { "cmd-shift-." } else { "cmd-h" };
+
 /// The least and the greatest [`FileView::icon`].
 pub(crate) const ICON: (f32, f32) = (64., 220.);
 
@@ -119,6 +124,8 @@ pub struct FileView {
     pub row: RowHeight,
     /// The width of a picture in the grid, in logical pixels, from 64 to 220.
     pub icon: f32,
+    /// Whether files that the system hides are shown.
+    pub hidden: bool,
 }
 
 impl Default for FileView {
@@ -128,6 +135,16 @@ impl Default for FileView {
             sort: Sort::default(),
             row: RowHeight::default(),
             icon: 112.,
+            hidden: false,
+        }
+    }
+}
+
+impl FileView {
+    pub(crate) fn arrangement(&self) -> Arrangement {
+        Arrangement {
+            sort: self.sort,
+            hidden: self.hidden,
         }
     }
 }

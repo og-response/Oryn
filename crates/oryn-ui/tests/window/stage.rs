@@ -64,6 +64,7 @@ pub fn folder(path: &str, names: &[String]) -> Folder {
             folder,
             size,
             modified: 1_000_000 * i as i64,
+            hidden: name.starts_with('.'),
             ..Entry::default()
         });
     }

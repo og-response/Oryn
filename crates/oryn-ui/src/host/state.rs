@@ -56,6 +56,7 @@ impl State {
                 }
                 "sidebar" => read(value, &mut view.sidebar),
                 "details" => read(value, &mut view.details),
+                "hidden" => read(value, &mut files.hidden),
                 "folder" => state.folder = Some(value.into()),
                 _ => {}
             }
@@ -67,13 +68,14 @@ impl State {
         let (view, files) = (&self.view, &self.files);
         let Sort { key, descending } = files.sort;
         let mut text = format!(
-            "mode={}\nrow={}\nsort={}\ndescending={descending}\nicon={}\nsidebar={}\ndetails={}\n",
+            "mode={}\nrow={}\nsort={}\ndescending={descending}\nicon={}\nsidebar={}\ndetails={}\nhidden={}\n",
             word(&MODES, files.mode),
             word(&ROWS, files.row),
             word(&KEYS, key),
             files.icon,
             view.sidebar,
             view.details,
+            files.hidden,
         );
         let folder = self.folder.as_deref().and_then(Path::to_str);
         if let Some(folder) = folder.filter(|folder| !folder.contains('\n')) {
@@ -114,6 +116,7 @@ mod tests {
                 descending: true,
             },
             icon: 87.5,
+            hidden: true,
         };
         let view = View {
             sidebar: false,

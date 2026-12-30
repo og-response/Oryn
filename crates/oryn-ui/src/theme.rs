@@ -46,6 +46,8 @@ pub struct Palette {
 
 /// The two parts of a folder symbol, back and front.
 pub(crate) const FOLDER: (Color, Color) = (rgb(0x3873EE), rgb(0x6A9EFF));
+/// The symbol of a file that the system hides.
+pub(crate) const HIDDEN_OPACITY: f32 = 0.5;
 /// The text on a coloured band.
 pub(crate) const ON_TONE: Color = Color::WHITE;
 /// The shadow under a panel.

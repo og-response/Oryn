@@ -8,6 +8,7 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 - The grid shows pictures, and a side panel shows a picture, size and dates of the selected file.
 - The sidebar shows your home folder, the folders from your Favourites (or Desktop, Documents, Downloads and Pictures when you have none), and the disks.
 - Oryn opens the folder you had open last, or the one you start it with. A folder refreshes on its own when files change on the disk.
+- Hidden files stay out of sight until you press Ctrl+H, or choose Show in the View panel. They are fainter than the others then, and Oryn remembers the choice.
 - It is dark or light, as the system is when Oryn starts.
 
 ## Files
@@ -25,6 +26,6 @@ Oryn looks for a newer release on GitHub when it starts, and every four hours wh
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: two panes, column view, the terminal, servers (SFTP, FTPS and FTP), archives, encryption, the tools (search in contents, find and replace, Git, compare, duplicates, checksums, disk space and the rest), Quick View, the command palette, settings and your own commands and keys, hidden files, deleting for good, permissions, favourites that you change, tags, and dragging files.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: two panes, column view, the terminal, servers (SFTP, FTPS and FTP), archives, encryption, the tools (search in contents, find and replace, Git, compare, duplicates, checksums, disk space and the rest), Quick View, the command palette, settings and your own commands and keys, deleting for good, permissions, favourites that you change, tags, and dragging files.
 
 Your settings, tags, favourites and saved servers stay on the disk.

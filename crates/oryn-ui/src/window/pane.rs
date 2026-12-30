@@ -82,7 +82,7 @@ impl Pane {
         } else {
             tab.open.offset
         };
-        let arrival = tab.arrive(folder, self.view.sort, offset)?;
+        let arrival = tab.arrive(folder, self.view.arrangement(), offset)?;
         if !front {
             tab.open.offset = arrival.offset;
         }
@@ -162,10 +162,22 @@ impl Pane {
     pub fn sort(&mut self, ui: &mut Ui, key: SortKey) {
         self.view.sort = sort_clicked(self.view.sort, key);
         let open = &mut self.tabs[self.current].open;
-        open.sort(self.view.sort);
+        open.arrange(self.view.arrangement());
         self.files.show_titles(ui, &self.view);
         self.files.refill(ui, open);
         self.reveal(ui, self.single());
+    }
+
+    /// Shows the files that the system hides, or leaves them out.
+    pub fn show_hidden(&mut self, ui: &mut Ui, hidden: bool) {
+        self.view.hidden = hidden;
+        let seen = self.cursor_in_view(ui);
+        let open = &mut self.tabs[self.current].open;
+        open.arrange(self.view.arrangement());
+        self.files.refill(ui, open);
+        if seen.is_some() {
+            self.reveal(ui, self.cursor());
+        }
     }
 
     /// Shows the files with `filter` in their names. Returns whether it is another filter.

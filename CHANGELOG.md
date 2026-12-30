@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- Hidden files. Ctrl+H, or Cmd+Shift+. on a Mac, shows and hides them, and so do the View panel and the menu of the folder. Oryn remembers the choice. A folder that has only hidden files says so instead of "This folder is empty", and a new name can start with a dot while they are shown.
+
 ### Changed
 - Buttons and menu items that do not work yet are hidden, such as Settings, Trash and the tags in the sidebar, Two panes, Quick View, Compress, Terminal and the views Columns, Gallery, Days and Space. Each one comes back when it works.
 

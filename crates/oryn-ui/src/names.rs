@@ -13,8 +13,9 @@ use crate::work::Work;
 /// The most bytes in a name, or units of UTF-16 on Windows.
 const LONGEST: usize = 255;
 
-/// Why no file can have this name, in any folder of the system.
-fn never(name: &str, windows: bool) -> Option<&'static str> {
+/// Why no file can have this name, in any folder of the system. `hidden` says
+/// whether a file that the system hides stays in sight.
+fn never(name: &str, windows: bool, hidden: bool) -> Option<&'static str> {
     let length = if windows {
         name.encode_utf16().count()
     } else {
@@ -26,7 +27,9 @@ fn never(name: &str, windows: bool) -> Option<&'static str> {
         Some(r#"A name cannot have any of / \ : * ? " < > | in it."#)
     } else if name.contains(['/', '\0']) {
         Some("A name cannot have a / in it.")
-    } else if name.starts_with('.') {
+    } else if matches!(name, "." | "..") {
+        Some("The system keeps this name for itself.")
+    } else if name.starts_with('.') && !hidden {
         Some("A name that starts with a dot would hide it.")
     } else if windows && name.ends_with(['.', ' ']) {
         Some("A name cannot end with a dot or a space.")
@@ -60,24 +63,31 @@ pub(crate) fn split(name: &str, folder: bool) -> (&str, &str) {
 
 /// The names that are taken in a folder.
 #[derive(Default)]
-pub(crate) struct Taken(HashSet<String>);
+pub(crate) struct Taken {
+    names: HashSet<String>,
+    /// Whether hidden files are shown there.
+    hidden: bool,
+}
 
 impl Taken {
     /// The names in the folder but those that `goes` says will be free.
-    pub fn new(entries: &Listing, goes: impl Fn(u32) -> bool) -> Taken {
+    pub fn new(entries: &Listing, hidden: bool, goes: impl Fn(u32) -> bool) -> Taken {
         let stay = (0..entries.len()).filter(|&i| !goes(i as u32));
-        Taken(stay.map(|i| folded(entries.get(i).name)).collect())
+        Taken {
+            names: stay.map(|i| folded(entries.get(i).name)).collect(),
+            hidden,
+        }
     }
 
     /// Takes a name. Returns whether it was free.
     pub fn take(&mut self, name: &str) -> bool {
-        self.0.insert(folded(name))
+        self.names.insert(folded(name))
     }
 
     /// Why a file cannot get this name.
     pub fn trouble(&self, name: &str) -> Option<&'static str> {
-        let taken = || self.0.contains(&folded(name));
-        never(name, WINDOWS).or_else(|| taken().then_some("This name is taken."))
+        let taken = || self.names.contains(&folded(name));
+        never(name, WINDOWS, self.hidden).or_else(|| taken().then_some("This name is taken."))
     }
 }
 
@@ -209,7 +219,7 @@ mod tests {
     #[test]
     fn a_name_that_is_taken_or_that_no_file_can_have_is_told() {
         let entries = listing(&["Ёлка.txt", "b.txt"]);
-        let mut taken = Taken::new(&entries, |i| entries.get(i as usize).name == "b.txt");
+        let mut taken = Taken::new(&entries, false, |i| entries.get(i as usize).name == "b.txt");
         let linux = cfg!(target_os = "linux");
         assert_eq!(taken.trouble("ёлка.TXT").is_none(), linux, "capitals");
         assert!(taken.trouble("Ёлка.txt").is_some());
@@ -240,8 +250,20 @@ mod tests {
             (&long[2..], true, false),
             (&long[258..], true, true),
         ] {
-            assert_eq!(never(name, true).is_none(), windows, "{name:?} on Windows");
-            assert_eq!(never(name, false).is_none(), unix, "{name:?} elsewhere");
+            let free = |on_windows| never(name, on_windows, false).is_none();
+            assert_eq!(free(true), windows, "{name:?} on Windows");
+            assert_eq!(free(false), unix, "{name:?} elsewhere");
+        }
+    }
+
+    #[test]
+    fn a_name_can_start_with_a_dot_where_hidden_files_are_shown() {
+        for windows in [true, false] {
+            assert!(never(".env", windows, false).is_some());
+            assert_eq!(never(".env", windows, true), None);
+            for name in [".", ".."] {
+                assert!(never(name, windows, true).is_some(), "{name:?}");
+            }
         }
     }
 }
