@@ -27,10 +27,13 @@ pub struct Start {
     pub last: Option<PathBuf>,
     /// The folders in the sidebar, or none to show the usual ones.
     pub pins: Option<Vec<PathBuf>>,
-    pub updates: Option<Box<dyn FnOnce() -> Option<Newer> + Send>>,
+    pub updates: Option<Look>,
     pub theme: Option<Theme>,
     pub mode: Option<Mode>,
 }
+
+/// Looks for an Oryn that is newer than this one. It may take a while.
+pub type Look = Arc<dyn Fn() -> Result<Option<Newer>, String> + Send + Sync>;
 
 pub struct Newer {
     pub version: String,

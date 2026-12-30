@@ -38,7 +38,7 @@ Download the latest build from [Releases](https://github.com/og-response/Oryn/re
 - Windows: `Oryn_<version>_x64-setup.exe`, or the portable `.exe`
 - Linux: `oryn_<version>_amd64.deb`, or the `.tar.gz`
 
-Oryn checks GitHub for a newer release when it starts and shows an Update button at the bottom of the window. Click it to download, verify and install the update, and then Restart to update. The `.deb` is updated through your package manager instead. Start Oryn with the environment variable `ORYN_NO_UPDATE_CHECK` set to skip the check.
+Oryn checks GitHub for a newer release when it starts and every four hours while it is open, and shows an Update button at the bottom of the window. Click it to download, verify and install the update, and then Restart to update. The `.deb` is updated through your package manager instead. Start Oryn with the environment variable `ORYN_NO_UPDATE_CHECK` set to skip the check.
 
 ## Run from source
 

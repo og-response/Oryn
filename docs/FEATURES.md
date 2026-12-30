@@ -21,7 +21,7 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 
 ## Updates
 
-Oryn looks for a newer release on GitHub when it starts. When there is one, Update to its version stands at the bottom of the window. Click it and go on working: Oryn downloads the build for your system, checks the signature of the release and its SHA-256 checksums, and puts it in place. Then click Restart to update. On macOS it replaces the whole Oryn.app and checks its code signature first. Copies installed by a package manager, such as the `.deb`, are updated from the package manager instead, and the button opens the release page. The check is off if you had turned it off in the settings of the old window, or when the environment variable `ORYN_NO_UPDATE_CHECK` is set.
+Oryn looks for a newer release on GitHub when it starts, and every four hours while it is open. If GitHub can't be reached, it tries again after five minutes. When there is one, Update to its version stands at the bottom of the window. Click it and go on working: Oryn downloads the build for your system, checks the signature of the release and its SHA-256 checksums, and puts it in place. Then click Restart to update. On macOS it replaces the whole Oryn.app and checks its code signature first. Copies installed by a package manager, such as the `.deb`, are updated from the package manager instead, and the button opens the release page. The check is off if you had turned it off in the settings of the old window, or when the environment variable `ORYN_NO_UPDATE_CHECK` is set.
 
 ## Not there yet
 
