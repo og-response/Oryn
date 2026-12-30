@@ -225,7 +225,7 @@ pub(crate) struct PathBar {
     /// The radius of the field.
     radius: f32,
     /// The side of the pane that it stands in, or none at the top of the window.
-    side: Option<&'static str>,
+    pub side: Option<&'static str>,
     root: Slot,
     /// The empty place after the path, which turns it into a field.
     empty: Slot,

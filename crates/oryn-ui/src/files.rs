@@ -63,9 +63,7 @@ pub(crate) struct Files {
     places: bool,
     /// Whether there is room for that and for the dates.
     roomy: bool,
-    /// The side of the window it is on, when it stands beside another one.
-    side: Option<&'static str>,
-    /// The path above the files, when each pane has its own.
+    /// The path above the files, when each pane has its own. It has their side.
     pub path: PathBar,
 }
 
@@ -118,7 +116,6 @@ impl Files {
             date: DATE[0],
             places: false,
             roomy: true,
-            side: None,
             path,
             kit,
             slots,
@@ -276,8 +273,8 @@ impl Files {
         });
         let beside = matches!(stand, Stand::Beside { .. });
         self.slots.beside.set(beside);
-        self.side = beside.then_some(if right { "right" } else { "left" });
-        self.path.stand(ui, self.side);
+        let side = beside.then_some(if right { "right" } else { "left" });
+        self.path.stand(ui, side);
         self.date = DATE[usize::from(beside)];
         for date in self.dates() {
             ui.set_style(at(date), |s| s.size.width = Dimension::Length(self.date));
@@ -289,9 +286,9 @@ impl Files {
             _ => self.kit.colors.selected,
         };
         ui.set_access(root, |a| {
-            a.role = self.side.map(|_| Role::Group);
+            a.role = side.map(|_| Role::Group);
             let active = if active { ", active" } else { "" };
-            a.label = self.side.map(|side| format!("The {side} pane{active}"));
+            a.label = side.map(|side| format!("The {side} pane{active}"));
         });
     }
 
@@ -340,7 +337,7 @@ impl Files {
     /// Says to a screen reader what the list holds: the files of the folder
     /// `label`, which is empty before one has come.
     pub fn name(&self, ui: &mut Ui, label: &str) {
-        let name = match self.side {
+        let name = match self.path.side {
             None => "Files".into(),
             Some(side) if label.is_empty() => format!("Files on the {side}"),
             Some(side) => format!("{label}, files on the {side}"),
