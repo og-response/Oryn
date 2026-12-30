@@ -81,6 +81,10 @@ pub type Permitted<'a> = dyn FnMut(&Path, Option<io::Result<()>>) -> bool + 'a;
 pub trait KeepTags: Send + Sync {
     /// Reads them as they are now. It may take a while.
     fn read(&self) -> Tags;
+
+    /// Gives the files the tag with this name, or takes it away, and returns all
+    /// as they are then. The window waits for it.
+    fn set(&self, files: &[PathBuf], tag: &str, on: bool) -> Result<Tags, String>;
 }
 
 /// Looks for an Oryn that is newer than this one. It may take a while.

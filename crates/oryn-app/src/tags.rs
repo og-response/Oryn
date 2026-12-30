@@ -1,5 +1,6 @@
 use std::path::PathBuf;
 
+use oryn_core::plain_error::plain_error;
 use oryn_core::tools::tag_defs::TagDefs;
 use oryn_core::tools::tags::Tags;
 use oryn_ui::Tag;
@@ -44,6 +45,13 @@ impl KeepTags for SavedTags {
         let tags = self.tags.as_deref().map(Tags::load_from);
         self.shown(&tags.unwrap_or_default())
     }
+
+    fn set(&self, files: &[PathBuf], tag: &str, on: bool) -> Result<oryn_ui::Tags, String> {
+        let file = (self.tags.as_deref()).ok_or("There is no folder to keep them in")?;
+        let changed = Tags::change(file, |tags| tags.set(files, tag, on));
+        let (tags, ()) = changed.map_err(|error| plain_error(&error.to_string()))?;
+        Ok(self.shown(&tags))
+    }
 }
 
 #[cfg(test)]
@@ -73,7 +81,7 @@ mod tests {
     }
 
     #[test]
-    fn the_tags_of_an_oryn_before_are_read() {
+    fn the_tags_of_an_oryn_before_are_read_and_a_change_keeps_them() {
         let room = Room::new("old-tags");
         let saved = saved(&room);
         let defs = r#"{"list":[{"name":"Mine","color":1193046},{"name":"Red","color":1}]}"#;
@@ -87,14 +95,31 @@ mod tests {
             colors(&right),
             [("Mine", 0x123456), ("Red", 1), ("Lost", GRAY)]
         );
+
+        let now = saved.set(&["/b".into()], "Red", true).expect("it is kept");
+        assert_eq!(now, saved.read());
+        let text = std::fs::read_to_string(room.0.join("tags.json")).expect("the file");
+        let text: String = text.split_whitespace().collect();
+        assert_eq!(text, r#"{"/a":["Mine","Lost"],"/b":["Red"]}"#);
+        let now = saved.set(&["/b".into()], "Red", false);
+        assert_eq!(now.expect("it is kept"), right);
     }
 
     #[test]
-    fn without_a_folder_to_keep_them_in_there_are_the_usual_tags() {
+    fn tags_that_cannot_be_kept_are_told() {
+        let room = Room::new("tags-in-a-file");
+        std::fs::write(room.0.join("file"), "").expect("a file");
         let nowhere = SavedTags {
             tags: None,
             defs: None,
         };
-        assert_eq!(nowhere.read().list().len(), 7);
+        let in_file = SavedTags {
+            tags: Some(room.0.join("file").join("tags.json")),
+            defs: None,
+        };
+        for saved in [nowhere, in_file] {
+            assert!(saved.set(&["/a".into()], "Red", true).is_err());
+            assert_eq!(saved.read().list().len(), 7);
+        }
     }
 }

@@ -114,6 +114,15 @@ pub enum Work {
         folder: Place,
         on: bool,
     },
+    /// Give the files the tag with this name, or take it away. The host answers
+    /// with [`Window::set_tags`].
+    ///
+    /// [`Window::set_tags`]: crate::Window::set_tags
+    Tag {
+        files: Selected,
+        tag: String,
+        on: bool,
+    },
     /// Keep a value that the user changed in the Settings panel. The host answers
     /// with [`Window::set_settings`].
     ///

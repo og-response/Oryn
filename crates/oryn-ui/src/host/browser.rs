@@ -413,6 +413,7 @@ impl Browser {
             Work::Permit { files, change } => Task::Permit(files.paths(), change),
             Work::Undo(number) => Task::Undo(number),
             Work::Pin { folder, on } => return self.pin(ui, &folder.path(), on),
+            Work::Tag { files, tag, on } => return self.tag(ui, &files, &tag, on),
             Work::Set(setting) => return self.set(ui, setting),
             Work::Update => return self.go_on_with_update(ui),
             Work::Quit => return self.leaves = Some(Leave::Quit),
@@ -442,6 +443,20 @@ impl Browser {
             Err(why) => format!("The Favourites stay as they were. {why}"),
         };
         self.window.say(ui, words);
+    }
+
+    fn tag(&mut self, ui: &mut Ui, files: &Selected, tag: &str, on: bool) {
+        let tagged = match &self.tags {
+            Some(tags) => tags.set(&files.paths(), tag, on),
+            None => Err("This window does not keep them".into()),
+        };
+        match tagged {
+            Ok(tags) => {
+                self.tags_asked += 1;
+                self.show_tags(ui, self.tags_asked, tags);
+            }
+            Err(why) => (self.window).say(ui, format!("The tags stay as they were. {why}")),
+        }
     }
 
     /// Reads the tags again, which another Oryn may have changed.

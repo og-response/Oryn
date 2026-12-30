@@ -311,6 +311,19 @@ impl KeepTags for RedFiles {
     fn read(&self) -> Tags {
         RedFiles::tags(&self.0.lock().expect("the files"))
     }
+
+    fn set(&self, files: &[PathBuf], tag: &str, on: bool) -> Result<Tags, String> {
+        assert_eq!(tag, "Red");
+        if files.iter().any(|file| file.ends_with("fails")) {
+            return Err("The disk is full".into());
+        }
+        let mut red = self.0.lock().expect("the files");
+        red.retain(|file| !files.contains(file));
+        if on {
+            red.extend(files.iter().cloned());
+        }
+        Ok(RedFiles::tags(&red))
+    }
 }
 
 impl Desk {
@@ -347,6 +360,38 @@ fn the_tags_are_read_again_with_each_folder_that_opens() {
     *kept.0.lock().expect("the files") = vec![file("b")];
     desk.browser.window.visit(folder);
     desk.wait_for_red(&["b"]);
+    std::fs::remove_dir_all(room).expect("the test folder goes");
+}
+
+#[test]
+fn a_tag_that_is_given_is_shown_and_one_that_cannot_be_kept_says_why() {
+    let (room, [folder]) = folders("give-tags", ["folder"]);
+    for name in ["a", "b", "fails"] {
+        std::fs::write(Path::new(&folder).join(name), "").expect("a file");
+    }
+    let mut desk = Desk::with(Path::new(&folder), FileView::default());
+    let red = |names: &[&str], on| Work::Tag {
+        files: Selected {
+            folder: folder.clone(),
+            names: names.iter().map(|name| name.to_string()).collect(),
+        },
+        tag: "Red".into(),
+        on,
+    };
+    desk.wait_for("fails");
+    desk.browser.work(&mut desk.ui, red(&["a"], true));
+    desk.frame();
+    assert!(desk.shows("The tags stay as they were. This window does not keep them"));
+
+    desk.browser.tags = Some(Arc::<RedFiles>::default());
+    desk.browser.work(&mut desk.ui, red(&["a", "b"], true));
+    desk.browser.work(&mut desk.ui, red(&["b"], false));
+    desk.frame();
+    assert_eq!(desk.red(), ["a"]);
+    desk.browser.work(&mut desk.ui, red(&["b", "fails"], true));
+    desk.frame();
+    assert!(desk.shows("The tags stay as they were. The disk is full"));
+    assert_eq!(desk.red(), ["a"]);
     std::fs::remove_dir_all(room).expect("the test folder goes");
 }
 
