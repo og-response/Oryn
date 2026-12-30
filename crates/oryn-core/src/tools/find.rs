@@ -1,12 +1,14 @@
+use std::borrow::Cow;
 use std::fs;
 use std::io::{self, BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use regex::{Regex, RegexBuilder};
+use unicode_normalization::{is_nfc_quick, IsNormalized, UnicodeNormalization};
 
-use crate::search::matcher::{build_name_matcher, NameMatcher};
 use crate::tools::filter::{unix_secs, DateRange, SizeRange};
+use crate::tools::wildcard;
 
 const MAX_CONTENT_BYTES: u64 = 20 * 1024 * 1024;
 
@@ -45,30 +47,55 @@ pub struct Outcome {
     pub unread: usize,
 }
 
-fn name_mode(name: &str, regex: bool) -> &'static str {
-    if regex {
-        "regex"
-    } else if name.contains(['*', '?', '[']) {
-        "glob"
-    } else {
-        "substring"
+/// `text` with each accent in one character with its letter. macOS keeps some
+/// names in two, and keyboards write one.
+fn composed(text: &str) -> Cow<'_, str> {
+    match is_nfc_quick(text.chars()) {
+        IsNormalized::Yes => text.into(),
+        _ => text.nfc().collect(),
     }
+}
+
+/// Reads a pattern for composed text.
+fn pattern(pattern: &str, case_sensitive: bool) -> Result<Regex, String> {
+    let read = |pattern: &str| {
+        RegexBuilder::new(pattern)
+            .case_insensitive(!case_sensitive)
+            .build()
+    };
+    // An accent after a class such as "\d" would make another escape of it.
+    read(&composed(pattern))
+        .or_else(|_| read(pattern))
+        .map_err(|e| reason(&e.to_string()).to_string())
+}
+
+fn name_regex(q: &FindQuery) -> Result<Option<Regex>, String> {
+    let words = if q.regex {
+        q.name.clone()
+    } else {
+        // Any of the words will do.
+        let words = q.name.split(' ').filter(|word| !word.is_empty());
+        let words: Vec<String> = words.map(|w| wildcard::regex(&composed(w))).collect();
+        words.join("|")
+    };
+    if words.is_empty() {
+        return Ok(None);
+    }
+    let name = pattern(&words, q.case_sensitive);
+    name.map(Some).map_err(|why| format!("Name: {why}"))
 }
 
 fn content_regex(q: &FindQuery) -> Result<Option<Regex>, String> {
     if q.content.is_empty() {
         return Ok(None);
     }
-    let pattern = if q.regex {
+    let text = if q.regex {
         q.content.clone()
     } else {
-        regex::escape(&q.content)
+        regex::escape(&composed(&q.content))
     };
-    RegexBuilder::new(&pattern)
-        .case_insensitive(!q.case_sensitive)
-        .build()
-        .map(Some)
-        .map_err(|e| format!("Text: {}", reason(&e.to_string())))
+    let text = pattern(&text, q.case_sensitive);
+    text.map(Some).map_err(|why| format!("Text: {why}"))
 }
 
 /// What is wrong with a pattern, without the picture of it that comes before.
@@ -109,8 +136,12 @@ fn first_match(
             break;
         }
         let line = line?;
+        // Some programs start a text with a mark that is no part of it.
+        let mark: &[u8] = if ix == 0 { b"\xef\xbb\xbf" } else { b"" };
+        let line = line.strip_prefix(mark).unwrap_or(&line);
         // Text of another encoding still has its plain letters.
-        let line = String::from_utf8_lossy(line.strip_suffix(b"\r").unwrap_or(&line));
+        let line = String::from_utf8_lossy(line.strip_suffix(b"\r").unwrap_or(line));
+        let line = composed(&line);
         if re.is_match(&line) {
             let text: String = line.trim().chars().take(200).collect();
             return Ok(Some((ix + 1, text)));
@@ -122,27 +153,14 @@ fn first_match(
 /// A search whose patterns can be read, so that nothing stops it but the user.
 pub struct Finder {
     query: FindQuery,
-    name: Option<NameMatcher>,
+    name: Option<Regex>,
     content: Option<Regex>,
 }
 
 impl Finder {
     /// Reads the patterns, or says what is wrong with them.
     pub fn new(query: FindQuery) -> Result<Finder, String> {
-        let parts: Vec<String> = query
-            .name
-            .split(if query.regex { '\u{0}' } else { ' ' })
-            .filter(|s| !s.is_empty())
-            .map(String::from)
-            .collect();
-        let mode = name_mode(&query.name, query.regex);
-        let name = match parts.is_empty() {
-            true => None,
-            false => Some(
-                build_name_matcher(&parts, mode, query.case_sensitive)
-                    .map_err(|e| format!("Name: {}", reason(&e)))?,
-            ),
-        };
+        let name = name_regex(&query)?;
         let content = content_regex(&query)?;
         Ok(Finder {
             query,
@@ -188,7 +206,11 @@ impl Finder {
                 }
                 continue;
             }
-            if self.name.as_ref().is_some_and(|m| !m(&name, is_dir)) {
+            if self
+                .name
+                .as_ref()
+                .is_some_and(|m| !m.is_match(&composed(&name)))
+            {
                 continue;
             }
             if !passes_filters(q, &entry, meta.as_ref()) {
@@ -362,9 +384,10 @@ mod tests {
         let trouble = |q| Finder::new(q).err().unwrap();
         assert_eq!(trouble(q("(", "", true)), "Name: unclosed group");
         assert_eq!(trouble(q("", "[", true)), "Text: unclosed character class");
-        let glob = trouble(q("a[", "", false));
-        assert!(glob.starts_with("Name: ") && !glob.contains('\n'), "{glob}");
-        assert!(Finder::new(q("", "(", false)).is_ok(), "it is plain text");
+        assert!(
+            Finder::new(q("(a[", "(", false)).is_ok(),
+            "it is plain text"
+        );
     }
 
     #[test]
@@ -379,6 +402,84 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(run(&q), ["old.txt"]);
+    }
+
+    /// Which of the files a search for `name` finds.
+    fn named(files: &[&str], name: &str, regex: bool) -> Vec<String> {
+        let tmp = tempfile::tempdir().unwrap();
+        for file in files {
+            fs::write(tmp.path().join(file), "").unwrap();
+        }
+        run(&FindQuery {
+            root: tmp.path().to_path_buf(),
+            name: name.into(),
+            regex,
+            ..Default::default()
+        })
+    }
+
+    #[test]
+    fn each_word_is_a_part_of_the_name_or_a_pattern_for_all_of_it() {
+        let files = ["my report.doc", "a.txt", "a.txt.bak", "Track [01].mp3", "0"];
+        for (name, found) in [
+            ("report *.txt", vec!["a.txt", "my report.doc"]),
+            ("a.txt", vec!["a.txt", "a.txt.bak"]),
+            // Brackets alone may be meant as they are written.
+            ("[01]", vec!["0", "Track [01].mp3"]),
+            ("[01", vec!["Track [01].mp3"]),
+            ("*[[]01*", vec!["Track [01].mp3"]),
+            (" report  zzz ", vec!["my report.doc"]),
+        ] {
+            assert_eq!(named(&files, name, false), found, "{name}");
+        }
+    }
+
+    #[test]
+    fn a_letter_is_one_letter_in_a_pattern_whatever_its_case() {
+        for name in ["ČESKY*", "?ESKY.TXT", "[ČŠ]esky.txt", "ČESKY", "[Č]"] {
+            let found = named(&["česky.txt", "č"], name, false);
+            let one = if name == "[Č]" { "č" } else { "česky.txt" };
+            assert_eq!(found, [one], "{name}");
+        }
+        assert_eq!(named(&["č.txt"], "?.txt", false).len(), 1);
+    }
+
+    #[test]
+    fn an_accent_is_the_same_in_one_character_and_in_two() {
+        let (one, two) = ("Kub\u{ed}\u{10d}ek.txt", "Kubi\u{301}c\u{30c}ek.txt");
+        for (file, asked) in [(one, two), (two, one), (one, one), (two, two)] {
+            let stem = asked.strip_suffix(".txt").unwrap();
+            assert_eq!(named(&[file], stem, false).len(), 1);
+            assert_eq!(named(&[file], &format!("{stem}*"), false).len(), 1);
+            assert_eq!(named(&[file], &format!("^{stem}\\."), true).len(), 1);
+            assert_eq!(named(&[file], "^Kub.{2}ek", true).len(), 1);
+            let tmp = tempfile::tempdir().unwrap();
+            fs::write(tmp.path().join("a"), format!("{file}\n")).unwrap();
+            for regex in [false, true] {
+                let q = FindQuery {
+                    root: tmp.path().to_path_buf(),
+                    content: stem.into(),
+                    regex,
+                    ..Default::default()
+                };
+                assert_eq!(run(&q), ["a"]);
+            }
+        }
+        // Together they would be an escape that there is not.
+        assert_eq!(named(&["1\u{323}"], "\\d\u{323}", true).len(), 1);
+    }
+
+    #[test]
+    fn the_mark_at_the_start_of_a_text_is_no_part_of_it() {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::write(tmp.path().join("a"), "\u{feff}hello\n").unwrap();
+        let q = FindQuery {
+            root: tmp.path().to_path_buf(),
+            content: "^hello$".into(),
+            regex: true,
+            ..Default::default()
+        };
+        assert_eq!(run(&q), ["a"]);
     }
 
     #[test]
