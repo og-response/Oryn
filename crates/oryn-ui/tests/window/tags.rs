@@ -1,13 +1,16 @@
 //! Coloured tags on the files.
 
 use std::path::Path;
+use std::time::Duration;
 
 use organza::style::Display;
 use organza::{AccessValue, Color, KeyModifiers, PointerButton, Role, point, rgb};
 use organza_files::SortKey;
-use oryn_ui::{FileView, Mode, OtherPane, Selected, Tag, Tags, Work};
+use oryn_ui::{
+    Crumb, FileView, Folder, Mode, OtherPane, Outcome, Place, Selected, Tag, Tags, Work,
+};
 
-use crate::stage::{COMMAND, Stage};
+use crate::stage::{COMMAND, Stage, folder};
 
 const COLORS: [(&str, u32); 5] = [
     ("Red", 0xff0000),
@@ -306,4 +309,118 @@ fn without_tags_the_menu_has_no_item_for_them() {
     stage.press_with(PointerButton::Secondary, stage.middle("a.jpg"));
     assert!(stage.node(Role::MenuItem, "Rename").is_some());
     assert!(stage.node(Role::MenuItem, "Tags…").is_none());
+}
+
+/// A list of files from many folders, each with its folder and its names.
+fn many(files: &[(&str, &[&str])]) -> Folder {
+    let trail = vec![Crumb {
+        label: "Red".into(),
+        path: "tag:Red".into(),
+    }];
+    let folders = files.iter().map(|(path, names)| {
+        let names: Vec<String> = names.iter().map(|name| name.to_string()).collect();
+        (path.to_string(), folder(path, &names).entries)
+    });
+    Folder::of_many(trail, folders.collect(), 0)
+}
+
+impl Stage {
+    /// Answers for the list of the files with a tag.
+    fn list_tag(&mut self, files: &[(&str, &[&str])]) {
+        let request = self.window.next_list().expect("it asks for the files");
+        assert_eq!(request.place, Place::At("tag:Red".into()));
+        self.window
+            .listed(&mut self.ui, request.ticket, Ok(many(files)));
+        self.frame();
+        self.frame();
+    }
+
+    /// The window with the files that are red.
+    pub fn red(files: &[(&str, &[&str])]) -> Stage {
+        let mut stage = Stage::new(Mode::List);
+        stage.window.visit("tag:Red");
+        stage.frame();
+        stage.list_tag(files);
+        stage
+    }
+
+    /// Clicks the tile at this place in the list, as names may be there twice.
+    fn click_tile(&mut self, index: usize, held: KeyModifiers) {
+        // Apart from the last click, so that the two are not a double click.
+        self.time += Duration::from_secs(2);
+        self.frame();
+        let tile = self.tile_nodes()[index].bounds.center();
+        self.ui.set_modifiers(held);
+        self.click_at(tile);
+        self.ui.set_modifiers(KeyModifiers::default());
+    }
+}
+
+#[test]
+fn a_file_in_the_list_of_a_tag_gets_its_new_name_in_its_own_folder() {
+    let mut stage = Stage::red(&[("/x", &["a.txt", "b.txt"]), ("/y", &["a.txt"])]);
+    assert_eq!(stage.tiles(), ["a.txt", "a.txt", "b.txt"]);
+    stage.click_tile(1, KeyModifiers::default());
+    stage.key("f2");
+    // This name is free there.
+    stage.type_text("b");
+    stage.key("enter");
+    let work = Work::Rename {
+        folder: "/y".into(),
+        names: vec![("a.txt".into(), "b.txt".into())],
+    };
+    assert_eq!(stage.window.next_work(), Some(work));
+    let outcome = Outcome {
+        words: "Renamed a.txt to b.txt".into(),
+        made: Some(Selected {
+            folder: "/y".into(),
+            names: vec!["b.txt".into()],
+        }),
+        ..Outcome::default()
+    };
+    stage.window.worked(&mut stage.ui, outcome);
+    stage.frame();
+    stage.list_tag(&[("/x", &["a.txt", "b.txt"]), ("/y", &["b.txt"])]);
+    let selected: Vec<bool> = stage.tile_nodes().iter().map(|n| n.selected).collect();
+    assert_eq!(selected, [false, false, true]);
+}
+
+#[test]
+fn files_of_several_folders_go_together_but_get_no_names_together() {
+    let mut stage = Stage::red(&[("/x", &["a.txt"]), ("/y", &["a.txt", "c.txt"])]);
+    stage.click_tile(0, KeyModifiers::default());
+    stage.click_tile(1, COMMAND);
+    stage.key("f2");
+    assert!(stage.has_text("Only files of one folder can be renamed together"));
+    assert_eq!(stage.window.next_work(), None);
+
+    stage.key("f8");
+    let Some(Work::Trash(files)) = stage.window.next_work() else {
+        panic!("the files go to the trash");
+    };
+    let path = |folder| Path::new(folder).join("a.txt");
+    let path = |folder| path(folder).to_string_lossy().into_owned();
+    assert_eq!(
+        (&files.folder[..], files.names),
+        ("", vec![path("/x"), path("/y")])
+    );
+}
+
+#[test]
+fn nothing_is_put_into_the_list_of_a_tag() {
+    let mut stage = Stage::red(&[("/x", &["a.txt"])]);
+    for (key, held) in [("f7", KeyModifiers::default()), ("v", COMMAND)] {
+        stage.window.say(&mut stage.ui, "");
+        stage.key_with(key, held);
+        assert!(stage.has_text("Files cannot be put here"), "{key}");
+        assert_eq!(stage.window.next_work(), None);
+        assert_eq!(stage.node(Role::Dialog, "New folder"), None);
+    }
+    stage.key_with("d", COMMAND);
+    assert_eq!(stage.window.next_work(), None, "it is no Favourite");
+    stage.press_with(PointerButton::Secondary, point(700., 600.));
+    assert!(stage.node(Role::MenuItem, "Select all").is_some());
+    for item in ["New folder", "Paste", "Add to Favourites"] {
+        assert!(stage.node(Role::MenuItem, item).is_none(), "{item}");
+    }
 }

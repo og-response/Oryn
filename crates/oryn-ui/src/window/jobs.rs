@@ -216,6 +216,10 @@ impl Window {
         let some = count > 0;
         let work = match message {
             Message::Open => return self.open_selected(ui),
+            Message::NewFolder | Message::Paste { .. } if !open.is_folder() => {
+                self.jobs.tell("Files cannot be put here".into());
+                return self.show_status(ui);
+            }
             Message::NewFolder => return self.name_folder(ui),
             Message::Rename => return self.rename_selected(ui),
             Message::Copy { moves } if some => {
@@ -309,21 +313,28 @@ impl Window {
 
     fn rename_selected(&mut self, ui: &mut Ui) {
         let (open, kit) = (self.pane.open(), &self.parts.kit);
-        let goes = |entry| open.selection.contains(entry);
+        let folder = open.selected().folder;
+        if folder.is_empty() {
+            let words = "Only files of one folder can be renamed together";
+            self.jobs.tell(words.into());
+            return self.show_status(ui);
+        }
+        // The names in other folders are free here.
+        let goes = |entry| open.selection.contains(entry) || open.parent(entry) != folder;
         self.jobs.dialog = match open.selection.single() {
             Some(entry) => {
                 let old = open.entries.get(entry as usize);
                 // Its own name in other capitals is free for it.
                 let taken = Taken::new(&open.entries, self.pane.view.hidden, goes);
-                let (name, folder) = (old.name, old.folder);
-                let dialog = NameDialog::rename(ui, kit, open.path(), name, folder, taken);
+                let (name, is_folder) = (old.name, old.folder);
+                let dialog = NameDialog::rename(ui, kit, &folder, name, is_folder, taken);
                 Some(Dialog::Name(dialog))
             }
             None if open.selection.count() > 0 => {
                 let taken = Taken::new(&open.entries, self.pane.view.hidden, goes);
                 let chosen = open.chosen().collect::<Vec<_>>();
                 let entries = &open.entries;
-                let dialog = RenameDialog::open(ui, kit, open.path(), entries, &chosen, taken);
+                let dialog = RenameDialog::open(ui, kit, &folder, entries, &chosen, taken);
                 Some(Dialog::Rename(dialog))
             }
             None => None,
@@ -340,7 +351,8 @@ impl Window {
     /// other pane when there are two on the screen, or else as their own.
     fn ask_where(&mut self, ui: &mut Ui, moves: bool) {
         let open = self.pane.open();
-        let start = self.beside_folder().unwrap_or(open.path()).into();
+        let own = (open.chosen().next()).map_or(open.path(), |entry| open.parent(entry));
+        let start = self.beside_folder().unwrap_or(own).into();
         let dialog = SendDialog::open(ui, &self.parts.kit, open.selected(), moves, start);
         self.jobs.dialog = Some(Dialog::Send(dialog));
     }
@@ -454,7 +466,7 @@ impl Window {
 
 /// Whether files can be put into the folder.
 pub(super) fn can_change(open: &Open) -> bool {
-    open.is_here() && open.gone.is_none()
+    open.is_here() && open.gone.is_none() && open.is_folder()
 }
 
 /// Where the entry is, unless it is a folder.

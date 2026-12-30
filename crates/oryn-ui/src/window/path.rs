@@ -6,7 +6,7 @@ use organza::{NodeId, Ui};
 
 use super::Window;
 use crate::dialog;
-use crate::folder::{Place, Travel};
+use crate::folder::{Place, Travel, tag_at};
 use crate::kit::at;
 use crate::message::Message;
 use crate::path::PathField;
@@ -68,7 +68,9 @@ impl Window {
             return typed.field.select(ui);
         }
         let before = ui.focused();
-        let start = self.pane.tab().path().unwrap_or_default();
+        let path = self.pane.tab().path();
+        let start = path.filter(|path| tag_at(path).is_none());
+        let start = start.unwrap_or_default();
         let field = PathField::new(start.into());
         let toolbar = &self.parts.header.toolbar;
         toolbar.type_path(ui, &field.slot, field.start());

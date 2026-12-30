@@ -963,7 +963,9 @@ impl Window {
             let tags = (!self.tags.list().is_empty()).then_some(at);
             menus::files(&kit.inbox, folder.as_ref().map(favourite), two, tags)
         } else {
-            let favourite = favourite(&Place::At(open.path().into()));
+            let favourite = open
+                .is_folder()
+                .then(|| favourite(&Place::At(open.path().into())));
             menus::folder(&kit.inbox, favourite, self.pane.view.hidden)
         };
         kit.menus.open_menu(ui, at, menu);
@@ -980,7 +982,8 @@ impl Window {
 
     fn toggle_favourite(&mut self, folder: Option<Place>) {
         let open = self.pane.open();
-        let here = || open.is_here().then(|| Place::At(open.path().into()));
+        let is_here = open.is_here() && open.is_folder();
+        let here = || is_here.then(|| Place::At(open.path().into()));
         let Some(folder) = folder.or_else(|| selected_folder(open)).or_else(here) else {
             return;
         };

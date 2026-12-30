@@ -5,7 +5,7 @@ use organza_files::SortKey;
 
 use super::{has_picture, picture_request, pixels};
 use crate::files::{self, Files, Stand};
-use crate::folder::{Arrival, Folder, Moves, Open, Tab, Travel};
+use crate::folder::{Arrival, Folder, Moves, Open, Place, Tab, Travel};
 use crate::message::Step;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
 use crate::tags::Tags;
@@ -307,14 +307,20 @@ impl Pane {
     /// Returns whether it did.
     pub fn select_made(&mut self, ui: &mut Ui, made: &mut Option<Selected>) -> bool {
         let tab = &mut self.tabs[self.current];
-        let Some(new) = made.take_if(|made| made.folder == tab.open.path()) else {
+        let Some(new) = made.take_if(|made| tab.open.is_of(&made.folder)) else {
             return false;
         };
-        let open = &mut tab.open;
-        let found = new.names.iter().map(|name| open.entries.position(name));
-        let found: Vec<u32> = found.flatten().map(|entry| entry as u32).collect();
-        if found.len() < new.names.len() && tab.again().is_some() {
-            // The next listing has them.
+        let open = &tab.open;
+        let find = |name: &String| {
+            open.find(&Place::Inside {
+                parent: new.folder.clone(),
+                name: name.clone(),
+            })
+        };
+        let found: Vec<u32> = new.names.iter().filter_map(find).collect();
+        let elsewhere = found.is_empty() && !open.is_folder();
+        if elsewhere || found.len() < new.names.len() && tab.again().is_some() {
+            // The next listing has them, or their own folder.
             *made = Some(new);
             return false;
         }

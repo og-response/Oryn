@@ -624,3 +624,34 @@ fn files_that_are_let_go_beside_the_path_start_no_typing() {
     stage.click_at(empty);
     assert!(typed(&stage).is_some());
 }
+
+#[test]
+fn the_list_of_a_tag_takes_no_files_but_a_folder_in_it_does() {
+    let mut stage = Stage::red(&[("/x", &["sub/", "a.txt"]), ("/y", &["b.txt"])]);
+    let list = stage.files().bounds;
+    let below = point(list.x + 60., list.bottom() - 60.);
+    let mut buttons = stage.ui.access_tree();
+    buttons.retain(|n| n.role == Role::Button && n.label == "Red");
+    let [tab, crumb] = &buttons[..] else {
+        panic!("its name is on the tab and in the path: {buttons:?}");
+    };
+    assert!(tab.bounds.bottom() <= crumb.bounds.y);
+    let crumb = crumb.bounds.center();
+    for at in [below, crumb] {
+        assert_eq!(drop_at(&mut stage, "b.txt", at), None);
+        stage.ui.files_over(at, &["/other/x.txt".into()]);
+        stage.settle();
+        assert_eq!(framed(&stage), None);
+        stage.ui.files_drop(at, vec!["/other/x.txt".into()]);
+        stage.settle();
+        assert_eq!(asked(&mut stage), None);
+        assert!(stage.has_text("Files cannot be put here"));
+    }
+    let at = stage.middle("sub");
+    let right = put(&["/y/b.txt"], inside("/x", "sub"), false);
+    assert_eq!(drop_at(&mut stage, "b.txt", at), right);
+    // It is in this folder already, though not in the list.
+    let mut stage = Stage::red(&[("/x", &["sub/"]), ("/x/sub", &["c.txt"])]);
+    let at = stage.middle("sub");
+    assert_eq!(drop_at(&mut stage, "c.txt", at), None);
+}

@@ -9,7 +9,7 @@ use super::jobs::can_change;
 use super::pane::Pick;
 use super::{Window, folder_at};
 use crate::carry::{Goal, Hold};
-use crate::folder::Place;
+use crate::folder::{Place, tag_at};
 use crate::work::Work;
 
 /// What the pointer does with files at this moment.
@@ -142,6 +142,7 @@ impl Window {
     /// files of this window do not go where they are.
     fn taker(&self, goal: &Goal, own: bool) -> Option<Taker> {
         let taker = match goal {
+            Goal::Folder { path, .. } if tag_at(path).is_some() => return None,
             Goal::Folder {
                 control,
                 label,
@@ -155,9 +156,6 @@ impl Window {
                 let mut panes = self.panes().filter(|pane| pane.shown);
                 let pane = panes.find(|pane| pane.files.list() == *list)?;
                 let open = pane.open();
-                if !can_change(open) {
-                    return None;
-                }
                 let on = tile.and_then(|tile| {
                     let index = pane.files.tile_at(Some(tile), Point::default())?;
                     let entry = *open.order.get(index)?;
@@ -171,6 +169,7 @@ impl Window {
                 });
                 match on {
                     Some(folder) => folder,
+                    None if !can_change(open) => return None,
                     None => Taker {
                         node: pane.files.root(),
                         place: Place::At(open.path().into()),

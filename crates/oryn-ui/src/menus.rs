@@ -62,15 +62,20 @@ pub(crate) fn files(
 }
 
 /// The menu of the open folder. `favourite` says whether it is one of the
-/// Favourites, and `hidden` whether it shows hidden files.
-pub(crate) fn folder(inbox: &Inbox, favourite: bool, hidden: bool) -> Menu {
+/// Favourites, unless it is a list of files from many folders, and `hidden`
+/// whether it shows hidden files.
+pub(crate) fn folder(inbox: &Inbox, favourite: Option<bool>, hidden: bool) -> Menu {
     let item = |title, key, message| item(inbox, title, key, message);
-    Menu::new("Folder")
-        .item(item("New folder", "f7", Message::NewFolder))
-        .item(item("Paste", "cmd-v", Message::Paste { moves: false }))
-        .item(favourite_item(inbox, favourite, None))
-        .separator()
-        .item(item("List", "cmd-1", Message::Show(Mode::List)))
+    let menu = Menu::new("Folder");
+    let menu = match favourite {
+        Some(on) => menu
+            .item(item("New folder", "f7", Message::NewFolder))
+            .item(item("Paste", "cmd-v", Message::Paste { moves: false }))
+            .item(favourite_item(inbox, on, None))
+            .separator(),
+        None => menu,
+    };
+    menu.item(item("List", "cmd-1", Message::Show(Mode::List)))
         .item(item("Grid", "cmd-2", Message::Show(Mode::Grid)))
         .item(item("Select all", "cmd-a", Message::SelectAll))
         .separator()
@@ -133,6 +138,6 @@ mod tests {
         let tags = Some(Point::default());
         let menu = files(&inbox, Some(false), true, tags);
         assert_eq!(keys(menu).join(" "), of_files);
-        assert_eq!(keys(folder(&inbox, true, false)).join(" "), of_folder);
+        assert_eq!(keys(folder(&inbox, Some(true), false)).join(" "), of_folder);
     }
 }
