@@ -209,7 +209,9 @@ impl Message {
     }
 
     /// Whether it changes files, or gets them ready for that. It does nothing in
-    /// the results of a search, as all of it takes the files of one folder.
+    /// the results of a search, as all of it takes the files of one folder. Where
+    /// files that are dragged come from and go to is not always the pane in front,
+    /// so [`Message::PutDown`] and [`Message::TakeIn`] look at that themselves.
     pub fn changes_files(&self) -> bool {
         matches!(
             self,

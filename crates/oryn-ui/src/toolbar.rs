@@ -215,7 +215,7 @@ impl Toolbar {
         }
         for (i, crumb) in trail.iter().enumerate().skip(hidden) {
             let last = i + 1 == trail.len();
-            ui.append(path, self.crumb(crumb, last));
+            ui.append(path, self.crumb(crumb, last, !open.is_results()));
             if !last {
                 ui.append(path, self.separator("›"));
             }
@@ -240,12 +240,14 @@ impl Toolbar {
         enable(ui, at(&self.forward), forward);
     }
 
-    fn crumb(&self, crumb: &Crumb, last: bool) -> El {
+    /// A folder of the way. Files can be let go on it if it `takes` them.
+    fn crumb(&self, crumb: &Crumb, last: bool, takes: bool) -> El {
         let colors = &self.kit.colors;
         let el = self
             .kit
             .control(&crumb.label, Message::Visit(crumb.path.clone()));
-        leads_to(el, &self.kit.inbox, &crumb.label, &crumb.path)
+        let to_it = |el| leads_to(el, &self.kit.inbox, &crumb.label, &crumb.path);
+        el.when(takes, to_it)
             .h(26.)
             .px(8.)
             .min_w_0()

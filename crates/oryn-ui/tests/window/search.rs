@@ -3,12 +3,14 @@
 use std::path::PathBuf;
 
 use organza::{
-    AccessNode, AccessValue, EditCommand, KeyModifiers, PointerButton, Role, point, size,
+    AccessNode, AccessValue, EditCommand, Event, KeyModifiers, Point, PointerButton, Role, point,
+    size,
 };
 use oryn_ui::{
     FoundPath, Hit, Mode, Outcome, Place, Search, Searched, Selected, Settings, Theme, View, Work,
 };
 
+use crate::drag::{asked, drag, framed, label, let_go, put};
 use crate::stage::{COMMAND, SHIFT, Stage};
 use crate::view::press_hidden_key;
 
@@ -768,6 +770,39 @@ fn a_key_that_works_in_a_folder_only_says_so() {
 }
 
 #[test]
+fn nothing_is_picked_up_from_results() {
+    for mode in [Mode::List, Mode::Grid] {
+        for all in [false, true] {
+            let mut stage = results(mode);
+            // What a press in a folder took hold of is let go of.
+            stage.click("home");
+            stage.click("c.pdf");
+            stage.click("Search: x");
+            if all {
+                stage.key_with("a", COMMAND);
+            }
+            let from = tile(&stage, "b.txt", "home/Work").bounds.center();
+            let mut goals = vec![stage.button("My work").bounds.center()];
+            goals.push(stage.tile("Plans").bounds.center());
+            goals.push(stage.button("home").bounds.center());
+            for to in goals {
+                for held in [KeyModifiers::default(), SHIFT] {
+                    drag(&mut stage, from, to);
+                    stage.ui.set_modifiers(held);
+                    stage.settle();
+                    assert_eq!((label(&stage), framed(&stage)), (None, None));
+                    assert!(stage.has_text(IN_FOLDERS));
+                    let_go(&mut stage, to);
+                    assert_eq!(asked(&mut stage), None, "{mode:?}");
+                    stage.ui.set_modifiers(KeyModifiers::default());
+                }
+            }
+            assert_eq!(places(&stage), ["In home/Work"], "the press selects it");
+        }
+    }
+}
+
+#[test]
 fn results_offer_no_new_folder_wherever_the_toolbar_is() {
     use oryn_ui::ToolbarPlace::{Bottom, Left, Right, Top};
     let mut stage = results(Mode::List);
@@ -806,6 +841,152 @@ fn a_result_is_compared_where_it_was_found() {
     };
     let both = [place("/home/Work", "b.txt"), place("/home", "c.pdf")];
     assert_eq!(stage.window.next_work(), Some(Work::Compare(both)));
+}
+
+#[test]
+fn results_go_to_no_folder_of_the_pane_beside() {
+    let mut stage = results(Mode::List);
+    stage.key_with("\\", COMMAND);
+    let from = tile(&stage, "b.txt", "home/Work").bounds.center();
+    let right = stage.tiles_in(&stage.side("right"));
+    let folder = right.iter().find(|n| n.label == "Work").expect("a folder");
+    let list = stage.side("right").bounds;
+    for to in [
+        folder.bounds.center(),
+        point(list.x + 60., list.bottom() - 60.),
+    ] {
+        drag(&mut stage, from, to);
+        assert_eq!((label(&stage), framed(&stage)), (None, None));
+        let_go(&mut stage, to);
+        assert_eq!(asked(&mut stage), None);
+    }
+}
+
+/// The places of a results tab that would take files if it were a folder: a
+/// folder, a file, the empty part and the last folder of the path, unless the
+/// results are `beside`.
+fn goals(stage: &Stage, files: &AccessNode, beside: bool) -> Vec<Point> {
+    let tiles = stage.tiles_in(files);
+    let tile = |name: &str| tiles.iter().find(|n| n.label == name).expect("it");
+    let area = files.bounds;
+    let mut goals = vec![
+        tile("Plans").bounds.center(),
+        tile("a.jpg").bounds.center(),
+        point(area.x + 60., area.bottom() - 60.),
+    ];
+    if !beside {
+        let tree = stage.ui.access_tree().into_iter();
+        let crumbs = tree.filter(|n| n.role == Role::Button && n.label == "home");
+        let crumb = crumbs.max_by(|a, b| a.bounds.y.total_cmp(&b.bounds.y));
+        goals.push(crumb.expect("the path").bounds.center());
+    }
+    goals
+}
+
+#[test]
+fn files_of_other_applications_do_not_go_into_results() {
+    let files = vec![PathBuf::from("/other/x.txt")];
+    let mut stage = results(Mode::List);
+    for at in goals(&stage, &stage.files(), false) {
+        stage.ui.files_over(at, &files);
+        stage.settle();
+        assert_eq!(framed(&stage), None);
+        stage.ui.files_drop(at, files.clone());
+        stage.settle();
+        assert_eq!(asked(&mut stage), None);
+    }
+    // The places in the sidebar and the pane beside take them as ever.
+    let at = stage.button("My work").bounds.center();
+    stage.ui.files_over(at, &files);
+    stage.ui.files_drop(at, files.clone());
+    stage.settle();
+    let work = Place::At("/home/Work/".into());
+    assert_eq!(asked(&mut stage), put(&["/other/x.txt"], work, false));
+    stage.key_with("\\", COMMAND);
+    let right = stage.side("right").bounds;
+    let at = point(right.x + 60., right.bottom() - 60.);
+    stage.ui.files_over(at, &files);
+    stage.ui.files_drop(at, files);
+    stage.settle();
+    let home = Place::At("/home".into());
+    assert_eq!(asked(&mut stage), put(&["/other/x.txt"], home, false));
+}
+
+#[test]
+fn files_of_a_folder_do_not_go_into_results_beside_it() {
+    let mut stage = results(Mode::List);
+    stage.key_with("\\", COMMAND);
+    stage.key("tab");
+    let right = stage.tiles_in(&stage.side("right"));
+    let file = right.iter().find(|n| n.label == "c.pdf").expect("a file");
+    let from = file.bounds.center();
+    for to in goals(&stage, &stage.side("left"), true) {
+        drag(&mut stage, from, to);
+        assert_eq!(framed(&stage), None);
+        assert_eq!(label(&stage), None);
+        let_go(&mut stage, to);
+        assert_eq!(asked(&mut stage), None);
+    }
+    let to = stage.button("My work").bounds.center();
+    drag(&mut stage, from, to);
+    let_go(&mut stage, to);
+    let work = Place::At("/home/Work/".into());
+    assert_eq!(asked(&mut stage), put(&["/home/c.pdf"], work, false));
+}
+
+#[test]
+fn a_drag_that_goes_on_over_results_leaves_them_alone() {
+    // The results come to the front while the button is down on a file of the
+    // folder, which has a file of the same name.
+    let start = |far: bool| {
+        let mut stage = results(Mode::List);
+        stage.click("home");
+        stage.key_with("a", COMMAND);
+        let from = stage.middle("b.txt");
+        if far {
+            drag(&mut stage, from, point(from.x + 9., from.y + 9.));
+        } else {
+            stage.press(from);
+            stage.settle();
+        }
+        stage.key_with("w", COMMAND);
+        assert_eq!(stage.tiles().len(), 6, "the results are in front");
+        (stage, from)
+    };
+    let (mut stage, from) = start(false);
+    let_go(&mut stage, from);
+    assert!(stage.selected().is_empty() && asked(&mut stage).is_none());
+    let (stage, _) = start(true);
+    for to in goals(&stage, &stage.files(), false) {
+        let (mut stage, _) = start(true);
+        stage.ui.dispatch(Event::MouseMove { pos: to });
+        stage.settle();
+        assert_eq!(framed(&stage), None);
+        let_go(&mut stage, to);
+        assert!(stage.selected().is_empty() && asked(&mut stage).is_none());
+    }
+    // The tile that was dragged has gone, and the drag with it.
+    let (mut stage, _) = start(true);
+    assert!(stage.ui.dragged().is_none());
+    let to = stage.button("My work").bounds.center();
+    stage.ui.dispatch(Event::MouseMove { pos: to });
+    let_go(&mut stage, to);
+    assert_eq!(asked(&mut stage), None);
+}
+
+#[test]
+fn a_press_with_a_key_selects_the_result_under_it() {
+    let mut stage = results(Mode::List);
+    for (place, held) in [("home/Photos", COMMAND), ("home/Work", COMMAND)] {
+        let at = tile(&stage, "b.txt", place).bounds.center();
+        stage.ui.set_modifiers(held);
+        stage.click_at(at);
+        stage.ui.set_modifiers(KeyModifiers::default());
+        stage.settle();
+    }
+    let mut both = places(&stage);
+    both.sort();
+    assert_eq!(both, ["In home/Photos", "In home/Work"]);
 }
 
 #[test]

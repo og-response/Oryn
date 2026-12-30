@@ -23,7 +23,7 @@ use crate::work::{Clashes, FoundPath, Outcome, Selected, Troubles, Work};
 
 /// The most files that open at once: each may bring a window.
 const OPEN: usize = 20;
-const IN_FOLDERS: &str = "This works in a folder, not in the results of a search. \
+pub(super) const IN_FOLDERS: &str = "This works in a folder, not in the results of a search. \
     Show in Folder goes to the folder of a file";
 
 /// The work that the window asks for, and what there is to say about it.

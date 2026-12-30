@@ -883,7 +883,7 @@ impl Window {
             Message::Release => self.release(ui),
             Message::Carry(at) => self.carry(ui, at),
             Message::Over(goal) => self.carry_over(goal),
-            Message::PutDown { goal, moves } => self.put_down(&goal, moves),
+            Message::PutDown { goal, moves } => self.put_down(ui, &goal, moves),
             Message::TakeIn { goal, files } => self.take_in(ui, &goal, files),
             Message::Step { step, extend } => self.step(ui, step, extend),
             Message::QuickView => self.open_quick(ui),

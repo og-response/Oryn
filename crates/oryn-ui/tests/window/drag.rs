@@ -9,7 +9,7 @@ use oryn_ui::{FoundPath, Mode, Outcome, Place, Settings, ToolbarPlace, Work};
 use crate::stage::{COMMAND, SHIFT, Stage};
 
 /// Takes hold of the file with the mouse and brings it to `to`, but does not let go.
-fn drag(stage: &mut Stage, from: Point, to: Point) {
+pub fn drag(stage: &mut Stage, from: Point, to: Point) {
     stage.press(from);
     stage.settle();
     for pos in [point(from.x + 3., from.y + 6.), to] {
@@ -18,7 +18,7 @@ fn drag(stage: &mut Stage, from: Point, to: Point) {
     }
 }
 
-fn let_go(stage: &mut Stage, pos: Point) {
+pub fn let_go(stage: &mut Stage, pos: Point) {
     stage.ui.dispatch(Event::MouseUp { pos });
     stage.settle();
 }
@@ -32,18 +32,18 @@ fn drop_at(stage: &mut Stage, file: &str, to: Point) -> Option<Work> {
     asked(stage)
 }
 
-fn asked(stage: &mut Stage) -> Option<Work> {
+pub fn asked(stage: &mut Stage) -> Option<Work> {
     let work = stage.window.next_work();
     assert_eq!(stage.window.next_work(), None);
     work
 }
 
-fn put(files: &[&str], to: Place, moves: bool) -> Option<Work> {
+pub fn put(files: &[&str], to: Place, moves: bool) -> Option<Work> {
     let files = files.iter().map(PathBuf::from).collect();
     Some(Work::Put { files, to, moves })
 }
 
-fn inside(parent: &str, name: &str) -> Place {
+pub fn inside(parent: &str, name: &str) -> Place {
     Place::Inside {
         parent: parent.into(),
         name: name.into(),
@@ -51,7 +51,7 @@ fn inside(parent: &str, name: &str) -> Place {
 }
 
 /// The words at the pointer.
-fn label(stage: &Stage) -> Option<String> {
+pub fn label(stage: &Stage) -> Option<String> {
     let mut tree = stage.ui.access_tree();
     tree.retain(|n| n.role == Role::Text);
     let words = tree.into_iter().map(|n| n.label);
@@ -60,7 +60,7 @@ fn label(stage: &Stage) -> Option<String> {
 }
 
 /// The part of the window in the frame.
-fn framed(stage: &Stage) -> Option<Rect> {
+pub fn framed(stage: &Stage) -> Option<Rect> {
     let root = stage.ui.children(stage.ui.root())[0];
     let mut above = stage.ui.children(root).into_iter();
     let frame = above.find(|&node| {
