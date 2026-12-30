@@ -16,7 +16,7 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 - Hidden files stay out of sight until you press Ctrl+H, or choose Show in the View panel. They are fainter than the others then, and Oryn remembers the choice. Each of two panes has its own.
 - Settings opens with its button in the sidebar or with Ctrl+,. It has Look for updates, Compare files with, and Position and Show shortcuts for the toolbar. Each one works at once, without a restart. They are saved in the same `settings.json` as before, so what you chose in the old window still counts.
 - Position puts the buttons of the toolbar at the top, in a row under the files, or in a column on the left or right of them. These are New, the view, Two panes and the side panel. The path and the search stay at the top, and so do Back and Forward. In a column the buttons have an icon and no word, and the View panel opens beside it. The column needs some room, so the side panel, the second pane and the sidebar give way a little earlier.
-- Show shortcuts writes the keys of a command on its button: New, Two panes, Back and Forward. The view and the side panel have none. Keys at the top are left out when the window is too narrow for them. It is off at first.
+- Show shortcuts writes the keys of a command on its button: New, Two panes, Back and Forward. The view and the side panel have none. While all buttons are at the top, a narrow window has no room for the keys and leaves them out. It is off at first.
 - It is dark or light, as the system is when Oryn starts.
 
 ## Files
