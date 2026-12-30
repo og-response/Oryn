@@ -5,7 +5,9 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 ## The window
 
 - Tabs, a list and a grid, sorting, and a search by name in the open folder.
-- Two panes side by side, with the Two panes button or Ctrl+\. Each has its own tabs, history, selection, sorting and view. The tabs, the path, the search, the side panel and the row at the bottom are those of the active pane, which has a blue line above it. Tab in the files, or a click, goes to the other pane. With one pane again, the active one stays and the other keeps its tabs until it comes back. A window with too little room for two shows the active one.
+- Two panes side by side, with the Two panes button or Ctrl+\. Each has its own tabs, history, selection, sorting and view. The tabs, the path, the search, the side panel and the row at the bottom are those of the active pane, which has a blue line above it. Tab in the files, or a click, goes to the other pane; Tab and Shift+Tab anywhere else go through the controls and pass the pane that is not active. With one pane again, the active one stays and the other keeps its tabs until it comes back.
+- When a window has too little room for two panes, the side panel gives way first and then the sidebar. In one that is narrower still, only the active pane is shown until there is room. Two panes can be turned off there, but not on.
+- Beside another pane the column with the dates is narrower, so that names have more room. A screen reader hears the folder and the side of each list, such as "Photos, files on the right".
 - The grid shows pictures, and a side panel shows a picture, size and dates of the selected file.
 - The sidebar shows your home folder, the folders from your Favourites (or Desktop, Documents, Downloads and Pictures when you have none), and the disks.
 - Ctrl+D adds the selected folder to your Favourites, or the open one when none is selected, and takes it away again. The menu of a folder does the same, and so does a right click on a favourite in the sidebar.
