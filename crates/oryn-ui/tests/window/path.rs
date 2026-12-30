@@ -380,6 +380,10 @@ fn the_path_as_it_was_leads_nowhere() {
         assert_eq!(stage.window.path(), Some(broken));
         assert_eq!(stage.selected().len(), usize::from(!gone));
     }
+    // Typed by the user, it is the path of another folder.
+    stage.key_with("l", COMMAND);
+    stage.type_text("/");
+    enter(&mut stage, "/home/two lines ");
 }
 
 #[test]

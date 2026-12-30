@@ -62,10 +62,10 @@ impl Window {
         }
         let before = ui.focused();
         let start = self.pane.tab().path().unwrap_or_default();
-        let mut field = PathField::new(start.into());
+        let field = PathField::new(start.into());
         let toolbar = &self.parts.header.toolbar;
         toolbar.type_path(ui, &field.slot, field.start());
-        field.open(ui);
+        field.select(ui);
         self.typed = Some(TypedPath {
             field,
             state: State::Typing,
@@ -131,6 +131,9 @@ impl Window {
 
     /// The path changed, so what the host says about the one before is of no use.
     pub(super) fn retype_path(&mut self, ui: &mut Ui) {
+        if let Some(typed) = &mut self.typed {
+            typed.field.edited = true;
+        }
         self.set_state(ui, State::Typing);
     }
 

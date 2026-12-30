@@ -25,7 +25,7 @@ pub(crate) struct SendDialog {
 impl SendDialog {
     /// Asks where `files` go, with the path of the folder `start` in the field.
     pub fn open(ui: &mut Ui, kit: &Kit, files: Selected, moves: bool, start: String) -> SendDialog {
-        let (mut path, bar) = (PathField::new(start), Bar::default());
+        let (path, bar) = (PathField::new(start), Bar::default());
         let words = words(&files, moves);
         let input = field(kit, "Folder", path.start(), &path.slot);
         let choose = dialog::button(kit, "Choose…", Message::Browse).h(32.);
@@ -41,7 +41,7 @@ impl SendDialog {
             .child(title(&words))
             .child(row);
         let node = dialog::open(ui, kit, &words, (560., None), content, &bar);
-        path.open(ui);
+        path.select(ui);
         let dialog = SendDialog {
             kit: kit.clone(),
             node,
@@ -71,6 +71,7 @@ impl SendDialog {
 
     /// The path changed, so the answer for the one before is of no use.
     pub fn retype(&mut self, ui: &mut Ui) {
+        self.path.edited = true;
         self.check = None;
         self.show(ui, "");
     }
@@ -98,7 +99,9 @@ impl SendDialog {
             return None;
         }
         self.choice = Some(ticket);
-        self.retype(ui);
+        // The answer for the path in the field is of no use now.
+        self.check = None;
+        self.show(ui, "");
         Some(Work::ChooseFolder {
             ticket,
             title: words(&self.files, self.moves),
