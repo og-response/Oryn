@@ -10,7 +10,7 @@ graph TD
         Window["window: tabs, files, sidebar, dialogs"]
         Host --> Window
     end
-    Core["crates/oryn-core: settings, favourites, updates, and the logic of the tools"]
+    Core["crates/oryn-core: settings, favourites, updates, comparing, and the logic of the tools"]
     App --> Ui
     App --> Core
 ```
@@ -22,19 +22,20 @@ graph TD
 - `services/` lists folders, copies and moves with progress, deletes or trashes, packs and unpacks archives, watches folders and talks to SFTP, FTPS and FTP servers. `services/remote/session.rs` hides which protocol a server uses behind one `RemoteSession`.
 - `batch` runs multi-item operations (copy, move, trash, delete, compress, extract) and reports progress through `Progress`.
 - `tools/` holds the logic behind each power tool: `find`, `repo` (Git), `dircmp`, `checksum`, `tags` and `textreplace`.
+- `compare` says whether two files are the same (`same_content`), finds the programs that show how they differ (`Places`) and starts one, without a shell. `Comparer` is the choice of the user in the settings.
 - `preview` sorts files into kinds, highlights code, parses Markdown and builds hex dumps for Quick View.
 - `settings` stores preferences. Its file has more in it than the window knows, so a change goes through `json_store::set`, which reads the file again and changes one value. `update` checks GitHub for a newer release, plans how to install it on this platform (`Plan`, `Target`), checks the signature of the release checksums and the download against them ([RELEASING.md](RELEASING.md)), and installs it through an `Installer`: the whole bundle on macOS, the portable `.exe` on Windows, and the binary from the `.tar.gz` on Linux.
 - `fs_safe` resolves every write inside a root directory, so archive entries and remote names cannot escape it.
 
-The window uses `favorites`, `settings` and `update` of it so far. All else waits there, tested, for the tools to come back.
+The window uses `compare`, `favorites`, `settings` and `update` of it so far. All else waits there, tested, for the tools to come back.
 
-`crates/oryn-app` (edition 2024) is the program. `start.rs` starts the window of `crates/oryn-ui` and gives it the saved favourites and settings, the last folder and the updates, and saves the favourites and settings that the user changes. `update.rs` fetches them from GitHub.
+`crates/oryn-app` (edition 2024) is the program. `start.rs` starts the window of `crates/oryn-ui` and gives it the saved favourites and settings, the last folder and the updates, and saves the favourites and settings that the user changes. It also compares two files for the window and opens them in a program. `update.rs` fetches them from GitHub.
 
 `crates/oryn-ui` (edition 2024) is the window. It shows and orders folders, finds names, previews pictures, and copies, moves, renames and trashes files, with Undo, or deletes them for good. The crate stands apart from the workspace, with a `Cargo.lock` of its own, because it needs none of the packages of the other two crates, and nothing but Organza:
 
 - `window.rs` owns the state, with the tabs and the files of a pane in `window/pane.rs`. `Window::pane` is always the active one, which all around the files belongs to. The other one swaps places with it when it gets active, and stays in memory while it is hidden. The parts send it a `Message` and are told what to show; no part knows another.
 - Outside `host/` the library reads no disk. The host lists the folders, makes the pictures, looks for a folder or a file that the user typed the path of, and does the work on files that `Window` asks for.
-- `src/host` is that host. `host::run` runs the window until the user quits. `oryn-app` calls it, and so does `src/bin/oryn-window.rs`, which is for development and is in no release. `browser.rs` answers the window, goes through an update, and asks before it quits while there is work. `work.rs` changes files on a thread of its own, one task at a time. What a task replaces or takes back goes to the Trash. `delete.rs` deletes for good, `past.rs` takes things back, and `unfinished.rs` clears up the copies of a program that was killed.
+- `src/host` is that host. `host::run` runs the window until the user quits. `oryn-app` calls it, and so does `src/bin/oryn-window.rs`, which is for development and is in no release. `browser.rs` answers the window, goes through an update, and asks before it quits while there is work. `work.rs` changes files on a thread of its own, one task at a time. What a task replaces or takes back goes to the Trash. Comparing two files is no such task: `browser.rs` runs it on a thread of its own, so that neither waits for the other. `delete.rs` deletes for good, `past.rs` takes things back, and `unfinished.rs` clears up the copies of a program that was killed.
 - `system.rs` has what differs between the systems in the window: the word for the Trash, how keys are written, and whether "a" and "A" are one name. All that differs below that is in Organza.
 - `cd crates/oryn-ui && cargo run --release --bin oryn-window -- <folder>` opens the window, and `cargo run --release --example measure -- <folder>` times it without one. `cargo run --example picture -- <folder> <file.bmp>` draws it into a file, which CI does on the three systems. `cargo test` runs there too.
 
