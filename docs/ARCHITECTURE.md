@@ -23,12 +23,12 @@ graph TD
 - `batch` runs multi-item operations (copy, move, trash, delete, compress, extract) and reports progress through `Progress`.
 - `tools/` holds the logic behind each power tool: `find`, `repo` (Git), `dircmp`, `checksum`, `tags` and `textreplace`.
 - `preview` sorts files into kinds, highlights code, parses Markdown and builds hex dumps for Quick View.
-- `settings` stores preferences. `update` checks GitHub for a newer release, plans how to install it on this platform (`Plan`, `Target`), checks the signature of the release checksums and the download against them ([RELEASING.md](RELEASING.md)), and installs it through an `Installer`: the whole bundle on macOS, the portable `.exe` on Windows, and the binary from the `.tar.gz` on Linux.
+- `settings` stores preferences. Its file has more in it than the window knows, so a change goes through `json_store::set`, which reads the file again and changes one value. `update` checks GitHub for a newer release, plans how to install it on this platform (`Plan`, `Target`), checks the signature of the release checksums and the download against them ([RELEASING.md](RELEASING.md)), and installs it through an `Installer`: the whole bundle on macOS, the portable `.exe` on Windows, and the binary from the `.tar.gz` on Linux.
 - `fs_safe` resolves every write inside a root directory, so archive entries and remote names cannot escape it.
 
 The window uses `favorites`, `settings` and `update` of it so far. All else waits there, tested, for the tools to come back.
 
-`crates/oryn-app` (edition 2024) is the program. `start.rs` starts the window of `crates/oryn-ui` and gives it the saved favourites, the last folder and the updates, and saves the favourites that the user changes. `update.rs` fetches them from GitHub.
+`crates/oryn-app` (edition 2024) is the program. `start.rs` starts the window of `crates/oryn-ui` and gives it the saved favourites and settings, the last folder and the updates, and saves the favourites and settings that the user changes. `update.rs` fetches them from GitHub.
 
 `crates/oryn-ui` (edition 2024) is the window. It shows and orders folders, finds names, previews pictures, and copies, moves, renames and trashes files, with Undo, or deletes them for good. The crate stands apart from the workspace, with a `Cargo.lock` of its own, because it needs none of the packages of the other two crates, and nothing but Organza:
 

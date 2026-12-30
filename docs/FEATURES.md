@@ -13,6 +13,7 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 - Ctrl+D adds the selected folder to your Favourites, or the open one when none is selected, and takes it away again. The menu of a folder does the same, and so does a right click on a favourite in the sidebar.
 - Oryn opens the folder you had open last, or the one you start it with, and the other pane as it was, without its other tabs. A folder refreshes on its own when files change on the disk.
 - Hidden files stay out of sight until you press Ctrl+H, or choose Show in the View panel. They are fainter than the others then, and Oryn remembers the choice. Each of two panes has its own.
+- Settings opens with its button in the sidebar or with Ctrl+,. So far it has one option, Look for updates.
 - It is dark or light, as the system is when Oryn starts.
 
 ## Files
@@ -27,10 +28,12 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 
 ## Updates
 
-Oryn looks for a newer release on GitHub when it starts, and every four hours while it is open. If GitHub can't be reached, it tries again after five minutes. When there is one, Update to its version stands at the bottom of the window. Click it and go on working: Oryn downloads the build for your system, checks the signature of the release and its SHA-256 checksums, and puts it in place. Then click Restart to update. On macOS it replaces the whole Oryn.app and checks its code signature first. Copies installed by a package manager, such as the `.deb`, are updated from the package manager instead, and the button opens the release page. The check is off if you had turned it off in the settings of the old window, or when the environment variable `ORYN_NO_UPDATE_CHECK` is set.
+Oryn looks for a newer release on GitHub when it starts, and every four hours while it is open. If GitHub can't be reached, it tries again after five minutes. When there is one, Update to its version stands at the bottom of the window. Click it and go on working: Oryn downloads the build for your system, checks the signature of the release and its SHA-256 checksums, and puts it in place. Then click Restart to update. On macOS it replaces the whole Oryn.app and checks its code signature first. Copies installed by a package manager, such as the `.deb`, are updated from the package manager instead, and the button opens the release page.
+
+Look for updates in Settings turns the check off and on. Off works at once: Oryn looks no more, and an update that it only offers goes away. One that you have already clicked goes on. On looks right away. If you had turned the check off in the old window, it is still off. The choice is saved in the same `settings.json`, where the other values stay as they are. If that file can't be read or is damaged, Oryn leaves it alone, the switch goes back, and Settings says why. Another Oryn that is open at the time keeps its own choice until it starts again. When the environment variable `ORYN_NO_UPDATE_CHECK` is set, there is no check at all, and Settings says so in place of the switch.
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, the terminal, servers (SFTP, FTPS and FTP), archives, encryption, the tools (search in contents, find and replace, Git, compare, duplicates, checksums, disk space and the rest), Quick View, the command palette, settings and your own commands and keys, permissions, tags, and dragging files.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, the terminal, servers (SFTP, FTPS and FTP), archives, encryption, the tools (search in contents, find and replace, Git, compare, duplicates, checksums, disk space and the rest), Quick View, the command palette, all settings but the update check, your own commands and keys, permissions, tags, and dragging files.
 
 Your settings, tags, favourites and saved servers stay on the disk.

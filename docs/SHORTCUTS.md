@@ -23,4 +23,5 @@
 | Delete, F8 | Cmd+Backspace, F8 | Move to Trash or the Recycle Bin |
 | Shift+Delete, Shift+F8 | Cmd+Option+Backspace, Shift+F8 | Delete for good, after a question |
 | Ctrl+Z | Cmd+Z | Undo |
+| Ctrl+, | Cmd+, | Settings |
 | Ctrl+Q | Cmd+Q | Quit |

@@ -13,9 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Files can be deleted for good. Shift+Delete, or Cmd+Option+Backspace on a Mac, and Delete permanently… in the menu of the files ask first and then delete them without the Trash. It runs in the background and can be stopped. A link is deleted without what it leads to, and what cannot be deleted is named.
 - The Favourites in the sidebar can be changed again. Ctrl+D, or Cmd+D on a Mac, adds the selected or open folder and takes it away again, and so do the menu of a folder and a right click on a favourite. They are saved in the same list as before. The first change keeps the folders that are shown.
 - Two panes side by side, with the Two panes button or Ctrl+\ (Cmd+\ on macOS). Each pane has its own tabs, history, selection, sorting and view, and shows hidden files or not. Tab in the files, or a click, goes to the other pane. F5 and F6 ask where to copy or move to, starting in the folder of the other pane. Oryn remembers both panes for the next start.
+- Settings, with the button in the sidebar or Ctrl+, (Cmd+, on macOS). The first option is Look for updates, which works at once. It is saved in the same `settings.json` as before, and all other values in the file stay as they are.
 
 ### Changed
-- Buttons and menu items that do not work yet are hidden, such as Settings, Trash and the tags in the sidebar, Quick View, Compress, Terminal and the views Columns, Gallery, Days and Space. Each one comes back when it works.
+- Buttons and menu items that do not work yet are hidden, such as Trash and the tags in the sidebar, Quick View, Compress, Terminal and the views Columns, Gallery, Days and Space. Each one comes back when it works.
 
 ### Fixed
 - Oryn finds an update while it is open. It used to look only when it started, so a window that stayed open for days, or that was opened without a network, never showed the update button. Now it looks every four hours, and again after five minutes when GitHub could not be reached.
