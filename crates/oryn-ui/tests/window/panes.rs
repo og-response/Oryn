@@ -453,10 +453,10 @@ fn both_panes_show_what_changes_and_a_hidden_one_does_when_it_comes_back() {
 
     toggle(&mut stage);
     let folders: Vec<_> = stage.window.folders().collect();
-    assert_eq!(folders, ["/home/Photos", "/home"], "it is still watched");
+    assert_eq!(folders, ["/home/Photos"], "nobody sees the other");
     stage.disk[1].1.push("e.txt".into());
     stage.window.changed("/home");
-    assert!(stage.window.next_list().is_none(), "nobody sees it");
+    assert!(stage.window.next_list().is_none());
     toggle(&mut stage);
     assert!(tiles(&stage, "left").contains(&"e.txt".into()));
 }
@@ -634,6 +634,7 @@ fn closing_goes_through_the_tabs_of_the_active_pane_alone() {
     // With one pane the tabs of the hidden one are out of reach.
     toggle(&mut stage);
     assert!(stage.closes_the_window());
+    toggle(&mut stage);
     assert_eq!(stage.window.folders().count(), 4);
 }
 

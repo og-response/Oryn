@@ -369,13 +369,16 @@ impl Browser {
         }
         let path = request.place.path();
         let name = path.to_string_lossy().to_string();
-        let last = self.watched.iter().find(|w| w.path == name);
-        let rest = last.filter(|_| request.again).map_or(Duration::ZERO, |w| {
+        let known = self.watched.iter().find(|w| w.path == name);
+        let known = known.filter(|_| request.again);
+        // The watch of a pane that was hidden meanwhile has ended.
+        let watched = known.is_some_and(|w| w.watch.is_some());
+        let rest = known.map_or(Duration::ZERO, |w| {
             (w.took * REST).saturating_sub(w.read.elapsed())
         });
         self.outbox.start(move |outbox| {
             thread::sleep(rest);
-            let watch = if request.again {
+            let watch = if watched {
                 None
             } else {
                 Watching::new(&path, outbox.wake)
