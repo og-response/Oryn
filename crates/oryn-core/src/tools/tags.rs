@@ -1,13 +1,31 @@
 use crate::json_store;
 use std::collections::BTreeMap;
-use std::io;
+use std::fs::{self, File};
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Tags {
     #[serde(flatten)]
     map: BTreeMap<String, Vec<String>>,
+}
+
+/// Waits until no other Oryn changes the tags in `file`, and has the others wait until the returned
+/// file is dropped. On Windows a file seems to be gone for a moment while another takes its place.
+fn wait_for_turn(file: &Path) -> io::Result<File> {
+    if let Some(folder) = file.parent() {
+        fs::create_dir_all(folder)?;
+    }
+    let turn = file.with_extension("json.lock");
+    let turn = File::options()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(turn)?;
+    match turn.lock() {
+        Err(error) if error.kind() != ErrorKind::Unsupported => Err(error),
+        _ => Ok(turn),
+    }
 }
 
 fn key(p: &Path) -> String {
@@ -33,8 +51,7 @@ impl Tags {
     /// changed since. A file that cannot be read stays as it is, and one that is damaged is put
     /// aside.
     pub fn change<T>(file: &Path, change: impl FnOnce(&mut Self) -> T) -> io::Result<(Self, T)> {
-        static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
-        let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+        let _turn = wait_for_turn(file)?;
         let mut tags = json_store::read::<Self>(file, |_| true)?.unwrap_or_default();
         let before = tags.clone();
         let done = change(&mut tags);
@@ -169,7 +186,6 @@ impl Tags {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs;
 
     #[test]
     fn toggles_lists_and_persists() {
@@ -236,12 +252,17 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let file = tmp.path().join("tags.json");
         std::thread::scope(|scope| {
-            for i in 0..16 {
-                let (file, path) = (&file, [PathBuf::from(format!("/{i}"))]);
-                scope.spawn(move || Tags::change(file, |t| t.set(&path, "Red", true)).unwrap());
+            for i in 0..8 {
+                let file = &file;
+                scope.spawn(move || {
+                    for j in 0..20 {
+                        let path = [PathBuf::from(format!("/{i}/{j}"))];
+                        Tags::change(file, |t| t.set(&path, "Red", true)).unwrap();
+                    }
+                });
             }
         });
-        assert_eq!(Tags::load_from(&file).map.len(), 16);
+        assert_eq!(Tags::load_from(&file).map.len(), 160);
     }
 
     #[test]
