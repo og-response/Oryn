@@ -1,4 +1,5 @@
 mod browser;
+mod picture;
 mod read;
 mod search;
 mod state;
@@ -26,15 +27,17 @@ use browser::Leave;
 use state::State;
 use work::unfinished;
 
+pub use organza::Image;
+
 pub use browser::{Browser, home, list};
 #[cfg(target_os = "macos")]
 pub use organza_macos::PageAlloc;
+pub use picture::{Keep, KeepPictures};
 
 #[derive(Default)]
 pub struct Start {
     pub folder: Option<PathBuf>,
     pub last: Option<PathBuf>,
-    /// The Favourites in the sidebar, or none to show the usual folders.
     pub pins: Option<Vec<PathBuf>>,
     pub pin: Option<Pin>,
     pub updates: Option<Look>,
@@ -46,73 +49,44 @@ pub struct Start {
     pub examine: Option<Examine>,
     pub permit: Option<Permit>,
     pub tags: Option<Arc<dyn KeepTags>>,
+    pub pictures: Option<Arc<dyn KeepPictures>>,
     pub find: Option<Find>,
     pub theme: Option<Theme>,
     pub mode: Option<Mode>,
 }
 
-/// Adds a folder to the Favourites that are kept, or takes it away, and returns
-/// them all. They start as the folders in the last argument when none are kept
-/// yet. The window waits for it.
 pub type Pin = Box<dyn Fn(&Path, bool, &[PathBuf]) -> Result<Vec<PathBuf>, String>>;
 
-/// Keeps a value that the user changed in the Settings panel. The window waits for it.
 pub type Set = Box<dyn Fn(&Setting) -> Result<(), String>>;
 
-/// Finds the names of the programs that can compare files, the one to use without a choice of the
-/// user first. It may take a while.
 pub type FindComparers = Arc<dyn Fn() -> Vec<String> + Send + Sync>;
 
-/// Compares two files, opens them in a program when they differ, and returns what there is to say.
-/// It may take a while.
 pub type Compare = Arc<dyn Fn(&[PathBuf; 2], &Comparer) -> String + Send + Sync>;
 
-/// Finds what Quick View shows of a file, or says why it cannot be read. It may take a while.
 pub type Read = Arc<dyn Fn(&Path, Way) -> Result<Found, String> + Send + Sync>;
 
-/// Finds what Properties shows of files, and tells it each time it knows more,
-/// until the flag is set. It may take a while.
 pub type Examine = Arc<dyn Fn(&[PathBuf], &AtomicBool, &mut Tell) + Send + Sync>;
 pub type Tell<'a> = dyn FnMut(Result<Traits, String>) + 'a;
 
-/// Changes what may be done with a file, and tells of each one that is changed
-/// or why it is not. It ends when it is told so. A link in a folder is passed
-/// over, with None. A folder that is changed, but whose contents cannot be
-/// read, is told of twice in a row.
 pub type Permit = Arc<dyn Fn(&Path, Change, &mut Permitted) + Send + Sync>;
 pub type Permitted<'a> = dyn FnMut(&Path, Option<io::Result<()>>) -> bool + 'a;
 
-/// Keeps the tags of files.
 pub trait KeepTags: Send + Sync {
-    /// Reads them as they are now. It may take a while.
     fn read(&self) -> Tags;
 
-    /// Gives the files the tag with this name, or takes it away, and returns all
-    /// as they are then. The window waits for it.
     fn set(&self, files: &[PathBuf], tag: &str, on: bool) -> Result<Tags, String>;
 
-    /// Has the tags go along with files that went from the first path of each
-    /// pair to the second, one after the other, with all that is in them. What
-    /// had been at a second path loses its tags, which are returned.
     fn go_along(&self, moves: &[(PathBuf, PathBuf)]) -> Result<Vec<Tagged>, String>;
 
-    /// Has the tags go back with the files in the same way, and gives what came
-    /// back to a place that they had taken the tags that it had `lost`.
     fn go_back(&self, moves: &[(PathBuf, PathBuf)], lost: &[Tagged]) -> Result<(), String>;
 }
 
-/// The path of a file and the names of its tags.
 pub type Tagged = (PathBuf, Vec<String>);
 
-/// Reads what the user searches for, and says why when it cannot be searched for.
-/// The window waits for it, so the search itself comes back to be done later.
 pub type Find = Box<dyn Fn(&Search) -> Result<Hunt, String>>;
 
-/// Searches until the end or until it is told to stop, on a thread of its own, and
-/// passes on what it finds.
 pub type Hunt = Box<dyn FnOnce(&AtomicBool, &mut dyn FnMut(Hit)) -> Searched + Send>;
 
-/// Looks for an Oryn that is newer than this one. It may take a while.
 pub type Look = Arc<dyn Fn() -> Result<Option<Newer>, String> + Send + Sync>;
 
 pub struct Newer {
@@ -181,7 +155,6 @@ fn notes() -> PathBuf {
     }
 }
 
-/// The first of them that is there. The files of a tag can always be listed.
 fn first_folder(wanted: [Option<PathBuf>; 3]) -> PathBuf {
     let there = |folder: PathBuf| {
         if folder.to_str().and_then(tag_at).is_some() {
@@ -194,7 +167,6 @@ fn first_folder(wanted: [Option<PathBuf>; 3]) -> PathBuf {
     folders.next().unwrap_or_else(home)
 }
 
-/// The pane with a folder that is there: its own, or else the home folder.
 fn with_folder(other: OtherPane) -> OtherPane {
     let folder = first_folder([other.folder.map(PathBuf::from), None, None]);
     OtherPane {
@@ -203,8 +175,6 @@ fn with_folder(other: OtherPane) -> OtherPane {
     }
 }
 
-/// Writes a line to stderr if it is there. `eprintln!` ends the program when it is not, as after the
-/// terminal that started Oryn has closed.
 fn note(line: impl Display) {
     let _ = writeln!(io::stderr(), "{line}");
 }

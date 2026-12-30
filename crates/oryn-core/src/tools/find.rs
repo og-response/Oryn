@@ -51,18 +51,21 @@ pub struct Hit {
     pub modified: i64,
     pub line: Option<(usize, String)>,
 }
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Outcome {
     pub found: usize,
     pub more: bool,
     pub unread: usize,
 }
+
 fn composed(text: &str) -> Cow<'_, str> {
     match is_nfc_quick(text.chars()) {
         IsNormalized::Yes => text.into(),
         _ => text.nfc().collect(),
     }
 }
+
 fn pattern(pattern: &str, case_sensitive: bool) -> Result<Regex, String> {
     let read = |pattern: &str| {
         RegexBuilder::new(pattern)
@@ -109,6 +112,7 @@ fn content_regex(q: &FindQuery) -> Result<Option<Regex>, String> {
     let text = pattern(&text, q.case_sensitive);
     text.map(Some).map_err(|why| format!("Text: {why}"))
 }
+
 fn reason(error: &str) -> &str {
     let last = error.lines().last().unwrap_or(error);
     last.strip_prefix("error: ").unwrap_or(last)
@@ -130,6 +134,7 @@ fn passes_filters(q: &FindQuery, kind: fs::FileType, meta: Option<&fs::Metadata>
     }
     true
 }
+
 fn first_match(
     path: &Path,
     re: &Regex,
@@ -151,6 +156,7 @@ fn first_match(
     }
     Ok(None)
 }
+
 #[derive(Clone)]
 pub struct Finder {
     query: FindQuery,

@@ -2,31 +2,81 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use image::codecs::png::{CompressionType, FilterType, PngEncoder};
+use image::{ExtendedColorType, ImageEncoder, ImageFormat};
 use parking_lot::Mutex;
 use sha2::{Digest, Sha256};
 
-pub const CAP_BYTES: u64 = 64 * 1024 * 1024;
+pub const CAP_BYTES: u64 = 256 * 1024 * 1024;
+const LEFT_BEHIND: Duration = Duration::from_secs(60 * 60);
 
 static TOTALS: Mutex<BTreeMap<PathBuf, u64>> = Mutex::new(BTreeMap::new());
+static WRITES: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Key {
     pub path: PathBuf,
     pub len: u64,
     pub mtime_ms: i64,
-    pub edge: u32,
+    pub size: (u32, u32),
 }
 
 impl Key {
+    pub fn of(path: &Path, size: (u32, u32)) -> io::Result<Self> {
+        let meta = fs::metadata(path)?;
+        let mtime_ms = match meta.modified()?.duration_since(UNIX_EPOCH) {
+            Ok(after) => after.as_millis() as i64,
+            Err(before) => -(before.duration().as_millis() as i64),
+        };
+        Ok(Self {
+            path: path.to_path_buf(),
+            len: meta.len(),
+            mtime_ms,
+            size,
+        })
+    }
+
     pub fn file_name(&self) -> String {
         let mut h = Sha256::new();
-        h.update(self.path.to_string_lossy().as_bytes());
+        h.update(self.path.as_os_str().as_encoded_bytes());
         h.update(self.len.to_le_bytes());
         h.update(self.mtime_ms.to_le_bytes());
-        h.update(self.edge.to_le_bytes());
+        h.update(self.size.0.to_le_bytes());
+        h.update(self.size.1.to_le_bytes());
         format!("{}.png", hex::encode(h.finalize()))
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct Pixels {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+impl Pixels {
+    pub fn pack(width: u32, height: u32, rgba: &[u8]) -> Option<Vec<u8>> {
+        let mut png = Vec::new();
+        let encoder =
+            PngEncoder::new_with_quality(&mut png, CompressionType::Fast, FilterType::Adaptive);
+        let is_whole = rgba.len() as u64 == u64::from(width) * u64::from(height) * 4;
+        let written =
+            is_whole.then(|| encoder.write_image(rgba, width, height, ExtendedColorType::Rgba8))?;
+        written.ok().map(|()| png)
+    }
+
+    pub fn unpack(png: &[u8]) -> Option<Self> {
+        let image = image::load_from_memory_with_format(png, ImageFormat::Png).ok()?;
+        let rgba = image.into_rgba8();
+        let (width, height) = rgba.dimensions();
+        Some(Self {
+            width,
+            height,
+            rgba: rgba.into_raw(),
+        })
     }
 }
 
@@ -47,6 +97,12 @@ impl Cache {
         self.dir.join(key.file_name())
     }
 
+    pub fn holds(&self, file: &Path) -> bool {
+        file.parent().is_some_and(|folder| {
+            folder == self.dir || same_file::is_same_file(folder, &self.dir).unwrap_or(false)
+        })
+    }
+
     pub fn get(&self, key: &Key) -> Option<Vec<u8>> {
         let path = self.path_of(key);
         let bytes = fs::read(&path).ok()?;
@@ -56,12 +112,16 @@ impl Cache {
     }
 
     pub fn put(&self, key: &Key, png: &[u8]) -> io::Result<()> {
-        fs::create_dir_all(&self.dir)?;
+        make_private(&self.dir)?;
         let path = self.path_of(key);
         let replaced = fs::metadata(&path).map_or(0, |m| m.len());
-        let tmp = path.with_extension("tmp");
-        fs::write(&tmp, png)?;
-        fs::rename(&tmp, &path)?;
+        let write = WRITES.fetch_add(1, Ordering::Relaxed);
+        let tmp = path.with_extension(format!("{}-{write}.tmp", std::process::id()));
+        let written = fs::write(&tmp, png).and_then(|()| fs::rename(&tmp, &path));
+        if let Err(error) = written {
+            let _ = fs::remove_file(&tmp);
+            return Err(error);
+        }
         let mut totals = TOTALS.lock();
         let total = match totals.get(&self.dir) {
             Some(total) => (total + png.len() as u64).saturating_sub(replaced),
@@ -84,11 +144,16 @@ impl Cache {
         for entry in fs::read_dir(&self.dir)? {
             let entry = entry?;
             let path = entry.path();
-            if path.extension().is_none_or(|e| e != "png") {
+            let ending = path.extension().and_then(|ending| ending.to_str());
+            if ending == Some("tmp") && is_left_behind(&entry) {
+                let _ = fs::remove_file(&path);
+            }
+            if ending != Some("png") {
                 continue;
             }
-            let meta = entry.metadata()?;
-            files.push((meta.modified()?, meta.len(), path));
+            if let Ok(meta) = entry.metadata() {
+                files.push((meta.modified()?, meta.len(), path));
+            }
         }
         Ok(files)
     }
@@ -101,11 +166,43 @@ impl Cache {
             if total <= self.cap {
                 break;
             }
-            fs::remove_file(&path)?;
-            total -= len;
+            match fs::remove_file(&path) {
+                Err(error) if error.kind() != io::ErrorKind::NotFound => {}
+                _ => total -= len,
+            }
         }
         Ok(total)
     }
+}
+
+fn is_left_behind(entry: &fs::DirEntry) -> bool {
+    let modified = entry.metadata().and_then(|meta| meta.modified());
+    let age = modified.ok().and_then(|at| at.elapsed().ok());
+    age.is_some_and(|age| age > LEFT_BEHIND)
+}
+
+fn make_private(dir: &Path) -> io::Result<()> {
+    if let Ok(meta) = fs::metadata(dir) {
+        return close_to_others(dir, &meta);
+    }
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.recursive(true).create(dir)
+}
+
+#[cfg(unix)]
+fn close_to_others(dir: &Path, meta: &fs::Metadata) -> io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    if meta.permissions().mode() & 0o077 == 0 {
+        return Ok(());
+    }
+    fs::set_permissions(dir, fs::Permissions::from_mode(0o700))
+}
+
+#[cfg(not(unix))]
+fn close_to_others(_: &Path, _: &fs::Metadata) -> io::Result<()> {
+    Ok(())
 }
 
 pub fn dir_under(data: &Path) -> PathBuf {
@@ -115,14 +212,13 @@ pub fn dir_under(data: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::{Duration, UNIX_EPOCH};
 
     fn key(name: &str, len: u64, mtime_ms: i64, edge: u32) -> Key {
         Key {
             path: PathBuf::from(name),
             len,
             mtime_ms,
-            edge,
+            size: (edge, 8),
         }
     }
 
@@ -134,6 +230,11 @@ mod tests {
         assert_ne!(base.file_name(), key("a.png", 11, 5, 88).file_name());
         assert_ne!(base.file_name(), key("a.png", 10, 6, 88).file_name());
         assert_ne!(base.file_name(), key("a.png", 10, 5, 89).file_name());
+        let higher = Key {
+            size: (88, 9),
+            ..base.clone()
+        };
+        assert_ne!(base.file_name(), higher.file_name());
         assert!(base.file_name().ends_with(".png"));
     }
 
@@ -220,12 +321,112 @@ mod tests {
     }
 
     #[test]
+    fn what_a_stopped_write_left_behind_goes_after_a_while() {
+        let dir = tempfile::tempdir().unwrap();
+        let (old, new) = (dir.path().join("a.1-0.tmp"), dir.path().join("b.1-1.tmp"));
+        fs::write(&old, "old").unwrap();
+        fs::write(&new, "new").unwrap();
+        fs::File::options()
+            .write(true)
+            .open(&old)
+            .unwrap()
+            .set_modified(SystemTime::now() - LEFT_BEHIND * 2)
+            .unwrap();
+        let cache = Cache::new(dir.path(), CAP_BYTES);
+        cache.put(&key("a", 1, 1, 8), b"a").unwrap();
+        assert!(!old.exists());
+        assert!(new.exists());
+    }
+
+    #[test]
     fn evict_ignores_non_png_files() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("note.txt"), "xxxxxxxxxxxxxxxxxxxx").unwrap();
         let cache = Cache::new(dir.path(), 4);
         cache.put(&key("a", 1, 1, 8), b"abcd").unwrap();
         assert!(dir.path().join("note.txt").exists());
+    }
+
+    #[test]
+    fn a_key_is_made_of_what_the_file_is_now() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("a.png");
+        fs::write(&file, "four").unwrap();
+        let at = |time| {
+            let opened = fs::File::options().write(true).open(&file).unwrap();
+            opened.set_modified(time).unwrap();
+            Key::of(&file, (3, 2)).unwrap()
+        };
+        let made = at(UNIX_EPOCH + Duration::from_millis(1500));
+        assert_eq!((made.len, made.mtime_ms, made.size), (4, 1500, (3, 2)));
+        assert_eq!(at(UNIX_EPOCH - Duration::from_secs(2)).mtime_ms, -2000);
+        assert!(Key::of(&dir.path().join("gone"), (3, 2)).is_err());
+    }
+
+    #[test]
+    fn pixels_come_back_as_they_were_and_broken_ones_do_not() {
+        let rgba = [200, 100, 50, 10, 0, 0, 0, 0];
+        let png = Pixels::pack(1, 2, &rgba).unwrap();
+        let found = Pixels::unpack(&png).unwrap();
+        assert_eq!((found.width, found.height), (1, 2));
+        assert_eq!(found.rgba, rgba);
+        assert_eq!(Pixels::pack(2, 2, &rgba), None);
+        assert_eq!(Pixels::unpack(&png[..20]), None);
+    }
+
+    #[test]
+    fn it_knows_its_own_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = Cache::new(dir.path().join("thumbs"), CAP_BYTES);
+        assert!(cache.holds(&dir.path().join("thumbs").join("a.png")));
+        assert!(!cache.holds(&dir.path().join("a.png")));
+        cache.put(&key("a", 1, 1, 8), b"a").unwrap();
+        let other_name = dir.path().join("thumbs").join(".").join("a.png");
+        assert!(cache.holds(&other_name));
+    }
+
+    #[test]
+    fn a_picture_that_cannot_be_written_leaves_nothing_behind() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = Cache::new(dir.path(), CAP_BYTES);
+        let k = key("a", 1, 1, 8);
+        fs::create_dir(cache.path_of(&k)).unwrap();
+        assert!(cache.put(&k, b"a").is_err());
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn one_picture_can_be_put_from_many_threads() {
+        let dir = tempfile::tempdir().unwrap();
+        let k = key("a", 1, 1, 8);
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| {
+                    let cache = Cache::new(dir.path(), CAP_BYTES);
+                    for _ in 0..20 {
+                        let _ = cache.put(&k, b"thumb");
+                    }
+                });
+            }
+        });
+        let cache = Cache::new(dir.path(), CAP_BYTES);
+        assert_eq!(cache.get(&k).as_deref(), Some(&b"thumb"[..]));
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn only_the_user_can_open_the_folder() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let own = dir_under(dir.path());
+        let cache = Cache::new(&own, CAP_BYTES);
+        cache.put(&key("a", 1, 1, 8), b"a").unwrap();
+        let mode = || fs::metadata(&own).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(), 0o700);
+        fs::set_permissions(&own, fs::Permissions::from_mode(0o755)).unwrap();
+        cache.put(&key("b", 1, 1, 8), b"b").unwrap();
+        assert_eq!(mode(), 0o700);
     }
 
     #[test]
