@@ -14,7 +14,7 @@ use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
 
 use super::work::{News, Task, Worker};
-use super::{Look, Newer};
+use super::{Look, Newer, note};
 
 const PICTURES: usize = 2;
 const REST: u32 = 9;
@@ -190,7 +190,7 @@ impl Browser {
         match found {
             Ok(_) if self.has_taken_update() => {}
             Ok(found) => self.offer(ui, found.map_or(Update::None, Update::Newer)),
-            Err(why) => eprintln!("Oryn cannot look for a newer version: {why}"),
+            Err(why) => note(format_args!("Oryn cannot look for a newer version: {why}")),
         }
     }
 

@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+#![deny(clippy::print_stderr)]
 
 mod clash;
 mod details;

@@ -2,7 +2,8 @@ mod browser;
 mod state;
 mod work;
 
-use std::io;
+use std::fmt::Display;
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::sync::Arc;
@@ -103,6 +104,12 @@ fn first_folder(wanted: [Option<PathBuf>; 3]) -> PathBuf {
     folders.next().unwrap_or_else(home)
 }
 
+/// Writes a line to stderr if it is there. `eprintln!` ends the program when it is not, as after the
+/// terminal that started Oryn has closed.
+fn note(line: impl Display) {
+    let _ = writeln!(io::stderr(), "{line}");
+}
+
 struct Program {
     browser: Browser,
     file: PathBuf,
@@ -114,7 +121,7 @@ impl Program {
         if let Leave::Restart(app) = leave
             && let Err(error) = start_again(&app)
         {
-            eprintln!("Oryn does not open again: {error}");
+            note(format_args!("Oryn does not open again: {error}"));
         }
         std::process::exit(0)
     }
@@ -151,7 +158,7 @@ impl App for Program {
             folder: window.path().map(PathBuf::from),
         };
         if let Err(error) = state.save(&self.file) {
-            eprintln!("the look of the window is not kept: {error}");
+            note(format_args!("the look of the window is not kept: {error}"));
         }
     }
 }
