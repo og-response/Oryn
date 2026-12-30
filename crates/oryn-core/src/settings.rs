@@ -204,6 +204,12 @@ impl Settings {
             .unwrap_or_default()
     }
 
+    /// Saves whether Oryn looks for updates, and nothing else. [`Settings::load_from`] leaves out
+    /// what it cannot read, so saving what it gives would lose that.
+    pub fn save_check_updates(path: &Path, on: bool) -> std::io::Result<()> {
+        json_store::set(path, "checkUpdates", &on)
+    }
+
     pub fn save(&self) {
         if let Some(p) = Self::path() {
             let _ = self.save_to(&p);
@@ -278,6 +284,26 @@ mod tests {
         fs::write(&path, "not json").unwrap();
         assert_eq!(Settings::load_from(&path), Settings::default());
         assert!(Settings::path().is_some());
+    }
+
+    #[test]
+    fn the_update_check_is_saved_without_a_change_to_the_rest() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("settings.json");
+        let old = r#"{
+  "uiScale": 150,
+  "theme": "purple",
+  "checkUpdates": true,
+  "fromAnotherVersion": 7
+}"#;
+        fs::write(&path, old).unwrap();
+        Settings::save_check_updates(&path, false).unwrap();
+        assert!(!Settings::load_from(&path).check_updates);
+        let new = old.replace("true", "false");
+        assert_eq!(fs::read_to_string(&path).unwrap(), new);
+        Settings::save_check_updates(&path, true).unwrap();
+        assert!(Settings::load_from(&path).check_updates);
+        assert_eq!(fs::read_to_string(&path).unwrap(), old);
     }
 
     #[test]

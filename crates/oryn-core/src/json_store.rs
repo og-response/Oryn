@@ -1,8 +1,45 @@
+use std::fmt;
 use std::fs;
+use std::io::{self, ErrorKind};
 use std::path::Path;
 
-use serde::de::DeserializeOwned;
-use serde::Serialize;
+use serde::de::{DeserializeOwned, Deserializer, MapAccess, Visitor};
+use serde::{Deserialize, Serialize, Serializer};
+use serde_json::value::{to_raw_value, RawValue};
+
+/// A JSON object as it stands in its file: the keys in their order, and each value as it is written.
+#[derive(Default)]
+struct Object(Vec<(String, Box<RawValue>)>);
+
+impl<'de> Deserialize<'de> for Object {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Entries;
+
+        impl<'de> Visitor<'de> for Entries {
+            type Value = Object;
+
+            fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+                f.write_str("an object")
+            }
+
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Object, A::Error> {
+                let mut entries = Vec::new();
+                while let Some(entry) = map.next_entry()? {
+                    entries.push(entry);
+                }
+                Ok(Object(entries))
+            }
+        }
+
+        deserializer.deserialize_map(Entries)
+    }
+}
+
+impl Serialize for Object {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_map(self.0.iter().map(|(key, value)| (key, value)))
+    }
+}
 
 pub fn load<T: DeserializeOwned>(path: &Path, accept: impl FnOnce(&T) -> bool) -> Option<T> {
     let bytes = fs::read(path).ok()?;
@@ -24,6 +61,31 @@ pub fn save<T: Serialize + ?Sized>(path: &Path, value: &T) -> std::io::Result<()
     let tmp = path.with_extension("json.tmp");
     fs::write(&tmp, text)?;
     fs::rename(tmp, path)
+}
+
+/// Changes one value in the object in the file, and keeps all others as they are written there, also
+/// those that Oryn does not know. It reads the file anew, as another Oryn may have changed it.
+/// Without a file it makes one. A file that cannot be read, or holds no object, stays as it is.
+pub fn set<T: Serialize + ?Sized>(path: &Path, key: &str, value: &T) -> io::Result<()> {
+    let mut object = match fs::read(path) {
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| {
+            let words = format!("{} is damaged: {error}", path.display());
+            io::Error::new(ErrorKind::InvalidData, words)
+        })?,
+        Err(error) if error.kind() == ErrorKind::NotFound => Object::default(),
+        Err(error) => return Err(error),
+    };
+    let value = to_raw_value(value)?;
+    let mut found = false;
+    // A key that is there twice counts as its last one says.
+    for (_, old) in object.0.iter_mut().filter(|(name, _)| name == key) {
+        old.clone_from(&value);
+        found = true;
+    }
+    if !found {
+        object.0.push((key.into(), value));
+    }
+    save(path, &object)
 }
 
 #[cfg(test)]
@@ -151,5 +213,91 @@ mod tests {
     #[test]
     fn save_reports_an_error_for_a_path_with_no_parent() {
         assert!(save(Path::new("/"), &Sample { n: 1 }).is_err());
+    }
+
+    #[test]
+    fn set_changes_one_value_and_keeps_the_others_as_they_are_written() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("sample.json");
+        // Out of order, with a number that no type here holds, and with a list on two lines.
+        let old = r#"{
+  "z": 1.10,
+  "on": true,
+  "big": 123456789012345678901234567890,
+  "list": [1,
+    2],
+  "a": {"y": null, "b": "\u00e9"}
+}"#;
+        fs::write(&file, old).unwrap();
+        set(&file, "on", &false).unwrap();
+        let new = old.replace("true", "false");
+        assert_eq!(fs::read_to_string(&file).unwrap(), new);
+        set(&file, "more", "x").unwrap();
+        let new = new.replace("}\n}", "},\n  \"more\": \"x\"\n}");
+        assert_eq!(fs::read_to_string(&file).unwrap(), new);
+        assert!(!tmp.path().join("sample.json.tmp").exists());
+    }
+
+    #[test]
+    fn set_changes_a_key_that_is_there_twice() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("sample.json");
+        fs::write(&file, r#"{"n": 1, "n": 2}"#).unwrap();
+        set(&file, "n", &3).unwrap();
+        let read: serde_json::Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
+        assert_eq!(read, serde_json::json!({ "n": 3 }));
+    }
+
+    #[test]
+    fn set_makes_a_file_that_is_missing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("deep").join("sample.json");
+        set(&file, "n", &7).unwrap();
+        assert_eq!(load::<Sample>(&file, |_| true), Some(Sample { n: 7 }));
+    }
+
+    #[test]
+    fn set_leaves_a_file_without_an_object_as_it_is_and_says_why() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("sample.json");
+        for old in [
+            &b"{ \"n\": 1, "[..],
+            b"[1, 2]",
+            b"null",
+            b"",
+            b"{\"n\": \"\xff\"}",
+        ] {
+            fs::write(&file, old).unwrap();
+            let error = set(&file, "n", &7).unwrap_err();
+            assert_eq!(error.kind(), ErrorKind::InvalidData);
+            assert!(error.to_string().contains("sample.json is damaged"));
+            assert_eq!(fs::read(&file).unwrap(), old);
+        }
+        assert_eq!(fs::read_dir(tmp.path()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn set_does_not_replace_what_it_cannot_read() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("sample.json");
+        fs::create_dir(&file).unwrap();
+        assert!(set(&file, "n", &7).is_err());
+        assert!(file.is_dir());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let file = tmp.path().join("locked.json");
+            fs::write(&file, r#"{"n": 1}"#).unwrap();
+            let mode = |mode| fs::set_permissions(&file, fs::Permissions::from_mode(mode)).unwrap();
+            mode(0o000);
+            // Root reads it all the same.
+            let unreadable = fs::read(&file).is_err();
+            let done = set(&file, "n", &7);
+            if unreadable {
+                assert_eq!(done.unwrap_err().kind(), ErrorKind::PermissionDenied);
+                mode(0o600);
+                assert_eq!(fs::read_to_string(&file).unwrap(), r#"{"n": 1}"#);
+            }
+        }
     }
 }
