@@ -13,9 +13,7 @@ pub struct Tags {
 /// Waits until no other Oryn changes the tags in `file`, and has the others wait until the returned
 /// file is dropped. On Windows a file seems to be gone for a moment while another takes its place.
 fn wait_for_turn(file: &Path) -> io::Result<File> {
-    if let Some(folder) = file.parent() {
-        fs::create_dir_all(folder)?;
-    }
+    file.parent().map(fs::create_dir_all).transpose()?;
     let turn = file.with_extension("json.lock");
     let turn = File::options()
         .create(true)
@@ -23,9 +21,24 @@ fn wait_for_turn(file: &Path) -> io::Result<File> {
         .truncate(false)
         .open(turn)?;
     match turn.lock() {
-        Err(error) if error.kind() != ErrorKind::Unsupported => Err(error),
+        Err(error) if !has_no_locks(&error) => Err(error),
         _ => Ok(turn),
     }
+}
+
+/// What the system says of a disk without locks, as some over the network are, where Rust has no
+/// kind of error for it. Tags are kept there all the same.
+#[cfg(windows)]
+const NO_LOCKS: [i32; 2] = [
+    windows::Win32::Foundation::ERROR_INVALID_FUNCTION.0 as i32,
+    windows::Win32::Foundation::ERROR_NOT_SUPPORTED.0 as i32,
+];
+#[cfg(unix)]
+const NO_LOCKS: [i32; 2] = [libc::ENOTSUP, libc::ENOLCK];
+
+fn has_no_locks(error: &io::Error) -> bool {
+    let code = error.raw_os_error();
+    error.kind() == ErrorKind::Unsupported || code.is_some_and(|code| NO_LOCKS.contains(&code))
 }
 
 fn key(p: &Path) -> String {
@@ -263,6 +276,16 @@ mod tests {
             }
         });
         assert_eq!(Tags::load_from(&file).map.len(), 160);
+    }
+
+    #[test]
+    fn only_a_disk_without_locks_keeps_tags_without_one() {
+        for code in NO_LOCKS {
+            assert!(has_no_locks(&io::Error::from_raw_os_error(code)));
+        }
+        assert!(has_no_locks(&ErrorKind::Unsupported.into()));
+        assert!(!has_no_locks(&ErrorKind::PermissionDenied.into()));
+        assert!(!has_no_locks(&ErrorKind::Interrupted.into()));
     }
 
     #[test]
