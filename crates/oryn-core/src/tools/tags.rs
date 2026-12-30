@@ -49,7 +49,16 @@ impl Tags {
 
     pub fn toggle(&mut self, paths: &[PathBuf], color: &str) -> bool {
         let on = !paths.iter().all(|p| self.has(p, color));
+        self.set(paths, color, on);
+        on
+    }
+
+    /// Gives the files this tag, or takes it away.
+    pub fn set(&mut self, paths: &[PathBuf], color: &str, on: bool) {
         for p in paths {
+            if self.has(p, color) == on {
+                continue;
+            }
             let k = key(p);
             let list = self.map.entry(k.clone()).or_default();
             list.retain(|c| c != color);
@@ -60,7 +69,6 @@ impl Tags {
                 self.map.remove(&k);
             }
         }
-        on
     }
 
     pub fn tagged(&self, color: &str) -> Vec<PathBuf> {
@@ -151,6 +159,23 @@ mod tests {
         t.moved(&[(a.clone(), tmp.path().join("c"))]);
         assert!(t.of(&a).is_empty());
         assert_eq!(t.of(&tmp.path().join("c")), ["Green"]);
+    }
+
+    #[test]
+    fn a_tag_is_given_to_the_files_without_it_and_taken_from_those_with_it() {
+        let (a, b) = (PathBuf::from("/a"), PathBuf::from("/b"));
+        let both = [a.clone(), b.clone()];
+        let mut t = Tags::default();
+        t.set(std::slice::from_ref(&a), "Red", true);
+        t.set(&both, "Blue", true);
+        t.set(&both, "Red", true);
+        assert_eq!(t.of(&a), ["Red", "Blue"], "it stays where it was");
+        assert_eq!(t.of(&b), ["Blue", "Red"]);
+        t.set(&both, "Red", false);
+        t.set(&both, "Red", false);
+        t.set(std::slice::from_ref(&b), "Blue", false);
+        assert_eq!(t.of(&a), ["Blue"]);
+        assert_eq!(t.map.len(), 1, "a file without a tag is not kept");
     }
 
     #[test]
