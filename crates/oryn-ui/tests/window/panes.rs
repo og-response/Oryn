@@ -3,7 +3,7 @@
 use organza::{
     AccessNode, AccessValue, EditCommand, Event, NodeId, PointerButton, Role, point, size,
 };
-use oryn_ui::{Mode, Outcome, Selected, Theme, View, Work};
+use oryn_ui::{FileView, Mode, OtherPane, Outcome, Selected, Theme, View, Work};
 
 use crate::stage::{COMMAND, SHIFT, Stage, folder, picture};
 
@@ -776,4 +776,32 @@ fn a_press_right_after_tab_is_for_what_was_on_the_screen() {
     stage.send_key("tab");
     click(&mut stage, point(size.right() + 10., size.center().y));
     assert_eq!(active(&stage), Some("left"));
+}
+
+#[test]
+fn a_pane_says_which_folder_it_was_asked_for_until_one_has_come() {
+    let mut stage = Stage::new(Mode::List);
+    let other = OtherPane {
+        shown: true,
+        right: true,
+        files: FileView::default(),
+        folder: Some("/usb".into()),
+    };
+    stage.window.open_other(&mut stage.ui, other.clone());
+    assert_eq!(
+        stage.window.other(),
+        Some(other.clone()),
+        "it is on its way"
+    );
+    stage.settle();
+    assert_eq!(stage.window.other(), Some(other), "it did not open");
+    stage.key("tab");
+    assert_eq!(stage.window.path(), Some("/usb"));
+    // From then on it is the one that is shown.
+    stage.window.visit("/home/Work");
+    stage.settle();
+    stage.window.visit("/usb");
+    assert_eq!(stage.window.path(), Some("/home/Work"));
+    stage.settle();
+    assert_eq!(stage.window.path(), Some("/home/Work"));
 }

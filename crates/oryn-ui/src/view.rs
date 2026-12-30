@@ -124,7 +124,7 @@ pub struct OtherPane {
     /// Whether it is the right one.
     pub right: bool,
     pub files: FileView,
-    /// The path of its folder in front, once one has come.
+    /// The path of its folder in front, or of the one it was asked for until one has come.
     pub folder: Option<String>,
 }
 
