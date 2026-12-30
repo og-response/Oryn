@@ -269,19 +269,24 @@ pub fn save_profile(mut profile: RemoteProfile) -> Result<Vec<RemoteProfile>> {
     load_profiles()
 }
 
-/// Fills in what the caller did not see or left out, from the saved server. With another host or port
-/// it is another server: it gets neither the password nor the key of the old one, also when the
-/// caller sends back what it was given.
+/// Fills in what the caller did not see or left out, from the saved server.
+///
+/// With another protocol, host or port it is another server, and gets neither the password nor the
+/// key of the old one. A password that equals the saved one goes then as well: it may be typed again
+/// or only sent back as it was loaded, and nothing here tells which. The passphrase stays with its
+/// key file, as it never leaves this computer.
 fn fill_in(profile: &mut RemoteProfile, old: Option<&RemoteProfile>) {
-    let same = old.filter(|old| (&old.host, old.port) == (&profile.host, profile.port));
-    let secret = |new: &mut Option<String>, of: fn(&RemoteProfile) -> &Option<String>| {
-        let saved = old.is_some_and(|old| *new == *of(old));
-        if new.as_deref() == Some(HIDDEN) || (saved && same.is_none()) {
-            *new = same.and_then(|old| of(old).clone());
-        }
-    };
-    secret(&mut profile.password, |p| &p.password);
-    secret(&mut profile.passphrase, |p| &p.passphrase);
+    let address = |p: &RemoteProfile| (p.protocol, p.host.clone(), p.port);
+    let same = old.filter(|old| address(old) == address(profile));
+    let hidden = |secret: &Option<String>| secret.as_deref() == Some(HIDDEN);
+    let sent_back = old.is_some_and(|old| old.password == profile.password);
+    if hidden(&profile.password) || (sent_back && same.is_none()) {
+        profile.password = same.and_then(|old| old.password.clone());
+    }
+    if hidden(&profile.passphrase) {
+        let same_key = old.filter(|old| old.key_path == profile.key_path);
+        profile.passphrase = same_key.and_then(|old| old.passphrase.clone());
+    }
     let pin = &mut profile.expected_fingerprint;
     match (same, old) {
         (Some(old), _) if pin.is_none() => pin.clone_from(&old.expected_fingerprint),
@@ -362,6 +367,14 @@ mod tests {
         );
     }
 
+    fn all_hidden() -> RemoteProfile {
+        RemoteProfile {
+            password: Some(HIDDEN.into()),
+            passphrase: Some(HIDDEN.into()),
+            ..RemoteProfile::default()
+        }
+    }
+
     #[test]
     fn another_server_gets_no_secret_of_the_old_one() {
         let old = RemoteProfile {
@@ -389,21 +402,33 @@ mod tests {
         assert_eq!(cleared.2, None);
 
         let nothing = (None, None, None);
-        assert_eq!(saved(|p| p.host = "two".into(), old), nothing);
-        assert_eq!(saved(|p| p.port = 2222, old), nothing);
+        let passphrase = (None, Some("pp".into()), None);
+        assert_eq!(saved(|p| p.host = "two".into(), old), passphrase);
+        assert_eq!(saved(|p| p.port = 2222, old), passphrase);
+        assert_eq!(saved(|p| p.protocol = Protocol::Ftp, old), passphrase);
         let hidden = |p: &mut RemoteProfile| {
             *p = p.sanitized();
             p.host = "two".into();
         };
-        assert_eq!(saved(hidden, old), nothing);
-        assert_eq!(saved(|p| p.password = Some(HIDDEN.into()), None), nothing);
+        assert_eq!(saved(hidden, old), passphrase);
+        let other_key = |p: &mut RemoteProfile| {
+            *p = p.sanitized();
+            p.host = "two".into();
+            p.key_path = Some("other".into());
+        };
+        assert_eq!(saved(other_key, old), nothing);
+        assert_eq!(saved(|p| *p = all_hidden(), None), nothing);
 
         let new = |p: &mut RemoteProfile| {
             p.host = "two".into();
             p.password = Some("new".into());
             p.expected_fingerprint = Some("SHA256:new".into());
         };
-        let expected = (Some("new".into()), None, Some("SHA256:new".into()));
+        let expected = (
+            Some("new".into()),
+            Some("pp".into()),
+            Some("SHA256:new".into()),
+        );
         assert_eq!(saved(new, old), expected);
     }
 
