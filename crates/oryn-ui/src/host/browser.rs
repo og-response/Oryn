@@ -489,10 +489,11 @@ impl Browser {
     }
 
     fn start(&mut self, task: Task) {
-        let (outbox, notes, permit) = (&self.outbox, &self.notes, &self.permit);
+        let (outbox, notes) = (&self.outbox, &self.notes);
+        let (permit, tags) = (&self.permit, &self.tags);
         let worker = self.worker.get_or_insert_with(|| {
             let outbox = outbox.clone();
-            Worker::start(notes.clone(), permit.clone(), move |news| {
+            Worker::start(notes.clone(), permit.clone(), tags.clone(), move |news| {
                 outbox.send(Answer::Work(news));
             })
         });
@@ -684,6 +685,7 @@ impl Browser {
             Answer::Work(News::Ask(clashes)) => self.window.ask(ui, clashes),
             Answer::Work(News::Done(outcome)) => {
                 self.window.worked(ui, outcome);
+                self.read_tags();
                 for folder in self.watched.iter().filter(|w| w.watch.is_none()) {
                     self.window.changed(&folder.path);
                 }

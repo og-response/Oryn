@@ -87,7 +87,15 @@ pub trait KeepTags: Send + Sync {
     /// Gives the files the tag with this name, or takes it away, and returns all
     /// as they are then. The window waits for it.
     fn set(&self, files: &[PathBuf], tag: &str, on: bool) -> Result<Tags, String>;
+
+    /// Has the tags go along with files that went from the first path of each
+    /// pair to the second, one after the other, with all that is in them. What
+    /// had been at a second path loses its tags, which are returned.
+    fn go_along(&self, moves: &[(PathBuf, PathBuf)]) -> Result<Vec<Tagged>, String>;
 }
+
+/// The path of a file and the names of its tags.
+pub type Tagged = (PathBuf, Vec<String>);
 
 /// Looks for an Oryn that is newer than this one. It may take a while.
 pub type Look = Arc<dyn Fn() -> Result<Option<Newer>, String> + Send + Sync>;

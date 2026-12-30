@@ -4,7 +4,7 @@ use oryn_core::plain_error::plain_error;
 use oryn_core::tools::tag_defs::TagDefs;
 use oryn_core::tools::tags::Tags;
 use oryn_ui::Tag;
-use oryn_ui::host::KeepTags;
+use oryn_ui::host::{KeepTags, Tagged};
 
 /// A tag that files have although there is no colour for it any more.
 const GRAY: u32 = 0x8e8e93;
@@ -51,6 +51,19 @@ impl KeepTags for SavedTags {
         let changed = Tags::change(file, |tags| tags.set(files, tag, on));
         let (tags, ()) = changed.map_err(|error| plain_error(&error.to_string()))?;
         Ok(self.shown(&tags))
+    }
+
+    fn go_along(&self, moves: &[(PathBuf, PathBuf)]) -> Result<Vec<Tagged>, String> {
+        let Some(file) = self.tags.as_deref() else {
+            return Ok(Vec::new());
+        };
+        let one_by_one = |tags: &mut Tags| {
+            let moves = moves.iter().map(std::slice::from_ref);
+            moves.flat_map(|one| tags.moved(one)).collect()
+        };
+        let changed = Tags::change(file, one_by_one);
+        let (_, replaced) = changed.map_err(|error| plain_error(&error.to_string()))?;
+        Ok(replaced)
     }
 }
 
@@ -106,6 +119,23 @@ mod tests {
     }
 
     #[test]
+    fn the_tags_go_along_with_their_files_one_move_after_the_other() {
+        let room = Room::new("moved-tags");
+        let saved = saved(&room);
+        for (file, tag) in [("/a", "Red"), ("/b", "Blue"), ("/c", "Green")] {
+            saved.set(&[file.into()], tag, true).expect("it is kept");
+        }
+        let moves = [("/a", "/x"), ("/b", "/a"), ("/x", "/b"), ("/b", "/c")];
+        let moves = moves.map(|(from, to)| (from.into(), to.into()));
+        let lost = saved.go_along(&moves).expect("they are kept");
+        assert_eq!(lost, [("/c".into(), vec!["Green".to_string()])]);
+        let (blue, red) = (["Blue".to_string()], ["Red".to_string()]);
+        let list = saved.read().list().to_vec();
+        let right = oryn_ui::Tags::new(list, [("/a", &blue[..]), ("/c", &red[..])]);
+        assert_eq!(saved.read(), right);
+    }
+
+    #[test]
     fn tags_that_cannot_be_kept_are_told() {
         let room = Room::new("tags-in-a-file");
         std::fs::write(room.0.join("file"), "").expect("a file");
@@ -117,6 +147,10 @@ mod tests {
             tags: Some(room.0.join("file").join("tags.json")),
             defs: None,
         };
+        std::fs::create_dir(room.0.join("tags.json")).expect("a folder");
+        let moves = [("/a".into(), "/b".into())];
+        assert!(saved(&room).go_along(&moves).is_err());
+        assert_eq!(nowhere.go_along(&moves), Ok(Vec::new()), "there are none");
         for saved in [nowhere, in_file] {
             assert!(saved.set(&["/a".into()], "Red", true).is_err());
             assert_eq!(saved.read().list().len(), 7);

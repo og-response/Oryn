@@ -4,6 +4,7 @@ use std::sync::atomic::AtomicUsize;
 use organza::text::FakeText;
 use organza::{AccessNode, AccessValue, EditCommand, Event, Role, div, size};
 
+use super::super::Tagged;
 use super::super::state::State;
 use super::*;
 use crate::{Comparer, Mode, Place, Tag, ToolbarPlace};
@@ -324,6 +325,16 @@ impl KeepTags for RedFiles {
         }
         Ok(RedFiles::tags(&red))
     }
+
+    fn go_along(&self, moves: &[(PathBuf, PathBuf)]) -> Result<Vec<Tagged>, String> {
+        let mut red = self.0.lock().expect("the files");
+        for (from, to) in moves {
+            for file in red.iter_mut().filter(|file| *file == from) {
+                file.clone_from(to);
+            }
+        }
+        Ok(Vec::new())
+    }
 }
 
 impl Desk {
@@ -428,8 +439,21 @@ fn all_files_with_a_tag_are_listed_from_every_folder_without_those_that_are_gone
     desk.browser.work(&mut desk.ui, work);
     desk.wait_for_red(&["same", "z"]);
 
-    // So does one that Oryn deletes.
-    desk.browser.start(Task::Delete(vec![red[2].clone()]));
+    // One with another name stays, and is selected.
+    desk.browser.start(Task::Rename {
+        folder: two.clone().into(),
+        names: vec![("z".into(), "y".into())],
+    });
+    desk.wait_for("Renamed z to y");
+    desk.wait_for_red(&["same", "y"]);
+    let tree = desk.ui.access_tree();
+    let y = tree
+        .iter()
+        .find(|n| n.role == Role::ListItem && n.label == "y");
+    assert!(y.is_some_and(|y| y.selected));
+
+    // One that Oryn deletes goes.
+    desk.browser.start(Task::Delete(vec![file(&two, "y")]));
     desk.wait_for("Deleted 1 item");
     desk.wait_for_red(&["same"]);
     std::fs::remove_dir_all(room).expect("the test folder goes");

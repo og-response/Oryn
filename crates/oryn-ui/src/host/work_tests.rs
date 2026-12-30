@@ -259,6 +259,7 @@ fn desk(choices: Option<Vec<Choice>>) -> (Desk, Receiver<News>) {
         count: 0,
         notes: None,
         permit: None,
+        tags: None,
     };
     (desk, told)
 }
@@ -797,16 +798,123 @@ fn copies_that_were_not_finished_are_cleared_by_the_next_program() {
     assert_eq!(left, ["copying-9", "state"], "its folder may come back");
 }
 
+/// Hears which files the tags go along with.
+#[derive(Default)]
+struct Along {
+    room: PathBuf,
+    told: std::sync::Mutex<Vec<String>>,
+    fails: AtomicBool,
+}
+
+impl Along {
+    fn hear(&self, moves: &[(PathBuf, PathBuf)]) -> Result<(), String> {
+        if self.fails.load(Ordering::Relaxed) {
+            return Err("The disk is full".into());
+        }
+        let name = |path: &Path| {
+            let name = path.strip_prefix(&self.room).expect("in the room");
+            let name = name.to_string_lossy().replace('\\', "/");
+            let aside = name.starts_with(".rename-");
+            if aside { "aside".into() } else { name }
+        };
+        let moves = moves.iter();
+        let moves = moves.map(|(from, to)| format!("{} > {}", name(from), name(to)));
+        self.told.lock().expect("the moves").extend(moves);
+        Ok(())
+    }
+
+    fn told(&self) -> Vec<String> {
+        std::mem::take(&mut self.told.lock().expect("the moves"))
+    }
+}
+
+impl KeepTags for Along {
+    fn read(&self) -> crate::Tags {
+        crate::Tags::default()
+    }
+
+    fn set(&self, _: &[PathBuf], _: &str, _: bool) -> Result<crate::Tags, String> {
+        Err("The worker gives no tags".into())
+    }
+
+    fn go_along(&self, moves: &[(PathBuf, PathBuf)]) -> Result<Vec<Tagged>, String> {
+        self.hear(moves).map(|()| Vec::new())
+    }
+}
+
+/// A desk whose files have tags.
+fn tagged(room: &Room, choices: Option<Vec<Choice>>) -> (Desk, Arc<Along>) {
+    let along = Arc::new(Along {
+        room: room.0.clone(),
+        ..Along::default()
+    });
+    let desk = Desk {
+        tags: Some(along.clone()),
+        ..desk(choices).0
+    };
+    (desk, along)
+}
+
+fn rename(room: &Room, names: &[(&str, &str)]) -> Task {
+    let names = names.iter().map(|&(old, new)| (old.into(), new.into()));
+    Task::Rename {
+        folder: room.0.clone(),
+        names: names.collect(),
+    }
+}
+
+#[test]
+fn the_tags_go_along_with_each_file_that_moves_or_gets_a_name() {
+    let room = Room::new(&["a", "b", "c", "Set/x", "Work/a", "gone"]);
+    let (mut desk, along) = tagged(&room, Some(vec![Choice::Replace]));
+    desk.work(room.put(&["a", "nothing", "Set"], "Work", true));
+    assert_eq!(along.told(), ["a > Work/a", "Set > Work/Set"]);
+    desk.work(rename(&room, &[("b", "c"), ("c", "b")]));
+    assert_eq!(along.told(), ["b > aside", "c > b", "aside > c"]);
+
+    // A copy gets none, also in the place of a file, and in the trash a file is
+    // where it was.
+    desk.work(room.put(&["b"], "Work", false));
+    room.write("b", "newer");
+    desk.work(room.put(&["b"], "Work", false));
+    assert_eq!(
+        fs::read_to_string(room.at("Work/b")).expect("the copy"),
+        "newer"
+    );
+    desk.work(Task::Trash(room.paths(&["gone"])));
+    desk.work(Task::NewFolder {
+        folder: room.0.clone(),
+        name: "New".into(),
+    });
+    // All names stayed.
+    room.write("d", "");
+    desk.work(rename(&room, &[("c", "e"), ("b", "d")]));
+    assert_eq!(along.told(), [""; 0]);
+}
+
+#[test]
+fn a_file_moves_without_its_tags_when_they_cannot_be_written() {
+    let room = Room::new(&["a", "Work/"]);
+    let (mut desk, along) = tagged(&room, None);
+    along.fails.store(true, Ordering::Relaxed);
+    let outcome = desk.work(room.put(&["a"], "Work", true));
+    let words = "Moved 1 item to Work. The tags did not go along. The disk is full";
+    assert_eq!(outcome.words, words);
+    assert!(room.at("Work/a").exists());
+}
+
 #[test]
 fn only_so_much_of_the_past_is_kept() {
     let (mut desk, _) = desk(None);
     let step = |n: usize| Step::Folder(PathBuf::from(n.to_string()));
-    assert_eq!(desk.keep(Vec::new(), false), None);
+    let mut keep = |steps| desk.keep(steps, false, Outcome::default()).undo;
+    assert_eq!(keep(Vec::new()), None);
     for n in 0..PAST + 3 {
-        assert!(desk.keep(vec![step(n)], false).is_some());
+        assert!(keep(vec![step(n)]).is_some());
     }
     assert_eq!((desk.past.len(), &desk.past[0].steps[0]), (PAST, &step(3)));
-    desk.keep((0..PAST_FILES).map(step).collect(), false);
+    let many = (0..PAST_FILES).map(step).collect();
+    desk.keep(many, false, Outcome::default());
     assert_eq!(desk.past.len(), 1, "the last thing always stays");
 }
 
@@ -814,7 +922,7 @@ fn only_so_much_of_the_past_is_kept() {
 fn the_thread_tells_how_far_it_is_and_ends_with_the_program() {
     let room = Room::new(&["Work/"]);
     let (news, told) = channel();
-    let worker = Worker::start(None, None, move |said| {
+    let worker = Worker::start(None, None, None, move |said| {
         let _ = news.send(said);
     });
     worker.ask(Task::NewFolder {
@@ -836,7 +944,7 @@ fn the_thread_tells_how_far_it_is_and_ends_with_the_program() {
 fn the_worker_is_busy_until_all_is_done_and_begins_nothing_after_the_close() {
     let room = Room::new(&["Work/", "Work/a.txt", "a.txt"]);
     let (news, told) = channel();
-    let worker = Worker::start(None, None, move |said| {
+    let worker = Worker::start(None, None, None, move |said| {
         let _ = news.send(said);
     });
     let make = |name: &str| Task::NewFolder {

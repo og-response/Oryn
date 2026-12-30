@@ -6,7 +6,7 @@ use crate::system::{self, TRASH};
 use crate::{Outcome, Selected};
 use organza_files::{Moved, relocate, rename};
 
-use super::{Count, Desk, Id, facts, name_of, says, selected};
+use super::{Count, Desk, Id, Tagged, facts, name_of, says, selected};
 
 pub const PAST: usize = 50;
 pub const PAST_FILES: usize = 200_000;
@@ -48,17 +48,36 @@ pub struct Past {
 }
 
 impl Desk {
-    pub(super) fn keep(&mut self, steps: Vec<Step>, whole: bool) -> Option<u64> {
+    /// Keeps the steps of a work, so that it can be undone. The tags of the files go
+    /// along with them, and the outcome says so when they cannot.
+    pub(super) fn keep(&mut self, steps: Vec<Step>, whole: bool, mut outcome: Outcome) -> Outcome {
         if steps.is_empty() {
-            return None;
+            return outcome;
+        }
+        if let Err(why) = self.take_tags_along(&steps) {
+            let words = outcome.words;
+            outcome.words = format!("{words}. The tags did not go along. {why}");
         }
         self.count += 1;
-        self.keep_past(Past {
+        outcome.undo = self.keep_past(Past {
             number: self.count,
             steps,
             whole,
             tried: false,
-        })
+        });
+        outcome
+    }
+
+    fn take_tags_along(&self, steps: &[Step]) -> Result<Vec<Tagged>, String> {
+        let moved = steps.iter().filter_map(|step| match step {
+            Step::Moved { before, now } => Some((before.clone(), now.clone())),
+            _ => None,
+        });
+        let moved: Vec<_> = moved.collect();
+        match &self.tags {
+            Some(tags) if !moved.is_empty() => tags.go_along(&moved),
+            _ => Ok(Vec::new()),
+        }
     }
 
     fn keep_past(&mut self, past: Past) -> Option<u64> {
