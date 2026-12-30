@@ -11,7 +11,7 @@ use crate::stage::{COMMAND, SHIFT, Stage, folder};
 use crate::work::clashes;
 
 const LOOKING: &str = "Looking for the folder…";
-const NONE: &str = "There is no such folder or file.";
+pub const NONE: &str = "There is no such folder or file.";
 
 /// The window with b.txt selected and the field open.
 fn typing() -> Stage {
@@ -74,7 +74,7 @@ fn files_have_keys(stage: &Stage) -> bool {
 }
 
 /// Types a path in place of the one that is there, and Enter. Returns the ticket.
-fn enter(stage: &mut Stage, path: &str) -> u32 {
+pub fn enter(stage: &mut Stage, path: &str) -> u32 {
     stage.ui.edit(EditCommand::SelectAll);
     stage.type_text(path);
     stage.key("enter");
@@ -92,7 +92,7 @@ fn enter(stage: &mut Stage, path: &str) -> u32 {
 }
 
 /// Answers with a folder and maybe a file in it, before the folder is listed.
-fn say(stage: &mut Stage, ticket: u32, folder: &str, file: Option<&str>) {
+pub fn say(stage: &mut Stage, ticket: u32, folder: &str, file: Option<&str>) {
     let found = FoundPath {
         folder: PathBuf::from(folder),
         file: file.map(Into::into),
@@ -100,7 +100,7 @@ fn say(stage: &mut Stage, ticket: u32, folder: &str, file: Option<&str>) {
     stage.window.found(&mut stage.ui, ticket, Ok(found));
 }
 
-fn refuse(stage: &mut Stage, ticket: u32, why: &str) {
+pub fn refuse(stage: &mut Stage, ticket: u32, why: &str) {
     stage.window.found(&mut stage.ui, ticket, Err(why.into()));
     stage.settle();
 }

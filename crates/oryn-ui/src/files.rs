@@ -6,14 +6,15 @@ use std::rc::Rc;
 
 use organza::style::{Dimension, Display, LengthPercentage, LengthPercentageAuto};
 use organza::{
-    AccessValue, Color, El, FONT_SEMIBOLD, GridCell, GridShape, Key, KeyModifiers, NodeId, Point,
-    PointerButton, PressEvent, Role, Slot, Ui, VirtualGrid, div, text,
+    AccessValue, Color, Corners, El, FONT_SEMIBOLD, GridCell, GridShape, Key, KeyModifiers, NodeId,
+    Point, PointerButton, PressEvent, Role, Slot, Ui, VirtualGrid, div, text,
 };
 use organza_files::{SortKey, local_time};
 
 use crate::carry::{Goal, Grip, takes_files};
 use crate::folder::Open;
 use crate::format;
+use crate::header::Look;
 use crate::kind::kind;
 use crate::kit::{Kit, SMALL, at, line, show};
 use crate::message::{Message, Step};
@@ -21,6 +22,7 @@ use crate::pictures::Pictures;
 use crate::symbol::{Frame, Symbol};
 use crate::system;
 use crate::theme::HIDDEN_OPACITY;
+use crate::toolbar::PathBar;
 use crate::view::{FileView, HIDDEN, Mode, sort_arrow};
 
 /// How the file area stands in the window.
@@ -62,8 +64,8 @@ pub(crate) struct Files {
     places: bool,
     /// Whether there is room for that and for the dates.
     roomy: bool,
-    /// The side of the window it is on, when it stands beside another one.
-    side: Option<&'static str>,
+    /// The path above the files, when each pane has its own. It has their side.
+    pub path: PathBar,
 }
 
 #[derive(Default)]
@@ -71,6 +73,9 @@ struct Slots {
     root: Slot,
     /// The line over the active one of two panes.
     edge: Slot,
+    /// The box of the path, and what it stands in.
+    path: Slot,
+    path_row: Slot,
     /// Whether it stands beside another one, for the handlers.
     beside: Rc<Cell<bool>>,
     header: Slot,
@@ -105,21 +110,22 @@ impl Files {
     /// Puts the file area into `parent`, as its child at `index`.
     pub fn mount(ui: &mut Ui, kit: Kit, parent: NodeId, index: usize) -> Files {
         let slots = Slots::default();
-        ui.insert(parent, index, Files::el(&kit, &slots));
+        let path = PathBar::new(kit.clone(), 7.);
+        ui.insert(parent, index, Files::el(&kit, &slots, &path));
         let grid = VirtualGrid::new(at(&slots.body), GridShape::rows(1.));
         Files {
             selected: kit.colors.selected,
             date: DATE[0],
             places: false,
             roomy: true,
-            side: None,
+            path,
             kit,
             slots,
             grid,
         }
     }
 
-    fn el(kit: &Kit, slots: &Slots) -> El {
+    fn el(kit: &Kit, slots: &Slots, path: &PathBar) -> El {
         let mut titles: Vec<El> = COLUMNS
             .iter()
             .zip(&slots.titles)
@@ -164,6 +170,24 @@ impl Files {
             .pr(28.)
             .text_size(SMALL)
             .children(titles);
+        let path = div()
+            .slot(&slots.path)
+            .h(34.)
+            .flex_1()
+            .min_w_0()
+            .flex_row()
+            .items_center()
+            .px(3.)
+            .border(1.)
+            .child(path.el());
+        let path = div()
+            .slot(&slots.path_row)
+            .flex_shrink_0()
+            .flex_row()
+            .pt(10.)
+            .px(12.)
+            .child(path)
+            .hidden();
         let empty = div()
             .slot(&slots.empty)
             .absolute()
@@ -209,7 +233,18 @@ impl Files {
             .hidden();
         let (inbox, list, beside) = (kit.inbox.clone(), slots.body.clone(), slots.beside.clone());
         let taker = slots.body.clone();
-        let root = div()
+        // Of the path above them only its folders take files.
+        let files = div()
+            .flex_1()
+            .min_h_0()
+            .flex_col()
+            .child(header)
+            .child(kit.widgets.scroll_area(body).flex_1().min_h_0());
+        let files = takes_files(files, &kit.inbox, move |_, _| Goal::Files {
+            list: at(&taker),
+            tile: None,
+        });
+        div()
             .slot(&slots.root)
             .relative()
             .flex_1()
@@ -217,8 +252,8 @@ impl Files {
             .min_h_0()
             .flex_col()
             .border_color(kit.colors.line)
-            .child(header)
-            .child(kit.widgets.scroll_area(body).flex_1().min_h_0())
+            .child(path)
+            .child(files)
             .child(edge)
             // What no tile takes, as a press beside the titles.
             .on_press(move |ui, _, _| {
@@ -226,11 +261,7 @@ impl Files {
                     inbox.send(ui, Message::Activate(at(&list)));
                 }
                 false
-            });
-        takes_files(root, &kit.inbox, move |_, _| Goal::Files {
-            list: at(&taker),
-            tile: None,
-        })
+            })
     }
 
     /// Shows the file area alone or beside another one, or hides it.
@@ -244,7 +275,8 @@ impl Files {
         });
         let beside = matches!(stand, Stand::Beside { .. });
         self.slots.beside.set(beside);
-        self.side = beside.then_some(if right { "right" } else { "left" });
+        let side = beside.then_some(if right { "right" } else { "left" });
+        self.path.stand(ui, side);
         self.date = DATE[usize::from(beside)];
         for date in self.dates() {
             ui.set_style(at(date), |s| s.size.width = Dimension::Length(self.date));
@@ -256,9 +288,9 @@ impl Files {
             _ => self.kit.colors.selected,
         };
         ui.set_access(root, |a| {
-            a.role = self.side.map(|_| Role::Group);
+            a.role = side.map(|_| Role::Group);
             let active = if active { ", active" } else { "" };
-            a.label = self.side.map(|side| format!("The {side} pane{active}"));
+            a.label = side.map(|side| format!("The {side} pane{active}"));
         });
     }
 
@@ -298,10 +330,25 @@ impl Files {
         }
     }
 
+    /// Shows the path above the files, or none. Its box looks as the one at the top.
+    pub fn offer_path(&mut self, ui: &mut Ui, shown: bool, look: Look) {
+        show(ui, at(&self.slots.path_row), Display::Flex, shown);
+        self.path.offer(ui, shown);
+        self.path.round(ui, look.round(7.));
+        let colors = &self.kit.colors;
+        let (radius, fill, line) = match look {
+            Look::Plain => (9., colors.field, colors.field),
+            Look::Capsules => (17., colors.side, colors.line),
+        };
+        ui.set_paint(at(&self.slots.path), |p| {
+            (p.radius, p.bg, p.border_color) = (Corners::all(radius), fill, line);
+        });
+    }
+
     /// Says to a screen reader what the list holds: the files of the folder
     /// `label`, which is empty before one has come.
     pub fn name(&self, ui: &mut Ui, label: &str) {
-        let name = match self.side {
+        let name = match self.path.side {
             None => "Files".into(),
             Some(side) if label.is_empty() => format!("Files on the {side}"),
             Some(side) => format!("{label}, files on the {side}"),

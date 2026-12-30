@@ -1,6 +1,6 @@
 //! The Settings panel, with the mouse, the keyboard and a screen reader.
 
-use organza::{AccessNode, AccessValue, Event, PointerButton, Role, point, size};
+use organza::{AccessNode, AccessValue, Event, PointerButton, Rect, Role, point, size};
 use oryn_ui::{Clash, Clashes, Comparer, Facts, Mode, Setting, Settings, Theme, View, Work};
 
 use crate::stage::{COMMAND, Stage};
@@ -76,6 +76,7 @@ fn the_keyboard_goes_into_the_settings_stays_there_and_comes_back() {
         "Compare files with",
         "Position",
         "Show shortcuts",
+        "Path bar in each pane",
         "Close",
     ] {
         assert_eq!(focused(&stage).as_deref(), Some(label));
@@ -513,4 +514,64 @@ fn the_panel_scrolls_in_a_window_that_is_too_low_for_it() {
     assert!(panel.bounds.y >= 20. && panel.bounds.bottom() <= 400.);
     let close = stage.button("Close").bounds;
     assert!(panel.bounds.contains(close.center()), "{close:?}");
+}
+
+#[test]
+fn tab_and_the_wheel_bring_every_option_into_view_in_the_smallest_window() {
+    let mut stage = Stage::new(Mode::List);
+    stage.ui.set_viewport(size(640., 420.), 2.);
+    stage.settle();
+    let settings = comparing(Comparer::Command("mydiff".into()));
+    stage.show_settings(settings.clone());
+    let why = "The disk is full. ".repeat(20);
+    stage
+        .window
+        .set_settings(&mut stage.ui, settings, Some(&why));
+    stage.settle();
+    let panel = stage.node(Role::Dialog, "Settings").expect("the panel");
+    let panel = panel.bounds;
+    assert!(panel.y >= 20. && panel.bottom() <= 400., "{panel:?}");
+    let inside = |b: Rect| b.y >= panel.y && b.bottom() <= panel.bottom();
+    for label in [
+        "Close",
+        "Look for updates",
+        "Compare files with",
+        "Command",
+        "Position",
+        "Show shortcuts",
+        "Path bar in each pane",
+        "Close",
+    ] {
+        stage.key("tab");
+        let mut tree = stage.ui.access_tree().into_iter();
+        let node = tree.find(|n| n.focused).expect("a control");
+        assert_eq!(node.label, label);
+        assert!(inside(node.bounds), "{label}: {:?}", node.bounds);
+    }
+    let words = |stage: &Stage| {
+        let mut tree = stage.ui.access_tree().into_iter();
+        let words = tree.find(|n| n.label == why);
+        words.expect("why it is not kept").bounds
+    };
+    assert!(!inside(words(&stage)), "it has to scroll");
+    let (pos, delta) = (panel.center(), point(0., 1000.));
+    stage.ui.dispatch(Event::Scroll { pos, delta });
+    stage.settle();
+    assert!(inside(words(&stage)));
+}
+
+#[test]
+fn a_command_that_is_not_kept_yet_stays_when_the_toolbar_changes() {
+    let mut stage = Stage::new(Mode::List);
+    stage.show_settings(comparing(Comparer::Automatic));
+    pick(&mut stage, "Own command");
+    stage.type_text("mydiff");
+    let at = stage.node(Role::Switch, "Show shortcuts").expect("it");
+    stage.click_at(at.bounds.center());
+    let set = Work::Set(Setting::Shortcuts(true));
+    assert_eq!(stage.window.next_work(), Some(set));
+    assert_eq!(chosen(&stage), "Own command");
+    let typed = AccessValue::Text("mydiff".into());
+    assert_eq!(command(&stage).expect("the field").value, typed);
+    assert_eq!(focused(&stage).as_deref(), Some("Show shortcuts"));
 }

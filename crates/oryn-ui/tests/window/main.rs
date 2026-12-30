@@ -7,6 +7,7 @@ mod folders;
 mod header;
 mod panes;
 mod path;
+mod paths;
 mod pictures;
 mod properties;
 mod quick;

@@ -43,6 +43,7 @@ fn start(settings: Settings, can_look: bool) -> Start {
             comparers: None,
             toolbar: shown_place(settings.toolbar_place),
             shortcuts: settings.toolbar_shortcuts,
+            pane_paths: settings.path_bar_per_pane,
         },
         set: Some(Box::new(set)),
         read: Some(Arc::new(read)),
@@ -73,6 +74,7 @@ fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
         }
         Setting::Toolbar(place) => Settings::save_toolbar_place(file, saved_place(*place)),
         Setting::Shortcuts(on) => Settings::save_toolbar_shortcuts(file, *on),
+        Setting::PanePaths(on) => Settings::save_path_bar_per_pane(file, *on),
     }
 }
 
@@ -577,6 +579,20 @@ mod tests {
             change_setting(&file, &Setting::Shortcuts(on)).expect("it is kept");
             assert_eq!(shown(), on);
             let text = format!("{{\n  \"toolbarShortcuts\": {on}\n}}");
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+        }
+    }
+
+    #[test]
+    fn the_path_bar_in_each_pane_is_saved_as_the_old_window_did() {
+        let room = Room::new("pane-paths");
+        let file = room.0.join("settings.json");
+        let shown = || start(Settings::load_from(&file), true).settings.pane_paths;
+        assert!(!shown());
+        for on in [true, false] {
+            change_setting(&file, &Setting::PanePaths(on)).expect("it is kept");
+            assert_eq!(shown(), on);
+            let text = format!("{{\n  \"pathBarPerPane\": {on}\n}}");
             assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
         }
     }
