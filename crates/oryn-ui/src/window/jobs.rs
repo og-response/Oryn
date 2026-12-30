@@ -14,6 +14,7 @@ use crate::message::Message;
 use crate::names::{NameDialog, Taken};
 use crate::properties::ExamineRequest;
 use crate::rename::RenameDialog;
+use crate::rights::RightsPart;
 use crate::send::SendDialog;
 use crate::status::Offer;
 use crate::work::{Clashes, FoundPath, Outcome, Selected, Work};
@@ -362,6 +363,15 @@ impl Window {
             (Some(Dialog::Clash(dialog)), Message::Choose { row, choice }) => {
                 dialog.choose(ui, row.map(|row| row.get()), choice);
             }
+            (Some(Dialog::Properties(dialog)), Message::Right(bit)) => {
+                dialog.change(ui, |rights, ui| rights.press(ui, bit));
+            }
+            (Some(Dialog::Properties(dialog)), Message::RightsInside) => {
+                dialog.change(ui, RightsPart::press_contents);
+            }
+            (Some(Dialog::Properties(dialog)), Message::Retype) => {
+                dialog.change(ui, RightsPart::retype);
+            }
             _ => {}
         }
     }
@@ -382,7 +392,7 @@ impl Window {
                 let work = dialog.check(ui, self.jobs.ticket);
                 return self.jobs.asked.extend(work);
             }
-            Some(Dialog::Properties(_)) => Ok(None),
+            Some(Dialog::Properties(dialog)) => dialog.work(),
             None => return,
         };
         if let Ok(work) = work {

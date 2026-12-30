@@ -2,6 +2,8 @@ use std::sync::atomic::AtomicU32;
 
 use super::past::{PAST, PAST_FILES};
 use super::*;
+use crate::host::Permitted;
+use crate::system::WINDOWS;
 
 struct Room(PathBuf);
 
@@ -85,6 +87,125 @@ impl Drop for Room {
     }
 }
 
+/// A desk that changes files with `permit`.
+fn permits(permit: impl Fn(&Path, Change, &mut Permitted) + Send + Sync + 'static) -> Desk {
+    Desk {
+        permit: Some(Arc::new(permit)),
+        ..desk(None).0
+    }
+}
+
+#[test]
+fn what_may_be_done_with_files_is_changed_and_each_that_refuses_is_counted() {
+    let what = if WINDOWS { "attributes" } else { "permissions" };
+    let room = Room::new(&["a", "no", "b/no", "b/c", "b/d/e"]);
+    let (sender, heard) = channel();
+    let mut desk = permits(move |file, change, told| {
+        sender
+            .send((name_of(file), change))
+            .expect("the test listens");
+        let inside = ["no", "c", "d", "d/e"].map(|name| file.join(name));
+        let inside = inside
+            .into_iter()
+            .filter(|_| change.contents && file.is_dir());
+        for path in [file.to_path_buf()].into_iter().chain(inside) {
+            let refuses = path.ends_with("no");
+            let done = Err(ErrorKind::PermissionDenied.into());
+            if !told(&path, Some(if refuses { done } else { Ok(()) })) {
+                return;
+            }
+        }
+    });
+    let mut says = |files: &[&str], contents| {
+        let change = Change {
+            give: 1,
+            contents,
+            ..Change::default()
+        };
+        let outcome = desk.work(Task::Permit(room.paths(files), change));
+        assert_eq!((outcome.undo, outcome.made), (None, None));
+        let told: Vec<_> = heard.try_iter().collect();
+        let names = files.iter().map(|name| (name.to_string(), change));
+        assert_eq!(told, names.collect::<Vec<_>>());
+        outcome.words
+    };
+    let changed = format!("Changed the {what} of");
+    assert_eq!(says(&["a"], false), format!("{changed} 1 item"));
+    assert_eq!(says(&["a", "b"], false), format!("{changed} 2 items"));
+    let why = "no: there is no permission for it";
+    assert_eq!(says(&["no"], false), format!("Nothing changed. {why}"));
+    let words = format!("{changed} 1 of 2 items. {why}");
+    assert_eq!(says(&["no", "a"], false), words);
+    let words = format!("{changed} 5 of 7 items. {why}, and 1 more");
+    assert_eq!(says(&["no", "b", "a"], true), words);
+}
+
+#[test]
+fn a_change_that_is_stopped_says_how_far_it_went() {
+    let what = if WINDOWS { "attributes" } else { "permissions" };
+    let room = Room::new(&["a", "b", "c"]);
+    let stop = Arc::<AtomicBool>::default();
+    let pressed = stop.clone();
+    let mut desk = permits(move |file, _, told| {
+        pressed.store(file.ends_with("b"), Ordering::Relaxed);
+        assert_eq!(told(file, Some(Ok(()))), file.ends_with("a"));
+    });
+    desk.stop = stop;
+    let files = room.paths(&["a", "b", "c"]);
+    let outcome = desk.work(Task::Permit(files.clone(), Change::default()));
+    assert_eq!(outcome.words, format!("Changed the {what} of 2 of 3 items"));
+    let outcome = desk.work(Task::Permit(files, Change::default()));
+    assert_eq!(outcome.words, "Nothing changed", "it is still stopped");
+    let (mut without, _) = super::tests::desk(None);
+    let outcome = without.work(Task::Permit(Vec::new(), Change::default()));
+    assert_eq!(outcome.words, format!("This window does not change {what}"));
+}
+
+#[test]
+fn a_folder_that_is_changed_but_cannot_be_read_is_one_item_and_a_link_is_none() {
+    let what = if WINDOWS { "attributes" } else { "permissions" };
+    let room = Room::new(&["a", "shut/b"]);
+    let mut desk = permits(|file, _, told| {
+        told(file, Some(Ok(())));
+        if file.ends_with("shut") {
+            told(file, Some(Err(ErrorKind::PermissionDenied.into())));
+        } else {
+            told(&file.join("link"), None);
+        }
+    });
+    let mut says = |files: &[&str]| {
+        let change = Change::default();
+        desk.work(Task::Permit(room.paths(files), change)).words
+    };
+    let why = "shut: there is no permission for it";
+    let words = format!("Changed the {what} of 1 item. {why}");
+    assert_eq!(says(&["shut"]), words);
+    let words = format!("Changed the {what} of 2 items. {why}");
+    assert_eq!(says(&["shut", "a"]), words);
+}
+
+#[test]
+fn a_link_in_a_folder_is_no_item_when_the_change_is_stopped() {
+    let what = if WINDOWS { "attributes" } else { "permissions" };
+    let room = Room::new(&["Far/a", "Set/a", "Set/b"]);
+    link_folder(&room.at("Far"), &room.at("Set/link"));
+    let stop = Arc::<AtomicBool>::default();
+    let pressed = stop.clone();
+    let mut desk = permits(move |file, _, told| {
+        assert!(told(file, Some(Ok(()))));
+        assert!(told(&file.join("link"), None));
+        pressed.store(true, Ordering::Relaxed);
+        assert!(!told(&file.join("a"), Some(Ok(()))));
+    });
+    desk.stop = stop;
+    let change = Change {
+        contents: true,
+        ..Change::default()
+    };
+    let outcome = desk.work(Task::Permit(room.paths(&["Set"]), change));
+    assert_eq!(outcome.words, format!("Changed the {what} of 2 of 3 items"));
+}
+
 fn to_trash(path: &Path) -> io::Result<PathBuf> {
     let mut rooms = path.ancestors().map(|above| above.join(".trash"));
     let trash = rooms.find(|trash| trash.is_dir()).expect("a room");
@@ -110,6 +231,7 @@ fn desk(choices: Option<Vec<Choice>>) -> (Desk, Receiver<News>) {
         past: Vec::new(),
         count: 0,
         notes: None,
+        permit: None,
     };
     (desk, told)
 }
@@ -555,13 +677,14 @@ fn what_cannot_be_deleted_is_told_and_the_rest_goes() {
 
 #[cfg(unix)]
 #[test]
-fn a_disk_that_is_mounted_in_a_folder_is_not_counted() {
+fn a_disk_that_is_mounted_in_a_folder_is_not_counted_to_be_deleted() {
     let (desk, _told) = desk(None);
     let mut progress = desk.progress("Deleting 1 item".into(), 0);
     // The system mounts it on its own, but not in every sandbox.
     let mounted = Path::new("/dev");
     if !is_same_disk(mounted, Path::new("/")) {
-        assert_eq!(progress.count(mounted), 1);
+        assert_eq!(progress.count(mounted, true), 1);
+        assert!(progress.count(mounted, false) > 1);
     }
 }
 
@@ -664,7 +787,7 @@ fn only_so_much_of_the_past_is_kept() {
 fn the_thread_tells_how_far_it_is_and_ends_with_the_program() {
     let room = Room::new(&["Work/"]);
     let (news, told) = channel();
-    let worker = Worker::start(None, move |said| {
+    let worker = Worker::start(None, None, move |said| {
         let _ = news.send(said);
     });
     worker.ask(Task::NewFolder {
@@ -686,7 +809,7 @@ fn the_thread_tells_how_far_it_is_and_ends_with_the_program() {
 fn the_worker_is_busy_until_all_is_done_and_begins_nothing_after_the_close() {
     let room = Room::new(&["Work/", "Work/a.txt", "a.txt"]);
     let (news, told) = channel();
-    let worker = Worker::start(None, move |said| {
+    let worker = Worker::start(None, None, move |said| {
         let _ = news.send(said);
     });
     let make = |name: &str| Task::NewFolder {

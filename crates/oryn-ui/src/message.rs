@@ -144,6 +144,10 @@ pub(crate) enum Message {
     Retype,
     Letters(Letters),
     Number(bool),
+    /// Give the files in Properties this right, or take it away.
+    Right(u32),
+    /// Change what is in the folders too, or leave it.
+    RightsInside,
     /// What happens to a file whose name is taken: the one that `row` shows
     /// when the message is heard, or all of them.
     Choose {

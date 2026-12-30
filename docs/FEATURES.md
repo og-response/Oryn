@@ -62,6 +62,11 @@ Alt+Enter, or Properties at the end of the menu of the files, shows the kind, si
 - The size of a folder is that of all files in it. It is counted in the background, one selected folder after the other. What cannot be read is not in it, and neither is another disk that is mounted in the folder. Oryn says so.
 - Several files are shown together, with the size of all of them.
 - A link shows what it leads to, and whether that is there. Its target is not counted.
+- On macOS and Linux you can tick read, write and execute for the owner, the group and others, or type the octal value, such as 644. Setuid, setgid and sticky are shown and stay as they are.
+- Apply to the contents changes all that is in a folder too. The folders in it get the same permissions. A file in it never gains execute, and links stay as they are.
+- On Windows you can tick Read-only and Hidden. Read-only on a folder does not protect what is in it.
+- With several files, a box with a dash stands for what only some of them have. It stays so for each file until you press it.
+- The change is made in the background and can be stopped. Ctrl+Z does not take it back. Access control lists, the owner and the group cannot be changed here.
 
 ## Updates
 
@@ -71,6 +76,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, the terminal, servers (SFTP, FTPS and FTP), archives, encryption, the tools (search in contents, find and replace, Git, comparing folders, duplicates, checksums, disk space and the rest), the command palette, all other settings, your own commands and keys, permissions, tags, and dragging files out to other apps. Quick View does not show PDF and office documents yet, plays no sound or video, and does not edit files.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, the terminal, servers (SFTP, FTPS and FTP), archives, encryption, the tools (search in contents, find and replace, Git, comparing folders, duplicates, checksums, disk space and the rest), the command palette, all other settings, your own commands and keys, tags, and dragging files out to other apps. Quick View does not show PDF and office documents yet, plays no sound or video, and does not edit files.
 
 Your settings, tags, favourites and saved servers stay on the disk.

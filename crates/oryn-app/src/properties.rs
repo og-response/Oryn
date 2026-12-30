@@ -1,15 +1,19 @@
 //! What Properties shows of files.
 
+use std::fs::Metadata;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::UNIX_EPOCH;
 
 use oryn_core::links::link_target;
+use oryn_core::permissions;
 use oryn_core::plain_error::plain_error;
 use oryn_core::services::fs_size::folder_size;
-use oryn_ui::Traits;
-use oryn_ui::host::Tell;
+use oryn_ui::host::{Permitted, Tell};
+use oryn_ui::{Change, Rights, RightsKind, Traits};
+#[cfg(windows)]
+use oryn_ui::{HIDDEN, READ_ONLY};
 
 /// Tells what is known at once, and then again after each folder that is counted.
 pub fn examine(files: &[PathBuf], stop: &AtomicBool, tell: &mut Tell) {
@@ -18,14 +22,29 @@ pub fn examine(files: &[PathBuf], stop: &AtomicBool, tell: &mut Tell) {
         if stop.load(Ordering::Relaxed) {
             return;
         }
-        match file.symlink_metadata() {
-            Ok(facts) if facts.is_dir() => folders.push(file),
-            Ok(facts) if facts.is_file() => traits.size += facts.len(),
-            Ok(_) => {}
+        let facts = match file.symlink_metadata() {
+            Ok(facts) => facts,
             Err(error) => {
                 trouble.get_or_insert(error);
+                continue;
             }
+        };
+        if facts.is_symlink() {
+            continue;
         }
+        if facts.is_dir() {
+            folders.push(file);
+        } else {
+            traits.size += facts.len();
+        }
+        let bits = bits(&facts);
+        let rights = traits.rights.get_or_insert(Rights {
+            kind: KIND,
+            all: bits,
+            any: bits,
+        });
+        rights.all &= bits;
+        rights.any |= bits;
     }
     traits.partial = trouble.is_some();
     if let [file] = files {
@@ -64,6 +83,50 @@ fn created(file: &Path) -> io::Result<i64> {
     let made = file.symlink_metadata()?.created()?;
     let since = made.duration_since(UNIX_EPOCH).map_err(io::Error::other)?;
     Ok(since.as_secs() as i64)
+}
+
+#[cfg(unix)]
+const KIND: RightsKind = RightsKind::Permissions;
+#[cfg(windows)]
+const KIND: RightsKind = RightsKind::Attributes;
+
+#[cfg(unix)]
+fn bits(facts: &Metadata) -> u32 {
+    permissions::mode_of(facts)
+}
+
+#[cfg(windows)]
+fn bits(facts: &Metadata) -> u32 {
+    let (read_only, hidden) = permissions::attributes(facts);
+    let bit = |on, bit| if on { bit } else { 0 };
+    bit(read_only, READ_ONLY) | bit(hidden, HIDDEN)
+}
+
+/// Changes what may be done with a file, and with what is in it when the change says so.
+#[cfg(unix)]
+pub fn permit(file: &Path, change: Change, told: &mut Permitted) {
+    match file.symlink_metadata() {
+        Ok(facts) => permissions::apply(file, change.of(bits(&facts)), change.contents, told),
+        Err(error) => {
+            told(file, Some(Err(error)));
+        }
+    }
+}
+
+/// Changes whether a file is read-only, and whether it is hidden.
+#[cfg(windows)]
+pub fn permit(file: &Path, change: Change, told: &mut Permitted) {
+    let changed = file.symlink_metadata().and_then(|facts| {
+        if facts.is_symlink() {
+            return Err(io::Error::other("a link stays as it is"));
+        }
+        let (old, new) = (bits(&facts), change.of(bits(&facts)));
+        if old == new {
+            return Ok(());
+        }
+        permissions::set_attributes(file, new & READ_ONLY != 0, new & HIDDEN != 0)
+    });
+    told(file, Some(changed));
 }
 
 #[cfg(test)]
@@ -178,5 +241,144 @@ mod tests {
         assert_eq!(traits.link, Some(one.display().to_string()));
         let traits = found(&[broken]);
         assert!(traits.link.unwrap().ends_with("nowhere (missing)"));
+    }
+
+    /// Changes the files, and returns how many were changed and which were not.
+    fn change(files: &[PathBuf], change: Change) -> (usize, Vec<PathBuf>) {
+        let (mut done, mut refused) = (0, Vec::new());
+        for file in files {
+            permit(file, change, &mut |path, changed| {
+                match changed.expect("no links are in the folders") {
+                    Ok(()) => done += 1,
+                    Err(_) => refused.push(path.to_path_buf()),
+                }
+                true
+            });
+        }
+        (done, refused)
+    }
+
+    fn rights(files: &[PathBuf]) -> (u32, u32) {
+        let rights = found(files).rights.expect("there are files");
+        assert_eq!(rights.kind, KIND);
+        (rights.all, rights.any)
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn read_only_and_hidden_are_changed_and_the_rest_stays() {
+        let (room, [one, _, file]) = room();
+        let files = [one, file];
+        assert_eq!(rights(&files), (0, 0));
+        let give = |give| Change {
+            give,
+            ..Change::default()
+        };
+        assert_eq!(change(&files[..1], give(READ_ONLY)), (1, vec![]));
+        assert_eq!(rights(&files), (0, READ_ONLY));
+        assert_eq!(change(&files, give(HIDDEN)), (2, vec![]));
+        assert_eq!(rights(&files), (HIDDEN, READ_ONLY | HIDDEN));
+        let take = Change {
+            take: READ_ONLY | HIDDEN,
+            ..Change::default()
+        };
+        assert_eq!(change(&files, take), (2, vec![]));
+        assert_eq!(rights(&files), (0, 0));
+        assert_eq!(change(&files, take), (2, vec![]), "there is nothing to do");
+        let gone = room.path().join("gone");
+        assert_eq!(
+            change(std::slice::from_ref(&gone), take),
+            (0, vec![gone.clone()])
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_file_that_refuses_says_that_there_is_no_permission() {
+        let (_room, [_, _, file]) = room();
+        let access = |how: &[&str]| {
+            let mut icacls = std::process::Command::new("icacls");
+            let done = icacls.arg(&file).args(how).output().expect("icacls");
+            assert!(done.status.success(), "{done:?}");
+        };
+        // *S-1-1-0 is everyone, in every language of Windows.
+        access(&["/deny", "*S-1-1-0:(WA)"]);
+        let change = Change {
+            give: READ_ONLY,
+            ..Change::default()
+        };
+        let mut told = Vec::new();
+        permit(&file, change, &mut |_, changed| {
+            told.push(changed.map(|changed| changed.map_err(|error| error.kind())));
+            true
+        });
+        access(&["/remove:d", "*S-1-1-0"]);
+        assert_eq!(told, [Some(Err(io::ErrorKind::PermissionDenied))]);
+        assert_eq!(rights(std::slice::from_ref(&file)), (0, 0));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn what_has_become_a_link_by_then_stays_as_it_is() {
+        use std::os::windows::process::CommandExt;
+
+        let (room, [one, two, _]) = room();
+        let link = room.path().join("link");
+        // A junction needs no rights, unlike the other links.
+        let mut shell = std::process::Command::new("cmd");
+        let (at, to) = (link.display(), one.display());
+        shell.raw_arg(format!("/c mklink /J \"{at}\" \"{to}\""));
+        assert!(shell.output().expect("a shell").status.success());
+        let give = Change {
+            give: HIDDEN,
+            ..Change::default()
+        };
+        assert_eq!(
+            change(&[link.clone(), two.clone()], give),
+            (1, vec![link.clone()])
+        );
+        assert_eq!(bits(&link.symlink_metadata().unwrap()), 0);
+        assert_eq!((rights(&[one]), rights(&[two])), ((0, 0), (HIDDEN, HIDDEN)));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn permissions_are_changed_for_each_file_and_for_what_is_in_a_folder() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let (room, [one, two, file]) = room();
+        let set = |path: &Path, mode| {
+            std::fs::set_permissions(path, PermissionsExt::from_mode(mode)).unwrap();
+        };
+        let mode = |path: &Path| bits(&path.symlink_metadata().unwrap());
+        let link = room.path().join("link");
+        std::os::unix::fs::symlink(&file, &link).unwrap();
+        set(&one, 0o1755);
+        set(&one.join("a"), 0o600);
+        set(&two, 0o700);
+        set(&two.join("c"), 0o755);
+        set(&file, 0o4640);
+        assert_eq!(rights(&[one.clone(), file.clone(), link]), (0o640, 0o5755));
+        let group = Change {
+            give: 0o020,
+            take: 0o004,
+            ..Change::default()
+        };
+        assert_eq!(change(&[one.clone(), file.clone()], group), (2, vec![]));
+        assert_eq!((mode(&one), mode(&file)), (0o1771, 0o4660));
+        assert_eq!(mode(&one.join("a")), 0o600, "it is in the folder");
+        let inside = Change {
+            give: 0o050,
+            contents: true,
+            ..Change::default()
+        };
+        assert_eq!(change(&[two.clone(), file.clone()], inside), (3, vec![]));
+        assert_eq!((mode(&two), mode(&file)), (0o750, 0o4670));
+        assert_eq!(mode(&two.join("c")), 0o750, "as its folder");
+        let gone = room.path().join("gone");
+        assert_eq!(
+            change(std::slice::from_ref(&gone), group),
+            (0, vec![gone.clone()])
+        );
     }
 }

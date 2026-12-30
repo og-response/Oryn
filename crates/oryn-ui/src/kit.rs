@@ -268,6 +268,70 @@ impl Switch {
     }
 }
 
+/// Whether a box is ticked. It is ticked partly when that is so for some of
+/// the files that it stands for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Ticked {
+    Yes,
+    Partly,
+    No,
+}
+
+/// A box to tick, with its name after it.
+#[derive(Default)]
+pub(crate) struct Tick {
+    row: Slot,
+    square: Slot,
+    whole: Slot,
+    part: Slot,
+}
+
+impl Tick {
+    pub fn el(&self, kit: &Kit, label: &str, message: Message) -> El {
+        let mark = |glyph, slot| kit.icon(glyph, 14.).slot(slot).hidden();
+        let square = div()
+            .slot(&self.square)
+            .size(18.)
+            .flex_shrink_0()
+            .flex_row()
+            .items_center()
+            .justify_center()
+            .rounded(5.)
+            .border(1.)
+            .text_color(Color::WHITE)
+            .child(mark(Glyph::Check, &self.whole))
+            .child(mark(Glyph::Dash, &self.part));
+        kit.control(label, message)
+            .slot(&self.row)
+            .role(Role::CheckBox)
+            .gap(8.)
+            .py(2.)
+            .pr(6.)
+            .hover_bg(Color::TRANSPARENT)
+            .focus_ring(kit.colors.accent, 2., 2.)
+            .child(square)
+            .child(text(label).whitespace_nowrap().access_hidden())
+    }
+
+    pub fn show(&self, ui: &mut Ui, kit: &Kit, ticked: Ticked) {
+        let (yes, partly) = (ticked == Ticked::Yes, ticked == Ticked::Partly);
+        show(ui, at(&self.whole), Display::Block, yes);
+        show(ui, at(&self.part), Display::Block, partly);
+        let (fill, edge) = match ticked {
+            Ticked::No => (kit.colors.field, kit.colors.dim),
+            _ => (kit.colors.fill, kit.colors.fill),
+        };
+        ui.set_paint(at(&self.square), |p| {
+            p.bg = fill;
+            p.border_color = edge;
+        });
+        ui.set_access(at(&self.row), |a| {
+            a.value = AccessValue::Toggled(yes);
+            a.help = partly.then(|| "Only some of the files have it".into());
+        });
+    }
+}
+
 /// The node of a slot. Every slot of a part is given to an element that is
 /// mounted together with the part.
 pub(crate) fn at(slot: &Slot) -> NodeId {
