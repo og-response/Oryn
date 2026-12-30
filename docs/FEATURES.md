@@ -5,6 +5,7 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 ## The window
 
 - Tabs, a list and a grid, sorting, and a search by name in the open folder.
+- Ctrl+L, or a click on the empty part of the path, turns the path into a field. Type the path of a folder and press Enter to go there. `~` stands for your home folder, and a path in quotes works too. The path of a file, or of an application on a Mac, opens its folder and selects it; for a hidden file, hidden files are shown. If a path does not open, the field stays and the row at the bottom says why. Esc, or a click elsewhere, brings the path back.
 - Two panes side by side, with the Two panes button or Ctrl+\. Each has its own tabs, history, selection, sorting and view. The tabs, the path, the search, the side panel and the row at the bottom are those of the active pane, which has a blue line above it. Tab in the files, or a click, goes to the other pane; Tab and Shift+Tab anywhere else go through the controls and pass the pane that is not active. With one pane again, the active one stays and the other keeps its tabs until it comes back.
 - When a window has too little room for two panes, the side panel gives way first and then the sidebar. In one that is narrower still, only the active pane is shown until there is room. Two panes can be turned off there, but not on.
 - Beside another pane the column with the dates is narrower, so that names have more room. A screen reader hears the folder and the side of each list, such as "Photos, files on the right".
