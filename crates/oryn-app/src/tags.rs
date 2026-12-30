@@ -23,6 +23,16 @@ impl SavedTags {
         }
     }
 
+    /// Changes the tags, if there can be any.
+    fn carry<T: Default>(&self, change: impl FnOnce(&mut Tags) -> T) -> Result<T, String> {
+        let Some(file) = self.tags.as_deref() else {
+            return Ok(T::default());
+        };
+        let changed = Tags::change(file, change);
+        let (_, done) = changed.map_err(|error| plain_error(&error.to_string()))?;
+        Ok(done)
+    }
+
     fn shown(&self, tags: &Tags) -> oryn_ui::Tags {
         let defs = self.defs.as_deref().map(TagDefs::load_from);
         let tag = |name: &str, color| Tag {
@@ -54,17 +64,20 @@ impl KeepTags for SavedTags {
     }
 
     fn go_along(&self, moves: &[(PathBuf, PathBuf)]) -> Result<Vec<Tagged>, String> {
-        let Some(file) = self.tags.as_deref() else {
-            return Ok(Vec::new());
-        };
-        let one_by_one = |tags: &mut Tags| {
-            let moves = moves.iter().map(std::slice::from_ref);
-            moves.flat_map(|one| tags.moved(one)).collect()
-        };
-        let changed = Tags::change(file, one_by_one);
-        let (_, replaced) = changed.map_err(|error| plain_error(&error.to_string()))?;
-        Ok(replaced)
+        self.carry(|tags| one_by_one(tags, moves))
     }
+
+    fn go_back(&self, moves: &[(PathBuf, PathBuf)], lost: &[Tagged]) -> Result<(), String> {
+        self.carry(|tags| {
+            one_by_one(tags, moves);
+            tags.give_back(lost);
+        })
+    }
+}
+
+fn one_by_one(tags: &mut Tags, moves: &[(PathBuf, PathBuf)]) -> Vec<Tagged> {
+    let moves = moves.iter().map(std::slice::from_ref);
+    moves.flat_map(|one| tags.moved(one)).collect()
 }
 
 #[cfg(test)]
@@ -125,6 +138,7 @@ mod tests {
         for (file, tag) in [("/a", "Red"), ("/b", "Blue"), ("/c", "Green")] {
             saved.set(&[file.into()], tag, true).expect("it is kept");
         }
+        let before = saved.read();
         let moves = [("/a", "/x"), ("/b", "/a"), ("/x", "/b"), ("/b", "/c")];
         let moves = moves.map(|(from, to)| (from.into(), to.into()));
         let lost = saved.go_along(&moves).expect("they are kept");
@@ -133,6 +147,11 @@ mod tests {
         let list = saved.read().list().to_vec();
         let right = oryn_ui::Tags::new(list, [("/a", &blue[..]), ("/c", &red[..])]);
         assert_eq!(saved.read(), right);
+
+        let back = [("/c", "/b"), ("/b", "/x"), ("/a", "/b"), ("/x", "/a")];
+        let back = back.map(|(from, to)| (from.into(), to.into()));
+        saved.go_back(&back, &lost).expect("they are kept");
+        assert_eq!(saved.read(), before);
     }
 
     #[test]
@@ -150,6 +169,7 @@ mod tests {
         std::fs::create_dir(room.0.join("tags.json")).expect("a folder");
         let moves = [("/a".into(), "/b".into())];
         assert!(saved(&room).go_along(&moves).is_err());
+        assert!(saved(&room).go_back(&moves, &[]).is_err());
         assert_eq!(nowhere.go_along(&moves), Ok(Vec::new()), "there are none");
         for saved in [nowhere, in_file] {
             assert!(saved.set(&["/a".into()], "Red", true).is_err());

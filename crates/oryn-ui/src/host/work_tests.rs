@@ -838,7 +838,15 @@ impl KeepTags for Along {
     }
 
     fn go_along(&self, moves: &[(PathBuf, PathBuf)]) -> Result<Vec<Tagged>, String> {
-        self.hear(moves).map(|()| Vec::new())
+        self.hear(moves)?;
+        let lost = moves.iter().map(|(_, to)| to.join("lost"));
+        Ok(lost.map(|path| (path, vec!["Red".into()])).collect())
+    }
+
+    fn go_back(&self, moves: &[(PathBuf, PathBuf)], lost: &[Tagged]) -> Result<(), String> {
+        self.hear(moves)?;
+        let lost = lost.iter().map(|(path, _)| (path.clone(), path.clone()));
+        self.hear(&lost.collect::<Vec<_>>())
     }
 }
 
@@ -893,6 +901,50 @@ fn the_tags_go_along_with_each_file_that_moves_or_gets_a_name() {
 }
 
 #[test]
+fn undo_brings_the_tags_back_and_those_of_a_replaced_file() {
+    let room = Room::new(&["a", "Set/x", "Work/a", "gone"]);
+    let (mut desk, along) = tagged(&room, Some(vec![Choice::Replace]));
+    desk.work(room.put(&["a", "Set"], "Work", true));
+    along.told();
+    assert_eq!(desk.work(Task::Undo(None)).words, "Undone");
+    let lost = |path: &str| format!("{path}/lost > {path}/lost");
+    let right = ["Work/Set > Set", "Work/a > a"].map(String::from);
+    assert_eq!(along.told()[..2], right);
+
+    desk.work(rename(&room, &[("a", "gone"), ("gone", "a")]));
+    along.told();
+    assert_eq!(desk.work(Task::Undo(None)).words, "Undone");
+    let told = along.told();
+    let right = ["gone > aside", "a > gone", "aside > a"].map(String::from);
+    assert_eq!(told[..3], right);
+    assert!(told.contains(&lost("gone")) && told.contains(&lost("a")));
+
+    desk.work(Task::Trash(room.paths(&["gone"])));
+    assert_eq!(desk.work(Task::Undo(None)).words, "Undone");
+    assert_eq!(along.told(), [""; 0], "they had stayed");
+}
+
+#[test]
+fn undo_brings_back_the_tags_of_those_files_that_come_back() {
+    let room = Room::new(&["In/a", "In/b", "Out/c", "Work/"]);
+    let (mut desk, along) = tagged(&room, None);
+    desk.work(room.put(&["In/a", "Out/c"], "Work", true));
+    along.told();
+    fs::rename(room.at("In"), room.at("Away")).expect("it goes");
+    let outcome = desk.work(Task::Undo(None));
+    assert!(
+        outcome.words.starts_with("Undone 1 of 2 items"),
+        "{}",
+        outcome.words
+    );
+    let lost = |path: &str| format!("{path}/lost > {path}/lost");
+    assert_eq!(along.told(), ["Work/c > Out/c", &lost("Work/c")]);
+    fs::rename(room.at("Away"), room.at("In")).expect("it comes back");
+    assert_eq!(desk.work(Task::Undo(None)).words, "Undone");
+    assert_eq!(along.told(), ["Work/a > In/a", &lost("Work/a")]);
+}
+
+#[test]
 fn a_file_moves_without_its_tags_when_they_cannot_be_written() {
     let room = Room::new(&["a", "Work/"]);
     let (mut desk, along) = tagged(&room, None);
@@ -901,6 +953,15 @@ fn a_file_moves_without_its_tags_when_they_cannot_be_written() {
     let words = "Moved 1 item to Work. The tags did not go along. The disk is full";
     assert_eq!(outcome.words, words);
     assert!(room.at("Work/a").exists());
+    // They are where the file comes back to.
+    along.fails.store(false, Ordering::Relaxed);
+    assert_eq!(desk.work(Task::Undo(None)).words, "Undone");
+    assert_eq!(along.told(), [""; 0]);
+
+    desk.work(room.put(&["a"], "Work", true));
+    along.fails.store(true, Ordering::Relaxed);
+    let words = "Undone. The tags did not go along. The disk is full";
+    assert_eq!(desk.work(Task::Undo(None)).words, words);
 }
 
 #[test]

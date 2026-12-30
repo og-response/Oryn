@@ -92,6 +92,10 @@ pub trait KeepTags: Send + Sync {
     /// pair to the second, one after the other, with all that is in them. What
     /// had been at a second path loses its tags, which are returned.
     fn go_along(&self, moves: &[(PathBuf, PathBuf)]) -> Result<Vec<Tagged>, String>;
+
+    /// Has the tags go back with the files in the same way, and gives what came
+    /// back to a place that they had taken the tags that it had `lost`.
+    fn go_back(&self, moves: &[(PathBuf, PathBuf)], lost: &[Tagged]) -> Result<(), String>;
 }
 
 /// The path of a file and the names of its tags.

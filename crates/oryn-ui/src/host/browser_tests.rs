@@ -335,6 +335,10 @@ impl KeepTags for RedFiles {
         }
         Ok(Vec::new())
     }
+
+    fn go_back(&self, moves: &[(PathBuf, PathBuf)], _: &[Tagged]) -> Result<(), String> {
+        self.go_along(moves).map(drop)
+    }
 }
 
 impl Desk {

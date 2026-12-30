@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
@@ -38,6 +39,14 @@ impl Step {
             Step::Copied { .. } | Step::Folder(_) => None,
         }
     }
+
+    /// The same for a file that took its tags along.
+    fn moved(&self) -> Option<(PathBuf, PathBuf)> {
+        match self {
+            Step::Moved { before, now } => Some((before.clone(), now.clone())),
+            _ => None,
+        }
+    }
 }
 
 pub struct Past {
@@ -45,6 +54,9 @@ pub struct Past {
     pub steps: Vec<Step>,
     pub whole: bool,
     pub tried: bool,
+    /// The tags of what a file took the place of, or none when the tags of the
+    /// files did not go along.
+    pub lost: Option<Vec<Tagged>>,
 }
 
 impl Desk {
@@ -54,29 +66,44 @@ impl Desk {
         if steps.is_empty() {
             return outcome;
         }
-        if let Err(why) = self.take_tags_along(&steps) {
-            let words = outcome.words;
-            outcome.words = format!("{words}. The tags did not go along. {why}");
-        }
+        let lost = self.take_tags_along(&steps);
+        let lost = lost.map_err(|why| say_tags_stayed(&mut outcome, &why));
         self.count += 1;
         outcome.undo = self.keep_past(Past {
             number: self.count,
             steps,
             whole,
             tried: false,
+            lost: lost.ok(),
         });
         outcome
     }
 
     fn take_tags_along(&self, steps: &[Step]) -> Result<Vec<Tagged>, String> {
-        let moved = steps.iter().filter_map(|step| match step {
-            Step::Moved { before, now } => Some((before.clone(), now.clone())),
-            _ => None,
-        });
-        let moved: Vec<_> = moved.collect();
+        let moved: Vec<_> = steps.iter().filter_map(Step::moved).collect();
         match &self.tags {
             Some(tags) if !moved.is_empty() => tags.go_along(&moved),
             _ => Ok(Vec::new()),
+        }
+    }
+
+    /// Has the tags go back with the files of these steps, which were undone in this order.
+    fn take_tags_back(&self, past: &mut Past, undone: &[Step], outcome: &mut Outcome) {
+        let (Some(tags), Some(lost)) = (&self.tags, &mut past.lost) else {
+            return;
+        };
+        let moved = undone.iter().filter_map(Step::moved);
+        let moved: Vec<_> = moved.map(|(before, now)| (now, before)).collect();
+        if moved.is_empty() {
+            return;
+        }
+        let places: HashSet<&Path> = moved.iter().map(|(now, _)| now.as_path()).collect();
+        let is_free = |path: &Path| path.ancestors().any(|above| places.contains(above));
+        let all = std::mem::take(lost).into_iter();
+        let (free, taken): (Vec<_>, _) = all.partition(|(path, _)| is_free(path));
+        *lost = taken;
+        if let Err(why) = tags.go_back(&moved, &free) {
+            say_tags_stayed(outcome, &why);
         }
     }
 
@@ -123,11 +150,15 @@ impl Desk {
             progress.done += 1;
         }
         let Some((now, before, error)) = failed else {
-            return Outcome {
+            let mut outcome = Outcome {
                 words: "Undone".into(),
                 made: back(&past.steps),
                 ..Outcome::default()
             };
+            let mut steps = std::mem::take(&mut past.steps);
+            steps.reverse();
+            self.take_tags_back(&mut past, &steps, &mut outcome);
+            return outcome;
         };
         let mut count = Count::default();
         count.fail(&now, before.parent(), &error);
@@ -137,15 +168,16 @@ impl Desk {
             went.is_some_and(|(before, now)| rename(before, now).is_err())
         });
         count.done = undone.len();
-        for i in undone.into_iter().rev() {
-            past.steps.remove(i);
-        }
-        Outcome {
+        let undone = undone.into_iter().rev();
+        let undone: Vec<Step> = undone.map(|i| past.steps.remove(i)).collect();
+        let mut outcome = Outcome {
             words: count.words("Undone", "", all),
-            undo: self.keep_again(past),
-            made: None,
             troubles: count.troubles,
-        }
+            ..Outcome::default()
+        };
+        self.take_tags_back(&mut past, &undone, &mut outcome);
+        outcome.undo = self.keep_again(past);
+        outcome
     }
 
     fn undo_steps(&mut self, mut past: Past) -> Outcome {
@@ -213,12 +245,15 @@ impl Desk {
             _ => format!("Undone. The copies are in the {TRASH}"),
         };
         past.tried = past.tried && count.done == 0;
-        Outcome {
+        let mut outcome = Outcome {
             words,
-            undo: self.keep_again(past),
             made: back(&went),
             troubles: count.troubles,
-        }
+            ..Outcome::default()
+        };
+        self.take_tags_back(&mut past, &went, &mut outcome);
+        outcome.undo = self.keep_again(past);
+        outcome
     }
 
     fn keep_again(&mut self, mut past: Past) -> Option<u64> {
@@ -250,6 +285,10 @@ impl Desk {
             done => done,
         }
     }
+}
+
+fn say_tags_stayed(outcome: &mut Outcome, why: &str) {
+    outcome.words += &format!(". The tags did not go along. {why}");
 }
 
 fn back(went: &[Step]) -> Option<Selected> {
