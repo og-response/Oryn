@@ -261,6 +261,16 @@ impl Tab {
         (!path.is_empty()).then_some(path)
     }
 
+    /// The path of the folder to put files into: the one it is on its way to,
+    /// or else the open one, unless that is gone.
+    pub fn target(&self) -> Option<&str> {
+        if self.leaves() {
+            return Some(&self.asked);
+        }
+        let there = self.open.is_here() && self.open.gone.is_none();
+        there.then(|| self.open.path())
+    }
+
     /// How the tab gets to the folder of this ticket, if it waits for it.
     pub fn waiting(&self, ticket: u32) -> Option<Travel> {
         self.waits

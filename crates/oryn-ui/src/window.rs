@@ -67,9 +67,7 @@ impl Lists {
     /// Asks for the folder that `tab` goes to.
     fn ask(&mut self, tab: &mut Tab, place: Place, travel: Travel) {
         self.ticket += 1;
-        if let Place::At(path) = &place {
-            tab.asked = path.clone();
-        }
+        tab.asked = place.path().to_string_lossy().into();
         tab.waits_for(self.ticket, travel);
         self.waiting.push_back(ListRequest {
             ticket: self.ticket,

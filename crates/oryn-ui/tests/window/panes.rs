@@ -713,6 +713,100 @@ fn copy_and_move_start_in_the_folder_of_the_other_pane_while_it_is_shown() {
     assert_eq!(starts(&mut stage, "f5"), "/home/Photos");
 }
 
+/// What the dialog for a copy has in its field.
+fn copy_start(stage: &mut Stage) -> String {
+    stage.send_key("f5");
+    stage.frame();
+    let start = crate::send::path(stage);
+    stage.send_key("escape");
+    stage.frame();
+    start
+}
+
+#[test]
+fn copy_starts_in_the_folder_that_the_other_pane_is_still_opening() {
+    let mut stage = Stage::new(Mode::List);
+    stage.click("b.txt");
+    let other = |path: &str| OtherPane {
+        shown: true,
+        right: true,
+        files: FileView::default(),
+        folder: Some(path.into()),
+    };
+    stage.window.open_other(&mut stage.ui, other("/home/Work"));
+    stage.frame();
+    let late = stage.window.next_list().expect("asked");
+    assert_eq!(copy_start(&mut stage), "/home/Work");
+    let work = folder("/home/Work", &[]);
+    stage.window.listed(&mut stage.ui, late.ticket, Ok(work));
+    stage.settle();
+    assert_eq!(copy_start(&mut stage), "/home/Work");
+
+    // One that did not open is no place for files.
+    let mut stage = Stage::new(Mode::List);
+    stage.click("b.txt");
+    stage.window.open_other(&mut stage.ui, other("/usb"));
+    stage.frame();
+    assert_eq!(copy_start(&mut stage), "/usb");
+    stage.settle();
+    assert_eq!(copy_start(&mut stage), "/home");
+}
+
+#[test]
+fn copy_starts_in_the_folder_that_the_other_pane_goes_to() {
+    let mut stage = two(Mode::List);
+    stage.window.visit("/many");
+    stage.key("tab");
+    // The first answer has come by now.
+    assert_eq!(tiles(&stage, "right")[0], "file 0.txt");
+    stage.click("b.txt");
+    for (path, after) in [("/home/Work", "/home/Work"), ("/gone", "/home/Work")] {
+        stage.key("tab");
+        stage.window.visit(path);
+        let late = stage.window.next_list().expect("asked");
+        stage.key("tab");
+        assert_eq!(copy_start(&mut stage), path, "it is on its way");
+        let there = path != "/gone";
+        let answer = there.then(|| folder(path, &[]));
+        let answer = answer.ok_or("No such folder".into());
+        stage.window.listed(&mut stage.ui, late.ticket, answer);
+        stage.settle();
+        assert_eq!(copy_start(&mut stage), after);
+    }
+
+    // The way into a folder of the list, and the way back.
+    let mut stage = two(Mode::List);
+    stage.click("one.jpg");
+    stage.key("tab");
+    stage.click("Photos");
+    stage.send_key("enter");
+    stage.frame();
+    let late = stage.window.next_list().expect("asked");
+    stage.key("tab");
+    let photos = std::path::Path::new("/home").join("Photos");
+    assert_eq!(copy_start(&mut stage), photos.to_string_lossy());
+    let photos = folder("/home/Photos", &["one.jpg".into()]);
+    stage.window.listed(&mut stage.ui, late.ticket, Ok(photos));
+    stage.settle();
+    stage.key("tab");
+    stage.send_key("cmd-[");
+    stage.window.next_list().expect("asked");
+    stage.key("tab");
+    assert_eq!(copy_start(&mut stage), "/home");
+
+    // A folder that is gone is left for one that may be there.
+    let mut stage = two(Mode::List);
+    stage.click("one.jpg");
+    stage.disk.retain(|(path, _)| *path != "/home");
+    stage.window.changed("/home");
+    stage.settle();
+    stage.key("tab");
+    stage.window.visit("/home/Work");
+    stage.window.next_list().expect("asked");
+    stage.key("tab");
+    assert_eq!(copy_start(&mut stage), "/home/Work");
+}
+
 #[test]
 fn a_press_in_a_pane_that_goes_in_the_same_frame_does_nothing_in_the_other() {
     let click = |stage: &mut Stage, pos| {
