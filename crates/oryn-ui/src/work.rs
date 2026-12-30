@@ -46,13 +46,15 @@ pub enum Work {
         to: Place,
         moves: bool,
     },
-    /// Look for the folder with the path that the user typed. The answer goes
-    /// to [`Window::found`].
+    /// Look for the folder with the path that the user typed. If the window
+    /// `opens` it, the path of a file leads to its folder, and the folder has
+    /// to be one that can be read. The answer goes to [`Window::found`].
     ///
     /// [`Window::found`]: crate::Window::found
     FindFolder {
         ticket: u32,
         path: String,
+        opens: bool,
     },
     /// Have the user choose a folder in the dialog of the system, which starts
     /// in `start`. The answer goes to [`Window::found`].
@@ -111,6 +113,20 @@ pub enum Work {
     ///
     /// [`Window::ask_to_quit`]: crate::Window::ask_to_quit
     Quit,
+}
+
+/// The folder that a path leads to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FoundPath {
+    pub folder: PathBuf,
+    /// The name of the file in it, if it is the path of a file.
+    pub file: Option<String>,
+}
+
+impl From<PathBuf> for FoundPath {
+    fn from(folder: PathBuf) -> FoundPath {
+        FoundPath { folder, file: None }
+    }
 }
 
 /// How something went.

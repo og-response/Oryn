@@ -564,6 +564,13 @@ fn the_dialog_of_the_system_starts_in_the_same_folder() {
     }
 }
 
+/// The folder that the dialog for copy and move takes for `path`.
+fn find_folder(path: &str) -> Result<PathBuf, String> {
+    let found = find(path, folder_at)?;
+    assert_eq!(found.file, None);
+    Ok(found.folder)
+}
+
 #[test]
 fn a_folder_is_found_by_the_path_that_people_write() {
     let (root, [deep]) = folders("find", ["one/deep"]);
@@ -610,16 +617,23 @@ fn a_path_is_taken_as_it_is_typed_and_else_without_what_is_around_it() {
         format!("  {plain}\t"),
         format!("\"{plain}\""),
         format!(" \"{plain}\" "),
+        format!("'{plain}'"),
     ] {
         assert_eq!(find_folder(&path), right, "{path}");
     }
     assert_eq!(find_folder("\"~\""), Ok(home()));
-    for path in ["\"", "\"\"", &format!("\"{plain}")] {
+    for path in [
+        "\"",
+        "\"\"",
+        "'",
+        &format!("\"{plain}"),
+        &format!("\"{plain}'"),
+    ] {
         assert!(find_folder(path).is_err(), "{path}");
     }
     // Windows has no such names.
     if !WINDOWS {
-        for name in ["a ", "a\"", "two\nlines "] {
+        for name in ["a ", "a\"", "a'", "two\nlines "] {
             let path = root.join(name).to_string_lossy().into_owned();
             std::fs::create_dir(&path).expect("a folder");
             assert_eq!(find_folder(&path), Ok(path.clone().into()), "{name:?}");
@@ -628,6 +642,115 @@ fn a_path_is_taken_as_it_is_typed_and_else_without_what_is_around_it() {
         }
         assert_eq!(find_folder(&plain), right);
     }
+    let _ = std::fs::remove_dir_all(root);
+}
+
+/// The folder that is shown for `path`, and the file that is selected in it.
+fn find_shown(path: &str) -> Result<(PathBuf, Option<String>), String> {
+    find(path, shown_at).map(|found| (found.folder, found.file))
+}
+
+#[test]
+fn a_path_leads_to_a_folder_or_to_a_file_in_its_folder() {
+    let (root, [one, app]) = folders("lead", ["one", "one/Tool.app/Contents"]);
+    std::fs::write(Path::new(&one).join("a.txt"), "").expect("a file");
+    let folder = PathBuf::from(&one);
+    let file = |name: &str| Ok((folder.clone(), Some(name.to_string())));
+    for path in [one.clone(), format!("{one}/"), format!(" '{one}' ")] {
+        assert_eq!(find_shown(&path), Ok((folder.clone(), None)), "{path}");
+    }
+    for path in [format!("{one}/a.txt"), format!("\"{one}//a.txt\"")] {
+        assert_eq!(find_shown(&path), file("a.txt"), "{path}");
+    }
+    let real = organza_files::real_path(&folder).expect("it is there");
+    let round = format!("{app}/../../a.txt");
+    assert_eq!(find_shown(&round), Ok((real, Some("a.txt".into()))));
+    assert_eq!(find_shown("~"), Ok((home(), None)));
+    let disk = home().ancestors().last().expect("a disk").to_path_buf();
+    assert_eq!(find_shown(&disk.to_string_lossy()), Ok((disk, None)));
+    let none = Err("There is no such folder or file.".to_string());
+    for path in ["no", "a.txt/", "a.txt/in it"] {
+        let path = format!("{one}/{path}");
+        // Windows may find the file with a separator at its end.
+        if !WINDOWS {
+            assert_eq!(find_shown(&path), none, "{path}");
+        }
+    }
+    for path in ["", " ", "one", "./one", "~other"] {
+        let why = find_shown(path).expect_err(path);
+        assert!(why.starts_with("Write the whole path"), "{path}: {why}");
+    }
+    // An application opens as a file does. What is in it is a folder as any other.
+    let tool = format!("{one}/Tool.app/");
+    let inside = (Path::new(&one).join("Tool.app"), None);
+    let shown = if MAC { file("Tool.app") } else { Ok(inside) };
+    assert_eq!(find_shown(&tool), shown);
+    assert_eq!(find_shown(&app), Ok((app.into(), None)));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_file_is_found_by_the_name_that_its_folder_has_for_it() {
+    let (root, [one]) = folders("named", ["one"]);
+    let names = ["Notes.txt", "other.txt", "Cafe\u{301}.txt"];
+    for name in names {
+        std::fs::write(Path::new(&one).join(name), "").expect("a file");
+    }
+    for (typed, own) in [
+        (names[0], names[0]),
+        ("notes.TXT", names[0]),
+        (names[2], names[2]),
+        ("Caf\u{e9}.txt", names[2]),
+    ] {
+        let found = find_shown(&format!("{one}/{typed}"));
+        // Not every disk finds it.
+        let there = Path::new(&one).join(typed).exists();
+        let right = there.then(|| (PathBuf::from(&one), Some(own.to_string())));
+        assert_eq!(found.ok(), right, "{typed}");
+    }
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_leads_to_its_folder_or_is_the_file() {
+    use std::os::unix::fs::symlink;
+
+    let (root, [one, two]) = folders("link", ["one", "two"]);
+    let at = |name: &str| Path::new(&two).join(name);
+    std::fs::write(Path::new(&one).join("a.txt"), "").expect("a file");
+    symlink(&one, at("to a folder")).expect("a link");
+    symlink(Path::new(&one).join("a.txt"), at("to a file")).expect("a link");
+    symlink(root.join("gone"), at("to nothing")).expect("a link");
+    let find = |name| find_shown(&at(name).to_string_lossy());
+    assert_eq!(find("to a folder"), Ok((at("to a folder"), None)));
+    let file = Some("to a file".to_string());
+    assert_eq!(find("to a file"), Ok((PathBuf::from(&two), file)));
+    assert!(find("to nothing").is_err());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_that_cannot_be_read_is_not_shown() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (root, [shut]) = folders("unread", ["shut"]);
+    let file = Path::new(&shut).join("a.txt");
+    std::fs::write(&file, "").expect("a file");
+    let allow = |mode| {
+        let mode = std::fs::Permissions::from_mode(mode);
+        std::fs::set_permissions(&shut, mode).expect("it is ours");
+    };
+    allow(0o300);
+    // The administrator reads it.
+    if std::fs::read_dir(&shut).is_err() {
+        let why = Err("Cannot open this folder: there is no permission for it".to_string());
+        assert_eq!(find_shown(&shut), why);
+        assert_eq!(find_shown(&file.to_string_lossy()), why);
+        assert_eq!(find_folder(&shut), Ok(PathBuf::from(&shut)), "files go in");
+    }
+    allow(0o700);
     let _ = std::fs::remove_dir_all(root);
 }
 

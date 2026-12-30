@@ -1,7 +1,5 @@
 //! The dialog that asks for the folder that files are copied or moved to.
 
-use std::path::PathBuf;
-
 use organza::{NodeId, Ui, div};
 
 use crate::dialog::{self, Bar, field, title};
@@ -9,7 +7,7 @@ use crate::format;
 use crate::kit::{Kit, at};
 use crate::message::Message;
 use crate::path::PathField;
-use crate::work::{Selected, Work};
+use crate::work::{FoundPath, Selected, Work};
 
 pub(crate) struct SendDialog {
     kit: Kit,
@@ -87,7 +85,11 @@ impl SendDialog {
         // The button is off meanwhile, and what is wrong is put right here.
         ui.focus(at(&self.path.slot));
         self.show(ui, "");
-        Some(Work::FindFolder { ticket, path })
+        Some(Work::FindFolder {
+            ticket,
+            path,
+            opens: false,
+        })
     }
 
     /// Has the user choose a folder in the dialog of the system, unless it is open.
@@ -106,7 +108,12 @@ impl SendDialog {
     }
 
     /// Takes an answer of the host. Returns what to do if there is a folder now.
-    pub fn found(&mut self, ui: &mut Ui, ticket: u32, to: Result<PathBuf, String>) -> Option<Work> {
+    pub fn found(
+        &mut self,
+        ui: &mut Ui,
+        ticket: u32,
+        found: Result<FoundPath, String>,
+    ) -> Option<Work> {
         if self.check == Some(ticket) {
             self.check = None;
         } else if self.choice == Some(ticket) {
@@ -114,11 +121,11 @@ impl SendDialog {
         } else {
             return None;
         }
-        match to {
-            Ok(to) => Some(Work::Send {
+        match found {
+            Ok(found) => Some(Work::Send {
                 files: self.files.clone(),
                 moves: self.moves,
-                to,
+                to: found.folder,
             }),
             Err(why) => {
                 ui.focus(at(&self.path.slot));

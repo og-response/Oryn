@@ -1,8 +1,6 @@
 //! What the user has done, mostly with the selected files. The window asks the
 //! host for it and shows how it goes.
 
-use std::path::PathBuf;
-
 use organza::{NodeId, Ui};
 
 use super::Window;
@@ -17,7 +15,7 @@ use crate::names::{NameDialog, Taken};
 use crate::rename::RenameDialog;
 use crate::send::SendDialog;
 use crate::status::Offer;
-use crate::work::{Clashes, Outcome, Selected, Work};
+use crate::work::{Clashes, FoundPath, Outcome, Selected, Work};
 
 /// The most files that open at once: each may bring a window.
 const OPEN: usize = 20;
@@ -307,11 +305,11 @@ impl Window {
 
     /// Brings the answer to a [`Work::FindFolder`] or a [`Work::ChooseFolder`]:
     /// the folder, or why there is none, which is empty if the user chose none.
-    pub fn found(&mut self, ui: &mut Ui, ticket: u32, to: Result<PathBuf, String>) {
+    pub fn found(&mut self, ui: &mut Ui, ticket: u32, found: Result<FoundPath, String>) {
         // The user may have cancelled it or typed something else before it.
         self.hear(ui);
         if let Some(Dialog::Send(dialog)) = &mut self.jobs.dialog
-            && let Some(work) = dialog.found(ui, ticket, to)
+            && let Some(work) = dialog.found(ui, ticket, found)
         {
             self.close_dialog(ui);
             self.jobs.asked.push_back(work);
