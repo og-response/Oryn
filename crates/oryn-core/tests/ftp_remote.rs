@@ -314,12 +314,19 @@ fn a_line_break_never_reaches_a_command() {
         assert!(session.rmdir(bad).is_err());
         assert!(session.rename(bad, good, true).is_err());
         assert!(session.rename(good, bad, true).is_err());
-        for (username, password) in [(text, "x"), (test_support::USER, text)] {
+        // Both would log in if the second line were cut off, and delete if it were sent.
+        let line = text.trim_start_matches("/x");
+        let (user, password) = (test_support::USER, test_support::password());
+        for (username, password) in [
+            (format!("{user}{line}"), password.to_string()),
+            (user.to_string(), format!("{password}{line}")),
+        ] {
             connect_err(&RemoteProfile {
-                username: username.into(),
-                password: Some(password.into()),
+                username,
+                password: Some(password),
                 ..server.profile.clone()
             });
+            assert!(server.served.join("hello.txt").is_file());
         }
     }
     assert_eq!(names(&session, "/"), vec!["nested", "hello.txt"]);
