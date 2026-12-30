@@ -1,5 +1,6 @@
 //! Two panes: which one is active, and what each keeps for itself.
 
+use organza::style::{Display, LengthPercentage};
 use organza::{
     AccessNode, AccessValue, EditCommand, Event, NodeId, PointerButton, Role, point, size,
 };
@@ -886,7 +887,8 @@ fn beside_another_pane_the_dates_are_narrower_and_the_names_have_more_room() {
                 .expect("the title")
                 .bounds
         };
-        let parts = stage.ui.children(stage.tile_nodes()[0].id);
+        let last = stage.tile_nodes().pop().expect("a file");
+        let parts = stage.ui.children(last.id);
         let part = |i: usize| stage.ui.bounds(parts[i]).expect("it is laid out");
         assert_eq!(part(1).x, title("Modified").x);
         [
@@ -950,4 +952,118 @@ fn each_list_says_which_folder_it_shows_and_where() {
     stage.window.open_other(&mut stage.ui, other);
     stage.frame();
     assert_eq!(lists(&stage)[1], "Files on the right");
+}
+
+/// All nodes on the screen.
+fn shown(stage: &Stage) -> Vec<NodeId> {
+    let (mut found, mut nodes) = (Vec::new(), vec![stage.ui.root()]);
+    while let Some(node) = nodes.pop() {
+        let style = stage.ui.style(node).expect("it is there");
+        if style.display != Display::None {
+            found.push(node);
+            nodes.extend(stage.ui.children(node));
+        }
+    }
+    found
+}
+
+#[test]
+fn a_line_is_over_the_active_pane_and_one_is_between_the_two() {
+    let mut stage = Stage::new(Mode::List);
+    let over = |stage: &Stage| {
+        let mut found = shown(stage).into_iter();
+        let drawn = |&node: &NodeId| {
+            let bounds = stage.ui.bounds(node).expect("it is laid out");
+            let color = stage.ui.paint(node).expect("its look").bg;
+            bounds.h == 2. && color.a == 1.
+        };
+        let line = found.find(drawn);
+        assert!(found.all(|node| !drawn(&node)), "one line");
+        line.and_then(|line| stage.ui.bounds(line))
+    };
+    let pane = |stage: &Stage, side: &str| {
+        let group = stage.side(side).parent.expect("its pane");
+        let (style, paint) = (stage.ui.style(group), stage.ui.paint(group));
+        let edge = style.expect("it is there").border.left;
+        let color = paint.expect("its look").border_color;
+        let bounds = stage.ui.bounds(group).expect("it is laid out");
+        (bounds, edge == LengthPercentage::Length(1.) && color.a > 0.)
+    };
+    assert_eq!(over(&stage), None);
+    toggle(&mut stage);
+    for side in ["left", "right", "left"] {
+        assert_eq!(active(&stage), Some(side));
+        let line = over(&stage).expect("a line");
+        let (bounds, _) = pane(&stage, side);
+        assert_eq!(line.y, bounds.y);
+        assert!(line.x >= bounds.x && line.right() == bounds.right());
+        assert!(line.w >= bounds.w - 1.);
+        assert!(!pane(&stage, "left").1 && pane(&stage, "right").1);
+        stage.key("tab");
+    }
+    toggle(&mut stage);
+    assert_eq!(over(&stage), None);
+    let alone = stage.files().parent;
+    let edge = |node| stage.ui.style(node).expect("it is there").border.left;
+    assert!(alone.is_none_or(|node| edge(node) == LengthPercentage::Length(0.)));
+}
+
+#[test]
+fn another_theme_keeps_each_pane_on_its_side() {
+    for right_is_active in [true, false] {
+        let mut stage = two(Mode::List);
+        if !right_is_active {
+            stage.key("tab");
+        }
+        for theme in [Theme::Light, Theme::Dark] {
+            let view = View {
+                theme,
+                ..stage.window.view()
+            };
+            stage.window.set_view(&mut stage.ui, view);
+            stage.settle();
+            assert!(stage.side("left").bounds.right() <= stage.side("right").bounds.x);
+            let b = tile(&stage, "left", "b.txt").bounds;
+            assert!(b.right() <= tile(&stage, "right", "one.jpg").bounds.x);
+        }
+    }
+}
+
+#[test]
+fn the_tab_in_front_is_in_view_when_its_pane_gets_active() {
+    let mut stage = two(Mode::List);
+    for _ in 0..12 {
+        stage.key_with("t", COMMAND);
+    }
+    let in_view = |stage: &Stage| {
+        let tabs = stage.node(Role::Group, "Tabs").expect("the tabs");
+        let mut tree = stage.ui.access_tree();
+        tree.retain(|n| n.parent == Some(tabs.id) && n.value == AccessValue::Toggled(true));
+        let front = tree.pop().expect("the tab in front").bounds;
+        front.x >= tabs.bounds.x - 1. && front.right() <= tabs.bounds.right() + 1.
+    };
+    assert!(in_view(&stage));
+    stage.key("tab");
+    assert!(in_view(&stage));
+    stage.key("tab");
+    assert!(in_view(&stage), "the last one of many");
+}
+
+#[test]
+fn a_hidden_pane_lets_go_of_its_pictures() {
+    let mut stage = two(Mode::Grid);
+    stage.key("tab");
+    stage.make_pictures();
+    let right = stage.side("right").bounds;
+    let mut pictures = shown(&stage).into_iter().filter_map(|node| {
+        let beside = stage.ui.bounds(node)?.x >= right.x;
+        let picture = stage.ui.paint(node)?.image?.id;
+        beside.then_some(picture)
+    });
+    let picture = pictures.next().expect("the picture of a file");
+    assert!(stage.ui.image(picture).is_some());
+    toggle(&mut stage);
+    assert!(stage.ui.image(picture).is_none(), "it takes memory");
+    toggle(&mut stage);
+    assert_eq!(stage.make_pictures().len(), 2, "they are made again");
 }
