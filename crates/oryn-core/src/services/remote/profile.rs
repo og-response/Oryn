@@ -62,11 +62,12 @@ pub struct RemoteProfile {
     pub passphrase: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub initial_path: Option<String>,
-    /// Has no effect any more, as it took any key of a new server without a question. It stays in the
-    /// file for older versions of Oryn. `expected_fingerprint` accepts one key.
+    /// Without effect: use `expected_fingerprint` to accept a key. This took any key of a new server
+    /// without a question. It stays in the file for older versions of Oryn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accept_unknown_host: Option<bool>,
-    /// The only key that is taken, as `SHA256:…`.
+    /// The key to accept, as `SHA256:…`, when known_hosts has none for the server. What known_hosts
+    /// says about the server counts more.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expected_fingerprint: Option<String>,
 }

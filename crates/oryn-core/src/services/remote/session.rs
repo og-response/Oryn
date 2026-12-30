@@ -131,6 +131,9 @@ impl Drop for RemoteSession {
 }
 
 impl RemoteSession {
+    /// Blocks, so it has to run on a thread that can be left behind: the connection has time limits,
+    /// but the system may look for the name for long, and an SSH agent that does not answer, or that
+    /// asks the user, is waited for without a limit.
     pub fn connect(profile: &RemoteProfile) -> Result<Self, ConnectError> {
         let home = dirs::home_dir().context("Failed to find the home folder")?;
         Self::connect_with_known_hosts(profile, &home.join(".ssh").join("known_hosts"))
@@ -147,12 +150,12 @@ impl RemoteSession {
                 link: Link::Ftp(Mutex::new(ftp::connect(profile)?)),
             });
         }
+        let mut known = KnownHosts::load(known_hosts, &profile.host, profile.port)?;
         let tcp = tcp::connect(&profile.host, profile.port)?;
 
         let mut session = Session::new().context("Failed to create SSH session")?;
         session.set_timeout(tcp::io_timeout().as_millis() as u32);
         session.set_tcp_stream(tcp);
-        let mut known = KnownHosts::load(known_hosts, &profile.host, profile.port)?;
         ask_for_known_keys(&session, &mut known).context("Failed to choose the key types")?;
         session.handshake().context("SSH handshake failed")?;
         check_host_key(&session, &known, profile.expected_fingerprint.as_deref())?;
@@ -400,8 +403,10 @@ fn check_host_key(
         kind: known_hosts::kind(key).into(),
         fingerprint: fingerprint(key),
     };
-    let found = known.find(key);
-    match found {
+    match known.find(key) {
+        // Whoever fixed known_hosts has said more than an older `expected`.
+        Found::Same => return Ok(()),
+        Found::Nothing => {}
         Found::Other(line) => {
             return Err(ConnectError::ChangedKey {
                 key: shown,
@@ -416,21 +421,18 @@ fn check_host_key(
             )
             .into())
         }
-        Found::Same | Found::Nothing => {}
     }
     let bare = |text: &str| text.trim().trim_start_matches("SHA256:").to_string();
     match expected.map(bare).filter(|text| !text.is_empty()) {
+        None => Err(ConnectError::UnknownHost(shown)),
         Some(expected) if expected != bare(&shown.fingerprint) => Err(ConnectError::ChangedKey {
             key: shown,
             known: None,
         }),
-        None if found == Found::Nothing => Err(ConnectError::UnknownHost(shown)),
-        _ => {
+        Some(_) => {
             // Without the line the next connection asks again, as with ssh.
-            if found == Found::Nothing {
-                if let Err(e) = known.add(key) {
-                    tracing::warn!("could not add a key to {}: {e}", known.path().display());
-                }
+            if let Err(e) = known.add(key) {
+                tracing::warn!("could not add a key to {}: {e}", known.path().display());
             }
             Ok(())
         }

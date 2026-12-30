@@ -20,7 +20,7 @@ pub enum ConnectError {
     /// fingerprint in `expected_fingerprint`.
     UnknownHost(HostKey),
     /// Not the key that is known. `known` is the file and the line that has the other one. Without it
-    /// the key differs from `expected_fingerprint`.
+    /// known_hosts has no key, and the one that was shown differs from `expected_fingerprint`.
     ChangedKey {
         key: HostKey,
         known: Option<(PathBuf, usize)>,

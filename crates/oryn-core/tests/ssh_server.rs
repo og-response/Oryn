@@ -24,6 +24,22 @@ fn connect(profile: &RemoteProfile, dir: &Path) -> Result<RemoteSession, Connect
 }
 
 #[test]
+fn a_known_hosts_that_cannot_be_read_is_told_first() {
+    let root = tempfile::tempdir().unwrap();
+    let silent = TcpListener::bind("127.0.0.1:0").unwrap();
+    let profile = RemoteProfile {
+        host: "127.0.0.1".into(),
+        port: silent.local_addr().unwrap().port(),
+        ..RemoteProfile::default()
+    };
+    std::fs::create_dir_all(root.path().join("ssh").join("known_hosts")).unwrap();
+    let error = connect(&profile, root.path()).err().unwrap().to_string();
+    assert!(error.contains("known_hosts"), "{error}");
+    silent.set_nonblocking(true).unwrap();
+    assert!(silent.accept().is_err(), "the server was not called");
+}
+
+#[test]
 fn a_silent_server_is_given_up() {
     let root = tempfile::tempdir().unwrap();
     let silent = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -211,6 +227,11 @@ fn only_the_key_that_was_shown_is_accepted() {
     };
     connect(&accepted, root.path()).unwrap();
     connect(&new, root.path()).expect("the server is known now");
+    let outdated = RemoteProfile {
+        expected_fingerprint: Some(fingerprint(&swapped)),
+        ..accepted
+    };
+    connect(&outdated, root.path()).expect("known_hosts counts more");
 }
 
 fn public(key: &Path) -> String {
