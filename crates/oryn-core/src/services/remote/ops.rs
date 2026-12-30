@@ -134,7 +134,7 @@ fn delete_dir(session: &RemoteSession, remote_path: &str, depth: usize) -> Resul
             if fname == "." || fname == ".." {
                 continue;
             }
-            let sub_path_str = sub_path.to_string_lossy().to_string();
+            let sub_path_str = super::ftp::text(&sub_path);
             if stat.is_dir {
                 if let Err(e) = delete_dir(session, &sub_path_str, depth + 1) {
                     inside.get_or_insert(e);
