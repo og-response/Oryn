@@ -142,6 +142,7 @@ impl Pane {
         });
         let tab = &mut self.tabs[index];
         let moves = tab.open.add(hits)?;
+        tab.open.grew |= !front || !self.shown;
         if front {
             let to = |entry| moves.to_same(entry, &tab.open.entries);
             self.thumbs.carry(ui, to);
@@ -180,9 +181,11 @@ impl Pane {
         let arrangement = self.view.arrangement();
         let open = self.open_mut();
         open.arrange(arrangement);
+        // Results that came meanwhile have moved it.
+        let grew = std::mem::take(&mut open.grew);
         Arrival {
             offset: open.offset,
-            cursor: None,
+            cursor: open.cursor().filter(|_| grew),
         }
     }
 

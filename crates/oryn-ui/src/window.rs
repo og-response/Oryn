@@ -450,7 +450,7 @@ impl Window {
         self.show_all(ui);
     }
 
-    /// Goes to the folder at `path`.
+    /// Goes to the folder at `path`, unless results of a search are in front.
     pub fn visit(&mut self, path: impl Into<String>) {
         let path = path.into();
         let tab = self.pane.tab_mut();
@@ -607,14 +607,22 @@ impl Window {
         }
     }
 
-    /// Goes to a folder. From the results of a search it opens in another tab, so
-    /// that they stay.
+    /// Has the tab in front go to a folder. Results stay in their tab.
     fn ask_for(&mut self, place: Place, travel: Travel) {
-        self.typed.iter_mut().for_each(TypedPath::overtake);
         if self.pane.open().is_results() {
-            return self.jobs.look_for(&place.path(), None);
+            return;
         }
+        self.typed.iter_mut().for_each(TypedPath::overtake);
         self.lists.ask(self.pane.tab_mut(), place, travel);
+    }
+
+    /// Goes to a folder that the user chose. From results it opens in another tab.
+    fn go_to(&mut self, ui: &mut Ui, place: Place) {
+        if self.pane.open().is_results() {
+            self.open_beside_results(ui, place, None);
+        } else {
+            self.ask_for(place, Travel::To);
+        }
     }
 
     /// Has the folder in front listed again if it changed.
@@ -734,6 +742,9 @@ impl Window {
     fn update(&mut self, ui: &mut Ui, message: Message) {
         let view = self.pane.view;
         match message {
+            Message::Visit(path) if self.pane.open().is_results() => {
+                self.go_to(ui, Place::At(path));
+            }
             Message::Visit(path) => self.visit(path),
             Message::Back => self.travel(Travel::Back),
             Message::Forward => self.travel(Travel::Forward),
@@ -743,7 +754,7 @@ impl Window {
                 let up = if open.is_results() { 1 } else { 2 };
                 let trail = &open.trail;
                 if let Some(above) = trail.len().checked_sub(up).map(|i| trail[i].path.clone()) {
-                    self.visit(above);
+                    self.go_to(ui, Place::At(above));
                 }
             }
             Message::NewTab => {

@@ -204,7 +204,7 @@ impl Window {
         self.close_path(ui);
         let folder = found.folder.to_string_lossy().into_owned();
         if self.pane.open().is_results() {
-            return self.open_beside_results(ui, folder, found.file.clone());
+            return self.open_beside_results(ui, Place::At(folder), found.file.clone());
         }
         if found.file.is_none() {
             return self.visit(folder);

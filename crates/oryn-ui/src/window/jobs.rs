@@ -1,8 +1,6 @@
 //! What the user has done, mostly with the selected files. The window asks the
 //! host for it and shows how it goes.
 
-use std::path::Path;
-
 use organza::{NodeId, Ui};
 
 use super::Window;
@@ -49,9 +47,6 @@ pub(super) struct Jobs {
     /// The number of the last folder that the host was to look for, or of the
     /// last search.
     pub ticket: u32,
-    /// The folder to go to from results, until the user goes on: its ticket, and
-    /// the file to select in it.
-    goes: Option<(u32, Option<String>)>,
     /// A question of the host that waits for the dialog to close.
     clashes: Option<Clashes>,
     /// The question whether to quit, which stands above any other dialog.
@@ -66,7 +61,6 @@ impl Jobs {
     /// The user has gone on. Returns whether there was something to say till now.
     pub fn go_on(&mut self) -> bool {
         self.made = None;
-        self.goes = None;
         let said = self.said.take().is_some();
         self.done.take().is_some() || said
     }
@@ -93,18 +87,6 @@ impl Jobs {
 
     pub fn ask(&mut self, work: Work) {
         self.asked.push_back(work);
-    }
-
-    /// Has the host look for the folder at `path`, to open it beside results with
-    /// the file `picks` selected.
-    pub fn look_for(&mut self, path: &Path, picks: Option<String>) {
-        self.ticket += 1;
-        self.goes = Some((self.ticket, picks));
-        self.ask(Work::FindFolder {
-            ticket: self.ticket,
-            path: path.to_string_lossy().into(),
-            opens: true,
-        });
     }
 
     pub fn tell(&mut self, words: String) {
@@ -309,16 +291,19 @@ impl Window {
     pub(super) fn open_selected(&mut self, ui: &mut Ui) {
         let open = self.pane.open();
         if let Some(place) = super::selected_folder(open) {
-            return self.ask_for(place, crate::folder::Travel::To);
+            return self.go_to(ui, place);
         }
-        let files = files(open);
-        match files.iter().map(|files| files.names.len()).sum() {
+        let files: Vec<u32> = chosen(open).filter(|&entry| opens(open, entry)).collect();
+        match files.len() {
             0 if open.selection.count() > 0 => {
                 self.jobs.tell("Folders open one at a time".into());
                 self.show_status(ui);
             }
             0 => {}
-            1..=OPEN => self.jobs.asked.extend(files.into_iter().map(Work::Open)),
+            1..=OPEN => self
+                .jobs
+                .asked
+                .extend(by_folder(open, &files).map(Work::Open)),
             _ => {
                 self.jobs.tell(format!("At most {OPEN} files open at once"));
                 self.show_status(ui);
@@ -334,9 +319,8 @@ impl Window {
         }
         match open.selection.single() {
             Some(entry) => {
-                let name = open.entries.get(entry as usize).name.into();
-                let parent = open.parent(entry).to_string();
-                self.jobs.look_for(Path::new(&parent), Some(name));
+                let (name, parent) = (name(open, entry), open.parent(entry).into());
+                self.open_beside_results(ui, Place::At(parent), Some(name));
             }
             None => {
                 self.jobs
@@ -441,19 +425,6 @@ impl Window {
     pub fn found(&mut self, ui: &mut Ui, ticket: u32, found: Result<FoundPath, String>) {
         // The user may have cancelled it or typed something else before it.
         self.hear(ui);
-        if let Some((_, picks)) = self.jobs.goes.take_if(|(goes, _)| *goes == ticket) {
-            match found {
-                Ok(found) => {
-                    let folder = found.folder.to_string_lossy().into_owned();
-                    self.open_beside_results(ui, folder, found.file.or(picks));
-                }
-                Err(why) => {
-                    self.jobs.tell(why);
-                    self.show_status(ui);
-                }
-            }
-            return;
-        }
         self.found_path(ui, ticket, &found);
         if let Some(Dialog::Send(dialog)) = &mut self.jobs.dialog
             && let Some(work) = dialog.found(ui, ticket, found)
@@ -598,17 +569,17 @@ fn file(open: &Open, entry: u32) -> Option<Place> {
     })
 }
 
-/// The selected files by their folders, which are more than one only for results,
-/// and without the folders among them. An application is a folder that opens as a
-/// file does.
-fn files(open: &Open) -> Vec<Selected> {
+/// Whether the entry opens as a file does. An application is a folder that does.
+fn opens(open: &Open, entry: u32) -> bool {
+    let entry = open.entries.get(entry as usize);
+    !entry.folder || is_app(entry.name)
+}
+
+/// These entries by their folders, which are more than one only for results.
+fn by_folder(open: &Open, entries: &[u32]) -> impl Iterator<Item = Selected> + use<> {
     let mut files: Vec<Selected> = Vec::new();
-    for index in chosen(open) {
-        let entry = open.entries.get(index as usize);
-        if entry.folder && !is_app(entry.name) {
-            continue;
-        }
-        let folder = open.parent(index);
+    for &entry in entries {
+        let folder = open.parent(entry);
         let known = files.iter().position(|files| files.folder == folder);
         let known = known.unwrap_or_else(|| {
             files.push(Selected {
@@ -617,7 +588,40 @@ fn files(open: &Open) -> Vec<Selected> {
             });
             files.len() - 1
         });
-        files[known].names.push(name(open, index));
+        files[known].names.push(name(open, entry));
     }
-    files
+    files.into_iter()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::folder::Crumb;
+    use crate::results::Results;
+    use crate::search::Hit;
+
+    /// Each guard holds without the others: what may be done in results can change.
+    #[test]
+    fn nothing_takes_results_for_files_of_one_folder() {
+        let trail = ["/", "/home"].map(|path| Crumb {
+            label: path.into(),
+            path: path.into(),
+        });
+        let mut open = Open::searched(trail.into(), Results::new(1, Search::default()), 0);
+        let hit = Hit {
+            parent: "/home/a".into(),
+            name: "b.txt".into(),
+            ..Hit::default()
+        };
+        open.add(vec![hit]);
+        open.selection.only(&open.entries, 0);
+        assert_eq!(chosen(&open).count(), 1);
+        assert_eq!(selected(&open), Selected::default());
+        assert!(!can_change(&open));
+        assert_eq!((open.path(), open.root()), ("", "/home"));
+        assert_eq!(open.parent(0), "/home/a");
+        open.results = None;
+        assert_eq!(selected(&open).names, ["b.txt"]);
+        assert!(can_change(&open));
+    }
 }

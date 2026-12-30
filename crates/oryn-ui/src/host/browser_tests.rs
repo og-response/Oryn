@@ -1537,60 +1537,56 @@ fn a_search_ends_when_nobody_wants_it() {
 }
 
 #[test]
-fn a_new_search_ends_the_one_before() {
+fn a_search_that_breaks_says_so_and_keeps_what_it_found() {
     let mut desk = Desk::new();
-    let (send, going) = searches(&mut desk);
-    search_for(&mut desk, "one");
-    desk.wait_for("Searching…");
-    search_for(&mut desk, "two");
-    wait_until(&mut desk, "one is left", |_| {
-        going.load(Ordering::SeqCst) == 1
+    desk.browser.find = Some(Box::new(|_| {
+        Ok(Box::new(|_: &AtomicBool, on_hit| {
+            on_hit(hit("first.txt"));
+            panic!("a test breaks it");
+        }))
+    }));
+    search_for(&mut desk, "x");
+    desk.wait_for("The search failed. 1 item");
+    assert!(desk.shows("first.txt") && !desk.shows("Stop search"));
+    assert!(desk.browser.search.is_none());
+}
+
+#[test]
+fn show_in_folder_goes_to_the_very_folder_or_says_that_it_is_gone() {
+    // "foo " has gone, and "foo" has a file of that name too.
+    let (root, [_, app]) = folders("exact", ["foo", "Game.app"]);
+    std::fs::write(root.join("foo/b.txt"), "").expect("a file");
+    std::fs::write(Path::new(&app).join("inside.txt"), "").expect("a file");
+    let mut desk = Desk::new();
+    let (send, _going) = searches(&mut desk);
+    search_for(&mut desk, "x");
+    let gone = root.join("foo ").to_string_lossy().into_owned();
+    for (parent, name) in [(app.clone(), "inside.txt"), (gone.clone(), "b.txt")] {
+        let name = name.to_string();
+        let hit = Hit {
+            parent,
+            name,
+            ..Hit::default()
+        };
+        send.send(hit).unwrap();
+    }
+    desk.wait_for("Searching… 2 items");
+    desk.press("end");
+    desk.click("Show in Folder");
+    wait_until(&mut desk, "the folder", |desk| {
+        desk.browser.window.path() == Some(&app)
     });
-    send.send(hit("of two.txt")).unwrap();
-    desk.wait_for("of two.txt");
-    assert!(desk.shows("Search: two") && desk.shows("Searching… 1 item"));
-    // One that cannot begin leaves the one that goes on.
-    search_for(&mut desk, "(");
-    assert!(desk.shows("Name: unclosed group"));
-    desk.press("escape");
-    send.send(hit("more of two.txt")).unwrap();
-    desk.wait_for("more of two.txt");
-}
-
-#[test]
-fn a_search_that_the_window_does_not_take_leaves_the_one_that_goes_on() {
-    let mut desk = Desk::new();
-    let (send, going) = searches(&mut desk);
-    search_for(&mut desk, "one");
-    desk.press("cmd-shift-f");
-    desk.ui.edit(EditCommand::Enter);
-    // The panel closes before the host gets to the search.
-    let escape: Key = "escape".parse().expect("a key");
-    assert!(desk.ui.key(&escape) || desk.browser.key(&mut desk.ui, &escape));
-    desk.frame();
-    send.send(hit("of one.txt")).unwrap();
-    desk.wait_for("of one.txt");
-    assert_eq!(going.load(Ordering::SeqCst), 1);
-}
-
-#[test]
-fn a_window_that_cannot_search_says_so() {
-    let mut desk = Desk::new();
-    search_for(&mut desk, "x");
-    assert!(desk.shows("This window does not search"));
-}
-
-#[test]
-fn the_next_start_opens_the_folder_and_not_the_results() {
-    let mut desk = Desk::new();
-    let folder = |desk: &Desk| State::of(&desk.browser.window).folder;
-    wait_until(&mut desk, "a folder", |desk| folder(desk).is_some());
-    let before = folder(&desk);
-    let (_send, _going) = searches(&mut desk);
-    search_for(&mut desk, "x");
-    desk.wait_for("Searching…");
-    let state = State::of(&desk.browser.window);
-    assert_eq!((state.folder, state.other), (before, None));
+    desk.wait_for("1 of 1 selected");
+    desk.press("cmd-w");
+    desk.press("home");
+    desk.click("Show in Folder");
+    // Windows takes the two for one folder.
+    if !WINDOWS {
+        desk.wait_for("Cannot open");
+        assert!(!desk.shows("b.txt"));
+        assert_eq!(desk.browser.window.path(), Some(&gone[..]));
+    }
+    let _ = std::fs::remove_dir_all(root);
 }
 
 #[test]
@@ -1648,16 +1644,58 @@ fn nothing_is_done_in_a_folder_that_is_not_known() {
 }
 
 #[test]
-fn a_search_that_breaks_says_so_and_keeps_what_it_found() {
+fn a_new_search_ends_the_one_before() {
     let mut desk = Desk::new();
-    desk.browser.find = Some(Box::new(|_| {
-        Ok(Box::new(|_: &AtomicBool, on_hit| {
-            on_hit(hit("first.txt"));
-            panic!("a test breaks it");
-        }))
-    }));
+    let (send, going) = searches(&mut desk);
+    search_for(&mut desk, "one");
+    desk.wait_for("Searching…");
+    search_for(&mut desk, "two");
+    wait_until(&mut desk, "one is left", |_| {
+        going.load(Ordering::SeqCst) == 1
+    });
+    send.send(hit("of two.txt")).unwrap();
+    desk.wait_for("of two.txt");
+    assert!(desk.shows("Search: two") && desk.shows("Searching… 1 item"));
+    // One that cannot begin leaves the one that goes on.
+    search_for(&mut desk, "(");
+    assert!(desk.shows("Name: unclosed group"));
+    desk.press("escape");
+    send.send(hit("more of two.txt")).unwrap();
+    desk.wait_for("more of two.txt");
+}
+
+#[test]
+fn a_search_that_the_window_does_not_take_leaves_the_one_that_goes_on() {
+    let mut desk = Desk::new();
+    let (send, going) = searches(&mut desk);
+    search_for(&mut desk, "one");
+    desk.press("cmd-shift-f");
+    desk.ui.edit(EditCommand::Enter);
+    // The panel closes before the host gets to the search.
+    let escape: Key = "escape".parse().expect("a key");
+    assert!(desk.ui.key(&escape) || desk.browser.key(&mut desk.ui, &escape));
+    desk.frame();
+    send.send(hit("of one.txt")).unwrap();
+    desk.wait_for("of one.txt");
+    assert_eq!(going.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn a_window_that_cannot_search_says_so() {
+    let mut desk = Desk::new();
     search_for(&mut desk, "x");
-    desk.wait_for("The search failed. 1 item");
-    assert!(desk.shows("first.txt") && !desk.shows("Stop search"));
-    assert!(desk.browser.search.is_none());
+    assert!(desk.shows("This window does not search"));
+}
+
+#[test]
+fn the_next_start_opens_the_folder_and_not_the_results() {
+    let mut desk = Desk::new();
+    let folder = |desk: &Desk| State::of(&desk.browser.window).folder;
+    wait_until(&mut desk, "a folder", |desk| folder(desk).is_some());
+    let before = folder(&desk);
+    let (_send, _going) = searches(&mut desk);
+    search_for(&mut desk, "x");
+    desk.wait_for("Searching…");
+    let state = State::of(&desk.browser.window);
+    assert_eq!((state.folder, state.other), (before, None));
 }

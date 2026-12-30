@@ -68,6 +68,8 @@ pub(crate) struct Open {
     /// The search that found the files, unless it is a folder.
     pub results: Option<Results>,
     pub entries: Listing,
+    /// Whether results came while they were out of sight.
+    pub grew: bool,
     /// The time of the listing on the user's clock.
     pub now: i64,
     /// Why the folder can not be read any more, when it changed and cannot.
@@ -87,6 +89,7 @@ impl Open {
         Open {
             trail: folder.trail,
             results: None,
+            grew: false,
             entries: folder.entries,
             now: local_time(folder.now),
             gone: None,

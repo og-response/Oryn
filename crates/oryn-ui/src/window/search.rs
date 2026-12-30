@@ -44,15 +44,15 @@ impl Window {
     }
 
     /// Goes to a folder in a tab of its own next to the results in front, and
-    /// selects the file `picks` in it.
+    /// selects the file `picks` in it. The tab says why if the folder is gone.
     pub(super) fn open_beside_results(
         &mut self,
         ui: &mut Ui,
-        folder: String,
+        folder: Place,
         picks: Option<String>,
     ) {
         self.pane.add_tab(ui);
-        self.ask_for(Place::At(folder), Travel::To);
+        self.ask_for(folder, Travel::To);
         self.pane.tab_mut().picks = picks;
         self.show_tab(ui);
     }

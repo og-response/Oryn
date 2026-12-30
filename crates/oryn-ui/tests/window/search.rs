@@ -146,6 +146,12 @@ fn works(stage: &mut Stage) -> Vec<Work> {
     std::iter::from_fn(|| stage.window.next_work()).collect()
 }
 
+/// The path of the folder in front, which may have the separators of Windows.
+fn went_to(stage: &Stage) -> String {
+    let path = stage.window.path().expect("a folder");
+    path.replace('\\', "/")
+}
+
 /// Answers the host's look for a folder. Returns the path that was asked for.
 fn find(stage: &mut Stage, found: Result<(&str, Option<&str>), &str>) -> String {
     let work = stage.window.next_work();
@@ -475,6 +481,71 @@ fn what_is_in_view_does_not_move_while_more_come() {
 }
 
 #[test]
+fn the_file_with_the_cursor_is_in_view_after_results_came_out_of_sight() {
+    let many = |kind: &str| -> Vec<Hit> {
+        let hit = |i| hit("/home", &format!("{kind}{i:03}"), 1);
+        (0..300).map(hit).collect()
+    };
+    type Hide = fn(&mut Stage);
+    let ways: [(&str, Hide, Hide); 2] = [
+        ("tab", |s| s.click("home"), |s| s.click("Search: x")),
+        (
+            "pane",
+            |s| {
+                s.key_with("\\", COMMAND);
+                s.key("tab");
+                s.key_with("\\", COMMAND);
+            },
+            |s| {
+                s.key_with("\\", COMMAND);
+                s.key("tab");
+            },
+        ),
+    ];
+    for (way, hide, show) in ways {
+        let mut stage = Stage::new(Mode::List);
+        let ticket = begin(&mut stage, "x");
+        bring(&mut stage, ticket, many("m"));
+        stage.click(&stage.tiles()[4].clone());
+        let was = stage.selected();
+        assert_eq!(was.len(), 1);
+        hide(&mut stage);
+        bring(&mut stage, ticket, many("a"));
+        show(&mut stage);
+        assert_eq!(stage.selected(), was, "{way}");
+        // Without more the view is as it was left.
+        stage.scroll(-9000.);
+        if way == "tab" {
+            hide(&mut stage);
+            show(&mut stage);
+            assert!(stage.selected().is_empty());
+        }
+    }
+}
+
+#[test]
+fn thousands_of_results_do_not_open_at_once() {
+    let mut stage = Stage::new(Mode::List);
+    let ticket = begin(&mut stage, "x");
+    let hit = |i| hit(&format!("/home/{i}"), "same.txt", 1);
+    bring(&mut stage, ticket, (0..5000).map(hit).collect());
+    stage.key_with("a", COMMAND);
+    stage.key("enter");
+    assert_eq!(works(&mut stage), []);
+    assert!(stage.has_text("At most 20 files open at once"));
+}
+
+#[test]
+fn a_search_that_broke_says_so() {
+    let mut stage = Stage::new(Mode::List);
+    let ticket = begin(&mut stage, "x");
+    stage.window.searched(&mut stage.ui, ticket, None);
+    stage.settle();
+    assert_eq!(stage.window.searching(), None);
+    assert!(stage.has_text("The search failed. 0 items") && stage.has_text("The search failed"));
+}
+
+#[test]
 fn files_open_from_their_own_folders() {
     let mut stage = results(Mode::List);
     let open = |folder: &str, names: &[&str]| {
@@ -498,8 +569,7 @@ fn files_open_from_their_own_folders() {
     ];
     assert_eq!(opened, right, "and not the folder among them");
     stage.double_click("Plans");
-    let asked = find(&mut stage, Err("gone"));
-    assert_eq!(asked.replace('\\', "/"), "/home/Work/.old/Plans");
+    assert_eq!(went_to(&stage), "/home/Work/.old/Plans");
 }
 
 #[test]
@@ -877,11 +947,11 @@ fn new_files_are_not_selected_among_results_of_the_same_name() {
 #[test]
 fn show_in_folder_selects_the_file_where_it_is_and_the_results_stay() {
     let mut stage = results(Mode::List);
+    // The disk changed by now.
+    stage.disk[2].1.push("a.jpg".into());
     select(&mut stage, "a.jpg", "home/Photos");
     stage.click("Show in Folder");
-    // The disk changed by now, and two.jpg came in its place.
-    stage.disk[2].1.push("a.jpg".into());
-    assert_eq!(find(&mut stage, Ok(("/home/Photos", None))), "/home/Photos");
+    assert_eq!(works(&mut stage), [], "it needs no one to find the folder");
     assert_eq!(tabs(&stage), ["home", "Search: x", "Photos"]);
     assert_eq!(stage.window.path(), Some("/home/Photos"));
     assert_eq!(stage.selected(), ["a.jpg"]);
@@ -905,24 +975,25 @@ fn a_result_that_has_gone_is_told() {
     let mut stage = results(Mode::List);
     select(&mut stage, "b.txt", "home/Photos");
     stage.click("Show in Folder");
-    find(&mut stage, Err("There is no such folder or file."));
-    assert!(stage.has_text("There is no such folder or file."));
-    assert_eq!(tabs(&stage).len(), 2, "the results stay in front");
-    assert_eq!(places(&stage), ["In home/Photos"]);
-    stage.click("Show in Folder");
-    find(&mut stage, Ok(("/home/Photos", None)));
     assert!(stage.has_text("b.txt is not in this folder any more"));
     assert!(stage.selected().is_empty());
+    stage.key_with("w", COMMAND);
+    // And its folder, which the tab says.
+    stage.click("Plans");
+    stage.click("Show in Folder");
+    assert_eq!(stage.window.path(), Some("/home/Work/.old"));
+    assert!(stage.has_text("No such folder") && stage.tiles().is_empty());
 }
 
 #[test]
-fn a_folder_that_is_found_after_the_user_went_on_does_not_open() {
+fn one_more_click_does_not_keep_a_folder_from_opening() {
     let mut stage = results(Mode::List);
-    select(&mut stage, "b.txt", "home/Photos");
-    stage.click("Show in Folder");
+    let at = stage.tile("Plans").bounds.center();
+    stage.disk[2].0 = "/home/Work/.old/Plans";
+    stage.double_click("Plans");
+    stage.click_at(at);
     stage.key("down");
-    find(&mut stage, Ok(("/home/Photos", None)));
-    assert_eq!(tabs(&stage).len(), 2);
+    assert_eq!(tabs(&stage), ["home", "Search: x", "Plans"]);
 }
 
 #[test]
@@ -956,11 +1027,12 @@ fn every_way_to_a_folder_leaves_the_results_in_their_tab() {
         let mut stage = results(Mode::List);
         assert!(!stage.button("Back").can_press && !stage.button("Forward").can_press);
         go(&mut stage);
-        let asked = find(&mut stage, Ok(("/home/Photos", None)));
-        assert_eq!(asked.replace('\\', "/"), path, "{way}");
-        let names = ["home", "Search: x", "Photos"];
-        assert_eq!(tabs(&stage), names, "{way}");
-        assert_eq!(stage.tiles(), ["one.jpg", "two.jpg"], "{way}");
+        if way == "a typed path" {
+            assert_eq!(find(&mut stage, Ok((path, None))), path);
+        }
+        assert_eq!(went_to(&stage), path, "{way}");
+        assert_eq!(tabs(&stage).len(), 3, "{way}");
+        assert_eq!(tabs(&stage)[..2], ["home", "Search: x"], "{way}");
         assert_eq!(stage.window.next_work(), None);
     }
     let mut stage = results(Mode::List);
@@ -1103,14 +1175,4 @@ fn a_window_with_results_closes_as_any_other() {
     let mut stage = results(Mode::List);
     stage.key_with("w", COMMAND);
     assert!(stage.closes_the_window());
-}
-
-#[test]
-fn a_search_that_broke_says_so() {
-    let mut stage = Stage::new(Mode::List);
-    let ticket = begin(&mut stage, "x");
-    stage.window.searched(&mut stage.ui, ticket, None);
-    stage.settle();
-    assert_eq!(stage.window.searching(), None);
-    assert!(stage.has_text("The search failed. 0 items") && stage.has_text("The search failed"));
 }
