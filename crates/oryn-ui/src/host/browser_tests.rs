@@ -4,7 +4,9 @@ use std::sync::atomic::AtomicUsize;
 use organza::text::FakeText;
 use organza::{div, size};
 
+use super::super::state::State;
 use super::*;
+use crate::Mode;
 use crate::Place;
 
 struct Desk {
@@ -14,11 +16,13 @@ struct Desk {
 
 impl Desk {
     fn new() -> Desk {
+        Desk::with(&std::env::temp_dir(), FileView::default())
+    }
+
+    fn with(folder: &Path, files: FileView) -> Desk {
         let text = Box::new(FakeText::default());
         let mut ui = Ui::new(text, size(1200., 800.), 2., div().size_full());
-        let folder = std::env::temp_dir();
-        let (view, files) = (View::default(), FileView::default());
-        let browser = Browser::new(&mut ui, &folder, None, view, files, || {});
+        let browser = Browser::new(&mut ui, folder, None, View::default(), files, || {});
         Desk { ui, browser }
     }
 
@@ -432,5 +436,52 @@ fn the_dialog_for_copy_and_move_starts_in_the_other_pane() {
     desk.press("f5");
     let (_, dialog) = desk.ui.take_file_dialog().expect("it asks first");
     assert_eq!(dialog.folder.as_deref(), Some(Path::new(&from)));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_window_opens_with_the_panes_of_the_one_before() {
+    let (root, [left, right]) = folders("again", ["left", "right"]);
+    std::fs::write(Path::new(&left).join("in the left"), "").expect("a file");
+    std::fs::write(Path::new(&right).join("in the right"), "").expect("a file");
+    let file = root.join("state");
+    let mut desk = Desk::new();
+    desk.browser.window.visit(left.clone());
+    desk.wait_for("in the left");
+    assert_eq!(State::of(&desk.browser.window).other, None);
+    desk.press("cmd-\\");
+    desk.press("tab");
+    desk.browser.window.visit(right.clone());
+    desk.wait_for("in the right");
+    desk.press("cmd-1");
+    // Once with both on the screen, and once with the left one hidden.
+    for shown in [true, false] {
+        if !shown {
+            desk.press("cmd-\\");
+        }
+        let state = State::of(&desk.browser.window);
+        state.save(&file).expect("it is kept");
+        let state = State::load(&file);
+        assert_eq!(state.folder.as_deref(), Some(Path::new(&right)));
+        assert_eq!(state.files.mode, Mode::List);
+        let other = state.other.clone().expect("the left one");
+        assert_eq!((other.shown, other.right), (shown, false));
+        assert_eq!(other.files.mode, Mode::Grid);
+        assert_eq!(other.folder.as_ref(), Some(&left));
+
+        let mut next = Desk::with(Path::new(&right), state.files);
+        next.browser.window.open_other(&mut next.ui, other);
+        next.wait_for("in the right");
+        if !shown {
+            assert!(!next.shows("pane, active"));
+            next.press("cmd-\\");
+        }
+        next.wait_for("in the left");
+        assert!(next.shows("The right pane, active"));
+        // A hidden one is kept with its folder too, also when it stays hidden.
+        let again = State::of(&next.browser.window);
+        assert_eq!(again.other.and_then(|o| o.folder), Some(left.clone()));
+        assert_eq!(again.folder, state.folder);
+    }
     let _ = std::fs::remove_dir_all(root);
 }

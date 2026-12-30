@@ -117,7 +117,7 @@ impl Default for View {
 }
 
 /// The pane that is not active, for a window that opens later.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct OtherPane {
     /// Whether both panes are on the screen, as far as there is room.
     pub shown: bool,

@@ -13,7 +13,7 @@ use organza::{App, FrameInfo, Key, Ui, WindowIcon, WindowOptions};
 
 use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
-use crate::{Mode, Theme};
+use crate::{Mode, OtherPane, Theme};
 use browser::Leave;
 use state::State;
 use work::unfinished;
@@ -54,6 +54,7 @@ pub fn run(start: Start) -> ! {
         mut view,
         mut files,
         folder,
+        other,
     } = State::load(&file);
     if !organza_desktop::dark_appearance() {
         view.theme = Theme::Light;
@@ -61,6 +62,7 @@ pub fn run(start: Start) -> ! {
     view.theme = start.theme.unwrap_or(view.theme);
     files.mode = start.mode.unwrap_or(files.mode);
     let folder = first_folder([start.folder, folder, start.last]);
+    let other = other.map(with_folder);
     let options = WindowOptions {
         title: "Oryn".into(),
         width: 1440.,
@@ -78,6 +80,9 @@ pub fn run(start: Start) -> ! {
         let mut browser = Browser::new(ui, &folder, start.pins.as_deref(), view, files, wake);
         browser.notes = Some(notes.clone());
         browser.pin = start.pin;
+        if let Some(other) = other {
+            browser.window.open_other(ui, other);
+        }
         if let Some(look) = start.updates {
             browser.look_for_newer(look);
         }
@@ -113,6 +118,15 @@ fn first_folder(wanted: [Option<PathBuf>; 3]) -> PathBuf {
         .filter_map(|folder| organza_files::real_path(&folder).ok());
     let mut folders = there.filter(|folder| folder.is_dir());
     folders.next().unwrap_or_else(home)
+}
+
+/// The pane with a folder that is there: its own, or else the home folder.
+fn with_folder(other: OtherPane) -> OtherPane {
+    let folder = first_folder([other.folder.map(PathBuf::from), None, None]);
+    OtherPane {
+        folder: Some(folder.to_string_lossy().into()),
+        ..other
+    }
 }
 
 /// Writes a line to stderr if it is there. `eprintln!` ends the program when it is not, as after the
@@ -163,12 +177,7 @@ impl App for Program {
 
     fn closing(&mut self, ui: &mut Ui) {
         self.browser.closing(ui);
-        let window = &self.browser.window;
-        let state = State {
-            view: window.view(),
-            files: window.file_view(),
-            folder: window.path().map(PathBuf::from),
-        };
+        let state = State::of(&self.browser.window);
         if let Err(error) = state.save(&self.file) {
             note(format_args!("the look of the window is not kept: {error}"));
         }
@@ -189,5 +198,12 @@ mod tests {
         assert_eq!(first_folder(wanted), there);
         assert_eq!(first_folder([file, None, Some(root.clone())]), root);
         assert_eq!(first_folder([gone(), None, None]), home());
+        for (folder, right) in [(there.clone(), &there), (there.join("no"), &home())] {
+            let other = OtherPane {
+                folder: folder.to_str().map(String::from),
+                ..OtherPane::default()
+            };
+            assert_eq!(with_folder(other).folder.as_deref(), right.to_str());
+        }
     }
 }
