@@ -141,7 +141,7 @@ jobs:
         shell: bash
         run: |
           cargo build --locked --example picture
-          draw() { ./target/debug/examples/picture ../../assets/showcase "$@"; }
+          draw() { ./target/debug/examples/picture ../oryn-app/packaging/icons "$@"; }
           draw dark.bmp
           draw light.bmp --light
           draw list.bmp --light --list
