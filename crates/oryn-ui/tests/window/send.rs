@@ -358,6 +358,31 @@ fn the_keys_stay_in_the_dialog() {
 }
 
 #[test]
+fn the_dialog_and_the_settings_open_only_one_at_a_time() {
+    for (first, title, others) in [
+        ("f5", "Copy 1 item to", &["cmd-,"][..]),
+        ("cmd-,", "Settings", &["f5", "f6"]),
+    ] {
+        let mut stage = Stage::new(Mode::List);
+        stage.click("b.txt");
+        let press = |stage: &mut Stage, key: &str| match key.strip_prefix("cmd-") {
+            Some(key) => assert!(stage.key_with(key, COMMAND)),
+            None => stage.key(key),
+        };
+        press(&mut stage, first);
+        for key in others {
+            press(&mut stage, key);
+            assert_eq!(dialog(&stage).as_deref(), Some(title), "{key}");
+            assert_eq!(stage.ui.overlays().len(), 1);
+        }
+        assert_eq!(stage.window.next_work(), None);
+        stage.key("escape");
+        assert_eq!(dialog(&stage), None);
+        assert_eq!(stage.ui.focused(), Some(stage.files().id));
+    }
+}
+
+#[test]
 fn the_dialog_fits_a_narrow_window_and_shows_the_end_of_a_long_path() {
     let long = "/home/a folder with a long name/another one in it/and one more below them/the last";
     let mut stage = Stage::new(Mode::List);
