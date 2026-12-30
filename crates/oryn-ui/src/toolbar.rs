@@ -1,19 +1,16 @@
-//! Back, forward, the path with the search in it, and how the files are shown.
+//! Back, forward, and the path with the search in it.
 
-use organza::style::{Dimension, Display};
-use organza::{
-    AccessValue, Color, Cursor, El, FONT_SEMIBOLD, NodeId, Role, Slot, Ui, div, text, text_input,
-};
+use organza::style::Dimension;
+use organza::{Color, Cursor, El, FONT_SEMIBOLD, NodeId, Role, Slot, Ui, div, text, text_input};
 
 use crate::carry::leads_to;
 use crate::folder::{Crumb, Open};
 use crate::header::{Look, moves_window};
 use crate::icons::Glyph;
-use crate::kit::{Kit, at, enable, line, show};
+use crate::kit::{Kit, at, enable, line};
 use crate::message::Message;
-use crate::view::Mode;
 
-const HEIGHT: f32 = 34.;
+pub(crate) const HEIGHT: f32 = 34.;
 /// The most folders of a path that are shown, in a wide window and in a narrow one.
 const CRUMBS: [usize; 2] = [4, 1];
 /// The width of the search in a wide window, in one where it makes room for
@@ -33,14 +30,6 @@ pub(crate) struct Toolbar {
     search_box: Slot,
     /// The search field.
     field: Slot,
-    /// The button of the View panel, its icon and its word.
-    view: Slot,
-    view_icon: Slot,
-    view_word: Slot,
-    panes: Slot,
-    /// The word on that button, beside the sidebar.
-    panes_word: Slot,
-    details: Slot,
 }
 
 impl Toolbar {
@@ -54,12 +43,6 @@ impl Toolbar {
             empty: Slot::default(),
             search_box: Slot::default(),
             field: Slot::default(),
-            view: Slot::default(),
-            view_icon: Slot::default(),
-            view_word: Slot::default(),
-            panes: Slot::default(),
-            panes_word: Slot::default(),
-            details: Slot::default(),
         }
     }
 
@@ -68,7 +51,7 @@ impl Toolbar {
         let step = |glyph, label: &str, message: Message, slot: &Slot| {
             self.kit
                 .icon_button(glyph, 18., label, message)
-                .rounded(self.round(7.))
+                .rounded(self.look.round(7.))
                 .slot(slot)
         };
         let steps = match self.look {
@@ -85,16 +68,8 @@ impl Toolbar {
             ))
     }
 
-    /// The radius of a control: its own, or that of a capsule it is in.
-    fn round(&self, own: f32) -> f32 {
-        match self.look {
-            Look::Plain => own,
-            Look::Capsules => 15.,
-        }
-    }
-
-    /// The row, with the way back at its start if it is here.
-    pub fn el(&self, steps: Option<El>) -> El {
+    /// The row, with the way back at its start if it is here, and the `tools` at its end.
+    pub fn el(&self, steps: Option<El>, tools: El) -> El {
         let kit = &self.kit;
         let (inbox, done) = (kit.inbox.clone(), kit.inbox.clone());
         let field = self
@@ -144,68 +119,28 @@ impl Toolbar {
                     .child(kit.icon(Glyph::Search, 15.))
                     .child(div().flex_1().min_w_0().overflow_hidden().child(field)),
             );
-        let new = self
-            .button("New folder", Message::NewFolder)
-            .child(kit.icon(Glyph::Plus, 15.))
-            .child(text("New").whitespace_nowrap());
-        let details = kit
-            .icon_button(Glyph::Details, 17., "Details", Message::ToggleDetails)
-            .rounded(self.round(7.))
-            .slot(&self.details);
-        let row = div().flex_shrink_0().flex_row().items_center().gap(8.);
-        let panes = match self.look {
-            Look::Plain => self
-                .button("Two panes", Message::TogglePanes)
-                .child(kit.icon(Glyph::Panes, 17.))
-                .child(text("Two panes").slot(&self.panes_word).whitespace_nowrap()),
-            Look::Capsules => kit
-                .icon_button(Glyph::Panes, 17., "Two panes", Message::TogglePanes)
-                .rounded(self.round(7.)),
-        };
-        let panes = panes.slot(&self.panes);
+        let row = div()
+            .flex_shrink_0()
+            .flex_row()
+            .items_center()
+            .gap(8.)
+            .children(steps)
+            .child(path)
+            .child(tools);
         match self.look {
             Look::Plain => row
                 .h(52.)
                 .px(12.)
                 .border_b(1.)
-                .border_color(kit.colors.line)
-                .children(steps)
-                .child(path)
-                .child(new)
-                .child(self.view_el())
-                .child(panes)
-                .child(details),
-            Look::Capsules => {
-                let group = kit.capsule().gap(2.);
-                row.h(48.).px(14.).children(steps).child(path).child(
-                    group
-                        .child(new)
-                        .child(self.view_el())
-                        .child(panes)
-                        .child(details),
-                )
-            }
+                .border_color(kit.colors.line),
+            Look::Capsules => row.h(48.).px(14.),
         }
     }
 
-    /// A button with an icon and a word, on a field of its own or in a capsule.
-    fn button(&self, label: &str, message: Message) -> El {
-        let button = self.kit.control(label, message).gap(7.).px(11.);
-        match self.look {
-            Look::Plain => button.h(HEIGHT).rounded(9.).bg(self.kit.colors.field),
-            Look::Capsules => button.h(30.).rounded(self.round(9.)),
-        }
-    }
-
-    /// Leaves out what a narrow window has no room for. `word` is the one on
-    /// the button for two panes.
-    pub fn fit(&self, ui: &mut Ui, [wide, word]: [bool; 2], panes: bool, details: bool) {
-        show(ui, at(&self.panes), Display::Flex, panes);
-        if let Some(text) = self.panes_word.get() {
-            show(ui, text, Display::Block, word);
-        }
-        show(ui, at(&self.details), Display::Flex, details);
-        let search = match (wide, panes && !word) {
+    /// Leaves the path its room. The search is narrower when the button for two
+    /// panes is there `without_word`.
+    pub fn fit(&self, ui: &mut Ui, wide: bool, without_word: bool) {
+        let search = match (wide, without_word) {
             (false, _) => SEARCH[2],
             (true, true) => SEARCH[1],
             (true, false) => SEARCH[0],
@@ -224,7 +159,7 @@ impl Toolbar {
             .h(26.)
             .px(6.)
             .py(4.)
-            .rounded(self.round(7.))
+            .rounded(self.look.round(7.))
             .text_color(self.kit.colors.text)
             .focus_ring(self.kit.colors.accent, 2., -2.)
     }
@@ -329,46 +264,5 @@ impl Toolbar {
 
     pub fn clear_search(&self, ui: &mut Ui) {
         ui.set_input_text(at(&self.field), "");
-    }
-
-    /// Shows the name and the icon of the view, and whether there are two panes
-    /// and the details are open.
-    pub fn show_view(&self, ui: &mut Ui, mode: Mode, panes: bool, details: bool) {
-        let (kit, label) = (&self.kit, mode.label());
-        ui.set_access(at(&self.view), |a| a.label = Some(format!("View: {label}")));
-        ui.set_text(at(&self.view_word), label);
-        if let Some(icon) = kit.icons.get(mode.glyph()) {
-            ui.set_icon(at(&self.view_icon), icon);
-        }
-        let fill = match self.look {
-            Look::Plain => kit.colors.field,
-            Look::Capsules => kit.colors.segment,
-        };
-        for (slot, on) in [(&self.panes, panes), (&self.details, details)] {
-            ui.set_access(at(slot), |a| a.value = AccessValue::Toggled(on));
-            ui.set_paint(at(slot), |p| {
-                p.bg = if on { fill } else { Color::TRANSPARENT };
-                p.text_color = Some(if on {
-                    kit.colors.text
-                } else {
-                    kit.colors.muted
-                });
-            });
-        }
-    }
-
-    fn view_el(&self) -> El {
-        let kit = &self.kit;
-        self.button("View", Message::ToggleViewPanel)
-            .slot(&self.view)
-            .role(Role::PopUpButton)
-            .child(kit.icon(Mode::default().glyph(), 16.).slot(&self.view_icon))
-            .child(text("").slot(&self.view_word).whitespace_nowrap())
-            .child(kit.icon(Glyph::Down, 12.))
-    }
-
-    /// The button under which the View panel opens.
-    pub fn view_button(&self) -> NodeId {
-        at(&self.view)
     }
 }

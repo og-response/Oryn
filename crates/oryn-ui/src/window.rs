@@ -745,7 +745,7 @@ impl Window {
                 kit.menus.open_menu(ui, at, menus::place(&kit.inbox, path));
             }
             Message::ToggleViewPanel => {
-                let button = self.parts.header.toolbar.view_button();
+                let button = self.parts.header.tools.view_button();
                 self.close_panel(ui);
                 self.panel = Some(ViewPanel::open(ui, &self.parts.kit, button, &view));
             }
@@ -1008,8 +1008,9 @@ impl Window {
             .offer_sidebar(ui, sidebar_fit && !self.view.sidebar);
         self.parts.details.show(ui, details);
         self.show_view(ui);
-        let toolbar = &self.parts.header.toolbar;
-        toolbar.fit(ui, [wide, word], two_fit, details_fit);
+        let Header { toolbar, tools, .. } = &self.parts.header;
+        toolbar.fit(ui, wide, two_fit && !word);
+        tools.fit(ui, word, two_fit, details_fit);
         self.parts.status.fit(ui, wide);
         self.show_path(ui);
         self.show_selection(ui);
@@ -1162,8 +1163,8 @@ impl Window {
     }
 
     fn show_view(&self, ui: &mut Ui) {
-        let toolbar = &self.parts.header.toolbar;
-        toolbar.show_view(ui, self.pane.view.mode, self.two, self.view.details);
+        let tools = &self.parts.header.tools;
+        tools.show_view(ui, self.pane.view.mode, self.two, self.view.details);
     }
 
     fn show_hidden(&mut self, ui: &mut Ui, hidden: bool) {

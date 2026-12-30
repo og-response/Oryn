@@ -7,6 +7,7 @@ use crate::kit::{Kit, at};
 use crate::strip::Strip;
 use crate::system::MAC;
 use crate::toolbar::Toolbar;
+use crate::tools::Tools;
 
 /// The height of the first row, over the sidebar too.
 pub(crate) const ROW: f32 = 48.;
@@ -25,12 +26,23 @@ pub(crate) enum Look {
     Capsules,
 }
 
+impl Look {
+    /// The radius of a control: its own, or that of a capsule it is in.
+    pub fn round(self, own: f32) -> f32 {
+        match self {
+            Look::Plain => own,
+            Look::Capsules => 15.,
+        }
+    }
+}
+
 pub(crate) struct Header {
     kit: Kit,
     look: Look,
     root: Slot,
     pub strip: Strip,
     pub toolbar: Toolbar,
+    pub tools: Tools,
 }
 
 impl Header {
@@ -40,6 +52,7 @@ impl Header {
             root: Slot::default(),
             strip: Strip::new(kit.clone(), look),
             toolbar: Toolbar::new(kit.clone(), look),
+            tools: Tools::new(kit.clone(), look),
             kit,
         }
     }
@@ -61,7 +74,7 @@ impl Header {
         };
         [
             moves_window(self.strip.el(first)),
-            moves_window(self.toolbar.el(second)),
+            moves_window(self.toolbar.el(second, self.tools.el())),
         ]
     }
 
