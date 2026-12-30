@@ -1288,11 +1288,8 @@ fn selected_folder(open: &Open) -> Option<Place> {
 
 /// The entry, when it is one that opens as a folder.
 fn folder_at(open: &Open, entry: u32) -> Option<Place> {
-    let entry = open.entries.get(entry as usize);
-    (entry.folder && !is_app(entry.name)).then(|| Place::Inside {
-        parent: open.path().into(),
-        name: entry.name.into(),
-    })
+    let file = open.entries.get(entry as usize);
+    (file.folder && !is_app(file.name)).then(|| open.place(entry))
 }
 
 /// Whether the host is asked for a picture of the entry.

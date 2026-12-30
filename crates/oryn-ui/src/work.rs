@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::folder::Place;
+use crate::format::items;
 use crate::rights::Change;
 use crate::settings::Setting;
 
@@ -18,6 +19,14 @@ impl Selected {
     pub(crate) fn paths(&self) -> Vec<PathBuf> {
         let folder = Path::new(&self.folder);
         self.names.iter().map(|name| folder.join(name)).collect()
+    }
+
+    /// The name of a single one, or how many there are.
+    pub(crate) fn words(&self) -> String {
+        match &self.names[..] {
+            [name] => name.clone(),
+            names => items(names.len()),
+        }
     }
 }
 

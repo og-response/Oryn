@@ -5,13 +5,12 @@ use std::path::PathBuf;
 
 use organza::{NodeId, Point, PointerButton, PressEvent, Ui};
 
-use super::jobs::{can_change, selected};
+use super::jobs::can_change;
 use super::pane::Pick;
 use super::{Window, folder_at};
 use crate::carry::{Goal, Hold};
 use crate::folder::Place;
-use crate::format;
-use crate::work::{Selected, Work};
+use crate::work::Work;
 
 /// What the pointer does with files at this moment.
 #[derive(Default)]
@@ -57,19 +56,15 @@ impl Window {
         self.carry.clicked = plain && !twice;
         let among = open.selection.contains(entry);
         let waits = held && !twice && (!plain || among && open.selection.count() > 1);
-        let pressed = open.entries.get(entry as usize).name;
         let files = if among && !twice {
-            selected(open)
+            open.selected()
         } else {
-            Selected {
-                folder: open.path().into(),
-                names: vec![pressed.into()],
-            }
+            open.files(std::iter::once(entry))
         };
         self.carry.hold = Some(Hold {
             files,
             list: self.pane.files.list(),
-            pressed: pressed.into(),
+            pressed: open.place(entry),
             among,
         });
         self.carry.waits = waits.then_some(pick);
@@ -92,9 +87,9 @@ impl Window {
     fn pick_pressed(&mut self, ui: &mut Ui, pick: Pick) {
         let (open, list) = (self.pane.open(), self.pane.files.list());
         let hold = self.carry.hold.as_ref();
-        let hold = hold.filter(|hold| hold.list == list && hold.files.folder == open.path());
-        let entry = hold.and_then(|hold| open.entries.position(&hold.pressed));
-        if let Some(index) = entry.and_then(|entry| open.index_of(entry as u32)) {
+        let hold = hold.filter(|hold| hold.list == list);
+        let entry = hold.and_then(|hold| open.find(&hold.pressed));
+        if let Some(index) = entry.and_then(|entry| open.index_of(entry)) {
             self.pick(ui, index, pick);
         }
     }
@@ -208,10 +203,7 @@ impl Window {
         self.parts.marks.frame(ui, node);
         let hold = self.carry.hold.as_ref().filter(|_| own);
         let words = hold.map(|hold| {
-            let what = match &hold.files.names[..] {
-                [name] => name.clone(),
-                names => format::items(names.len()),
-            };
+            let what = hold.files.words();
             let verb = if ui.modifiers().shift { "Move" } else { "Copy" };
             match &taker {
                 Some(to) => format!("{verb} {what} to {}", to.label),

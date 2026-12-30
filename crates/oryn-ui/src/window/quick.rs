@@ -7,7 +7,7 @@ use organza::Ui;
 use super::pane::Pick;
 use super::{Window, folder_at};
 use crate::contents::{Contents, ReadRequest, Way};
-use crate::folder::{Open, Travel};
+use crate::folder::{Open, Place, Travel};
 use crate::format;
 use crate::kind::{Kind, kind};
 use crate::message::Reach;
@@ -21,6 +21,7 @@ const SOON: Duration = Duration::from_millis(300);
 pub(super) struct Quick {
     view: QuickView,
     file: String,
+    folder: String,
     /// Its place among the files, or where it was.
     index: usize,
     /// Its size and its date when it was asked for, unless it went.
@@ -59,6 +60,7 @@ impl Window {
         self.quick = Some(Quick {
             view: QuickView::open(ui, &self.parts.kit),
             file: String::new(),
+            folder: String::new(),
             index,
             facts: None,
             way: Way::Whole,
@@ -91,6 +93,7 @@ impl Window {
         };
         let file = open.entries.get(entry as usize);
         quick.file = file.name.into();
+        quick.folder = open.path().into();
         quick.index = index;
         quick.way = Way::Whole;
         (quick.source, quick.bytes) = (false, !file.folder);
@@ -169,7 +172,7 @@ impl Window {
             self.ask_for(place, Travel::To);
         } else {
             self.jobs.ask(Work::Open(Selected {
-                folder: open.path().into(),
+                folder: quick.folder.clone(),
                 names: vec![quick.file.clone()],
             }));
         }
@@ -182,7 +185,10 @@ impl Window {
             return;
         };
         let open = self.pane.open();
-        let entry = open.entries.position(&quick.file).map(|entry| entry as u32);
+        let entry = open.find(&Place::Inside {
+            parent: quick.folder.clone(),
+            name: quick.file.clone(),
+        });
         let place = entry.and_then(|entry| Some((entry, open.index_of(entry)?)));
         let Some((entry, index)) = place else {
             if quick.facts.take().is_some() {
@@ -222,7 +228,7 @@ impl Window {
         quick.room = room;
         Some(ReadRequest {
             ticket,
-            folder: self.pane.open().path().into(),
+            folder: quick.folder.clone(),
             file: quick.file.clone(),
             way: quick.way,
             room,

@@ -7,6 +7,7 @@ use organza_files::{Listing, Sort, local_time};
 use crate::format;
 use crate::message::Step;
 use crate::selection::Selection;
+use crate::work::Selected;
 
 /// A folder on the way to the open one.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -99,6 +100,43 @@ impl Open {
 
     pub fn label(&self) -> &str {
         self.trail.last().map_or("", |c| &c.label)
+    }
+
+    /// Where the entry is.
+    pub fn place(&self, entry: u32) -> Place {
+        Place::Inside {
+            parent: self.path().into(),
+            name: self.entries.get(entry as usize).name.into(),
+        }
+    }
+
+    /// The entry at this place.
+    pub fn find(&self, place: &Place) -> Option<u32> {
+        let Place::Inside { parent, name } = place else {
+            return None;
+        };
+        let here = parent == self.path();
+        let entry = here.then(|| self.entries.position(name)).flatten();
+        entry.map(|entry| entry as u32)
+    }
+
+    /// The selected entries in the order on the screen.
+    pub fn chosen(&self) -> impl Iterator<Item = u32> + '_ {
+        let shown = self.order.iter().copied();
+        shown.filter(|&entry| self.selection.contains(entry))
+    }
+
+    pub fn selected(&self) -> Selected {
+        self.files(self.chosen())
+    }
+
+    /// These entries, as files to do something with.
+    pub fn files(&self, entries: impl Iterator<Item = u32>) -> Selected {
+        let name = |entry| self.entries.get(entry as usize).name.into();
+        Selected {
+            folder: self.path().into(),
+            names: entries.map(name).collect(),
+        }
     }
 
     /// Shows the files in this way. What goes out of sight is not selected any more.
@@ -209,7 +247,7 @@ struct Stop {
     path: String,
     offset: f32,
     /// The file the cursor was on, unless it went.
-    cursor: Option<String>,
+    cursor: Option<Place>,
 }
 
 /// How a tab gets to a folder.
@@ -355,17 +393,21 @@ impl Tab {
                     .selection
                     .cursor
                     .filter(|_| !left.selection.gap)
-                    .map(|i| left.entries.get(i as usize).name.into()),
+                    .map(|entry| left.place(entry)),
                 path: left.path().into(),
                 offset,
             });
+        let here = |name: String| Place::Inside {
+            parent: open.path().into(),
+            name,
+        };
         // The way up selects the folder it came from.
         let came_from = left
             .as_ref()
             .filter(|_| travel == Travel::To)
             .and_then(|left| {
                 let below = Path::new(&left.path).strip_prefix(open.path()).ok()?;
-                Some(below.iter().next()?.to_str()?.to_string())
+                Some(here(below.iter().next()?.to_str()?.into()))
             });
         match travel {
             Travel::Back => self.forward.extend(left),
@@ -374,9 +416,9 @@ impl Tab {
                 .back
                 .extend(left.filter(|left| left.path != open.path())),
         }
-        let (offset, name) = stop.map_or((0., came_from), |stop| (stop.offset, stop.cursor));
-        let entry = picks.or(name).and_then(|name| open.entries.position(&name));
-        let cursor = entry.and_then(|entry| open.index_of(entry as u32));
+        let (offset, file) = stop.map_or((0., came_from), |stop| (stop.offset, stop.cursor));
+        let entry = picks.map(here).or(file).and_then(|file| open.find(&file));
+        let cursor = entry.and_then(|entry| open.index_of(entry));
         if let Some(cursor) = cursor {
             open.selection.only(&open.entries, open.order[cursor]);
         }

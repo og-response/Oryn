@@ -13,7 +13,7 @@ use crate::system::{MAC, WINDOWS};
 use crate::{
     Contents, Crumb, ExamineRequest, FileView, Folder, FoundPath, ListRequest, PictureRequest,
     PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, Selected, Setting, Settings,
-    SidebarPlace, Traits, View, Window, Work, items,
+    SidebarPlace, Traits, View, Window, Work,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
@@ -449,10 +449,7 @@ impl Browser {
 
     fn open(&self, files: &Selected) {
         let (outbox, paths) = (self.outbox.clone(), files.paths());
-        let words = match &files.names[..] {
-            [name] => format!("Cannot open {name}"),
-            names => format!("Cannot open {}", items(names.len())),
-        };
+        let words = format!("Cannot open {}", files.words());
         thread::spawn(move || {
             if let Err(why) = organza_files::open(&paths) {
                 outbox.send(Answer::Closed(format!("{words}: {why}")));

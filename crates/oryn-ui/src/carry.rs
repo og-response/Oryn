@@ -10,6 +10,7 @@ use std::rc::Rc;
 use organza::style::{Dimension, Display, LengthPercentageAuto};
 use organza::{DragPhase, El, NodeId, Point, Rect, Size, Slot, Ui, div, point, text};
 
+use crate::folder::Place;
 use crate::kit::{Kit, at, show};
 use crate::message::{Inbox, Message};
 use crate::system::folded;
@@ -115,7 +116,7 @@ pub(crate) struct Hold {
     /// The list of the pane that they are in.
     pub list: NodeId,
     /// The one under the pointer.
-    pub pressed: String,
+    pub pressed: Place,
     /// Whether it was selected before the press.
     pub among: bool,
 }
