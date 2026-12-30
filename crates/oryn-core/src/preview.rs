@@ -78,11 +78,26 @@ pub fn kind_of(path: &Path) -> Kind {
     }
 }
 
+/// How much of a file tells whether it is a text.
+const HEAD: u64 = 4096;
+
 /// Whether the file starts as a text does, in whatever encoding.
 pub fn looks_text(path: &Path) -> bool {
     let mut head = Vec::new();
-    let read = File::open(path).and_then(|file| file.take(4096).read_to_end(&mut head));
+    let read = File::open(path).and_then(|file| file.take(HEAD).read_to_end(&mut head));
     read.is_ok() && is_text(&head)
+}
+
+/// All of a text in whatever encoding, or nothing if the file does not start as
+/// a text does.
+pub fn whole_text(path: &Path) -> std::io::Result<Option<String>> {
+    let (mut file, mut bytes) = (File::open(path)?, Vec::new());
+    file.by_ref().take(HEAD).read_to_end(&mut bytes)?;
+    if !is_text(&bytes) {
+        return Ok(None);
+    }
+    file.read_to_end(&mut bytes)?;
+    Ok(Some(decode(&bytes)))
 }
 
 fn is_text(head: &[u8]) -> bool {

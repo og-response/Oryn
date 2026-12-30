@@ -1,5 +1,6 @@
 mod browser;
 mod read;
+mod search;
 mod state;
 mod work;
 
@@ -15,7 +16,10 @@ use organza::{App, FrameInfo, Key, Ui, WindowIcon, WindowOptions};
 
 use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
-use crate::{Change, Comparer, Found, Mode, OtherPane, Setting, Settings, Theme, Traits, Way};
+use crate::{
+    Change, Comparer, Found, Hit, Mode, OtherPane, Search, Searched, Setting, Settings, Theme,
+    Traits, Way,
+};
 use browser::Leave;
 use state::State;
 use work::unfinished;
@@ -39,6 +43,7 @@ pub struct Start {
     pub compare: Option<Compare>,
     pub examine: Option<Examine>,
     pub permit: Option<Permit>,
+    pub find: Option<Find>,
     pub theme: Option<Theme>,
     pub mode: Option<Mode>,
 }
@@ -73,6 +78,14 @@ pub type Tell<'a> = dyn FnMut(Result<Traits, String>) + 'a;
 /// read, is told of twice in a row.
 pub type Permit = Arc<dyn Fn(&Path, Change, &mut Permitted) + Send + Sync>;
 pub type Permitted<'a> = dyn FnMut(&Path, Option<io::Result<()>>) -> bool + 'a;
+
+/// Reads what the user searches for, and says why when it cannot be searched for.
+/// The window waits for it, so the search itself comes back to be done later.
+pub type Find = Box<dyn Fn(&Search) -> Result<Hunt, String>>;
+
+/// Searches until the end or until it is told to stop, on a thread of its own, and
+/// passes on what it finds.
+pub type Hunt = Box<dyn FnOnce(&AtomicBool, &mut dyn FnMut(Hit)) -> Searched + Send>;
 
 /// Looks for an Oryn that is newer than this one. It may take a while.
 pub type Look = Arc<dyn Fn() -> Result<Option<Newer>, String> + Send + Sync>;

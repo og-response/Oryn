@@ -23,7 +23,7 @@
 
 Oryn looks and works the same on macOS, Windows, and Linux:
 
-- Open folders in tabs and in two panes, as a list or a grid, sort them, and search by name.
+- Open folders in tabs and in two panes, as a list or a grid, sort them, and search by name. Search all folders below by name, text, size and date.
 - See pictures in the grid, and the picture, size and dates of the selected file beside it.
 - Look into a file without opening it: text, code, Markdown, pictures, or its bytes.
 - See how large a folder is, and change the permissions of files, or their attributes on Windows.

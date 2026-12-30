@@ -5,6 +5,7 @@ use std::time::Duration;
 use organza::{AccessNode, AccessValue, Image, Role, point, size};
 use oryn_ui::{Contents, Line, Mode, ReadRequest, Settings, Tone, ToolbarPlace, Way, Work};
 
+use crate::search::{begin, bring, end, hit, is_harmless, places, results, select, tabs, works};
 use crate::stage::{COMMAND, SHIFT, Stage};
 
 fn lines(texts: &[&str]) -> Contents {
@@ -493,5 +494,139 @@ fn it_stands_above_the_window_wherever_the_buttons_of_the_toolbar_are() {
         assert!(stage.node(Role::Group, "Toolbar").is_some());
         assert_eq!(stage.selected(), ["c.pdf"]);
         assert_eq!(stage.ui.focused(), Some(stage.files().id), "{toolbar:?}");
+    }
+}
+
+/// The path of the file that is to be read.
+fn path(request: &ReadRequest) -> String {
+    format!("{}/{}", request.folder, request.file)
+}
+
+#[test]
+fn each_result_is_read_from_its_own_folder() {
+    let mut stage = results(Mode::List);
+    stage.click(".env");
+    stage.key("f3");
+    let mut paths = vec![path(&stage.asked())];
+    for _ in 0..4 {
+        stage.key("right");
+        let request = stage.asked();
+        paths.push(path(&request));
+        // The same result is selected behind it.
+        stage.key("escape");
+        assert_eq!(places(&stage), [format!("In {}", &request.folder[1..])]);
+        stage.key("f3");
+        assert_eq!(path(&stage.asked()), path(&request));
+    }
+    paths.sort();
+    let all = [
+        "/home/Photos/a.jpg",
+        "/home/Photos/b.txt",
+        "/home/Work/.env",
+        "/home/Work/a.jpg",
+        "/home/Work/b.txt",
+    ];
+    assert_eq!(paths, all);
+}
+
+#[test]
+fn quick_view_stays_on_its_result_while_more_come() {
+    let mut stage = Stage::new(Mode::List);
+    let ticket = begin(&mut stage, "x");
+    bring(&mut stage, ticket, vec![hit("/home/Work", "b.txt", 2000)]);
+    select(&mut stage, "b.txt", "home/Work");
+    stage.key("f3");
+    // Some come before the file is read, and some while it is.
+    let same = |folder| hit(folder, "b.txt", 9000);
+    bring(&mut stage, ticket, vec![same("/home/A"), same("/home/Z")]);
+    let request = stage.asked();
+    assert_eq!(path(&request), "/home/Work/b.txt");
+    let more = vec![hit("/home", "a.txt", 1), hit("/home", "c.txt", 1)];
+    bring(&mut stage, ticket, more);
+    stage.answer(request.ticket, Ok(lines(&["of Work"])));
+    assert!(stage.shows("of Work") && stage.shows("Plain text, 2 KB"));
+    bring(&mut stage, ticket, vec![hit("/home", "Folder/", 0)]);
+    end(&mut stage, ticket, false, 0);
+    assert!(stage.shows("of Work"));
+    assert!(stage.window.next_read().is_none(), "it is not read again");
+    assert_eq!(stage.focused().as_deref(), Some("Quick View"));
+    stage.key("escape");
+    assert_eq!(places(&stage), ["In home/Work"]);
+    stage.key("f3");
+    // From there the arrows go through all that came.
+    let mut paths = Vec::new();
+    for key in ["left", "right", "right", "right", "right"] {
+        stage.key(key);
+        paths.push(path(&stage.asked()));
+    }
+    let all = [
+        "/home/a.txt",
+        "/home/Work/b.txt",
+        "/home/A/b.txt",
+        "/home/Z/b.txt",
+        "/home/c.txt",
+    ];
+    assert_eq!(paths, all);
+}
+
+#[test]
+fn a_result_that_has_gone_says_so_and_the_arrows_go_on() {
+    let mut stage = results(Mode::List);
+    select(&mut stage, "a.jpg", "home/Work");
+    stage.key("f3");
+    let request = stage.asked();
+    stage.answer(request.ticket, Err("The file is not there."));
+    assert!(stage.shows("The file is not there."));
+    stage.key("right");
+    assert!(!stage.shows("The file is not there."));
+    assert_ne!(path(&stage.asked()), path(&request));
+}
+
+#[test]
+fn a_result_opens_from_its_own_folder_and_a_folder_in_a_tab_beside() {
+    for folder in ["home/Work", "home/Photos"] {
+        let mut stage = results(Mode::List);
+        select(&mut stage, "b.txt", folder);
+        stage.key("f3");
+        stage.click("Open");
+        assert!(stage.view().is_none());
+        let works = works(&mut stage);
+        let [Work::Open(open)] = &works[..] else {
+            panic!("not one to open: {works:?}");
+        };
+        assert_eq!(open.folder, format!("/{folder}"));
+        assert_eq!(open.names, ["b.txt"]);
+    }
+    let mut stage = results(Mode::List);
+    let before = tabs(&stage);
+    stage.click("Plans");
+    stage.key("f3");
+    stage.key_with("o", COMMAND);
+    assert!(stage.view().is_none());
+    let after = tabs(&stage);
+    assert_eq!(after[..2], before[..], "the results stay");
+    assert_eq!(after.len(), 3);
+}
+
+#[test]
+fn no_button_of_quick_view_changes_a_result() {
+    let open = || {
+        let mut stage = results(Mode::List);
+        select(&mut stage, "b.txt", "home/Work");
+        stage.key("f3");
+        let request = stage.asked();
+        stage.answer(request.ticket, Ok(page("# One")));
+        stage
+    };
+    let stage = open();
+    let view = stage.view().expect("Quick View").id;
+    let mut buttons = stage.ui.access_tree();
+    buttons.retain(|n| n.role == Role::Button && stage.is_in(n, view));
+    assert_eq!(buttons.len(), 4, "Source, Bytes, Open and Close");
+    for button in buttons {
+        let mut stage = open();
+        stage.click_at(button.bounds.center());
+        let works = works(&mut stage);
+        assert!(works.iter().all(is_harmless), "{}: {works:?}", button.label);
     }
 }

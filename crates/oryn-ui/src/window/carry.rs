@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use organza::{NodeId, Point, PointerButton, PressEvent, Ui};
 
-use super::jobs::{can_change, selected};
+use super::jobs::{IN_FOLDERS, can_change, selected};
 use super::pane::Pick;
 use super::{Window, folder_at};
 use crate::carry::{Goal, Hold};
@@ -46,6 +46,8 @@ impl Window {
         let Some(&entry) = open.order.get(index) else {
             return;
         };
+        // Nothing takes hold of results, as they are not in one folder.
+        let held = held && !open.is_results();
         let keys = press.modifiers;
         let pick = match (keys.shift, keys.command) {
             (true, keep) => Pick::Range { keep },
@@ -66,7 +68,7 @@ impl Window {
                 names: vec![pressed.into()],
             }
         };
-        self.carry.hold = Some(Hold {
+        self.carry.hold = (!open.is_results()).then(|| Hold {
             files,
             list: self.pane.files.list(),
             pressed: pressed.into(),
@@ -103,10 +105,19 @@ impl Window {
     pub(super) fn carry(&mut self, ui: &mut Ui, at: Point) {
         self.carry.at = at;
         self.carry.clicked = false;
+        self.refuse_drag(ui);
         let waited = self.carry.waits.take().is_some();
         // What is dragged is selected, and the keys of the press mean the drag.
         if waited && self.carry.hold.as_ref().is_some_and(|hold| !hold.among) {
             self.pick_pressed(ui, Pick::Only);
+        }
+    }
+
+    /// Says why nothing is dragged, if the last press was on a result.
+    fn refuse_drag(&mut self, ui: &mut Ui) {
+        if self.carry.hold.is_none() && self.pane.open().is_results() {
+            self.jobs.tell(IN_FOLDERS.into());
+            self.show_status(ui);
         }
     }
 
@@ -116,7 +127,8 @@ impl Window {
     }
 
     /// The files of the last press were let go on `goal`.
-    pub(super) fn put_down(&mut self, goal: &Goal, moves: bool) {
+    pub(super) fn put_down(&mut self, ui: &mut Ui, goal: &Goal, moves: bool) {
+        self.refuse_drag(ui);
         let taker = self.taker(goal, true);
         if let (Some(to), Some(hold)) = (taker, self.carry.hold.take()) {
             self.jobs.ask(Work::Put {
