@@ -1,12 +1,16 @@
 use anyhow::{anyhow, Context, Result};
+use base64::engine::general_purpose::STANDARD_NO_PAD;
+use base64::Engine;
 use parking_lot::Mutex;
-use ssh2::{ErrorCode, RenameFlags, Session, Sftp};
+use sha2::{Digest, Sha256};
+use ssh2::{ErrorCode, MethodType, RenameFlags, Session, Sftp};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use suppaftp::{RustlsConnector, RustlsFtpStream, TlsConnector, TransferStream};
 
 use super::error::{ConnectError, HostKey};
 use super::ftp;
+use super::known_hosts::{self, Found, KnownHosts};
 use super::profile::{AuthMethod, Protocol, RemoteProfile};
 use super::tcp;
 
@@ -138,10 +142,10 @@ impl RemoteSession {
         let mut session = Session::new().context("Failed to create SSH session")?;
         session.set_timeout(tcp::io_timeout().as_millis() as u32);
         session.set_tcp_stream(tcp);
+        let mut known = KnownHosts::load(known_hosts, &profile.host, profile.port)?;
+        ask_for_known_keys(&session, &mut known).context("Failed to choose the key types")?;
         session.handshake().context("SSH handshake failed")?;
-
-        verify_ssh_host_key(&mut session, profile, known_hosts)?;
-
+        check_host_key(&session, &known, profile.expected_fingerprint.as_deref())?;
         log_in(&session, profile)?;
 
         let sftp = session
@@ -332,132 +336,77 @@ fn read_sftp_dir(sftp: &Sftp, dir: &Path) -> Result<Vec<(PathBuf, RemoteStat)>> 
     }
 }
 
-pub fn compute_ssh_key_fingerprint(key: &[u8]) -> String {
-    use sha2::{Digest, Sha256};
-    let mut hasher = Sha256::new();
-    hasher.update(key);
-    use base64::Engine;
-    base64::engine::general_purpose::STANDARD_NO_PAD.encode(hasher.finalize())
-}
-
-pub fn verify_ssh_host_key(
-    session: &mut Session,
-    profile: &RemoteProfile,
-    kh_path: &Path,
-) -> Result<(), ConnectError> {
-    let (key, key_type) = session
-        .host_key()
-        .ok_or_else(|| anyhow!("Failed to retrieve host key from remote server"))?;
-
-    let fingerprint = compute_ssh_key_fingerprint(key);
-    let shown = HostKey {
-        host: format!("{}:{}", profile.host, profile.port),
-        kind: format!("{key_type:?}"),
-        fingerprint: format!("SHA256:{fingerprint}"),
+/// A server has keys of several kinds and shows one that the client asks for. The kinds that are
+/// known come first, or a server that also has another key would look changed. Certificates are not
+/// asked for: known_hosts has the authority of these, not the key.
+fn ask_for_known_keys(session: &Session, known: &mut KnownHosts) -> Result<(), ssh2::Error> {
+    // RSA keys have one kind and several ways to sign.
+    let kind = |method: &'static str| match method {
+        "rsa-sha2-256" | "rsa-sha2-512" => "ssh-rsa",
+        other => other,
     };
-    let changed = |key| ConnectError::ChangedKey { key, known: None };
+    let mut methods = session.supported_algs(MethodType::HostKey)?;
+    methods.retain(|method| !method.contains("-cert-"));
+    let kinds: Vec<_> = methods.iter().map(|method| kind(method)).collect();
+    known.keep_kinds(&kinds);
+    methods.sort_by_key(|method| !known.has_kind(kind(method)));
+    session.method_pref(MethodType::HostKey, &methods.join(","))
+}
 
-    let mut known_hosts = session
-        .known_hosts()
-        .context("Failed to init known_hosts manager")?;
-
-    if kh_path.exists() {
-        known_hosts
-            .read_file(kh_path, ssh2::KnownHostFileKind::OpenSSH)
-            .with_context(|| format!("Failed to read known_hosts file at {:?}", kh_path))?;
+fn check_host_key(
+    session: &Session,
+    known: &KnownHosts,
+    expected: Option<&str>,
+) -> Result<(), ConnectError> {
+    let (key, _) = session
+        .host_key()
+        .context("Failed to retrieve host key from remote server")?;
+    let shown = HostKey {
+        host: known.host().into(),
+        kind: known_hosts::kind(key).into(),
+        fingerprint: fingerprint(key),
+    };
+    let found = known.find(key);
+    match found {
+        Found::Other(line) => {
+            return Err(ConnectError::ChangedKey {
+                key: shown,
+                known: Some((known.path().into(), line)),
+            })
+        }
+        Found::Revoked(line) => {
+            return Err(anyhow!(
+                "The key of the server {} must not be used any more, as line {line} of {} says",
+                shown.host,
+                known.path().display()
+            )
+            .into())
+        }
+        Found::Same | Found::Nothing => {}
     }
-
-    let check_res = known_hosts.check_port(&profile.host, profile.port, key);
-    match check_res {
-        ssh2::CheckResult::Match => {
-            if let Some(ref expected) = profile.expected_fingerprint {
-                let clean_expected = expected.trim_start_matches("SHA256:").trim();
-                if clean_expected != fingerprint {
-                    return Err(changed(shown));
+    let bare = |text: &str| text.trim().trim_start_matches("SHA256:").to_string();
+    match expected.map(bare).filter(|text| !text.is_empty()) {
+        Some(expected) if expected != bare(&shown.fingerprint) => Err(ConnectError::ChangedKey {
+            key: shown,
+            known: None,
+        }),
+        None if found == Found::Nothing => Err(ConnectError::UnknownHost(shown)),
+        _ => {
+            // Without the line the next connection asks again, as with ssh.
+            if found == Found::Nothing {
+                if let Err(e) = known.add(key) {
+                    tracing::warn!("could not add a key to {}: {e}", known.path().display());
                 }
             }
             Ok(())
         }
-        ssh2::CheckResult::NotFound => {
-            match evaluate_unknown_host(profile.expected_fingerprint.as_deref(), &fingerprint) {
-                HostTrust::PinnedMismatch => return Err(changed(shown)),
-                HostTrust::Untrusted => return Err(ConnectError::UnknownHost(shown)),
-                HostTrust::Trusted => {}
-            }
-
-            {
-                if let Some(parent) = kh_path.parent() {
-                    std::fs::create_dir_all(parent)
-                        .context("Failed to create the folder of known_hosts")?;
-                    #[cfg(unix)]
-                    {
-                        use std::os::unix::fs::PermissionsExt;
-                        let _ = std::fs::set_permissions(
-                            parent,
-                            std::fs::Permissions::from_mode(0o700),
-                        );
-                    }
-                }
-
-                let fmt = match key_type {
-                    ssh2::HostKeyType::Rsa => ssh2::KnownHostKeyFormat::SshRsa,
-                    ssh2::HostKeyType::Dss => ssh2::KnownHostKeyFormat::SshDss,
-                    ssh2::HostKeyType::Ecdsa256 => ssh2::KnownHostKeyFormat::Ecdsa256,
-                    ssh2::HostKeyType::Ecdsa384 => ssh2::KnownHostKeyFormat::Ecdsa384,
-                    ssh2::HostKeyType::Ecdsa521 => ssh2::KnownHostKeyFormat::Ecdsa521,
-                    ssh2::HostKeyType::Ed25519 => ssh2::KnownHostKeyFormat::Ed25519,
-                    _ => ssh2::KnownHostKeyFormat::Unknown,
-                };
-
-                known_hosts
-                    .add(
-                        &profile.host,
-                        key,
-                        &format!("{}:{}", profile.host, profile.port),
-                        fmt,
-                    )
-                    .context("Failed to add host key to known_hosts")?;
-
-                known_hosts
-                    .write_file(kh_path, ssh2::KnownHostFileKind::OpenSSH)
-                    .with_context(|| {
-                        format!("Failed to write known_hosts file at {:?}", kh_path)
-                    })?;
-
-                #[cfg(unix)]
-                {
-                    use std::os::unix::fs::PermissionsExt;
-                    let _ =
-                        std::fs::set_permissions(kh_path, std::fs::Permissions::from_mode(0o600));
-                }
-            }
-
-            Ok(())
-        }
-        ssh2::CheckResult::Mismatch => Err(changed(shown)),
-        ssh2::CheckResult::Failure => Err(anyhow!(
-            "SSH host key verification failed or host key file was invalid for {}:{}",
-            profile.host,
-            profile.port
-        )
-        .into()),
     }
 }
 
-#[derive(Debug, PartialEq, Eq)]
-enum HostTrust {
-    Trusted,
-    PinnedMismatch,
-    Untrusted,
-}
-
-fn evaluate_unknown_host(expected_fingerprint: Option<&str>, presented: &str) -> HostTrust {
-    let expected = expected_fingerprint.map(|s| s.trim_start_matches("SHA256:").trim());
-    match expected.filter(|s| !s.is_empty()).map(|s| s == presented) {
-        Some(true) => HostTrust::Trusted,
-        Some(false) => HostTrust::PinnedMismatch,
-        None => HostTrust::Untrusted,
-    }
+/// As `ssh` shows it.
+fn fingerprint(key: &[u8]) -> String {
+    let hash = Sha256::digest(key);
+    format!("SHA256:{}", STANDARD_NO_PAD.encode(hash))
 }
 
 #[cfg(test)]
@@ -465,28 +414,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn unknown_host_trust_decisions() {
-        assert_eq!(evaluate_unknown_host(None, "abc"), HostTrust::Untrusted);
-        assert_eq!(evaluate_unknown_host(Some(""), "abc"), HostTrust::Untrusted);
+    fn a_fingerprint_is_written_as_ssh_writes_it() {
         assert_eq!(
-            evaluate_unknown_host(Some("abc"), "abc"),
-            HostTrust::Trusted
+            fingerprint(b""),
+            "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU"
         );
-        assert_eq!(
-            evaluate_unknown_host(Some("SHA256:abc"), "abc"),
-            HostTrust::Trusted
-        );
-        assert_eq!(
-            evaluate_unknown_host(Some("abc"), "def"),
-            HostTrust::PinnedMismatch
-        );
-    }
-
-    #[test]
-    fn test_compute_ssh_key_fingerprint() {
-        let dummy_key = b"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleKey";
-        let fp = compute_ssh_key_fingerprint(dummy_key);
-        assert!(!fp.is_empty());
-        assert_eq!(fp.len(), 43);
     }
 }

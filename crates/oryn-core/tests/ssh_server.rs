@@ -171,3 +171,104 @@ fn only_the_key_that_was_shown_is_accepted() {
     connect(&accepted, root.path()).unwrap();
     connect(&new, root.path()).expect("the server is known now");
 }
+
+fn public(key: &Path) -> String {
+    let text = std::fs::read_to_string(key.with_extension("pub")).unwrap();
+    let mut words = text.split_whitespace();
+    format!("{} {}", words.next().unwrap(), words.next().unwrap())
+}
+
+#[test]
+fn a_known_key_of_another_kind_is_asked_for() {
+    let root = tempfile::tempdir().unwrap();
+    let Some((sshd, profile)) = start_sshd(root.path()) else {
+        return;
+    };
+    drop(sshd);
+    let host = root.path().join("host");
+    let folder = root.path().join("ssh");
+    std::fs::create_dir(&folder).unwrap();
+    let file = folder.join("known_hosts");
+    let unpinned = RemoteProfile {
+        expected_fingerprint: None,
+        ..profile.clone()
+    };
+    for kind in ["ecdsa", "rsa"] {
+        let known = keygen(root.path(), kind, kind);
+        let Some(_sshd) = serve(root.path(), profile.port, &[&host, &known]) else {
+            return;
+        };
+        let name = format!("[127.0.0.1]:{}", profile.port);
+        std::fs::write(&file, format!("{name} {}\n", public(&known))).unwrap();
+        let hashed = std::process::Command::new("ssh-keygen")
+            .args(["-q", "-H", "-f"])
+            .arg(&file)
+            .output()
+            .unwrap();
+        assert!(hashed.status.success());
+        let line = std::fs::read_to_string(&file).unwrap();
+        assert!(line.starts_with("|1|"), "{line}");
+        let text = format!("# my servers\n{line}# the end");
+        std::fs::write(&file, &text).unwrap();
+        connect(&unpinned, root.path()).unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+    }
+}
+
+#[test]
+fn a_changed_key_is_never_accepted() {
+    let root = tempfile::tempdir().unwrap();
+    let Some((_sshd, profile)) = start_sshd(root.path()) else {
+        return;
+    };
+    let old = keygen(root.path(), "old", "ed25519");
+    let folder = root.path().join("ssh");
+    std::fs::create_dir(&folder).unwrap();
+    let file = folder.join("known_hosts");
+    let name = format!("[127.0.0.1]:{}", profile.port);
+    let text = format!("# my servers\n{name} {}\n", public(&old));
+    std::fs::write(&file, &text).unwrap();
+    let willing = RemoteProfile {
+        accept_unknown_host: Some(true),
+        ..profile.clone()
+    };
+    match connect(&willing, root.path()).err().unwrap() {
+        ConnectError::ChangedKey { key, known } => {
+            assert_eq!(known, Some((file.clone(), 2)));
+            assert_eq!(key.host, name);
+            assert_eq!(key.kind, "ssh-ed25519");
+            assert_eq!(Some(key.fingerprint), profile.expected_fingerprint);
+        }
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+}
+
+#[test]
+fn two_ports_of_a_host_have_keys_of_their_own() {
+    let root = tempfile::tempdir().unwrap();
+    let (one, two) = (root.path().join("one"), root.path().join("two"));
+    std::fs::create_dir(&one).unwrap();
+    std::fs::create_dir(&two).unwrap();
+    let Some((_first, first)) = start_sshd(&one) else {
+        return;
+    };
+    let Some((_second, second)) = start_sshd(&two) else {
+        return;
+    };
+    let file = root.path().join("ssh").join("known_hosts");
+    for profile in [&first, &second, &first, &second] {
+        connect(profile, root.path()).unwrap();
+    }
+    let line = |profile: &RemoteProfile, dir: &Path| {
+        format!(
+            "[127.0.0.1]:{} {}\n",
+            profile.port,
+            public(&dir.join("host"))
+        )
+    };
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        line(&first, &one) + &line(&second, &two)
+    );
+}
