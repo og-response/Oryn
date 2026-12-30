@@ -526,6 +526,8 @@ fn a_hidden_pane_holds_no_folder_and_shows_what_changed_when_it_comes_back() {
     desk.press("cmd-\\");
     desk.browser.window.visit(here);
     desk.wait_for("here.txt");
+    // A folder that moves while it opens does not open.
+    desk.wait_for("deep, files on the right");
     desk.press("cmd-\\");
     // Windows renames no folder while one in it is watched. The watch ends on a thread of its own.
     let (above, moved) = (root.join("above"), root.join("moved"));
