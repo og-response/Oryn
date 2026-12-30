@@ -111,7 +111,7 @@ impl Default for View {
     }
 }
 
-/// How the files are shown. It applies to every folder.
+/// How the files are shown. It applies to every folder of a pane.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FileView {
     pub mode: Mode,
