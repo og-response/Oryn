@@ -19,6 +19,7 @@ mod menus;
 mod message;
 mod names;
 mod panels;
+mod path;
 mod pictures;
 mod quick;
 mod rename;
