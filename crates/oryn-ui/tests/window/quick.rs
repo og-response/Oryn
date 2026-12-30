@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use organza::{AccessNode, AccessValue, Image, Role, point, size};
-use oryn_ui::{Contents, Line, Mode, ReadRequest, Tone, Way, Work};
+use oryn_ui::{Contents, Line, Mode, ReadRequest, Settings, Tone, ToolbarPlace, Way, Work};
 
 use crate::stage::{COMMAND, SHIFT, Stage};
 
@@ -455,4 +455,43 @@ fn it_closes_when_another_folder_opens_behind_it() {
     stage.settle();
     assert!(stage.view().is_none());
     assert_eq!(stage.tiles(), ["one.jpg", "two.jpg"]);
+}
+
+#[test]
+fn it_stands_above_the_window_wherever_the_buttons_of_the_toolbar_are() {
+    use ToolbarPlace::{Bottom, Left, Right, Top};
+    for toolbar in [Top, Bottom, Left, Right] {
+        let mut stage = Stage::new(Mode::List);
+        let settings = Settings {
+            toolbar,
+            shortcuts: true,
+            ..Settings::default()
+        };
+        stage.window.set_settings(&mut stage.ui, settings, None);
+        stage.settle();
+        let asked = stage.quick("b.txt");
+        stage.answer(asked.ticket, Ok(lines(&["one"])));
+        // In the smaller window the sidebar goes, and the buttons are built again.
+        for (width, height) in [(1200., 800.), (640., 420.), (1200., 800.)] {
+            stage.ui.set_viewport(size(width, height), 2.);
+            stage.settle();
+            let view = stage.view().expect("Quick View").bounds;
+            let middle = view.center();
+            assert_eq!(
+                (middle.x, middle.y),
+                (width / 2., height / 2.),
+                "{toolbar:?}"
+            );
+            assert!(view.x > 0. && view.y > 0., "{toolbar:?}: {view:?}");
+            assert!(stage.shows("one"), "{toolbar:?}");
+            assert!(stage.node(Role::Group, "Toolbar").is_none(), "{toolbar:?}");
+        }
+        stage.key("down");
+        assert_eq!(stage.title(), "c.pdf", "{toolbar:?}");
+        stage.key("escape");
+        assert!(stage.view().is_none());
+        assert!(stage.node(Role::Group, "Toolbar").is_some());
+        assert_eq!(stage.selected(), ["c.pdf"]);
+        assert_eq!(stage.ui.focused(), Some(stage.files().id), "{toolbar:?}");
+    }
 }
