@@ -40,7 +40,7 @@ pub enum Comparer {
     Command(String),
 }
 
-/// Where the buttons of the toolbar are. The path and the search do not go with them.
+/// Where the buttons of the toolbar are. The path and the search do not move with them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ToolbarPlace {
     #[default]
@@ -84,7 +84,7 @@ const COMMAND: &str = "The two files come at its end.";
 
 const POSITION: &str = "Position";
 const POSITION_ABOUT: &str =
-    "Where the buttons of the toolbar are. The path and the search stay where they are.";
+    "Where the buttons of the toolbar are. The path and the search do not move with them.";
 
 const SHORTCUTS: &str = "Show shortcuts";
 const SHORTCUTS_ABOUT: &str = "On the buttons of the toolbar that have one.";
