@@ -1336,7 +1336,7 @@ fn the_panel_says_so_when_nothing_can_look_for_updates() {
 /// The two files "a" and "b" of a folder.
 fn two_files() -> Work {
     Work::Compare(["a", "b"].map(|name| Place::Inside {
-        parent: "/files".into(),
+        parent: std::env::temp_dir().to_string_lossy().into(),
         name: name.into(),
     }))
 }
@@ -1348,8 +1348,8 @@ fn two_files_are_compared_beside_the_window_with_the_program_that_is_chosen() {
     let gate = Mutex::new(gate);
     desk.browser.compare = Some(Arc::new(move |[first, second], with| {
         let _ = gate.lock().expect("the gate").recv();
-        let right = [Path::new("/files/a"), Path::new("/files/b")];
-        assert_eq!([first, second], right);
+        let right = ["a", "b"].map(|name| std::env::temp_dir().join(name));
+        assert_eq!([first, second], [&right[0], &right[1]]);
         format!("{with:?}")
     }));
     let with = Comparer::Program("Meld".into());
@@ -1591,4 +1591,58 @@ fn the_next_start_opens_the_folder_and_not_the_results() {
     desk.wait_for("Searching…");
     let state = State::of(&desk.browser.window);
     assert_eq!((state.folder, state.other), (before, None));
+}
+
+#[test]
+fn nothing_is_done_in_a_folder_that_is_not_known() {
+    let files = Selected {
+        folder: String::new(),
+        names: vec!["Cargo.toml".into()],
+    };
+    let folder = String::new;
+    let works = [
+        Work::Open(files.clone()),
+        Work::Copy {
+            files: files.clone(),
+            moves: true,
+        },
+        Work::Paste {
+            folder: folder(),
+            moves: false,
+        },
+        Work::Send {
+            files: files.clone(),
+            moves: true,
+            to: std::env::temp_dir(),
+        },
+        Work::Put {
+            files: vec!["Cargo.toml".into()],
+            to: Place::At(std::env::temp_dir().to_string_lossy().into()),
+            moves: true,
+        },
+        Work::Put {
+            files: vec![std::env::temp_dir().join("a")],
+            to: Place::At(String::new()),
+            moves: false,
+        },
+        Work::NewFolder {
+            folder: folder(),
+            name: "a".into(),
+        },
+        Work::Rename {
+            folder: "here".into(),
+            names: vec![("Cargo.toml".into(), "a".into())],
+        },
+        Work::Trash(files.clone()),
+        Work::Delete(files),
+    ];
+    for work in works {
+        let mut desk = Desk::new();
+        let words = format!("{work:?}");
+        desk.browser.work(&mut desk.ui, work);
+        desk.frame();
+        assert!(desk.shows("the folder is not known"), "{words}");
+        assert!(desk.browser.worker.is_none(), "{words}");
+        assert!(desk.browser.cut.is_empty() && desk.ui.copied_files().is_empty());
+    }
 }

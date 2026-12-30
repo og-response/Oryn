@@ -146,6 +146,38 @@ pub enum Work {
     Quit,
 }
 
+impl Work {
+    /// Whether the paths of all files and folders in it are whole. The others
+    /// would start in the folder that Oryn runs in.
+    pub(crate) fn is_whole(&self) -> bool {
+        let whole = |folder: &str| Path::new(folder).is_absolute();
+        match self {
+            Work::Open(files) | Work::Trash(files) | Work::Delete(files) => whole(&files.folder),
+            Work::Permit { files, .. } => whole(&files.folder),
+            Work::Copy { files, .. } => whole(&files.folder),
+            Work::Send { files, to, .. } => whole(&files.folder) && to.is_absolute(),
+            Work::Put { files, to, .. } => {
+                files.iter().all(|file| file.is_absolute()) && to.path().is_absolute()
+            }
+            Work::Compare(files) => files.iter().all(|file| file.path().is_absolute()),
+            Work::Paste { folder, .. }
+            | Work::NewFolder { folder, .. }
+            | Work::Rename { folder, .. } => whole(folder),
+            Work::FindFolder { .. }
+            | Work::ChooseFolder { .. }
+            | Work::Search { .. }
+            | Work::FindComparers
+            | Work::Undo(_)
+            | Work::Pin { .. }
+            | Work::Set(_)
+            | Work::Stop
+            | Work::Settle(_)
+            | Work::Update
+            | Work::Quit => true,
+        }
+    }
+}
+
 /// The folder that a path leads to.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct FoundPath {

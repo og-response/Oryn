@@ -339,6 +339,11 @@ impl Browser {
     }
 
     fn work(&mut self, ui: &mut Ui, work: Work) {
+        if !work.is_whole() {
+            return self
+                .window
+                .say(ui, "Nothing was done, as the folder is not known");
+        }
         let task = match work {
             Work::Open(files) => return self.open(&files),
             Work::Compare(files) => return self.compare(ui, &files),
