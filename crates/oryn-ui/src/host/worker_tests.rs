@@ -199,5 +199,5 @@ fn nothing_begins_after_the_close() {
     worker.close();
     assert!(!room.at("b 2.txt").exists());
     let ended = |said: &News| matches!(said, News::Done(_));
-    assert!(told.try_iter().filter(ended).count() <= 1, "the first one");
+    assert_eq!(told.try_iter().filter(ended).count(), 1, "the first one");
 }

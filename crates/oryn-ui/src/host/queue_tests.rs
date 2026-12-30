@@ -143,3 +143,22 @@ fn a_file_without_a_folder_above_it_holds_nobody() {
     drop(known(&queue, &Task::Trash(vec![PathBuf::from("/")])));
     assert!(!queue.is_busy());
 }
+
+#[test]
+fn work_that_has_ended_holds_the_next_one_until_it_is_told() {
+    let queue = Queue::default();
+    let first = known(&queue, &trash("a"));
+    first.end();
+    assert!(!queue.is_busy());
+    let second = join(&queue, true);
+    assert!(!second.follows_later_than(0));
+    second.claim(Reach::of(&trash("a")));
+    thread::scope(|scope| {
+        let (sender, heard) = channel();
+        let second = &second;
+        scope.spawn(move || sender.send(second.begin(Disks::default())));
+        waits(&heard);
+        drop(first);
+        assert_eq!(heard.recv_timeout(LONG), Ok(true));
+    });
+}

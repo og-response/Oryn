@@ -48,6 +48,16 @@ impl Notes {
             number,
         })
     }
+
+    #[cfg(test)]
+    pub fn text(&self) -> Option<String> {
+        let mut page = locked(&self.page);
+        let file = &mut page.as_mut()?.file;
+        file.rewind().ok()?;
+        let mut text = String::new();
+        file.read_to_string(&mut text).ok()?;
+        Some(text)
+    }
 }
 
 impl Page {

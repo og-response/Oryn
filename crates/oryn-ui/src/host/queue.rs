@@ -13,6 +13,7 @@ struct Ticket {
     disks: Option<Arc<Disks>>,
     asked: Instant,
     waits: bool,
+    ended: bool,
     stop: Arc<AtomicBool>,
 }
 
@@ -73,6 +74,7 @@ impl Queue {
             disks: None,
             asked: Instant::now(),
             waits: true,
+            ended: false,
             stop: stop.clone(),
         });
         (number, stop)
@@ -93,7 +95,7 @@ impl Queue {
     }
 
     pub fn is_busy(&self) -> bool {
-        !self.line().tickets.is_empty()
+        self.line().tickets.iter().any(|ticket| !ticket.ended)
     }
 
     pub fn waiting(&self) -> usize {
@@ -154,7 +156,7 @@ impl Turn<'_> {
     pub fn follows_later_than(&self, job: u64) -> bool {
         let line = self.queue.line();
         let mut before = line.before(self.number);
-        before.any(|ticket| ticket.undoable && ticket.number > job)
+        before.any(|ticket| ticket.undoable && !ticket.ended && ticket.number > job)
     }
 
     pub fn claim(&self, reach: Reach) {
@@ -189,11 +191,10 @@ impl Turn<'_> {
         goes
     }
 
-    pub fn leave(&self) {
-        let mut line = self.queue.line();
-        line.tickets.retain(|ticket| ticket.number != self.number);
-        drop(line);
-        self.queue.moved.notify_all();
+    pub fn end(&self) {
+        if let Some(ticket) = self.queue.line().find(self.number) {
+            ticket.ended = true;
+        }
     }
 
     fn met(&self) -> Vec<u64> {
@@ -213,7 +214,10 @@ impl Turn<'_> {
 
 impl Drop for Turn<'_> {
     fn drop(&mut self) {
-        self.leave();
+        let mut line = self.queue.line();
+        line.tickets.retain(|ticket| ticket.number != self.number);
+        drop(line);
+        self.queue.moved.notify_all();
     }
 }
 

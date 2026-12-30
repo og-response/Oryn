@@ -771,8 +771,9 @@ fn copies_that_were_not_finished_are_cleared_by_the_next_program() {
     let second = written.mark(&to[1..]).expect("a second one");
     drop(first);
     let left = format!("/of the other\0{}\0", to[1].display());
-    assert_eq!(fs::read(&own).expect("it"), left.as_bytes());
+    assert_eq!(written.text(), Some(left));
     drop(second);
+    assert_eq!(written.text(), None);
     assert_eq!(fs::read(&own).expect("it"), b"/of the other\0");
     fs::remove_file(own).expect("it");
     fs::write(

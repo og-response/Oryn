@@ -95,7 +95,7 @@ impl Crew {
     fn take(self: &Arc<Self>, turn: &Turn, task: Task) {
         let done = catch_unwind(AssertUnwindSafe(|| self.work(turn, task)));
         if let Some(outcome) = done.unwrap_or_else(|_| Some(says(BROKEN.into()))) {
-            turn.leave();
+            turn.end();
             self.board.end(turn.number, outcome, self.queue.waiting());
         }
     }
