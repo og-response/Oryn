@@ -9,7 +9,7 @@
 | Backspace, Alt+Up, Ctrl+Up | Cmd+Up | Parent folder |
 | Alt+Left, Alt+Right, Ctrl+[, Ctrl+] | Cmd+Left, Cmd+Right, Cmd+[, Cmd+] | Back, forward |
 | Ctrl+L | Cmd+L | Type the path of a folder or a file; Enter opens the folder, or selects the file in its folder; Esc brings the path back |
-| Ctrl+F | Cmd+F | Search in this folder |
+| Ctrl+F | Cmd+F | Search in this folder by a part of the name or a pattern such as `*.txt` |
 | Ctrl+Shift+F | Cmd+Shift+F | Search in this folder and all below it, by name, text, size and date |
 | Ctrl+1, Ctrl+2 | Cmd+1, Cmd+2 | List, grid |
 | Ctrl+H | Cmd+Shift+. | Show or hide hidden files |

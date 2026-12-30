@@ -123,6 +123,26 @@ fn a_column_sorts_and_a_second_click_turns_it_round() {
 }
 
 #[test]
+fn the_search_field_takes_a_pattern_for_the_whole_name() {
+    for mode in [Mode::List, Mode::Grid] {
+        let mut stage = Stage::new(mode);
+        stage.key_with("f", COMMAND);
+        stage.type_text("*.TXT");
+        assert_eq!(stage.tiles(), ["b.txt"]);
+        stage.key("enter");
+        stage.key_with("a", COMMAND);
+        assert!(stage.has_text("1 of 1 selected, 3 KB"));
+        stage.key_with("f", COMMAND);
+        stage.ui.edit(EditCommand::SelectAll);
+        stage.type_text("?.t");
+        assert!(stage.tiles().is_empty());
+        assert!(stage.has_text("Nothing here matches “?.t”"));
+        stage.key("escape");
+        assert_eq!(stage.tiles().len(), 5);
+    }
+}
+
+#[test]
 fn the_search_field_filters_and_escape_brings_all_files_back() {
     let mut stage = Stage::new(Mode::Grid);
     assert!(stage.send_key("cmd-f"));

@@ -1244,8 +1244,11 @@ fn a_typed_file_is_selected_in_a_tab_beside_the_results() {
 fn results_are_searched_by_name_and_are_not_read_again() {
     let mut stage = results(Mode::List);
     stage.key_with("f", COMMAND);
-    stage.type_text("b.t");
-    assert_eq!(stage.tiles(), ["b.txt", "b.txt"]);
+    for text in ["b.t", "*.txt"] {
+        stage.ui.edit(EditCommand::SelectAll);
+        stage.type_text(text);
+        assert_eq!(stage.tiles(), ["b.txt", "b.txt"], "{text}");
+    }
     stage.key("escape");
     assert_eq!(stage.tiles().len(), 6);
     let watched: Vec<&str> = stage.window.folders().collect();

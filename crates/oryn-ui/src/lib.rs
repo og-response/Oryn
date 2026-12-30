@@ -20,6 +20,7 @@ mod message;
 mod names;
 mod panels;
 mod path;
+mod pattern;
 mod pictures;
 mod properties;
 mod quick;

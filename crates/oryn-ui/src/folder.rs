@@ -6,6 +6,7 @@ use organza_files::{Listing, Sort, local_time};
 
 use crate::format;
 use crate::message::Step;
+use crate::pattern::Pattern;
 use crate::results::Results;
 use crate::search::Hit;
 use crate::selection::Selection;
@@ -198,8 +199,8 @@ impl Open {
         }
     }
 
-    /// Shows the files with `filter` in their names. The selection goes, so
-    /// that no file is selected that is not shown.
+    /// Shows the files with `filter` in their names, or those that fit it as a
+    /// pattern. The selection goes, so that no file is selected that is not shown.
     pub fn filter(&mut self, filter: String) {
         self.selection.clear();
         self.order = arranged(&self.entries, self.arrangement, &filter);
@@ -254,6 +255,15 @@ impl Open {
 fn arranged(entries: &Listing, arrangement: Arrangement, filter: &str) -> Vec<u32> {
     let Arrangement { sort, hidden } = arrangement;
     let mut order = entries.order(sort, filter);
+    if let Some(pattern) = Pattern::new(filter) {
+        // A name may have a real `*` or `?`, and is found by a part of it as well.
+        let mut found = pattern.fits(entries);
+        for entry in order {
+            found[entry as usize] = true;
+        }
+        order = entries.order(sort, "");
+        order.retain(|&entry| found[entry as usize]);
+    }
     if !hidden {
         order.retain(|&entry| !entries.get(entry as usize).hidden);
     }
@@ -462,7 +472,7 @@ impl Tab {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use organza_files::{Entry, ListingBuilder};
+    use organza_files::{Entry, ListingBuilder, SortKey};
 
     use super::*;
 
@@ -515,6 +525,39 @@ pub(crate) mod tests {
         assert_eq!(open.gone.as_deref(), Some("gone"));
         assert_eq!(open.selection.count() + open.order.len(), 0);
         assert!(open.refresh(Ok(folder(&[]))).is_some() && open.gone.is_none());
+    }
+
+    #[test]
+    fn a_pattern_also_finds_names_that_have_it_as_it_is_written() {
+        let names = ["a.txt", "b*.txt.bak", "c?.md", "cd.md", ".e.txt", "f/"];
+        let entries = listing(&names);
+        let found = |arrangement, filter| {
+            let order = arranged(&entries, arrangement, filter);
+            let names = order.iter().map(|&i| entries.get(i as usize).name);
+            names.collect::<Vec<_>>().join(" ")
+        };
+        let all = Arrangement {
+            hidden: true,
+            sort: Sort {
+                key: SortKey::Size,
+                descending: true,
+            },
+        };
+        for (filter, right, with_hidden) in [
+            ("*.txt", "a.txt b*.txt.bak", ".e.txt b*.txt.bak a.txt"),
+            ("?.m", "c?.md", "c?.md"),
+            ("c?.md", "c?.md cd.md", "cd.md c?.md"),
+            (
+                "*",
+                "f a.txt b*.txt.bak c?.md cd.md",
+                "f .e.txt cd.md c?.md b*.txt.bak a.txt",
+            ),
+            (".txt", "a.txt b*.txt.bak", ".e.txt b*.txt.bak a.txt"),
+            (" ", "", ""),
+        ] {
+            assert_eq!(found(Arrangement::default(), filter), right, "{filter}");
+            assert_eq!(found(all, filter), with_hidden, "{filter}");
+        }
     }
 
     #[test]

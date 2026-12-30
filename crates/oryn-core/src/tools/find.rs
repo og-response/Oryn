@@ -85,7 +85,13 @@ fn name_regex(q: &FindQuery) -> Result<Option<Regex>, String> {
         return Ok(None);
     }
     let name = pattern(&words, q.case_sensitive);
-    name.map(Some).map_err(|why| format!("Name: {why}"))
+    name.map(Some).map_err(|why| {
+        // As in "*.txt", which is no regular expression.
+        if q.regex && q.name.starts_with(['*', '?']) {
+            return "Name: Turn off Regular expressions to use * and ? as in *.txt".into();
+        }
+        format!("Name: {why}")
+    })
 }
 
 fn content_regex(q: &FindQuery) -> Result<Option<Regex>, String> {
@@ -393,6 +399,12 @@ mod tests {
         };
         let trouble = |q| Finder::new(q).err().unwrap();
         assert_eq!(trouble(q("(", "", true)), "Name: unclosed group");
+        let turn_off = "Name: Turn off Regular expressions to use * and ? as in *.txt";
+        for name in ["*.txt", "?a", "*.txt *.md"] {
+            assert_eq!(trouble(q(name, "", true)), turn_off, "{name}");
+            assert!(Finder::new(q(name, "", false)).is_ok(), "{name}");
+        }
+        assert!(Finder::new(q(r".*\.txt", "", true)).is_ok());
         assert_eq!(trouble(q("", "[", true)), "Text: unclosed character class");
         assert!(
             Finder::new(q("(a[", "(", false)).is_ok(),
