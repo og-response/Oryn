@@ -698,10 +698,14 @@ impl Window {
     }
 
     fn switch_pane(&mut self, ui: &mut Ui) {
-        let Some(other) = self.other.as_mut().filter(|other| other.shown) else {
+        if !self.other.as_ref().is_some_and(|other| other.shown) {
             return;
-        };
-        std::mem::swap(&mut self.pane, other);
+        }
+        // The field is for the pane that is active until now.
+        self.close_path(ui);
+        if let Some(other) = &mut self.other {
+            std::mem::swap(&mut self.pane, other);
+        }
         self.right = !self.right;
         self.show_panes(ui);
         self.tabs_moved = true;
