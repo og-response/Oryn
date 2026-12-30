@@ -86,7 +86,7 @@ impl Theme {
                 accent: rgb(0x6B97FF),
                 fill: rgb(0x2F5FE3),
                 selected: rgba(0x5B8CFF3D),
-                resting: rgb(0x383B45),
+                resting: rgb(0x2F323B),
                 paper: rgb(0xF4F5F9),
                 fold: rgb(0xCDD1DE),
                 danger: rgb(0xFF8A84),
@@ -106,7 +106,7 @@ impl Theme {
                 accent: rgb(0x2F5FE3),
                 fill: rgb(0x2F5FE3),
                 selected: rgba(0x2F5FE326),
-                resting: rgb(0xD3D6E0),
+                resting: rgb(0xE6E8EE),
                 paper: rgb(0xFFFFFF),
                 fold: rgb(0xD5D8E3),
                 danger: rgb(0xBE2F2B),
@@ -136,7 +136,7 @@ mod tests {
     }
 
     #[test]
-    fn what_is_selected_beside_stands_out_and_can_be_read() {
+    fn what_is_selected_beside_stands_out_less_than_here_and_more_than_under_the_mouse() {
         for theme in [Theme::Dark, Theme::Light] {
             let colors = theme.palette();
             let ratio = |a: Color, b: Color| {
@@ -145,7 +145,9 @@ mod tests {
             };
             let resting = ratio(colors.resting, colors.window);
             let hover = ratio(colors.hover, colors.window);
-            assert!(resting - 1. > 3. * (hover - 1.), "{theme:?}");
+            assert!(resting - 1. > 1.5 * (hover - 1.), "{theme:?}");
+            let selected = ratio(colors.selected, colors.window);
+            assert!(selected > resting, "{theme:?}");
             for text in [colors.text, colors.muted] {
                 assert!(ratio(text, colors.resting) >= 4.5, "{theme:?}");
             }
