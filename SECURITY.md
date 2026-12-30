@@ -1,43 +1,44 @@
 # Security Policy
 
-## Supported Versions
+## Supported versions
+
+Oryn updates itself to the latest release, and only the latest release gets security fixes. It has not reached 1.0 yet, so anything older is unsupported.
 
 | Version | Supported |
 | --- | --- |
-| 1.x (latest) | Yes |
+| Latest release | Yes |
+| Anything older | No |
 
-## Reporting a Vulnerability
+## Reporting a vulnerability
 
-If you discover a security vulnerability in Oryn, **please do not open a public issue**.
+Please don't open a public issue for a security problem.
 
-Instead, report it privately:
+Report it privately through GitHub: open the [Security tab](https://github.com/og-response/Oryn/security/advisories) and click **Report a vulnerability**. That starts a private advisory only the maintainer can see.
 
-1. **GitHub Security Advisories** (preferred) — go to the [Security tab](https://github.com/og-response/Oryn/security/advisories) and click **"Report a vulnerability"**.
-2. **Email** — contact the maintainers directly at the email listed in the GitHub profile.
+I'll acknowledge it as soon as I can and keep you posted while I work on a fix. Please give me a reasonable window to release one before you write about it in public.
 
-We will acknowledge receipt within 48 hours and aim to release a fix within 7 days for critical issues.
+## How Oryn is built
 
-## Security Model
+Oryn is a native desktop program written in Rust. It draws its own window and widgets through Organza; there is no web view, no HTML or JavaScript, and no IPC bridge. The usual web surface — a Content Security Policy, the DOM, XSS, a renderer talking to a backend — does not exist here. The window crate is `#![forbid(unsafe_code)]`; `unsafe` lives only in the platform and OS-facing layers.
 
-Oryn is a desktop application built with [Tauri 2](https://v2.tauri.app). Its security relies on:
+What the app leans on:
 
-- **Content Security Policy (CSP)** — enforced in both production and development builds via `tauri.conf.json`.
-- **Local bundled frontend** — the webview renderer loads only local bundled assets without external scripts or stylesheets.
-- **HTML escaping** — user-controlled strings (file paths, error messages) are escaped before DOM insertion.
-- **Path & Archive validation** — file operations and archive extraction validate output paths, reject symlink parent traversal, and bound entry counts and extraction sizes. File writes go through a temp file + atomic rename so a destination symlink is replaced rather than written through. These checks are best-effort against a *local, single-user* threat model; they do not claim to close every filesystem-level TOCTOU race an attacker with concurrent write access to a target directory could contrive.
+- **File operations.** A copy or a move is written under a hidden name and then renamed into place, so nobody sees half a file and a failed one leaves nothing behind. Delete and the file listing follow no symlink and do not cross into another disk mounted inside a folder, so an action stays inside what you pointed it at. These are best-effort against a local attacker racing you for write access to the same folder; they do not claim to close every filesystem TOCTOU.
+- **Previews.** Quick View shows the contents of files you did not write — text, Markdown and images. Image decoding is bounded in size, and a link in a previewed Markdown file does nothing when clicked: it opens no URL and runs no program.
+- **Updates.** Oryn updates only from its own GitHub releases. The checksums of a release are signed with an Ed25519 key whose private half exists only as a repository secret; Oryn checks that signature before it downloads anything, and the SHA-256 of the download afterwards. A release that is unsigned, signed with the wrong key, or whose checksum does not match is refused.
 
 ## Scope
 
-The following are considered in-scope for security reports:
+In scope:
 
-- Path traversal or file-system escape bugs
-- IPC permission bypass
-- CSP bypass or XSS via crafted filenames
-- Arbitrary code execution from user-controlled input
-- Credential or sensitive data leaks
+- Escaping the folder you are acting in, or following a link out of it, to read or change files elsewhere.
+- Running code from opening, listing or previewing a file.
+- Getting Oryn to install an update that its signature or checksum should have rejected.
+- Leaking your files or other data off the machine.
 
 Out of scope:
 
-- Issues that require physical access to the machine
-- Social engineering
-- Denial of service on the local machine (the app already has full local file access by design)
+- Anything that needs an account on, or physical access to, a machine you do not already control (Oryn runs with your own file access by design).
+- Social engineering.
+- Making the app slow, hang or crash on a pathological file, with no other effect.
+- Problems that appear only with settings or input an attacker cannot reach.
