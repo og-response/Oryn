@@ -155,6 +155,22 @@ pub struct Outcome {
     pub undo: Option<u64>,
     /// The files that are new, to select them.
     pub made: Option<Selected>,
+    /// What could not be done. The words name the first of it.
+    pub troubles: Troubles,
+}
+
+/// Files that something could not be done with.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Troubles {
+    pub count: usize,
+    /// These files, or the first ones when there are very many.
+    pub list: Vec<Trouble>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Trouble {
+    pub path: String,
+    pub why: String,
 }
 
 /// Files whose names are taken where they go to.

@@ -136,6 +136,8 @@ pub(crate) enum Message {
     Undo,
     /// Undo what the row at the bottom speaks of.
     UndoThis,
+    /// List what could not be done of what the row at the bottom speaks of.
+    ShowTroubles,
     /// Stop what the host does.
     Stop,
     /// Go on with the update of Oryn.
@@ -202,11 +204,12 @@ impl Message {
         Message::InPane(list, Box::new(self))
     }
 
-    /// Whether the user does something with it, and not only goes on with the press before.
+    /// Whether the user does something with it, and not only goes on with the
+    /// press before or looks closer at what the row at the bottom says.
     pub fn is_new(&self) -> bool {
         !matches!(
             self,
-            Message::Release | Message::Carry(_) | Message::Over(_)
+            Message::Release | Message::Carry(_) | Message::Over(_) | Message::ShowTroubles
         )
     }
 }

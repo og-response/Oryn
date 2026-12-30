@@ -13,6 +13,7 @@ use crate::properties::PropertiesDialog;
 use crate::rename::RenameDialog;
 use crate::send::SendDialog;
 use crate::theme::{DELETE, VEIL};
+use crate::troubles::TroublesDialog;
 
 /// The dialog that is open.
 pub(crate) enum Dialog {
@@ -22,6 +23,7 @@ pub(crate) enum Dialog {
     Delete(DeleteDialog),
     Send(SendDialog),
     Properties(Box<PropertiesDialog>),
+    Troubles(TroublesDialog),
 }
 
 impl Dialog {
@@ -33,6 +35,7 @@ impl Dialog {
             Dialog::Delete(dialog) => dialog.node,
             Dialog::Send(dialog) => dialog.node,
             Dialog::Properties(dialog) => dialog.node,
+            Dialog::Troubles(dialog) => dialog.node,
         }
     }
 
@@ -42,6 +45,7 @@ impl Dialog {
             Dialog::Name(_) | Dialog::Delete(_) | Dialog::Send(_) | Dialog::Properties(_) => {}
             Dialog::Rename(dialog) => dialog.settle(ui),
             Dialog::Clash(dialog) => dialog.settle(ui),
+            Dialog::Troubles(dialog) => dialog.settle(ui),
         }
     }
 }

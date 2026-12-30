@@ -31,7 +31,7 @@ use crate::panels::ViewPanel;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
 use crate::settings::{Comparer, Setting, Settings, SettingsPanel, ToolbarPlace};
 use crate::sidebar::{self, PlaceGroup, Sidebar};
-use crate::status::{Offer, Status};
+use crate::status::Status;
 use crate::system::{MAC, folded};
 use crate::tools;
 use crate::view::{FileView, ICON, OtherPane, View};
@@ -1263,9 +1263,7 @@ impl Window {
         let mut says = self.jobs.say();
         let typed = self.typed.as_ref().and_then(TypedPath::says);
         if let Some(why) = typed.or(tab.trouble.as_deref()) {
-            // Work that goes on can be stopped all the same.
-            let stop = says.and_then(|(_, offer)| offer.filter(|o| *o == Offer::Stop));
-            says = Some((why, stop));
+            says = Some((why, self.jobs.offers(true)));
         }
         self.parts.status.show(ui, &tab.open, says);
     }

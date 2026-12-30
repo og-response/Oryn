@@ -77,11 +77,11 @@ fn resize(stage: &mut Stage, width: f32) {
 fn made(folder: &str, names: &[&str]) -> Outcome {
     Outcome {
         words: "Copied".into(),
-        undo: None,
         made: Some(Selected {
             folder: folder.into(),
             names: names.iter().map(|name| name.to_string()).collect(),
         }),
+        ..Outcome::default()
     }
 }
 

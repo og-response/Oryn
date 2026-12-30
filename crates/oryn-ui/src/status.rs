@@ -12,10 +12,12 @@ use crate::message::Message;
 use crate::system::TRASH;
 
 /// What can be done about the last thing.
-#[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Offer {
-    Undo,
-    Stop,
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Offers {
+    pub undo: bool,
+    pub stop: bool,
+    /// List what could not be done.
+    pub troubles: bool,
 }
 
 pub(crate) struct Status {
@@ -25,6 +27,7 @@ pub(crate) struct Status {
     actions: Slot,
     /// The actions that a narrow window leaves to the menu of the files.
     more: Slot,
+    troubles: Slot,
     undo: Slot,
     stop: Slot,
     update: Slot,
@@ -39,6 +42,7 @@ impl Status {
             words: Slot::default(),
             actions: Slot::default(),
             more: Slot::default(),
+            troubles: Slot::default(),
             undo: Slot::default(),
             stop: Slot::default(),
             update: Slot::default(),
@@ -97,6 +101,7 @@ impl Status {
             .border_t(1.)
             .border_color(kit.colors.line)
             .child(line("").slot(&self.words).flex_1().tabular_numbers())
+            .child(offer("Show all", Message::ShowTroubles, &self.troubles))
             .child(offer("Undo", Message::UndoThis, &self.undo))
             .child(offer("Stop", Message::Stop, &self.stop))
             .child(actions)
@@ -128,7 +133,7 @@ impl Status {
 
     /// Shows what is selected, or how many files there are. What there is to
     /// say comes first: why a folder did not open, or how the work goes.
-    pub fn show(&self, ui: &mut Ui, open: &Open, says: Option<(&str, Option<Offer>)>) {
+    pub fn show(&self, ui: &mut Ui, open: &Open, says: Option<(&str, Offers)>) {
         let (all, count, size) = (
             open.order.len(),
             open.selection.count(),
@@ -156,9 +161,13 @@ impl Status {
             if loud { colors.text } else { colors.muted },
         );
         show(ui, at(&self.actions), Display::Flex, count > 0);
-        let offered = says.and_then(|(_, offer)| offer);
-        for (slot, offer) in [(&self.undo, Offer::Undo), (&self.stop, Offer::Stop)] {
-            show(ui, at(slot), Display::Flex, offered == Some(offer));
+        let offers = says.map_or(Offers::default(), |(_, offers)| offers);
+        for (slot, offered) in [
+            (&self.troubles, offers.troubles),
+            (&self.undo, offers.undo),
+            (&self.stop, offers.stop),
+        ] {
+            show(ui, at(slot), Display::Flex, offered);
         }
     }
 }

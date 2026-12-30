@@ -1,7 +1,9 @@
 //! What the window asks the host to do with files, and what it says about it.
 
-use organza::{AccessValue, EditCommand, KeyModifiers, PointerButton, Role};
-use oryn_ui::{Choice, Clash, Clashes, Facts, Mode, Outcome, Place, Selected, Work};
+use organza::{AccessValue, EditCommand, Event, KeyModifiers, PointerButton, Role, point};
+use oryn_ui::{
+    Choice, Clash, Clashes, Facts, Mode, Outcome, Place, Selected, Trouble, Troubles, Work,
+};
 
 use crate::stage::{COMMAND, SHIFT, Stage, folder};
 
@@ -468,7 +470,7 @@ fn the_work_is_shown_with_a_way_to_stop_it_and_then_to_undo_it() {
     let outcome = Outcome {
         words: "Copied 2 items to Work".into(),
         undo: Some(7),
-        made: None,
+        ..Outcome::default()
     };
     stage.window.worked(&mut stage.ui, outcome.clone());
     stage.settle();
@@ -483,6 +485,120 @@ fn the_work_is_shown_with_a_way_to_stop_it_and_then_to_undo_it() {
 }
 
 #[test]
+fn all_that_could_not_be_done_can_be_listed() {
+    let mut stage = Stage::new(Mode::List);
+    let trouble = |n: usize| Trouble {
+        path: format!("/home/Photos/{n}.jpg"),
+        why: format!("reason {n}"),
+    };
+    let words = "Deleted 1 of 4 items. 0.jpg: reason 0";
+    let end = |stage: &mut Stage, count: usize, listed: usize| {
+        let list = (0..listed).map(trouble).collect();
+        let outcome = Outcome {
+            words: words.into(),
+            undo: Some(7),
+            troubles: Troubles { count, list },
+            ..Outcome::default()
+        };
+        stage.window.worked(&mut stage.ui, outcome);
+        stage.frame();
+        assert!(stage.node(Role::Button, "Undo").is_some());
+    };
+    end(&mut stage, 1, 1);
+    assert!(stage.node(Role::Button, "Show all").is_none(), "it is said");
+    end(&mut stage, 3, 3);
+    stage.click("Show all");
+    assert_eq!(dialog(&stage).as_deref(), Some("3 items had problems"));
+    for n in 0..3 {
+        let Trouble { path, why } = trouble(n);
+        assert!(stage.has_text(&path) && stage.has_text(&why));
+    }
+    stage.key("enter");
+    assert_eq!(dialog(&stage), None);
+    assert_eq!(stage.window.next_work(), None);
+    end(&mut stage, 5000, 1000);
+    stage.click("Show all");
+    let title = "5,000 items had problems";
+    assert_eq!(dialog(&stage).as_deref(), Some(title));
+    assert!(stage.has_text("The first 1,000 are listed"));
+    assert!(
+        !stage.has_text("reason 999"),
+        "only the rows in view are made"
+    );
+    let mut tree = stage.ui.access_tree().into_iter();
+    let first = tree.find(|n| n.label == "reason 0");
+    let pos = first.expect("the first row").bounds.center();
+    stage.ui.dispatch(Event::Scroll {
+        pos,
+        delta: point(0., 100_000.),
+    });
+    stage.frame();
+    assert!(stage.has_text("reason 999"));
+    stage.key("escape");
+    assert_eq!(dialog(&stage), None);
+}
+
+#[test]
+fn a_long_path_and_a_long_reason_are_listed_in_full() {
+    let mut stage = Stage::new(Mode::List);
+    let long = Trouble {
+        path: format!("/home/{}/a.jpg", "one-long-name".repeat(15)),
+        why: "the disk says something that takes many words, ".repeat(5) + "and stops",
+    };
+    let short = Trouble {
+        path: "/home/b.txt".into(),
+        why: "it is not there any more".into(),
+    };
+    let outcome = Outcome {
+        words: "Nothing deleted".into(),
+        troubles: Troubles {
+            count: 2,
+            list: vec![long.clone(), short.clone()],
+        },
+        ..Outcome::default()
+    };
+    stage.window.worked(&mut stage.ui, outcome);
+    stage.frame();
+    stage.click("Show all");
+    let tree = stage.ui.access_tree();
+    let height = |words: &str| {
+        let node = tree.iter().find(|n| n.label == words);
+        node.expect("it is listed").bounds.h
+    };
+    assert!(height(&long.path) > 1.5 * height(&short.path));
+    assert!(height(&long.why) > 1.5 * height(&short.why));
+}
+
+#[test]
+fn what_could_not_be_done_can_be_listed_beside_a_folder_that_does_not_open() {
+    let trouble = Trouble {
+        path: "/home/a.jpg".into(),
+        why: "it is not there any more".into(),
+    };
+    for (count, title) in [(1, "1 item had problems"), (2, "2 items had problems")] {
+        let mut stage = Stage::new(Mode::List);
+        stage.window.working(&mut stage.ui, "Copying 4 items, 45%");
+        stage.window.visit("/gone");
+        stage.settle();
+        let outcome = Outcome {
+            words: format!("Copied {} of 4 items to Work", 4 - count),
+            undo: Some(7),
+            troubles: Troubles {
+                count,
+                list: vec![trouble.clone(); count],
+            },
+            ..Outcome::default()
+        };
+        stage.window.worked(&mut stage.ui, outcome);
+        stage.frame();
+        assert!(stage.has_text("No such folder"));
+        assert!(stage.node(Role::Button, "Undo").is_none(), "of what?");
+        stage.click("Show all");
+        assert_eq!(dialog(&stage).as_deref(), Some(title));
+    }
+}
+
+#[test]
 fn what_is_said_during_the_work_is_not_lost_when_the_work_ends() {
     let mut stage = Stage::new(Mode::List);
     stage.window.working(&mut stage.ui, "Copying 2 items, 99%");
@@ -490,7 +606,7 @@ fn what_is_said_during_the_work_is_not_lost_when_the_work_ends() {
     let outcome = Outcome {
         words: "Copied 2 items to Work".into(),
         undo: Some(7),
-        made: None,
+        ..Outcome::default()
     };
     stage.window.worked(&mut stage.ui, outcome);
     stage.frame();
@@ -507,8 +623,8 @@ fn what_was_made_in_a_folder_that_is_still_opening_is_selected_too() {
     let late = stage.window.next_list().expect("asked");
     let outcome = Outcome {
         words: "Copied".into(),
-        undo: None,
         made: Some(selected("/home/Work", &["new.txt"])),
+        ..Outcome::default()
     };
     stage.disk[3].1.push("new.txt".into());
     stage.window.worked(&mut stage.ui, outcome);
@@ -527,6 +643,7 @@ fn what_was_made_is_selected_once_it_is_listed() {
         words: "Copied".into(),
         undo: Some(7),
         made: Some(selected(folder, names)),
+        ..Outcome::default()
     };
     stage.disk[1].1.extend(["d.txt".into(), "e.txt".into()]);
     let outcome = made("/home", &["e.txt", "d.txt"]);

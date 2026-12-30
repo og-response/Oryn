@@ -16,8 +16,9 @@ use crate::properties::ExamineRequest;
 use crate::rename::RenameDialog;
 use crate::rights::RightsPart;
 use crate::send::SendDialog;
-use crate::status::Offer;
-use crate::work::{Clashes, FoundPath, Outcome, Selected, Work};
+use crate::status::Offers;
+use crate::troubles::TroublesDialog;
+use crate::work::{Clashes, FoundPath, Outcome, Selected, Troubles, Work};
 
 /// The most files that open at once: each may bring a window.
 const OPEN: usize = 20;
@@ -35,6 +36,8 @@ pub(super) struct Jobs {
     done: Option<Outcome>,
     /// What the button Undo takes back.
     undo: Option<u64>,
+    /// What the button Show all lists.
+    troubles: Troubles,
     /// The new files, to select once their folder is listed with them.
     made: Option<Selected>,
     pub dialog: Option<Dialog>,
@@ -59,14 +62,23 @@ impl Jobs {
     }
 
     /// What the row at the bottom says about it, and the button for it.
-    pub fn say(&self) -> Option<(&str, Option<Offer>)> {
-        // Work that goes on can be stopped all the same.
-        let stop = self.doing.as_ref().map(|_| Offer::Stop);
-        if let Some(words) = self.said.as_ref().or(self.doing.as_ref()) {
-            return Some((words, stop));
+    pub fn say(&self) -> Option<(&str, Offers)> {
+        let done = self.done.as_ref().map(|done| &done.words);
+        let words = self.said.as_ref().or(self.doing.as_ref()).or(done)?;
+        Some((words, self.offers(false)))
+    }
+
+    /// The buttons in that row. Other words may stand there, so that these are `hidden`.
+    pub fn offers(&self, hidden: bool) -> Offers {
+        let ended = self.said.is_none() && self.doing.is_none();
+        let done = self.done.as_ref().filter(|_| ended);
+        // The words tell of a single one.
+        let told = if hidden { 0 } else { 1 };
+        Offers {
+            stop: self.doing.is_some(),
+            undo: !hidden && done.is_some_and(|done| done.undo.is_some()),
+            troubles: done.is_some() && self.troubles.count > told,
         }
-        let done = self.done.as_ref()?;
-        Some((&done.words, done.undo.map(|_| Offer::Undo)))
     }
 
     pub fn ask(&mut self, work: Work) {
@@ -102,6 +114,7 @@ impl Window {
         self.jobs.doing = None;
         self.jobs.made = outcome.made.clone();
         self.jobs.undo = outcome.undo;
+        self.jobs.troubles = std::mem::take(&mut outcome.troubles);
         self.jobs.done = Some(outcome);
         self.list_made();
         self.show_status(ui);
@@ -225,6 +238,7 @@ impl Window {
             Message::Trash if some => Work::Trash(selected(open)),
             Message::Delete if some => return self.ask_to_delete(ui),
             Message::Properties if some => return self.open_properties(ui),
+            Message::ShowTroubles => return self.list_troubles(ui),
             Message::Undo => Work::Undo(None),
             Message::UndoThis => Work::Undo(self.jobs.undo),
             Message::Stop => Work::Stop,
@@ -346,6 +360,12 @@ impl Window {
         }
     }
 
+    fn list_troubles(&mut self, ui: &mut Ui) {
+        let troubles = self.jobs.troubles.clone();
+        let dialog = TroublesDialog::open(ui, &self.parts.kit, troubles);
+        self.jobs.dialog = Some(Dialog::Troubles(dialog));
+    }
+
     fn change_dialog(&mut self, ui: &mut Ui, message: Message) {
         match (&mut self.jobs.dialog, message) {
             (Some(Dialog::Name(dialog)), Message::Retype) => dialog.show(ui),
@@ -393,6 +413,7 @@ impl Window {
                 return self.jobs.asked.extend(work);
             }
             Some(Dialog::Properties(dialog)) => dialog.work(),
+            Some(Dialog::Troubles(_)) => Ok(None),
             None => return,
         };
         if let Ok(work) = work {

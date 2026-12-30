@@ -85,8 +85,8 @@ impl Desk {
         let Some((now, before, error)) = failed else {
             return Outcome {
                 words: "Undone".into(),
-                undo: None,
                 made: back(&past.steps),
+                ..Outcome::default()
             };
         };
         let mut count = Count::default();
@@ -104,6 +104,7 @@ impl Desk {
             words: count.words("Undone", "", all),
             undo: self.keep_again(past),
             made: None,
+            troubles: count.troubles,
         }
     }
 
@@ -170,7 +171,7 @@ impl Desk {
         left.reverse();
         past.steps = left;
         let words = match copies {
-            _ if count.done < all || count.trouble > 0 => count.words("Undone", "", all),
+            _ if count.done < all || count.troubles.count > 0 => count.words("Undone", "", all),
             0 => "Undone".into(),
             1 => format!("Undone. The copy is in the {TRASH}"),
             _ => format!("Undone. The copies are in the {TRASH}"),
@@ -180,6 +181,7 @@ impl Desk {
             words,
             undo: self.keep_again(past),
             made: back(&went),
+            troubles: count.troubles,
         }
     }
 

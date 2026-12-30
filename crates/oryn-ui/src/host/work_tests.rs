@@ -141,6 +141,33 @@ fn what_may_be_done_with_files_is_changed_and_each_that_refuses_is_counted() {
 }
 
 #[test]
+fn each_file_that_refuses_is_listed_and_very_many_are_counted() {
+    let room = Room::new(&["Set/a"]);
+    let files = room.paths(&["gone", "Set", "Set/gone"]);
+    let (mut desk, _told) = desk(None);
+    let outcome = desk.work(Task::Trash(files.clone()));
+    let trouble = |path: &PathBuf| Trouble {
+        path: path.display().to_string(),
+        why: "it is not there any more".into(),
+    };
+    let right = Troubles {
+        count: 2,
+        list: vec![trouble(&files[0]), trouble(&files[2])],
+    };
+    assert_eq!(outcome.troubles, right);
+    let mut desk = permits(|file, _, told| {
+        for _ in 0..1500 {
+            told(file, Some(Err(ErrorKind::PermissionDenied.into())));
+        }
+    });
+    let outcome = desk.work(Task::Permit(files[..1].to_vec(), Change::default()));
+    assert_eq!(outcome.troubles.count, 1500);
+    assert_eq!(outcome.troubles.list.len(), LISTED);
+    let words = "Nothing changed. gone: there is no permission for it, and 1,499 more";
+    assert_eq!(outcome.words, words);
+}
+
+#[test]
 fn a_change_that_is_stopped_says_how_far_it_went() {
     let what = if WINDOWS { "attributes" } else { "permissions" };
     let room = Room::new(&["a", "b", "c"]);
@@ -723,7 +750,7 @@ fn a_stop_halfway_keeps_what_is_left() {
     progress.next = Instant::now();
     let mut count = Count::default();
     assert!(!delete::remove(&room.at("Set"), &mut count, &mut progress));
-    assert_eq!((progress.done, count.trouble), (1, 0));
+    assert_eq!((progress.done, count.troubles.count), (1, 0));
     assert_eq!(room.all().len(), 3, "the folder and two files");
     let outcome = desk.delete(&room.paths(&["Set"]));
     assert_eq!(outcome.words, "Nothing deleted", "it is stopped by now");
