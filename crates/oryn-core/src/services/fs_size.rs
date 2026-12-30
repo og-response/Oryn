@@ -122,7 +122,7 @@ pub fn paths_size(roots: &[&Path]) -> Vec<DirSizeSummary> {
         }
     }
     let scan = Scan {
-        cancelled: &NEVER,
+        cancelled: &|| false,
         device: None,
     };
     let dirs: Vec<&Path> = folders.iter().map(|&i| roots[i]).collect();
@@ -133,6 +133,10 @@ pub fn paths_size(roots: &[&Path]) -> Vec<DirSizeSummary> {
 }
 
 pub fn folder_size(root: &Path, cancelled: &AtomicBool) -> Option<DirSizeSummary> {
+    size_unless(root, &|| cancelled.load(Ordering::Relaxed))
+}
+
+fn size_unless(root: &Path, cancelled: &(dyn Fn() -> bool + Sync)) -> Option<DirSizeSummary> {
     let meta = std::fs::symlink_metadata(root).ok()?;
     if meta.is_symlink() {
         return None;
@@ -150,7 +154,7 @@ pub fn folder_size(root: &Path, cancelled: &AtomicBool) -> Option<DirSizeSummary
         device: Some(device_of(&meta)),
     };
     let (summary, root_unreadable) = walk(root, &scan);
-    (!cancelled.load(Ordering::Relaxed) && !root_unreadable).then_some(summary)
+    (!cancelled() && !root_unreadable).then_some(summary)
 }
 
 #[cfg(unix)]
@@ -163,16 +167,14 @@ fn device_of(_: &std::fs::Metadata) -> u64 {
     0
 }
 
-static NEVER: AtomicBool = AtomicBool::new(false);
-
 struct Scan<'a> {
-    cancelled: &'a AtomicBool,
+    cancelled: &'a (dyn Fn() -> bool + Sync),
     device: Option<u64>,
 }
 
 impl Scan<'_> {
     fn stopped(&self) -> bool {
-        self.cancelled.load(Ordering::Relaxed)
+        (self.cancelled)()
     }
 
     fn on_device(
@@ -331,9 +333,9 @@ fn scan_one(
 
 #[cfg(test)]
 mod tests {
-    use super::{analyze_directory, folder_size, path_size, paths_size};
+    use super::{analyze_directory, folder_size, path_size, paths_size, size_unless};
     use std::fs;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
     fn live() -> AtomicBool {
         AtomicBool::new(false)
@@ -378,18 +380,13 @@ mod tests {
     #[test]
     fn a_walk_stopped_inside_a_big_folder_returns_nothing() {
         let tmp = tempfile::tempdir().unwrap();
-        for i in 0..20_000 {
+        for i in 0..100 {
             fs::write(tmp.path().join(format!("f{i}")), b"x").unwrap();
         }
-        let stop = AtomicBool::new(false);
-        let result = std::thread::scope(|scope| {
-            scope.spawn(|| {
-                std::thread::sleep(std::time::Duration::from_millis(2));
-                stop.store(true, Ordering::SeqCst);
-            });
-            folder_size(tmp.path(), &stop)
-        });
-        assert_eq!(result, None);
+        let asked = AtomicUsize::new(0);
+        let at_the_third_file = || asked.fetch_add(1, Ordering::SeqCst) >= 3;
+        assert_eq!(size_unless(tmp.path(), &at_the_third_file), None);
+        assert!(asked.into_inner() < 100, "the rest was read as well");
     }
 
     #[cfg(unix)]
@@ -491,7 +488,7 @@ mod tests {
                 .expect("a folder to compare")
         };
         let scan = super::Scan {
-            cancelled: &super::NEVER,
+            cancelled: &|| false,
             device: Some(fs::metadata("/").unwrap().dev()),
         };
         let (same, other) = (on_root(true), on_root(false));
