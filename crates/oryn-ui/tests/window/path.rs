@@ -490,6 +490,19 @@ fn the_path_as_it_was_ends_the_way_to_another_folder() {
 }
 
 #[test]
+fn an_open_panel_shows_that_the_hidden_files_came() {
+    let mut stage = typing();
+    let ticket = enter(&mut stage, "/home/Photos/.secret");
+    say(&mut stage, ticket, "/home/Photos", Some(".secret"));
+    let ticket = stage.window.next_list().expect("a listing").ticket;
+    stage.open_view_panel();
+    let shows = |stage: &Stage| stage.button("Show").value;
+    assert_eq!(shows(&stage), AccessValue::Toggled(false));
+    list(&mut stage, ticket, "/home/Photos", ".secret");
+    assert_eq!(shows(&stage), AccessValue::Toggled(true));
+}
+
+#[test]
 fn a_question_of_the_host_gives_the_field_back() {
     let mut stage = typing();
     stage.type_text("/home/Pho");

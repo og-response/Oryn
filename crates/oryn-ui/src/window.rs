@@ -474,7 +474,10 @@ impl Window {
             return self.list_again();
         }
         let front = index == self.pane.current;
-        match self.pane.arrive(ui, index, folder) {
+        let arrival = self.pane.arrive(ui, index, folder);
+        // It may have brought the hidden files into view.
+        self.show_options(ui);
+        match arrival {
             Some(arrival) if front => {
                 self.show_folder(ui, arrival);
                 self.list_made();
@@ -482,7 +485,6 @@ impl Window {
             Some(_) => {
                 self.hold_tab(ui);
                 self.show_tabs(ui);
-                // It may have brought the hidden files into view.
                 self.show_status(ui);
             }
             None => {
