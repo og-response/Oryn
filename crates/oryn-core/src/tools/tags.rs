@@ -1,6 +1,9 @@
 use crate::json_store;
 use std::collections::BTreeMap;
+use std::fs;
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Tags {
@@ -25,6 +28,25 @@ impl Tags {
 
     pub fn save_to(&self, path: &Path) -> std::io::Result<()> {
         json_store::save(path, self)
+    }
+
+    /// Changes the tags in `file` as they are there now, so that it keeps what another Oryn has
+    /// changed since. A file that cannot be read stays as it is.
+    pub fn change<T>(file: &Path, change: impl FnOnce(&mut Self) -> T) -> io::Result<(Self, T)> {
+        static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+        let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+        match fs::read(file) {
+            Ok(_) => {}
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+        let mut tags = Self::load_from(file);
+        let before = tags.clone();
+        let done = change(&mut tags);
+        if tags != before {
+            tags.save_to(file)?;
+        }
+        Ok((tags, done))
     }
 
     pub fn load() -> Self {
@@ -135,7 +157,6 @@ impl Tags {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs;
 
     #[test]
     fn toggles_lists_and_persists() {
@@ -176,6 +197,57 @@ mod tests {
         t.set(std::slice::from_ref(&b), "Blue", false);
         assert_eq!(t.of(&a), ["Blue"]);
         assert_eq!(t.map.len(), 1, "a file without a tag is not kept");
+    }
+
+    #[test]
+    fn a_change_keeps_the_tags_that_another_window_gave_meanwhile() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("cfg/tags.json");
+        let (a, b) = (PathBuf::from("/a"), PathBuf::from("/b"));
+        let give = |path: &PathBuf, tag| {
+            let paths = std::slice::from_ref(path);
+            Tags::change(&file, |t| t.set(paths, tag, true)).unwrap().0
+        };
+        give(&a, "Red");
+        let now = give(&b, "Blue");
+        assert_eq!(
+            (now.of(&a), now.of(&b)),
+            (&["Red".into()][..], &["Blue".into()][..])
+        );
+        assert_eq!(Tags::load_from(&file), now);
+    }
+
+    #[test]
+    fn changes_at_the_same_time_are_all_kept() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("tags.json");
+        std::thread::scope(|scope| {
+            for i in 0..16 {
+                let (file, path) = (&file, [PathBuf::from(format!("/{i}"))]);
+                scope.spawn(move || Tags::change(file, |t| t.set(&path, "Red", true)).unwrap());
+            }
+        });
+        assert_eq!(Tags::load_from(&file).map.len(), 16);
+    }
+
+    #[test]
+    fn a_change_of_nothing_writes_no_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("tags.json");
+        Tags::change(&file, |t| t.set(&["/a".into()], "Red", false)).unwrap();
+        assert!(!file.exists());
+    }
+
+    #[test]
+    fn tags_that_cannot_be_read_or_written_are_told_and_stay() {
+        let tmp = tempfile::tempdir().unwrap();
+        let give = |file: &Path| Tags::change(file, |t| t.set(&["/a".into()], "Red", true));
+        fs::write(tmp.path().join("file"), "").unwrap();
+        assert!(give(&tmp.path().join("file").join("tags.json")).is_err());
+        let folder = tmp.path().join("tags.json");
+        fs::create_dir(&folder).unwrap();
+        assert!(give(&folder).is_err());
+        assert!(folder.is_dir(), "what is there is not put aside");
     }
 
     #[test]
