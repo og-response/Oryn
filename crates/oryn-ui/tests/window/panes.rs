@@ -2,7 +2,8 @@
 
 use organza::style::{Display, LengthPercentage};
 use organza::{
-    AccessNode, AccessValue, EditCommand, Event, NodeId, Point, PointerButton, Role, point, size,
+    AccessNode, AccessValue, EditCommand, Event, KeyModifiers, NodeId, Point, PointerButton, Role,
+    point, size,
 };
 use oryn_ui::{FileView, Mode, OtherPane, Outcome, Place, Selected, Theme, View, Work};
 
@@ -1389,4 +1390,67 @@ fn the_settings_give_the_keyboard_back_to_the_pane_that_had_it() {
         assert_eq!(stage.ui.focused(), Some(stage.side(side).id));
         stage.key("tab");
     }
+}
+
+/// Whether the menu of a file in a pane offers to compare. It makes the pane active.
+fn compares(stage: &mut Stage, side: &str, name: &str) -> bool {
+    let at = tile(stage, side, name).bounds.center();
+    stage.press_with(PointerButton::Secondary, at);
+    let item = stage.node(Role::MenuItem, "Compare files").is_some();
+    stage.key("escape");
+    item
+}
+
+#[test]
+fn a_file_in_each_pane_is_compared_with_the_left_one_first() {
+    let mut stage = two(Mode::List);
+    stage.click_at(tile(&stage, "left", "b.txt").bounds.center());
+    let place = |parent: &str, name: &str| Place::Inside {
+        parent: parent.into(),
+        name: name.into(),
+    };
+    let left = place("/home", "b.txt");
+    let right = place("/home/Photos", "two.jpg");
+    let both = Some(Work::Compare([left, right]));
+    for (side, name) in [("right", "two.jpg"), ("left", "b.txt")] {
+        let at = tile(&stage, side, name).bounds.center();
+        choose(&mut stage, at, "Compare files");
+        assert_eq!(active(&stage), Some(side));
+        assert_eq!(stage.window.next_work(), both);
+    }
+}
+
+#[test]
+fn what_is_selected_in_the_active_pane_comes_before_the_other_pane() {
+    let mut stage = two(Mode::List);
+    let click = |stage: &mut Stage, side, name, held| {
+        let at = tile(stage, side, name).bounds.center();
+        stage.ui.set_modifiers(held);
+        stage.click_at(at);
+        stage.ui.set_modifiers(KeyModifiers::default());
+    };
+    click(&mut stage, "left", "b.txt", KeyModifiers::default());
+    click(&mut stage, "right", "one.jpg", KeyModifiers::default());
+    click(&mut stage, "right", "two.jpg", COMMAND);
+    let place = |name: &str| Place::Inside {
+        parent: "/home/Photos".into(),
+        name: name.into(),
+    };
+    let at = tile(&stage, "right", "two.jpg").bounds.center();
+    choose(&mut stage, at, "Compare files");
+    let two_there = Work::Compare([place("one.jpg"), place("two.jpg")]);
+    assert_eq!(stage.window.next_work(), Some(two_there));
+    assert!(
+        !compares(&mut stage, "left", "b.txt"),
+        "one here, two there"
+    );
+    click(&mut stage, "right", "one.jpg", KeyModifiers::default());
+    assert!(compares(&mut stage, "left", "b.txt"));
+    assert!(!compares(&mut stage, "left", "Work"), "a folder");
+    click(&mut stage, "left", "b.txt", KeyModifiers::default());
+    toggle(&mut stage);
+    let at = stage.middle("b.txt");
+    stage.press_with(PointerButton::Secondary, at);
+    let item = stage.node(Role::MenuItem, "Compare files");
+    assert!(item.is_none(), "the other pane is hidden");
 }

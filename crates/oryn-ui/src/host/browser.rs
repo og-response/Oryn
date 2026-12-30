@@ -12,15 +12,15 @@ use crate::kind::is_app;
 use crate::system::{MAC, WINDOWS};
 use crate::{
     Contents, Crumb, FileView, Folder, FoundPath, ListRequest, PictureRequest, PictureTicket,
-    PlaceGroup, PlaceKind, ReadRequest, Selected, Setting, Settings, SidebarPlace, View, Window,
-    Work, items,
+    Place, PlaceGroup, PlaceKind, ReadRequest, Selected, Setting, Settings, SidebarPlace, View,
+    Window, Work, items,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
 
 use super::read::contents;
 use super::work::{News, Task, Worker, why};
-use super::{FindComparers, Look, Newer, Pin, Read, Set, Start, note};
+use super::{Compare, FindComparers, Look, Newer, Pin, Read, Set, Start, note};
 
 const PICTURES: usize = 2;
 /// The most files that are read for Quick View at once. One on a slow disk keeps none waiting.
@@ -48,6 +48,7 @@ enum Answer {
     Looked(Result<Option<Newer>, String>),
     Installed(Newer, Result<PathBuf, String>),
     Comparers(Vec<String>),
+    Compared(String),
     Disks(Vec<(String, PathBuf)>),
 }
 
@@ -129,6 +130,7 @@ pub struct Browser {
     pub set: Option<Set>,
     pub read: Option<Read>,
     pub comparers: Option<FindComparers>,
+    pub compare: Option<Compare>,
     settings: Settings,
     pins: Option<Vec<PathBuf>>,
     disks: Vec<(String, PathBuf)>,
@@ -167,6 +169,7 @@ impl Browser {
             set: None,
             read: None,
             comparers: None,
+            compare: None,
             settings: Settings::default(),
             pins: pins.map(<[_]>::to_vec),
             disks,
@@ -189,6 +192,7 @@ impl Browser {
         self.set = start.set;
         self.read = start.read;
         self.comparers = start.comparers;
+        self.compare = start.compare;
         self.show_settings(ui, start.settings);
         if let Some(look) = start.updates {
             self.look_for_newer(look);
@@ -318,6 +322,7 @@ impl Browser {
     fn work(&mut self, ui: &mut Ui, work: Work) {
         let task = match work {
             Work::Open(files) => return self.open(&files),
+            Work::Compare(files) => return self.compare(ui, &files),
             Work::FindComparers => return self.find_comparers(),
             Work::Copy { files, moves } => {
                 let files = files.paths();
@@ -449,6 +454,18 @@ impl Browser {
             .start(move |_| Answer::Comparers(find.map_or_else(Vec::new, |find| find())));
     }
 
+    /// Compares them beside all other work, which may take long.
+    fn compare(&mut self, ui: &mut Ui, files: &[Place; 2]) {
+        let Some(compare) = self.compare.clone() else {
+            return self.window.say(ui, "This window does not compare files");
+        };
+        self.window.say(ui, "Comparing two files");
+        let files = files.each_ref().map(Place::path);
+        let with = self.settings.compare.clone();
+        self.outbox
+            .start(move |_| Answer::Compared(compare(&files, &with)));
+    }
+
     fn look_for_disks(&mut self) {
         if self.disks_at.is_some_and(|at| at.elapsed() < DISKS_LAST) {
             return;
@@ -549,7 +566,7 @@ impl Browser {
                 self.window.read(ui, ticket, contents);
             }
             Answer::Found(ticket, found) => self.window.found(ui, ticket, found),
-            Answer::Closed(words) => self.window.say(ui, words),
+            Answer::Closed(words) | Answer::Compared(words) => self.window.say(ui, words),
             Answer::Comparers(found) => {
                 self.settings.comparers = Some(found);
                 self.window.set_settings(ui, self.settings.clone(), None);

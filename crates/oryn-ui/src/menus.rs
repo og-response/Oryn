@@ -15,8 +15,8 @@ const DELETE: &str = if MAC {
 };
 
 /// The menu of the selected files. `favourite` says of a single folder whether
-/// it is one of the Favourites.
-pub(crate) fn files(inbox: &Inbox, favourite: Option<bool>) -> Menu {
+/// it is one of the Favourites, and `two` whether there are two files to compare.
+pub(crate) fn files(inbox: &Inbox, favourite: Option<bool>, two: bool) -> Menu {
     let item = |title, key, message| item(inbox, title, key, message);
     let menu = Menu::new("Selected files")
         .item(item("Open", "enter", Message::Open))
@@ -35,6 +35,11 @@ pub(crate) fn files(inbox: &Inbox, favourite: Option<bool>) -> Menu {
     let menu = match favourite {
         Some(on) => menu.item(favourite_item(inbox, on, None)),
         None => menu,
+    };
+    let menu = if two {
+        menu.item(item("Compare files", "", Message::CompareFiles))
+    } else {
+        menu
     };
     menu.separator()
         .item(item(&format!("Move to {TRASH}"), "f8", Message::Trash).danger())
@@ -110,7 +115,7 @@ mod tests {
                 "F7 Ctrl+V Ctrl+D Ctrl+1 Ctrl+2 Ctrl+A Ctrl+H",
             )
         };
-        assert_eq!(keys(files(&inbox, Some(false))).join(" "), of_files);
+        assert_eq!(keys(files(&inbox, Some(false), true)).join(" "), of_files);
         assert_eq!(keys(folder(&inbox, true, false)).join(" "), of_folder);
     }
 }
