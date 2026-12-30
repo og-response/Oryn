@@ -211,7 +211,7 @@ impl Files {
         let active = matches!(stand, Stand::Beside { active: true, .. });
         show(ui, at(&self.slots.edge), Display::Block, active);
         self.selected = match stand {
-            Stand::Beside { active: false, .. } => self.kit.colors.field,
+            Stand::Beside { active: false, .. } => self.kit.colors.resting,
             _ => self.kit.colors.selected,
         };
         let side =
