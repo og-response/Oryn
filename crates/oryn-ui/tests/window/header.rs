@@ -1,7 +1,7 @@
 //! The top of the window, which is the title bar on macOS.
 
 use organza::{AccessNode, Event, Rect, Role, WindowCommand, point, size};
-use oryn_ui::Mode;
+use oryn_ui::{Mode, Settings};
 
 use crate::stage::{COMMAND, Stage};
 
@@ -172,4 +172,46 @@ fn both_looks_have_the_same_controls() {
     stage.click("Back");
     assert_eq!(stage.selected(), ["Work"]);
     assert!(stage.button("Forward").can_press);
+}
+
+#[test]
+fn the_buttons_with_an_icon_alone_keep_their_size() {
+    for sidebar in [true, false] {
+        let mut stage = Stage::new(Mode::List);
+        for path in ["/home/Photos", "/home/Work"] {
+            stage.key_with("t", COMMAND);
+            stage.window.visit(path);
+            stage.settle();
+        }
+        if !sidebar {
+            stage.click("Hide sidebar");
+        }
+        for shortcuts in [false, true] {
+            let settings = Settings {
+                shortcuts,
+                ..Settings::default()
+            };
+            stage.window.set_settings(&mut stage.ui, settings, None);
+            stage.settle();
+            let is = |label: &str| {
+                let bounds = stage.button(label).bounds;
+                (bounds.w, bounds.h)
+            };
+            for tab in ["Close home", "Close Photos", "Close Work"] {
+                assert_eq!(is(tab), (22., 22.), "{tab}, sidebar {sidebar}");
+            }
+            let side = if sidebar {
+                "Hide sidebar"
+            } else {
+                "Show sidebar"
+            };
+            for label in ["New tab", "Details", side] {
+                assert_eq!(is(label), (32., 30.), "{label}");
+            }
+            for label in ["Back", "Forward"] {
+                let back = stage.node(Role::Button, label).expect(label).bounds;
+                assert_eq!(back.w == 32., !shortcuts, "{label}: {back:?}");
+            }
+        }
+    }
 }

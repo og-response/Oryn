@@ -1,6 +1,6 @@
 //! The controls the parts of the window are made of.
 
-use organza::style::{AlignContent, Display};
+use organza::style::{AlignContent, Dimension, Display};
 use organza::{
     AccessValue, Color, El, FONT_SEMIBOLD, NodeId, Role, Slot, Ui, div, icon as icon_el, point,
     span, text,
@@ -84,13 +84,11 @@ impl Kit {
             .on_click(act)
     }
 
-    /// A button with an icon of `size`, which is square but for a shortcut on it.
+    /// A square button with an icon of `size`.
     pub fn icon_button(&self, glyph: Glyph, size: f32, label: &str, message: Message) -> El {
         self.control(label, message)
             .justify_center()
-            .gap(5.)
-            .min_w(32.)
-            .px(7.)
+            .w(32.)
             .h(30.)
             .text_color(self.colors.muted)
             .hover_text_color(self.colors.text)
@@ -107,6 +105,16 @@ impl Kit {
             .when(!key.is_empty(), |el| {
                 el.child(text(key).whitespace_nowrap().text_color(self.colors.dim))
             })
+    }
+
+    /// An icon button that gets wider while its `shortcut` shows.
+    pub fn with_shortcut(button: El, shortcut: El) -> El {
+        button
+            .style(|s| s.size.width = Dimension::Auto)
+            .min_w(32.)
+            .px(7.)
+            .gap(5.)
+            .child(shortcut)
     }
 
     /// The key that does the same as the button it is on, hidden at first.
