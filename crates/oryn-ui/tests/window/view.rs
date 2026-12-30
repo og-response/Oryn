@@ -163,8 +163,12 @@ fn every_control_has_a_name() {
 
 #[test]
 fn every_control_that_is_shown_works() {
-    // With the sidebar and without it, the top has another look.
-    for (sidebar, panes) in [(true, false), (false, false), (true, true), (false, true)] {
+    // With the sidebar and without it, the top has another look. Narrow windows
+    // leave some controls out.
+    let looks = [(true, false), (false, false), (true, true), (false, true)];
+    let looks = looks.into_iter();
+    let cases = looks.flat_map(|look| [1200., 1000., 900., 640.].map(|width| (look, width)));
+    for ((sidebar, panes), width) in cases {
         let mut stage = Stage::new(Mode::List);
         if panes {
             stage.click("Two panes");
@@ -177,9 +181,12 @@ fn every_control_that_is_shown_works() {
         if !sidebar {
             stage.click("Hide sidebar");
         }
+        stage.ui.set_viewport(size(width, 800.), 2.);
+        stage.settle();
         // Then there is a way back and one forward.
         stage.double_click("Photos");
-        stage.click("home");
+        stage.window.visit("/home");
+        stage.settle();
         stage.double_click("Work");
         stage.click("Back");
         stage.click("a.jpg");
