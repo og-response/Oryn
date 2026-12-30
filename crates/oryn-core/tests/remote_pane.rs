@@ -32,6 +32,7 @@ fn profiles_get_ids_and_a_mounted_server_folder_copies_out() {
     profiles_get_ids_and_keep_them();
     a_saved_key_goes_when_the_address_changes();
     saved_servers_are_never_lost();
+    what_a_newer_oryn_saved_is_kept();
     mounted_server_folder_copies_out(root.path());
     browsing_and_copy_edge_cases(&root.path().join("browse"));
     upload_edge_cases(&root.path().join("upload-edges"));
@@ -324,38 +325,88 @@ fn a_saved_key_goes_when_the_address_changes() {
     assert!(saved(|p| p.host = "two.example".into()).is_none());
 }
 
+/// Every way to save fails, and the file stays as it is.
+fn assert_not_saved_over(path: &Path) {
+    let before = std::fs::read(path).ok();
+    assert!(profile::load_profiles().is_err());
+    assert!(profile::save_profile(RemoteProfile::default()).is_err());
+    assert!(profile::delete_profile("pinned").is_err());
+    assert_eq!(std::fs::read(path).ok(), before);
+}
+
 fn saved_servers_are_never_lost() {
     let path = profile::get_profiles_file_path().unwrap();
+    let whole = std::fs::read(&path).unwrap();
     let bad = path.with_file_name("remote_profiles.json.bad");
-    let damaged = r#"[{"id":"a","name":"Box","password":"kept"#;
-    std::fs::write(&path, damaged).unwrap();
-    let added = profile::save_profile(RemoteProfile::default()).unwrap();
-    assert_eq!(added.len(), 1);
-    assert_eq!(std::fs::read_to_string(&bad).unwrap(), damaged);
-    assert_eq!(profile::load_profiles().unwrap().len(), 1);
+    std::fs::write(&bad, "an earlier one").unwrap();
+    // The second is what another Oryn that is saving right now may leave for a moment.
+    for damaged in [r#"[{"id":"a","name":"Box","password":"kept"#, "", "{}"] {
+        std::fs::write(&path, damaged).unwrap();
+        assert_not_saved_over(&path);
+    }
+    assert_eq!(std::fs::read_to_string(&bad).unwrap(), "an earlier one");
+    std::fs::remove_file(&bad).unwrap();
+    std::fs::write(&path, whole).unwrap();
 
-    // Whoever may not read the list now must not replace it either.
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
-        assert_eq!(mode & 0o777, 0o600, "only the user may read passwords");
-        let before = std::fs::read(&path).unwrap();
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        profile::save_profile(RemoteProfile::default()).unwrap();
+        let mode = |path: &Path| path.metadata().unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&path), 0o600, "only the user may read passwords");
         set_mode(&path, 0o000);
         if std::fs::read(&path).is_err() {
-            assert!(profile::load_profiles().is_err());
-            assert!(profile::save_profile(RemoteProfile::default()).is_err());
-            assert!(profile::delete_profile(&added[0].id).is_err());
+            assert_not_saved_over(&path);
         }
         set_mode(&path, 0o600);
-        assert_eq!(std::fs::read(&path).unwrap(), before);
+
+        let real = path.with_file_name("linked.json");
+        std::fs::rename(&path, &real).unwrap();
+        symlink(&real, &path).unwrap();
+        let count = profile::load_profiles().unwrap().len();
+        profile::save_profile(RemoteProfile::default()).unwrap();
+        assert!(path.symlink_metadata().unwrap().is_symlink());
+        assert_eq!(profile::load_profiles().unwrap().len(), count + 1);
+        assert_eq!(mode(&real), 0o600);
+
+        let away = path.with_file_name("away.json");
+        std::fs::rename(&real, &away).unwrap();
+        assert_not_saved_over(&path);
+        assert!(path.symlink_metadata().unwrap().is_symlink());
+        assert!(!real.exists());
+        std::fs::remove_file(&path).unwrap();
+        std::fs::rename(&away, &path).unwrap();
     }
 
     let names: Vec<_> = std::fs::read_dir(path.parent().unwrap())
         .unwrap()
         .map(|entry| entry.unwrap().file_name())
         .collect();
-    assert_eq!(names.len(), 2, "no other files are left: {names:?}");
+    assert_eq!(names, ["remote_profiles.json"], "no other files are left");
+}
+
+fn what_a_newer_oryn_saved_is_kept() {
+    let path = profile::get_profiles_file_path().unwrap();
+    let nas = r#"{"id":"nas","protocol":"Smb","share": [1.50, "x"],"password":"kept"}"#;
+    let own = r#"{"id":"own","name":"Box","host":"h","port":22,"username":"u","auth_type":"Agent","password":"p","ask":true}"#;
+    std::fs::write(&path, format!("[{nas},{own}]")).unwrap();
+    let mut listed = profile::load_profiles().unwrap();
+    assert_eq!(listed.len(), 1);
+    let mut server = listed.remove(0);
+    server.name = "renamed".into();
+    server.password = None;
+    assert_eq!(profile::save_profile(server).unwrap().len(), 1);
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains(nas), "{text}");
+    assert!(text.contains(r#""ask":true"#), "{text}");
+    assert!(text.contains("renamed") && !text.contains("Box"), "{text}");
+    assert!(
+        !text.contains(r#""p""#),
+        "a password that is taken away goes"
+    );
+    assert!(profile::delete_profile("own").unwrap().is_empty());
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains(nas) && !text.contains("renamed"), "{text}");
 }
 
 #[cfg(unix)]

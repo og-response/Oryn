@@ -1,9 +1,11 @@
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
+use serde_json::value::{to_raw_value, RawValue};
+use serde_json::{Map, Value};
 use std::fmt;
 use std::fs;
 use std::io::ErrorKind;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::json_store;
 
@@ -142,24 +144,84 @@ pub fn new_id() -> String {
     )
 }
 
-/// The saved servers. A damaged file is kept beside the new one, as `remote_profiles.json.bad`.
-pub fn load_profiles() -> Result<Vec<RemoteProfile>> {
-    let path = get_profiles_file_path()?;
-    match fs::File::open(&path) {
-        Ok(_) => {}
-        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
-        // A list that cannot be read now must not be replaced.
-        Err(e) => {
-            return Err(e)
-                .with_context(|| format!("Failed to read profiles from {}", path.display()))
+/// The entries of the file as they are written there. One that this Oryn does not understand, such as
+/// a server with a protocol of a newer one, stays in the file as it is.
+type Entries = Vec<Box<RawValue>>;
+
+fn understood(entry: &RawValue) -> Option<RemoteProfile> {
+    serde_json::from_str(entry.get()).ok()
+}
+
+/// `profile` as an entry. What the `old` one has besides the values that Oryn knows is kept.
+fn entry(
+    profile: &RemoteProfile,
+    old: Option<(&RawValue, &RemoteProfile)>,
+) -> Result<Box<RawValue>> {
+    let mut all = Map::new();
+    if let Some((raw, old)) = old {
+        all = serde_json::from_str(raw.get())?;
+        for key in values(old)?.keys() {
+            all.remove(key);
         }
     }
-    let mut profiles: Vec<RemoteProfile> = json_store::load(&path, |_| true).unwrap_or_default();
-    if profiles.iter().any(|p| p.id.is_empty()) {
-        for profile in profiles.iter_mut().filter(|p| p.id.is_empty()) {
-            profile.id = new_id();
+    all.extend(values(profile)?);
+    Ok(to_raw_value(&all)?)
+}
+
+fn values(profile: &RemoteProfile) -> serde_json::Result<Map<String, Value>> {
+    serde_json::from_value(serde_json::to_value(profile)?)
+}
+
+/// Where the list really is. A link to a file that is away is an error: that file has the servers.
+fn real_path(path: &Path) -> std::io::Result<Option<PathBuf>> {
+    match fs::canonicalize(path) {
+        Ok(real) => Ok(Some(real)),
+        Err(e) if e.kind() == ErrorKind::NotFound && fs::symlink_metadata(path).is_err() => {
+            Ok(None)
         }
-        if let Err(e) = save_profiles(&profiles) {
+        Err(e) => Err(e),
+    }
+}
+
+/// Fails for a list that is damaged or cannot be read now, so that nothing is saved over it.
+fn read_entries() -> Result<Entries> {
+    let path = get_profiles_file_path()?;
+    let read = || -> Result<Entries> {
+        match real_path(&path)? {
+            Some(real) => Ok(serde_json::from_slice(&fs::read(real)?)?),
+            None => Ok(Vec::new()),
+        }
+    };
+    read().with_context(|| format!("Failed to read the saved servers in {}", path.display()))
+}
+
+/// Writes through a link, and leaves the link in place.
+fn write_entries(entries: &Entries) -> Result<()> {
+    let path = get_profiles_file_path()?;
+    real_path(&path)
+        .and_then(|real| json_store::save_private(real.as_deref().unwrap_or(&path), entries))
+        .with_context(|| format!("Failed to save the servers in {}", path.display()))
+}
+
+/// The saved servers that this Oryn understands. A list that is damaged is an error and stays as it is.
+pub fn load_profiles() -> Result<Vec<RemoteProfile>> {
+    let mut entries = read_entries()?;
+    let mut profiles = Vec::new();
+    let mut new_ids = false;
+    for raw in &mut entries {
+        let Some(mut profile) = understood(raw) else {
+            tracing::warn!("a saved server is not understood, and stays in the file");
+            continue;
+        };
+        if profile.id.is_empty() {
+            assign_id(&mut profile);
+            *raw = entry(&profile, Some((raw, &profile)))?;
+            new_ids = true;
+        }
+        profiles.push(profile);
+    }
+    if new_ids {
+        if let Err(e) = write_entries(&entries) {
             tracing::warn!("could not save the backfilled server ids: {e:#}");
         }
     }
@@ -185,43 +247,47 @@ impl RemoteProfile {
     }
 }
 
-pub fn save_profiles(profiles: &[RemoteProfile]) -> Result<()> {
-    let path = get_profiles_file_path()?;
-    json_store::save_private(&path, profiles)
-        .with_context(|| format!("Failed to write profiles to {}", path.display()))
-}
-
 pub fn save_profile(mut profile: RemoteProfile) -> Result<Vec<RemoteProfile>> {
     assign_id(&mut profile);
-    let mut profiles = load_profiles()?;
-    if let Some(pos) = profiles.iter().position(|p| p.id == profile.id) {
-        if profile.password.as_deref() == Some(HIDDEN) {
-            profile.password = profiles[pos].password.clone();
+    let mut entries = read_entries()?;
+    let found = entries.iter_mut().find_map(|raw| {
+        let old = understood(raw).filter(|old| old.id == profile.id)?;
+        Some((raw, old))
+    });
+    match found {
+        Some((raw, old)) => {
+            keep_saved(&mut profile, &old);
+            *raw = entry(&profile, Some((raw, &old)))?;
         }
-        if profile.passphrase.as_deref() == Some(HIDDEN) {
-            profile.passphrase = profiles[pos].passphrase.clone();
-        }
-        match profile.expected_fingerprint.as_deref() {
-            // The key belongs to the server, and another address is another server.
-            None if (&profile.host, profile.port) == (&profiles[pos].host, profiles[pos].port) => {
-                profile.expected_fingerprint = profiles[pos].expected_fingerprint.clone()
-            }
-            Some("") => profile.expected_fingerprint = None,
-            _ => {}
-        }
-        profiles[pos] = profile;
-    } else {
-        profiles.push(profile);
+        None => entries.push(entry(&profile, None)?),
     }
-    save_profiles(&profiles)?;
-    Ok(profiles)
+    write_entries(&entries)?;
+    load_profiles()
+}
+
+/// Fills in what the caller left out or did not see.
+fn keep_saved(profile: &mut RemoteProfile, old: &RemoteProfile) {
+    if profile.password.as_deref() == Some(HIDDEN) {
+        profile.password = old.password.clone();
+    }
+    if profile.passphrase.as_deref() == Some(HIDDEN) {
+        profile.passphrase = old.passphrase.clone();
+    }
+    match profile.expected_fingerprint.as_deref() {
+        // The key belongs to the server, and another address is another server.
+        None if (&profile.host, profile.port) == (&old.host, old.port) => {
+            profile.expected_fingerprint = old.expected_fingerprint.clone()
+        }
+        Some("") => profile.expected_fingerprint = None,
+        _ => {}
+    }
 }
 
 pub fn delete_profile(id: &str) -> Result<Vec<RemoteProfile>> {
-    let mut profiles = load_profiles()?;
-    profiles.retain(|p| p.id != id);
-    save_profiles(&profiles)?;
-    Ok(profiles)
+    let mut entries = read_entries()?;
+    entries.retain(|raw| understood(raw).is_none_or(|profile| profile.id != id));
+    write_entries(&entries)?;
+    load_profiles()
 }
 
 #[cfg(test)]
