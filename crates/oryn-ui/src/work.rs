@@ -98,6 +98,11 @@ pub enum Work {
     ///
     /// [`Window::set_settings`]: crate::Window::set_settings
     Set(Setting),
+    /// Look for the programs that can compare files. The host answers with
+    /// [`Window::set_settings`].
+    ///
+    /// [`Window::set_settings`]: crate::Window::set_settings
+    FindComparers,
     /// Stop what is being done.
     Stop,
     /// The answer to [`Window::ask`]: what to do with each of the files, or

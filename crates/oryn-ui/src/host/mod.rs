@@ -34,6 +34,7 @@ pub struct Start {
     pub settings: Settings,
     pub set: Option<Set>,
     pub read: Option<Read>,
+    pub comparers: Option<FindComparers>,
     pub theme: Option<Theme>,
     pub mode: Option<Mode>,
 }
@@ -44,7 +45,11 @@ pub struct Start {
 pub type Pin = Box<dyn Fn(&Path, bool, &[PathBuf]) -> Result<Vec<PathBuf>, String>>;
 
 /// Keeps a value that the user changed in the Settings panel. The window waits for it.
-pub type Set = Box<dyn Fn(Setting) -> Result<(), String>>;
+pub type Set = Box<dyn Fn(&Setting) -> Result<(), String>>;
+
+/// Finds the names of the programs that can compare files, the one to use without a choice of the
+/// user first. It may take a while.
+pub type FindComparers = Arc<dyn Fn() -> Vec<String> + Send + Sync>;
 
 /// Finds what Quick View shows of a file, or says why it cannot be read. It may take a while.
 pub type Read = Arc<dyn Fn(&Path, Way) -> Result<Found, String> + Send + Sync>;

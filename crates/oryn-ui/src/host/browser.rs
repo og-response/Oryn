@@ -20,7 +20,7 @@ use organza_files::{UserFolder, Watch, user_folder};
 
 use super::read::contents;
 use super::work::{News, Task, Worker, why};
-use super::{Look, Newer, Pin, Read, Set, Start, note};
+use super::{FindComparers, Look, Newer, Pin, Read, Set, Start, note};
 
 const PICTURES: usize = 2;
 /// The most files that are read for Quick View at once. One on a slow disk keeps none waiting.
@@ -47,6 +47,7 @@ enum Answer {
     Work(News),
     Looked(Result<Option<Newer>, String>),
     Installed(Newer, Result<PathBuf, String>),
+    Comparers(Vec<String>),
     Disks(Vec<(String, PathBuf)>),
 }
 
@@ -127,6 +128,7 @@ pub struct Browser {
     pub pin: Option<Pin>,
     pub set: Option<Set>,
     pub read: Option<Read>,
+    pub comparers: Option<FindComparers>,
     settings: Settings,
     pins: Option<Vec<PathBuf>>,
     disks: Vec<(String, PathBuf)>,
@@ -164,6 +166,7 @@ impl Browser {
             pin: None,
             set: None,
             read: None,
+            comparers: None,
             settings: Settings::default(),
             pins: pins.map(<[_]>::to_vec),
             disks,
@@ -185,6 +188,7 @@ impl Browser {
         self.pin = start.pin;
         self.set = start.set;
         self.read = start.read;
+        self.comparers = start.comparers;
         self.show_settings(ui, start.settings);
         if let Some(look) = start.updates {
             self.look_for_newer(look);
@@ -193,24 +197,25 @@ impl Browser {
 
     /// Starts with these values in the Settings panel.
     pub fn show_settings(&mut self, ui: &mut Ui, settings: Settings) {
-        self.settings = settings;
+        self.settings = settings.clone();
         self.window.set_settings(ui, settings, None);
     }
 
     fn set(&mut self, ui: &mut Ui, setting: Setting) {
         let kept = match &self.set {
-            Some(set) => set(setting),
+            Some(set) => set(&setting),
             None => Err("This window does not keep it".into()),
         };
         let trouble = kept.err();
         if trouble.is_none() {
             match setting {
                 Setting::Updates(on) => self.look_for_updates(ui, on),
+                Setting::Compare(with) => self.settings.compare = with,
             }
         }
         let trouble = trouble.map(|why| format!("The setting stays as it was. {why}"));
         self.window
-            .set_settings(ui, self.settings, trouble.as_deref());
+            .set_settings(ui, self.settings.clone(), trouble.as_deref());
     }
 
     /// Looks at once, or no more. An update that the user has started goes on.
@@ -313,6 +318,7 @@ impl Browser {
     fn work(&mut self, ui: &mut Ui, work: Work) {
         let task = match work {
             Work::Open(files) => return self.open(&files),
+            Work::FindComparers => return self.find_comparers(),
             Work::Copy { files, moves } => {
                 let files = files.paths();
                 ui.copy_files(&files);
@@ -437,6 +443,12 @@ impl Browser {
         });
     }
 
+    fn find_comparers(&self) {
+        let find = self.comparers.clone();
+        self.outbox
+            .start(move |_| Answer::Comparers(find.map_or_else(Vec::new, |find| find())));
+    }
+
     fn look_for_disks(&mut self) {
         if self.disks_at.is_some_and(|at| at.elapsed() < DISKS_LAST) {
             return;
@@ -538,6 +550,10 @@ impl Browser {
             }
             Answer::Found(ticket, found) => self.window.found(ui, ticket, found),
             Answer::Closed(words) => self.window.say(ui, words),
+            Answer::Comparers(found) => {
+                self.settings.comparers = Some(found);
+                self.window.set_settings(ui, self.settings.clone(), None);
+            }
             Answer::Looked(found) => self.looked(ui, found),
             Answer::Installed(newer, Ok(app)) => {
                 self.offer(ui, Update::Ready(app));

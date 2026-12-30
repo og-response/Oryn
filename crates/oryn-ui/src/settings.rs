@@ -1,26 +1,45 @@
 //! The Settings panel, and the values that it changes.
 
 use organza::style::{Display, LengthPercentageAuto};
-use organza::{El, FONT_SEMIBOLD, NodeId, Overlay, PointerButton, Role, Slot, Ui, div, text};
+use organza::{
+    AccessValue, El, FONT_SEMIBOLD, NodeId, Overlay, PointerButton, Role, Slot, Ui, div, text,
+};
 
-use crate::dialog::title;
+use crate::dialog::{field, title, typed};
 use crate::icons::Glyph;
-use crate::kit::{Kit, SMALL, Switch, at, show};
+use crate::kit::{Kit, SMALL, Switch, at, enable, show};
 use crate::message::Message;
 use crate::theme::VEIL;
 
 /// The values that the Settings panel shows.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Settings {
     /// Whether Oryn looks for updates. None when it cannot, whatever the user
     /// would choose, as with the environment variable `ORYN_NO_UPDATE_CHECK`.
     pub updates: Option<bool>,
+    pub compare: Comparer,
+    /// The programs that can compare files, the one that
+    /// [`Comparer::Automatic`] takes first. None while the host looks for them.
+    pub comparers: Option<Vec<String>>,
+}
+
+/// What opens two files that differ.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum Comparer {
+    /// The first program that the host finds.
+    #[default]
+    Automatic,
+    /// The program with this name.
+    Program(String),
+    /// A command that the user typed. The two files come at its end.
+    Command(String),
 }
 
 /// A value that the user has changed.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Setting {
     Updates(bool),
+    Compare(Comparer),
 }
 
 const UPDATES: &str = "Look for updates";
@@ -28,11 +47,18 @@ const UPDATES_ON: &str = "When Oryn starts, and every four hours while it is ope
 const NO_UPDATES: &str = "This Oryn does not look for updates. It never does while the \
     environment variable ORYN_NO_UPDATE_CHECK is set.";
 
+const COMPARE: &str = "Compare files with";
+const COMPARE_ABOUT: &str = "Opens two files that differ.";
+const LOOKING: &str = "Oryn is looking for programs.";
+const NO_PROGRAM: &str = "Oryn found no program. You can enter a command.";
+const COMMAND: &str = "The two files come at its end.";
+
 /// The Settings panel, in the middle of the window.
 pub(crate) struct SettingsPanel {
     kit: Kit,
     pub node: NodeId,
     updates: Switch,
+    compare: Compare,
     /// Why the last change was not kept.
     trouble: Slot,
 }
@@ -44,6 +70,7 @@ impl SettingsPanel {
     pub fn open(ui: &mut Ui, kit: &Kit, settings: &Settings) -> SettingsPanel {
         let panel = Slot::default();
         let (updates, trouble) = (Switch::default(), Slot::default());
+        let compare = Compare::default();
         let top = div()
             .flex_row()
             .items_center()
@@ -72,6 +99,7 @@ impl SettingsPanel {
             .pb(20.)
             .child(top)
             .child(row)
+            .child(compare.el(kit))
             .child(
                 text("")
                     .slot(&trouble)
@@ -104,10 +132,11 @@ impl SettingsPanel {
         let node = ui.open_overlay(veil, overlay);
         // Not a control: Enter may still be held from the button that opened it.
         ui.focus(at(&panel));
-        let panel = SettingsPanel {
+        let mut panel = SettingsPanel {
             kit: kit.clone(),
             node,
             updates,
+            compare,
             trouble,
         };
         panel.show(ui, settings, None);
@@ -115,23 +144,210 @@ impl SettingsPanel {
     }
 
     /// Shows the values as they are now, and why the last change was not kept.
-    pub fn show(&self, ui: &mut Ui, settings: &Settings, trouble: Option<&str>) {
+    pub fn show(&mut self, ui: &mut Ui, settings: &Settings, trouble: Option<&str>) {
         if let Some(on) = settings.updates {
             self.updates.show(ui, &self.kit, on);
         }
+        self.compare.show(ui, &self.kit, settings);
         ui.set_text(at(&self.trouble), trouble.unwrap_or_default());
         show(ui, at(&self.trouble), Display::Block, trouble.is_some());
+    }
+
+    /// Shows the field for a command of the user, with the keyboard in it.
+    /// Nothing is kept until the user says so.
+    pub fn ask_for_command(&mut self, ui: &mut Ui) {
+        self.compare.own = true;
+        self.compare.show_field(ui);
+        ui.focus(at(&self.compare.field));
+    }
+
+    /// The user picked a program after all, which may be the one from before.
+    pub fn leave_command(&mut self) {
+        self.compare.found = None;
+    }
+
+    /// Shows whether the command in the field is still to be kept.
+    pub fn show_command(&self, ui: &mut Ui) {
+        self.compare.show_field(ui);
+    }
+
+    /// The command in the field, when it is still to be kept.
+    pub fn command(&self, ui: &Ui) -> Option<String> {
+        let command = typed(ui, &self.compare.field);
+        (!self.compare.keeps(&command)).then_some(command)
+    }
+}
+
+/// The option for the program that compares files.
+#[derive(Default)]
+struct Compare {
+    about: Slot,
+    /// What the menu of the programs stands in.
+    choice: Slot,
+    /// The line with the field for a command, and its button.
+    line: Slot,
+    field: Slot,
+    keep: Slot,
+    /// Whether the menu shows a command of the user.
+    own: bool,
+    /// What is shown. None in `found` has all of it shown anew.
+    with: Comparer,
+    found: Option<Option<Vec<String>>>,
+}
+
+impl Compare {
+    fn el(&self, kit: &Kit) -> El {
+        let field = field(kit, "Command", "", &self.field)
+            .placeholder("Command")
+            .access_help(COMMAND)
+            .flex_1()
+            .min_w_0()
+            .on_change(kit.inbox.sends(Message::TypeCommand))
+            .on_submit(kit.inbox.sends(Message::KeepCommand));
+        let keep = kit
+            .text_button("Save", "", Message::KeepCommand)
+            .slot(&self.keep)
+            .h(32.)
+            .text_color(kit.colors.accent)
+            .font_weight(FONT_SEMIBOLD);
+        let line = div()
+            .flex_row()
+            .items_center()
+            .gap(6.)
+            .child(field)
+            .child(keep);
+        div()
+            .flex_col()
+            .gap(8.)
+            .child(
+                words(kit, COMPARE, "", &self.about)
+                    .child(div().slot(&self.choice).flex_shrink_0()),
+            )
+            .child(
+                div()
+                    .slot(&self.line)
+                    .flex_col()
+                    .gap(5.)
+                    .hidden()
+                    .child(line)
+                    .child(
+                        text(COMMAND)
+                            .text_size(SMALL)
+                            .text_color(kit.colors.muted)
+                            .access_hidden(),
+                    ),
+            )
+    }
+
+    fn show(&mut self, ui: &mut Ui, kit: &Kit, settings: &Settings) {
+        let first = self.found.is_none();
+        if first || settings.compare != self.with {
+            self.own = false;
+            if let Comparer::Command(command) = &settings.compare {
+                self.own = true;
+                if typed(ui, &self.field) != *command {
+                    ui.set_input_text(at(&self.field), command);
+                }
+            }
+        } else if self.found.as_ref() == Some(&settings.comparers) {
+            return;
+        }
+        self.with = settings.compare.clone();
+        self.found = Some(settings.comparers.clone());
+        ui.set_text(
+            at(&self.about),
+            match settings.comparers.as_deref() {
+                None => LOOKING,
+                Some([]) => NO_PROGRAM,
+                Some(_) => COMPARE_ABOUT,
+            },
+        );
+        self.show_choice(ui, kit, settings);
+        self.show_field(ui);
+    }
+
+    /// Puts another menu in place of the one that is there, as what it holds
+    /// cannot change.
+    fn show_choice(&self, ui: &mut Ui, kit: &Kit, settings: &Settings) {
+        let found = settings.comparers.as_deref();
+        let automatic = match found {
+            None => "Automatic".into(),
+            Some([]) => "None found".into(),
+            Some([first, ..]) => format!("Automatic ({first})"),
+        };
+        let mut choices = vec![(automatic, Comparer::Automatic)];
+        let programs = found.unwrap_or_default().iter();
+        choices.extend(programs.map(|name| (name.clone(), Comparer::Program(name.clone()))));
+        if let Comparer::Program(name) = &self.with
+            && !choices.iter().any(|(_, with)| *with == self.with)
+        {
+            let gone = if found.is_some() { " (not found)" } else { "" };
+            choices.push((format!("{name}{gone}"), self.with.clone()));
+        }
+        let chosen = choices.iter().position(|(_, with)| *with == self.with);
+        let chosen = chosen.filter(|_| !self.own).unwrap_or(choices.len());
+        let mut names: Vec<&str> = choices.iter().map(|(name, _)| &name[..]).collect();
+        names.push("Own command");
+        let shown = AccessValue::Text(names[chosen].into());
+        let (inbox, programs) = (kit.inbox.clone(), choices.clone());
+        let menu = kit
+            .menus
+            .select(&names, chosen, move |ui, index| {
+                let program = programs.get(index).map(|(_, with)| with.clone());
+                let message = program.map_or(Message::OwnCommand, Message::CompareWith);
+                inbox.send(ui, message);
+            })
+            .access_label(COMPARE)
+            .access_value(shown)
+            .w(228.)
+            .h(32.)
+            .min_h(32.);
+        let place = at(&self.choice);
+        let focused = ui.focused().is_some();
+        if let Some(&old) = ui.children(place).first() {
+            ui.remove(old);
+        }
+        let menu = ui.append(place, menu);
+        // It was on the menu that went.
+        if focused && ui.focused().is_none() {
+            menu.inspect(|&menu| ui.focus(menu));
+        }
+    }
+
+    fn keeps(&self, command: &str) -> bool {
+        matches!(&self.with, Comparer::Command(kept) if kept == command)
+    }
+
+    fn show_field(&self, ui: &mut Ui) {
+        show(ui, at(&self.line), Display::Flex, self.own);
+        let kept = self.keeps(&typed(ui, &self.field));
+        let focused = ui.focused().is_some();
+        enable(ui, at(&self.keep), !kept);
+        // It was on the button that was pressed.
+        if focused && ui.focused().is_none() {
+            ui.focus(at(&self.field));
+        }
     }
 }
 
 /// A line of the panel: what is chosen, more about it, and room for the control.
 fn option(kit: &Kit, label: &str, about: &str) -> El {
+    words(kit, label, about, &Slot::default())
+}
+
+/// The same with a slot for what is said about it.
+fn words(kit: &Kit, label: &str, about: &str, slot: &Slot) -> El {
     let words = div()
         .flex_col()
         .flex_1()
         .min_w_0()
         .gap(3.)
         .child(text(label).font_weight(FONT_SEMIBOLD))
-        .child(text(about).text_size(SMALL).text_color(kit.colors.muted));
+        .child(
+            text(about)
+                .slot(slot)
+                .text_size(SMALL)
+                .text_color(kit.colors.muted),
+        );
     div().flex_row().items_center().gap(20.).child(words)
 }

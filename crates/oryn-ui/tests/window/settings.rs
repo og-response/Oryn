@@ -1,7 +1,7 @@
 //! The Settings panel, with the mouse, the keyboard and a screen reader.
 
 use organza::{AccessNode, AccessValue, Event, PointerButton, Role, point, size};
-use oryn_ui::{Clash, Clashes, Facts, Mode, Setting, Settings, Theme, View, Work};
+use oryn_ui::{Clash, Clashes, Comparer, Facts, Mode, Setting, Settings, Theme, View, Work};
 
 use crate::stage::{COMMAND, Stage};
 
@@ -24,6 +24,7 @@ fn the_button_in_the_sidebar_opens_the_settings_and_a_press_beside_them_closes_t
     let mut stage = Stage::new(Mode::List);
     let settings = Settings {
         updates: Some(false),
+        ..Settings::default()
     };
     stage.window.set_settings(&mut stage.ui, settings, None);
     stage.click("Settings");
@@ -68,7 +69,13 @@ fn the_keyboard_goes_into_the_settings_stays_there_and_comes_back() {
     stage.click("b.txt");
     assert_eq!(focused(&stage).as_deref(), Some("Files"));
     stage.open_settings(Some(true));
-    for label in ["Settings", "Close", "Look for updates", "Close"] {
+    for label in [
+        "Settings",
+        "Close",
+        "Look for updates",
+        "Compare files with",
+        "Close",
+    ] {
         assert_eq!(focused(&stage).as_deref(), Some(label));
         stage.key("tab");
     }
@@ -91,10 +98,11 @@ fn the_keyboard_goes_into_the_settings_stays_there_and_comes_back() {
 fn a_key_that_is_still_held_from_opening_changes_nothing() {
     for key in ["enter", "space"] {
         let mut stage = Stage::new(Mode::List);
-        let updates = Some(true);
-        stage
-            .window
-            .set_settings(&mut stage.ui, Settings { updates }, None);
+        let settings = Settings {
+            updates: Some(true),
+            ..Settings::default()
+        };
+        stage.window.set_settings(&mut stage.ui, settings, None);
         let button = stage.button("Settings").id;
         stage.ui.focus(button);
         for _ in 0..5 {
@@ -102,6 +110,7 @@ fn a_key_that_is_still_held_from_opening_changes_nothing() {
             assert!(is_open(&stage));
         }
         assert_eq!(switch(&stage).value, AccessValue::Toggled(true));
+        assert_eq!(stage.window.next_work(), Some(Work::FindComparers));
         assert_eq!(stage.window.next_work(), None);
     }
 }
@@ -214,9 +223,12 @@ fn a_change_that_is_not_kept_says_why_also_when_the_panel_is_closed() {
     stage.open_settings(Some(true));
     let settings = Settings {
         updates: Some(true),
+        ..Settings::default()
     };
     let why = Some("The disk is full");
-    stage.window.set_settings(&mut stage.ui, settings, why);
+    stage
+        .window
+        .set_settings(&mut stage.ui, settings.clone(), why);
     stage.frame();
     assert!(stage.has_text("The disk is full"));
     stage.key("escape");
@@ -239,4 +251,209 @@ fn another_theme_closes_the_settings_and_keeps_their_values() {
     assert!(!is_open(&stage));
     stage.key_with(",", COMMAND);
     assert_eq!(switch(&stage).value, AccessValue::Toggled(false));
+}
+
+/// Settings with this choice, and Meld and VS Code on the computer.
+fn comparing(compare: Comparer) -> Settings {
+    Settings {
+        updates: Some(true),
+        compare,
+        comparers: Some(vec!["Meld".into(), "VS Code".into()]),
+    }
+}
+
+fn program(name: &str) -> Comparer {
+    Comparer::Program(name.into())
+}
+
+fn menu(stage: &Stage) -> AccessNode {
+    let menu = stage.node(Role::PopUpButton, "Compare files with");
+    menu.expect("the menu")
+}
+
+/// What the menu says is chosen.
+fn chosen(stage: &Stage) -> String {
+    match menu(stage).value {
+        AccessValue::Text(words) => words,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// Opens the menu, chooses an item, and returns all that were in it.
+fn pick(stage: &mut Stage, item: &str) -> Vec<String> {
+    stage.click_at(menu(stage).bounds.center());
+    let mut tree = stage.ui.access_tree();
+    tree.retain(|n| n.role == Role::MenuItem);
+    let at = tree.iter().find(|n| n.label == item).expect(item);
+    stage.click_at(at.bounds.center());
+    tree.into_iter().map(|n| n.label).collect()
+}
+
+fn command(stage: &Stage) -> Option<AccessNode> {
+    stage.node(Role::TextField, "Command")
+}
+
+#[test]
+fn the_menu_has_the_programs_that_are_found_and_asks_for_the_one_that_is_picked() {
+    let mut stage = Stage::new(Mode::List);
+    stage.show_settings(comparing(Comparer::Automatic));
+    assert_eq!(chosen(&stage), "Automatic (Meld)");
+    let items = pick(&mut stage, "VS Code");
+    let right = ["Automatic (Meld)", "Meld", "VS Code", "Own command"];
+    assert_eq!(items, right);
+    let set = |with| Some(Work::Set(Setting::Compare(with)));
+    assert_eq!(stage.window.next_work(), set(program("VS Code")));
+    assert_eq!(chosen(&stage), "VS Code");
+    assert_eq!(focused(&stage).as_deref(), Some("Compare files with"));
+    pick(&mut stage, "Automatic (Meld)");
+    assert_eq!(stage.window.next_work(), set(Comparer::Automatic));
+    assert_eq!(stage.window.next_work(), None);
+}
+
+#[test]
+fn the_menu_works_with_the_keyboard_and_escape_closes_it_alone() {
+    let mut stage = Stage::new(Mode::List);
+    stage.show_settings(comparing(Comparer::Automatic));
+    stage.ui.focus(menu(&stage).id);
+    stage.key("down");
+    assert_eq!(stage.ui.overlays().len(), 2);
+    stage.key("escape");
+    assert!(is_open(&stage));
+    assert_eq!(stage.window.next_work(), None);
+    for key in ["enter", "down", "enter"] {
+        stage.key(key);
+    }
+    let set = Work::Set(Setting::Compare(program("Meld")));
+    assert_eq!(stage.window.next_work(), Some(set));
+}
+
+#[test]
+fn the_menu_says_when_nothing_is_found_and_when_what_was_chosen_is_gone() {
+    let mut stage = Stage::new(Mode::List);
+    let settings = |compare, comparers| Settings {
+        comparers,
+        ..comparing(compare)
+    };
+    for (compare, comparers, right, about) in [
+        (Comparer::Automatic, None, "Automatic", "is looking for"),
+        (Comparer::Automatic, Some(vec![]), "None found", "found no"),
+        (program("Meld"), None, "Meld", "is looking for"),
+        (
+            program("Meld"),
+            Some(vec![]),
+            "Meld (not found)",
+            "found no",
+        ),
+        (
+            program("Meld"),
+            Some(vec!["KDiff3".into()]),
+            "Meld (not found)",
+            "Opens two files",
+        ),
+    ] {
+        stage.show_settings(settings(compare, comparers));
+        assert_eq!(chosen(&stage), right);
+        let tree = stage.ui.access_tree();
+        assert!(tree.iter().any(|n| n.label.contains(about)), "{about}");
+        stage.key("escape");
+    }
+}
+
+#[test]
+fn programs_that_are_found_while_the_panel_is_open_come_into_the_menu() {
+    let mut stage = Stage::new(Mode::List);
+    let mut settings = comparing(Comparer::Automatic);
+    let found = settings.comparers.take();
+    stage.show_settings(settings.clone());
+    pick(&mut stage, "Own command");
+    stage.type_text("mydiff");
+    settings.comparers = found;
+    stage.window.set_settings(&mut stage.ui, settings, None);
+    stage.settle();
+    assert_eq!(focused(&stage).as_deref(), Some("Command"));
+    let typed = AccessValue::Text("mydiff".into());
+    assert_eq!(command(&stage).expect("the field").value, typed);
+    assert_eq!(pick(&mut stage, "Meld").len(), 4);
+}
+
+#[test]
+fn a_command_is_kept_only_when_the_user_says_so() {
+    let mut stage = Stage::new(Mode::List);
+    stage.show_settings(comparing(Comparer::Automatic));
+    assert!(command(&stage).is_none());
+    pick(&mut stage, "Own command");
+    assert_eq!(focused(&stage).as_deref(), Some("Command"));
+    stage.type_text("mydiff -x");
+    assert_eq!(stage.window.next_work(), None);
+    let set = |line: &str| {
+        let with = Comparer::Command(line.into());
+        Some(Work::Set(Setting::Compare(with)))
+    };
+    stage.key("enter");
+    assert_eq!(stage.window.next_work(), set("mydiff -x"));
+    // The host could not keep it: what was typed stays.
+    let (settings, why) = (comparing(Comparer::Automatic), Some("The disk is full"));
+    stage.window.set_settings(&mut stage.ui, settings, why);
+    stage.settle();
+    assert!(stage.has_text("The disk is full"));
+    let typed = AccessValue::Text("mydiff -x".into());
+    assert_eq!(command(&stage).expect("the field").value, typed);
+    stage.ui.focus(stage.button("Save").id);
+    stage.key("space");
+    assert_eq!(stage.window.next_work(), set("mydiff -x"));
+    let kept = comparing(Comparer::Command("mydiff -x".into()));
+    stage.window.set_settings(&mut stage.ui, kept, None);
+    stage.settle();
+    assert!(!stage.has_text("The disk is full"));
+    assert_eq!(chosen(&stage), "Own command");
+    assert!(stage.button("Save").disabled, "it is kept");
+    assert_eq!(focused(&stage).as_deref(), Some("Command"));
+    stage.key("enter");
+    assert_eq!(stage.window.next_work(), None);
+    stage.type_text("y");
+    assert!(!stage.button("Save").disabled);
+    stage.key("escape");
+    stage.key_with(",", COMMAND);
+    assert_eq!(command(&stage).expect("the field").value, typed);
+}
+
+#[test]
+fn the_program_from_before_can_be_picked_in_place_of_a_command() {
+    let mut stage = Stage::new(Mode::List);
+    stage.show_settings(comparing(program("Meld")));
+    pick(&mut stage, "Own command");
+    pick(&mut stage, "Meld");
+    assert!(command(&stage).is_none());
+    assert_eq!(chosen(&stage), "Meld");
+    assert!(is_open(&stage));
+}
+
+#[test]
+fn a_program_that_is_not_kept_leaves_the_menu_as_it_was() {
+    let mut stage = Stage::new(Mode::List);
+    stage.show_settings(comparing(program("Meld")));
+    pick(&mut stage, "VS Code");
+    let why = Some("The disk is full");
+    let settings = comparing(program("Meld"));
+    stage.window.set_settings(&mut stage.ui, settings, why);
+    stage.settle();
+    assert_eq!(chosen(&stage), "Meld");
+    assert!(stage.has_text("The disk is full"));
+}
+
+#[test]
+fn the_settings_fit_a_small_window() {
+    let mut stage = Stage::new(Mode::List);
+    stage.ui.set_viewport(size(400., 420.), 2.);
+    stage.settle();
+    stage.show_settings(comparing(Comparer::Command("a long command ".repeat(20))));
+    let panel = stage.node(Role::Dialog, "Settings").expect("the panel");
+    let save = stage.button("Save");
+    let field = command(&stage).expect("the field");
+    for node in [&menu(&stage), &save, &field] {
+        assert!(node.bounds.x >= panel.bounds.x);
+        assert!(node.bounds.right() <= panel.bounds.right());
+        assert!(node.bounds.bottom() <= panel.bounds.bottom());
+    }
+    assert!(field.bounds.right() <= save.bounds.x);
 }

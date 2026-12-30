@@ -41,7 +41,7 @@ pub use contents::{Contents, Found, Line, ReadRequest, Tone, Way};
 pub use folder::{Crumb, Folder, Place};
 pub use format::items;
 pub use pictures::{PictureRequest, PictureTicket};
-pub use settings::{Setting, Settings};
+pub use settings::{Comparer, Setting, Settings};
 pub use sidebar::{PlaceGroup, PlaceKind, SidebarPlace};
 pub use theme::Theme;
 pub use view::{FileView, Mode, OtherPane, RowHeight, View};
