@@ -11,6 +11,7 @@ use organza::{
 };
 use organza_files::{SortKey, local_time};
 
+use crate::carry::{Goal, Grip, takes_files};
 use crate::folder::Open;
 use crate::format;
 use crate::kind::kind;
@@ -182,7 +183,7 @@ impl Files {
                 }
                 switches
             })
-            .on_press(presses(kit, |_, list| (list, None)));
+            .on_press(presses(kit, Grip::default(), |_, list| (list, None)));
         let edge = div()
             .slot(&slots.edge)
             .absolute()
@@ -193,7 +194,8 @@ impl Files {
             .bg(kit.colors.accent)
             .hidden();
         let (inbox, list, beside) = (kit.inbox.clone(), slots.body.clone(), slots.beside.clone());
-        div()
+        let taker = slots.body.clone();
+        let root = div()
             .slot(&slots.root)
             .relative()
             .flex_1()
@@ -210,7 +212,11 @@ impl Files {
                     inbox.send(ui, Message::Activate(at(&list)));
                 }
                 false
-            })
+            });
+        takes_files(root, &kit.inbox, move |_, _| Goal::Files {
+            list: at(&taker),
+            tile: None,
+        })
     }
 
     /// Shows the file area alone or beside another one, or hides it.
@@ -551,19 +557,30 @@ impl Tile {
                         .style(|s| s.max_size.width = LengthPercentageAuto::Percent(1.)),
                 ),
         };
-        (
-            el.on_press(presses(kit, |ui, tile| {
-                (ui.parent(tile).unwrap_or(tile), Some(tile))
-            })),
-            tile,
-        )
+        let grip = Grip::default();
+        let el = grip.on(el, &kit.inbox);
+        let el = takes_files(el, &kit.inbox, |ui, tile| Goal::Files {
+            list: list_of(ui, tile),
+            tile: Some(tile),
+        });
+        let el = el.on_press(presses(kit, grip, |ui, tile| {
+            (list_of(ui, tile), Some(tile))
+        }));
+        (el, tile)
     }
 }
 
+/// The list that a tile lies in.
+fn list_of(ui: &Ui, tile: NodeId) -> NodeId {
+    ui.parent(tile).unwrap_or(tile)
+}
+
 /// Sends the presses that are for the files. `place` says in which list and on
-/// which tile they are, from the node that is pressed.
+/// which tile they are, from the node that is pressed, and `grip` whether the
+/// pointer holds it.
 fn presses(
     kit: &Kit,
+    grip: Grip,
     place: fn(&Ui, NodeId) -> (NodeId, Option<NodeId>),
 ) -> impl FnMut(&mut Ui, NodeId, PressEvent) -> bool + 'static {
     let inbox = kit.inbox.clone();
@@ -574,7 +591,8 @@ fn presses(
         );
         if mine {
             let (list, tile) = place(ui, id);
-            inbox.send(ui, Message::Press { tile, press }.in_pane(list));
+            let held = grip.holds();
+            inbox.send(ui, Message::Press { tile, press, held }.in_pane(list));
         }
         mine
     }

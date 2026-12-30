@@ -1,6 +1,8 @@
 //! What the user wants done, mostly with files. The window only asks: the host
 //! does it and tells how it went.
 
+use std::path::{Path, PathBuf};
+
 use crate::folder::Place;
 use crate::settings::Setting;
 
@@ -9,6 +11,13 @@ use crate::settings::Setting;
 pub struct Selected {
     pub folder: String,
     pub names: Vec<String>,
+}
+
+impl Selected {
+    pub(crate) fn paths(&self) -> Vec<PathBuf> {
+        let folder = Path::new(&self.folder);
+        self.names.iter().map(|name| folder.join(name)).collect()
+    }
 }
 
 /// One thing the host should do. It says with [`Window::working`] what it is at,
@@ -29,6 +38,12 @@ pub enum Work {
     /// Put the files that were copied into this folder, or move them there.
     Paste {
         folder: String,
+        moves: bool,
+    },
+    /// Copy or move files that were dragged to a folder.
+    Put {
+        files: Vec<PathBuf>,
+        to: Place,
         moves: bool,
     },
     /// Copy or move the files to a folder that the user is still to choose.

@@ -1,6 +1,7 @@
 //! The window: it holds the state, changes it when a message comes, and tells
 //! the parts that show what changed.
 
+mod carry;
 mod jobs;
 mod pane;
 
@@ -13,6 +14,7 @@ use organza::{
     App, FrameInfo, Image, Key, NodeId, PointerButton, PressEvent, Rect, Size, Slot, Ui, div,
 };
 
+use crate::carry::Marks;
 use crate::details::{self, Details};
 use crate::files::{Files, Stand};
 use crate::folder::{Arrival, Folder, Open, Place, Tab, Travel};
@@ -30,6 +32,7 @@ use crate::status::{Offer, Status};
 use crate::system::{MAC, folded};
 use crate::view::{FileView, ICON, OtherPane, View};
 use crate::work::Work;
+use carry::Carry;
 use jobs::Jobs;
 use pane::{Pane, Pick};
 
@@ -109,6 +112,7 @@ pub struct Window {
     settings: Settings,
     settings_panel: Option<SettingsPanel>,
     jobs: Jobs,
+    carry: Carry,
     /// The size of the window at the last frame, and its pixels for a point.
     size: Size,
     scale: f32,
@@ -179,6 +183,8 @@ struct Parts {
     header: Header,
     details: Details,
     status: Status,
+    /// What shows above them while files are dragged.
+    marks: Marks,
 }
 
 impl Parts {
@@ -187,6 +193,7 @@ impl Parts {
         let header = Header::new(kit.clone(), look);
         let details = Details::new(kit.clone());
         let status = Status::new(kit.clone());
+        let marks = Marks::default();
         let middle = Slot::default();
         let main = div()
             .flex_1()
@@ -210,6 +217,7 @@ impl Parts {
         let page = page(&kit.colors)
             .child(sidebar.el(places))
             .child(main)
+            .children(marks.els(&kit))
             // Organza ends the focus with Escape, so the page has to hear it first.
             .on_key(move |ui, _, key| {
                 let escape = key.name == "escape";
@@ -255,6 +263,7 @@ impl Parts {
             header,
             details,
             status,
+            marks,
             kit,
         }
     }
@@ -290,6 +299,7 @@ impl Window {
             settings: Settings::default(),
             settings_panel: None,
             jobs: Jobs::default(),
+            carry: Carry::default(),
             size: ui.viewport(),
             scale: ui.scale(),
             buttons: ui.window_buttons(),
@@ -551,10 +561,12 @@ impl Window {
     /// Does what the user asked for since the last time.
     fn hear(&mut self, ui: &mut Ui) {
         while let Some(message) = self.inbox.next() {
-            // The user has gone on.
-            let trouble = self.pane.tab_mut().trouble.take();
-            if self.jobs.go_on() || trouble.is_some() {
-                self.show_status(ui);
+            if message.is_new() {
+                // The user has gone on.
+                let trouble = self.pane.tab_mut().trouble.take();
+                if self.jobs.go_on() || trouble.is_some() {
+                    self.show_status(ui);
+                }
             }
             self.update(ui, message);
         }
@@ -720,10 +732,14 @@ impl Window {
                 }
                 self.set_settings(ui, self.settings, None);
             }
-            Message::Press { tile, press } => {
+            Message::Press { tile, press, held } => {
                 let index = self.pane.files.tile_at(tile, press.local);
-                self.press(ui, index, press);
+                self.press(ui, index, press, held);
             }
+            Message::Release => self.release(ui),
+            Message::Carry(at) => self.carry(ui, at),
+            Message::Over(goal) => self.carry_over(goal),
+            Message::PutDown { goal, moves } => self.put_down(&goal, moves),
             Message::Step { step, extend } => self.step(ui, step, extend),
             Message::SelectAll => {
                 self.pane.select_all();
@@ -759,9 +775,9 @@ impl Window {
         }
     }
 
-    fn press(&mut self, ui: &mut Ui, index: Option<usize>, press: PressEvent) {
+    fn press(&mut self, ui: &mut Ui, index: Option<usize>, press: PressEvent, held: bool) {
         let open = self.pane.open();
-        let held = press.modifiers;
+        let keys = press.modifiers;
         if press.button == PointerButton::Secondary {
             match index {
                 Some(index) => {
@@ -775,17 +791,8 @@ impl Window {
             return self.open_file_menu(ui, press.pos);
         }
         match index {
-            Some(index) if held.shift => {
-                self.pick(ui, index, Pick::Range { keep: held.command });
-            }
-            Some(index) if held.command => self.pick(ui, index, Pick::Toggle),
-            Some(index) => {
-                self.pick(ui, index, Pick::Only);
-                if press.count == 2 {
-                    self.open_selected(ui);
-                }
-            }
-            None if held.shift || held.command => {}
+            Some(index) => self.press_tile(ui, index, press, held),
+            None if keys.shift || keys.command => {}
             None => self.update(ui, Message::ClearSelection),
         }
     }
@@ -1120,7 +1127,12 @@ impl Window {
 
 /// The selected entry, when it is one that opens as a folder.
 fn selected_folder(open: &Open) -> Option<Place> {
-    let entry = open.entries.get(open.selection.single()? as usize);
+    folder_at(open, open.selection.single()?)
+}
+
+/// The entry, when it is one that opens as a folder.
+fn folder_at(open: &Open, entry: u32) -> Option<Place> {
+    let entry = open.entries.get(entry as usize);
     (entry.folder && !is_app(entry.name)).then(|| Place::Inside {
         parent: open.path().into(),
         name: entry.name.into(),
@@ -1183,6 +1195,7 @@ impl App for Window {
         if std::mem::take(&mut self.tabs_moved) {
             self.parts.header.strip.reveal(ui, self.pane.current);
         }
+        self.show_carry(ui);
     }
 
     fn key(&mut self, ui: &mut Ui, key: &Key) -> bool {

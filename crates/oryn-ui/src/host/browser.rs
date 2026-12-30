@@ -300,7 +300,7 @@ impl Browser {
         let task = match work {
             Work::Open(files) => return self.open(&files),
             Work::Copy { files, moves } => {
-                let files = paths(&files);
+                let files = files.paths();
                 ui.copy_files(&files);
                 self.cut = if moves { files } else { Vec::new() };
                 return;
@@ -326,6 +326,11 @@ impl Browser {
                     moves: moves || cut,
                 }
             }
+            Work::Put { files, to, moves } => Task::Put {
+                files,
+                to: to.path(),
+                moves,
+            },
             Work::NewFolder { folder, name } => Task::NewFolder {
                 folder: folder.into(),
                 name,
@@ -334,8 +339,8 @@ impl Browser {
                 folder: folder.into(),
                 names,
             },
-            Work::Trash(files) => Task::Trash(paths(&files)),
-            Work::Delete(files) => Task::Delete(paths(&files)),
+            Work::Trash(files) => Task::Trash(files.paths()),
+            Work::Delete(files) => Task::Delete(files.paths()),
             Work::Undo(number) => Task::Undo(number),
             Work::Pin { folder, on } => return self.pin(ui, &folder.path(), on),
             Work::Set(setting) => return self.set(ui, setting),
@@ -384,7 +389,7 @@ impl Browser {
     }
 
     fn open(&self, files: &Selected) {
-        let (outbox, paths) = (self.outbox.clone(), paths(files));
+        let (outbox, paths) = (self.outbox.clone(), files.paths());
         let words = match &files.names[..] {
             [name] => format!("Cannot open {name}"),
             names => format!("Cannot open {}", items(names.len())),
@@ -402,7 +407,7 @@ impl Browser {
             .title(format!("{verb} {} to", items(files.names.len())))
             .button(verb)
             .start_in(start);
-        let (outbox, files) = (self.outbox.clone(), paths(files));
+        let (outbox, files) = (self.outbox.clone(), files.paths());
         ui.choose_files(dialog, move |_, to| {
             if let Some(to) = to.into_iter().next() {
                 outbox.send(Answer::Chosen(Task::Put { files, to, moves }));
@@ -577,11 +582,6 @@ impl App for Browser {
 
 fn is_quit(key: &Key) -> bool {
     key.name == "q" && key.command && !key.shift && !key.option && !key.control
-}
-
-fn paths(files: &Selected) -> Vec<PathBuf> {
-    let folder = Path::new(&files.folder);
-    files.names.iter().map(|name| folder.join(name)).collect()
 }
 
 pub fn home() -> PathBuf {
