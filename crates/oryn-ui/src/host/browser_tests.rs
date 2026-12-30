@@ -1,12 +1,13 @@
 use std::sync::Mutex;
 use std::sync::atomic::AtomicUsize;
+use std::sync::mpsc::TryRecvError;
 
 use organza::text::FakeText;
 use organza::{AccessNode, AccessValue, EditCommand, Event, Role, div, size};
 
 use super::super::state::State;
 use super::*;
-use crate::{Comparer, Mode, Place, ToolbarPlace};
+use crate::{Comparer, Hit, Mode, Place, ToolbarPlace};
 
 struct Desk {
     ui: Ui,
@@ -1424,4 +1425,170 @@ fn the_settings_look_for_programs_each_time_they_open() {
         desk.press("escape");
     }
     assert_eq!(looks.load(Ordering::SeqCst), 2);
+}
+
+/// Searches that find what a test sends, and go on until they are stopped or the
+/// sender is dropped. The number is of those that go on.
+fn searches(desk: &mut Desk) -> (Sender<Hit>, Arc<AtomicUsize>) {
+    let (sender, sent) = channel::<Hit>();
+    let sent = Arc::new(Mutex::new(sent));
+    let going = Arc::new(AtomicUsize::new(0));
+    let count = going.clone();
+    desk.browser.find = Some(Box::new(move |search| {
+        if search.name == "(" {
+            return Err("Name: unclosed group".into());
+        }
+        let (sent, count) = (sent.clone(), count.clone());
+        Ok(Box::new(move |stop: &AtomicBool, on_hit| {
+            count.fetch_add(1, Ordering::SeqCst);
+            while !stop.load(Ordering::Relaxed) {
+                match sent.lock().unwrap().try_recv() {
+                    Ok(hit) => on_hit(hit),
+                    Err(TryRecvError::Empty) => thread::sleep(Duration::from_millis(1)),
+                    Err(TryRecvError::Disconnected) => break,
+                }
+            }
+            count.fetch_sub(1, Ordering::SeqCst);
+            Searched {
+                more: true,
+                unread: 2,
+            }
+        }))
+    }));
+    (sender, going)
+}
+
+/// A file with this name in a folder below the one that is searched.
+fn hit(name: &str) -> Hit {
+    let parent = std::env::temp_dir().join("sub");
+    Hit {
+        parent: parent.to_string_lossy().into(),
+        name: name.into(),
+        ..Hit::default()
+    }
+}
+
+fn wait_until(desk: &mut Desk, what: &str, done: impl Fn(&Desk) -> bool) {
+    let end = Instant::now() + Duration::from_secs(20);
+    while !done(desk) {
+        assert!(Instant::now() < end, "not in time: {what}");
+        thread::sleep(Duration::from_millis(2));
+        desk.frame();
+    }
+}
+
+/// Searches for `name` with the panel.
+fn search_for(desk: &mut Desk, name: &str) {
+    wait_until(desk, "a folder", |desk| {
+        desk.browser.window.folders().next().is_some()
+    });
+    desk.press("cmd-shift-f");
+    desk.ui.edit(EditCommand::SelectAll);
+    desk.ui.edit(EditCommand::Insert(name.into()));
+    desk.ui.edit(EditCommand::Enter);
+    desk.frame();
+}
+
+#[test]
+fn a_search_brings_what_it_finds_while_it_goes_on() {
+    let mut desk = Desk::new();
+    let (send, going) = searches(&mut desk);
+    search_for(&mut desk, "x");
+    desk.wait_for("Searching… 0 items");
+    send.send(hit("first.txt")).unwrap();
+    desk.wait_for("first.txt");
+    assert!(desk.shows("Searching… 1 item"));
+    for i in 0..500 {
+        send.send(hit(&format!("more {i}"))).unwrap();
+    }
+    desk.wait_for("Searching… 501 items");
+    assert_eq!(going.load(Ordering::SeqCst), 1);
+    // What it finds last comes with its end.
+    send.send(hit("last.txt")).unwrap();
+    drop(send);
+    desk.wait_for("Too many to show them all. 502 items. 2 items could not be read");
+    assert!(desk.browser.search.is_none());
+}
+
+#[test]
+fn a_search_ends_when_nobody_wants_it() {
+    type End = fn(&mut Desk);
+    let ends: [(&str, End); 4] = [
+        ("Stop search", |desk| desk.click("Stop search")),
+        ("its tab closes", |desk| {
+            desk.press("cmd-w");
+        }),
+        ("the window closes", |desk| {
+            desk.browser.closing(&mut desk.ui)
+        }),
+        ("the window goes", |desk| *desk = Desk::new()),
+    ];
+    for (how, end) in ends {
+        let mut desk = Desk::new();
+        let (send, going) = searches(&mut desk);
+        search_for(&mut desk, "x");
+        send.send(hit("first.txt")).unwrap();
+        desk.wait_for("first.txt");
+        assert_eq!(going.load(Ordering::SeqCst), 1);
+        end(&mut desk);
+        wait_until(&mut desk, how, |_| going.load(Ordering::SeqCst) == 0);
+        assert!(desk.browser.search.is_none(), "{how}");
+    }
+}
+
+#[test]
+fn a_new_search_ends_the_one_before() {
+    let mut desk = Desk::new();
+    let (send, going) = searches(&mut desk);
+    search_for(&mut desk, "one");
+    desk.wait_for("Searching…");
+    search_for(&mut desk, "two");
+    wait_until(&mut desk, "one is left", |_| {
+        going.load(Ordering::SeqCst) == 1
+    });
+    send.send(hit("of two.txt")).unwrap();
+    desk.wait_for("of two.txt");
+    assert!(desk.shows("Search: two") && desk.shows("Searching… 1 item"));
+    // One that cannot begin leaves the one that goes on.
+    search_for(&mut desk, "(");
+    assert!(desk.shows("Name: unclosed group"));
+    desk.press("escape");
+    send.send(hit("more of two.txt")).unwrap();
+    desk.wait_for("more of two.txt");
+}
+
+#[test]
+fn a_search_that_the_window_does_not_take_leaves_the_one_that_goes_on() {
+    let mut desk = Desk::new();
+    let (send, going) = searches(&mut desk);
+    search_for(&mut desk, "one");
+    desk.press("cmd-shift-f");
+    desk.ui.edit(EditCommand::Enter);
+    // The panel closes before the host gets to the search.
+    let escape: Key = "escape".parse().expect("a key");
+    assert!(desk.ui.key(&escape) || desk.browser.key(&mut desk.ui, &escape));
+    desk.frame();
+    send.send(hit("of one.txt")).unwrap();
+    desk.wait_for("of one.txt");
+    assert_eq!(going.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn a_window_that_cannot_search_says_so() {
+    let mut desk = Desk::new();
+    search_for(&mut desk, "x");
+    assert!(desk.shows("This window does not search"));
+}
+
+#[test]
+fn the_next_start_opens_the_folder_and_not_the_results() {
+    let mut desk = Desk::new();
+    let folder = |desk: &Desk| State::of(&desk.browser.window).folder;
+    wait_until(&mut desk, "a folder", |desk| folder(desk).is_some());
+    let before = folder(&desk);
+    let (_send, _going) = searches(&mut desk);
+    search_for(&mut desk, "x");
+    desk.wait_for("Searching…");
+    let state = State::of(&desk.browser.window);
+    assert_eq!((state.folder, state.other), (before, None));
 }
