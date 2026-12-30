@@ -1,6 +1,8 @@
 //! Two panes: which one is active, and what each keeps for itself.
 
-use organza::{AccessNode, AccessValue, EditCommand, Event, PointerButton, Role, point, size};
+use organza::{
+    AccessNode, AccessValue, EditCommand, Event, NodeId, PointerButton, Role, point, size,
+};
 use oryn_ui::{Mode, Outcome, Selected, Theme, View, Work};
 
 use crate::stage::{COMMAND, SHIFT, Stage, folder, picture};
@@ -142,12 +144,14 @@ fn off_leaves_the_active_pane_and_on_brings_both_back_as_they_were() {
         "it has the keyboard"
     );
 
-    // Also when a title of the pane that goes had it.
+    // Also when a button that goes had it.
     stage.click("Two panes");
-    let gone = title(&stage, "left", "Size").id;
-    stage.ui.focus_visible(gone);
-    toggle(&mut stage);
+    let button = stage.button("Two panes").id;
+    stage.ui.focus_visible(button);
+    resize(&mut stage, 800.);
     assert_eq!(stage.ui.focused(), Some(stage.files().id));
+    resize(&mut stage, 1200.);
+    toggle(&mut stage);
 
     stage.click("Two panes");
     assert_eq!(active(&stage), Some("right"));
@@ -201,22 +205,77 @@ fn tab_goes_to_the_other_pane_only_from_the_files_of_two() {
     assert_eq!(active(&stage), Some("right"));
 }
 
+/// The controls of the window in their order, without those of the pane on `side`.
+fn stops(stage: &Stage, side: &str) -> Vec<NodeId> {
+    let passed = stage.side(side).parent;
+    let mut tree = stage.ui.access_tree();
+    tree.retain(|n| n.focusable && !n.disabled && n.parent != passed);
+    tree.into_iter().map(|n| n.id).collect()
+}
+
 #[test]
-fn shift_and_tab_always_moves_the_focus() {
-    let mut stage = two(Mode::List);
-    stage.key_with("tab", SHIFT);
-    assert!(title(&stage, "right", "Size").focused);
-    assert_eq!(active(&stage), Some("right"));
-    for _ in 0..3 {
+fn tab_and_shift_tab_pass_the_pane_that_is_not_active() {
+    for (side, other) in [("left", "right"), ("right", "left")] {
+        let mut stage = two(Mode::List);
+        if side == "left" {
+            stage.key("tab");
+        }
+        let list = stage.files().id;
+        let mut round = stops(&stage, other);
+        let at = round.iter().position(|&id| id == list).expect("the files");
+        assert!(title(&stage, side, "Size").id == round[at - 1]);
+        // From the control after the files, all the way round to them.
+        round.rotate_left(at + 1);
+        stage.ui.focus_visible(round[0]);
+        for &stop in &round[1..] {
+            stage.key("tab");
+            assert_eq!(stage.ui.focused(), Some(stop), "{side}");
+        }
+        assert_eq!(active(&stage), Some(side));
+        // And back again.
+        for &stop in round[..round.len() - 1].iter().rev() {
+            stage.key_with("tab", SHIFT);
+            assert_eq!(stage.ui.focused(), Some(stop), "{side}");
+        }
+        assert_eq!(active(&stage), Some(side));
+        stage.key_with("tab", SHIFT);
+        assert_eq!(stage.ui.focused(), Some(list));
+        // The files that have the focus are those that the keys are for.
+        stage.key("down");
+        assert_eq!(selected(&stage, side).len(), 1);
+        assert!(selected(&stage, other).is_empty());
+    }
+}
+
+#[test]
+fn passing_a_pane_leaves_its_scroll() {
+    let mut stage = Stage::at(Mode::List, "/many");
+    toggle(&mut stage);
+    stage.scroll(3000.);
+    let seen = tiles(&stage, "left");
+    stage.key("tab");
+    for _ in 0..40 {
         stage.key_with("tab", SHIFT);
     }
-    // The files that have the focus are those that the keys are for.
-    assert!(stage.side("left").focused);
+    assert_eq!(tiles(&stage, "left"), seen);
+    assert_eq!(active(&stage), Some("right"));
+}
+
+#[test]
+fn the_focus_of_a_screen_reader_makes_a_pane_active() {
+    let mut stage = two(Mode::List);
+    let list = stage.side("left").id;
+    stage.ui.focus(list);
+    stage.settle();
     assert_eq!(active(&stage), Some("left"));
-    stage.key("down");
-    assert_eq!(selected(&stage, "left"), ["Photos"]);
-    stage.key_with("tab", SHIFT);
-    assert!(title(&stage, "left", "Size").focused);
+    let name = title(&stage, "right", "Name").id;
+    stage.ui.focus(name);
+    // At once, with no frame between.
+    stage.send_key("f7");
+    stage.settle();
+    assert_eq!(active(&stage), None, "a dialog is open");
+    stage.key("escape");
+    assert_eq!(active(&stage), Some("right"));
 }
 
 #[test]

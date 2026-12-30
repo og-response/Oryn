@@ -158,6 +158,8 @@ struct Parts {
     /// The files of the active pane, for the handlers of the page: they get
     /// the focus with Escape, and with a press beside all controls.
     keyboard: Rc<Cell<Option<NodeId>>>,
+    /// The file area beside them, which Tab passes.
+    passed: Rc<Cell<Option<NodeId>>>,
     sidebar: Sidebar,
     header: Header,
     details: Details,
@@ -188,6 +190,8 @@ impl Parts {
         let (keys, buttons) = (kit.inbox.clone(), kit.inbox.clone());
         let keyboard: Rc<Cell<Option<NodeId>>> = Rc::default();
         let (escape_to, press_to) = (keyboard.clone(), keyboard.clone());
+        let passed: Rc<Cell<Option<NodeId>>> = Rc::default();
+        let passes = passed.clone();
         let page = page(&kit.colors)
             .child(sidebar.el(places))
             .child(main)
@@ -199,7 +203,18 @@ impl Parts {
                     escape_to.get().inspect(|&files| ui.focus(files));
                     keys.send(ui, Message::Escape);
                 }
-                escape
+                let passes = passes.get().filter(|_| key.name == "tab");
+                if let Some(files) = passes {
+                    // Organza goes to all that is not off.
+                    ui.set_disabled(files, true);
+                    if key.shift {
+                        ui.focus_previous();
+                    } else {
+                        ui.focus_next();
+                    }
+                    ui.set_disabled(files, false);
+                }
+                escape || passes.is_some()
             })
             .on_press(move |ui, _, press| {
                 let message = match press.button {
@@ -220,6 +235,7 @@ impl Parts {
             root: ui.append(ui.root(), page),
             middle,
             keyboard,
+            passed,
             sidebar,
             header,
             details,
@@ -508,10 +524,15 @@ impl Window {
             }
             self.update(ui, message);
         }
-        // The keyboard may have moved the focus to the files of the other pane.
-        if let Some(list) = ui.focused() {
-            self.activate(ui, list);
+        // A screen reader may have moved the focus into the other pane.
+        if self.focus_is_beside(ui) {
+            self.switch_pane(ui);
         }
+    }
+
+    fn focus_is_beside(&self, ui: &Ui) -> bool {
+        let other = self.other.as_ref().filter(|other| other.shown);
+        other.is_some_and(|other| other.files.has_focus(ui))
     }
 
     /// Makes the pane with this list of files active, if it is the other one.
@@ -528,7 +549,6 @@ impl Window {
         let Some(other) = self.other.as_mut().filter(|other| other.shown) else {
             return;
         };
-        let left = self.pane.files.list();
         std::mem::swap(&mut self.pane, other);
         self.right = !self.right;
         self.show_panes(ui);
@@ -536,8 +556,8 @@ impl Window {
         self.show_around(ui);
         self.show_view(ui);
         self.show_selection(ui);
-        // A control that has the focus keeps it.
-        if ui.focused().is_none_or(|focused| focused == left) {
+        // It stays on a control, but not on one of the pane before.
+        if ui.focused().is_none() || self.focus_is_beside(ui) {
             self.pane.files.focus(ui);
         }
     }
@@ -869,6 +889,8 @@ impl Window {
             other.stand(ui, stand(!right, false, Stand::Hidden));
         }
         self.parts.keyboard.set(Some(self.pane.files.list()));
+        let beside = self.other.as_ref().filter(|other| other.shown);
+        (self.parts.passed).set(beside.map(|other| other.files.root()));
     }
 
     /// The file with the cursor in each pane, if it is in view.
