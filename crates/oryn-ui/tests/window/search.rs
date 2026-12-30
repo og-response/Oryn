@@ -855,7 +855,7 @@ fn results_are_dragged_to_other_applications() {
         drag(&mut stage, from, OUTSIDE);
         let all = stage.ui.take_files_out().expect("they go out");
         assert!(all.len() > 1 && all.contains(&one[0]), "{all:?}");
-        assert!(all.iter().all(|file| file.is_absolute()), "{all:?}");
+        assert!(all.iter().all(|file| file.starts_with("/home")), "{all:?}");
         stage.ui.files_out_ended();
         stage.settle();
         assert_eq!(places(&stage).len(), all.len(), "they stay selected");
