@@ -33,6 +33,7 @@ mod symbol;
 mod system;
 mod theme;
 mod toolbar;
+mod tools;
 mod view;
 mod window;
 mod work;
