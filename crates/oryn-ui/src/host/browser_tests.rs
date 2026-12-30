@@ -725,6 +725,17 @@ fn a_typed_path_opens_its_folder_and_selects_the_file() {
     };
     desk.browser.window.visit(one.clone());
     desk.wait_for("This folder is empty");
+    // The open folder in other capitals is the same one, and no step.
+    desk.press("cmd-l");
+    type_path(&mut desk, &one.replace("typed", "TYPED"));
+    let end = Instant::now() + Duration::from_secs(20);
+    while desk.shows("Looking for the folder…") {
+        assert!(Instant::now() < end, "it does not end");
+        thread::sleep(Duration::from_millis(2));
+        desk.frame();
+    }
+    assert_eq!(desk.browser.window.path(), Some(&one[..]));
+    desk.press("escape");
     desk.press("cmd-l");
     type_path(&mut desk, &format!("{two}/no"));
     desk.wait_for("There is no such folder or file.");
@@ -767,6 +778,57 @@ fn a_link_leads_to_its_folder_or_is_the_file() {
     let file = Some("to nothing".to_string());
     assert_eq!(find("to nothing"), Ok((PathBuf::from(&two), file)));
     assert!(find_folder(&at("to nothing").to_string_lossy()).is_err());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+/// The path as it is written, as `==` on paths takes a separator at the end for nothing.
+fn written(path: Result<PathBuf, String>) -> Option<String> {
+    path.ok().map(|path| path.to_string_lossy().into_owned())
+}
+
+#[test]
+fn a_folder_in_other_capitals_is_the_one_that_is_there() {
+    let (root, [deep]) = folders("Capitals", ["One/Cafe\u{301}"]);
+    let one = root.join("One");
+    std::fs::write(one.join("a.txt"), "").expect("a file");
+    let one = one.to_string_lossy().into_owned();
+    for (typed, own) in [
+        (one.clone(), &one),
+        (one.replace("One", "oNE"), &one),
+        (one.replace("Capitals", "capitals"), &one),
+        (format!("{}/", one.replace("One", "one")), &one),
+        (deep.replace("One", "one"), &deep),
+        (deep.replace("e\u{301}", "\u{e9}"), &deep),
+    ] {
+        // Not every disk finds it.
+        if Path::new(&typed).exists() {
+            let own = Some(own.clone());
+            assert_eq!(written(find_folder(&typed)), own, "{typed}");
+            let shown = find_shown(&typed).map(|(folder, _)| folder);
+            assert_eq!(written(shown), own, "{typed}");
+        }
+    }
+    let file = find_shown(&format!("{}/a.txt", one.replace("One", "one")));
+    if let Ok((folder, _)) = file {
+        assert_eq!(written(Ok(folder)), Some(one));
+    }
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_path_through_a_link_keeps_it_and_has_the_names_below_it() {
+    let (root, [one, inside]) = folders("through", ["one", "one/Inside/Deep"]);
+    let link = root.join("link");
+    std::os::unix::fs::symlink(&one, &link).expect("a link");
+    let link = link.to_string_lossy().into_owned();
+    assert_eq!(written(find_folder(&link)), Some(link.clone()));
+    let right = inside.replacen(&one, &link, 1);
+    for typed in [right.clone(), format!("{link}/inside/DEEP")] {
+        if Path::new(&typed).exists() {
+            assert_eq!(written(find_folder(&typed)), Some(right.clone()));
+        }
+    }
     let _ = std::fs::remove_dir_all(root);
 }
 
