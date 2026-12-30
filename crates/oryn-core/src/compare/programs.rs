@@ -111,6 +111,8 @@ const LINUX: &[Known] = &[
     known("VS Code", &["--diff"], &[], &["code"]),
 ];
 
+const NO_SCRIPT: &str = "Oryn starts no .cmd or .bat file. Enter the .exe that it is for.";
+
 /// Where to look for programs.
 pub struct Places {
     pub os: Os,
@@ -176,18 +178,22 @@ impl Places {
     pub fn command(&self, line: &str) -> Result<Program, String> {
         let mut args = check_command(line)?;
         let name = args.remove(0);
-        let path = if Path::new(&name).components().count() > 1 {
-            Some(PathBuf::from(&name)).filter(|path| path.is_absolute() && starts(path))
-        } else {
-            let mut names = vec![name.clone()];
-            if self.os == Os::Windows {
-                names.push(format!("{name}.exe"));
+        let find = |ending: &str| {
+            let file = format!("{name}{ending}");
+            if Path::new(&file).components().count() > 1 {
+                Some(PathBuf::from(file)).filter(|path| path.is_absolute() && starts(path))
+            } else {
+                first(&self.path, &[&file])
             }
-            let names: Vec<&str> = names.iter().map(String::as_str).collect();
-            first(&self.path, &names)
         };
-        let path = path.ok_or_else(|| format!("There is no program {name}"))?;
-        Ok(Program { name, path, args })
+        // `code` alone may be a shell script there, which Windows cannot start.
+        let bare = self.os == Os::Windows && !name.to_lowercase().ends_with(".exe");
+        let script = || find(".cmd").or_else(|| find(".bat")).is_some();
+        match find(if bare { ".exe" } else { "" }) {
+            Some(path) => Ok(Program { name, path, args }),
+            None if bare && script() => Err(NO_SCRIPT.into()),
+            None => Err(format!("There is no program {name}")),
+        }
     }
 }
 
@@ -197,7 +203,7 @@ pub fn check_command(line: &str) -> Result<Vec<String>, String> {
     let program = words[0].trim_end_matches(['.', ' ']).to_lowercase();
     if program.ends_with(".cmd") || program.ends_with(".bat") {
         // Windows would read the names of the files as commands.
-        return Err("Oryn starts no .cmd or .bat file. Enter the .exe that it is for.".into());
+        return Err(NO_SCRIPT.into());
     }
     Ok(words)
 }
@@ -351,7 +357,8 @@ mod tests {
         let places = places(Os::current(), room.path());
         let missing = places.command("mydiff").unwrap_err();
         assert_eq!(missing, "There is no program mydiff");
-        let file = room.path().join("late/mydiff");
+        let file = format!("late/mydiff{}", env::consts::EXE_SUFFIX);
+        let file = room.path().join(file);
         put(&file);
         let found = places.command("mydiff -x 'a b'").unwrap();
         assert_eq!(found.path, file);
@@ -364,9 +371,29 @@ mod tests {
     #[test]
     fn a_command_on_windows_may_leave_out_its_ending() {
         let room = tempfile::tempdir().unwrap();
-        put(&room.path().join("bin/mydiff.exe"));
-        let found = places(Os::Windows, room.path()).command("mydiff").unwrap();
-        assert_eq!(found.path, room.path().join("bin/mydiff.exe"));
+        let places = places(Os::Windows, room.path());
+        let whole = format!("'{}'", room.path().join("bin/code").display());
+        // Beside each other, as VS Code has them.
+        put(&room.path().join("bin/code"));
+        for line in ["code", &whole] {
+            let why = places.command(line).unwrap_err();
+            assert!(why.starts_with("There is no program "), "{why}");
+        }
+        put(&room.path().join("bin/code.cmd"));
+        for line in ["code --diff", &whole] {
+            assert_eq!(places.command(line).unwrap_err(), NO_SCRIPT);
+        }
+        let program = room.path().join("late/code.exe");
+        put(&program);
+        for line in ["code --diff", "code.exe --diff"] {
+            assert_eq!(places.command(line).unwrap().path, program);
+        }
+        let program = room.path().join("bin/code.exe");
+        put(&program);
+        assert_eq!(places.command(&whole).unwrap().path, program);
+        // The case of the ending does not matter there.
+        put(&room.path().join("bin/Other.EXE"));
+        assert!(places.command("Other.EXE").is_ok());
     }
 
     #[test]
