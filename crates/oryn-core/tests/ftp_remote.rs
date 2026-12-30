@@ -280,6 +280,38 @@ fn an_unreachable_ftp_server_reports_where() {
 }
 
 #[test]
+fn a_line_break_never_reaches_a_command() {
+    let root = tempfile::tempdir().unwrap();
+    let server = test_support::start(root.path(), false);
+    fixture(&server.served);
+    let session = RemoteSession::connect(&server.profile).unwrap();
+    for text in [
+        "/x\r\nDELE hello.txt",
+        "/x\nDELE hello.txt",
+        "/x\rDELE hello.txt",
+    ] {
+        let (bad, good) = (Path::new(text), Path::new("/nested"));
+        assert!(session.read_dir(bad).is_err());
+        assert!(session.stat(&bad.join("y")).is_err());
+        assert!(session.open(bad).is_err());
+        assert!(session.create(bad).is_err());
+        assert!(session.mkdir(bad).is_err());
+        assert!(session.unlink(bad).is_err());
+        assert!(session.rmdir(bad).is_err());
+        assert!(session.rename(bad, good, true).is_err());
+        assert!(session.rename(good, bad, true).is_err());
+        for (username, password) in [(text, "x"), (test_support::USER, text)] {
+            connect_err(&RemoteProfile {
+                username: username.into(),
+                password: Some(password.into()),
+                ..server.profile.clone()
+            });
+        }
+    }
+    assert_eq!(names(&session, "/"), vec!["nested", "hello.txt"]);
+}
+
+#[test]
 fn a_name_whose_first_address_is_dead_still_connects() {
     let root = tempfile::tempdir().unwrap();
     let server = test_support::start(root.path(), false);
