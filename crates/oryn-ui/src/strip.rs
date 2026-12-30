@@ -81,7 +81,7 @@ impl Strip {
         }
     }
 
-    /// Offers the sidebar when it is hidden.
+    /// Offers the sidebar when it is hidden and has room.
     pub fn offer_sidebar(&self, ui: &mut Ui, offer: bool) {
         if let Some(button) = self.show_sidebar.get() {
             show(ui, button, Display::Flex, offer);
