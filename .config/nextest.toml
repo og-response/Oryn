@@ -1,3 +1,7 @@
+# Codecov reads this report: target/nextest/ci/junit.xml.
+[profile.ci.junit]
+path = "junit.xml"
+
 [test-groups]
 system-clipboard-and-trash = { max-threads = 1 }
 
