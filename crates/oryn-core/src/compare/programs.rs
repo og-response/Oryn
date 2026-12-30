@@ -1,6 +1,7 @@
 //! The programs that show how two files differ: where they are, and how they start.
 
 use std::env;
+use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -125,8 +126,12 @@ pub struct Places {
 impl Places {
     /// The places of this computer. On a Mac it asks where Xcode is, which takes a moment.
     pub fn here() -> Places {
-        let os = Os::current();
-        let folder = |name| env::var_os(name).map(PathBuf::from);
+        Places::told(Os::current(), |name| env::var_os(name))
+    }
+
+    /// The places that the variables of the environment tell.
+    fn told(os: Os, value: impl Fn(&str) -> Option<OsString>) -> Places {
+        let folder = |name| value(name).map(PathBuf::from);
         let apps = match os {
             Os::Mac => vec![
                 Some("/Applications".into()),
@@ -141,19 +146,18 @@ impl Places {
             ],
             Os::Linux => Vec::new(),
         };
-        let path = env::var_os("PATH").unwrap_or_default();
+        let mut apps: Vec<PathBuf> = apps.into_iter().flatten().collect();
+        let path = value("PATH").unwrap_or_default();
         let mut path: Vec<PathBuf> = env::split_paths(&path).collect();
         if os == Os::Mac {
             // An app that the Finder starts does not get these.
             path.extend(["/opt/homebrew/bin".into(), "/usr/local/bin".into()]);
         }
         // What a folder that is only open has in it must not start.
-        path.retain(|folder| folder.is_absolute());
-        Places {
-            os,
-            apps: apps.into_iter().flatten().collect(),
-            path,
+        for folders in [&mut apps, &mut path] {
+            folders.retain(|folder| folder.is_absolute());
         }
+        Places { os, apps, path }
     }
 
     /// The known programs that are on this computer.
@@ -419,6 +423,18 @@ mod tests {
         }
         if cfg!(target_os = "macos") {
             assert!(places.path.contains(&"/opt/homebrew/bin".into()));
+        }
+    }
+
+    #[test]
+    fn a_folder_that_is_no_whole_path_is_left_out() {
+        for os in [Os::Mac, Os::Windows, Os::Linux] {
+            for value in ["", ".", "home"] {
+                let places = Places::told(os, |_| Some(value.into()));
+                for folder in places.apps.iter().chain(&places.path) {
+                    assert!(folder.is_absolute(), "{os:?} {value:?} {folder:?}");
+                }
+            }
         }
     }
 
