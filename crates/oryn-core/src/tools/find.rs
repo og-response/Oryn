@@ -7,6 +7,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use regex::{Regex, RegexBuilder};
 use unicode_normalization::{is_nfc_quick, IsNormalized, UnicodeNormalization};
 
+use crate::cloud::{self, CloudState};
+
 use crate::tools::filter::{unix_secs, DateRange, SizeRange};
 use crate::tools::wildcard;
 
@@ -43,7 +45,8 @@ pub struct Outcome {
     pub found: usize,
     /// Whether there is more than the limit let through.
     pub more: bool,
-    /// How many folders, and files whose text was wanted, could not be read.
+    /// How many folders, and files whose text was wanted, could not be read. A file
+    /// that is only in the cloud is one of them: reading it would download it.
     pub unread: usize,
 }
 
@@ -221,6 +224,13 @@ impl Finder {
                 None => None,
                 Some(re) => {
                     if !entry.file_type().is_file() || size > MAX_CONTENT_BYTES {
+                        continue;
+                    }
+                    let in_cloud = meta.as_ref().is_some_and(|meta| {
+                        cloud::state_of(entry.path(), meta) == CloudState::Placeholder
+                    });
+                    if in_cloud {
+                        done.unread += 1;
                         continue;
                     }
                     match first_match(entry.path(), re, cancel) {
@@ -480,6 +490,44 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(run(&q), ["a"]);
+    }
+
+    #[test]
+    fn a_file_that_is_only_in_the_cloud_is_not_read_but_counted() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (here, away) = (tmp.path().join("here.txt"), tmp.path().join("away.txt"));
+        for path in [&here, &away] {
+            fs::write(path, "hello").unwrap();
+        }
+        cloud::simulate(&away, Some(CloudState::Placeholder));
+        let mut q = FindQuery {
+            root: tmp.path().to_path_buf(),
+            content: "hello".into(),
+            ..Default::default()
+        };
+        assert_eq!(run(&q), ["here.txt"]);
+        assert_eq!(outcome(&q).unread, 1);
+        q.name = "here".into();
+        assert_eq!(outcome(&q).unread, 0, "its name does not fit");
+        (q.name, q.content) = ("away".into(), String::new());
+        assert_eq!(run(&q), ["away.txt"], "its name is here");
+        cloud::simulate(&away, None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn only_a_regular_file_is_read_for_its_text() {
+        let tmp = tempfile::tempdir().unwrap();
+        let pipe = tmp.path().join("pipe");
+        let path = std::ffi::CString::new(pipe.to_str().unwrap()).unwrap();
+        // To read it would wait for ever.
+        assert_eq!(unsafe { libc::mkfifo(path.as_ptr(), 0o600) }, 0);
+        let q = FindQuery {
+            root: tmp.path().to_path_buf(),
+            content: "hello".into(),
+            ..Default::default()
+        };
+        assert_eq!(outcome(&q), Outcome::default());
     }
 
     #[test]
