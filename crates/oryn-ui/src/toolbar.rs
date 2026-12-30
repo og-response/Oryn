@@ -31,7 +31,6 @@ pub(crate) struct Toolbar {
     view: Slot,
     view_icon: Slot,
     view_word: Slot,
-    panes: Slot,
     details: Slot,
 }
 
@@ -48,7 +47,6 @@ impl Toolbar {
             view: Slot::default(),
             view_icon: Slot::default(),
             view_word: Slot::default(),
-            panes: Slot::default(),
             details: Slot::default(),
         }
     }
@@ -57,7 +55,7 @@ impl Toolbar {
     pub fn steps_el(&self) -> El {
         let step = |glyph, label: &str, message: Message, slot: &Slot| {
             self.kit
-                .icon_button(glyph, 18., label, Some(message))
+                .icon_button(glyph, 18., label, message)
                 .rounded(self.round(7.))
                 .slot(slot)
         };
@@ -143,47 +141,38 @@ impl Toolbar {
                     .child(div().flex_1().min_w_0().overflow_hidden().child(field)),
             );
         let new = self
-            .button("New folder", Some(Message::NewFolder))
+            .button("New folder", Message::NewFolder)
             .child(kit.icon(Glyph::Plus, 15.))
             .child(text("New").whitespace_nowrap());
         let details = kit
-            .icon_button(Glyph::Details, 17., "Details", Some(Message::ToggleDetails))
+            .icon_button(Glyph::Details, 17., "Details", Message::ToggleDetails)
             .rounded(self.round(7.))
             .slot(&self.details);
         let row = div().flex_shrink_0().flex_row().items_center().gap(8.);
         match self.look {
-            Look::Plain => {
-                let panes = self
-                    .button("Two panes", None)
-                    .child(kit.icon(Glyph::Panes, 17.))
-                    .child(text("Two panes").whitespace_nowrap());
-                row.h(52.)
-                    .px(12.)
-                    .border_b(1.)
-                    .border_color(kit.colors.line)
+            Look::Plain => row
+                .h(52.)
+                .px(12.)
+                .border_b(1.)
+                .border_color(kit.colors.line)
+                .children(steps)
+                .child(path)
+                .child(new)
+                .child(self.view_el())
+                .child(details),
+            Look::Capsules => {
+                let group = kit.capsule().gap(2.);
+                row.h(48.)
+                    .px(14.)
                     .children(steps)
                     .child(path)
-                    .child(new)
-                    .child(self.view_el())
-                    .child(panes.slot(&self.panes))
-                    .child(details)
-            }
-            Look::Capsules => {
-                let panes = kit.icon_button(Glyph::Panes, 17., "Two panes", None);
-                let group = kit.capsule().gap(2.);
-                row.h(48.).px(14.).children(steps).child(path).child(
-                    group
-                        .child(new)
-                        .child(self.view_el())
-                        .child(panes.slot(&self.panes))
-                        .child(details),
-                )
+                    .child(group.child(new).child(self.view_el()).child(details))
             }
         }
     }
 
     /// A button with an icon and a word, on a field of its own or in a capsule.
-    fn button(&self, label: &str, message: Option<Message>) -> El {
+    fn button(&self, label: &str, message: Message) -> El {
         let button = self.kit.control(label, message).gap(7.).px(11.);
         match self.look {
             Look::Plain => button.h(HEIGHT).rounded(9.).bg(self.kit.colors.field),
@@ -193,7 +182,6 @@ impl Toolbar {
 
     /// Leaves out what a narrow window has no room for.
     pub fn fit(&self, ui: &mut Ui, wide: bool) {
-        show(ui, at(&self.panes), Display::Flex, wide);
         show(ui, at(&self.details), Display::Flex, wide);
         ui.set_style(at(&self.search_box), |s| {
             s.size.width = Dimension::Length(SEARCH[usize::from(!wide)]);
@@ -226,7 +214,7 @@ impl Toolbar {
     fn crumb(&self, crumb: &Crumb, last: bool) -> El {
         let colors = &self.kit.colors;
         self.kit
-            .control(&crumb.label, Some(Message::Visit(crumb.path.clone())))
+            .control(&crumb.label, Message::Visit(crumb.path.clone()))
             .h(26.)
             .px(8.)
             .min_w_0()
@@ -292,7 +280,7 @@ impl Toolbar {
 
     fn view_el(&self) -> El {
         let kit = &self.kit;
-        self.button("View", Some(Message::ToggleViewPanel))
+        self.button("View", Message::ToggleViewPanel)
             .slot(&self.view)
             .role(Role::PopUpButton)
             .child(kit.icon(Mode::default().glyph(), 16.).slot(&self.view_icon))

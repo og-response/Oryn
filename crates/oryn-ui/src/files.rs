@@ -75,7 +75,7 @@ impl Files {
                 .enumerate()
                 .map(|(i, (&(label, key), slot))| {
                     let el = kit
-                        .control(label, Some(Message::Sort(key)))
+                        .control(label, Message::Sort(key))
                         .hover_bg(Color::TRANSPARENT)
                         .h(24.)
                         .child(text(label).slot(slot).whitespace_nowrap());

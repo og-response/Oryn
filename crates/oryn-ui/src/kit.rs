@@ -63,37 +63,23 @@ impl Kit {
         }
     }
 
-    /// A control that sends `message`. Without one it has no function yet: it
-    /// is faint, takes no press, and says so to a screen reader.
-    pub fn control(&self, label: &str, message: Option<Message>) -> El {
-        let el = div()
+    /// A control that sends `message`.
+    pub fn control(&self, label: &str, message: Message) -> El {
+        div()
             .role(Role::Button)
             .access_label(label)
             .flex_row()
             .items_center()
             .flex_shrink_0()
             .rounded(7.)
-            .focus_ring(self.colors.accent, 2., -2.);
-        match message {
-            Some(message) => el
-                .focusable()
-                .hover_bg(self.colors.hover)
-                .on_click(self.inbox.sends(message)),
-            None => el
-                .opacity(OFF)
-                .disabled(true)
-                .access_help("Not available yet"),
-        }
+            .focus_ring(self.colors.accent, 2., -2.)
+            .focusable()
+            .hover_bg(self.colors.hover)
+            .on_click(self.inbox.sends(message))
     }
 
     /// A square button with an icon of `size`.
-    pub fn icon_button(
-        &self,
-        glyph: Glyph,
-        size: f32,
-        label: &str,
-        message: Option<Message>,
-    ) -> El {
+    pub fn icon_button(&self, glyph: Glyph, size: f32, label: &str, message: Message) -> El {
         self.control(label, message)
             .justify_center()
             .w(32.)
@@ -104,7 +90,7 @@ impl Kit {
     }
 
     /// A button with a word on it, and the key that does the same after it.
-    pub fn text_button(&self, label: &str, key: &str, message: Option<Message>) -> El {
+    pub fn text_button(&self, label: &str, key: &str, message: Message) -> El {
         self.control(label, message)
             .gap(7.)
             .h(28.)
@@ -176,7 +162,7 @@ impl Segments {
             .iter()
             .zip(messages)
             .map(|((button, words), message)| {
-                kit.control("", Some(message))
+                kit.control("", message)
                     .slot(button)
                     .h(28.)
                     .px(12.)

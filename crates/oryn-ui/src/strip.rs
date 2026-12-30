@@ -40,7 +40,7 @@ impl Strip {
             .flex_row()
             .min_w_0()
             .overflow_x_scroll();
-        let new = kit.icon_button(Glyph::Plus, 16., "New tab", Some(Message::NewTab));
+        let new = kit.icon_button(Glyph::Plus, 16., "New tab", Message::NewTab);
         let row = div()
             .slot(&self.root)
             .h(ROW)
@@ -51,12 +51,8 @@ impl Strip {
         let row = match self.look {
             Look::Plain => row.px(12.).children(steps).child(tabs.gap(4.)),
             Look::Capsules => {
-                let sidebar = kit.icon_button(
-                    Glyph::Sidebar,
-                    17.,
-                    "Show sidebar",
-                    Some(Message::ToggleSidebar),
-                );
+                let sidebar =
+                    kit.icon_button(Glyph::Sidebar, 17., "Show sidebar", Message::ToggleSidebar);
                 row.px(EDGE)
                     .children(steps)
                     .child(
@@ -131,7 +127,7 @@ impl Strip {
             Look::Capsules => (146., 28., 14., colors.segment),
         };
         let pick = kit
-            .control(label, Some(Message::PickTab(index)))
+            .control(label, Message::PickTab(index))
             .access_value(AccessValue::Toggled(on))
             .hover_bg(Color::TRANSPARENT)
             .flex_1()
@@ -147,7 +143,7 @@ impl Strip {
                 Glyph::Close,
                 12.,
                 &format!("Close {label}"),
-                Some(Message::CloseTab(index)),
+                Message::CloseTab(index),
             )
             .size(22.)
             .rounded(radius - 3.);
