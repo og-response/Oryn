@@ -3,7 +3,7 @@
 use organza::{AccessValue, EditCommand, KeyModifiers, PointerButton, Role};
 use oryn_ui::{Choice, Clash, Clashes, Facts, Mode, Outcome, Place, Selected, Work};
 
-use crate::stage::{COMMAND, SHIFT, Stage};
+use crate::stage::{COMMAND, SHIFT, Stage, folder};
 
 /// Whether "a" and "A" are two names.
 const TWO_NAMES: bool = cfg!(target_os = "linux");
@@ -505,6 +505,26 @@ fn what_is_said_during_the_work_is_not_lost_when_the_work_ends() {
     stage.click("Undo");
     assert_eq!(stage.window.next_work(), Some(Work::Undo(Some(7))));
     assert!(!stage.has_text("Copied 2 items to Work. Oryn is not updated"));
+}
+
+#[test]
+fn what_was_made_in_a_folder_that_is_still_opening_is_selected_too() {
+    let mut stage = Stage::new(Mode::List);
+    stage.window.visit("/home/Work");
+    let late = stage.window.next_list().expect("asked");
+    let outcome = Outcome {
+        words: "Copied".into(),
+        undo: None,
+        made: Some(selected("/home/Work", &["new.txt"])),
+    };
+    stage.disk[3].1.push("new.txt".into());
+    stage.window.worked(&mut stage.ui, outcome);
+    // It was read before the file was there.
+    let before = folder("/home/Work", &[]);
+    stage.window.listed(&mut stage.ui, late.ticket, Ok(before));
+    stage.settle();
+    assert_eq!(stage.selected(), ["new.txt"]);
+    assert!(stage.has_text("Copied"), "the words stay");
 }
 
 #[test]
