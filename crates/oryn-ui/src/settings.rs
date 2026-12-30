@@ -96,13 +96,15 @@ pub(crate) struct SettingsPanel {
     shortcuts: Switch,
     /// Why the last change was not kept.
     trouble: Slot,
+    /// Whether the search had the keyboard before.
+    pub searches: bool,
 }
 
 impl SettingsPanel {
     const WIDTH: f32 = 440.;
 
     /// Opens the panel with the keyboard in it.
-    pub fn open(ui: &mut Ui, kit: &Kit, settings: &Settings) -> SettingsPanel {
+    pub fn open(ui: &mut Ui, kit: &Kit, settings: &Settings, searches: bool) -> SettingsPanel {
         let panel = Slot::default();
         let (updates, trouble) = (Switch::default(), Slot::default());
         let compare = Compare::default();
@@ -187,6 +189,7 @@ impl SettingsPanel {
             position,
             shortcuts,
             trouble,
+            searches,
         };
         panel.show(ui, settings, None);
         panel
