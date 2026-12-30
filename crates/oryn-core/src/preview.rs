@@ -2,6 +2,9 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
+use chardetng::{EncodingDetector, Iso2022JpDetection, Utf8Detection};
+use encoding_rs::{Encoding, UTF_8};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
     Image,
@@ -74,32 +77,65 @@ pub fn kind_of(path: &Path) -> Kind {
     }
 }
 
-fn looks_text(path: &Path) -> bool {
-    let mut buf = [0u8; 4096];
-    let Ok(n) = File::open(path).and_then(|mut f| f.read(&mut buf)) else {
-        return false;
-    };
-    let head = &buf[..n];
-    !head.contains(&0)
-        && match std::str::from_utf8(head) {
-            Ok(_) => true,
-            Err(e) => e.error_len().is_none() && head.len() - e.valid_up_to() < 4,
-        }
+/// Whether the file starts as a text does, in whatever encoding.
+pub fn looks_text(path: &Path) -> bool {
+    let mut head = Vec::new();
+    let read = File::open(path).and_then(|file| file.take(4096).read_to_end(&mut head));
+    read.is_ok() && is_text(&head)
 }
 
+fn is_text(head: &[u8]) -> bool {
+    if Encoding::for_bom(head).is_some() {
+        return true;
+    }
+    // An old encoding has all bytes but these, which texts do not have.
+    let odd = |b: &u8| matches!(b, 0..=6 | 14..=26 | 28..=31);
+    !head.contains(&0) && (is_utf8(head) || !head.iter().any(odd))
+}
+
+/// Whether it is UTF-8, of which the last character may be cut.
+fn is_utf8(head: &[u8]) -> bool {
+    std::str::from_utf8(head).map_or_else(|e| e.error_len().is_none(), |_| true)
+}
+
+/// Reads at most `max` bytes of a text, and says whether there is more. The
+/// encoding is the one that its first bytes name, or the one that it looks like.
 pub fn read_text(path: &Path, max: usize) -> std::io::Result<(String, bool)> {
     let mut file = File::open(path)?;
     let mut buf = Vec::with_capacity(max.min(1 << 20));
     file.by_ref().take(max as u64 + 1).read_to_end(&mut buf)?;
     let truncated = buf.len() > max;
     buf.truncate(max);
-    let mut text = String::from_utf8_lossy(&buf).into_owned();
+    let mut text = decode(&buf);
     if truncated {
         while text.ends_with('\u{fffd}') {
             text.pop();
         }
     }
     Ok((text.replace("\r\n", "\n"), truncated))
+}
+
+fn decode(bytes: &[u8]) -> String {
+    let (encoding, bytes) = match Encoding::for_bom(bytes) {
+        Some((encoding, mark)) => (encoding, &bytes[mark..]),
+        None => (guess(bytes), bytes),
+    };
+    encoding.decode_without_bom_handling(bytes).0.into_owned()
+}
+
+fn guess(bytes: &[u8]) -> &'static Encoding {
+    // Broken places do not make another encoding of a text in UTF-8.
+    let (mut good, mut bad) = (0, 0);
+    for chunk in bytes.utf8_chunks() {
+        good += chunk.valid().chars().filter(|c| !c.is_ascii()).count();
+        bad += usize::from(!chunk.invalid().is_empty());
+    }
+    if is_utf8(bytes) || good > bad {
+        return UTF_8;
+    }
+    let mut detector = EncodingDetector::new(Iso2022JpDetection::Deny);
+    detector.feed(bytes, true);
+    detector.guess(None, Utf8Detection::Deny)
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -622,6 +658,46 @@ mod tests {
         assert_eq!(lines[0].ascii.chars().nth(1), Some('.'));
         assert_eq!(lines[1].offset, 16);
         assert_eq!(hex_dump(&p, 1000, 16).unwrap().len(), 0);
+    }
+
+    #[test]
+    fn reads_text_in_other_encodings() {
+        let tmp = tempfile::tempdir().unwrap();
+        let p = tmp.path().join("notes");
+        let read = |bytes: &[u8], max| {
+            std::fs::write(&p, bytes).unwrap();
+            assert_eq!(kind_of(&p), Kind::Text, "{bytes:?}");
+            read_text(&p, max).unwrap().0
+        };
+        let russian = "Съешь ещё этих мягких булок, да выпей чаю.\r\nВот и всё";
+        let right = russian.replace("\r\n", "\n");
+        let (old, _, lost) = encoding_rs::WINDOWS_1251.encode(russian);
+        assert!(!lost);
+        assert_eq!(read(&old, 1000), right);
+        assert_eq!(read(&encoding_rs::KOI8_R.encode(russian).0, 1000), right);
+        assert_eq!(
+            read(b"caf\xe9 cr\xe8me br\xfbl\xe9e", 1000),
+            "café crème brûlée"
+        );
+        let units = russian.encode_utf16();
+        let little: Vec<u8> = [0xfeff]
+            .into_iter()
+            .chain(units.clone())
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        let big: Vec<u8> = [0xfeff]
+            .into_iter()
+            .chain(units)
+            .flat_map(u16::to_be_bytes)
+            .collect();
+        assert_eq!(read(&little, 1000), right);
+        assert_eq!(read(&big, 1000), right);
+        assert_eq!(read(&little, 13), "Съешь", "cut in a character");
+        assert_eq!(read(b"\xef\xbb\xbfmarked", 1000), "marked");
+        let mut broken = russian.as_bytes().to_vec();
+        broken.push(0xff);
+        assert_eq!(read(&broken, 1000), format!("{right}\u{fffd}"));
+        assert_eq!(read(b"", 1000), "");
     }
 
     #[test]
