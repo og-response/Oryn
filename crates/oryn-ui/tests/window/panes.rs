@@ -249,6 +249,18 @@ fn tab_and_shift_tab_pass_the_pane_that_is_not_active() {
 }
 
 #[test]
+fn a_focus_that_is_lost_comes_back_to_the_active_pane() {
+    let mut stage = two(Mode::List);
+    stage.key("tab");
+    // As when the control that had it goes.
+    stage.ui.blur();
+    stage.settle();
+    stage.key_with("tab", SHIFT);
+    assert_eq!(active(&stage), Some("left"));
+    assert_eq!(stage.ui.focused(), Some(title(&stage, "left", "Size").id));
+}
+
+#[test]
 fn passing_a_pane_leaves_its_scroll() {
     let mut stage = Stage::at(Mode::List, "/many");
     toggle(&mut stage);
