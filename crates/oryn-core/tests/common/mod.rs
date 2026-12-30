@@ -49,17 +49,30 @@ pub fn fingerprint(key: &Path) -> String {
         .to_string()
 }
 
-pub fn has_sshd() -> bool {
+/// The runners of CI have a server, except on Windows, so a test that is skipped there is a mistake.
+fn skipped(why: &str) {
+    eprintln!("skipped: {why}");
+    let must_run = cfg!(unix) && std::env::var_os("CI").is_some();
+    assert!(!must_run, "in CI this test must run, but {why}");
+}
+
+fn has_sshd() -> bool {
     let found = Path::new("/usr/sbin/sshd").exists()
         && Command::new("ssh-keygen").arg("-V").output().is_ok();
     if !found {
-        eprintln!("skipped: sshd or ssh-keygen is not available on this machine");
+        skipped("sshd or ssh-keygen is not available on this machine");
     }
     found
 }
 
 /// Starts a server that shows `host_keys` and lets the key `user` in `dir` log in.
 pub fn serve(dir: &Path, port: u16, host_keys: &[&Path]) -> Option<Sshd> {
+    serve_with(dir, port, host_keys, "")
+}
+
+/// As [`serve`], with lines of its own in the config, which come first and so count more.
+pub fn serve_with(dir: &Path, port: u16, host_keys: &[&Path], config: &str) -> Option<Sshd> {
+    let own = config;
     let host_keys: String = host_keys
         .iter()
         .map(|key| format!("HostKey {}\n", key.display()))
@@ -68,16 +81,27 @@ pub fn serve(dir: &Path, port: u16, host_keys: &[&Path]) -> Option<Sshd> {
     std::fs::write(
         &config,
         format!(
-            "Port {port}\nListenAddress 127.0.0.1\n{host_keys}PidFile {}\nAuthorizedKeysFile {}\nStrictModes no\nUsePAM no\nPasswordAuthentication no\nSubsystem sftp internal-sftp\n",
+            "{own}\nPort {port}\nListenAddress 127.0.0.1\n{host_keys}PidFile {}\nAuthorizedKeysFile {}\nStrictModes no\nUsePAM no\nPasswordAuthentication no\nSubsystem sftp internal-sftp\n",
             dir.join("pid").display(),
             dir.join("user.pub").display(),
         ),
     )
     .unwrap();
+    // Newer servers shut out an address for a while after a few refused logins. Older ones do not know
+    // the option.
+    let patient = ["-o", "PerSourcePenalties=no"];
+    let knows_it = Command::new("/usr/sbin/sshd")
+        .arg("-t")
+        .arg("-f")
+        .arg(&config)
+        .args(patient)
+        .output()
+        .is_ok_and(|out| out.status.success());
     let child = Command::new("/usr/sbin/sshd")
         .arg("-D")
         .arg("-f")
         .arg(&config)
+        .args(patient.iter().filter(|_| knows_it))
         .arg("-E")
         .arg(dir.join("sshd.log"))
         .stdin(Stdio::null())
@@ -94,7 +118,7 @@ pub fn serve(dir: &Path, port: u16, host_keys: &[&Path]) -> Option<Sshd> {
         if started.elapsed() > Duration::from_secs(5)
             || server.child.try_wait().ok().flatten().is_some()
         {
-            eprintln!("skipped: sshd did not start within 5 seconds");
+            skipped("sshd did not start within 5 seconds");
             return None;
         }
         std::thread::sleep(Duration::from_millis(50));
