@@ -1,7 +1,8 @@
 //! The path bar that each of two panes has, when the user wants them.
 
 use organza::{
-    AccessNode, AccessValue, Color, Event, NodeId, Point, Role, WindowCommand, point, size,
+    AccessNode, AccessValue, Color, Event, NodeId, Point, PointerButton, Role, WindowCommand,
+    point, size,
 };
 use oryn_ui::{Mode, Place, Setting, Settings, Theme, ToolbarPlace, View, Work};
 
@@ -546,4 +547,93 @@ fn another_theme_keeps_a_path_in_each_pane() {
         (active(&stage), stage.window.path()),
         ("left", Some("/home"))
     );
+}
+
+/// The middle of the field.
+fn middle_of_field(stage: &Stage) -> Point {
+    let input = stage.ui.focused_input().expect("the field");
+    stage.ui.bounds(input).expect("it").center()
+}
+
+#[test]
+fn a_click_in_the_field_keeps_it_with_its_text_and_its_answer() {
+    let mut stage = two();
+    for (side, path) in [("right", "/home/Photos"), ("left", "/home/Work")] {
+        // The second press of a double click is in the field.
+        let at = empty(&stage, side).bounds.center();
+        click_slowly(&mut stage, at);
+        click_slowly(&mut stage, at);
+        assert_eq!(field(&stage), Some((side, path.into())));
+        let ticket = enter(&mut stage, "/home/Wrok");
+        refuse(&mut stage, ticket, NONE);
+        let at = middle_of_field(&stage);
+        click_slowly(&mut stage, at);
+        assert_eq!(field(&stage), Some((side, "/home/Wrok".into())));
+        assert!(stage.has_text(NONE), "it still says why");
+        let ticket = enter(&mut stage, "/home");
+        let at = middle_of_field(&stage);
+        click_slowly(&mut stage, at);
+        stage.press_with(PointerButton::Secondary, at);
+        assert_eq!(field(&stage), Some((side, "/home".into())));
+        say(&mut stage, ticket, "/home", None);
+        stage.settle();
+        assert_eq!(crumbs(&stage, side), ["Disk", "home"]);
+    }
+}
+
+#[test]
+fn the_mouse_selects_text_in_the_field() {
+    let mut stage = two();
+    stage.key_with("l", COMMAND);
+    let input = stage.ui.focused_input().expect("the field");
+    let caret = |stage: &Stage, at: usize| {
+        let caret = stage.ui.input_rects(input, 0..at)[0];
+        point(caret.right(), caret.center().y)
+    };
+    let (from, to) = (caret(&stage, 6), caret(&stage, 9));
+    stage.press(from);
+    stage.settle();
+    stage.ui.dispatch(Event::MouseMove { pos: to });
+    stage.settle();
+    stage.ui.dispatch(Event::MouseUp { pos: to });
+    stage.settle();
+    assert_eq!(stage.ui.input_selection(input), Some(6..9));
+    stage.type_text("X");
+    assert_eq!(field(&stage), Some(("right", "/home/Xtos".into())));
+}
+
+#[test]
+fn a_press_on_files_or_a_button_of_the_mouse_ends_the_field_as_without_the_option() {
+    for on in [true, false] {
+        for side in SIDES {
+            let mut stage = two();
+            set(&mut stage, on);
+            let files = stage.side(side).bounds;
+            // On the files, and beside the titles above them.
+            for at in [
+                point(files.x + 40., files.bottom() - 20.),
+                point(files.x + 160., files.y - 10.),
+            ] {
+                stage.key_with("l", COMMAND);
+                assert!(stage.ui.focused_input().is_some());
+                click_slowly(&mut stage, at);
+                assert_eq!(stage.ui.focused_input(), None, "{on} {side}");
+                assert_eq!(active(&stage), side, "{on}");
+                assert!(files_have_keys(&stage), "{on} {side}");
+                stage.key("tab");
+            }
+        }
+        let mut stage = two();
+        set(&mut stage, on);
+        for (button, path) in [
+            (PointerButton::Back, "/home/Work"),
+            (PointerButton::Forward, "/home/Photos"),
+        ] {
+            stage.key_with("l", COMMAND);
+            let at = middle_of_field(&stage);
+            stage.press_with(button, at);
+            assert_eq!(stage.window.path(), Some(path), "{on}");
+            assert_eq!(stage.ui.focused_input(), None, "{on}");
+        }
+    }
 }
