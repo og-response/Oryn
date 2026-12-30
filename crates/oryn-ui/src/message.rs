@@ -10,6 +10,7 @@ use organza::{Key, NodeId, Point, PressEvent, Ui};
 use organza_files::SortKey;
 
 use crate::carry::Goal;
+use crate::contents::Way;
 use crate::folder::Place;
 use crate::rename::Letters;
 use crate::system::MAC;
@@ -88,6 +89,18 @@ pub(crate) enum Message {
     },
     /// Go to the selected folder, or open the selected files.
     Open,
+    /// Show what is in the selected file.
+    QuickView,
+    CloseQuickView,
+    /// Go on to the next file in Quick View, or back to the one before.
+    QuickStep {
+        forward: bool,
+    },
+    /// Show the file in Quick View this way, or no more.
+    QuickWay(Way),
+    QuickScroll(Reach),
+    /// Open the file in Quick View.
+    QuickOpen,
     /// Ask for the name of a new folder, or for new names for the selected files.
     NewFolder,
     Rename,
@@ -163,6 +176,15 @@ pub(crate) enum Step {
     PageDown,
     First,
     Last,
+}
+
+/// How far a key scrolls Quick View.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Reach {
+    PageUp,
+    PageDown,
+    Start,
+    End,
 }
 
 /// The messages that wait for the window: until the next frame, or until a key
@@ -250,6 +272,7 @@ fn on_every_system(key: &Key) -> Option<Message> {
             "enter" => Some(Message::Open),
             "escape" => Some(Message::Escape),
             "f2" => Some(Message::Rename),
+            "f3" if !key.shift => Some(Message::QuickView),
             "f5" => Some(Message::Send { moves: false }),
             "f6" => Some(Message::Send { moves: true }),
             "f7" => Some(Message::NewFolder),
@@ -273,6 +296,7 @@ fn on_every_system(key: &Key) -> Option<Message> {
             "c" => Some(Message::Copy { moves: false }),
             "d" => Some(Message::ToggleFavourite(None)),
             "v" => Some(Message::Paste { moves }),
+            "y" => Some(Message::QuickView),
             "z" => Some(Message::Undo),
             "backspace" => Some(Message::Trash),
             _ => None,
@@ -313,6 +337,10 @@ mod tests {
         assert_eq!(message("cmd-d"), Some(Message::ToggleFavourite(None)));
         assert_eq!(message("cmd-\\"), Some(Message::TogglePanes));
         assert_eq!(message("cmd-,"), Some(Message::OpenSettings));
+        for key in ["f3", "cmd-y"] {
+            assert_eq!(message(key), Some(Message::QuickView));
+            assert_eq!(message(&format!("shift-{key}")), None);
+        }
         assert_eq!(message("cmd-shift-a"), None);
         assert_eq!(message("cmd-shift-n"), Some(Message::NewFolder));
         for (key, moves) in [("cmd-v", false), ("cmd-alt-v", true)] {

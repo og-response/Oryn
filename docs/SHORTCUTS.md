@@ -5,6 +5,7 @@
 | Arrows, Page Up, Page Down, Home, End | the same | Move to another file; with Shift, select up to it |
 | Ctrl+A, Esc | Cmd+A, Esc | Select all, select nothing |
 | Enter, Ctrl+Down, Ctrl+O | Enter, Cmd+Down, Cmd+O | Open |
+| F3, Ctrl+Y | F3, Cmd+Y | Open and close Quick View |
 | Backspace, Alt+Up, Ctrl+Up | Cmd+Up | Parent folder |
 | Alt+Left, Alt+Right, Ctrl+[, Ctrl+] | Cmd+Left, Cmd+Right, Cmd+[, Cmd+] | Back, forward |
 | Ctrl+F | Cmd+F | Search in this folder |
@@ -26,3 +27,13 @@
 | Ctrl+Z | Cmd+Z | Undo |
 | Ctrl+, | Cmd+, | Settings |
 | Ctrl+Q | Cmd+Q | Quit |
+
+## In Quick View
+
+| Windows and Linux | Mac | Action |
+| --- | --- | --- |
+| Arrows | the same | Go to the next file, or to the one before |
+| Page Up, Page Down, Home, End | the same | Scroll |
+| Tab | Tab | Show the bytes of the file, or go back |
+| Ctrl+O, Ctrl+Down | Cmd+O, Cmd+Down | Open the file |
+| Esc | Esc | Close |

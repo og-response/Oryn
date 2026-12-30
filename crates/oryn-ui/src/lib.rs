@@ -3,6 +3,7 @@
 
 mod carry;
 mod clash;
+mod contents;
 mod delete;
 mod details;
 mod dialog;
@@ -19,6 +20,7 @@ mod message;
 mod names;
 mod panels;
 mod pictures;
+mod quick;
 mod rename;
 mod selection;
 mod settings;
@@ -33,6 +35,7 @@ mod view;
 mod window;
 mod work;
 
+pub use contents::{Contents, Line, ReadRequest, Tone, Way};
 pub use folder::{Crumb, Folder, Place};
 pub use format::items;
 pub use pictures::{PictureRequest, PictureTicket};

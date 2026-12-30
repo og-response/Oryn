@@ -13,7 +13,7 @@ use organza::{App, FrameInfo, Key, Ui, WindowIcon, WindowOptions};
 
 use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
-use crate::{Mode, OtherPane, Setting, Settings, Theme};
+use crate::{Contents, Mode, OtherPane, Setting, Settings, Theme, Way};
 use browser::Leave;
 use state::State;
 use work::unfinished;
@@ -32,6 +32,7 @@ pub struct Start {
     pub updates: Option<Look>,
     pub settings: Settings,
     pub set: Option<Set>,
+    pub read: Option<Read>,
     pub theme: Option<Theme>,
     pub mode: Option<Mode>,
 }
@@ -43,6 +44,9 @@ pub type Pin = Box<dyn Fn(&Path, bool, &[PathBuf]) -> Result<Vec<PathBuf>, Strin
 
 /// Keeps a value that the user changed in the Settings panel. The window waits for it.
 pub type Set = Box<dyn Fn(Setting) -> Result<(), String>>;
+
+/// Finds what Quick View shows of a file, or says why it cannot be read. It may take a while.
+pub type Read = Arc<dyn Fn(&Path, Way) -> Result<Contents, String> + Send + Sync>;
 
 /// Looks for an Oryn that is newer than this one. It may take a while.
 pub type Look = Arc<dyn Fn() -> Result<Option<Newer>, String> + Send + Sync>;

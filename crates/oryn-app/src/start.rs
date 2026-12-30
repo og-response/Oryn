@@ -10,6 +10,7 @@ use oryn_core::update::{Plan, Release};
 use oryn_ui::Setting;
 use oryn_ui::host::{self, Look, Newer, Start};
 
+use crate::read::read;
 use crate::update::{GitHubUpdates, UpdateSource};
 
 pub fn run() -> ! {
@@ -32,6 +33,7 @@ fn start(settings: Settings, can_look: bool) -> Start {
             updates: can_look.then_some(settings.check_updates),
         },
         set: Some(Box::new(set)),
+        read: Some(Arc::new(read)),
         ..Start::default()
     }
 }

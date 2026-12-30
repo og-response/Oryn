@@ -1,0 +1,265 @@
+//! Which file Quick View shows, and how its contents come.
+
+use std::time::{Duration, Instant};
+
+use organza::Ui;
+
+use super::pane::Pick;
+use super::{Window, folder_at};
+use crate::contents::{Contents, ReadRequest, Way};
+use crate::folder::{Open, Travel};
+use crate::format;
+use crate::kind::{Kind, kind};
+use crate::message::Reach;
+use crate::quick::QuickView;
+use crate::work::{Selected, Work};
+
+/// How long a file is read before Quick View says so. Most are here sooner.
+const SOON: Duration = Duration::from_millis(300);
+
+/// The file in Quick View.
+pub(super) struct Quick {
+    view: QuickView,
+    file: String,
+    /// Its place among the files, or where it was.
+    index: usize,
+    /// Its size and its date when it was asked for, unless it went.
+    facts: Option<(u64, i64)>,
+    way: Way,
+    /// Whether its bytes are not what is shown already.
+    bytes: bool,
+    state: State,
+}
+
+enum State {
+    /// The host should read it.
+    Wanted,
+    /// The host reads it. With the time when Quick View says so, once a frame has set it.
+    Asked(u32, Option<Instant>),
+    /// There is nothing to wait for.
+    Shown,
+}
+
+impl Window {
+    /// Shows the selected file. Of several it is the one of the cursor.
+    pub(super) fn open_quick(&mut self, ui: &mut Ui) {
+        let open = self.pane.open();
+        let selected = |&index: &usize| open.selection.contains(open.order[index]);
+        let first = || (0..open.order.len()).find(selected);
+        let Some(index) = open.cursor().filter(selected).or_else(first) else {
+            return;
+        };
+        if self.quick.is_some() {
+            return;
+        }
+        self.quick = Some(Quick {
+            view: QuickView::open(ui, &self.parts.kit),
+            file: String::new(),
+            index,
+            facts: None,
+            way: Way::Whole,
+            bytes: false,
+            state: State::Shown,
+        });
+        self.look_at(ui, index);
+    }
+
+    pub(super) fn close_quick(&mut self, ui: &mut Ui) {
+        if let Some(quick) = self.quick.take() {
+            quick.view.close(ui);
+            // The control that had the keyboard before may have gone.
+            if ui.focused().is_none() {
+                self.pane.files.focus(ui);
+            }
+        }
+    }
+
+    /// Goes to the file at `index`.
+    fn look_at(&mut self, ui: &mut Ui, index: usize) {
+        let Some(quick) = &mut self.quick else {
+            return;
+        };
+        let open = self.pane.open();
+        let Some(&entry) = open.order.get(index) else {
+            return;
+        };
+        let file = open.entries.get(entry as usize);
+        quick.file = file.name.into();
+        quick.index = index;
+        quick.way = Way::Whole;
+        quick.bytes = !file.folder;
+        quick.facts = Some((file.size, file.modified));
+        quick.view.name(ui, file.name, &facts(open, entry));
+        quick.view.mark(ui, quick.way, quick.bytes);
+        if file.folder {
+            quick.view.show_folder(ui);
+            quick.state = State::Shown;
+        } else {
+            quick.view.clear(ui);
+            quick.state = State::Wanted;
+        }
+    }
+
+    /// Goes to the next file or to the one before, and selects it. With several
+    /// selected files it goes through these and leaves them selected.
+    pub(super) fn quick_step(&mut self, ui: &mut Ui, forward: bool) {
+        let Some(quick) = &self.quick else {
+            return;
+        };
+        let open = self.pane.open();
+        let count = open.order.len();
+        let several = open.selection.count() > 1;
+        let fits = |&index: &usize| !several || open.selection.contains(open.order[index]);
+        let next = if forward {
+            // In place of one that went stands the next.
+            let from = quick.index + usize::from(quick.facts.is_some());
+            (from..count).find(fits)
+        } else {
+            (0..quick.index.min(count)).rev().find(fits)
+        };
+        let Some(next) = next else {
+            return;
+        };
+        if !several {
+            self.pick(ui, next, Pick::Only);
+        }
+        self.pane.reveal(ui, Some(next));
+        self.look_at(ui, next);
+    }
+
+    /// Shows the file this way, or as it is when it is shown this way already.
+    pub(super) fn quick_way(&mut self, ui: &mut Ui, way: Way) {
+        let Some(quick) = &mut self.quick else {
+            return;
+        };
+        if !quick.bytes {
+            return;
+        }
+        quick.way = if quick.way == way { Way::Whole } else { way };
+        quick.view.mark(ui, quick.way, quick.bytes);
+        quick.view.clear(ui);
+        quick.state = State::Wanted;
+    }
+
+    pub(super) fn quick_scroll(&mut self, ui: &mut Ui, reach: Reach) {
+        if let Some(quick) = &self.quick {
+            quick.view.scroll(ui, reach);
+        }
+    }
+
+    /// Opens the file as a double click does.
+    pub(super) fn quick_open(&mut self, ui: &mut Ui) {
+        let Some(quick) = self.quick.as_ref().filter(|quick| quick.facts.is_some()) else {
+            return;
+        };
+        let open = self.pane.open();
+        let entry = open.order.get(quick.index);
+        if let Some(place) = entry.and_then(|&entry| folder_at(open, entry)) {
+            self.ask_for(place, Travel::To);
+        } else {
+            self.jobs.ask(Work::Open(Selected {
+                folder: open.path().into(),
+                names: vec![quick.file.clone()],
+            }));
+        }
+        self.close_quick(ui);
+    }
+
+    /// The folder was listed again: the file may have changed or gone.
+    pub(super) fn quick_again(&mut self, ui: &mut Ui) {
+        let Some(quick) = &mut self.quick else {
+            return;
+        };
+        let open = self.pane.open();
+        let entry = open.entries.position(&quick.file).map(|entry| entry as u32);
+        let place = entry.and_then(|entry| Some((entry, open.index_of(entry)?)));
+        let Some((entry, index)) = place else {
+            if quick.facts.take().is_some() {
+                quick.state = State::Shown;
+                quick.bytes = false;
+                quick.view.gone(ui, &quick.file);
+            }
+            return;
+        };
+        quick.index = index;
+        let file = open.entries.get(entry as usize);
+        let now = Some((file.size, file.modified));
+        if quick.facts == now {
+            return;
+        }
+        if file.folder {
+            return self.look_at(ui, index);
+        }
+        quick.facts = now;
+        quick.bytes = true;
+        quick.view.name(ui, file.name, &facts(open, entry));
+        quick.view.mark(ui, quick.way, quick.bytes);
+        quick.state = State::Wanted;
+    }
+
+    /// The next file to read for Quick View. Ask only when there is room to read
+    /// it: one that the user has passed by then is not asked for.
+    pub fn next_read(&mut self) -> Option<ReadRequest> {
+        let quick = self.quick.as_mut()?;
+        if !matches!(quick.state, State::Wanted) {
+            return None;
+        }
+        self.lists.ticket += 1;
+        let ticket = self.lists.ticket;
+        quick.state = State::Asked(ticket, None);
+        Some(ReadRequest {
+            ticket,
+            folder: self.pane.open().path().into(),
+            file: quick.file.clone(),
+            way: quick.way,
+        })
+    }
+
+    /// Brings the answer to a [`ReadRequest`]: what is in the file, or why it cannot be read.
+    pub fn read(&mut self, ui: &mut Ui, ticket: u32, contents: Result<Contents, String>) {
+        self.hear(ui);
+        let Some(quick) = &mut self.quick else {
+            return;
+        };
+        if !matches!(quick.state, State::Asked(asked, _) if asked == ticket) {
+            return;
+        }
+        quick.state = State::Shown;
+        let contents = match contents {
+            Ok(contents) => contents,
+            Err(why) => return quick.view.say(ui, &why),
+        };
+        // One that is shown as its bytes has no other way.
+        let Contents::Lines { bytes, .. } = contents;
+        quick.bytes = !(bytes && quick.way == Way::Whole);
+        quick.view.mark(ui, quick.way, quick.bytes);
+        let bytes = quick.facts.map_or(0, |(size, _)| size);
+        quick.view.show(ui, contents, bytes);
+    }
+
+    /// Brings Quick View up to date, in every frame.
+    pub(super) fn settle_quick(&mut self, ui: &mut Ui, now: Instant) {
+        let Some(quick) = &mut self.quick else {
+            return;
+        };
+        if let State::Asked(_, at) = &mut quick.state {
+            let at = *at.get_or_insert(now + SOON);
+            if now < at {
+                ui.wake_at(at);
+            } else if quick.view.is_blank(ui) {
+                quick.view.say(ui, "Reading…");
+            }
+        }
+        quick.view.settle(ui);
+    }
+}
+
+/// What stands beside the name: what the file is, and its size.
+fn facts(open: &Open, entry: u32) -> String {
+    let file = open.entries.get(entry as usize);
+    let words = match kind(file.name, file.folder) {
+        Kind::Folder => return "Folder".into(),
+        Kind::Document { words, .. } => words,
+    };
+    format!("{words}, {}", format::size(file.size))
+}

@@ -7,16 +7,18 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::system::MAC;
 use crate::{
-    Crumb, FileView, Folder, ListRequest, PictureRequest, PictureTicket, PlaceGroup, PlaceKind,
-    Selected, Setting, Settings, SidebarPlace, View, Window, Work, items,
+    Contents, Crumb, FileView, Folder, ListRequest, PictureRequest, PictureTicket, PlaceGroup,
+    PlaceKind, ReadRequest, Selected, Setting, Settings, SidebarPlace, View, Window, Work, items,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
 
 use super::work::{News, Task, Worker};
-use super::{Look, Newer, Pin, Set, Start, note};
+use super::{Look, Newer, Pin, Read, Set, Start, note};
 
 const PICTURES: usize = 2;
+/// The most files that are read for Quick View at once. One on a slow disk keeps none waiting.
+const READS: usize = 2;
 const REST: u32 = 9;
 const DISKS_LAST: Duration = Duration::from_secs(5);
 /// The wait between two looks for a newer Oryn.
@@ -33,6 +35,7 @@ enum Answer {
         took: Duration,
     },
     Pictured(PictureTicket, Option<Image>),
+    Read(u32, Result<Contents, String>),
     Chosen(Task),
     Closed(String),
     Work(News),
@@ -117,6 +120,7 @@ pub struct Browser {
     pub leaves: Option<Leave>,
     pub pin: Option<Pin>,
     pub set: Option<Set>,
+    pub read: Option<Read>,
     settings: Settings,
     pins: Option<Vec<PathBuf>>,
     disks: Vec<(String, PathBuf)>,
@@ -128,6 +132,7 @@ pub struct Browser {
     outbox: Outbox,
     answers: Receiver<Answer>,
     making: usize,
+    reading: usize,
     watched: Vec<Watched>,
 }
 
@@ -152,6 +157,7 @@ impl Browser {
             leaves: None,
             pin: None,
             set: None,
+            read: None,
             settings: Settings::default(),
             pins: pins.map(<[_]>::to_vec),
             disks,
@@ -163,6 +169,7 @@ impl Browser {
             outbox: Outbox { sender, wake },
             answers,
             making: 0,
+            reading: 0,
             watched: Vec::new(),
         }
     }
@@ -171,6 +178,7 @@ impl Browser {
     pub fn begin(&mut self, ui: &mut Ui, start: Start) {
         self.pin = start.pin;
         self.set = start.set;
+        self.read = start.read;
         self.show_settings(ui, start.settings);
         if let Some(look) = start.updates {
             self.look_for_newer(look);
@@ -466,6 +474,19 @@ impl Browser {
         });
     }
 
+    fn read(&mut self, request: ReadRequest) {
+        self.reading += 1;
+        let read = self.read.clone();
+        self.outbox.start(move |_| {
+            let path = Path::new(&request.folder).join(&request.file);
+            let found = match read {
+                Some(read) => read(&path, request.way),
+                None => Err("This window does not read files".into()),
+            };
+            Answer::Read(request.ticket, found)
+        });
+    }
+
     fn take(&mut self, ui: &mut Ui, answer: Answer) {
         match answer {
             Answer::Listed {
@@ -496,6 +517,10 @@ impl Browser {
             Answer::Pictured(ticket, image) => {
                 self.making -= 1;
                 self.window.pictured(ui, ticket, image);
+            }
+            Answer::Read(ticket, contents) => {
+                self.reading -= 1;
+                self.window.read(ui, ticket, contents);
             }
             Answer::Chosen(task) => self.start(task),
             Answer::Closed(words) => self.window.say(ui, words),
@@ -556,6 +581,11 @@ impl App for Browser {
             && let Some(request) = self.window.next_picture()
         {
             self.picture(request);
+        }
+        while self.reading < READS
+            && let Some(request) = self.window.next_read()
+        {
+            self.read(request);
         }
     }
 

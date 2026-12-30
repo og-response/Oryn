@@ -4,6 +4,7 @@
 mod carry;
 mod jobs;
 mod pane;
+mod quick;
 
 use std::cell::Cell;
 use std::collections::VecDeque;
@@ -35,6 +36,7 @@ use crate::work::Work;
 use carry::Carry;
 use jobs::Jobs;
 use pane::{Pane, Pick};
+use quick::Quick;
 
 /// The least width that the files get, in one pane and in each of two. What
 /// stands beside them gives way.
@@ -113,6 +115,7 @@ pub struct Window {
     settings_panel: Option<SettingsPanel>,
     jobs: Jobs,
     carry: Carry,
+    quick: Option<Quick>,
     /// The size of the window at the last frame, and its pixels for a point.
     size: Size,
     scale: f32,
@@ -300,6 +303,7 @@ impl Window {
             settings_panel: None,
             jobs: Jobs::default(),
             carry: Carry::default(),
+            quick: None,
             size: ui.viewport(),
             scale: ui.scale(),
             buttons: ui.window_buttons(),
@@ -370,6 +374,7 @@ impl Window {
     pub fn set_view(&mut self, ui: &mut Ui, view: View) {
         self.close_panel(ui);
         self.close_settings(ui);
+        self.close_quick(ui);
         self.cancel_all(ui);
         self.pane.leave_tab(ui);
         if let Some(other) = &mut self.other {
@@ -520,6 +525,7 @@ impl Window {
             .carry(ui, |entry| moves.to_same(entry, entries));
         self.show_selection(ui);
         self.select_made(ui);
+        self.quick_again(ui);
     }
 
     /// Brings the answer to a [`PictureRequest`]. Without a picture the file keeps its symbol.
@@ -742,6 +748,12 @@ impl Window {
             Message::PutDown { goal, moves } => self.put_down(&goal, moves),
             Message::TakeIn { goal, files } => self.take_in(ui, &goal, files),
             Message::Step { step, extend } => self.step(ui, step, extend),
+            Message::QuickView => self.open_quick(ui),
+            Message::CloseQuickView => self.close_quick(ui),
+            Message::QuickStep { forward } => self.quick_step(ui, forward),
+            Message::QuickWay(way) => self.quick_way(ui, way),
+            Message::QuickScroll(reach) => self.quick_scroll(ui, reach),
+            Message::QuickOpen => self.quick_open(ui),
             Message::SelectAll => {
                 self.pane.select_all();
                 self.show_selection(ui);
@@ -863,6 +875,7 @@ impl Window {
     fn close_overlays(&mut self, ui: &mut Ui) {
         self.close_panel(ui);
         self.close_settings(ui);
+        self.close_quick(ui);
         for overlay in ui.overlays() {
             ui.close_overlay(overlay);
         }
@@ -1042,6 +1055,7 @@ impl Window {
     }
 
     fn show_folder(&mut self, ui: &mut Ui, arrival: Arrival) {
+        self.close_quick(ui);
         self.tabs_moved = true;
         self.show_around(ui);
         self.pane.show_folder(ui, arrival);
@@ -1168,7 +1182,7 @@ fn pixels(ui: &Ui, (width, height): (f32, f32)) -> (u32, u32) {
 }
 
 impl App for Window {
-    fn frame(&mut self, ui: &mut Ui, _: &FrameInfo) {
+    fn frame(&mut self, ui: &mut Ui, info: &FrameInfo) {
         if self.size != ui.viewport() {
             let seen = self.cursors_in_view(ui);
             self.size = ui.viewport();
@@ -1189,6 +1203,7 @@ impl App for Window {
         }
         self.hear(ui);
         self.settle_dialog(ui);
+        self.settle_quick(ui, info.time);
         for pane in self.panes_mut().filter(|pane| pane.shown) {
             pane.settle(ui);
         }

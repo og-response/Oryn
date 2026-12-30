@@ -20,6 +20,7 @@ pub(crate) fn files(inbox: &Inbox, favourite: Option<bool>) -> Menu {
     let item = |title, key, message| item(inbox, title, key, message);
     let menu = Menu::new("Selected files")
         .item(item("Open", "enter", Message::Open))
+        .item(item("Quick View", "f3", Message::QuickView))
         .separator()
         .item(item("Copy to…", "f5", Message::Send { moves: false }))
         .item(item("Move to…", "f6", Message::Send { moves: true }))
@@ -102,10 +103,10 @@ mod tests {
             keys.map(Key::label).collect()
         };
         let (of_files, of_folder) = if MAC {
-            ("↩ F5 F6 ⌘C F2 ⌘D F8 ⌥⌘⌫", "F7 ⌘V ⌘D ⌘1 ⌘2 ⌘A ⇧⌘.")
+            ("↩ F3 F5 F6 ⌘C F2 ⌘D F8 ⌥⌘⌫", "F7 ⌘V ⌘D ⌘1 ⌘2 ⌘A ⇧⌘.")
         } else {
             (
-                "Enter F5 F6 Ctrl+C Ctrl+X F2 Ctrl+D F8 Shift+Delete",
+                "Enter F3 F5 F6 Ctrl+C Ctrl+X F2 Ctrl+D F8 Shift+Delete",
                 "F7 Ctrl+V Ctrl+D Ctrl+1 Ctrl+2 Ctrl+A Ctrl+H",
             )
         };
