@@ -13,6 +13,7 @@ mod quick;
 mod send;
 mod settings;
 mod stage;
+mod tags;
 mod toolbar;
 mod view;
 mod work;

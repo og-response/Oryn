@@ -33,6 +33,7 @@ use crate::settings::{Comparer, Setting, Settings, SettingsPanel, ToolbarPlace};
 use crate::sidebar::{self, PlaceGroup, Sidebar};
 use crate::status::Status;
 use crate::system::{MAC, folded};
+use crate::tags::Tags;
 use crate::tools;
 use crate::view::{FileView, ICON, OtherPane, View};
 use crate::work::Work;
@@ -101,6 +102,7 @@ pub struct Window {
     icons: Icons,
     inbox: Inbox,
     places: Vec<PlaceGroup>,
+    tags: Tags,
     view: View,
     parts: Parts,
     /// The active pane. All around the files belongs to it.
@@ -328,6 +330,7 @@ impl Window {
             icons,
             inbox,
             places,
+            tags: Tags::default(),
             view,
             tabs_moved: true,
             typed: None,
@@ -389,6 +392,16 @@ impl Window {
             // The place that had the keyboard went.
             if focused && ui.focused().is_none() {
                 self.pane.files.focus(ui);
+            }
+        }
+    }
+
+    /// Shows other tags on the files.
+    pub fn set_tags(&mut self, ui: &mut Ui, tags: Tags) {
+        if tags != self.tags {
+            self.tags = tags;
+            for pane in self.panes().filter(|pane| pane.shown) {
+                pane.files.show_tags(ui, pane.open(), &self.tags);
             }
         }
     }
@@ -1342,8 +1355,9 @@ impl App for Window {
         self.hear(ui);
         self.settle_dialog(ui);
         self.settle_quick(ui, info.time);
-        for pane in self.panes_mut().filter(|pane| pane.shown) {
-            pane.settle(ui);
+        let panes = std::iter::once(&mut self.pane).chain(&mut self.other);
+        for pane in panes.filter(|pane| pane.shown) {
+            pane.settle(ui, &self.tags);
         }
         // The tabs were laid out with the files just now.
         if std::mem::take(&mut self.tabs_moved) {

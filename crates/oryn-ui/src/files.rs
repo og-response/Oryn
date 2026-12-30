@@ -20,6 +20,7 @@ use crate::message::{Message, Step};
 use crate::pictures::Pictures;
 use crate::symbol::{Frame, Symbol};
 use crate::system;
+use crate::tags::{Dots, Tag, Tags};
 use crate::theme::HIDDEN_OPACITY;
 use crate::view::{FileView, HIDDEN, Mode, sort_arrow};
 
@@ -41,6 +42,8 @@ pub(crate) enum Stand {
 const DATE: [f32; 2] = [160., 136.];
 const SIZE: f32 = 76.;
 const GAP: f32 = 14.;
+/// The most dots of tags in the grid, where they would take the room of the name.
+const DOTS: usize = 4;
 const COLUMNS: [(&str, SortKey); 3] = [
     ("Name", SortKey::Name),
     ("Modified", SortKey::Modified),
@@ -87,6 +90,7 @@ struct Tile {
     symbol: Symbol,
     icon: Slot,
     name: Slot,
+    dots: Dots,
     /// The date and the size, in the list.
     facts: Option<[Slot; 2]>,
 }
@@ -431,12 +435,14 @@ impl Files {
         open: &Open,
         view: &FileView,
         pictures: &Pictures,
+        tags: &Tags,
     ) -> bool {
         let (kit, selected, date) = (&self.kit, self.selected, self.date);
         let filled = self
             .grid
             .update(ui, &mut |_| Tile::new(kit, view, date), &mut |ui, cell| {
                 fill(ui, cell, kit, open, pictures);
+                show_tags(ui, cell, open, tags);
                 mark(ui, cell, kit, selected, open);
             });
         filled || open.order.is_empty()
@@ -451,6 +457,13 @@ impl Files {
     pub fn mark(&mut self, ui: &mut Ui, open: &Open) {
         for cell in self.grid.cells_mut() {
             mark(ui, cell, &self.kit, self.selected, open);
+        }
+    }
+
+    /// Shows other tags on the tiles.
+    pub fn show_tags(&self, ui: &mut Ui, open: &Open, tags: &Tags) {
+        for cell in self.grid.cells() {
+            show_tags(ui, cell, open, tags);
         }
     }
 
@@ -497,10 +510,18 @@ impl Tile {
             symbol: Symbol::default(),
             icon: Slot::default(),
             name: Slot::default(),
+            dots: Dots::default(),
             facts: (view.mode == Mode::List).then(Default::default),
         };
         // The start and the ending of a long name both stay in sight.
         let name = text("").slot(&tile.name).truncate_middle().min_w_0();
+        let name = div()
+            .flex_row()
+            .items_center()
+            .gap(6.)
+            .min_w_0()
+            .child(name.when(view.mode == Mode::Grid, El::text_center))
+            .child(tile.dots.el());
         let el = div()
             .role(Role::ListItem)
             .rounded(if view.mode == Mode::List { 6. } else { 12. })
@@ -552,10 +573,7 @@ impl Tile {
                 .pt(12.)
                 .px(8.)
                 .child(tile.symbol.el(kit, thumb(view.icon)).slot(&tile.icon))
-                .child(
-                    name.text_center()
-                        .style(|s| s.max_size.width = LengthPercentageAuto::Percent(1.)),
-                ),
+                .child(name.style(|s| s.max_size.width = LengthPercentageAuto::Percent(1.))),
         };
         let grip = Grip::default();
         let el = grip.on(el, &kit.inbox);
@@ -612,10 +630,7 @@ fn fill(ui: &mut Ui, cell: &mut GridCell<Tile>, kit: &Kit, open: &Open, pictures
         ui.set_text(at(date), &format::date(modified, open.now));
         ui.set_text(at(size), &format::size(file.size));
     }
-    ui.set_access(cell.node, |a| {
-        a.label = Some(file.name.into());
-        a.help = file.hidden.then(|| "Hidden".into());
-    });
+    ui.set_access(cell.node, |a| a.label = Some(file.name.into()));
     if std::mem::replace(&mut tile.faint, file.hidden) != file.hidden {
         let (opacity, color) = if file.hidden {
             (HIDDEN_OPACITY, kit.colors.muted)
@@ -625,6 +640,30 @@ fn fill(ui: &mut Ui, cell: &mut GridCell<Tile>, kit: &Kit, open: &Open, pictures
         ui.set_opacity(at(&tile.icon), opacity);
         ui.set_text_color(at(&tile.name), color);
     }
+}
+
+/// Shows the colours of the tags of the file, and says their names to a screen reader.
+fn show_tags(ui: &mut Ui, cell: &GridCell<Tile>, open: &Open, tags: &Tags) {
+    let Some(&entry) = open.order.get(cell.index) else {
+        return;
+    };
+    let tags = tags.of(&open.place(entry));
+    let shown = match cell.state.facts {
+        Some(_) => tags.len(),
+        None => tags.len().min(DOTS),
+    };
+    cell.state.dots.show(ui, &tags[..shown]);
+    let hidden = open.entries.get(entry as usize).hidden;
+    let names: Vec<&str> = tags.iter().map(|tag: &&Tag| &tag.name[..]).collect();
+    let names = (!names.is_empty()).then(|| format!("Tags: {}", names.join(", ")));
+    let help: Vec<String> = hidden
+        .then(|| "Hidden".into())
+        .into_iter()
+        .chain(names)
+        .collect();
+    ui.set_access(cell.node, |a| {
+        a.help = (!help.is_empty()).then(|| help.join(". "));
+    });
 }
 
 fn mark(ui: &mut Ui, cell: &mut GridCell<Tile>, kit: &Kit, selected: Color, open: &Open) {

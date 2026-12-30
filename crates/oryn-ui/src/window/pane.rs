@@ -8,6 +8,7 @@ use crate::files::{self, Files, Stand};
 use crate::folder::{Arrival, Folder, Moves, Open, Tab, Travel};
 use crate::message::Step;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
+use crate::tags::Tags;
 use crate::view::{FileView, ICON, Mode, sort_clicked};
 use crate::work::Selected;
 
@@ -349,9 +350,10 @@ impl Pane {
     }
 
     /// Brings the files on the screen up to date, in every frame.
-    pub fn settle(&mut self, ui: &mut Ui) {
+    pub fn settle(&mut self, ui: &mut Ui, tags: &Tags) {
         let open = &self.tabs[self.current].open;
-        if self.files.settle(ui, open, &self.view, &self.thumbs) && self.view.mode == Mode::Grid {
+        let filled = (self.files).settle(ui, open, &self.view, &self.thumbs, tags);
+        if filled && self.view.mode == Mode::Grid {
             let near = self.files.near(open).iter().copied();
             self.thumbs.want(ui, near.filter(|&i| has_picture(open, i)));
         }
