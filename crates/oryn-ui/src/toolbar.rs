@@ -28,6 +28,8 @@ pub(crate) struct Toolbar {
     back: Slot,
     forward: Slot,
     path: Slot,
+    /// The empty place after the path, which turns it into a field.
+    empty: Slot,
     search_box: Slot,
     /// The search field.
     field: Slot,
@@ -49,6 +51,7 @@ impl Toolbar {
             back: Slot::default(),
             forward: Slot::default(),
             path: Slot::default(),
+            empty: Slot::default(),
             search_box: Slot::default(),
             field: Slot::default(),
             view: Slot::default(),
@@ -237,6 +240,11 @@ impl Toolbar {
         ui.append(path, field);
     }
 
+    /// The button for that field, which is there while the path is.
+    pub fn path_button(&self) -> Option<NodeId> {
+        self.empty.get()
+    }
+
     /// Marks the text of that field when its folder does not open.
     pub fn mark_path(&self, ui: &mut Ui, slot: &Slot, bad: bool) {
         let color = bad.then_some(self.kit.colors.danger);
@@ -262,6 +270,7 @@ impl Toolbar {
         let empty = self
             .kit
             .control("Type a path", Message::TypePath)
+            .slot(&self.empty)
             .flex_1()
             .min_w(EMPTY)
             .h(26.)

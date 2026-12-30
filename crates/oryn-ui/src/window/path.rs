@@ -13,8 +13,10 @@ use crate::work::{FoundPath, Work};
 pub(super) struct TypedPath {
     field: PathField,
     state: State,
-    /// What had the keyboard before.
+    /// What had the keyboard before, and whether that was the button for the
+    /// field, which is another node when the path is back.
     before: Option<NodeId>,
+    from_button: bool,
     /// Whether the tab went on its way to another folder since.
     overtaken: bool,
 }
@@ -68,6 +70,7 @@ impl Window {
             field,
             state: State::Typing,
             before,
+            from_button: before.is_some() && before == toolbar.path_button(),
             overtaken: false,
         });
     }
@@ -87,9 +90,16 @@ impl Window {
 
     /// Brings the path back, and the keyboard to where it was.
     pub(super) fn leave_path(&mut self, ui: &mut Ui) {
-        let before = self.typed.as_ref().and_then(|typed| typed.before);
+        let typed = self.typed.as_ref();
+        let from_button = typed.is_some_and(|typed| typed.from_button);
+        let before = typed.and_then(|typed| typed.before);
         self.close_path(ui);
-        before.inspect(|&before| ui.focus(before));
+        if from_button {
+            let button = self.parts.header.toolbar.path_button();
+            button.inspect(|&button| ui.focus_visible(button));
+        } else {
+            before.inspect(|&before| ui.focus(before));
+        }
     }
 
     /// Brings the path back once the user has gone on to something else, before
