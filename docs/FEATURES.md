@@ -5,17 +5,18 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 ## The window
 
 - Tabs, a list and a grid, sorting, and a search by name in the open folder.
+- Two panes side by side, with the Two panes button or Ctrl+\. Each has its own tabs, history, selection, sorting and view. The tabs, the path, the search, the side panel and the row at the bottom are those of the active pane, which has a blue line above it. Tab in the files, or a click, goes to the other pane. With one pane again, the active one stays and the other keeps its tabs until it comes back. A window with too little room for two shows the active one.
 - The grid shows pictures, and a side panel shows a picture, size and dates of the selected file.
 - The sidebar shows your home folder, the folders from your Favourites (or Desktop, Documents, Downloads and Pictures when you have none), and the disks.
 - Ctrl+D adds the selected folder to your Favourites, or the open one when none is selected, and takes it away again. The menu of a folder does the same, and so does a right click on a favourite in the sidebar.
-- Oryn opens the folder you had open last, or the one you start it with. A folder refreshes on its own when files change on the disk.
+- Oryn opens the folder you had open last, or the one you start it with, and the other pane as it was, without its other tabs. A folder refreshes on its own when files change on the disk.
 - Hidden files stay out of sight until you press Ctrl+H, or choose Show in the View panel. They are fainter than the others then, and Oryn remembers the choice.
 - It is dark or light, as the system is when Oryn starts.
 
 ## Files
 
 - Enter or a double click opens a folder, or a file in its default app.
-- Copy and move with F5 and F6 to a folder you choose, or with Ctrl+C, Ctrl+X and Ctrl+V, also between Oryn and other apps. What was cut in another app is copied and stays there.
+- Copy and move with F5 and F6 to a folder you choose, starting in that of the other pane when there are two, or with Ctrl+C, Ctrl+X and Ctrl+V, also between Oryn and other apps. What was cut in another app is copied and stays there.
 - Rename one file or several with a preview, make folders, and put files in the Trash, which is the Recycle Bin on Windows.
 - Shift+Delete deletes files for good. Oryn asks first, as nothing brings them back. A link goes without what it leads to.
 - Ctrl+Z takes back each of these: copy, move, rename, new folder and Trash.
@@ -28,6 +29,6 @@ Oryn looks for a newer release on GitHub when it starts, and every four hours wh
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: two panes, column view, the terminal, servers (SFTP, FTPS and FTP), archives, encryption, the tools (search in contents, find and replace, Git, compare, duplicates, checksums, disk space and the rest), Quick View, the command palette, settings and your own commands and keys, permissions, tags, and dragging files.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, the terminal, servers (SFTP, FTPS and FTP), archives, encryption, the tools (search in contents, find and replace, Git, compare, duplicates, checksums, disk space and the rest), Quick View, the command palette, settings and your own commands and keys, permissions, tags, and dragging files.
 
 Your settings, tags, favourites and saved servers stay on the disk.
