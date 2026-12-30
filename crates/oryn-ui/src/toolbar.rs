@@ -14,6 +14,11 @@ use crate::system::MAC;
 pub(crate) const HEIGHT: f32 = 34.;
 /// The most folders of a path that are shown, in a wide window and in a narrow one.
 const CRUMBS: [usize; 2] = [4, 1];
+/// The most that the name of a folder in a path takes, and about what a letter
+/// of it and all around it take.
+const WIDEST: f32 = 260.;
+const LETTER: f32 = 7.;
+const AROUND: f32 = 30.;
 /// The width of the search in a wide window, in one where it makes room for
 /// the button for two panes, and in a narrow one.
 const SEARCH: [f32; 3] = [238., 190., 160.];
@@ -29,6 +34,19 @@ const STEP_KEYS: [&str; 2] = if MAC {
 /// The most folders of the path at the top.
 pub(crate) fn most(wide: bool) -> usize {
     CRUMBS[usize::from(!wide)]
+}
+
+/// How many of the last folders of a path have room in a pane that is `width`
+/// wide. The open folder and the one it is in always stay.
+pub(crate) fn fitting(trail: &[Crumb], width: f32) -> usize {
+    // What is left beside the edges, the mark for the other folders and the empty place.
+    let mut room = width - 80.;
+    let last = trail.iter().rev().take(CRUMBS[0]);
+    let fits = last.take_while(|crumb| {
+        room -= (crumb.label.chars().count() as f32 * LETTER).min(WIDEST) + AROUND;
+        room >= 0.
+    });
+    fits.count().max(2)
 }
 
 pub(crate) struct Toolbar {
@@ -136,7 +154,9 @@ impl Toolbar {
 
     /// Leaves the path its room. The search is narrower when the button for two
     /// panes is there `without_word`. Back and forward may show their `keys`.
-    pub fn fit(&self, ui: &mut Ui, wide: bool, without_word: bool, keys: bool) {
+    /// While the panes have the `paths`, the search takes the room of the one here.
+    pub fn fit(&self, ui: &mut Ui, wide: bool, without_word: bool, keys: bool, paths: bool) {
+        self.path.offer(ui, !paths);
         for key in self.keys.iter().map(at) {
             show(ui, key, Display::Block, keys);
         }
@@ -147,6 +167,7 @@ impl Toolbar {
         };
         ui.set_style(at(&self.search_box), |s| {
             s.size.width = Dimension::Length(search);
+            s.flex_grow = if paths { 1. } else { 0. };
         });
     }
 
@@ -197,11 +218,14 @@ fn input(kit: &Kit, label: &str, initial: &str, slot: &Slot, radius: f32) -> El 
         .focus_ring(kit.colors.accent, 2., -2.)
 }
 
-/// The path of a pane, or the field in place of it.
+/// The path of a pane: the one at the top is of the active pane, or each of two
+/// panes has its own above its files.
 pub(crate) struct PathBar {
     kit: Kit,
     /// The radius of the field.
     radius: f32,
+    /// The side of the pane that it stands in, or none at the top of the window.
+    side: Option<&'static str>,
     root: Slot,
     /// The empty place after the path, which turns it into a field.
     empty: Slot,
@@ -212,6 +236,7 @@ impl PathBar {
         PathBar {
             kit,
             radius,
+            side: None,
             root: Slot::default(),
             empty: Slot::default(),
         }
@@ -230,15 +255,37 @@ impl PathBar {
             .gap(2.)
     }
 
+    /// Says to a screen reader which of two panes it is the path of.
+    pub fn stand(&mut self, ui: &mut Ui, side: Option<&'static str>) {
+        self.side = side;
+        let name = self.named("Path");
+        ui.set_access(self.root(), |a| a.label = Some(name));
+    }
+
+    fn named(&self, what: &str) -> String {
+        match self.side {
+            Some(side) => format!("{what} on the {side}"),
+            None => what.into(),
+        }
+    }
+
     /// What the path or the field stands in.
     pub fn root(&self) -> NodeId {
         at(&self.root)
     }
 
+    /// Shows the bar, or hides it with nothing in it.
+    pub fn offer(&self, ui: &mut Ui, shown: bool) {
+        show(ui, self.root(), Display::Flex, shown);
+        if !shown {
+            ui.clear_children(self.root());
+        }
+    }
+
     /// Shows a field with this text in place of the path, until [`PathBar::show_path`].
     pub fn type_path(&self, ui: &mut Ui, slot: &Slot, initial: &str) {
         let (path, inbox) = (self.root(), &self.kit.inbox);
-        let field = input(&self.kit, "Path", initial, slot, self.radius)
+        let field = input(&self.kit, &self.named("Path"), initial, slot, self.radius)
             .on_change(inbox.sends(Message::RetypePath))
             .on_submit(inbox.sends(Message::GoToPath));
         ui.clear_children(path);
@@ -277,17 +324,19 @@ impl PathBar {
                 ui.append(path, self.separator("›"));
             }
         }
-        // A click in the empty place is for the button. A drag moves the window.
+        // A click in the empty place is for the button. At the top a drag moves the window.
         let empty = self
             .kit
-            .control("Type a path", Message::TypePath.in_pane(list))
+            .control(&self.named("Type a path"), Message::TypePath.in_pane(list))
             .slot(&self.empty)
             .flex_1()
             .min_w(EMPTY)
             .h(26.)
             .hover_bg(Color::TRANSPARENT)
             .cursor(Cursor::Text)
-            .child(moves_window(div().size_full()));
+            .when(self.side.is_none(), |el| {
+                el.child(moves_window(div().size_full()))
+            });
         ui.append(path, empty);
     }
 
@@ -303,8 +352,9 @@ impl PathBar {
             .h(26.)
             .px(8.)
             .min_w_0()
-            .max_w(260.)
-            .style(|s| s.flex_shrink = 1.)
+            .max_w(WIDEST)
+            // In a pane the folders before the last one give way.
+            .style(|s| s.flex_shrink = if last && self.side.is_some() { 0. } else { 1. })
             .text_color(if last { colors.text } else { colors.muted })
             .child(line(&crumb.label).when(last, |el| el.font_weight(FONT_SEMIBOLD)))
     }

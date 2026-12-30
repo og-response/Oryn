@@ -1,0 +1,549 @@
+//! The path bar that each of two panes has, when the user wants them.
+
+use organza::{
+    AccessNode, AccessValue, Color, Event, NodeId, Point, Role, WindowCommand, point, size,
+};
+use oryn_ui::{Mode, Place, Setting, Settings, Theme, ToolbarPlace, View, Work};
+
+use crate::drag::{drag, drop_at, framed, put};
+use crate::path::{NONE, enter, refuse, say};
+use crate::stage::{COMMAND, SHIFT, Stage};
+
+const SIDES: [&str; 2] = ["left", "right"];
+
+fn set(stage: &mut Stage, pane_paths: bool) {
+    let settings = Settings {
+        pane_paths,
+        ..Settings::default()
+    };
+    stage.window.set_settings(&mut stage.ui, settings, None);
+    stage.settle();
+}
+
+/// "/home/Work" on the left and "/home/Photos" on the right, which is active,
+/// each with its path.
+fn two() -> Stage {
+    let mut stage = Stage::at(Mode::List, "/home/Work");
+    set(&mut stage, true);
+    stage.key_with("\\", COMMAND);
+    stage.key("tab");
+    stage.window.visit("/home/Photos");
+    stage.settle();
+    assert_eq!(active(&stage), "right");
+    stage
+}
+
+fn active(stage: &Stage) -> &'static str {
+    let is = |side: &&str| stage.side(side).id == stage.files().id;
+    SIDES.into_iter().find(is).expect("two panes")
+}
+
+/// The path on this side, and what can be pressed in it.
+fn bar(stage: &Stage, side: &str) -> (AccessNode, Vec<AccessNode>) {
+    let bar = stage.node(Role::Group, &format!("Path on the {side}"));
+    let bar = bar.expect("the path");
+    let mut inside = stage.ui.access_tree();
+    inside.retain(|n| n.parent == Some(bar.id) && n.role == Role::Button);
+    (bar, inside)
+}
+
+fn crumbs(stage: &Stage, side: &str) -> Vec<String> {
+    let labels = bar(stage, side).1.into_iter().map(|n| n.label);
+    labels.filter(|l| !l.starts_with("Type a path")).collect()
+}
+
+fn crumb(stage: &Stage, side: &str, label: &str) -> AccessNode {
+    let mut inside = bar(stage, side).1.into_iter();
+    inside.find(|n| n.label == label).expect("the folder")
+}
+
+fn empty(stage: &Stage, side: &str) -> AccessNode {
+    crumb(stage, side, &format!("Type a path on the {side}"))
+}
+
+/// The side of the field, and the path in it.
+fn field(stage: &Stage) -> Option<(&'static str, String)> {
+    SIDES.into_iter().find_map(|side| {
+        let field = stage.node(Role::TextField, &format!("Path on the {side}"))?;
+        assert_eq!(field.parent, Some(bar(stage, side).0.id));
+        match field.value {
+            AccessValue::Text(path) => Some((side, path)),
+            value => panic!("no text: {value:?}"),
+        }
+    })
+}
+
+/// The colour that the text of the field has instead of its usual one.
+fn color(stage: &Stage) -> Option<Color> {
+    let field = stage.ui.focused_input().expect("the field");
+    stage.ui.paint(field).and_then(|paint| paint.text_color)
+}
+
+fn files_have_keys(stage: &Stage) -> bool {
+    stage.ui.focused() == Some(stage.files().id)
+}
+
+fn resize(stage: &mut Stage, width: f32) {
+    stage.ui.set_viewport(size(width, 700.), 2.);
+    stage.settle();
+}
+
+/// Clicks as slowly as people do, with a frame before the button is let go.
+fn click_slowly(stage: &mut Stage, pos: Point) {
+    stage.press(pos);
+    stage.settle();
+    stage.ui.dispatch(Event::MouseUp { pos });
+    stage.settle();
+}
+
+/// What a screen reader and the mouse find, without the nodes themselves.
+fn all(stage: &Stage) -> Vec<String> {
+    let tree = stage.ui.access_tree().into_iter();
+    tree.map(|n| format!("{:?} {} {:?} {:?}", n.role, n.label, n.bounds, n.value))
+        .collect()
+}
+
+#[test]
+fn the_switch_gives_each_pane_its_path_at_once_and_takes_it_away() {
+    let mut stage = two();
+    set(&mut stage, false);
+    let before = all(&stage);
+    stage.show_settings(Settings::default());
+    for on in [true, false] {
+        let switch = stage.node(Role::Switch, "Path bar in each pane");
+        let switch = switch.expect("the switch");
+        assert_eq!(switch.value, AccessValue::Toggled(!on));
+        stage.click_at(switch.bounds.center());
+        let work = stage.window.next_work();
+        assert_eq!(work, Some(Work::Set(Setting::PanePaths(on))));
+        stage.key("escape");
+        assert_eq!(stage.node(Role::Group, "Path").is_none(), on);
+        if on {
+            assert_eq!(crumbs(&stage, "left"), ["Disk", "home", "Work"]);
+            assert_eq!(crumbs(&stage, "right"), ["Disk", "home", "Photos"]);
+            for side in SIDES {
+                let (path, files) = (bar(&stage, side).0.bounds, stage.side(side).bounds);
+                assert!(path.bottom() < files.y && path.x > files.x);
+                assert!(path.right() < files.right());
+            }
+            stage.key_with(",", COMMAND);
+            assert_eq!(stage.window.next_work(), Some(Work::FindComparers));
+        } else {
+            assert_eq!(all(&stage), before);
+        }
+    }
+}
+
+#[test]
+fn one_pane_looks_as_without_the_option_also_in_a_narrow_window() {
+    for width in [1200., 800.] {
+        let mut stage = Stage::new(Mode::List);
+        resize(&mut stage, width);
+        if width < 880. {
+            // The second pane waits for room.
+            resize(&mut stage, 1200.);
+            stage.key_with("\\", COMMAND);
+            resize(&mut stage, width);
+        }
+        let off = all(&stage);
+        set(&mut stage, true);
+        assert_eq!(all(&stage), off, "in a window {width} wide");
+        assert!(stage.node(Role::Group, "Path").is_some());
+    }
+}
+
+#[test]
+fn a_click_on_a_folder_opens_it_in_its_pane_which_gets_active() {
+    let mut stage = two();
+    for (side, other) in [("left", "right"), ("right", "left")] {
+        assert_eq!(active(&stage), other);
+        let there = crumbs(&stage, other);
+        let at = crumb(&stage, side, "home").bounds.center();
+        click_slowly(&mut stage, at);
+        assert_eq!(active(&stage), side);
+        assert_eq!(stage.window.path(), Some("/home"));
+        assert_eq!(crumbs(&stage, side), ["Disk", "home"]);
+        assert_eq!(crumbs(&stage, other), there);
+        assert!(files_have_keys(&stage));
+    }
+    // A screen reader presses it without the mouse.
+    let mut stage = two();
+    stage.ui.access_press(crumb(&stage, "left", "home").id);
+    stage.settle();
+    assert_eq!(active(&stage), "left");
+    assert_eq!(crumbs(&stage, "left"), ["Disk", "home"]);
+    assert_eq!(crumbs(&stage, "right"), ["Disk", "home", "Photos"]);
+}
+
+#[test]
+fn a_path_stays_as_it_is_while_the_panes_are_used() {
+    let mut stage = two();
+    let nodes = |stage: &Stage| -> Vec<NodeId> {
+        let bars = SIDES.map(|side| bar(stage, side).1);
+        bars.into_iter().flatten().map(|n| n.id).collect()
+    };
+    let before = nodes(&stage);
+    stage.key("tab");
+    stage.key("tab");
+    stage.click("one.jpg");
+    stage.key_with("f", COMMAND);
+    stage.type_text("two");
+    stage.change("/home/Work", |names| names.push("new.txt".into()));
+    assert_eq!(nodes(&stage), before, "nothing was built again");
+}
+
+#[test]
+fn a_folder_that_comes_to_the_resting_pane_shows_in_its_path() {
+    let mut stage = two();
+    stage.window.visit("/home");
+    // The other pane gets active before the folder is listed.
+    stage.key_with("tab", Default::default());
+    assert_eq!(active(&stage), "left");
+    assert_eq!(crumbs(&stage, "right"), ["Disk", "home"]);
+    assert_eq!(crumbs(&stage, "left"), ["Disk", "home", "Work"]);
+}
+
+#[test]
+fn a_path_is_typed_in_the_bar_of_the_active_pane() {
+    let mut stage = two();
+    for (side, path) in [("right", "/home/Photos"), ("left", "/home/Work")] {
+        stage.key_with("l", COMMAND);
+        assert_eq!(field(&stage), Some((side, path.into())));
+        let usual = color(&stage);
+        let ticket = enter(&mut stage, "/home/Wrok");
+        refuse(&mut stage, ticket, NONE);
+        assert!(stage.has_text(NONE));
+        assert_ne!(color(&stage), usual);
+        let ticket = enter(&mut stage, "/home");
+        say(&mut stage, ticket, "/home", None);
+        stage.settle();
+        assert_eq!(field(&stage), None);
+        assert_eq!(crumbs(&stage, side), ["Disk", "home"]);
+        assert!(files_have_keys(&stage));
+        stage.key("tab");
+    }
+}
+
+#[test]
+fn a_click_in_the_empty_part_of_the_other_path_opens_the_field_there() {
+    let mut stage = two();
+    for (side, path) in [("left", "/home/Work"), ("right", "/home/Photos")] {
+        let at = empty(&stage, side).bounds.center();
+        click_slowly(&mut stage, at);
+        assert_eq!(active(&stage), side);
+        // The field that was open on the other side is gone.
+        assert_eq!(field(&stage), Some((side, path.into())));
+        assert_eq!(stage.ui.focused_input(), stage.ui.focused());
+    }
+    stage.key("escape");
+    assert_eq!(field(&stage), None);
+    assert!(files_have_keys(&stage));
+    // A screen reader presses it without the mouse.
+    stage.ui.access_press(empty(&stage, "left").id);
+    stage.settle();
+    assert_eq!(field(&stage), Some(("left", "/home/Work".into())));
+    stage.key("escape");
+    assert_eq!(active(&stage), "left");
+    assert!(files_have_keys(&stage));
+}
+
+#[test]
+fn escape_goes_back_to_the_button_in_the_path_that_a_key_pressed() {
+    let mut stage = two();
+    stage.ui.focus_visible(empty(&stage, "right").id);
+    stage.key("space");
+    assert!(field(&stage).is_some());
+    stage.key("escape");
+    assert!(empty(&stage, "right").focused);
+}
+
+#[test]
+fn a_press_in_the_other_pane_ends_the_field_and_its_answer() {
+    let mut stage = two();
+    stage.key_with("l", COMMAND);
+    let ticket = enter(&mut stage, "/home");
+    let files = stage.side("left").bounds;
+    stage.click_at(point(files.x + 40., files.bottom() - 20.));
+    assert_eq!((active(&stage), field(&stage)), ("left", None));
+    say(&mut stage, ticket, "/home", None);
+    stage.settle();
+    assert_eq!(crumbs(&stage, "right"), ["Disk", "home", "Photos"]);
+    assert_eq!(crumbs(&stage, "left"), ["Disk", "home", "Work"]);
+}
+
+#[test]
+fn a_tab_brings_the_path_of_its_folder_back() {
+    let mut stage = two();
+    stage.key_with("t", COMMAND);
+    stage.window.visit("/home");
+    stage.settle();
+    assert_eq!(crumbs(&stage, "right"), ["Disk", "home"]);
+    stage.key_with("l", COMMAND);
+    stage.type_text("/nowhere");
+    stage.key_with("w", COMMAND);
+    assert_eq!(field(&stage), None);
+    assert_eq!(crumbs(&stage, "right"), ["Disk", "home", "Photos"]);
+    assert!(files_have_keys(&stage));
+}
+
+#[test]
+fn the_field_goes_on_where_the_path_goes() {
+    let top = |stage: &Stage| stage.node(Role::TextField, "Path").map(|n| n.value);
+    let text = |path: &str| Some(AccessValue::Text(path.into()));
+    type Act = fn(&mut Stage);
+    let acts: [(&str, Act, Act); 3] = [
+        ("a narrow window", |s| resize(s, 800.), |s| resize(s, 1200.)),
+        ("the setting", |s| set(s, false), |s| set(s, true)),
+        (
+            "one pane",
+            |s| _ = s.key_with("\\", COMMAND),
+            |s| _ = s.key_with("\\", COMMAND),
+        ),
+    ];
+    for (name, away, back) in acts {
+        for side in SIDES {
+            let mut stage = two();
+            if side == "left" {
+                stage.key("tab");
+            }
+            stage.key_with("l", COMMAND);
+            let ticket = enter(&mut stage, "/home/Wrok");
+            refuse(&mut stage, ticket, NONE);
+            let selected = |stage: &Stage| {
+                let field = stage.ui.focused_input().expect(name);
+                stage.ui.input_selection(field)
+            };
+            let input = stage.ui.focused_input().expect("the field");
+            stage.ui.set_input_selection(input, 6..10);
+            away(&mut stage);
+            assert_eq!(top(&stage), text("/home/Wrok"), "{name}");
+            assert_eq!(selected(&stage), Some(6..10), "{name}");
+            assert!(stage.has_text(NONE) && color(&stage).is_some(), "{name}");
+            back(&mut stage);
+            assert_eq!(top(&stage), None, "{name}");
+            assert_eq!(field(&stage), Some((side, "/home/Wrok".into())), "{name}");
+            assert_eq!(selected(&stage), Some(6..10), "{name}");
+            stage.type_text("Work");
+            assert_eq!(field(&stage), Some((side, "/home/Work".into())));
+            stage.key("escape");
+            assert_eq!(crumbs(&stage, side).len(), 3, "{name}");
+            assert!(files_have_keys(&stage), "{name}");
+        }
+    }
+}
+
+#[test]
+fn the_field_in_a_pane_stays_when_the_top_gets_another_look() {
+    let mut stage = two();
+    resize(&mut stage, 1120.);
+    assert!(stage.node(Role::Group, "Places").is_some());
+    stage.key_with("l", COMMAND);
+    let input = stage.ui.focused_input();
+    resize(&mut stage, 1000.);
+    assert!(stage.node(Role::Group, "Places").is_none());
+    assert_eq!(stage.ui.focused_input(), input);
+    assert!(field(&stage).is_some());
+}
+
+#[test]
+fn files_go_to_the_folders_of_both_paths() {
+    let mut stage = two();
+    for side in ["right", "left"] {
+        let home = crumb(&stage, side, "home").bounds;
+        let from = stage.middle("one.jpg");
+        drag(&mut stage, from, home.center());
+        assert_eq!(framed(&stage), Some(home), "{side}");
+        stage.ui.dispatch(Event::MouseUp { pos: home.center() });
+        stage.settle();
+        let right = put(&["/home/Photos/one.jpg"], Place::At("/home".into()), false);
+        assert_eq!(stage.window.next_work(), right, "{side}");
+        assert_eq!(active(&stage), "right", "a drag does not switch");
+    }
+    // The empty part of a path is of its pane, as the files under it are.
+    let left = empty(&stage, "left").bounds.center();
+    let right = put(
+        &["/home/Photos/one.jpg"],
+        Place::At("/home/Work".into()),
+        false,
+    );
+    assert_eq!(drop_at(&mut stage, "one.jpg", left), right);
+    let own = empty(&stage, "right").bounds.center();
+    assert_eq!(drop_at(&mut stage, "one.jpg", own), None);
+    assert_eq!(field(&stage), None);
+}
+
+#[test]
+fn a_path_in_a_pane_does_not_move_the_window() {
+    let mut stage = two();
+    for side in SIDES {
+        let from = empty(&stage, side).bounds.center();
+        stage.ui.take_window_commands();
+        stage.press(from);
+        let pos = point(from.x + 20., from.y + 20.);
+        stage.ui.dispatch(Event::MouseMove { pos });
+        let commands = stage.ui.take_window_commands();
+        assert!(!commands.contains(&WindowCommand::Move), "{side}");
+        stage.ui.dispatch(Event::MouseUp { pos });
+        stage.settle();
+    }
+}
+
+#[test]
+fn the_first_folders_give_way_in_a_narrow_pane() {
+    let mut stage = two();
+    let name = "a folder with a name that is long";
+    let long: &'static str = Box::leak(format!("/{name}/{name}/{name}/the last one of all").into());
+    let short = "/a/b/c/d/e";
+    stage.disk.push((long, Vec::new()));
+    stage.disk.push((short, Vec::new()));
+    let (mut most, mut widths) = (Vec::new(), Vec::new());
+    for path in [long, short] {
+        stage.window.visit(path);
+        stage.settle();
+        for width in [880., 1200., 3000.] {
+            resize(&mut stage, width);
+            let (bar, inside) = bar(&stage, "right");
+            for node in &inside {
+                let b = node.bounds;
+                assert!(b.x >= bar.bounds.x && b.right() <= bar.bounds.right() + 0.5);
+            }
+            let labels = crumbs(&stage, "right");
+            let last = path.rsplit('/').next().expect("a name");
+            assert_eq!(labels.last().map(|l| &l[..]), Some(last));
+            assert!(empty(&stage, "right").bounds.w >= 24.);
+            widths.push(crumb(&stage, "right", last).bounds.w);
+            most.push(labels.len());
+        }
+    }
+    assert_eq!(most, [2, 2, 4, 4, 4, 4]);
+    assert_eq!(widths[0], widths[2], "the name of the open one stays whole");
+    // The details take room from both panes.
+    let path = "/ten letter/ten letter/ten letter/ten letter";
+    stage.disk.push((path, Vec::new()));
+    stage.window.visit(path);
+    resize(&mut stage, 2. * 440. + 224. + 268.);
+    assert_eq!(crumbs(&stage, "right").len(), 3);
+    stage.click("Details");
+    assert_eq!(crumbs(&stage, "right").len(), 4);
+}
+
+#[test]
+fn tab_goes_through_the_path_of_the_active_pane_and_passes_the_other_one() {
+    let mut stage = two();
+    for (side, other) in [("right", "left"), ("left", "right")] {
+        assert_eq!(active(&stage), side);
+        let mine: Vec<NodeId> = bar(&stage, side).1.iter().map(|n| n.id).collect();
+        let others: Vec<NodeId> = bar(&stage, other).1.iter().map(|n| n.id).collect();
+        // From the files back to the search, and on again.
+        let mut back = Vec::new();
+        let search = stage.node(Role::TextField, "Search").expect("it").id;
+        while stage.ui.focused() != Some(search) {
+            stage.key_with("tab", SHIFT);
+            back.push(stage.ui.focused().expect("a control"));
+            assert!(back.len() < 30, "it comes to the search");
+        }
+        let mut on = Vec::new();
+        while !files_have_keys(&stage) {
+            stage.key("tab");
+            on.push(stage.ui.focused().expect("a control"));
+            assert!(on.len() < 30, "it comes to the files");
+        }
+        for mut way in [back, on.clone()] {
+            assert!(!way.iter().any(|node| others.contains(node)), "{side}");
+            way.retain(|node| mine.contains(node));
+            assert_eq!(way.len(), mine.len(), "{side}");
+        }
+        let first = on.iter().position(|node| *node == mine[0]);
+        let first = first.expect("the path");
+        assert_eq!(on[first..first + mine.len()], mine, "in their order");
+        assert_eq!(active(&stage), side);
+        stage.key("tab");
+    }
+}
+
+#[test]
+fn a_screen_reader_that_goes_to_the_other_path_makes_its_pane_active() {
+    let mut stage = two();
+    let home = crumb(&stage, "left", "home").id;
+    stage.ui.focus(home);
+    stage.settle();
+    assert_eq!(active(&stage), "left");
+    assert_eq!(stage.ui.focused(), Some(home), "it stays there");
+    stage.key("space");
+    assert_eq!(crumbs(&stage, "left"), ["Disk", "home"]);
+    let group = |n: &AccessNode| {
+        stage
+            .ui
+            .access_tree()
+            .into_iter()
+            .find(|p| Some(p.id) == n.parent)
+    };
+    let pane = group(&bar(&stage, "left").0).expect("the pane");
+    assert_eq!(pane.label, "The left pane, active");
+}
+
+#[test]
+fn the_search_fills_the_row_at_the_top_and_is_for_the_active_pane() {
+    for toolbar in [
+        ToolbarPlace::Top,
+        ToolbarPlace::Bottom,
+        ToolbarPlace::Left,
+        ToolbarPlace::Right,
+    ] {
+        for sidebar in [true, false] {
+            let mut stage = two();
+            if !sidebar {
+                stage.click("Hide sidebar");
+            }
+            let settings = Settings {
+                toolbar,
+                pane_paths: true,
+                ..Settings::default()
+            };
+            stage.window.set_settings(&mut stage.ui, settings, None);
+            stage.settle();
+            let what = format!("{toolbar:?}, sidebar {sidebar}");
+            let search = stage.node(Role::TextField, "Search").expect("it").bounds;
+            let start = if sidebar {
+                stage
+                    .node(Role::Group, "Places")
+                    .expect("it")
+                    .bounds
+                    .right()
+            } else {
+                stage.button("Forward").bounds.right()
+            };
+            let end = match toolbar {
+                ToolbarPlace::Top => stage.button("New folder").bounds.x,
+                _ => 1200.,
+            };
+            assert!(search.x - start < 70., "{what}: {search:?} after {start}");
+            assert!(end - search.right() < 30., "{what}: {search:?} to {end}");
+            assert_eq!(crumbs(&stage, "left"), ["Disk", "home", "Work"], "{what}");
+            stage.key_with("f", COMMAND);
+            stage.type_text("two");
+            assert_eq!(stage.tiles(), ["two.jpg"], "{what}");
+        }
+    }
+}
+
+#[test]
+fn another_theme_keeps_a_path_in_each_pane() {
+    let mut stage = two();
+    stage.key_with("l", COMMAND);
+    let light = View {
+        theme: Theme::Light,
+        ..View::default()
+    };
+    stage.window.set_view(&mut stage.ui, light);
+    stage.settle();
+    assert_eq!(field(&stage), None);
+    assert_eq!(crumbs(&stage, "left"), ["Disk", "home", "Work"]);
+    assert_eq!(crumbs(&stage, "right"), ["Disk", "home", "Photos"]);
+    let at = crumb(&stage, "left", "home").bounds.center();
+    click_slowly(&mut stage, at);
+    assert_eq!(
+        (active(&stage), stage.window.path()),
+        ("left", Some("/home"))
+    );
+}

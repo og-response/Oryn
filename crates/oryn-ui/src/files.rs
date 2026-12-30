@@ -21,6 +21,7 @@ use crate::pictures::Pictures;
 use crate::symbol::{Frame, Symbol};
 use crate::system;
 use crate::theme::HIDDEN_OPACITY;
+use crate::toolbar::PathBar;
 use crate::view::{FileView, HIDDEN, Mode, sort_arrow};
 
 /// How the file area stands in the window.
@@ -64,6 +65,8 @@ pub(crate) struct Files {
     roomy: bool,
     /// The side of the window it is on, when it stands beside another one.
     side: Option<&'static str>,
+    /// The path above the files, when each pane has its own.
+    pub path: PathBar,
 }
 
 #[derive(Default)]
@@ -71,6 +74,8 @@ struct Slots {
     root: Slot,
     /// The line over the active one of two panes.
     edge: Slot,
+    /// The box of the path.
+    path: Slot,
     /// Whether it stands beside another one, for the handlers.
     beside: Rc<Cell<bool>>,
     header: Slot,
@@ -105,7 +110,8 @@ impl Files {
     /// Puts the file area into `parent`, as its child at `index`.
     pub fn mount(ui: &mut Ui, kit: Kit, parent: NodeId, index: usize) -> Files {
         let slots = Slots::default();
-        ui.insert(parent, index, Files::el(&kit, &slots));
+        let path = PathBar::new(kit.clone(), 7.);
+        ui.insert(parent, index, Files::el(&kit, &slots, &path));
         let grid = VirtualGrid::new(at(&slots.body), GridShape::rows(1.));
         Files {
             selected: kit.colors.selected,
@@ -113,13 +119,14 @@ impl Files {
             places: false,
             roomy: true,
             side: None,
+            path,
             kit,
             slots,
             grid,
         }
     }
 
-    fn el(kit: &Kit, slots: &Slots) -> El {
+    fn el(kit: &Kit, slots: &Slots, path: &PathBar) -> El {
         let mut titles: Vec<El> = COLUMNS
             .iter()
             .zip(&slots.titles)
@@ -164,6 +171,24 @@ impl Files {
             .pr(28.)
             .text_size(SMALL)
             .children(titles);
+        let path = div()
+            .h(34.)
+            .flex_1()
+            .min_w_0()
+            .flex_row()
+            .items_center()
+            .px(4.)
+            .rounded(9.)
+            .bg(kit.colors.field)
+            .child(path.el());
+        let path = div()
+            .slot(&slots.path)
+            .flex_shrink_0()
+            .flex_row()
+            .pt(10.)
+            .px(12.)
+            .child(path)
+            .hidden();
         let empty = div()
             .slot(&slots.empty)
             .absolute()
@@ -217,6 +242,7 @@ impl Files {
             .min_h_0()
             .flex_col()
             .border_color(kit.colors.line)
+            .child(path)
             .child(header)
             .child(kit.widgets.scroll_area(body).flex_1().min_h_0())
             .child(edge)
@@ -245,6 +271,7 @@ impl Files {
         let beside = matches!(stand, Stand::Beside { .. });
         self.slots.beside.set(beside);
         self.side = beside.then_some(if right { "right" } else { "left" });
+        self.path.stand(ui, self.side);
         self.date = DATE[usize::from(beside)];
         for date in self.dates() {
             ui.set_style(at(date), |s| s.size.width = Dimension::Length(self.date));
@@ -296,6 +323,12 @@ impl Files {
             self.fit(ui, self.roomy);
             self.restyle(ui, view);
         }
+    }
+
+    /// Shows the path above the files, or none.
+    pub fn offer_path(&self, ui: &mut Ui, shown: bool) {
+        show(ui, at(&self.slots.path), Display::Flex, shown);
+        self.path.offer(ui, shown);
     }
 
     /// Says to a screen reader what the list holds: the files of the folder
