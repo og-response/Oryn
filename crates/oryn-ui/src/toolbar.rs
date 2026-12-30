@@ -5,6 +5,7 @@ use organza::{
     AccessValue, Color, El, FONT_SEMIBOLD, NodeId, Role, Slot, Ui, div, text, text_input,
 };
 
+use crate::carry::leads_to;
 use crate::folder::{Crumb, Open};
 use crate::header::Look;
 use crate::icons::Glyph;
@@ -242,8 +243,10 @@ impl Toolbar {
 
     fn crumb(&self, crumb: &Crumb, last: bool) -> El {
         let colors = &self.kit.colors;
-        self.kit
-            .control(&crumb.label, Message::Visit(crumb.path.clone()))
+        let el = self
+            .kit
+            .control(&crumb.label, Message::Visit(crumb.path.clone()));
+        leads_to(el, &self.kit.inbox, &crumb.label, &crumb.path)
             .h(26.)
             .px(8.)
             .min_w_0()

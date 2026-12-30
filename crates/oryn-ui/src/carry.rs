@@ -32,6 +32,12 @@ struct Own;
 pub(crate) enum Goal {
     /// The files of a pane: this tile, or beside them all.
     Files { list: NodeId, tile: Option<NodeId> },
+    /// A control that leads to a folder.
+    Folder {
+        control: NodeId,
+        label: String,
+        path: String,
+    },
 }
 
 impl Goal {
@@ -39,6 +45,7 @@ impl Goal {
     pub fn node(&self) -> NodeId {
         match self {
             Goal::Files { list, tile } => tile.unwrap_or(*list),
+            Goal::Folder { control, .. } => *control,
         }
     }
 }
@@ -58,6 +65,16 @@ pub(crate) fn takes_files(
     .on_drop::<Own>(move |ui, node, _, _| {
         let (goal, moves) = (own(ui, node), ui.modifiers().shift);
         hears_own.send(ui, Message::PutDown { goal, moves });
+    })
+}
+
+/// Has a control take files for the folder at `path`.
+pub(crate) fn leads_to(el: El, inbox: &Inbox, label: &str, path: &str) -> El {
+    let (label, path) = (label.to_string(), path.to_string());
+    takes_files(el, inbox, move |_, control| Goal::Folder {
+        control,
+        label: label.clone(),
+        path: path.clone(),
     })
 }
 
