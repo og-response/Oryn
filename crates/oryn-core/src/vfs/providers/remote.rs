@@ -186,7 +186,7 @@ impl VirtualFileSystem for RemoteProvider {
         let session = mounted(&id)?;
         let guard = session.lock();
         let mut items = Vec::new();
-        for entry in ops::list_entries(&guard, &dir)? {
+        for entry in ops::list_entries(&guard, &dir)?.entries {
             let mut item = entry.item;
             if entry.link {
                 let Ok(target) = guard.stat(&entry.path) else {

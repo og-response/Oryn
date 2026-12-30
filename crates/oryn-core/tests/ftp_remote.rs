@@ -509,9 +509,10 @@ fn a_line_that_cannot_be_read_is_told() {
          -rw-r--r-- 1 me Domain Users 5 Jan  1 10:00 lost.txt\r\n",
     );
     let session = RemoteSession::connect(&scripted_profile(port)).unwrap();
-    let left_out = session.list(Path::new("/top")).unwrap().left_out;
+    let listing = ops::list_dir(&session, "/top").unwrap();
+    assert_eq!(listing.items.len(), 1);
     assert_eq!(
-        left_out,
+        listing.left_out,
         ["-rw-r--r-- 1 me Domain Users 5 Jan  1 10:00 lost.txt"]
     );
     mount::mount("odd-lines", "ftp", Arc::new(Mutex::new(session)));

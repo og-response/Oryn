@@ -20,18 +20,24 @@ pub struct RemoteEntry {
     pub item: FileItem,
 }
 
-pub fn list_entries(session: &RemoteSession, remote_path: &str) -> Result<Vec<RemoteEntry>> {
+pub struct RemoteFolder {
+    pub entries: Vec<RemoteEntry>,
+    /// As in [`Listing`](super::session::Listing): what the server has besides `entries`.
+    pub left_out: Vec<String>,
+}
+
+pub fn list_entries(session: &RemoteSession, remote_path: &str) -> Result<RemoteFolder> {
     let norm_path = if remote_path.is_empty() {
         "/"
     } else {
         remote_path
     };
-    let entries = session
-        .read_dir(Path::new(norm_path))
+    let listing = session
+        .list(Path::new(norm_path))
         .with_context(|| format!("Failed to read remote directory: {}", norm_path))?;
 
-    let mut out = Vec::with_capacity(entries.len());
-    for (path, stat) in entries {
+    let mut out = Vec::with_capacity(listing.entries.len());
+    for (path, stat) in listing.entries {
         let filename = match path.file_name() {
             Some(name) => name.to_string_lossy().to_string(),
             None => continue,
@@ -63,7 +69,10 @@ pub fn list_entries(session: &RemoteSession, remote_path: &str) -> Result<Vec<Re
             },
         });
     }
-    Ok(out)
+    Ok(RemoteFolder {
+        entries: out,
+        left_out: listing.left_out,
+    })
 }
 
 pub fn sort_items(items: &mut [FileItem]) {
@@ -75,15 +84,15 @@ pub fn sort_items(items: &mut [FileItem]) {
 }
 
 pub fn list_dir(session: &RemoteSession, remote_path: &str) -> Result<DirListing> {
-    let mut file_items: Vec<FileItem> = list_entries(session, remote_path)?
-        .into_iter()
-        .map(|entry| entry.item)
-        .collect();
+    let folder = list_entries(session, remote_path)?;
+    let mut file_items: Vec<FileItem> =
+        folder.entries.into_iter().map(|entry| entry.item).collect();
     sort_items(&mut file_items);
 
     Ok(DirListing {
         ok: true,
         items: file_items,
+        left_out: folder.left_out,
     })
 }
 
