@@ -129,6 +129,15 @@ impl Window {
     /// files of this window do not go where they are.
     fn taker(&self, goal: &Goal, own: bool) -> Option<Taker> {
         let taker = match goal {
+            Goal::Folder {
+                control,
+                label,
+                path,
+            } => Taker {
+                node: *control,
+                place: Place::At(path.clone()),
+                label: label.clone(),
+            },
             Goal::Files { list, tile } => {
                 let mut panes = self.panes().filter(|pane| pane.shown);
                 let pane = panes.find(|pane| pane.files.list() == *list)?;

@@ -4,6 +4,7 @@
 use organza::style::{Display, LengthPercentage};
 use organza::{AccessValue, Color, El, FONT_SEMIBOLD, PointerButton, Role, Slot, Ui, div, text};
 
+use crate::carry::leads_to;
 use crate::header::{ROW, beside_buttons, moves_window};
 use crate::icons::Glyph;
 use crate::kit::{Kit, SMALL, at, line, show};
@@ -155,6 +156,11 @@ impl Sidebar {
             self.places.push((place.path.clone(), slot.clone()));
             let visit = Message::Visit(place.path.clone());
             let item = item(kit, place.kind.glyph(), &place.label, &place.note, visit);
+            let item = if place.kind == PlaceKind::Server {
+                item
+            } else {
+                leads_to(item, &kit.inbox, &place.label, &place.path)
+            };
             let (inbox, path) = (kit.inbox.clone(), place.path.clone());
             item.slot(&slot).when(place.pinned, |el| {
                 el.on_press(move |ui, _, press| {

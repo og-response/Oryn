@@ -20,7 +20,7 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 
 - Enter or a double click opens a folder, or a file in its default app.
 - Copy and move with F5 and F6 to a folder you choose, starting in that of the other pane when there are two, or with Ctrl+C, Ctrl+X and Ctrl+V, also between Oryn and other apps. What was cut in another app is copied and stays there.
-- Drag files to a folder or to the other pane. A drag copies, and with Shift it moves. While you drag, a label at the pointer says what will happen, and a frame shows where. Escape ends the drag.
+- Drag files to a folder, to the other pane, to a place in the sidebar or to a folder of the path at the top. A drag copies, and with Shift it moves. While you drag, a label at the pointer says what will happen, and a frame shows where. Escape ends the drag.
 - Rename one file or several with a preview, make folders, and put files in the Trash, which is the Recycle Bin on Windows.
 - Shift+Delete deletes files for good. Oryn asks first, as nothing brings them back. A link goes without what it leads to.
 - Ctrl+Z takes back each of these: copy, move, rename, new folder and Trash.

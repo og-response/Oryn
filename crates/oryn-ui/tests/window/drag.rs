@@ -314,6 +314,23 @@ fn a_release_after_tab_leaves_the_files_of_the_other_pane() {
 }
 
 #[test]
+fn files_go_to_a_place_in_the_sidebar_and_to_a_folder_of_the_path() {
+    let mut stage = Stage::at(Mode::List, "/home/Photos");
+    let from = stage.middle("two.jpg");
+    for (name, path) in [("My work", "/home/Work/"), ("home", "/home")] {
+        let button = stage.button(name).bounds;
+        drag(&mut stage, from, button.center());
+        let words = format!("Copy two.jpg to {name}");
+        assert_eq!(label(&stage), Some(words));
+        assert_eq!(framed(&stage), Some(button));
+        let_go(&mut stage, button.center());
+        let right = put(&["/home/Photos/two.jpg"], Place::At(path.into()), false);
+        assert_eq!(asked(&mut stage), right);
+        assert_eq!(stage.window.path(), Some("/home/Photos"), "it is no click");
+    }
+}
+
+#[test]
 fn escape_ends_the_drag_and_leaves_the_files() {
     let mut stage = Stage::new(Mode::List);
     let (from, to) = (stage.middle("b.txt"), stage.middle("Photos"));
