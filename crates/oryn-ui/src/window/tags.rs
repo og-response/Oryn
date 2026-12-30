@@ -3,12 +3,13 @@
 use organza::{Point, Ui};
 
 use super::Window;
+use super::pane::Pane;
 use crate::kit::Ticked;
 use crate::tags::{Tags, TagsPanel};
 use crate::work::Work;
 
 impl Window {
-    /// Shows other tags on the files.
+    /// Shows other tags on the files, and has the files of a tag listed again.
     pub fn set_tags(&mut self, ui: &mut Ui, tags: Tags) {
         if tags != self.tags {
             self.tags = tags;
@@ -16,6 +17,9 @@ impl Window {
                 pane.files.show_tags(ui, pane.open(), &self.tags);
             }
             self.renew_tags_panel(ui);
+            self.panes_mut().for_each(Pane::tags_changed);
+            self.list_again();
+            self.list_again_beside();
         }
     }
 

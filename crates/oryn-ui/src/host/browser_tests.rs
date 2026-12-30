@@ -396,6 +396,46 @@ fn a_tag_that_is_given_is_shown_and_one_that_cannot_be_kept_says_why() {
 }
 
 #[test]
+fn all_files_with_a_tag_are_listed_from_every_folder_without_those_that_are_gone() {
+    let (room, [one, two]) = folders("list-tag", ["one", "two"]);
+    let file = |folder: &str, name: &str| Path::new(folder).join(name);
+    let red = [
+        file(&one, "same"),
+        file(&two, "same"),
+        file(&two, "z"),
+        file(&two, "gone"),
+        file("no such folder", "x"),
+    ];
+    for file in &red[..3] {
+        std::fs::write(file, "text").expect("a file");
+    }
+    std::fs::write(file(&one, "plain"), "").expect("a file");
+    let kept = Arc::new(RedFiles(Mutex::new(red.to_vec())));
+    let mut desk = Desk::with(Path::new("tag:Red"), FileView::default());
+    desk.browser.tags = Some(kept.clone());
+    desk.wait_for_red(&["same", "same", "z"]);
+    assert_eq!(desk.browser.window.path(), Some("tag:Red"));
+
+    // One that loses the tag leaves the list.
+    let work = Work::Tag {
+        files: Selected {
+            folder: one.clone(),
+            names: vec!["same".into()],
+        },
+        tag: "Red".into(),
+        on: false,
+    };
+    desk.browser.work(&mut desk.ui, work);
+    desk.wait_for_red(&["same", "z"]);
+
+    // So does one that Oryn deletes.
+    desk.browser.start(Task::Delete(vec![red[2].clone()]));
+    desk.wait_for("Deleted 1 item");
+    desk.wait_for_red(&["same"]);
+    std::fs::remove_dir_all(room).expect("the test folder goes");
+}
+
+#[test]
 fn an_answer_with_old_tags_that_comes_late_is_not_shown() {
     let (room, [folder]) = folders("late-tags", ["folder"]);
     let file = Path::new(&folder).join("a");

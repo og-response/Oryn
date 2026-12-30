@@ -1,6 +1,7 @@
 mod browser;
 mod read;
 mod state;
+mod tagged;
 mod work;
 
 use std::fmt::Display;
@@ -13,6 +14,7 @@ use std::time::Instant;
 
 use organza::{App, FrameInfo, Key, Ui, WindowIcon, WindowOptions};
 
+use crate::folder::tag_at;
 use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
 use crate::{
@@ -156,12 +158,16 @@ fn notes() -> PathBuf {
     }
 }
 
+/// The first of them that is there. The files of a tag can always be listed.
 fn first_folder(wanted: [Option<PathBuf>; 3]) -> PathBuf {
-    let there = wanted
-        .into_iter()
-        .flatten()
-        .filter_map(|folder| organza_files::real_path(&folder).ok());
-    let mut folders = there.filter(|folder| folder.is_dir());
+    let there = |folder: PathBuf| {
+        if folder.to_str().and_then(tag_at).is_some() {
+            return Some(folder);
+        }
+        let folder = organza_files::real_path(&folder).ok();
+        folder.filter(|folder| folder.is_dir())
+    };
+    let mut folders = wanted.into_iter().flatten().filter_map(there);
     folders.next().unwrap_or_else(home)
 }
 
@@ -243,6 +249,8 @@ mod tests {
         assert_eq!(first_folder(wanted), there);
         assert_eq!(first_folder([file, None, Some(root.clone())]), root);
         assert_eq!(first_folder([gone(), None, None]), home());
+        let tag = PathBuf::from("tag:Red");
+        assert_eq!(first_folder([gone(), Some(tag.clone()), Some(root)]), tag);
         for (folder, right) in [(there.clone(), &there), (there.join("no"), &home())] {
             let other = OtherPane {
                 folder: folder.to_str().map(String::from),

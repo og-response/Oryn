@@ -82,6 +82,19 @@ impl Place {
     }
 }
 
+/// What the path starts with that lists all files with a tag. No folder has such
+/// a path, as those of folders are whole.
+const TAG: &str = "tag:";
+
+pub(crate) fn tag_path(tag: &str) -> String {
+    format!("{TAG}{tag}")
+}
+
+/// The tag whose files are listed at `path`, if that is no folder.
+pub(crate) fn tag_at(path: &str) -> Option<&str> {
+    path.strip_prefix(TAG)
+}
+
 /// Which files of a folder are shown, and in what order.
 #[derive(Clone, Copy, Default, PartialEq)]
 pub(crate) struct Arrangement {
@@ -139,6 +152,11 @@ impl Open {
 
     pub fn label(&self) -> &str {
         self.trail.last().map_or("", |c| &c.label)
+    }
+
+    /// Whether it lists the files of a folder, and not all that have a tag.
+    pub fn is_folder(&self) -> bool {
+        tag_at(self.path()).is_none()
     }
 
     /// The path of the folder that the entry is in.

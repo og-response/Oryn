@@ -64,6 +64,14 @@ impl Tags {
         tags.map_or(&[], Vec::as_slice)
     }
 
+    /// The paths of the files with this tag.
+    pub(crate) fn files_with(&self, name: &str) -> impl Iterator<Item = &str> {
+        let tag = self.list.iter().position(|tag| tag.name == name);
+        let files = self.files.iter();
+        let files = files.filter(move |(_, tags)| tag.is_some_and(|tag| tags.contains(&tag)));
+        files.map(|(path, _)| &path[..])
+    }
+
     /// Whether all of these files have each tag of the list, or some, or none.
     pub(crate) fn ticked(&self, files: impl Iterator<Item = Place>) -> Vec<Ticked> {
         let (mut all, mut counts) = (0, vec![0; self.list.len()]);

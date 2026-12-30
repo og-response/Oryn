@@ -129,6 +129,13 @@ impl Pane {
         }
     }
 
+    /// Other files may have the tags whose files are listed.
+    pub fn tags_changed(&mut self) {
+        for tab in self.tabs.iter_mut().filter(|tab| !tab.open.is_folder()) {
+            tab.went_stale();
+        }
+    }
+
     /// Keeps how far the tab in front is scrolled.
     pub fn leave_tab(&mut self, ui: &Ui) {
         if self.shown {

@@ -8,6 +8,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use crate::folder::tag_at;
 use crate::kind::is_app;
 use crate::system::{MAC, WINDOWS};
 use crate::{
@@ -19,6 +20,7 @@ use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
 
 use super::read::contents;
+use super::tagged::tagged;
 use super::work::{News, Task, Worker, why};
 use super::{
     Compare, Examine, FindComparers, KeepTags, Look, Newer, Permit, Pin, Read, Set, Start, note,
@@ -545,17 +547,26 @@ impl Browser {
         let rest = known.map_or(Duration::ZERO, |w| {
             (w.took * REST).saturating_sub(w.read.elapsed())
         });
+        let tags = self.tags.clone();
         self.outbox.start(move |outbox| {
             thread::sleep(rest);
-            let watch = if watched {
+            let tag = tag_at(&name);
+            let watch = if watched || tag.is_some() {
                 None
             } else {
                 Watching::new(&path, outbox.wake)
             };
             let start = Instant::now();
+            let folder = match tag {
+                Some(tag) => {
+                    let tags = tags.map(|tags| tags.read()).unwrap_or_default();
+                    Ok(tagged(&tags, tag, now()))
+                }
+                None => list(&path),
+            };
             Answer::Listed {
                 ticket: request.ticket,
-                folder: list(&path),
+                folder,
                 path: name,
                 watch,
                 took: start.elapsed(),
@@ -744,13 +755,18 @@ pub fn home() -> PathBuf {
 pub fn list(path: &Path) -> Result<Folder, String> {
     let entries = organza_files::list(path, |_| true)
         .map_err(|e| format!("Cannot open {}: {e}", path.display()))?;
-    let now = SystemTime::now().duration_since(UNIX_EPOCH);
     Ok(Folder {
         trail: trail(path),
         entries,
         parents: Vec::new(),
-        now: now.map_or(0, |d| d.as_secs() as i64),
+        now: now(),
     })
+}
+
+/// The seconds since 1970.
+fn now() -> i64 {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    now.map_or(0, |d| d.as_secs() as i64)
 }
 
 /// What a user means with `path`, as `at` finds it, or why it is nothing. A name
