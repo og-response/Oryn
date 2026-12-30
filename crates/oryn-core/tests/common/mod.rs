@@ -1,4 +1,4 @@
-use std::net::{TcpListener, TcpStream};
+use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -97,31 +97,39 @@ pub fn serve_with(dir: &Path, port: u16, host_keys: &[&Path], config: &str) -> O
         .args(patient)
         .output()
         .is_ok_and(|out| out.status.success());
-    let child = Command::new("/usr/sbin/sshd")
-        .arg("-D")
-        .arg("-f")
-        .arg(&config)
-        .args(patient.iter().filter(|_| knows_it))
-        .arg("-E")
-        .arg(dir.join("sshd.log"))
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
-    let mut server = Sshd { child };
+    let start = || {
+        let child = Command::new("/usr/sbin/sshd")
+            .arg("-D")
+            .arg("-f")
+            .arg(&config)
+            .args(patient.iter().filter(|_| knows_it))
+            .arg("-E")
+            .arg(dir.join("sshd.log"))
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        Sshd { child }
+    };
+    let mut server = start();
     let started = Instant::now();
-    loop {
-        if TcpStream::connect(("127.0.0.1", port)).is_ok() {
-            break;
-        }
-        if started.elapsed() > Duration::from_secs(5)
-            || server.child.try_wait().ok().flatten().is_some()
-        {
+    // It writes its number once it listens. A connection could still reach the server that had the
+    // port before.
+    let listens = |server: &Sshd| {
+        let number = std::fs::read_to_string(dir.join("pid")).unwrap_or_default();
+        number.trim() == server.child.id().to_string()
+    };
+    while !listens(&server) {
+        if started.elapsed() > Duration::from_secs(5) {
             skipped("sshd did not start within 5 seconds");
             return None;
         }
         std::thread::sleep(Duration::from_millis(50));
+        // It ends when the port is not free yet.
+        if server.child.try_wait().unwrap().is_some() {
+            server = start();
+        }
     }
     Some(server)
 }
