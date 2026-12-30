@@ -718,18 +718,34 @@ fn cannot_open(error: &io::Error, none: &str) -> String {
     }
 }
 
-/// The path of a folder as a pane writes it, so that the files are selected in
-/// it. One in other capitals or through a link stays another one.
+/// The path of a folder as a pane writes it, so that it is known as the folder
+/// that is open. The names are those on the disk, which most disks of macOS and
+/// Windows find in other capitals too. A path through a link stays so: the names
+/// as far as the link are taken as they are typed.
 fn tidy(folder: &Path) -> io::Result<PathBuf> {
     let folder: PathBuf = folder.components().collect();
+    let real = organza_files::real_path(&folder);
     if folder.components().any(|part| part == Component::ParentDir) {
-        return organza_files::real_path(&folder);
+        return real;
     }
-    Ok(folder)
+    let Ok(real) = real else { return Ok(folder) };
+    let folded = |path: &Path| crate::system::folded(&path.to_string_lossy());
+    if folded(&real) == folded(&folder) {
+        return Ok(real);
+    }
+    // Below the last link both paths have the same folders.
+    let plain = |path: &&Path| path.file_name().is_some() && !path.is_symlink();
+    let below = folder.ancestors().take_while(plain).count();
+    let start = folder.ancestors().nth(below).unwrap_or(&folder);
+    let mut names: Vec<&OsStr> = real.iter().rev().take(below).collect();
+    names.reverse();
+    let mut own = start.to_path_buf();
+    own.extend(names);
+    Ok(own)
 }
 
-/// How the folder itself writes the name of a file in it. Most disks of macOS and
-/// Windows find it in other capitals too, and macOS with its accents apart.
+/// How the folder itself writes the name of a file in it. The disk may find it in
+/// other capitals too, and on macOS with its accents apart.
 fn own_name(folder: &Path, name: &OsStr) -> io::Result<OsString> {
     let file = folder.join(name).symlink_metadata()?;
     let folded = |name: &OsStr| crate::system::folded(&name.to_string_lossy());
