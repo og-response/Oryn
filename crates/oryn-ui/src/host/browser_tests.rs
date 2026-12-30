@@ -1,4 +1,5 @@
 use std::sync::Mutex;
+use std::sync::atomic::AtomicUsize;
 
 use organza::text::FakeText;
 use organza::{div, size};
@@ -20,10 +21,11 @@ impl Desk {
     }
 
     fn frame(&mut self) {
-        let info = FrameInfo {
-            frame: 0,
-            time: Instant::now(),
-        };
+        self.frame_at(Instant::now());
+    }
+
+    fn frame_at(&mut self, time: Instant) {
+        let info = FrameInfo { frame: 0, time };
         self.browser.frame(&mut self.ui, &info);
         self.ui.prepare();
     }
@@ -54,12 +56,48 @@ impl Desk {
     }
 
     fn offer(&mut self, install: impl Fn() -> Result<PathBuf, String> + Send + Sync + 'static) {
-        let newer = Newer {
-            version: "9.9.9".into(),
-            install: Arc::new(install),
-        };
-        self.browser.look_for_newer(move || Some(newer));
+        let install = Arc::new(install);
+        self.browser.look_for_newer(Arc::new(move || {
+            Ok(Some(Newer {
+                version: "9.9.9".into(),
+                install: install.clone(),
+            }))
+        }));
         self.wait_for("Update to 9.9.9");
+    }
+
+    /// Goes through these answers, one for each look. The number is of the looks so far.
+    fn looks(
+        &mut self,
+        answers: Vec<Result<Option<&'static str>, &'static str>>,
+    ) -> Arc<AtomicUsize> {
+        let looks = Arc::new(AtomicUsize::new(0));
+        let count = looks.clone();
+        self.browser.look_for_newer(Arc::new(move || {
+            let answer = answers[count.fetch_add(1, Ordering::SeqCst)];
+            let newer = |version: &str| Newer {
+                version: version.into(),
+                install: Arc::new(|| Ok("/Oryn.app".into())),
+            };
+            answer.map(|version| version.map(newer)).map_err(Into::into)
+        }));
+        self.after(Duration::ZERO);
+        looks
+    }
+
+    /// Shows the frame that comes after `wait`, and what a look in it finds.
+    fn after(&mut self, wait: Duration) {
+        self.frame_at(Instant::now() + wait);
+        let looking = |desk: &Desk| {
+            let lookout = desk.browser.lookout.as_ref();
+            lookout.is_some_and(|lookout| lookout.next.is_none())
+        };
+        let end = Instant::now() + Duration::from_secs(20);
+        while looking(self) {
+            assert!(Instant::now() < end, "the look does not end");
+            thread::sleep(Duration::from_millis(2));
+            self.frame();
+        }
     }
 
     fn go_on(&mut self) {
@@ -165,16 +203,58 @@ fn files_that_are_cut_move_once_and_copied_ones_stay() {
 #[test]
 fn nothing_is_offered_when_nothing_is_newer() {
     let mut desk = Desk::new();
-    let (sender, looked) = channel();
-    desk.browser.look_for_newer(move || {
-        let _ = sender.send(());
-        None
-    });
-    looked.recv().expect("a look");
-    desk.frame();
+    let looks = desk.looks(vec![Ok(None)]);
+    assert_eq!(looks.load(Ordering::SeqCst), 1);
     assert!(!desk.shows("Update to"));
     desk.go_on();
     assert!(desk.browser.leaves.is_none());
+}
+
+#[test]
+fn a_release_that_comes_out_while_oryn_is_open_is_offered() {
+    let mut desk = Desk::new();
+    let looks = desk.looks(vec![
+        Ok(None),
+        Ok(Some("9.9.8")),
+        Ok(Some("9.9.9")),
+        Ok(None),
+    ]);
+    let wakes = desk.ui.next_wake().expect("a frame for the next look");
+    assert!(wakes > Instant::now() + LOOK_AGAIN / 2);
+    desk.after(LOOK_AGAIN / 2);
+    assert_eq!(looks.load(Ordering::SeqCst), 1, "it is too early");
+    desk.after(LOOK_AGAIN);
+    assert!(desk.shows("Update to 9.9.8"));
+    desk.after(LOOK_AGAIN);
+    assert!(desk.shows("Update to 9.9.9"));
+    desk.after(LOOK_AGAIN);
+    assert!(!desk.shows("Update to"), "the release was taken back");
+}
+
+#[test]
+fn a_look_that_fails_is_tried_again_soon() {
+    let mut desk = Desk::new();
+    desk.looks(vec![
+        Err("No network"),
+        Ok(Some("9.9.9")),
+        Err("No network"),
+    ]);
+    assert!(!desk.shows("Update to"));
+    desk.after(LOOK_SOON);
+    assert!(desk.shows("Update to 9.9.9"));
+    desk.after(LOOK_AGAIN);
+    assert!(desk.shows("Update to 9.9.9"), "what was found stays");
+}
+
+#[test]
+fn an_update_that_is_in_place_is_not_looked_for_again() {
+    let mut desk = Desk::new();
+    let looks = desk.looks(vec![Ok(Some("9.9.9"))]);
+    desk.go_on();
+    desk.wait_for("Restart to update");
+    desk.after(LOOK_AGAIN);
+    assert_eq!(looks.load(Ordering::SeqCst), 1);
+    assert!(desk.shows("Restart to update"));
 }
 
 #[test]

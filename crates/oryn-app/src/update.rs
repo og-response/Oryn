@@ -11,7 +11,7 @@ const USER_AGENT: &str = concat!("Oryn/", env!("CARGO_PKG_VERSION"));
 const MAX_DOWNLOAD: u64 = 512 * 1024 * 1024;
 
 pub trait UpdateSource: Send + Sync {
-    fn latest(&self) -> Option<Release>;
+    fn latest(&self) -> Result<Option<Release>>;
     fn plan(&self, release: &Release) -> Plan;
     fn install(&self, release: &Release) -> Result<PathBuf>;
     fn open_page(&self, url: &str);
@@ -40,8 +40,9 @@ impl Default for GitHubUpdates {
 }
 
 impl UpdateSource for GitHubUpdates {
-    fn latest(&self) -> Option<Release> {
-        parse_latest(&fetch(&self.latest_url)?, &self.current)
+    fn latest(&self) -> Result<Option<Release>> {
+        let json = GitHub::new().api(&self.latest_url)?;
+        Ok(parse_latest(&json, &self.current))
     }
 
     fn plan(&self, release: &Release) -> Plan {
@@ -61,10 +62,6 @@ impl UpdateSource for GitHubUpdates {
     fn open_page(&self, url: &str) {
         let _ = open::that_detached(url);
     }
-}
-
-fn fetch(url: &str) -> Option<String> {
-    GitHub::new().api(url).ok()
 }
 
 struct GitHub {
@@ -131,7 +128,7 @@ impl Fetch for GitHub {
 
 #[cfg(test)]
 mod tests {
-    use super::{Fetch, GitHub, GitHubUpdates, UpdateSource, fetch};
+    use super::{Fetch, GitHub, GitHubUpdates, UpdateSource};
     use oryn_core::update::{Arch, Asset, Os, Plan, Platform, Release};
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpListener;
@@ -178,9 +175,10 @@ MCowBQYDK2VwAyEAdQgQ0aj1DhQERFRrdBtkAsoV2jUW4/63qW9ackbEd68=
     }
 
     #[test]
-    fn fetch_returns_the_body_and_sends_the_github_headers() {
+    fn a_question_to_github_returns_the_body_and_sends_its_headers() {
         let (url, server) = serve_once("200 OK", "{\"tag_name\":\"v9.9.9\"}");
-        assert_eq!(fetch(&url).as_deref(), Some("{\"tag_name\":\"v9.9.9\"}"));
+        let body = GitHub::new().api(&url).unwrap();
+        assert_eq!(body, "{\"tag_name\":\"v9.9.9\"}");
         let headers: Vec<String> = server
             .join()
             .unwrap()
@@ -196,9 +194,10 @@ MCowBQYDK2VwAyEAdQgQ0aj1DhQERFRrdBtkAsoV2jUW4/63qW9ackbEd68=
     }
 
     #[test]
-    fn fetch_gives_nothing_for_an_error_status() {
+    fn latest_fails_for_an_error_status() {
         let (url, server) = serve_once("404 Not Found", "missing");
-        assert_eq!(fetch(&url), None);
+        let dir = tempfile::tempdir().unwrap();
+        assert!(source(url, None, dir.path().into()).latest().is_err());
         server.join().unwrap();
     }
 
@@ -299,7 +298,7 @@ MCowBQYDK2VwAyEAdQgQ0aj1DhQERFRrdBtkAsoV2jUW4/63qW9ackbEd68=
         )]);
         let dir = tempfile::tempdir().unwrap();
         let found = source(format!("{base}/latest"), None, dir.path().into()).latest();
-        assert_eq!(found.map(|r| r.version), Some("2.0.0".into()));
+        assert_eq!(found.unwrap().map(|r| r.version), Some("2.0.0".into()));
     }
 
     #[test]

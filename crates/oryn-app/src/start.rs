@@ -5,7 +5,7 @@ use oryn_core::favorites::Favorites;
 use oryn_core::plain_error::plain_error;
 use oryn_core::settings::Settings;
 use oryn_core::update::{Plan, Release};
-use oryn_ui::host::{self, Newer, Start};
+use oryn_ui::host::{self, Look, Newer, Start};
 
 use crate::update::{GitHubUpdates, UpdateSource};
 
@@ -16,7 +16,7 @@ pub fn run() -> ! {
         folder: std::env::args_os().nth(1).map(PathBuf::from),
         last: settings.left.map(PathBuf::from),
         pins: pins(),
-        updates: looks.then(|| Box::new(|| newer(Arc::new(GitHubUpdates::default()))) as _),
+        updates: looks.then(|| Arc::new(|| newer(Arc::new(GitHubUpdates::default()))) as Look),
         ..Start::default()
     })
 }
@@ -27,12 +27,12 @@ fn pins() -> Option<Vec<PathBuf>> {
     Some(Favorites::load_from(&path, &host::home()).paths)
 }
 
-fn newer(source: Arc<dyn UpdateSource>) -> Option<Newer> {
-    let release = source.latest()?;
-    Some(Newer {
+fn newer(source: Arc<dyn UpdateSource>) -> Result<Option<Newer>, String> {
+    let release = source.latest().map_err(|error| format!("{error:#}"))?;
+    Ok(release.map(|release| Newer {
         version: release.version.clone(),
         install: Arc::new(move || install(source.as_ref(), &release)),
-    })
+    }))
 }
 
 fn install(source: &dyn UpdateSource, release: &Release) -> Result<PathBuf, String> {
@@ -63,8 +63,11 @@ mod tests {
     }
 
     impl UpdateSource for Canned {
-        fn latest(&self) -> Option<Release> {
-            self.release.clone()
+        fn latest(&self) -> Result<Option<Release>> {
+            if self.fails {
+                bail!("No network");
+            }
+            Ok(self.release.clone())
         }
 
         fn plan(&self, release: &Release) -> Plan {
@@ -110,11 +113,22 @@ mod tests {
 
     #[test]
     fn a_newer_release_is_offered_and_put_in_place() {
-        assert!(newer(Arc::new(Canned::default())).is_none());
-        let found = newer(Arc::new(canned())).expect("a release");
+        assert!(matches!(newer(Arc::new(Canned::default())), Ok(None)));
+        let found = newer(Arc::new(canned())).expect("an answer");
+        let found = found.expect("a release");
         assert_eq!(found.version, "9.9.9");
         let app = (found.install)().expect("it is in place");
         assert_eq!(app, Path::new("/Applications/Oryn.app"));
+    }
+
+    #[test]
+    fn a_look_that_fails_is_not_taken_for_no_update() {
+        let source = Canned {
+            fails: true,
+            ..canned()
+        };
+        let trouble = newer(Arc::new(source)).err();
+        assert_eq!(trouble.as_deref(), Some("No network"));
     }
 
     #[test]

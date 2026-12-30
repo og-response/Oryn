@@ -13,12 +13,16 @@ use crate::{
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
 
-use super::Newer;
 use super::work::{News, Task, Worker};
+use super::{Look, Newer};
 
 const PICTURES: usize = 2;
 const REST: u32 = 9;
 const DISKS_LAST: Duration = Duration::from_secs(5);
+/// The wait between two looks for a newer Oryn.
+const LOOK_AGAIN: Duration = Duration::from_secs(4 * 60 * 60);
+/// The wait after a look that failed, as one without a network does.
+const LOOK_SOON: Duration = Duration::from_secs(5 * 60);
 
 enum Answer {
     Listed {
@@ -32,7 +36,7 @@ enum Answer {
     Chosen(Task),
     Closed(String),
     Work(News),
-    Newer(Newer),
+    Looked(Result<Option<Newer>, String>),
     Installed(Newer, Result<PathBuf, String>),
     Disks(Vec<(String, PathBuf)>),
 }
@@ -44,6 +48,12 @@ enum Update {
     Newer(Newer),
     Getting,
     Ready(PathBuf),
+}
+
+struct Lookout {
+    look: Look,
+    /// When to look next, or none while it looks.
+    next: Option<Instant>,
 }
 
 pub enum Leave {
@@ -109,6 +119,7 @@ pub struct Browser {
     disks_at: Option<Instant>,
     cut: Vec<PathBuf>,
     update: Update,
+    lookout: Option<Lookout>,
     worker: Option<Worker>,
     outbox: Outbox,
     answers: Receiver<Answer>,
@@ -138,6 +149,7 @@ impl Browser {
             disks_at: None,
             cut: Vec::new(),
             update: Update::None,
+            lookout: None,
             worker: None,
             outbox: Outbox { sender, wake },
             answers,
@@ -146,13 +158,45 @@ impl Browser {
         }
     }
 
-    pub fn look_for_newer(&self, look: impl FnOnce() -> Option<Newer> + Send + 'static) {
-        let outbox = self.outbox.clone();
-        thread::spawn(move || {
-            if let Some(newer) = look() {
-                outbox.send(Answer::Newer(newer));
-            }
-        });
+    /// Looks for a newer Oryn in the next frame, and again and again after that.
+    pub fn look_for_newer(&mut self, look: Look) {
+        let next = Some(Instant::now());
+        self.lookout = Some(Lookout { look, next });
+    }
+
+    fn look_when_due(&mut self, ui: &mut Ui, now: Instant) {
+        if self.has_taken_update() {
+            return;
+        }
+        let Some(lookout) = &mut self.lookout else {
+            return;
+        };
+        let Some(next) = lookout.next else {
+            return;
+        };
+        if now < next {
+            return ui.wake_at(next);
+        }
+        lookout.next = None;
+        let look = lookout.look.clone();
+        self.outbox.start(move |_| Answer::Looked(look()));
+    }
+
+    fn looked(&mut self, ui: &mut Ui, found: Result<Option<Newer>, String>) {
+        let wait = if found.is_ok() { LOOK_AGAIN } else { LOOK_SOON };
+        if let Some(lookout) = &mut self.lookout {
+            lookout.next = Some(Instant::now() + wait);
+        }
+        match found {
+            Ok(_) if self.has_taken_update() => {}
+            Ok(found) => self.offer(ui, found.map_or(Update::None, Update::Newer)),
+            Err(why) => eprintln!("Oryn cannot look for a newer version: {why}"),
+        }
+    }
+
+    /// Whether the user has pressed the button for an update that did not fail.
+    fn has_taken_update(&self) -> bool {
+        matches!(self.update, Update::Getting | Update::Ready(_))
     }
 
     fn is_busy(&self) -> bool {
@@ -352,7 +396,7 @@ impl Browser {
             }
             Answer::Chosen(task) => self.start(task),
             Answer::Closed(words) => self.window.say(ui, words),
-            Answer::Newer(newer) => self.offer(ui, Update::Newer(newer)),
+            Answer::Looked(found) => self.looked(ui, found),
             Answer::Installed(newer, Ok(app)) => {
                 self.offer(ui, Update::Ready(app));
                 let words = format!("Oryn {} is in place. Restart to use it", newer.version);
@@ -382,6 +426,7 @@ impl App for Browser {
         while let Ok(answer) = self.answers.try_recv() {
             self.take(ui, answer);
         }
+        self.look_when_due(ui, info.time);
         for folder in &self.watched {
             if folder.watch.as_ref().is_some_and(Watching::take) {
                 self.window.changed(&folder.path);
