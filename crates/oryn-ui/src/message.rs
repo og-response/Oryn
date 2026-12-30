@@ -251,6 +251,11 @@ impl Inbox {
 
 /// The message of a key that nothing with the focus used.
 pub(crate) fn for_key(key: &Key) -> Option<Message> {
+    // macOS gives a letter in upper case while Shift is held.
+    let key = &Key {
+        name: key.name.to_lowercase(),
+        ..key.clone()
+    };
     let own = if MAC {
         on_the_mac(key)
     } else {
@@ -392,6 +397,13 @@ mod tests {
         assert_eq!(message("cmd-shift-backspace"), None);
         assert_eq!(message("ctrl-down"), None);
         assert_eq!(message("alt-enter"), None);
+    }
+
+    #[test]
+    fn a_letter_may_come_in_upper_case_with_shift() {
+        let mut key: Key = "cmd-shift-n".parse().expect("a key");
+        key.name = "N".into();
+        assert_eq!(for_key(&key), Some(Message::NewFolder));
     }
 
     #[test]
