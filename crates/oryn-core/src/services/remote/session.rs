@@ -2,13 +2,12 @@ use anyhow::{anyhow, Context, Result};
 use parking_lot::Mutex;
 use ssh2::{RenameFlags, Session, Sftp};
 use std::io::{Read, Write};
-use std::net::TcpStream;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 use suppaftp::{RustlsConnector, RustlsFtpStream, TlsConnector, TransferStream};
 
 use super::ftp;
 use super::profile::{AuthMethod, Protocol, RemoteProfile};
+use super::tcp;
 
 const S_IFMT: u32 = 0o170000;
 const S_IFLNK: u32 = 0o120000;
@@ -106,17 +105,7 @@ impl RemoteSession {
                 link: Link::Ftp(Mutex::new(ftp::connect(profile)?)),
             });
         }
-        let addr = format!("{}:{}", profile.host, profile.port);
-        let tcp = TcpStream::connect_timeout(
-            &addr.parse().or_else(|_| {
-                use std::net::ToSocketAddrs;
-                addr.to_socket_addrs()?
-                    .next()
-                    .ok_or_else(|| anyhow!("Failed to resolve address {}", addr))
-            })?,
-            Duration::from_secs(10),
-        )
-        .with_context(|| format!("Failed to connect to {}", addr))?;
+        let tcp = tcp::connect(&profile.host, profile.port)?;
 
         let mut session = Session::new().context("Failed to create SSH session")?;
         session.set_tcp_stream(tcp);

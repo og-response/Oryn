@@ -3,6 +3,7 @@ pub mod mount;
 pub mod ops;
 pub mod profile;
 pub mod session;
+mod tcp;
 pub mod transfer;
 
 #[allow(unused_imports)]

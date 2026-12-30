@@ -279,6 +279,18 @@ fn an_unreachable_ftp_server_reports_where() {
     assert!(connect_err(&unknown).contains("Failed to resolve address no-such-host.invalid"));
 }
 
+#[test]
+fn a_name_whose_first_address_is_dead_still_connects() {
+    let root = tempfile::tempdir().unwrap();
+    let server = test_support::start(root.path(), false);
+    // On most systems this name is ::1 first, where the server does not listen.
+    let named = RemoteProfile {
+        host: "localhost".into(),
+        ..server.profile.clone()
+    };
+    assert!(RemoteSession::connect(&named).is_ok());
+}
+
 fn list_err(session: &RemoteSession) -> String {
     match ops::list_dir(session, "/") {
         Ok(_) => panic!("the listing was accepted"),

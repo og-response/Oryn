@@ -1,6 +1,6 @@
 use anyhow::{anyhow, bail, Context, Result};
 use std::io::{Read, Write};
-use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
+use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant, UNIX_EPOCH};
@@ -11,22 +11,14 @@ use suppaftp::{FtpError, FtpResult, RustlsConnector, RustlsFtpStream, Status};
 
 use super::profile::{Protocol, RemoteProfile};
 use super::session::RemoteStat;
+use super::tcp;
 
 #[cfg(feature = "test-support")]
 pub mod test_support;
 
-const IO_TIMEOUT: Duration = Duration::from_secs(30);
 const MAX_LIST_LINES: usize = 200_000;
 const MAX_LIST_BYTES: u64 = 64 << 20;
 const MIN_BYTES_PER_WINDOW: u64 = 4096;
-
-fn io_timeout() -> Duration {
-    #[cfg(feature = "test-support")]
-    if let Some(short) = test_support::timeout() {
-        return short;
-    }
-    IO_TIMEOUT
-}
 
 fn list_limits() -> (usize, u64) {
     #[cfg(feature = "test-support")]
@@ -36,15 +28,8 @@ fn list_limits() -> (usize, u64) {
     (MAX_LIST_LINES, MAX_LIST_BYTES)
 }
 
-fn socket(addr: SocketAddr, timeout: Duration) -> std::io::Result<TcpStream> {
-    let socket = TcpStream::connect_timeout(&addr, Duration::from_secs(10))?;
-    socket.set_read_timeout(Some(timeout))?;
-    socket.set_write_timeout(Some(timeout))?;
-    Ok(socket)
-}
-
 fn data_socket(addr: SocketAddr, timeout: Duration) -> FtpResult<TcpStream> {
-    socket(addr, timeout).map_err(FtpError::ConnectionError)
+    tcp::open(addr, timeout).map_err(FtpError::ConnectionError)
 }
 
 /// The socket timeout only bounds one read or write, so a server that sends a byte now and then
@@ -60,7 +45,7 @@ impl<S> Paced<S> {
     pub fn new(inner: S) -> Self {
         Self {
             inner,
-            window: io_timeout(),
+            window: tcp::io_timeout(),
             started: Instant::now(),
             moved: 0,
         }
@@ -109,14 +94,8 @@ impl<S: Write> Write for Paced<S> {
 
 pub fn connect(profile: &RemoteProfile) -> Result<RustlsFtpStream> {
     let addr = format!("{}:{}", profile.host, profile.port);
-    let resolved = addr
-        .to_socket_addrs()
-        .ok()
-        .and_then(|mut found| found.next())
-        .ok_or_else(|| anyhow!("Failed to resolve address {addr}"))?;
-    let timeout = io_timeout();
-    let control =
-        socket(resolved, timeout).with_context(|| format!("Failed to connect to {addr}"))?;
+    let timeout = tcp::io_timeout();
+    let control = tcp::connect(&profile.host, profile.port)?;
     let mut stream = RustlsFtpStream::connect_with_stream(control)
         .with_context(|| format!("{addr} did not answer as an FTP server"))?
         .passive_stream_builder(move |data| data_socket(data, timeout));
