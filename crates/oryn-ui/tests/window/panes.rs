@@ -262,6 +262,15 @@ fn a_focus_that_is_lost_comes_back_to_the_active_pane() {
 }
 
 #[test]
+fn a_pane_that_was_passed_takes_a_click() {
+    let mut stage = two(Mode::List);
+    stage.key_with("tab", SHIFT);
+    stage.click_at(tile(&stage, "left", "b.txt").bounds.center());
+    assert_eq!(active(&stage), Some("left"));
+    assert_eq!(selected(&stage, "left"), ["b.txt"]);
+}
+
+#[test]
 fn passing_a_pane_leaves_its_scroll() {
     let mut stage = Stage::at(Mode::List, "/many");
     toggle(&mut stage);
