@@ -739,6 +739,7 @@ impl Window {
             Message::ClosePanel => self.close_panel(ui),
             Message::OpenSettings => {
                 self.close_settings(ui);
+                self.close_path(ui);
                 let panel = SettingsPanel::open(ui, &self.parts.kit, &self.settings);
                 self.settings_panel = Some(panel);
             }

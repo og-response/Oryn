@@ -158,8 +158,8 @@ pub(crate) enum Message {
 }
 
 impl Message {
-    /// Whether the field for a path stays open for this. All else ends it, and a key
-    /// for it does nothing in the field.
+    /// Whether a key does this too while a path is typed. All else is for the files,
+    /// so its keys do nothing in the field, and its buttons end the field first.
     pub fn works_beside_path(&self) -> bool {
         matches!(
             self,
@@ -173,6 +173,7 @@ impl Message {
                 | Message::Show(_)
                 | Message::ToggleHidden
                 | Message::TogglePanes
+                | Message::OpenSettings
         )
     }
 
