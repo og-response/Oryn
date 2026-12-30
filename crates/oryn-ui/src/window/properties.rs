@@ -14,7 +14,7 @@ impl Window {
         let (kit, open) = (&self.parts.kit, self.pane.open());
         let (dialog, request) =
             PropertiesDialog::open(ui, kit, open, selected(open), self.lists.ticket);
-        self.jobs.dialog = Some(Dialog::Properties(dialog));
+        self.jobs.dialog = Some(Dialog::Properties(Box::new(dialog)));
         self.jobs.examine = Some(request);
     }
 

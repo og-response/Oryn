@@ -20,7 +20,7 @@ use organza_files::{UserFolder, Watch, user_folder};
 
 use super::read::contents;
 use super::work::{News, Task, Worker, why};
-use super::{Compare, Examine, FindComparers, Look, Newer, Pin, Read, Set, Start, note};
+use super::{Compare, Examine, FindComparers, Look, Newer, Permit, Pin, Read, Set, Start, note};
 
 const PICTURES: usize = 2;
 /// The most files that are read for Quick View at once. One on a slow disk keeps none waiting.
@@ -133,6 +133,7 @@ pub struct Browser {
     pub comparers: Option<FindComparers>,
     pub compare: Option<Compare>,
     pub examine: Option<Examine>,
+    pub permit: Option<Permit>,
     settings: Settings,
     pins: Option<Vec<PathBuf>>,
     disks: Vec<(String, PathBuf)>,
@@ -173,6 +174,7 @@ impl Browser {
             comparers: None,
             compare: None,
             examine: None,
+            permit: None,
             settings: Settings::default(),
             pins: pins.map(<[_]>::to_vec),
             disks,
@@ -197,6 +199,7 @@ impl Browser {
         self.comparers = start.comparers;
         self.compare = start.compare;
         self.examine = start.examine;
+        self.permit = start.permit;
         self.show_settings(ui, start.settings);
         if let Some(look) = start.updates {
             self.look_for_newer(look);
@@ -394,6 +397,7 @@ impl Browser {
             },
             Work::Trash(files) => Task::Trash(files.paths()),
             Work::Delete(files) => Task::Delete(files.paths()),
+            Work::Permit { files, change } => Task::Permit(files.paths(), change),
             Work::Undo(number) => Task::Undo(number),
             Work::Pin { folder, on } => return self.pin(ui, &folder.path(), on),
             Work::Set(setting) => return self.set(ui, setting),
@@ -433,10 +437,12 @@ impl Browser {
     }
 
     fn start(&mut self, task: Task) {
-        let (outbox, notes) = (&self.outbox, &self.notes);
+        let (outbox, notes, permit) = (&self.outbox, &self.notes, &self.permit);
         let worker = self.worker.get_or_insert_with(|| {
             let outbox = outbox.clone();
-            Worker::start(notes.clone(), move |news| outbox.send(Answer::Work(news)))
+            Worker::start(notes.clone(), permit.clone(), move |news| {
+                outbox.send(Answer::Work(news));
+            })
         });
         worker.ask(task);
     }

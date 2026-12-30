@@ -9,7 +9,7 @@ impl Desk {
     pub(super) fn delete(&self, files: &[PathBuf]) -> Outcome {
         let all = files.len();
         let mut progress = self.progress(format!("Deleting {}", items(all)), 0);
-        let whole = files.iter().map(|file| progress.count(file)).sum();
+        let whole = files.iter().map(|file| progress.count(file, true)).sum();
         progress.whole = whole;
         let (mut count, mut part) = (Count::default(), false);
         for file in files {
@@ -35,8 +35,9 @@ impl Desk {
 }
 
 impl Progress<'_> {
-    /// How many files and folders `path` is, with all in it that can be deleted.
-    pub(super) fn count(&mut self, path: &Path) -> u64 {
+    /// How many files and folders `path` is, with all that is in it. What `deletes`
+    /// it takes the links in it too, but leaves a disk that is mounted in it.
+    pub(super) fn count(&mut self, path: &Path, deletes: bool) -> u64 {
         let around = path.parent().unwrap_or(path);
         let folder = fs::symlink_metadata(path).is_ok_and(|facts| facts.is_dir());
         let (mut count, mut open) = (1, Vec::new());
@@ -46,12 +47,14 @@ impl Progress<'_> {
                 break;
             }
             // On Windows another disk is behind a link.
-            if !WINDOWS && !is_same_disk(&folder, around) {
+            if deletes && !WINDOWS && !is_same_disk(&folder, around) {
                 continue;
             }
             for file in fs::read_dir(folder).into_iter().flatten().flatten() {
-                count += 1;
-                if file.file_type().is_ok_and(|kind| kind.is_dir()) {
+                let kind = file.file_type().ok();
+                let link = kind.is_some_and(|kind| kind.is_symlink());
+                count += u64::from(deletes || !link);
+                if kind.is_some_and(|kind| kind.is_dir()) {
                     open.push(file.path());
                 }
             }

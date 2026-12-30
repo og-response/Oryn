@@ -15,7 +15,7 @@ use organza::{App, FrameInfo, Key, Ui, WindowIcon, WindowOptions};
 
 use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
-use crate::{Comparer, Found, Mode, OtherPane, Setting, Settings, Theme, Traits, Way};
+use crate::{Change, Comparer, Found, Mode, OtherPane, Setting, Settings, Theme, Traits, Way};
 use browser::Leave;
 use state::State;
 use work::unfinished;
@@ -38,6 +38,7 @@ pub struct Start {
     pub comparers: Option<FindComparers>,
     pub compare: Option<Compare>,
     pub examine: Option<Examine>,
+    pub permit: Option<Permit>,
     pub theme: Option<Theme>,
     pub mode: Option<Mode>,
 }
@@ -65,6 +66,13 @@ pub type Read = Arc<dyn Fn(&Path, Way) -> Result<Found, String> + Send + Sync>;
 /// until the flag is set. It may take a while.
 pub type Examine = Arc<dyn Fn(&[PathBuf], &AtomicBool, &mut Tell) + Send + Sync>;
 pub type Tell<'a> = dyn FnMut(Result<Traits, String>) + 'a;
+
+/// Changes what may be done with a file, and tells of each one that is changed
+/// or why it is not. It ends when it is told so. A link in a folder is passed
+/// over, with None. A folder that is changed, but whose contents cannot be
+/// read, is told of twice in a row.
+pub type Permit = Arc<dyn Fn(&Path, Change, &mut Permitted) + Send + Sync>;
+pub type Permitted<'a> = dyn FnMut(&Path, Option<io::Result<()>>) -> bool + 'a;
 
 /// Looks for an Oryn that is newer than this one. It may take a while.
 pub type Look = Arc<dyn Fn() -> Result<Option<Newer>, String> + Send + Sync>;

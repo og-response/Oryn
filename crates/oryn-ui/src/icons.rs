@@ -25,6 +25,8 @@ glyphs! {
     Search FIRM r#"<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>"#,
     Plus FIRM r#"<path d="M12 5v14M5 12h14"/>"#,
     Close FIRM r#"<path d="M6 6l12 12M18 6L6 18"/>"#,
+    Check FIRM r#"<path d="M5 12.5l4.5 4.5L19 7.5"/>"#,
+    Dash FIRM r#"<path d="M6 12h12"/>"#,
     Down FIRM r#"<path d="M6 9l6 6 6-6"/>"#,
     List FIRM r#"<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>"#,
     Grid FIRM r#"<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>"#,

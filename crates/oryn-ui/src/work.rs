@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::folder::Place;
+use crate::rights::Change;
 use crate::settings::Setting;
 
 /// Files and folders of one folder, by their names.
@@ -91,6 +92,11 @@ pub enum Work {
     Trash(Selected),
     /// Delete the files for good. The user has been asked.
     Delete(Selected),
+    /// Change what may be done with the files.
+    Permit {
+        files: Selected,
+        change: Change,
+    },
     /// Take back the last thing that was done, if it is the one with this
     /// number: see [`Outcome::undo`].
     Undo(Option<u64>),

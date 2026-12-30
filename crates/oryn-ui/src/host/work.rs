@@ -9,14 +9,17 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use super::Permit;
 use crate::system::{TRASH, folded};
-use crate::{Choice, Clash, Clashes, Facts, Outcome, Selected, items};
+use crate::{Change, Choice, Clash, Clashes, Facts, Outcome, Selected, items};
 use organza_files::{FileId, Moved};
 
 #[path = "delete.rs"]
 mod delete;
 #[path = "past.rs"]
 mod past;
+#[path = "permit.rs"]
+mod permit;
 #[path = "unfinished.rs"]
 pub mod unfinished;
 
@@ -44,6 +47,7 @@ pub enum Task {
     },
     Trash(Vec<PathBuf>),
     Delete(Vec<PathBuf>),
+    Permit(Vec<PathBuf>, Change),
     Undo(Option<u64>),
 }
 
@@ -64,7 +68,11 @@ pub struct Worker {
 }
 
 impl Worker {
-    pub fn start(notes: Option<PathBuf>, tell: impl Fn(News) + Send + 'static) -> Worker {
+    pub fn start(
+        notes: Option<PathBuf>,
+        permit: Option<Permit>,
+        tell: impl Fn(News) + Send + 'static,
+    ) -> Worker {
         let ((tasks, next), (answers, heard)) = (channel(), channel());
         let (end, ended) = channel();
         let stop = Arc::new(AtomicBool::new(false));
@@ -76,6 +84,7 @@ impl Worker {
             past: Vec::new(),
             count: 0,
             notes,
+            permit,
         };
         let (unfinished, closed) = (Arc::<AtomicUsize>::default(), Arc::<AtomicBool>::default());
         let (left, shut) = (unfinished.clone(), closed.clone());
@@ -148,6 +157,7 @@ struct Desk {
     past: Vec<Past>,
     count: u64,
     notes: Option<PathBuf>,
+    permit: Option<Permit>,
 }
 
 struct Progress<'a> {
@@ -255,6 +265,7 @@ impl Desk {
             Task::Rename { folder, names } => self.rename(&folder, names),
             Task::Trash(files) => self.throw(&files),
             Task::Delete(files) => self.delete(&files),
+            Task::Permit(files, change) => self.permit(&files, change),
             Task::Undo(number) => self.undo(number),
         }
     }

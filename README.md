@@ -26,7 +26,7 @@ Oryn looks and works the same on macOS, Windows, and Linux:
 - Open folders in tabs and in two panes, as a list or a grid, sort them, and search by name.
 - See pictures in the grid, and the picture, size and dates of the selected file beside it.
 - Look into a file without opening it: text, code, Markdown, pictures, or its bytes.
-- See how large a folder is and what is in it.
+- See how large a folder is, and change the permissions of files, or their attributes on Windows.
 - Copy, move and rename files, one or many, make folders, and put files in the Trash. Undo takes each of these back.
 - Nothing is replaced without asking, and a replaced file goes to the Trash.
 

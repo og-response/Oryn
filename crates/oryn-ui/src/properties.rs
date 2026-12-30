@@ -1,5 +1,6 @@
 //! Properties: what the selected files are, how large, where, and from when.
 
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -13,8 +14,9 @@ use crate::format;
 use crate::kind::{Kind, kind};
 use crate::kit::{Kit, at, show};
 use crate::message::Message;
+use crate::rights::{Change, Rights, RightsPart};
 use crate::symbol::{Frame, Symbol};
-use crate::work::Selected;
+use crate::work::{Selected, Work};
 
 /// Files that the host should look at for Properties. It answers with
 /// [`Window::examined`], again each time it knows more, until `stop` is set.
@@ -45,6 +47,8 @@ pub struct Traits {
     pub created: Option<i64>,
     /// What a single link leads to.
     pub link: Option<String>,
+    /// What may be done with the files, but for the links among them.
+    pub rights: Option<Rights>,
 }
 
 const WIDTH: f32 = 460.;
@@ -149,6 +153,10 @@ pub(crate) struct PropertiesDialog {
     inside: Row,
     link: Row,
     created: Row,
+    /// The files that can be changed, which are all but the links.
+    files: Selected,
+    body: Slot,
+    rights: Option<RightsPart>,
     bar: Bar,
 }
 
@@ -250,6 +258,13 @@ impl PropertiesDialog {
         if let Some(file) = single {
             modified.say(ui, &format::date(local_time(file.modified), open.now));
         }
+        let mut plain = files.clone();
+        if chosen.links > 0 {
+            let all = open.selection.iter();
+            let all = all.map(|entry| open.entries.get(entry as usize));
+            let links: HashSet<_> = all.filter(|e| e.link).map(|e| e.name).collect();
+            plain.names.retain(|name| !links.contains(&name[..]));
+        }
         let stop = Arc::<AtomicBool>::default();
         let request = ExamineRequest {
             ticket,
@@ -267,6 +282,9 @@ impl PropertiesDialog {
             inside,
             link,
             created,
+            files: plain,
+            body,
+            rights: None,
             bar,
         };
         (dialog, request)
@@ -324,5 +342,42 @@ impl PropertiesDialog {
             (_, inside) => inside,
         };
         self.inside.say(ui, inside);
+        // What the user changes meanwhile must not go with the next answer.
+        if let (None, Some(rights)) = (&self.rights, traits.rights) {
+            let (folders, links) = (self.chosen.folders > 0, self.chosen.links > 0);
+            let body = at(&self.body);
+            let part = RightsPart::new(ui, &self.kit, body, rights, folders, links);
+            self.rights = Some(part);
+        }
+    }
+
+    /// Changes something about the rights, and what the buttons do.
+    pub fn change(&mut self, ui: &mut Ui, how: impl FnOnce(&mut RightsPart, &mut Ui)) {
+        let Some(rights) = &mut self.rights else {
+            return;
+        };
+        how(rights, ui);
+        let (works, changes) = match rights.change() {
+            None => (false, true),
+            Some(change) => (true, change != Change::default()),
+        };
+        let word = if changes { "Change" } else { "Close" };
+        let note = if works {
+            ""
+        } else {
+            "Type three digits from 0 to 7"
+        };
+        self.bar.show(ui, &self.kit, word, works, note, !works);
+        self.bar.offer_cancel(ui, changes);
+    }
+
+    /// What to do when the dialog closes, unless what is typed is no permissions.
+    pub fn work(&self) -> Result<Option<Work>, ()> {
+        let Some(rights) = &self.rights else {
+            return Ok(None);
+        };
+        let change = rights.change().ok_or(())?;
+        let files = self.files.clone();
+        Ok((change != Change::default()).then_some(Work::Permit { files, change }))
     }
 }

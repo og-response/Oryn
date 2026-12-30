@@ -21,7 +21,7 @@ pub(crate) enum Dialog {
     Clash(ClashDialog),
     Delete(DeleteDialog),
     Send(SendDialog),
-    Properties(PropertiesDialog),
+    Properties(Box<PropertiesDialog>),
 }
 
 impl Dialog {
