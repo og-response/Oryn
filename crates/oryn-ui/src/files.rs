@@ -201,7 +201,7 @@ impl Files {
     /// Shows the file area alone or beside another one, or hides it.
     /// [`Files::mark`] has to follow.
     pub fn stand(&mut self, ui: &mut Ui, stand: Stand) {
-        let root = at(&self.slots.root);
+        let root = self.root();
         show(ui, root, Display::Flex, stand != Stand::Hidden);
         let right = matches!(stand, Stand::Beside { right: true, .. });
         ui.set_style(root, |s| {
@@ -304,6 +304,17 @@ impl Files {
                 },
             );
         }
+    }
+
+    /// The node that holds the titles and the files.
+    pub fn root(&self) -> NodeId {
+        at(&self.slots.root)
+    }
+
+    /// Whether the focus is on the files or on a title.
+    pub fn has_focus(&self, ui: &Ui) -> bool {
+        let mut up = std::iter::successors(ui.focused(), |&node| ui.parent(node));
+        up.any(|node| node == self.root())
     }
 
     /// The node that takes the keyboard.
