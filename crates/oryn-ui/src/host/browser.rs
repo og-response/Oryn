@@ -361,6 +361,10 @@ impl Browser {
                     outbox.send(Answer::Found(ticket, to.ok_or_else(String::new)));
                 });
             }
+            Work::Search { ticket, .. } => {
+                let why = Err("This window does not search".into());
+                return self.window.search_begins(ui, ticket, why);
+            }
             Work::Send { files, moves, to } => Task::Put {
                 files: files.paths(),
                 to,

@@ -1,6 +1,8 @@
 //! What the user has done, mostly with the selected files. The window asks the
 //! host for it and shows how it goes.
 
+use std::path::Path;
+
 use organza::{NodeId, Ui};
 
 use super::Window;
@@ -15,6 +17,7 @@ use crate::names::{NameDialog, Taken};
 use crate::properties::ExamineRequest;
 use crate::rename::RenameDialog;
 use crate::rights::RightsPart;
+use crate::search::{Search, SearchDialog};
 use crate::send::SendDialog;
 use crate::status::Offers;
 use crate::troubles::TroublesDialog;
@@ -22,6 +25,8 @@ use crate::work::{Clashes, FoundPath, Outcome, Selected, Troubles, Work};
 
 /// The most files that open at once: each may bring a window.
 const OPEN: usize = 20;
+const IN_FOLDERS: &str = "This works in a folder, not in the results of a search. \
+    Show in Folder goes to the folder of a file";
 
 /// The work that the window asks for, and what there is to say about it.
 #[derive(Default)]
@@ -41,8 +46,12 @@ pub(super) struct Jobs {
     /// The new files, to select once their folder is listed with them.
     made: Option<Selected>,
     pub dialog: Option<Dialog>,
-    /// The number of the last folder that the host was to look for.
+    /// The number of the last folder that the host was to look for, or of the
+    /// last search.
     pub ticket: u32,
+    /// The folder to go to from results, until the user goes on: its ticket, and
+    /// the file to select in it.
+    goes: Option<(u32, Option<String>)>,
     /// A question of the host that waits for the dialog to close.
     clashes: Option<Clashes>,
     /// The question whether to quit, which stands above any other dialog.
@@ -57,6 +66,7 @@ impl Jobs {
     /// The user has gone on. Returns whether there was something to say till now.
     pub fn go_on(&mut self) -> bool {
         self.made = None;
+        self.goes = None;
         let said = self.said.take().is_some();
         self.done.take().is_some() || said
     }
@@ -83,6 +93,18 @@ impl Jobs {
 
     pub fn ask(&mut self, work: Work) {
         self.asked.push_back(work);
+    }
+
+    /// Has the host look for the folder at `path`, to open it beside results with
+    /// the file `picks` selected.
+    pub fn look_for(&mut self, path: &Path, picks: Option<String>) {
+        self.ticket += 1;
+        self.goes = Some((self.ticket, picks));
+        self.ask(Work::FindFolder {
+            ticket: self.ticket,
+            path: path.to_string_lossy().into(),
+            opens: true,
+        });
     }
 
     pub fn tell(&mut self, words: String) {
@@ -212,10 +234,16 @@ impl Window {
     /// Has the host do what a message says.
     pub(super) fn work(&mut self, ui: &mut Ui, message: Message) {
         let open = self.pane.open();
+        if open.is_results() && message.changes_files() {
+            self.jobs.tell(IN_FOLDERS.into());
+            return self.show_status(ui);
+        }
         let count = open.selection.count();
         let some = count > 0;
         let work = match message {
             Message::Open => return self.open_selected(ui),
+            Message::ShowInFolder => return self.show_in_folder(ui),
+            Message::OpenSearch => return self.ask_what(ui),
             Message::NewFolder => return self.name_folder(ui),
             Message::Rename => return self.rename_selected(ui),
             Message::Copy { moves } if some => {
@@ -284,17 +312,80 @@ impl Window {
             return self.ask_for(place, crate::folder::Travel::To);
         }
         let files = files(open);
-        match files.names.len() {
+        match files.iter().map(|files| files.names.len()).sum() {
             0 if open.selection.count() > 0 => {
                 self.jobs.tell("Folders open one at a time".into());
                 self.show_status(ui);
             }
             0 => {}
-            1..=OPEN => self.jobs.asked.push_back(Work::Open(files)),
+            1..=OPEN => self.jobs.asked.extend(files.into_iter().map(Work::Open)),
             _ => {
                 self.jobs.tell(format!("At most {OPEN} files open at once"));
                 self.show_status(ui);
             }
+        }
+    }
+
+    /// Goes to the folder that the selected result is in, and selects it there.
+    fn show_in_folder(&mut self, ui: &mut Ui) {
+        let open = self.pane.open();
+        if !open.is_results() {
+            return;
+        }
+        match open.selection.single() {
+            Some(entry) => {
+                let name = open.entries.get(entry as usize).name.into();
+                let parent = open.parent(entry).to_string();
+                self.jobs.look_for(Path::new(&parent), Some(name));
+            }
+            None => {
+                self.jobs
+                    .tell("Select one file to show it in its folder".into());
+                self.show_status(ui);
+            }
+        }
+    }
+
+    /// Asks what to search for below the open folder. In results it is the search
+    /// that found them, to change it.
+    fn ask_what(&mut self, ui: &mut Ui) {
+        // The path comes back, if one was typed.
+        self.close_path(ui);
+        let open = self.pane.open();
+        if !open.is_here() {
+            return;
+        }
+        let search = match &open.results {
+            Some(results) => results.search.clone(),
+            None => Search {
+                folder: open.path().into(),
+                hidden: self.pane.view.hidden,
+                ..Search::default()
+            },
+        };
+        let dialog = SearchDialog::open(ui, &self.parts.kit, open.trail.clone(), search);
+        self.jobs.dialog = Some(Dialog::Search(dialog));
+    }
+
+    /// Brings the answer to a [`Work::Search`]: the time now, in seconds since
+    /// 1970 in UTC, if the search has begun, or why it cannot be done.
+    pub fn search_begins(&mut self, ui: &mut Ui, ticket: u32, begins: Result<i64, String>) {
+        self.hear(ui);
+        let Some(Dialog::Search(dialog)) = &mut self.jobs.dialog else {
+            return;
+        };
+        if dialog.waits.take_if(|waits| *waits == ticket).is_none() {
+            return;
+        }
+        match begins {
+            Ok(now) => {
+                let trail = std::mem::take(&mut dialog.trail);
+                let search = dialog.search.clone();
+                self.close_dialog(ui);
+                self.show_results(ui, ticket, trail, search, now);
+                self.ask_next(ui);
+            }
+            Err(why) => dialog.show(ui, Some(&why)),
         }
     }
 
@@ -350,6 +441,19 @@ impl Window {
     pub fn found(&mut self, ui: &mut Ui, ticket: u32, found: Result<FoundPath, String>) {
         // The user may have cancelled it or typed something else before it.
         self.hear(ui);
+        if let Some((_, picks)) = self.jobs.goes.take_if(|(goes, _)| *goes == ticket) {
+            match found {
+                Ok(found) => {
+                    let folder = found.folder.to_string_lossy().into_owned();
+                    self.open_beside_results(ui, folder, found.file.or(picks));
+                }
+                Err(why) => {
+                    self.jobs.tell(why);
+                    self.show_status(ui);
+                }
+            }
+            return;
+        }
         self.found_path(ui, ticket, &found);
         if let Some(Dialog::Send(dialog)) = &mut self.jobs.dialog
             && let Some(work) = dialog.found(ui, ticket, found)
@@ -375,6 +479,8 @@ impl Window {
             }
             (Some(Dialog::Rename(dialog)), Message::Number(on)) => dialog.set_number(ui, on),
             (Some(Dialog::Send(dialog)), Message::Retype) => dialog.retype(ui),
+            (Some(Dialog::Search(dialog)), Message::Retype) => dialog.show(ui, None),
+            (Some(Dialog::Search(dialog)), Message::Flip(flag)) => dialog.flip(ui, flag),
             (Some(Dialog::Send(dialog)), Message::Browse) => {
                 self.jobs.ticket += 1;
                 let work = dialog.browse(ui, self.jobs.ticket);
@@ -414,6 +520,12 @@ impl Window {
             }
             Some(Dialog::Properties(dialog)) => dialog.work(),
             Some(Dialog::Troubles(_)) => Ok(None),
+            // It stays open until the host says that it can be done.
+            Some(Dialog::Search(dialog)) => {
+                self.jobs.ticket += 1;
+                let work = dialog.begin(ui, self.jobs.ticket);
+                return self.jobs.asked.extend(work);
+            }
             None => return,
         };
         if let Ok(work) = work {
@@ -454,7 +566,7 @@ impl Window {
 
 /// Whether files can be put into the folder.
 pub(super) fn can_change(open: &Open) -> bool {
-    open.is_here() && open.gone.is_none()
+    open.is_here() && open.gone.is_none() && !open.is_results()
 }
 
 /// The selected entries in the order on the screen.
@@ -463,33 +575,49 @@ fn chosen(open: &Open) -> impl Iterator<Item = u32> + '_ {
     shown.filter(|&entry| open.selection.contains(entry))
 }
 
-fn names(open: &Open, entries: impl Iterator<Item = u32>) -> Selected {
+/// The selected files, to change them. Results of a search are not in one folder,
+/// so there are none.
+pub(super) fn selected(open: &Open) -> Selected {
+    let chosen = chosen(open).filter(|_| !open.is_results());
     Selected {
         folder: open.path().into(),
-        names: entries
-            .map(|entry| open.entries.get(entry as usize).name.into())
-            .collect(),
+        names: chosen.map(|entry| name(open, entry)).collect(),
     }
 }
 
-pub(super) fn selected(open: &Open) -> Selected {
-    names(open, chosen(open))
+fn name(open: &Open, entry: u32) -> String {
+    open.entries.get(entry as usize).name.into()
 }
 
 /// Where the entry is, unless it is a folder.
 fn file(open: &Open, entry: u32) -> Option<Place> {
-    let entry = open.entries.get(entry as usize);
-    (!entry.folder).then(|| Place::Inside {
-        parent: open.path().into(),
-        name: entry.name.into(),
+    let file = open.entries.get(entry as usize);
+    (!file.folder).then(|| Place::Inside {
+        parent: open.parent(entry).into(),
+        name: file.name.into(),
     })
 }
 
-/// The selected files, without the folders. An application is a folder that opens as a file does.
-fn files(open: &Open) -> Selected {
-    let opens = |entry: &u32| {
-        let entry = open.entries.get(*entry as usize);
-        !entry.folder || is_app(entry.name)
-    };
-    names(open, chosen(open).filter(opens))
+/// The selected files by their folders, which are more than one only for results,
+/// and without the folders among them. An application is a folder that opens as a
+/// file does.
+fn files(open: &Open) -> Vec<Selected> {
+    let mut files: Vec<Selected> = Vec::new();
+    for index in chosen(open) {
+        let entry = open.entries.get(index as usize);
+        if entry.folder && !is_app(entry.name) {
+            continue;
+        }
+        let folder = open.parent(index);
+        let known = files.iter().position(|files| files.folder == folder);
+        let known = known.unwrap_or_else(|| {
+            files.push(Selected {
+                folder: folder.into(),
+                names: Vec::new(),
+            });
+            files.len() - 1
+        });
+        files[known].names.push(name(open, index));
+    }
+    files
 }

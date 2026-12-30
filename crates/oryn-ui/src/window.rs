@@ -7,6 +7,7 @@ mod pane;
 mod path;
 mod properties;
 mod quick;
+mod search;
 
 use std::cell::Cell;
 use std::collections::VecDeque;
@@ -53,6 +54,8 @@ const WORDS: f32 = 1040.;
 /// top, and how much room those take.
 const KEYS: f32 = 900.;
 const KEYS_WIDTH: f32 = 140.;
+/// The least width of a pane where results have room for their dates.
+const DATES: f32 = 640.;
 
 /// A folder the host should list. It answers with [`Window::listed`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -149,6 +152,8 @@ struct Beside {
     wide: bool,
     /// Whether the button for two panes has room for its word.
     word: bool,
+    /// Whether results have room for their dates in each pane.
+    dates: bool,
 }
 
 impl Beside {
@@ -164,6 +169,8 @@ impl Beside {
         let sidebar = view.sidebar && sidebar_fit;
         let main = size.w - if sidebar { sidebar::WIDTH } else { 0. };
         let details_fit = main - column - files >= details::WIDTH;
+        let details = view.details && details_fit;
+        let room = main - column - if details { details::WIDTH } else { 0. };
         let keys = settings.shortcuts && (toolbar != ToolbarPlace::Top || main >= KEYS);
         let words = WORDS + if keys { KEYS_WIDTH } else { 0. };
         Beside {
@@ -171,7 +178,7 @@ impl Beside {
             keys,
             two,
             sidebar,
-            details: view.details && details_fit,
+            details,
             two_fit,
             sidebar_fit,
             details_fit,
@@ -181,6 +188,7 @@ impl Beside {
                 ToolbarPlace::Bottom => true,
                 ToolbarPlace::Left | ToolbarPlace::Right => false,
             },
+            dates: room / if two { 2. } else { 1. } >= DATES,
         }
     }
 
@@ -456,19 +464,20 @@ impl Window {
         self.ask_for(Place::At(path), travel);
     }
 
-    /// The path of the folder in front, or of the one that was asked for
-    /// until one has come.
+    /// The path of the folder in front, or of the one that was asked for until
+    /// one has come. For the results of a search it is the one that was searched.
     pub fn path(&self) -> Option<&str> {
         self.pane.tab().path()
     }
 
     /// The folders to watch, by their paths: those of all tabs, but not of a
-    /// hidden pane. Windows does not rename a folder while one in it is watched.
+    /// hidden pane, and none for the results of a search. Windows does not rename a folder while one in it is watched.
     pub fn folders(&self) -> impl Iterator<Item = &str> {
         let shown = self.panes().filter(|pane| pane.shown);
         let open = shown.flat_map(|pane| &pane.tabs);
         let open = open.map(|tab| &tab.open);
-        open.filter(|open| open.is_here()).map(Open::path)
+        open.filter(|open| open.is_here() && !open.is_results())
+            .map(Open::path)
     }
 
     fn panes(&self) -> impl Iterator<Item = &Pane> {
@@ -517,11 +526,16 @@ impl Window {
             return self.list_again();
         }
         let front = index == self.pane.current;
+        let picks = self.pane.tabs[index].picks.clone();
         let arrival = self.pane.arrive(ui, index, folder);
         // It may have brought the hidden files into view.
         self.show_options(ui);
         match arrival {
             Some(arrival) if front => {
+                if let Some(name) = picks.filter(|_| arrival.cursor.is_none()) {
+                    self.jobs
+                        .tell(format!("{name} is not in this folder any more"));
+                }
                 self.show_folder(ui, arrival);
                 self.list_made();
             }
@@ -593,8 +607,13 @@ impl Window {
         }
     }
 
+    /// Goes to a folder. From the results of a search it opens in another tab, so
+    /// that they stay.
     fn ask_for(&mut self, place: Place, travel: Travel) {
         self.typed.iter_mut().for_each(TypedPath::overtake);
+        if self.pane.open().is_results() {
+            return self.jobs.look_for(&place.path(), None);
+        }
         self.lists.ask(self.pane.tab_mut(), place, travel);
     }
 
@@ -680,7 +699,7 @@ impl Window {
     /// Shows the other pane too, or hides it. The first time it gets the folder
     /// and the view of this one. When they cannot come it says why.
     fn toggle_panes(&mut self, ui: &mut Ui) {
-        let path = self.pane.open().path().to_string();
+        let path = self.pane.open().root().to_string();
         let why = if self.two {
             None
         } else if !self.beside.two_fit {
@@ -719,13 +738,16 @@ impl Window {
             Message::Back => self.travel(Travel::Back),
             Message::Forward => self.travel(Travel::Forward),
             Message::Up => {
-                let trail = &self.pane.open().trail;
-                if let Some(above) = trail.len().checked_sub(2).map(|i| trail[i].path.clone()) {
+                let open = self.pane.open();
+                // Above results is the folder that was searched.
+                let up = if open.is_results() { 1 } else { 2 };
+                let trail = &open.trail;
+                if let Some(above) = trail.len().checked_sub(up).map(|i| trail[i].path.clone()) {
                     self.visit(above);
                 }
             }
             Message::NewTab => {
-                let path = self.pane.open().path().to_string();
+                let path = self.pane.open().root().to_string();
                 if path.is_empty() {
                     return;
                 }
@@ -773,7 +795,7 @@ impl Window {
             }
             Message::ShowHidden(hidden) => self.show_hidden(ui, hidden),
             Message::ToggleHidden => self.show_hidden(ui, !view.hidden),
-            Message::ToggleFavourite(folder) => self.toggle_favourite(folder),
+            Message::ToggleFavourite(folder) => self.toggle_favourite(ui, folder),
             Message::PlaceMenu { path, at } => {
                 let kit = &self.parts.kit;
                 kit.menus.open_menu(ui, at, menus::place(&kit.inbox, path));
@@ -893,6 +915,7 @@ impl Window {
             Message::TypePath => self.type_path(ui),
             Message::RetypePath => self.retype_path(ui),
             Message::GoToPath => self.go_to_path(ui),
+            Message::StopSearch => self.stop_search(ui),
             files => self.work(ui, files),
         }
     }
@@ -947,7 +970,12 @@ impl Window {
         let kit = &self.parts.kit;
         let folder = selected_folder(open);
         let favourite = |place: &Place| self.favourite(place).is_some();
-        let menu = if open.selection.count() > 0 {
+        let count = open.selection.count();
+        let menu = if open.is_results() && count > 0 {
+            menus::results(&kit.inbox, folder.as_ref().map(favourite), count == 1)
+        } else if open.is_results() {
+            menus::beside_results(&kit.inbox)
+        } else if count > 0 {
             let two = self.two_files().is_some();
             menus::files(&kit.inbox, folder.as_ref().map(favourite), two)
         } else {
@@ -966,10 +994,18 @@ impl Window {
         place.map(|place| &place.path[..])
     }
 
-    fn toggle_favourite(&mut self, folder: Option<Place>) {
+    fn toggle_favourite(&mut self, ui: &mut Ui, folder: Option<Place>) {
         let open = self.pane.open();
-        let here = || open.is_here().then(|| Place::At(open.path().into()));
+        let here = || {
+            let folder = open.is_here() && !open.is_results();
+            folder.then(|| Place::At(open.path().into()))
+        };
         let Some(folder) = folder.or_else(|| selected_folder(open)).or_else(here) else {
+            if open.is_results() {
+                self.jobs
+                    .tell("Select one folder for the Favourites".into());
+                self.show_status(ui);
+            }
             return;
         };
         let work = match self.favourite(&folder) {
@@ -1103,6 +1139,8 @@ impl Window {
         if let Some(other) = &mut self.other {
             other.stand(ui, stand(!right, false, Stand::Hidden));
         }
+        let dates = self.beside.dates;
+        self.panes_mut().for_each(|pane| pane.files.fit(ui, dates));
         self.parts.keyboard.set(Some(self.pane.files.list()));
         let beside = self.other.as_ref().filter(|other| other.shown);
         (self.parts.passed).set(beside.map(|other| other.files.root()));
@@ -1165,11 +1203,8 @@ impl Window {
         if self.typed.is_some() {
             return;
         }
-        let trail = &self.pane.open().trail;
-        self.parts
-            .header
-            .toolbar
-            .show_path(ui, trail, self.beside.wide);
+        let toolbar = &self.parts.header.toolbar;
+        toolbar.show_path(ui, self.pane.open(), self.beside.wide);
     }
 
     /// Shows the tab in front as it was left.
@@ -1211,7 +1246,9 @@ impl Window {
         self.show_path(ui);
         self.show_steps(ui);
         let open = self.pane.open();
-        self.parts.header.toolbar.show_search(ui, open);
+        let Header { toolbar, tools, .. } = &self.parts.header;
+        toolbar.show_search(ui, open);
+        tools.offer_new(ui, !open.is_results());
         self.parts.sidebar.mark(ui, open.path());
         // Its entries are of the folder before.
         self.preview.clear(ui);
@@ -1238,9 +1275,15 @@ impl Window {
     fn show_view(&self, ui: &mut Ui) {
         let tools = &self.parts.header.tools;
         tools.show_view(ui, self.pane.view.mode, self.two, self.view.details);
+        tools.offer_new(ui, !self.pane.open().is_results());
     }
 
     fn show_hidden(&mut self, ui: &mut Ui, hidden: bool) {
+        if self.pane.open().is_results() {
+            let words = "Search again to find hidden files or to leave them out";
+            self.jobs.tell(words.into());
+            return self.show_status(ui);
+        }
         self.pane.show_hidden(ui, hidden);
         self.show_selection(ui);
         self.show_options(ui);
@@ -1261,6 +1304,10 @@ impl Window {
     fn show_status(&self, ui: &mut Ui) {
         let tab = self.pane.tab();
         let mut says = self.jobs.say();
+        if let Some((_, offers)) = &mut says {
+            // It changes files, which nothing does from here.
+            offers.undo &= !tab.open.is_results();
+        }
         let typed = self.typed.as_ref().and_then(TypedPath::says);
         if let Some(why) = typed.or(tab.trouble.as_deref()) {
             says = Some((why, self.jobs.offers(true)));
@@ -1287,10 +1334,10 @@ fn selected_folder(open: &Open) -> Option<Place> {
 }
 
 /// The entry, when it is one that opens as a folder.
-fn folder_at(open: &Open, entry: u32) -> Option<Place> {
-    let entry = open.entries.get(entry as usize);
+fn folder_at(open: &Open, index: u32) -> Option<Place> {
+    let entry = open.entries.get(index as usize);
     (entry.folder && !is_app(entry.name)).then(|| Place::Inside {
-        parent: open.path().into(),
+        parent: open.parent(index).into(),
         name: entry.name.into(),
     })
 }
@@ -1309,7 +1356,7 @@ fn picture_request(
 ) -> PictureRequest {
     PictureRequest {
         ticket,
-        folder: open.path().into(),
+        folder: open.parent(entry).into(),
         file: open.entries.get(entry as usize).name.into(),
         width,
         height,

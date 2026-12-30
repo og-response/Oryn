@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::folder::Place;
 use crate::rights::Change;
+use crate::search::Search;
 use crate::settings::Setting;
 
 /// Files and folders of one folder, by their names.
@@ -72,6 +73,19 @@ pub enum Work {
         title: String,
         button: String,
         start: String,
+    },
+    /// Search in a folder and in all below it. The host says at once with
+    /// [`Window::search_begins`] whether it does. What it finds goes to
+    /// [`Window::hits`], a batch at a time, and then comes [`Window::searched`].
+    /// It goes on only while [`Window::searching`] gives its ticket.
+    ///
+    /// [`Window::search_begins`]: crate::Window::search_begins
+    /// [`Window::hits`]: crate::Window::hits
+    /// [`Window::searched`]: crate::Window::searched
+    /// [`Window::searching`]: crate::Window::searching
+    Search {
+        ticket: u32,
+        search: Search,
     },
     /// Copy or move the files to this folder.
     Send {

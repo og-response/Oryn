@@ -10,6 +10,7 @@ mod path;
 mod pictures;
 mod properties;
 mod quick;
+mod search;
 mod send;
 mod settings;
 mod stage;

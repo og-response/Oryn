@@ -37,6 +37,7 @@ pub(crate) struct Tools {
     place: ToolbarPlace,
     /// What the buttons stand in at each [`ToolbarPlace`].
     spots: [Slot; 4],
+    new: Slot,
     /// The button of the View panel, its icon and its word.
     view: Slot,
     view_icon: Slot,
@@ -60,6 +61,7 @@ impl Tools {
             look: Look::Plain,
             place: ToolbarPlace::default(),
             spots: Default::default(),
+            new: Slot::default(),
             view: Slot::default(),
             view_icon: Slot::default(),
             view_word: Slot::default(),
@@ -160,6 +162,7 @@ impl Tools {
         };
         let new = self
             .button("New folder", Message::NewFolder)
+            .slot(&self.new)
             .child(kit.icon(Glyph::Plus, 15.))
             .when(!side, |el| el.child(text("New").whitespace_nowrap()))
             .child(self.key(NEW_KEY, 0));
@@ -256,6 +259,11 @@ impl Tools {
             show(ui, text, Display::Block, word);
         }
         show(ui, at(&self.details), Display::Flex, details);
+    }
+
+    /// Shows the button for a new folder, which has no place among results.
+    pub fn offer_new(&self, ui: &mut Ui, on: bool) {
+        show(ui, at(&self.new), Display::Flex, on);
     }
 
     /// Shows the name and the icon of the view, and whether there are two panes

@@ -8,6 +8,7 @@ use crate::files::{self, Files, Stand};
 use crate::folder::{Arrival, Folder, Moves, Open, Tab, Travel};
 use crate::message::Step;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
+use crate::search::Hit;
 use crate::view::{FileView, ICON, Mode, sort_clicked};
 use crate::work::Selected;
 
@@ -121,6 +122,45 @@ impl Pane {
         Some(moves)
     }
 
+    /// Takes more results of the search in a tab. What the user looks at stays
+    /// where it is on the screen: the file with the cursor if it is in view, or
+    /// else the first one, unless the files are not scrolled at all.
+    pub fn add_hits(&mut self, ui: &mut Ui, index: usize, hits: Vec<Hit>) -> Option<Moves> {
+        let front = index == self.current;
+        let first = || {
+            let scrolled = self.shown && self.files.offset(ui) > 0.;
+            self.files.near(self.open()).first().filter(|_| scrolled)
+        };
+        let held = self.cursor_in_view(ui).filter(|_| front).map(|cursor| {
+            let depth = self.files.depth(ui, cursor);
+            (self.open().order[cursor], depth)
+        });
+        let held = held.or_else(|| {
+            let &entry = first().filter(|_| front)?;
+            let index = self.open().index_of(entry)?;
+            Some((entry, self.files.depth(ui, index)))
+        });
+        let tab = &mut self.tabs[index];
+        let moves = tab.open.add(hits)?;
+        if front {
+            let to = |entry| moves.to_same(entry, &tab.open.entries);
+            self.thumbs.carry(ui, to);
+            self.files.refill(ui, &tab.open);
+            let held = held.and_then(|(entry, depth)| Some((moves.to(entry)?, depth)));
+            if let Some((entry, depth)) = held
+                && let Some(index) = tab.open.index_of(entry)
+            {
+                self.files.sink(ui, index, depth);
+            }
+        }
+        Some(moves)
+    }
+
+    /// Shows how far the search in front has come, where it has no results.
+    pub fn show_state(&mut self, ui: &mut Ui) {
+        self.files.refill(ui, &self.tabs[self.current].open);
+    }
+
     /// Something changed in the folder at `path`.
     pub fn changed(&mut self, path: &str) {
         for tab in self.tabs.iter_mut().filter(|tab| tab.open.path() == path) {
@@ -175,6 +215,8 @@ impl Pane {
 
     /// Shows the folder that came to the front.
     pub fn show_folder(&mut self, ui: &mut Ui, arrival: Arrival) {
+        let results = self.open().is_results();
+        self.files.show_places(ui, &self.view, results);
         self.files.refill(ui, &self.tabs[self.current].open);
         self.files.name(ui, self.open().label());
         self.files.scroll_to(ui, arrival.offset);
@@ -299,7 +341,8 @@ impl Pane {
     /// Returns whether it did.
     pub fn select_made(&mut self, ui: &mut Ui, made: &mut Option<Selected>) -> bool {
         let tab = &mut self.tabs[self.current];
-        let Some(new) = made.take_if(|made| made.folder == tab.open.path()) else {
+        let here = |made: &mut Selected| !tab.open.is_results() && made.folder == tab.open.path();
+        let Some(new) = made.take_if(here) else {
             return false;
         };
         let open = &mut tab.open;
