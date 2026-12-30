@@ -275,6 +275,38 @@ fn files_that_are_cut_move_once_and_copied_ones_stay() {
 }
 
 #[test]
+fn files_that_are_dragged_go_to_the_folder_and_come_back() {
+    let mut desk = Desk::new();
+    let folder = std::env::temp_dir().join(format!("oryn-drag-{}", std::process::id()));
+    std::fs::create_dir_all(folder.join("to").join("in")).expect("a folder");
+    let file = folder.join("a.txt");
+    std::fs::write(&file, "a").expect("a file");
+    let to = Place::Inside {
+        parent: folder.join("to").to_string_lossy().into(),
+        name: "in".into(),
+    };
+    let there = folder.join("to").join("in").join("a.txt");
+    let put = |desk: &mut Desk, moves, words: &str| {
+        let work = Work::Put {
+            files: vec![file.clone()],
+            to: to.clone(),
+            moves,
+        };
+        desk.browser.work(&mut desk.ui, work);
+        desk.wait_for(words);
+    };
+    let is = || (file.exists(), there.exists());
+    put(&mut desk, true, "Moved 1 item to in");
+    assert_eq!(is(), (false, true));
+    assert!(desk.press("cmd-z"));
+    desk.wait_for("Undone");
+    assert_eq!(is(), (true, false));
+    put(&mut desk, false, "Copied 1 item to in");
+    assert_eq!(is(), (true, true));
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+#[test]
 fn nothing_is_offered_when_nothing_is_newer() {
     let mut desk = Desk::new();
     let looks = desk.looks(vec![Ok(None)]);

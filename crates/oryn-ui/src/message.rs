@@ -8,6 +8,7 @@ use std::rc::Rc;
 use organza::{Key, NodeId, Point, PressEvent, Ui};
 use organza_files::SortKey;
 
+use crate::carry::Goal;
 use crate::folder::Place;
 use crate::rename::Letters;
 use crate::system::MAC;
@@ -56,10 +57,23 @@ pub(crate) enum Message {
     CloseSettings,
     /// Look for updates of Oryn, or stop that.
     ToggleUpdates,
-    /// A press on a tile of the files, or beside them.
+    /// A press on a tile of the files, or beside them. When it is `held`, a
+    /// release or a drag follows.
     Press {
         tile: Option<NodeId>,
         press: PressEvent,
+        held: bool,
+    },
+    /// The button was let go where it was pressed.
+    Release,
+    /// The files that a press took hold of are dragged, and are here now.
+    Carry(Point),
+    /// Files are over this place now, or over none.
+    Over(Option<Goal>),
+    /// The files that a press took hold of were let go here.
+    PutDown {
+        goal: Goal,
+        moves: bool,
     },
     /// Move the cursor, and stretch the selection to it if `extend`.
     Step {
@@ -121,6 +135,14 @@ impl Message {
     /// or an index of a pane needs it, as another one may be active by then.
     pub fn in_pane(self, list: NodeId) -> Message {
         Message::InPane(list, Box::new(self))
+    }
+
+    /// Whether the user does something with it, and not only goes on with the press before.
+    pub fn is_new(&self) -> bool {
+        !matches!(
+            self,
+            Message::Release | Message::Carry(_) | Message::Over(_)
+        )
     }
 }
 

@@ -360,7 +360,7 @@ impl Window {
 }
 
 /// Whether files can be put into the folder.
-fn can_change(open: &Open) -> bool {
+pub(super) fn can_change(open: &Open) -> bool {
     open.is_here() && open.gone.is_none()
 }
 
@@ -379,7 +379,7 @@ fn names(open: &Open, entries: impl Iterator<Item = u32>) -> Selected {
     }
 }
 
-fn selected(open: &Open) -> Selected {
+pub(super) fn selected(open: &Open) -> Selected {
     names(open, chosen(open))
 }
 

@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::print_stderr)]
 
+mod carry;
 mod clash;
 mod delete;
 mod details;
