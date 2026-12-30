@@ -58,6 +58,9 @@ impl Lists {
     /// Asks for the folder that `tab` goes to.
     fn ask(&mut self, tab: &mut Tab, place: Place, travel: Travel) {
         self.ticket += 1;
+        if let Place::At(path) = &place {
+            tab.asked = path.clone();
+        }
         tab.waits_for(self.ticket, travel);
         self.waiting.push_back(ListRequest {
             ticket: self.ticket,
@@ -293,12 +296,11 @@ impl Window {
     /// The pane that is not active, once there was one.
     pub fn other(&self) -> Option<OtherPane> {
         let other = self.other.as_ref()?;
-        let open = other.open();
         Some(OtherPane {
             shown: self.two,
             right: !self.right,
             files: other.view,
-            folder: open.is_here().then(|| open.path().into()),
+            folder: other.tab().path().map(Into::into),
         })
     }
 
@@ -365,10 +367,10 @@ impl Window {
         self.ask_for(Place::At(path), travel);
     }
 
-    /// The path of the folder in front.
+    /// The path of the folder in front, or of the one that was asked for
+    /// until one has come.
     pub fn path(&self) -> Option<&str> {
-        let open = self.pane.open();
-        open.is_here().then(|| open.path())
+        self.pane.tab().path()
     }
 
     /// The folders of all tabs, by their paths. Those of a hidden pane are

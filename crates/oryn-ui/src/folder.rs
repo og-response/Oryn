@@ -225,6 +225,8 @@ pub(crate) enum Travel {
 #[derive(Default)]
 pub(crate) struct Tab {
     pub open: Open,
+    /// The path of the last folder that was asked for.
+    pub asked: String,
     /// Why the last folder did not open.
     pub trouble: Option<String>,
     back: Vec<Stop>,
@@ -247,6 +249,16 @@ impl Tab {
         self.stale =
             travel != Travel::Stay && (self.stale || matches!(self.waits, Some((_, Travel::Stay))));
         self.waits = Some((ticket, travel));
+    }
+
+    /// The path of the open folder, or of the one that was asked for until one has come.
+    pub fn path(&self) -> Option<&str> {
+        let path = if self.open.is_here() {
+            self.open.path()
+        } else {
+            &self.asked
+        };
+        (!path.is_empty()).then_some(path)
     }
 
     /// How the tab gets to the folder of this ticket, if it waits for it.
