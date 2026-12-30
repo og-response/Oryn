@@ -1,7 +1,6 @@
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use serde_json::value::{to_raw_value, RawValue};
-use serde_json::{Map, Value};
 use std::fmt;
 use std::fs;
 use std::io::ErrorKind;
@@ -153,24 +152,20 @@ fn understood(entry: &RawValue) -> Option<RemoteProfile> {
     serde_json::from_str(entry.get()).ok()
 }
 
-/// `profile` as an entry. What the `old` one has besides the values that Oryn knows is kept.
+/// `profile` as an entry. What the `old` one has besides the values that Oryn knows stays as it is
+/// written.
 fn entry(
     profile: &RemoteProfile,
     old: Option<(&RawValue, &RemoteProfile)>,
 ) -> Result<Box<RawValue>> {
-    let mut all = Map::new();
-    if let Some((raw, old)) = old {
-        all = serde_json::from_str(raw.get())?;
-        for key in values(old)?.keys() {
-            all.remove(key);
-        }
-    }
-    all.extend(values(profile)?);
+    let new = to_raw_value(profile)?;
+    let Some((raw, old)) = old else {
+        return Ok(new);
+    };
+    let object = |raw: &RawValue| serde_json::from_str::<json_store::Object>(raw.get());
+    let mut all = object(raw)?;
+    all.update(&object(&to_raw_value(old)?)?, object(&new)?);
     Ok(to_raw_value(&all)?)
-}
-
-fn values(profile: &RemoteProfile) -> serde_json::Result<Map<String, Value>> {
-    serde_json::from_value(serde_json::to_value(profile)?)
 }
 
 /// Where the list really is. A link to a file that is away is an error: that file has the servers.

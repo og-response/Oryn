@@ -392,7 +392,7 @@ fn saved_servers_are_never_lost() {
 fn what_a_newer_oryn_saved_is_kept() {
     let path = profile::get_profiles_file_path().unwrap();
     let nas = r#"{"id":"nas","protocol":"Smb","share": [1.50, "x"],"password":"kept"}"#;
-    let own = r#"{"id":"own","name":"Box","host":"h","port":22,"username":"u","auth_type":"Agent","password":"p","ask":true}"#;
+    let own = r#"{"id":"own","name":"Box","host":"h","port":22,"username":"u","auth_type":"Agent","password":"p","zeta":123456789012345678901234567890,"huge":1e999,"alpha":1.10,"ask":true}"#;
     std::fs::write(&path, format!("[{nas},{own}]")).unwrap();
     let mut listed = profile::load_profiles().unwrap();
     assert_eq!(listed.len(), 1);
@@ -402,7 +402,8 @@ fn what_a_newer_oryn_saved_is_kept() {
     assert_eq!(profile::save_profile(server).unwrap().len(), 1);
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(text.contains(nas), "{text}");
-    assert!(text.contains(r#""ask":true"#), "{text}");
+    let unknown = r#""zeta":123456789012345678901234567890,"huge":1e999,"alpha":1.10,"ask":true"#;
+    assert!(text.contains(unknown), "{text}");
     assert!(text.contains("renamed") && !text.contains("Box"), "{text}");
     assert!(
         !text.contains(r#""p""#),

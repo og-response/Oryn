@@ -11,7 +11,31 @@ use serde_json::Value;
 
 /// A JSON object as it stands in its file: the keys in their order, and each value as it is written.
 #[derive(Default)]
-struct Object(Vec<(String, Box<RawValue>)>);
+pub(crate) struct Object(Vec<(String, Box<RawValue>)>);
+
+impl Object {
+    /// Changes a value in its place, or adds it at the end.
+    fn set(&mut self, key: &str, value: Box<RawValue>) {
+        let mut found = false;
+        // A key that is there twice counts as its last one says.
+        for (_, old) in self.0.iter_mut().filter(|(name, _)| name == key) {
+            old.clone_from(&value);
+            found = true;
+        }
+        if !found {
+            self.0.push((key.into(), value));
+        }
+    }
+
+    /// Takes the values of `new`. A value that only `old` has goes, and all others stay.
+    pub(crate) fn update(&mut self, old: &Object, new: Object) {
+        let has = |object: &Object, key: &str| object.0.iter().any(|(name, _)| name == key);
+        self.0.retain(|(key, _)| !has(old, key) || has(&new, key));
+        for (key, value) in new.0 {
+            self.set(&key, value);
+        }
+    }
+}
 
 impl<'de> Deserialize<'de> for Object {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -116,16 +140,7 @@ pub fn set<T: Serialize + ?Sized>(path: &Path, key: &str, value: &T) -> io::Resu
         }
         Err(error) => return Err(error),
     };
-    let value = to_raw_value(value)?;
-    let mut found = false;
-    // A key that is there twice counts as its last one says.
-    for (_, old) in object.0.iter_mut().filter(|(name, _)| name == key) {
-        old.clone_from(&value);
-        found = true;
-    }
-    if !found {
-        object.0.push((key.into(), value));
-    }
+    object.set(key, to_raw_value(value)?);
     save(path, &object)
 }
 
