@@ -12,7 +12,7 @@ fn the_view_panel_changes_the_view_and_says_which_one_is_on() {
     stage.open_view_panel();
     assert_eq!(stage.button("Grid").value, AccessValue::Toggled(true));
     stage.click("List");
-    assert_eq!(stage.window.view().mode, Mode::List);
+    assert_eq!(stage.window.file_view().mode, Mode::List);
     assert_eq!(stage.button("List").value, AccessValue::Toggled(true));
     assert!(
         stage.node(Role::Group, "Row height").is_some(),
@@ -184,5 +184,9 @@ fn the_keys_of_the_views_work_in_the_panel_that_shows_them() {
     let at = stage.middle("Work");
     stage.press_with(PointerButton::Secondary, at);
     stage.key_with("2", COMMAND);
-    assert_eq!(stage.window.view().mode, Mode::List, "a menu has the keys");
+    assert_eq!(
+        stage.window.file_view().mode,
+        Mode::List,
+        "a menu has the keys"
+    );
 }

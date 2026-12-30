@@ -26,7 +26,7 @@ mod run {
     use organza::{EditCommand, Event, Key, KeyModifiers, Role, WindowOptions, point};
     use organza_desktop::Headless;
     use oryn_ui::host::{Browser, list};
-    use oryn_ui::{Mode, View};
+    use oryn_ui::{FileView, Mode, View};
 
     const COMMAND: KeyModifiers = KeyModifiers {
         shift: false,
@@ -43,13 +43,14 @@ mod run {
             height: 900.,
             ..Default::default()
         };
-        let view = View {
+        let view = View::default();
+        let files = FileView {
             mode,
-            ..View::default()
+            ..FileView::default()
         };
         let start = Instant::now();
         let mut app = Headless::new(&options, 2., |ui| {
-            Box::new(Browser::new(ui, folder, None, view, || {}))
+            Box::new(Browser::new(ui, folder, None, view, files, || {}))
         })
         .expect("a system that can draw");
         app.frame();

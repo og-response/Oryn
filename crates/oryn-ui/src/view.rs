@@ -1,4 +1,4 @@
-//! How the files are shown. One view applies to every folder.
+//! How the window and the files in it are shown.
 
 use organza_files::{Sort, SortKey};
 
@@ -90,18 +90,13 @@ pub(crate) fn sort_arrow(sort: Sort) -> char {
     if sort.descending { '↓' } else { '↑' }
 }
 
-/// The least and the greatest [`View::icon`].
+/// The least and the greatest [`FileView::icon`].
 pub(crate) const ICON: (f32, f32) = (64., 220.);
 
-/// Everything the user chose about the look of the window.
+/// What the user chose about the look of the window.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct View {
     pub theme: Theme,
-    pub mode: Mode,
-    pub sort: Sort,
-    pub row: RowHeight,
-    /// The width of a picture in the grid, in logical pixels, from 64 to 220.
-    pub icon: f32,
     pub sidebar: bool,
     pub details: bool,
 }
@@ -110,12 +105,29 @@ impl Default for View {
     fn default() -> View {
         View {
             theme: Theme::default(),
+            sidebar: true,
+            details: true,
+        }
+    }
+}
+
+/// How the files are shown. It applies to every folder.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FileView {
+    pub mode: Mode,
+    pub sort: Sort,
+    pub row: RowHeight,
+    /// The width of a picture in the grid, in logical pixels, from 64 to 220.
+    pub icon: f32,
+}
+
+impl Default for FileView {
+    fn default() -> FileView {
+        FileView {
             mode: Mode::default(),
             sort: Sort::default(),
             row: RowHeight::default(),
             icon: 112.,
-            sidebar: true,
-            details: true,
         }
     }
 }

@@ -9,7 +9,9 @@ use organza::{
     Role, Ui, WindowCommand, div, point, size,
 };
 use organza_files::{Entry, ListingBuilder};
-use oryn_ui::{Crumb, Folder, Mode, Place, PlaceGroup, PlaceKind, SidebarPlace, View, Window};
+use oryn_ui::{
+    Crumb, FileView, Folder, Mode, Place, PlaceGroup, PlaceKind, SidebarPlace, View, Window,
+};
 
 pub const SHIFT: KeyModifiers = KeyModifiers {
     shift: true,
@@ -96,9 +98,9 @@ impl Stage {
 
     /// The window with the folder at `path` open.
     pub fn at(mode: Mode, path: &str) -> Stage {
-        let view = View {
+        let files = FileView {
             mode,
-            ..View::default()
+            ..FileView::default()
         };
         let mut ui = Ui::new(
             Box::new(FakeText::default()),
@@ -116,7 +118,7 @@ impl Stage {
             title: String::new(),
             places: vec![home],
         }];
-        let mut window = Window::new(&mut ui, places, view);
+        let mut window = Window::new(&mut ui, places, View::default(), files);
         window.visit(path);
         let mut stage = Stage {
             ui,

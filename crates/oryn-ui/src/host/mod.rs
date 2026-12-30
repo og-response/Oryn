@@ -44,12 +44,16 @@ pub struct Newer {
 pub fn run(start: Start) -> ! {
     let notes = notes();
     let file = notes.join("state");
-    let State { mut view, folder } = State::load(&file);
+    let State {
+        mut view,
+        mut files,
+        folder,
+    } = State::load(&file);
     if !organza_desktop::dark_appearance() {
         view.theme = Theme::Light;
     }
     view.theme = start.theme.unwrap_or(view.theme);
-    view.mode = start.mode.unwrap_or(view.mode);
+    files.mode = start.mode.unwrap_or(files.mode);
     let folder = first_folder([start.folder, folder, start.last]);
     let options = WindowOptions {
         title: "Oryn".into(),
@@ -65,7 +69,7 @@ pub fn run(start: Start) -> ! {
     };
     organza_desktop::run(options, move |ui| {
         let wake = || organza_desktop::on_main(|ui| ui.wake_at(Instant::now()));
-        let mut browser = Browser::new(ui, &folder, start.pins.as_deref(), view, wake);
+        let mut browser = Browser::new(ui, &folder, start.pins.as_deref(), view, files, wake);
         browser.notes = Some(notes.clone());
         if let Some(look) = start.updates {
             browser.look_for_newer(look);
@@ -155,6 +159,7 @@ impl App for Program {
         let window = &self.browser.window;
         let state = State {
             view: window.view(),
+            files: window.file_view(),
             folder: window.path().map(PathBuf::from),
         };
         if let Err(error) = state.save(&self.file) {

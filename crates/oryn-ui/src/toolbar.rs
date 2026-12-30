@@ -10,7 +10,7 @@ use crate::header::Look;
 use crate::icons::Glyph;
 use crate::kit::{Kit, at, enable, line, show};
 use crate::message::Message;
-use crate::view::{Mode, View};
+use crate::view::Mode;
 
 const HEIGHT: f32 = 34.;
 /// The most folders of a path that are shown, in a wide window and in a narrow one.
@@ -255,22 +255,23 @@ impl Toolbar {
     }
 
     /// Shows the name and the icon of the view, and whether the details are open.
-    pub fn show_view(&self, ui: &mut Ui, view: &View) {
-        let (kit, label) = (&self.kit, view.mode.label());
+    pub fn show_view(&self, ui: &mut Ui, mode: Mode, details: bool) {
+        let (kit, label) = (&self.kit, mode.label());
         ui.set_access(at(&self.view), |a| a.label = Some(format!("View: {label}")));
         ui.set_text(at(&self.view_word), label);
-        if let Some(icon) = kit.icons.get(view.mode.glyph()) {
+        if let Some(icon) = kit.icons.get(mode.glyph()) {
             ui.set_icon(at(&self.view_icon), icon);
         }
-        let on = view.details;
         let fill = match self.look {
             Look::Plain => kit.colors.field,
             Look::Capsules => kit.colors.segment,
         };
-        ui.set_access(at(&self.details), |a| a.value = AccessValue::Toggled(on));
+        ui.set_access(at(&self.details), |a| {
+            a.value = AccessValue::Toggled(details)
+        });
         ui.set_paint(at(&self.details), |p| {
-            p.bg = if on { fill } else { Color::TRANSPARENT };
-            p.text_color = Some(if on {
+            p.bg = if details { fill } else { Color::TRANSPARENT };
+            p.text_color = Some(if details {
                 kit.colors.text
             } else {
                 kit.colors.muted

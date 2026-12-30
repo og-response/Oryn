@@ -15,7 +15,7 @@ use crate::kit::{Kit, SMALL, at, line, show};
 use crate::message::{Message, Step};
 use crate::pictures::Pictures;
 use crate::symbol::{Frame, Symbol};
-use crate::view::{Mode, View, sort_arrow};
+use crate::view::{FileView, Mode, sort_arrow};
 
 /// The widths of the date and the size in the list, and the gap before each.
 const DATE: f32 = 160.;
@@ -159,7 +159,7 @@ impl Files {
     }
 
     /// The view changed: other tiles, or another sort.
-    pub fn restyle(&mut self, ui: &mut Ui, view: &View) {
+    pub fn restyle(&mut self, ui: &mut Ui, view: &FileView) {
         self.grid.clear(ui);
         self.grid.set_shape(match view.mode {
             Mode::List => GridShape::rows(view.row.sizes().0)
@@ -176,7 +176,7 @@ impl Files {
     }
 
     /// Shows by which column the files are sorted.
-    pub fn show_titles(&self, ui: &mut Ui, view: &View) {
+    pub fn show_titles(&self, ui: &mut Ui, view: &FileView) {
         show(
             ui,
             at(&self.slots.header),
@@ -281,7 +281,13 @@ impl Files {
     /// Brings the tiles in line with the scroll, the size of the view and the
     /// files. Does next to nothing when none of them changed, so it runs in
     /// every frame. Returns whether the files in view may be others.
-    pub fn settle(&mut self, ui: &mut Ui, open: &Open, view: &View, pictures: &Pictures) -> bool {
+    pub fn settle(
+        &mut self,
+        ui: &mut Ui,
+        open: &Open,
+        view: &FileView,
+        pictures: &Pictures,
+    ) -> bool {
         let kit = &self.kit;
         let filled = self
             .grid
@@ -335,7 +341,7 @@ fn thumb(size: f32) -> Frame {
 }
 
 impl Tile {
-    fn new(kit: &Kit, view: &View) -> (El, Tile) {
+    fn new(kit: &Kit, view: &FileView) -> (El, Tile) {
         let tile = Tile {
             selected: false,
             symbol: Symbol::default(),

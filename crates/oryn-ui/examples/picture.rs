@@ -7,7 +7,7 @@ use std::time::Duration;
 use organza::WindowOptions;
 use organza_desktop::Headless;
 use oryn_ui::host::Browser;
-use oryn_ui::{Mode, Theme, View};
+use oryn_ui::{FileView, Mode, Theme, View};
 
 const SIZE: (u32, u32) = (1440, 900);
 const FRAMES: usize = 120;
@@ -19,11 +19,11 @@ fn main() -> std::io::Result<()> {
         eprintln!("usage: picture <folder> <file> [--light] [--list]");
         std::process::exit(2);
     };
-    let mut view = View::default();
+    let (mut view, mut files_view) = (View::default(), FileView::default());
     for option in options {
         match option.as_str() {
             "--light" => view.theme = Theme::Light,
-            "--list" => view.mode = Mode::List,
+            "--list" => files_view.mode = Mode::List,
             other => eprintln!("{other} is no option"),
         }
     }
@@ -34,7 +34,7 @@ fn main() -> std::io::Result<()> {
         ..Default::default()
     };
     let mut app = Headless::new(&options, 1., |ui| {
-        Box::new(Browser::new(ui, &folder, None, view, || {}))
+        Box::new(Browser::new(ui, &folder, None, view, files_view, || {}))
     })?;
     // The folder and its pictures are read on threads.
     for _ in 0..FRAMES {

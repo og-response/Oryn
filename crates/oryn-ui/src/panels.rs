@@ -10,7 +10,7 @@ use organza_files::SortKey;
 use crate::kit::{Kit, Segments, at, show};
 use crate::message::Message;
 use crate::system;
-use crate::view::{ICON, Mode, RowHeight, VIEWS, View, ViewInfo, sort_arrow};
+use crate::view::{FileView, ICON, Mode, RowHeight, VIEWS, ViewInfo, sort_arrow};
 
 const SORTS: [(&str, SortKey); 3] = [
     ("Name", SortKey::Name),
@@ -36,7 +36,7 @@ impl ViewPanel {
     const WIDTH: f32 = 396.;
 
     /// Opens the panel under `button`, with their right edges in line.
-    pub fn open(ui: &mut Ui, kit: &Kit, button: NodeId, view: &View) -> ViewPanel {
+    pub fn open(ui: &mut Ui, kit: &Kit, button: NodeId, view: &FileView) -> ViewPanel {
         let (sorts, rows, size) = (Segments::new(3), Segments::new(3), Slot::default());
         let (list, grid) = (Slot::default(), Slot::default());
         let views: [(Slot, Slot); VIEWS.len()] = Default::default();
@@ -93,7 +93,7 @@ impl ViewPanel {
     }
 
     /// Shows the view and the options as they are now.
-    pub fn show(&self, ui: &mut Ui, view: &View) {
+    pub fn show(&self, ui: &mut Ui, view: &FileView) {
         for (info, slots) in VIEWS.iter().zip(&self.views) {
             self.mark(ui, slots, info.mode == view.mode);
         }

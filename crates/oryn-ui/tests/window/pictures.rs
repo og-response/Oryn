@@ -103,7 +103,7 @@ fn a_drag_of_the_slider_has_few_pictures_made_again() {
         made += stage.make_pictures().len();
         assert_eq!(stage.pictures(), 2);
     }
-    assert!(stage.window.view().icon > 210.);
+    assert!(stage.window.file_view().icon > 210.);
     assert_eq!(made, 2 * 6, "from 64 to 220 points in steps of 28");
 }
 
