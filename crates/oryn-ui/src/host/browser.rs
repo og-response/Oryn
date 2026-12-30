@@ -1,3 +1,5 @@
+use std::ffi::{OsStr, OsString};
+use std::fs::{DirEntry, Metadata};
 use std::io::{self, ErrorKind};
 use std::path::{Component, Path, PathBuf, is_separator};
 use std::sync::Arc;
@@ -6,10 +8,12 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use crate::kind::is_app;
 use crate::system::{MAC, WINDOWS};
 use crate::{
-    Contents, Crumb, FileView, Folder, ListRequest, PictureRequest, PictureTicket, PlaceGroup,
-    PlaceKind, ReadRequest, Selected, Setting, Settings, SidebarPlace, View, Window, Work, items,
+    Contents, Crumb, FileView, Folder, FoundPath, ListRequest, PictureRequest, PictureTicket,
+    PlaceGroup, PlaceKind, ReadRequest, Selected, Setting, Settings, SidebarPlace, View, Window,
+    Work, items,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
@@ -38,7 +42,7 @@ enum Answer {
     },
     Pictured(PictureTicket, Option<Image>),
     Read(u32, Result<Contents, String>),
-    Found(u32, Result<PathBuf, String>),
+    Found(u32, Result<FoundPath, String>),
     Closed(String),
     Work(News),
     Looked(Result<Option<Newer>, String>),
@@ -315,8 +319,13 @@ impl Browser {
                 self.cut = if moves { files } else { Vec::new() };
                 return;
             }
-            Work::FindFolder { ticket, path } => {
-                let find = move |_: &Outbox| Answer::Found(ticket, find_folder(&path));
+            Work::FindFolder {
+                ticket,
+                path,
+                opens,
+            } => {
+                let at = if opens { shown_at } else { folder_at };
+                let find = move |_: &Outbox| Answer::Found(ticket, find(&path, at));
                 return self.outbox.start(find);
             }
             Work::ChooseFolder {
@@ -328,8 +337,8 @@ impl Browser {
                 let dialog = FileDialog::folder().title(title).button(button);
                 let outbox = self.outbox.clone();
                 return ui.choose_files(dialog.start_in(start), move |_, to| {
-                    let to = to.into_iter().next().ok_or_else(String::new);
-                    outbox.send(Answer::Found(ticket, to));
+                    let to = to.into_iter().next().map(FoundPath::from);
+                    outbox.send(Answer::Found(ticket, to.ok_or_else(String::new)));
                 });
             }
             Work::Send { files, moves, to } => Task::Put {
@@ -527,7 +536,7 @@ impl Browser {
                 self.reading -= 1;
                 self.window.read(ui, ticket, contents);
             }
-            Answer::Found(ticket, to) => self.window.found(ui, ticket, to),
+            Answer::Found(ticket, found) => self.window.found(ui, ticket, found),
             Answer::Closed(words) => self.window.say(ui, words),
             Answer::Looked(found) => self.looked(ui, found),
             Answer::Installed(newer, Ok(app)) => {
@@ -634,53 +643,116 @@ pub fn list(path: &Path) -> Result<Folder, String> {
     })
 }
 
-/// The folder that a user means with `path`, or why it is none. A name may end
-/// in a space, so the path without the spaces around it, and without the quotes
-/// that Windows copies it with, comes second.
-fn find_folder(path: &str) -> Result<PathBuf, String> {
+/// What a user means with `path`, as `at` finds it, or why it is nothing. A name
+/// may end in a space, so the path without the spaces around it, and without the
+/// quotes that Windows and terminals copy it with, comes second.
+fn find(path: &str, at: fn(&str) -> Result<FoundPath, String>) -> Result<FoundPath, String> {
     let bare = path.trim();
-    let quoted = bare.strip_prefix('"').and_then(|p| p.strip_suffix('"'));
-    let bare = quoted.unwrap_or(bare);
+    let inside = |quote| bare.strip_prefix(quote)?.strip_suffix(quote);
+    let bare = inside('"').or_else(|| inside('\'')).unwrap_or(bare);
     // Windows finds a folder without the space at its end, but no file in it.
     if bare != path
         && !WINDOWS
-        && let Ok(folder) = folder_at(path)
+        && let Ok(found) = at(path)
     {
-        return Ok(folder);
+        return Ok(found);
     }
-    folder_at(bare)
+    at(bare)
 }
 
-/// The folder at `path`, which has to be whole or to start with ~ for the home
-/// folder, or why there is none.
-fn folder_at(path: &str) -> Result<PathBuf, String> {
-    let in_home = path.strip_prefix('~');
-    let in_home = in_home.filter(|rest| rest.is_empty() || rest.starts_with(is_separator));
-    let path = match in_home {
-        Some(rest) => home().join(rest.trim_start_matches(is_separator)),
-        None => path.into(),
-    };
-    if !path.is_absolute() {
-        return Err(if WINDOWS {
-            r"Write the whole path, such as C:\Work.".into()
-        } else {
-            "Write the whole path, starting with / or ~.".into()
-        });
-    }
-    let cannot = |error: io::Error| match error.kind() {
-        ErrorKind::NotFound | ErrorKind::NotADirectory => "There is no such folder.".into(),
-        _ => format!("Cannot open this folder: {}", why(&error)),
-    };
+/// The folder at `path`, or why there is none.
+fn folder_at(path: &str) -> Result<FoundPath, String> {
+    let path = whole(path)?;
+    let cannot = |error| cannot_open(&error, "There is no such folder.");
     if !path.metadata().map_err(cannot)?.is_dir() {
         return Err("This is a file, not a folder.".into());
     }
-    // As a pane writes the path, so that the new files are selected in it. A
-    // path in other capitals or through a link stays another one.
-    let folder: PathBuf = path.components().collect();
+    Ok(tidy(&path).map_err(cannot)?.into())
+}
+
+/// The folder to show for `path`, or why it cannot be shown. For a file, and for
+/// an application, which opens as a file does, it is the folder that it is in.
+fn shown_at(path: &str) -> Result<FoundPath, String> {
+    let path = whole(path)?;
+    let cannot = |error| cannot_open(&error, "There is no such folder or file.");
+    let folder = path.metadata().map_err(cannot)?.is_dir();
+    let name = path.file_name();
+    let file = name.filter(|name| !folder || is_app(&name.to_string_lossy()));
+    let Some((name, parent)) = file.zip(path.parent()) else {
+        let folder = tidy(&path).map_err(cannot)?;
+        folder.read_dir().map_err(cannot)?;
+        return Ok(folder.into());
+    };
+    let name = own_name(parent, name).map_err(cannot)?;
+    Ok(FoundPath {
+        folder: tidy(parent).map_err(cannot)?,
+        file: Some(name.to_string_lossy().into()),
+    })
+}
+
+/// The path that a user wrote, which has to be whole or to start with ~ for the
+/// home folder.
+fn whole(path: &str) -> Result<PathBuf, String> {
+    let in_home = path.strip_prefix('~');
+    let in_home = in_home.filter(|rest| rest.is_empty() || rest.starts_with(is_separator));
+    let path: PathBuf = match in_home {
+        Some(rest) => home().join(rest.trim_start_matches(is_separator)),
+        None => path.into(),
+    };
+    if path.is_absolute() {
+        return Ok(path);
+    }
+    Err(if WINDOWS {
+        r"Write the whole path, such as C:\Work.".into()
+    } else {
+        "Write the whole path, starting with / or ~.".into()
+    })
+}
+
+fn cannot_open(error: &io::Error, none: &str) -> String {
+    match error.kind() {
+        ErrorKind::NotFound | ErrorKind::NotADirectory => none.into(),
+        _ => format!("Cannot open this folder: {}", why(error)),
+    }
+}
+
+/// The path of a folder as a pane writes it, so that the files are selected in
+/// it. One in other capitals or through a link stays another one.
+fn tidy(folder: &Path) -> io::Result<PathBuf> {
+    let folder: PathBuf = folder.components().collect();
     if folder.components().any(|part| part == Component::ParentDir) {
-        return organza_files::real_path(&folder).map_err(cannot);
+        return organza_files::real_path(&folder);
     }
     Ok(folder)
+}
+
+/// How the folder itself writes the name of a file in it. Most disks of macOS and
+/// Windows find it in other capitals too, and macOS with its accents apart.
+fn own_name(folder: &Path, name: &OsStr) -> io::Result<OsString> {
+    let file = folder.join(name).symlink_metadata()?;
+    let mut own = name.to_owned();
+    for entry in folder.read_dir()?.flatten() {
+        if entry.file_name() == name {
+            return Ok(name.to_owned());
+        }
+        if is_same(&entry, &file, name) {
+            own = entry.file_name();
+        }
+    }
+    Ok(own)
+}
+
+#[cfg(unix)]
+fn is_same(entry: &DirEntry, file: &Metadata, _: &OsStr) -> bool {
+    use std::os::unix::fs::{DirEntryExt, MetadataExt};
+
+    entry.ino() == file.ino()
+}
+
+#[cfg(not(unix))]
+fn is_same(entry: &DirEntry, _: &Metadata, name: &OsStr) -> bool {
+    let folded = |name: &OsStr| crate::system::folded(&name.to_string_lossy());
+    folded(&entry.file_name()) == folded(name)
 }
 
 fn trail(path: &Path) -> Vec<Crumb> {

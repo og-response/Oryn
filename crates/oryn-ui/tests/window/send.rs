@@ -1,5 +1,7 @@
 //! The dialog that asks where files are copied or moved to.
 
+use std::path::PathBuf;
+
 use organza::{AccessValue, EditCommand, Event, PointerButton, Role, size};
 use oryn_ui::{Mode, Selected, Work};
 
@@ -38,7 +40,11 @@ fn retype(stage: &mut Stage, path: &str) {
 /// The ticket and the path of the folder that the host is to look for.
 fn looks(stage: &mut Stage) -> (u32, String) {
     match stage.window.next_work() {
-        Some(Work::FindFolder { ticket, path }) => (ticket, path),
+        Some(Work::FindFolder {
+            ticket,
+            path,
+            opens: false,
+        }) => (ticket, path),
         work => panic!("it does not look: {work:?}"),
     }
 }
@@ -60,7 +66,7 @@ fn choose(stage: &mut Stage, right: (&str, &str, &str)) -> u32 {
 }
 
 fn answer(stage: &mut Stage, ticket: u32, to: Result<&str, &str>) {
-    let to = to.map(Into::into).map_err(Into::into);
+    let to = to.map(|to| PathBuf::from(to).into()).map_err(Into::into);
     stage.window.found(&mut stage.ui, ticket, to);
     stage.settle();
 }
