@@ -103,24 +103,34 @@ pub fn delete_file(session: &RemoteSession, remote_path: &str) -> Result<()> {
 
 pub fn delete_dir_recursive(session: &RemoteSession, remote_path: &str) -> Result<()> {
     let path = Path::new(remote_path);
-    if let Ok(entries) = session.read_dir(path) {
-        for (sub_path, stat) in entries {
+    let mut inside = None;
+    if let Ok(listing) = session.list(path) {
+        if !listing.left_out.is_empty() {
+            bail!(
+                "{remote_path} has names that Oryn cannot use here, so nothing in it was deleted: {:?}",
+                listing.left_out
+            );
+        }
+        for (sub_path, stat) in listing.entries {
             let fname = sub_path.file_name().unwrap_or_default().to_string_lossy();
             if fname == "." || fname == ".." {
                 continue;
             }
             let sub_path_str = sub_path.to_string_lossy().to_string();
             if stat.is_dir {
-                let _ = delete_dir_recursive(session, &sub_path_str);
+                if let Err(e) = delete_dir_recursive(session, &sub_path_str) {
+                    inside.get_or_insert(e);
+                }
             } else {
                 let _ = session.unlink(&sub_path);
             }
         }
     }
-    session
-        .rmdir(path)
-        .with_context(|| format!("Failed to remove remote directory: {}", remote_path))?;
-    Ok(())
+    // What stayed inside says more than that the folder is not empty.
+    session.rmdir(path).map_err(|e| {
+        let what = format!("Failed to remove remote directory: {remote_path}");
+        inside.unwrap_or(e).context(what)
+    })
 }
 
 pub fn download_file(

@@ -11,7 +11,7 @@ use suppaftp::{FtpError, FtpResult, RustlsConnector, RustlsFtpStream, Status};
 
 use super::error::ConnectError;
 use super::profile::{Protocol, RemoteProfile};
-use super::session::RemoteStat;
+use super::session::{Listing, RemoteStat};
 use super::tcp;
 
 #[cfg(feature = "test-support")]
@@ -21,7 +21,7 @@ const MAX_LIST_LINES: usize = 200_000;
 const MAX_LIST_BYTES: u64 = 64 << 20;
 const MIN_BYTES_PER_WINDOW: u64 = 4096;
 
-fn list_limits() -> (usize, u64) {
+pub(super) fn list_limits() -> (usize, u64) {
     #[cfg(feature = "test-support")]
     if let Some(limits) = test_support::list_limits() {
         return limits;
@@ -187,7 +187,6 @@ fn entry(dir: &Path, line: &str) -> Option<(PathBuf, RemoteStat)> {
     let name = file.name();
     let unclear = file.is_symlink() && line.matches(" -> ").count() > 1;
     if unclear || !safe_name(name) {
-        tracing::warn!("skipped a server entry with an unsafe or unclear name: {name:?}");
         return None;
     }
     let is_dir = file.is_directory();
@@ -203,6 +202,13 @@ fn entry(dir: &Path, line: &str) -> Option<(PathBuf, RemoteStat)> {
             .map(|d| d.as_secs()),
     };
     Some((dir.join(file.name()), stat))
+}
+
+pub(super) fn too_long(dir: &Path, max_lines: usize) -> anyhow::Error {
+    anyhow!(
+        "The listing of {} has over {max_lines} lines, so Oryn stopped reading it",
+        text(dir)
+    )
 }
 
 fn list_lines(stream: &mut RustlsFtpStream, dir: &Path) -> Result<Vec<String>> {
@@ -228,15 +234,12 @@ fn list_lines(stream: &mut RustlsFtpStream, dir: &Path) -> Result<Vec<String>> {
         .map(str::to_string)
         .collect();
     if lines.len() > max_lines {
-        bail!(
-            "The listing of {} has over {max_lines} lines, so Oryn stopped reading it",
-            text(dir)
-        );
+        return Err(too_long(dir, max_lines));
     }
     Ok(lines)
 }
 
-pub fn read_dir(stream: &mut RustlsFtpStream, dir: &Path) -> Result<Vec<(PathBuf, RemoteStat)>> {
+pub fn list(stream: &mut RustlsFtpStream, dir: &Path) -> Result<Listing> {
     let lines = list_lines(stream, dir)?;
     let unreadable = |line: &String| !line.starts_with("total ") && parse(line).is_none();
     if !lines.is_empty() && lines.iter().all(unreadable) {
@@ -246,7 +249,17 @@ pub fn read_dir(stream: &mut RustlsFtpStream, dir: &Path) -> Result<Vec<(PathBuf
             lines[0]
         );
     }
-    Ok(lines.iter().filter_map(|line| entry(dir, line)).collect())
+    let mut listing = Listing::default();
+    for line in &lines {
+        match (entry(dir, line), parse(line)) {
+            (Some(found), _) => listing.entries.push(found),
+            (None, Some(file)) if !matches!(file.name(), "." | "..") => {
+                listing.left_out.push(file.name().into())
+            }
+            _ => {}
+        }
+    }
+    Ok(listing)
 }
 
 pub fn stat(stream: &mut RustlsFtpStream, path: &Path, follow: bool) -> Result<RemoteStat> {
@@ -256,7 +269,8 @@ pub fn stat(stream: &mut RustlsFtpStream, path: &Path, follow: bool) -> Result<R
             ..RemoteStat::default()
         });
     };
-    let found = read_dir(stream, dir)?
+    let found = list(stream, dir)?
+        .entries
         .into_iter()
         .find(|(found, _)| found.file_name() == Some(name))
         .map(|(_, stat)| stat)

@@ -11,6 +11,10 @@ use oryn_core::services::remote::ftp::test_support;
 use oryn_core::services::remote::profile::{AuthMethod, RemoteProfile};
 use oryn_core::services::remote::session::RemoteSession;
 use oryn_core::services::remote::ConnectError;
+#[cfg(unix)]
+use oryn_core::services::remote::{mount, transfer};
+#[cfg(unix)]
+use oryn_core::vfs::VfsRouter;
 
 use common::{fingerprint, keygen, serve, start_sshd};
 
@@ -86,21 +90,58 @@ fn a_server_that_goes_silent_later_is_given_up() {
 
 #[cfg(unix)]
 #[test]
-fn unsafe_names_from_a_server_are_not_listed() {
+fn odd_names_are_listed_copied_aloud_and_deleted() {
+    let root = tempfile::tempdir().unwrap();
+    let Some((_sshd, profile)) = start_sshd(root.path()) else {
+        return;
+    };
+    let served = root.path().join("served");
+    std::fs::create_dir_all(served.join("inner")).unwrap();
+    let names = [".hidden", "a\nb", "a\\b.txt", "good.txt", "inner"];
+    for name in &names[..4] {
+        std::fs::write(served.join(name), "bytes").unwrap();
+        std::fs::write(served.join("inner").join(name), "bytes").unwrap();
+    }
+    let session = connect(&profile, root.path()).unwrap();
+    let mut listing = session.list(&served).unwrap();
+    listing.entries.sort_by(|a, b| a.0.cmp(&b.0));
+    let paths: Vec<_> = listing.entries.into_iter().map(|(path, _)| path).collect();
+    assert_eq!(paths, names.map(|name| served.join(name)));
+    assert!(listing.left_out.is_empty());
+
+    let id = "odd-names";
+    let served_text = served.to_str().unwrap();
+    mount::mount(id, "odd", Arc::new(parking_lot::Mutex::new(session)));
+    let from = mount::remote_path(id, served_text);
+    let out = root.path().join("out");
+    let copied = VfsRouter::new().copy_dir_out(from.to_str().unwrap(), &out, false, &|| false);
+    let error = copied.unwrap_err().to_string();
+    assert!(error.contains("a\\b.txt"), "{error}");
+    assert!(out.join("good.txt").is_file());
+
+    let failed = transfer::remove(id, &[served_text.into()]);
+    mount::unmount(id);
+    assert!(failed.is_empty(), "{failed:?}");
+    assert!(!served.exists());
+}
+
+#[test]
+fn a_listing_without_end_is_refused() {
     let root = tempfile::tempdir().unwrap();
     let Some((_sshd, profile)) = start_sshd(root.path()) else {
         return;
     };
     let served = root.path().join("served");
     std::fs::create_dir(&served).unwrap();
-    for name in ["good.txt", "..\\up", "a\nDELE b", ".hidden"] {
-        std::fs::write(served.join(name), "").unwrap();
+    for n in 0..8 {
+        std::fs::write(served.join(n.to_string()), "").unwrap();
     }
     let session = connect(&profile, root.path()).unwrap();
-    let mut listed = session.read_dir(&served).unwrap();
-    listed.sort_by(|a, b| a.0.cmp(&b.0));
-    let paths: Vec<_> = listed.into_iter().map(|(path, _)| path).collect();
-    assert_eq!(paths, [served.join(".hidden"), served.join("good.txt")]);
+    test_support::set_list_limits(5, 1 << 20);
+    let error = session.read_dir(&served).unwrap_err().to_string();
+    assert!(error.contains("over 5 lines"), "{error}");
+    test_support::set_list_limits(20, 1 << 20);
+    assert_eq!(session.read_dir(&served).unwrap().len(), 8);
 }
 
 #[test]

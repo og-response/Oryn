@@ -325,6 +325,34 @@ fn a_line_break_never_reaches_a_command() {
     assert_eq!(names(&session, "/"), vec!["nested", "hello.txt"]);
 }
 
+#[cfg(unix)]
+#[test]
+fn a_name_that_is_left_out_is_told() {
+    let root = tempfile::tempdir().unwrap();
+    let server = test_support::start(root.path(), false);
+    let inner = server.served.join("top/inner");
+    std::fs::create_dir_all(&inner).unwrap();
+    std::fs::write(inner.join("a\\b.txt"), "bytes").unwrap();
+    std::fs::write(inner.join("good.txt"), "bytes").unwrap();
+    let id = server.profile.id.clone();
+    let session = RemoteSession::connect(&server.profile).unwrap();
+    mount::mount(&id, "ftp", Arc::new(Mutex::new(session)));
+    let from = mount::remote_path(&id, "/top");
+    let out = root.path().join("out");
+    let copied = VfsRouter::new().copy_dir_out(from.to_str().unwrap(), &out, false, &|| false);
+    let error = copied.unwrap_err().to_string();
+    assert!(error.contains("b.txt"), "{error}");
+    assert!(out.join("inner/good.txt").is_file());
+    let session = mount::session(&id).unwrap();
+    let error = ops::delete_dir_recursive(&session.lock(), "/top").unwrap_err();
+    mount::unmount(&id);
+    assert!(format!("{error:#}").contains("b.txt"), "{error:#}");
+    assert!(
+        inner.join("good.txt").is_file(),
+        "that folder is left whole"
+    );
+}
+
 #[test]
 fn a_name_whose_first_address_is_dead_still_connects() {
     let root = tempfile::tempdir().unwrap();

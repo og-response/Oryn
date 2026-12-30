@@ -5,6 +5,7 @@ use parking_lot::Mutex;
 use sha2::{Digest, Sha256};
 use ssh2::{ErrorCode, MethodType, RenameFlags, Session, Sftp};
 use std::io::{Read, Write};
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use suppaftp::{RustlsConnector, RustlsFtpStream, TlsConnector, TransferStream};
 
@@ -41,6 +42,15 @@ impl From<ssh2::FileStat> for RemoteStat {
             mtime: stat.mtime,
         }
     }
+}
+
+/// What a server lists in a folder.
+#[derive(Debug, Default)]
+pub struct Listing {
+    pub entries: Vec<(PathBuf, RemoteStat)>,
+    /// Names that are not in `entries`, because no path here can stand for them. Work on a whole
+    /// folder has to say so, or it would leave files behind without a word.
+    pub left_out: Vec<String>,
 }
 
 enum Link {
@@ -159,9 +169,13 @@ impl RemoteSession {
     }
 
     pub fn read_dir(&self, dir: &Path) -> Result<Vec<(PathBuf, RemoteStat)>> {
+        Ok(self.list(dir)?.entries)
+    }
+
+    pub fn list(&self, dir: &Path) -> Result<Listing> {
         match &self.link {
-            Link::Sftp { sftp, .. } => read_sftp_dir(sftp, dir),
-            Link::Ftp(ftp) => ftp::read_dir(&mut ftp.lock(), dir),
+            Link::Sftp { sftp, .. } => list_sftp(sftp, dir),
+            Link::Ftp(ftp) => ftp::list(&mut ftp.lock(), dir),
         }
     }
 
@@ -181,14 +195,14 @@ impl RemoteSession {
 
     pub fn realpath(&self, path: &Path) -> Result<PathBuf> {
         match &self.link {
-            Link::Sftp { sftp, .. } => Ok(sftp.realpath(path)?),
+            Link::Sftp { sftp, .. } => unpanicked(|| sftp.realpath(path)),
             Link::Ftp(_) => Ok(path.to_path_buf()),
         }
     }
 
     pub fn readlink(&self, path: &Path) -> Result<PathBuf> {
         match &self.link {
-            Link::Sftp { sftp, .. } => Ok(sftp.readlink(path)?),
+            Link::Sftp { sftp, .. } => unpanicked(|| sftp.readlink(path)),
             Link::Ftp(_) => Err(anyhow!("FTP servers do not report link targets")),
         }
     }
@@ -315,25 +329,45 @@ fn login_error(what: String, error: ssh2::Error) -> ConnectError {
     }
 }
 
-/// The names come from the server, so they are looked at before they are joined to `dir`. A name such
-/// as `../x` or `/x` would lead out of it.
-fn read_sftp_dir(sftp: &Sftp, dir: &Path) -> Result<Vec<(PathBuf, RemoteStat)>> {
+/// ssh2 panics on Windows at a name that is not UTF-8. That is after libssh2 is done with the call, and
+/// the lock of the session is let go on the way, so the session works on.
+fn unpanicked<T>(call: impl FnOnce() -> Result<T, ssh2::Error>) -> Result<T> {
+    match catch_unwind(AssertUnwindSafe(call)) {
+        Ok(answer) => Ok(answer?),
+        Err(_) => Err(anyhow!("The server sent a name that is not UTF-8")),
+    }
+}
+
+/// Whether joining it to a folder leads out of that folder, or it is no name at all. On Windows a
+/// path also takes `\` and `:` for more than a part of a name.
+fn leads_out(name: &str) -> bool {
+    matches!(name, "" | "." | "..")
+        || name.contains(['/', '\0'])
+        || (cfg!(windows) && name.contains(['\\', ':']))
+}
+
+/// The names come from the server, so they are looked at before they are joined to `dir`.
+fn list_sftp(sftp: &Sftp, dir: &Path) -> Result<Listing> {
+    let (max_lines, _) = ftp::list_limits();
     let mut folder = sftp.opendir(dir)?;
-    let mut found = Vec::new();
-    loop {
-        match folder.readdir() {
-            Ok((name, stat)) => {
+    let mut listing = Listing::default();
+    for _ in 0..=max_lines {
+        match catch_unwind(AssertUnwindSafe(|| folder.readdir())) {
+            Ok(Ok((name, stat))) => {
                 let text = name.to_string_lossy();
-                if ftp::safe_name(&text) {
-                    found.push((dir.join(&name), stat.into()));
+                if !leads_out(&text) {
+                    listing.entries.push((dir.join(&name), stat.into()));
                 } else if !matches!(&*text, "." | "..") {
-                    tracing::warn!("skipped a server entry with an unsafe name: {text:?}");
+                    listing.left_out.push(text.into_owned());
                 }
             }
-            Err(e) if e.code() == NO_MORE_FILES => return Ok(found),
-            Err(e) => return Err(e.into()),
+            Ok(Err(e)) if e.code() == NO_MORE_FILES => return Ok(listing),
+            Ok(Err(e)) => return Err(e.into()),
+            // As in `unpanicked`. The next call gives the next name.
+            Err(_) => listing.left_out.push("a name that is not UTF-8".into()),
         }
     }
+    Err(ftp::too_long(dir, max_lines))
 }
 
 /// A server has keys of several kinds and shows one that the client asks for. The kinds that are
@@ -412,6 +446,26 @@ fn fingerprint(key: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names_that_lead_out_of_a_folder_are_known() {
+        for bad in ["", ".", "..", "/x", "../x", "a/b", "nul\0name"] {
+            assert!(leads_out(bad), "{bad:?}");
+        }
+        for good in ["a", "..a", "a b", "a\nb", "ünï"] {
+            assert!(!leads_out(good), "{good:?}");
+        }
+        for odd in ["a\\b", "C:x"] {
+            assert_eq!(leads_out(odd), cfg!(windows), "{odd:?}");
+        }
+    }
+
+    #[test]
+    fn a_panic_of_ssh2_is_an_error() {
+        let answer = unpanicked::<()>(|| panic!("only a test"));
+        assert!(answer.unwrap_err().to_string().contains("not UTF-8"));
+        assert_eq!(unpanicked(|| Ok(1)).unwrap(), 1);
+    }
 
     #[test]
     fn a_fingerprint_is_written_as_ssh_writes_it() {

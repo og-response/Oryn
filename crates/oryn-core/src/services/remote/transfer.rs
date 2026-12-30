@@ -204,7 +204,7 @@ pub fn remove(id: &str, paths: &[String]) -> Vec<(String, String)> {
             Err(err) => Err(err),
         };
         if let Err(err) = result {
-            failed.push((path.clone(), err.to_string()));
+            failed.push((path.clone(), format!("{err:#}")));
         }
     }
     failed

@@ -63,14 +63,18 @@ impl Walk<'_> {
                 .push(format!("{prefix}: folders are nested too deep"));
             return;
         }
-        let entries = match session.read_dir(dir) {
-            Ok(entries) => entries,
+        let listing = match session.list(dir) {
+            Ok(listing) => listing,
             Err(e) => {
                 self.failures.push(format!("{prefix}: {e}"));
                 return;
             }
         };
-        let named = entries.into_iter().filter_map(|(path, stat)| {
+        for name in &listing.left_out {
+            self.failures
+                .push(format!("{prefix}: Oryn cannot use the name {name:?} here"));
+        }
+        let named = listing.entries.into_iter().filter_map(|(path, stat)| {
             let name = path.file_name()?.to_string_lossy().into_owned();
             Some((path, stat, name))
         });
