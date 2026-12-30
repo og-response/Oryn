@@ -848,6 +848,23 @@ fn without_an_open_folder_two_panes_say_why_they_do_not_come() {
 }
 
 #[test]
+fn new_files_are_selected_in_the_other_pane_when_its_folder_comes_after_them() {
+    let mut stage = two(Mode::List);
+    stage.key("tab");
+    stage.window.visit("/home/Work");
+    let late = stage.window.next_list().expect("asked");
+    stage.key("tab");
+    let outcome = made("/home/Work", &["new.txt"]);
+    stage.disk[3].1.push("new.txt".into());
+    stage.window.worked(&mut stage.ui, outcome);
+    let before = folder("/home/Work", &[]);
+    stage.window.listed(&mut stage.ui, late.ticket, Ok(before));
+    stage.settle();
+    assert_eq!(selected(&stage, "left"), ["new.txt"]);
+    assert_eq!(active(&stage), Some("right"));
+}
+
+#[test]
 fn new_files_are_selected_beside_a_pane_that_is_on_its_way_elsewhere() {
     let mut stage = Stage::new(Mode::List);
     toggle(&mut stage);

@@ -96,9 +96,7 @@ impl Window {
         self.jobs.made = outcome.made.clone();
         self.jobs.undo = outcome.undo;
         self.jobs.done = Some(outcome);
-        if let Some(folder) = self.jobs.made.as_ref().map(|made| made.folder.clone()) {
-            self.changed(&folder);
-        }
+        self.list_made();
         self.show_status(ui);
     }
 
@@ -329,6 +327,15 @@ impl Window {
             self.close_dialog(ui);
             self.jobs.asked.extend(work);
             self.ask_next(ui);
+        }
+    }
+
+    /// Has the folder of the files that were just made listed again. One that has
+    /// only now come may have been read before they were there.
+    pub(super) fn list_made(&mut self) {
+        if let Some(made) = &self.jobs.made {
+            let folder = made.folder.clone();
+            self.changed(&folder);
         }
     }
 

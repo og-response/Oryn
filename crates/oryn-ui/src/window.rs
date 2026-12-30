@@ -438,7 +438,10 @@ impl Window {
         }
         let front = index == self.pane.current;
         match self.pane.arrive(ui, index, folder) {
-            Some(arrival) if front => self.show_folder(ui, arrival),
+            Some(arrival) if front => {
+                self.show_folder(ui, arrival);
+                self.list_made();
+            }
             Some(_) => {
                 self.hold_tab(ui);
                 self.show_tabs(ui);
@@ -469,6 +472,7 @@ impl Window {
             && in_view
         {
             other.show_folder(ui, arrival);
+            self.list_made();
         }
         self.list_again_beside();
     }
