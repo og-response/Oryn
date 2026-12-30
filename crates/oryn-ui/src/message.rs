@@ -28,8 +28,6 @@ pub(crate) enum Message {
     CloseThisTab,
     Show(Mode),
     Sort(SortKey),
-    /// Sort the pane with this list of files, which gets active.
-    SortPane(NodeId, SortKey),
     RowHeight(RowHeight),
     /// The width of a picture in the grid, in logical pixels.
     IconSize(f32),
@@ -47,14 +45,15 @@ pub(crate) enum Message {
         at: Point,
     },
     TogglePanes,
-    /// Make the pane with this list of files active, or the other one.
+    /// Make the pane with this list of files active, if it is on the screen.
     Activate(NodeId),
+    /// The same, and then do this in it. In a pane that is hidden by now, nothing.
+    InPane(NodeId, Box<Message>),
     SwitchPane,
     ToggleViewPanel,
     ClosePanel,
-    /// A press on a tile of the list of files, or beside them.
+    /// A press on a tile of the files, or beside them.
     Press {
-        list: NodeId,
         tile: Option<NodeId>,
         press: PressEvent,
     },
@@ -111,6 +110,14 @@ pub(crate) enum Message {
     FocusFilter,
     /// Go on with the files, from the search.
     FocusFiles,
+}
+
+impl Message {
+    /// The message for the pane with this list of files. What speaks of a node
+    /// or an index of a pane needs it, as another one may be active by then.
+    pub fn in_pane(self, list: NodeId) -> Message {
+        Message::InPane(list, Box::new(self))
+    }
 }
 
 /// Where a key moves the cursor.
