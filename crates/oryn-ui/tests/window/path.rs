@@ -56,6 +56,12 @@ fn fields(stage: &Stage) -> Vec<String> {
     found
 }
 
+/// The colour that the text of the field has instead of its usual one.
+fn color(stage: &Stage) -> Option<Color> {
+    let id = field(stage).expect("the field");
+    stage.ui.paint(id).and_then(|paint| paint.text_color)
+}
+
 /// Brings the listing of a folder with one file in it.
 fn list(stage: &mut Stage, ticket: u32, path: &str, name: &str) {
     let there = folder(path, &[name.to_string()]);
@@ -218,10 +224,6 @@ fn what_does_not_open_leaves_the_field_with_its_text_and_says_why() {
         stage.window.set_view(&mut stage.ui, view);
         stage.settle();
         stage.key_with("l", COMMAND);
-        let color = |stage: &Stage| -> Option<Color> {
-            let id = field(stage).expect("the field");
-            stage.ui.paint(id).and_then(|paint| paint.text_color)
-        };
         let usual = color(&stage);
         let ticket = enter(&mut stage, "/home/Wrok");
         refuse(&mut stage, ticket, NONE);
@@ -463,15 +465,20 @@ fn tab_leaves_the_field_for_the_control_beside_it() {
 
 #[test]
 fn a_dialog_and_a_panel_keep_the_key() {
-    let mut stage = typing();
-    stage.key("escape");
-    stage.key("f2");
-    stage.key_with("l", COMMAND);
-    assert_eq!(field(&stage), None);
-    stage.key("escape");
-    stage.open_view_panel();
-    stage.key_with("l", COMMAND);
-    assert_eq!(field(&stage), None);
+    type Act = fn(&mut Stage);
+    let acts: [(&str, Act); 2] = [
+        ("a dialog", |s| s.key("f2")),
+        ("the panel", |s| s.open_view_panel()),
+    ];
+    for (name, open) in acts {
+        let mut stage = Stage::new(Mode::List);
+        stage.click("b.txt");
+        open(&mut stage);
+        let before = (fields(&stage), stage.ui.focused());
+        stage.key_with("l", COMMAND);
+        assert!(!stage.ui.overlays().is_empty(), "{name}");
+        assert_eq!((fields(&stage), stage.ui.focused()), before, "{name}");
+    }
 }
 
 /// Presses a control as a mouse does, or as a screen reader does, which leaves
@@ -621,6 +628,37 @@ fn an_open_panel_shows_that_the_hidden_files_came() {
 }
 
 #[test]
+fn hidden_files_that_a_tab_behind_brings_are_counted_in_the_one_in_front() {
+    let mut stage = Stage::new(Mode::List);
+    stage.change("/home", |names| names.push(".dot".into()));
+    stage.key_with("t", COMMAND);
+    stage.key_with("l", COMMAND);
+    let ticket = enter(&mut stage, "/home/Photos/.secret");
+    say(&mut stage, ticket, "/home/Photos", Some(".secret"));
+    let ticket = stage.window.next_list().expect("a listing").ticket;
+    stage.click_at(stage.middle("home"));
+    assert!(stage.has_text("5 items"));
+    list(&mut stage, ticket, "/home/Photos", ".secret");
+    assert_eq!(stage.window.path(), Some("/home"));
+    assert!(stage.has_text("6 items"));
+}
+
+#[test]
+fn long_names_leave_a_place_to_click() {
+    let mut stage = Stage::new(Mode::List);
+    let name = "a folder with a name that is as long as this one";
+    let long: &'static str = Box::leak(format!("/{name}/{name}/{name}/{name}").into());
+    stage.disk.push((long, Vec::new()));
+    stage.window.visit(long);
+    for width in [1200., 900., 600.] {
+        stage.ui.set_viewport(size(width, 700.), 2.);
+        stage.settle();
+        let empty = stage.button("Type a path").bounds;
+        assert!(empty.w >= 24., "{} at {width}", empty.w);
+    }
+}
+
+#[test]
 fn a_question_of_the_host_gives_the_field_back() {
     let mut stage = typing();
     stage.type_text("/home/Pho");
@@ -721,7 +759,7 @@ fn the_field_goes_on_when_the_window_gets_narrow_and_wide() {
         assert_eq!(text(&stage), long);
         let id = field(&stage).expect("the field");
         assert_eq!(stage.ui.focused(), Some(id));
-        assert!(stage.has_text(NONE));
+        assert!(stage.has_text(NONE) && color(&stage).is_some());
         let seen = stage.ui.input_seen(id).expect("a part of it");
         assert_eq!(seen.end, long.len(), "in a window {width} wide");
         assert!(seen.start > 0);
