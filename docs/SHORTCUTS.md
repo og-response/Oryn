@@ -11,7 +11,10 @@
 | Ctrl+1, Ctrl+2 | Cmd+1, Cmd+2 | List, grid |
 | Ctrl+H | Cmd+Shift+. | Show or hide hidden files |
 | Ctrl+T, Ctrl+W | Cmd+T, Cmd+W | New tab, close tab |
-| F5, F6 | F5, F6 | Copy or move to a folder you choose |
+| Ctrl+\ | Cmd+\ | Two panes, one pane |
+| Tab | Tab | Go to the other pane, from the files of one of two panes; else to the next control |
+| Shift+Tab | Shift+Tab | Go to the control before |
+| F5, F6 | F5, F6 | Copy or move to a folder you choose; with two panes the choice starts in the folder of the other one |
 | Ctrl+C, Ctrl+V | Cmd+C, Cmd+V | Copy, paste |
 | Ctrl+X, then Ctrl+V | Cmd+C, then Cmd+Option+V | Move here |
 | F2 | F2 | Rename |
