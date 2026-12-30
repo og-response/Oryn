@@ -444,6 +444,8 @@ fn a_window_opens_with_the_panes_of_the_one_before() {
     let (root, [left, right]) = folders("again", ["left", "right"]);
     std::fs::write(Path::new(&left).join("in the left"), "").expect("a file");
     std::fs::write(Path::new(&right).join("in the right"), "").expect("a file");
+    std::fs::write(Path::new(&left).join(".dot in the left"), "").expect("a file");
+    std::fs::write(Path::new(&right).join(".dot in the right"), "").expect("a file");
     let file = root.join("state");
     let mut desk = Desk::new();
     desk.browser.window.visit(left.clone());
@@ -454,6 +456,9 @@ fn a_window_opens_with_the_panes_of_the_one_before() {
     desk.browser.window.visit(right.clone());
     desk.wait_for("in the right");
     desk.press("cmd-1");
+    assert!(!desk.shows(".dot"));
+    desk.press(crate::view::HIDDEN);
+    assert!(desk.shows(".dot in the right") && !desk.shows(".dot in the left"));
     // Once with both on the screen, and once with the left one hidden.
     for shown in [true, false] {
         if !shown {
@@ -467,6 +472,7 @@ fn a_window_opens_with_the_panes_of_the_one_before() {
         let other = state.other.clone().expect("the left one");
         assert_eq!((other.shown, other.right), (shown, false));
         assert_eq!(other.files.mode, Mode::Grid);
+        assert_eq!((state.files.hidden, other.files.hidden), (true, false));
         assert_eq!(other.folder.as_ref(), Some(&left));
 
         let mut next = Desk::with(Path::new(&right), state.files);
@@ -478,6 +484,7 @@ fn a_window_opens_with_the_panes_of_the_one_before() {
         }
         next.wait_for("in the left");
         assert!(next.shows("The right pane, active"));
+        assert!(next.shows(".dot in the right") && !next.shows(".dot in the left"));
         // A hidden one is kept with its folder too, also when it stays hidden.
         let again = State::of(&next.browser.window);
         assert_eq!(again.other.and_then(|o| o.folder), Some(left.clone()));
