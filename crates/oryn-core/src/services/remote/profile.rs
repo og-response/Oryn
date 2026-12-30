@@ -256,29 +256,36 @@ pub fn save_profile(mut profile: RemoteProfile) -> Result<Vec<RemoteProfile>> {
     });
     match found {
         Some((raw, old)) => {
-            keep_saved(&mut profile, &old);
+            fill_in(&mut profile, Some(&old));
             *raw = entry(&profile, Some((raw, &old)))?;
         }
-        None => entries.push(entry(&profile, None)?),
+        None => {
+            fill_in(&mut profile, None);
+            entries.push(entry(&profile, None)?);
+        }
     }
     write_entries(&entries)?;
     load_profiles()
 }
 
-/// Fills in what the caller left out or did not see.
-fn keep_saved(profile: &mut RemoteProfile, old: &RemoteProfile) {
-    if profile.password.as_deref() == Some(HIDDEN) {
-        profile.password = old.password.clone();
-    }
-    if profile.passphrase.as_deref() == Some(HIDDEN) {
-        profile.passphrase = old.passphrase.clone();
-    }
-    match profile.expected_fingerprint.as_deref() {
-        // The key belongs to the server, and another address is another server.
-        None if (&profile.host, profile.port) == (&old.host, old.port) => {
-            profile.expected_fingerprint = old.expected_fingerprint.clone()
+/// Fills in what the caller did not see or left out, from the saved server. With another host or port
+/// it is another server: it gets neither the password nor the key of the old one, also when the
+/// caller sends back what it was given.
+fn fill_in(profile: &mut RemoteProfile, old: Option<&RemoteProfile>) {
+    let same = old.filter(|old| (&old.host, old.port) == (&profile.host, profile.port));
+    let secret = |new: &mut Option<String>, of: fn(&RemoteProfile) -> &Option<String>| {
+        let saved = old.is_some_and(|old| *new == *of(old));
+        if new.as_deref() == Some(HIDDEN) || (saved && same.is_none()) {
+            *new = same.and_then(|old| of(old).clone());
         }
-        Some("") => profile.expected_fingerprint = None,
+    };
+    secret(&mut profile.password, |p| &p.password);
+    secret(&mut profile.passphrase, |p| &p.passphrase);
+    let pin = &mut profile.expected_fingerprint;
+    match (same, old) {
+        (Some(old), _) if pin.is_none() => pin.clone_from(&old.expected_fingerprint),
+        (None, Some(old)) if *pin == old.expected_fingerprint => *pin = None,
+        _ if pin.as_deref() == Some("") => *pin = None,
         _ => {}
     }
 }
@@ -352,6 +359,51 @@ mod tests {
             [Protocol::Sftp, Protocol::Ftps, Protocol::Ftp].map(Protocol::label),
             ["SFTP", "FTPS", "FTP"]
         );
+    }
+
+    #[test]
+    fn another_server_gets_no_secret_of_the_old_one() {
+        let old = RemoteProfile {
+            host: "one.example".into(),
+            password: Some("pw".into()),
+            passphrase: Some("pp".into()),
+            expected_fingerprint: Some("SHA256:abc".into()),
+            ..RemoteProfile::default()
+        };
+        let saved = |change: fn(&mut RemoteProfile), old: Option<&RemoteProfile>| {
+            let mut new = old.unwrap_or(&RemoteProfile::default()).clone();
+            change(&mut new);
+            fill_in(&mut new, old);
+            (new.password, new.passphrase, new.expected_fingerprint)
+        };
+        let all = (
+            old.password.clone(),
+            old.passphrase.clone(),
+            old.expected_fingerprint.clone(),
+        );
+        let old = Some(&old);
+        assert_eq!(saved(|p| *p = p.sanitized(), old), all);
+        assert_eq!(saved(|p| p.expected_fingerprint = None, old), all);
+        let cleared = saved(|p| p.expected_fingerprint = Some(String::new()), old);
+        assert_eq!(cleared.2, None);
+
+        let nothing = (None, None, None);
+        assert_eq!(saved(|p| p.host = "two".into(), old), nothing);
+        assert_eq!(saved(|p| p.port = 2222, old), nothing);
+        let hidden = |p: &mut RemoteProfile| {
+            *p = p.sanitized();
+            p.host = "two".into();
+        };
+        assert_eq!(saved(hidden, old), nothing);
+        assert_eq!(saved(|p| p.password = Some(HIDDEN.into()), None), nothing);
+
+        let new = |p: &mut RemoteProfile| {
+            p.host = "two".into();
+            p.password = Some("new".into());
+            p.expected_fingerprint = Some("SHA256:new".into());
+        };
+        let expected = (Some("new".into()), None, Some("SHA256:new".into()));
+        assert_eq!(saved(new, old), expected);
     }
 
     #[test]

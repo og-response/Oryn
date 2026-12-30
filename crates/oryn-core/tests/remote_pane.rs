@@ -322,7 +322,11 @@ fn a_saved_key_goes_when_the_address_changes() {
     };
     assert!(saved(|_| {}).is_some());
     assert!(saved(|p| p.expected_fingerprint = None).is_some());
-    assert!(saved(|p| p.host = "two.example".into()).is_none());
+    let back = |p: &mut RemoteProfile| {
+        p.host = "two.example".into();
+        p.expected_fingerprint = Some("SHA256:abc".into());
+    };
+    assert!(saved(back).is_none());
 }
 
 /// Every way to save fails, and the file stays as it is.
