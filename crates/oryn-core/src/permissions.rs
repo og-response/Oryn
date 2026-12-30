@@ -353,7 +353,10 @@ mod windows_attrs {
     const READONLY: u32 = 0x1;
     const HIDDEN: u32 = 0x2;
     const NORMAL: u32 = 0x80;
-    const SETTABLE: u32 = 0x1 | 0x2 | 0x4 | 0x20 | 0x100 | 0x1000 | 0x2000;
+    /// What a program can set: also the marks of a file that OneDrive keeps on this device
+    /// (0x80000) or only in the cloud (0x100000).
+    const SETTABLE: u32 =
+        0x1 | 0x2 | 0x4 | 0x20 | 0x100 | 0x1000 | 0x2000 | 0x20000 | 0x80000 | 0x100000;
 
     pub fn attributes(path: &Path) -> io::Result<(bool, bool)> {
         let attrs = path.symlink_metadata()?.file_attributes();
@@ -374,6 +377,37 @@ mod windows_attrs {
         }
         unsafe { SetFileAttributesW(&HSTRING::from(path), FILE_FLAGS_AND_ATTRIBUTES(new)) }
             .map_err(io::Error::from)
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn read_only_and_hidden_change_and_all_other_marks_stay() {
+            const SYSTEM: u32 = 0x4;
+            const ARCHIVE: u32 = 0x20;
+            const PINNED: u32 = 0x80000;
+            const UNPINNED: u32 = 0x100000;
+            let tmp = tempfile::tempdir().unwrap();
+            let file = tmp.path().join("a.txt");
+            std::fs::write(&file, "a").unwrap();
+            let now = || file.symlink_metadata().unwrap().file_attributes();
+            for others in [ARCHIVE, SYSTEM | ARCHIVE, PINNED, ARCHIVE | UNPINNED] {
+                unsafe {
+                    SetFileAttributesW(&HSTRING::from(&*file), FILE_FLAGS_AND_ATTRIBUTES(others))
+                }
+                .unwrap();
+                assert_eq!(now(), others);
+                for (readonly, hidden) in [(true, false), (true, true), (false, true)] {
+                    set_attributes(&file, readonly, hidden).unwrap();
+                    assert_eq!(attributes(&file).unwrap(), (readonly, hidden));
+                    assert_eq!(now() & !(READONLY | HIDDEN), others);
+                }
+                set_attributes(&file, false, false).unwrap();
+                assert_eq!(now(), others);
+            }
+        }
     }
 }
 
