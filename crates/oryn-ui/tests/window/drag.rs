@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use organza::style::{Display, LengthPercentage, Position};
 use organza::{AccessValue, Event, Point, Rect, Role, point};
-use oryn_ui::{FoundPath, Mode, Outcome, Place, Work};
+use oryn_ui::{FoundPath, Mode, Outcome, Place, Settings, ToolbarPlace, Work};
 
 use crate::stage::{COMMAND, SHIFT, Stage};
 
@@ -327,6 +327,31 @@ fn files_go_to_a_place_in_the_sidebar_and_to_a_folder_of_the_path() {
         let right = put(&["/home/Photos/two.jpg"], Place::At(path.into()), false);
         assert_eq!(asked(&mut stage), right);
         assert_eq!(stage.window.path(), Some("/home/Photos"), "it is no click");
+    }
+}
+
+#[test]
+fn the_path_takes_files_wherever_the_buttons_of_the_toolbar_are() {
+    for toolbar in [
+        ToolbarPlace::Bottom,
+        ToolbarPlace::Left,
+        ToolbarPlace::Right,
+    ] {
+        let mut stage = Stage::at(Mode::List, "/home/Photos");
+        let settings = Settings {
+            toolbar,
+            shortcuts: true,
+            ..Settings::default()
+        };
+        stage.window.set_settings(&mut stage.ui, settings, None);
+        stage.settle();
+        let home = stage.middle("home");
+        let right = put(&["/home/Photos/two.jpg"], Place::At("/home".into()), false);
+        assert_eq!(drop_at(&mut stage, "two.jpg", home), right);
+        // A button takes none.
+        let button = stage.middle("New folder");
+        assert_eq!(drop_at(&mut stage, "two.jpg", button), None);
+        assert!(stage.node(Role::Dialog, "New folder").is_none());
     }
 }
 
