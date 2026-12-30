@@ -46,13 +46,29 @@ pub enum Work {
         to: Place,
         moves: bool,
     },
-    /// Copy or move the files to a folder that the user is still to choose.
+    /// Look for the folder with the path that the user typed. The answer goes
+    /// to [`Window::found`].
+    ///
+    /// [`Window::found`]: crate::Window::found
+    FindFolder {
+        ticket: u32,
+        path: String,
+    },
+    /// Have the user choose a folder in the dialog of the system, which starts
+    /// in `start`. The answer goes to [`Window::found`].
+    ///
+    /// [`Window::found`]: crate::Window::found
+    ChooseFolder {
+        ticket: u32,
+        title: String,
+        button: String,
+        start: String,
+    },
+    /// Copy or move the files to this folder.
     Send {
         files: Selected,
         moves: bool,
-        /// Where the choice starts: the folder of the other pane when there are
-        /// two on the screen, or else that of the files.
-        start: String,
+        to: PathBuf,
     },
     /// Make a folder.
     NewFolder {

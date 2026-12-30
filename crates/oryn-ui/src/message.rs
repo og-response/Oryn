@@ -111,7 +111,7 @@ pub(crate) enum Message {
     Paste {
         moves: bool,
     },
-    /// Copy or move the selected files to a folder the user chooses.
+    /// Ask for the folder to copy or move the selected files to.
     Send {
         moves: bool,
     },
@@ -135,6 +135,8 @@ pub(crate) enum Message {
         row: Option<Rc<Cell<usize>>>,
         choice: Choice,
     },
+    /// Choose the folder in the dialog of the system.
+    Browse,
     /// Do what the dialog is for, or close it without.
     Confirm,
     Cancel,

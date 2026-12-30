@@ -23,6 +23,7 @@ mod pictures;
 mod quick;
 mod rename;
 mod selection;
+mod send;
 mod settings;
 mod sidebar;
 mod status;

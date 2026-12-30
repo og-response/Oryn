@@ -729,7 +729,7 @@ fn says(words: String) -> Outcome {
     }
 }
 
-fn why(error: &io::Error) -> String {
+pub fn why(error: &io::Error) -> String {
     let words = match error.kind() {
         ErrorKind::NotFound => "it is not there any more",
         ErrorKind::PermissionDenied => "there is no permission for it",

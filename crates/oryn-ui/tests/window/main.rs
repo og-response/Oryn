@@ -8,6 +8,7 @@ mod header;
 mod panes;
 mod pictures;
 mod quick;
+mod send;
 mod settings;
 mod stage;
 mod view;
