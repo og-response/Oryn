@@ -2,11 +2,12 @@
 
 use organza::style::{Display, LengthPercentage};
 use organza::{
-    AccessNode, AccessValue, EditCommand, Event, NodeId, PointerButton, Role, point, size,
+    AccessNode, AccessValue, EditCommand, Event, NodeId, Point, PointerButton, Role, point, size,
 };
-use oryn_ui::{FileView, Mode, OtherPane, Outcome, Selected, Theme, View, Work};
+use oryn_ui::{FileView, Mode, OtherPane, Outcome, Place, Selected, Theme, View, Work};
 
 use crate::stage::{COMMAND, SHIFT, Stage, folder, picture};
+use crate::view::press_hidden_key;
 
 /// A window with "/home" in the left pane and "Photos" in the right one, which
 /// is active.
@@ -1078,4 +1079,178 @@ fn a_hidden_pane_lets_go_of_its_pictures() {
     assert!(stage.ui.image(picture).is_none(), "it takes memory");
     toggle(&mut stage);
     assert_eq!(stage.make_pictures().len(), 2, "they are made again");
+}
+
+/// Opens the menu of what is at `pos` and chooses an item of it.
+fn choose(stage: &mut Stage, pos: Point, title: &str) {
+    stage.press_with(PointerButton::Secondary, pos);
+    let item = stage.node(Role::MenuItem, title).expect(title);
+    stage.click_at(item.bounds.center());
+}
+
+/// An empty place below the files of a pane.
+fn below(stage: &Stage, side: &str) -> Point {
+    let list = stage.side(side).bounds;
+    point(list.x + 40., list.bottom() - 40.)
+}
+
+/// Whether each pane shows hidden files, first the left one. The right one is active.
+fn hidden(stage: &Stage) -> [bool; 2] {
+    let other = stage.window.other().expect("the other pane");
+    assert!(!other.right);
+    [other.files.hidden, stage.window.file_view().hidden]
+}
+
+#[test]
+fn each_pane_shows_hidden_files_or_not_and_keeps_to_it_when_they_change() {
+    let mut stage = two(Mode::List);
+    stage.change("/home", |names| names.push(".env".into()));
+    stage.window.visit("/home");
+    stage.settle();
+    let usual = ["Photos", "Work", "a.jpg", "b.txt", "c.pdf"];
+    let all = ["Photos", "Work", ".env", "a.jpg", "b.txt", "c.pdf"];
+    press_hidden_key(&mut stage);
+    assert_eq!(tiles(&stage, "left"), usual);
+    assert_eq!(tiles(&stage, "right"), all);
+    assert_eq!(hidden(&stage), [false, true]);
+    assert_eq!(tile(&stage, "right", ".env").help, "Hidden");
+
+    // The one that is not active keeps to its own choice too, both ways.
+    let change = |stage: &mut Stage, name: &str| {
+        stage.change("/home", |names| names.push(name.into()));
+    };
+    change(&mut stage, ".git/");
+    assert_eq!(tiles(&stage, "left"), usual);
+    assert!(tiles(&stage, "right").contains(&".git".into()));
+    stage.key("tab");
+    change(&mut stage, ".new");
+    assert_eq!(tiles(&stage, "left"), usual);
+    assert!(tiles(&stage, "right").contains(&".new".into()));
+
+    // The key is for the active one, and the selection of the other stays.
+    stage.click_at(tile(&stage, "right", ".env").bounds.center());
+    stage.key("tab");
+    press_hidden_key(&mut stage);
+    assert_eq!(tiles(&stage, "left"), tiles(&stage, "right"));
+    press_hidden_key(&mut stage);
+    assert_eq!(tiles(&stage, "left"), usual);
+    assert_eq!(selected(&stage, "right"), [".env"]);
+}
+
+#[test]
+fn a_new_pane_shows_hidden_files_as_the_first_one_does_and_a_hidden_pane_keeps_its_choice() {
+    let mut stage = Stage::new(Mode::List);
+    stage.change("/home", |names| names.push(".env".into()));
+    press_hidden_key(&mut stage);
+    toggle(&mut stage);
+    assert!(tiles(&stage, "right").contains(&".env".into()));
+    // What changes in the one that stays is not for the one that is away.
+    toggle(&mut stage);
+    press_hidden_key(&mut stage);
+    stage.change("/home", |names| names.push(".new".into()));
+    toggle(&mut stage);
+    assert_eq!(tiles(&stage, "left").len(), 5);
+    let right = tiles(&stage, "right");
+    assert!(right.contains(&".env".into()) && right.contains(&".new".into()));
+}
+
+#[test]
+fn a_tab_behind_in_the_other_pane_comes_back_with_the_choice_of_its_pane() {
+    let mut stage = two(Mode::List);
+    stage.change("/home/Photos", |names| names.push(".thumbs".into()));
+    stage.key_with("t", COMMAND);
+    press_hidden_key(&mut stage);
+    assert_eq!(tiles(&stage, "right").len(), 3);
+    stage.key("tab");
+    stage.key("tab");
+    stage.key_with("w", COMMAND);
+    assert_eq!(tiles(&stage, "right").len(), 3, "the tab that was behind");
+    assert_eq!(hidden(&stage), [false, true]);
+}
+
+#[test]
+fn the_view_panel_and_the_menu_say_what_their_pane_does_with_hidden_files() {
+    let mut stage = two(Mode::List);
+    press_hidden_key(&mut stage);
+    // The menu of the pane that was not active.
+    let (left, right) = (below(&stage, "left"), below(&stage, "right"));
+    choose(&mut stage, left, "Show hidden files");
+    assert_eq!(active(&stage), Some("left"));
+    assert!(stage.window.file_view().hidden);
+    choose(&mut stage, left, "Hide hidden files");
+    choose(&mut stage, right, "Hide hidden files");
+    assert_eq!(hidden(&stage), [false, false]);
+
+    stage.open_view_panel();
+    stage.click("Show");
+    assert_eq!(stage.button("Show").value, AccessValue::Toggled(true));
+    stage.key("escape");
+    assert_eq!(hidden(&stage), [false, true]);
+    stage.key("tab");
+    stage.open_view_panel();
+    assert_eq!(stage.button("Hide").value, AccessValue::Toggled(true));
+}
+
+#[test]
+fn a_new_name_can_start_with_a_dot_only_in_the_pane_that_shows_hidden_files() {
+    let mut stage = two(Mode::List);
+    press_hidden_key(&mut stage);
+    let trouble = "A name that starts with a dot would hide it.";
+    for told in [false, true] {
+        stage.key("f7");
+        stage.type_text(".new");
+        assert_eq!(stage.has_text(trouble), told);
+        stage.key("escape");
+        stage.key("tab");
+    }
+}
+
+#[test]
+fn the_favourites_get_the_folder_of_the_pane_that_was_asked() {
+    let mut stage = two(Mode::List);
+    let pin = |folder: Place| Some(Work::Pin { folder, on: true });
+    let at = |path: &str| Place::At(path.into());
+    let photos = Place::Inside {
+        parent: "/home".into(),
+        name: "Photos".into(),
+    };
+    let left = tile(&stage, "left", "Photos").bounds.center();
+    stage.click_at(left);
+    stage.key("tab");
+    stage.key_with("d", COMMAND);
+    assert_eq!(stage.window.next_work(), pin(at("/home/Photos")));
+    stage.key("tab");
+    stage.key_with("d", COMMAND);
+    assert_eq!(stage.window.next_work(), pin(photos.clone()));
+    // A menu is of the pane it was opened in, active or not.
+    let right = below(&stage, "right");
+    choose(&mut stage, right, "Add to Favourites");
+    assert_eq!(stage.window.next_work(), pin(at("/home/Photos")));
+    assert_eq!(active(&stage), Some("right"));
+    choose(&mut stage, left, "Add to Favourites");
+    assert_eq!(stage.window.next_work(), pin(photos));
+    assert_eq!(active(&stage), Some("left"));
+}
+
+#[test]
+fn a_favourite_in_the_sidebar_leaves_both_panes_as_they_are() {
+    let mut stage = two(Mode::List);
+    stage.click_at(tile(&stage, "left", "Photos").bounds.center());
+    stage.key("tab");
+    let place = stage.middle("My work");
+    choose(&mut stage, place, "Remove from Favourites");
+    let work = Work::Pin {
+        folder: Place::At("/home/Work/".into()),
+        on: false,
+    };
+    assert_eq!(stage.window.next_work(), Some(work));
+    assert_eq!(active(&stage), Some("right"));
+    assert_eq!(selected(&stage, "left"), ["Photos"]);
+    // The one that is taken away had the keyboard, which goes to the active pane.
+    let button = stage.button("My work").id;
+    stage.ui.focus(button);
+    stage.window.set_places(&mut stage.ui, Vec::new());
+    stage.settle();
+    assert_eq!(active(&stage), Some("right"));
+    assert_eq!(stage.ui.focused(), Some(stage.side("right").id));
 }

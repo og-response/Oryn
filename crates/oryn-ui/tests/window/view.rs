@@ -26,7 +26,7 @@ fn the_view_panel_changes_the_view_and_says_which_one_is_on() {
 }
 
 /// Presses the key that shows and hides hidden files.
-fn press_hidden_key(stage: &mut Stage) {
+pub fn press_hidden_key(stage: &mut Stage) {
     if cfg!(target_os = "macos") {
         let held = KeyModifiers {
             command: true,
