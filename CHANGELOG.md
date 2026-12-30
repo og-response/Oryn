@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Texts in UTF-16 and in older encodings, such as Windows-1251, can be read in Quick View.
 - A folder can be opened by its path. Ctrl+L, or Cmd+L on a Mac, or a click on the empty part of the path turns the path into a text field. Enter opens the folder, and Esc brings the path back. `~` is the home folder, and the path of a file selects it in its folder. If a path does not open, the field stays and Oryn says why. (#467)
 - Two files can be compared. Compare files is in the menu of a file when two are selected, in one pane or one in each of two. Oryn says whether they are the same, and opens them in another program when they differ. Compare files with in Settings has the programs that are found (Meld, KDiff3, Beyond Compare, VS Code, and FileMerge on macOS), or takes a command of your own.
+- The toolbar can move again. Position in Settings puts its buttons at the top, at the bottom, or in a column on the left or right of the files, while the path and the search stay at the top. Show shortcuts, off by default, writes the keys of a command on its button. Both work at once, and what you chose in the old window counts again. (#456)
 
 ### Changed
 - F5 and F6, and Copy to… and Move to… in the menu, ask for the folder in a small dialog of Oryn, with its path in a field. Enter takes it, or type another one, also with `~` for the home folder. Choose… opens the folder dialog of the system as before. A path that is no folder is told, and nothing is copied. (#465)
