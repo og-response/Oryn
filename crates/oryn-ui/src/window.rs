@@ -539,6 +539,10 @@ impl Window {
         if self.focus_is_beside(ui) {
             self.switch_pane(ui);
         }
+        // Without a focus the page does not hear Shift+Tab, which would go there.
+        if self.beside.two && ui.focused().is_none() && ui.overlays().is_empty() {
+            self.pane.files.focus(ui);
+        }
     }
 
     fn focus_is_beside(&self, ui: &Ui) -> bool {
