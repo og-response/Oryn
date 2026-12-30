@@ -108,7 +108,8 @@ impl Window {
     pub(super) fn settle_path(&mut self, ui: &mut Ui, next: Option<&Message>) {
         // The files have the keyboard by then.
         let escape = next == Some(&Message::Escape);
-        let ends = next.is_some_and(|next| !next.works_beside_path());
+        // Files from another application may only pass over the window.
+        let ends = next.is_some_and(|next| next.is_new() && !next.works_beside_path());
         let left = |typed: &TypedPath| {
             let moved = ends || !(escape || typed.has_focus(ui));
             typed.overtaken || (moved && ui.overlays().is_empty())

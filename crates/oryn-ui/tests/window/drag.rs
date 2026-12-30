@@ -3,8 +3,8 @@
 use std::path::PathBuf;
 
 use organza::style::{Display, LengthPercentage, Position};
-use organza::{Event, Point, Rect, Role, point};
-use oryn_ui::{Mode, Outcome, Place, Work};
+use organza::{AccessValue, Event, Point, Rect, Role, point};
+use oryn_ui::{FoundPath, Mode, Outcome, Place, Work};
 
 use crate::stage::{COMMAND, SHIFT, Stage};
 
@@ -491,4 +491,111 @@ fn the_dialog_for_copy_and_move_lets_no_files_through() {
         stage.key("enter");
         assert!(matches!(asked(&mut stage), Some(Work::FindFolder { .. })));
     }
+}
+
+/// The text in the field for a path, while it is open.
+fn typed(stage: &Stage) -> Option<AccessValue> {
+    stage.node(Role::TextField, "Path").map(|n| n.value)
+}
+
+#[test]
+fn a_press_on_a_file_brings_the_path_back_to_take_it() {
+    let mut stage = Stage::new(Mode::List);
+    stage.key_with("l", COMMAND);
+    stage.type_text("/home/Photos");
+    stage.key("enter");
+    let Some(Work::FindFolder { ticket, .. }) = asked(&mut stage) else {
+        panic!("it does not look");
+    };
+    let from = stage.middle("b.txt");
+    stage.press(from);
+    stage.settle();
+    assert_eq!(typed(&stage), None);
+    let to = stage.button("Disk").bounds.center();
+    for pos in [point(from.x + 3., from.y + 6.), to] {
+        stage.ui.dispatch(Event::MouseMove { pos });
+        stage.settle();
+    }
+    // The pane does not go away under the files.
+    let found = FoundPath::from(PathBuf::from("/home/Photos"));
+    stage.window.found(&mut stage.ui, ticket, Ok(found));
+    assert_eq!(stage.window.next_list(), None);
+    assert_eq!(label(&stage).as_deref(), Some("Copy b.txt to Disk"));
+    let_go(&mut stage, to);
+    let right = put(&["/home/b.txt"], Place::At("/".into()), false);
+    assert_eq!(asked(&mut stage), right);
+    assert_eq!(stage.window.path(), Some("/home"));
+}
+
+#[test]
+fn files_that_only_pass_leave_the_field_for_a_path() {
+    let files = vec![PathBuf::from("/other/x.txt")];
+    let mut stage = Stage::new(Mode::List);
+    let to = stage.middle("Photos");
+    stage.key_with("l", COMMAND);
+    stage.type_text("/home/W");
+    let text = typed(&stage);
+    let stays = |stage: &Stage| {
+        assert!(text.is_some() && typed(stage) == text);
+        let field = stage.node(Role::TextField, "Path").map(|n| n.id);
+        assert_eq!(stage.ui.focused(), field);
+    };
+    assert!(stage.ui.files_over(to, &files));
+    stage.settle();
+    assert!(framed(&stage).is_some());
+    stays(&stage);
+    // The field is no folder.
+    let field = stage.node(Role::TextField, "Path").expect("the field");
+    let field = field.bounds.center();
+    assert!(!stage.ui.files_over(field, &files));
+    stage.settle();
+    assert!(!stage.ui.files_drop(field, files.clone()));
+    stage.settle();
+    assert_eq!((framed(&stage), asked(&mut stage)), (None, None));
+    stays(&stage);
+    // Files that are let go elsewhere end it, as a click does.
+    assert!(stage.ui.files_drop(to, files));
+    stage.settle();
+    let right = put(&["/other/x.txt"], inside("/home", "Photos"), false);
+    assert_eq!(asked(&mut stage), right);
+    assert_eq!(typed(&stage), None);
+}
+
+#[test]
+fn a_path_can_be_typed_while_files_are_dragged() {
+    let mut stage = Stage::new(Mode::List);
+    let (from, to) = (stage.middle("b.txt"), stage.middle("Photos"));
+    let disk = stage.button("Disk").bounds.center();
+    drag(&mut stage, from, disk);
+    stage.key_with("l", COMMAND);
+    assert_eq!(framed(&stage), None, "the path went");
+    stage.ui.dispatch(Event::MouseMove { pos: to });
+    stage.settle();
+    assert!(typed(&stage).is_some());
+    assert_eq!(label(&stage).as_deref(), Some("Copy b.txt to Photos"));
+    let_go(&mut stage, to);
+    let right = put(&["/home/b.txt"], inside("/home", "Photos"), false);
+    assert_eq!(asked(&mut stage), right);
+    assert_eq!(typed(&stage), None);
+}
+
+#[test]
+fn files_that_are_let_go_beside_the_path_start_no_typing() {
+    let files = vec![PathBuf::from("/other/x.txt")];
+    let mut stage = Stage::new(Mode::List);
+    let empty = stage.button("Type a path").bounds.center();
+    assert_eq!(drop_at(&mut stage, "b.txt", empty), None);
+    assert_eq!(typed(&stage), None);
+    assert!(!stage.ui.files_over(empty, &files));
+    assert!(!stage.ui.files_drop(empty, files));
+    stage.settle();
+    assert_eq!((typed(&stage), asked(&mut stage)), (None, None));
+    // Nor does the release after Escape.
+    let from = stage.middle("b.txt");
+    drag(&mut stage, from, empty);
+    stage.key("escape");
+    let_go(&mut stage, empty);
+    assert_eq!(typed(&stage), None);
+    stage.click_at(empty);
+    assert!(typed(&stage).is_some());
 }
