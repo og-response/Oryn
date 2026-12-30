@@ -1245,6 +1245,17 @@ fn the_toolbar_stays_where_it_was_when_its_place_is_not_kept() {
 }
 
 #[test]
+fn another_change_leaves_the_shortcuts_on_the_toolbar() {
+    let mut desk = Desk::new();
+    let work = Work::Set(Setting::Shortcuts(true));
+    desk.browser.work(&mut desk.ui, work);
+    desk.switch();
+    let mut tree = desk.ui.access_tree().into_iter();
+    let shows = tree.find(|node| node.label == "Show shortcuts" && node.role == Role::Switch);
+    assert_eq!(shows.expect("the switch").value, AccessValue::Toggled(true));
+}
+
+#[test]
 fn a_setting_is_kept_as_the_switch_shows_it() {
     let mut desk = Desk::new();
     let asked = Arc::new(Mutex::new(Vec::new()));
