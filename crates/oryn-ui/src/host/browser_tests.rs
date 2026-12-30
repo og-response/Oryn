@@ -769,6 +769,24 @@ fn a_link_leads_to_its_folder_or_is_the_file() {
 
 #[cfg(unix)]
 #[test]
+fn a_hard_link_beside_the_file_is_not_taken_for_it() {
+    let (root, [one]) = folders("hard", ["one"]);
+    let at = |name: &str| Path::new(&one).join(name);
+    std::fs::write(at("Notes.txt"), "").expect("a file");
+    for name in ["a", "m", "z"] {
+        std::fs::hard_link(at("Notes.txt"), at(name)).expect("a link");
+    }
+    for typed in ["Notes.txt", "notes.TXT"] {
+        if at(typed).exists() {
+            let (_, file) = find_shown(&at(typed).to_string_lossy()).expect("it is there");
+            assert_eq!(file.as_deref(), Some("Notes.txt"), "{typed}");
+        }
+    }
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[cfg(unix)]
+#[test]
 fn a_folder_that_cannot_be_read_is_not_shown() {
     use std::os::unix::fs::PermissionsExt;
 

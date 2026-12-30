@@ -730,29 +730,32 @@ fn tidy(folder: &Path) -> io::Result<PathBuf> {
 /// Windows find it in other capitals too, and macOS with its accents apart.
 fn own_name(folder: &Path, name: &OsStr) -> io::Result<OsString> {
     let file = folder.join(name).symlink_metadata()?;
-    let mut own = name.to_owned();
+    let folded = |name: &OsStr| crate::system::folded(&name.to_string_lossy());
+    let (mut alike, mut same) = (None, None);
     for entry in folder.read_dir()?.flatten() {
         if entry.file_name() == name {
             return Ok(name.to_owned());
         }
-        if is_same(&entry, &file, name) {
-            own = entry.file_name();
+        if folded(&entry.file_name()) == folded(name) {
+            alike = Some(entry.file_name());
+        } else if is_same(&entry, &file) {
+            // It may be another hard link of the file, so it comes second.
+            same = Some(entry.file_name());
         }
     }
-    Ok(own)
+    Ok(alike.or(same).unwrap_or_else(|| name.to_owned()))
 }
 
 #[cfg(unix)]
-fn is_same(entry: &DirEntry, file: &Metadata, _: &OsStr) -> bool {
+fn is_same(entry: &DirEntry, file: &Metadata) -> bool {
     use std::os::unix::fs::{DirEntryExt, MetadataExt};
 
     entry.ino() == file.ino()
 }
 
 #[cfg(not(unix))]
-fn is_same(entry: &DirEntry, _: &Metadata, name: &OsStr) -> bool {
-    let folded = |name: &OsStr| crate::system::folded(&name.to_string_lossy());
-    folded(&entry.file_name()) == folded(name)
+fn is_same(_: &DirEntry, _: &Metadata) -> bool {
+    false
 }
 
 fn trail(path: &Path) -> Vec<Crumb> {
