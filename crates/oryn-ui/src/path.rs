@@ -35,11 +35,14 @@ impl PathField {
 
     /// Goes to the field and selects the whole path.
     pub fn select(&self, ui: &mut Ui) {
-        let field = at(&self.slot);
-        ui.focus(field);
+        self.focus(ui);
         // The caret at the end brings the end of a long path into view.
-        let end = ui.input_text(field).map_or(0, str::len);
-        ui.set_input_selection(field, 0..end);
+        let end = typed(ui, &self.slot).len();
+        ui.set_input_selection(at(&self.slot), 0..end);
+    }
+
+    pub fn focus(&self, ui: &mut Ui) {
+        ui.focus(at(&self.slot));
     }
 
     /// The path in the field. The first one is taken as it was, also with a line break.

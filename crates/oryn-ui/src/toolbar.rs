@@ -2,12 +2,12 @@
 
 use organza::style::{Dimension, Display};
 use organza::{
-    AccessValue, Color, El, FONT_SEMIBOLD, NodeId, Role, Slot, Ui, div, text, text_input,
+    AccessValue, Color, Cursor, El, FONT_SEMIBOLD, NodeId, Role, Slot, Ui, div, text, text_input,
 };
 
 use crate::carry::leads_to;
 use crate::folder::{Crumb, Open};
-use crate::header::Look;
+use crate::header::{Look, moves_window};
 use crate::icons::Glyph;
 use crate::kit::{Kit, at, enable, line, show};
 use crate::message::Message;
@@ -19,6 +19,8 @@ const CRUMBS: [usize; 2] = [4, 1];
 /// The width of the search in a wide window, in one where it makes room for
 /// the button for two panes, and in a narrow one.
 const SEARCH: [f32; 3] = [238., 190., 160.];
+/// The least width of the place after the path that a click turns into a field.
+const EMPTY: f32 = 24.;
 
 pub(crate) struct Toolbar {
     kit: Kit,
@@ -92,16 +94,8 @@ impl Toolbar {
     pub fn el(&self, steps: Option<El>) -> El {
         let kit = &self.kit;
         let (inbox, done) = (kit.inbox.clone(), kit.inbox.clone());
-        let field = text_input("")
-            .slot(&self.field)
-            .access_label("Search")
-            .w_full()
-            .h(26.)
-            .px(6.)
-            .py(4.)
-            .rounded(self.round(7.))
-            .text_color(kit.colors.text)
-            .focus_ring(kit.colors.accent, 2., -1.)
+        let field = self
+            .input("Search", "", &self.field)
             .on_change(move |ui, id| {
                 let text = ui.input_text(id).unwrap_or_default().to_string();
                 inbox.send(ui, Message::Filter(text));
@@ -218,6 +212,37 @@ impl Toolbar {
         });
     }
 
+    /// A field to type in, without a box of its own.
+    fn input(&self, label: &str, initial: &str, slot: &Slot) -> El {
+        text_input(initial)
+            .slot(slot)
+            .access_label(label)
+            .w_full()
+            .h(26.)
+            .px(6.)
+            .py(4.)
+            .rounded(self.round(7.))
+            .text_color(self.kit.colors.text)
+            .focus_ring(self.kit.colors.accent, 2., -2.)
+    }
+
+    /// Shows a field with this text in place of the path, until [`Toolbar::show_path`].
+    pub fn type_path(&self, ui: &mut Ui, slot: &Slot, initial: &str) {
+        let (path, inbox) = (at(&self.path), &self.kit.inbox);
+        let field = self
+            .input("Path", initial, slot)
+            .on_change(inbox.sends(Message::RetypePath))
+            .on_submit(inbox.sends(Message::GoToPath));
+        ui.clear_children(path);
+        ui.append(path, field);
+    }
+
+    /// Marks the text of that field when its folder does not open.
+    pub fn mark_path(&self, ui: &mut Ui, slot: &Slot, bad: bool) {
+        let color = bad.then_some(self.kit.colors.danger);
+        ui.set_paint(at(slot), |p| p.text_color = color);
+    }
+
     /// Shows the way to the folder that is open.
     pub fn show_path(&self, ui: &mut Ui, trail: &[Crumb], wide: bool) {
         let path = at(&self.path);
@@ -233,6 +258,17 @@ impl Toolbar {
                 ui.append(path, self.separator("›"));
             }
         }
+        // A click in the empty place is for the button, and a drag moves the window.
+        let empty = self
+            .kit
+            .control("Type a path", Message::TypePath)
+            .flex_1()
+            .min_w(EMPTY)
+            .h(26.)
+            .hover_bg(Color::TRANSPARENT)
+            .cursor(Cursor::Text)
+            .child(moves_window(div().size_full()));
+        ui.append(path, empty);
     }
 
     /// Shows whether there is a way back and forward.

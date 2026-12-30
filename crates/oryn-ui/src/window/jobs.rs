@@ -36,8 +36,8 @@ pub(super) struct Jobs {
     /// The new files, to select once their folder is listed with them.
     made: Option<Selected>,
     dialog: Option<Dialog>,
-    /// The number of the last folder that a dialog asked for.
-    ticket: u32,
+    /// The number of the last folder that the host was to look for.
+    pub ticket: u32,
     /// A question of the host that waits for the dialog to close.
     clashes: Option<Clashes>,
     /// The question whether to quit, which stands above any other dialog.
@@ -308,6 +308,7 @@ impl Window {
     pub fn found(&mut self, ui: &mut Ui, ticket: u32, found: Result<FoundPath, String>) {
         // The user may have cancelled it or typed something else before it.
         self.hear(ui);
+        self.found_path(ui, ticket, &found);
         if let Some(Dialog::Send(dialog)) = &mut self.jobs.dialog
             && let Some(work) = dialog.found(ui, ticket, found)
         {

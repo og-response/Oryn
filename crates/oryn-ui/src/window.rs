@@ -4,6 +4,7 @@
 mod carry;
 mod jobs;
 mod pane;
+mod path;
 mod quick;
 
 use std::cell::Cell;
@@ -36,6 +37,7 @@ use crate::work::Work;
 use carry::Carry;
 use jobs::Jobs;
 use pane::{Pane, Pick};
+use path::TypedPath;
 use quick::Quick;
 
 /// The least width that the files get, in one pane and in each of two. What
@@ -105,6 +107,8 @@ pub struct Window {
     right: bool,
     /// Whether the tab in front may be out of view.
     tabs_moved: bool,
+    /// The field in place of the path, while it is open.
+    typed: Option<TypedPath>,
     lists: Lists,
     /// The picture in the details.
     preview: Pictures,
@@ -294,6 +298,7 @@ impl Window {
             places,
             view,
             tabs_moved: true,
+            typed: None,
             lists: Lists::default(),
             preview: Pictures::default(),
             panel: None,
@@ -374,6 +379,7 @@ impl Window {
         self.close_settings(ui);
         self.close_quick(ui);
         self.cancel_all(ui);
+        self.close_path(ui);
         self.pane.leave_tab(ui);
         if let Some(other) = &mut self.other {
             // It comes back on the new parts.
@@ -476,6 +482,8 @@ impl Window {
             Some(_) => {
                 self.hold_tab(ui);
                 self.show_tabs(ui);
+                // It may have brought the hidden files into view.
+                self.show_status(ui);
             }
             None => {
                 self.show_steps(ui);
@@ -541,6 +549,7 @@ impl Window {
     }
 
     fn ask_for(&mut self, place: Place, travel: Travel) {
+        self.typed.iter_mut().for_each(TypedPath::overtake);
         self.lists.ask(self.pane.tab_mut(), place, travel);
     }
 
@@ -574,6 +583,7 @@ impl Window {
             }
             self.update(ui, message);
         }
+        self.settle_path(ui);
         // A screen reader may have moved the focus into the other pane.
         if self.focus_is_beside(ui) {
             self.switch_pane(ui);
@@ -600,6 +610,7 @@ impl Window {
     }
 
     fn switch_pane(&mut self, ui: &mut Ui) {
+        self.close_path(ui);
         let Some(other) = self.other.as_mut().filter(|other| other.shown) else {
             return;
         };
@@ -714,6 +725,7 @@ impl Window {
             Message::ToggleHidden => self.show_hidden(ui, !view.hidden),
             Message::ToggleFavourite(folder) => self.toggle_favourite(folder),
             Message::PlaceMenu { path, at } => {
+                self.close_path(ui);
                 let kit = &self.parts.kit;
                 kit.menus.open_menu(ui, at, menus::place(&kit.inbox, path));
             }
@@ -763,6 +775,7 @@ impl Window {
             // What opened in this frame did not hear the key.
             Message::Escape if self.has_dialog() => self.cancel(ui),
             Message::Escape if !ui.overlays().is_empty() => self.close_overlays(ui),
+            Message::Escape if self.typed.is_some() => self.leave_path(ui),
             Message::Escape => {
                 if self.pane.open().filter.is_empty() {
                     self.update(ui, Message::ClearSelection);
@@ -782,6 +795,9 @@ impl Window {
                 self.step(ui, Step::First, false)
             }
             Message::FocusFiles => self.pane.files.focus(ui),
+            Message::TypePath => self.type_path(ui),
+            Message::RetypePath => self.retype_path(ui),
+            Message::GoToPath => self.go_to_path(ui),
             files => self.work(ui, files),
         }
     }
@@ -832,6 +848,7 @@ impl Window {
     }
 
     fn open_file_menu(&mut self, ui: &mut Ui, at: organza::Point) {
+        self.close_path(ui);
         let open = self.pane.open();
         let kit = &self.parts.kit;
         let folder = selected_folder(open);
@@ -1001,6 +1018,7 @@ impl Window {
             ui.focused().is_some(),
         );
         if self.parts.header.look() != self.beside.look() {
+            let typed = self.typed.as_ref().map(|typed| typed.text(ui));
             // It hangs on a button that goes.
             self.close_panel(ui);
             self.parts.header.dress(ui, self.beside.look());
@@ -1008,7 +1026,9 @@ impl Window {
             self.show_steps(ui);
             let open = self.pane.open();
             self.parts.header.toolbar.show_search(ui, open);
-            if searches {
+            if let Some(text) = typed {
+                self.keep_typing(ui, &text);
+            } else if searches {
                 self.parts.header.toolbar.focus_search(ui);
             } else if focused && ui.focused().is_none() {
                 self.pane.files.focus(ui);
@@ -1025,6 +1045,9 @@ impl Window {
     }
 
     fn show_path(&self, ui: &mut Ui) {
+        if self.typed.is_some() {
+            return;
+        }
         let trail = &self.pane.open().trail;
         self.parts
             .header
@@ -1034,6 +1057,7 @@ impl Window {
 
     /// Shows the tab in front as it was left.
     fn show_tab(&mut self, ui: &mut Ui) {
+        self.close_path(ui);
         let arrival = self.pane.come_back();
         self.show_folder(ui, arrival);
         self.list_again();
@@ -1057,7 +1081,10 @@ impl Window {
         self.tabs_moved = true;
         self.show_around(ui);
         self.pane.show_folder(ui, arrival);
-        self.pane.files.focus(ui);
+        // It may come while the path of another one is typed.
+        if self.typed.is_none() {
+            self.pane.files.focus(ui);
+        }
         self.show_selection(ui);
     }
 
@@ -1117,7 +1144,8 @@ impl Window {
     fn show_status(&self, ui: &mut Ui) {
         let tab = self.pane.tab();
         let mut says = self.jobs.say();
-        if let Some(why) = &tab.trouble {
+        let typed = self.typed.as_ref().and_then(TypedPath::says);
+        if let Some(why) = typed.or(tab.trouble.as_deref()) {
             // Work that goes on can be stopped all the same.
             let stop = says.and_then(|(_, offer)| offer.filter(|o| *o == Offer::Stop));
             says = Some((why, stop));
@@ -1229,7 +1257,8 @@ impl App for Window {
         // View panel shows work there.
         let view = matches!(message, Message::Show(_) | Message::ToggleHidden);
         let view = view && self.panel.is_some();
-        if view || ui.overlays().is_empty() {
+        let path = self.typed.is_some() && !message.works_beside_path();
+        if view || (ui.overlays().is_empty() && !path) {
             self.inbox.send(ui, message);
             // Now, so that what is typed right after Command-F is in the search.
             self.hear(ui);
