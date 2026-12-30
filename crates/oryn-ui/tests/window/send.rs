@@ -155,6 +155,36 @@ fn a_folder_that_is_not_found_leaves_the_dialog_as_it_is() {
 }
 
 #[test]
+fn the_keyboard_is_in_the_field_while_the_host_looks_and_after_it_found_none() {
+    let mut stage = asked("f5");
+    let field = stage.ui.focused();
+    stage.click("Copy");
+    assert_eq!(stage.ui.focused(), field, "the button is off");
+    let (ticket, _) = looks(&mut stage);
+    stage.key("tab");
+    assert_ne!(stage.ui.focused(), field);
+    answer(&mut stage, ticket, Err("There is no such folder."));
+    assert_eq!(stage.ui.focused(), field);
+}
+
+#[test]
+fn a_question_of_the_host_comes_after_the_dialog() {
+    let mut stage = asked("f5");
+    stage.window.ask(&mut stage.ui, crate::work::clashes());
+    stage.key("enter");
+    let (ticket, _) = looks(&mut stage);
+    assert_eq!(dialog(&stage).as_deref(), Some("Copy 1 item to"));
+    answer(&mut stage, ticket, Ok("/home/Work"));
+    let work = send(&["b.txt"], false, "/home/Work");
+    assert_eq!(stage.window.next_work(), work);
+    let question = "Files with the same name";
+    assert_eq!(dialog(&stage).as_deref(), Some(question));
+    stage.key("escape");
+    assert_eq!(stage.window.next_work(), Some(Work::Settle(None)));
+    assert_eq!(dialog(&stage), None);
+}
+
+#[test]
 fn a_late_answer_does_nothing() {
     // The dialog was cancelled, and so it was right before the answer.
     let mut stage = asked("f5");

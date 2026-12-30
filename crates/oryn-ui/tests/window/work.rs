@@ -60,7 +60,7 @@ fn after(stage: &Stage) -> Vec<String> {
     names.into_iter().map(|n| n.label).collect()
 }
 
-fn clashes() -> Clashes {
+pub fn clashes() -> Clashes {
     let clash = |name: &str, modified| Clash {
         name: name.into(),
         coming: Facts {
