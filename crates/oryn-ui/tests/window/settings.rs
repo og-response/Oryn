@@ -495,3 +495,21 @@ fn the_settings_fit_a_small_window() {
     }
     assert!(field.bounds.right() <= save.bounds.x);
 }
+
+#[test]
+fn the_panel_scrolls_in_a_window_that_is_too_low_for_it() {
+    let mut stage = Stage::new(Mode::List);
+    stage.ui.set_viewport(size(640., 420.), 2.);
+    stage.settle();
+    stage.open_settings(Some(true));
+    let why = "The disk is full. ".repeat(40);
+    let settings = Settings::default();
+    stage
+        .window
+        .set_settings(&mut stage.ui, settings, Some(&why));
+    stage.settle();
+    let panel = stage.node(Role::Dialog, "Settings").expect("the panel");
+    assert!(panel.bounds.y >= 20. && panel.bounds.bottom() <= 400.);
+    let close = stage.button("Close").bounds;
+    assert!(panel.bounds.contains(close.center()), "{close:?}");
+}

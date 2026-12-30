@@ -120,7 +120,11 @@ impl SettingsPanel {
             .focusable()
             .tab_index(-1)
             .w(Self::WIDTH)
-            .style(|s| s.max_size.width = LengthPercentageAuto::Percent(1.))
+            .style(|s| {
+                s.max_size.width = LengthPercentageAuto::Percent(1.);
+                s.max_size.height = LengthPercentageAuto::Percent(1.);
+            })
+            .overflow_y_scroll()
             .flex_col()
             .gap(14.)
             .pt(16.)
