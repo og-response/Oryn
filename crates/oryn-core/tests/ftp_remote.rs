@@ -501,6 +501,30 @@ fn a_listing_in_an_unknown_format_is_an_error_not_an_empty_folder() {
 }
 
 #[test]
+fn a_line_that_cannot_be_read_is_told() {
+    let root = tempfile::tempdir().unwrap();
+    let port = scripted_ftp(
+        "total 8\r\n\r\n \r\n\
+         -rw-r--r--+ 1 me staff 5 2024-01-02 10:30 good.txt\r\n\
+         -rw-r--r-- 1 me Domain Users 5 Jan  1 10:00 lost.txt\r\n",
+    );
+    let session = RemoteSession::connect(&scripted_profile(port)).unwrap();
+    let left_out = session.list(Path::new("/top")).unwrap().left_out;
+    assert_eq!(
+        left_out,
+        ["-rw-r--r-- 1 me Domain Users 5 Jan  1 10:00 lost.txt"]
+    );
+    mount::mount("odd-lines", "ftp", Arc::new(Mutex::new(session)));
+    let from = mount::remote_path("odd-lines", "/top");
+    let out = root.path().join("out");
+    let copied = VfsRouter::new().copy_dir_out(from.to_str().unwrap(), &out, false, &|| false);
+    mount::unmount("odd-lines");
+    let error = copied.unwrap_err().to_string();
+    assert!(error.contains("lost.txt"), "{error}");
+    assert!(out.join("good.txt").is_file());
+}
+
+#[test]
 fn an_empty_listing_with_only_a_total_line_is_an_empty_folder() {
     let session = RemoteSession::connect(&scripted_profile(scripted_ftp("total 0\r\n"))).unwrap();
     assert!(ops::list_dir(&session, "/").unwrap().items.is_empty());

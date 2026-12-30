@@ -1,8 +1,9 @@
 use anyhow::{anyhow, bail, Context, Result};
+use regex::Regex;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 use suppaftp::list::{File, ListParser};
 use suppaftp::rustls::{ClientConfig, RootCertStore};
@@ -183,10 +184,35 @@ pub fn safe_name(name: &str) -> bool {
     !matches!(name, "" | "." | "..") && !name.contains(['/', '\\', '\0', '\r', '\n'])
 }
 
+/// The mark after the rights says that a file has more of them, such as an access list.
+static MARK: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^([-ld][-rwxsStT]{9})[+.@](\s)").unwrap());
+static ISO_DATE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"^([-ld])[-rwxsStT]{9}\s+\d+\s+\S+\s+\S+\s+(\d+)\s+(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d) (.+)$",
+    )
+    .unwrap()
+});
+
 fn parse(line: &str) -> Option<File> {
-    ListParser::parse_posix(line)
-        .or_else(|_| ListParser::parse_dos(line))
+    let line = MARK.replace(line, "$1$2");
+    ListParser::parse_posix(&line)
+        .or_else(|_| ListParser::parse_dos(&line))
         .ok()
+        .or_else(|| parse_iso_date(&line))
+}
+
+/// `suppaftp` knows such a date only in a line of `MLSD`, so this makes one.
+fn parse_iso_date(line: &str) -> Option<File> {
+    let (_, [kind, size, year, month, day, hour, minute, name]) =
+        ISO_DATE.captures(line)?.extract();
+    let (kind, name) = match kind {
+        "d" => ("dir", name),
+        "l" => ("link", name.split(" -> ").next()?),
+        _ => ("file", name),
+    };
+    let date = format!("{year}{month}{day}{hour}{minute}00");
+    ListParser::parse_mlsd(&format!("type={kind};size={size};modify={date}; {name}")).ok()
 }
 
 fn entry(dir: &Path, line: &str) -> Option<(PathBuf, RemoteStat)> {
@@ -237,7 +263,7 @@ fn list_lines(stream: &mut RustlsFtpStream, dir: &Path) -> Result<Vec<String>> {
     data.finish()?;
     let lines: Vec<String> = String::from_utf8_lossy(&raw)
         .lines()
-        .filter(|line| !line.is_empty())
+        .filter(|line| !line.trim().is_empty() && !line.starts_with("total "))
         .map(str::to_string)
         .collect();
     if lines.len() > max_lines {
@@ -248,8 +274,7 @@ fn list_lines(stream: &mut RustlsFtpStream, dir: &Path) -> Result<Vec<String>> {
 
 pub fn list(stream: &mut RustlsFtpStream, dir: &Path) -> Result<Listing> {
     let lines = list_lines(stream, dir)?;
-    let unreadable = |line: &String| !line.starts_with("total ") && parse(line).is_none();
-    if !lines.is_empty() && lines.iter().all(unreadable) {
+    if !lines.is_empty() && lines.iter().all(|line| parse(line).is_none()) {
         bail!(
             "Oryn could not read the server's listing of {}: {:?}",
             text(dir),
@@ -260,10 +285,9 @@ pub fn list(stream: &mut RustlsFtpStream, dir: &Path) -> Result<Listing> {
     for line in &lines {
         match (entry(dir, line), parse(line)) {
             (Some(found), _) => listing.entries.push(found),
-            (None, Some(file)) if !matches!(file.name(), "." | "..") => {
-                listing.left_out.push(file.name().into())
-            }
-            _ => {}
+            (None, Some(file)) if matches!(file.name(), "." | "..") => {}
+            (None, Some(file)) => listing.left_out.push(file.name().into()),
+            (None, None) => listing.left_out.push(line.clone()),
         }
     }
     Ok(listing)
@@ -360,6 +384,47 @@ mod tests {
         assert_eq!(link.size, None);
         let (_, dos) = entry(dir, "04-08-14  03:09PM  403 readme.txt").unwrap();
         assert_eq!(dos.size, Some(403));
+    }
+
+    #[test]
+    fn marks_after_the_rights_and_iso_dates_are_read() {
+        let dir = Path::new("/srv");
+        let read = |line| {
+            let (path, stat) = entry(dir, line).unwrap();
+            (text(&path), stat.is_dir, stat.link, stat.size)
+        };
+        let file = |name: &str| (format!("/srv/{name}"), false, false, Some(5));
+        assert_eq!(
+            read("-rw-r--r--+  1 me staff 5 Nov 22 2025 acl"),
+            file("acl")
+        );
+        assert_eq!(
+            read("-rw-r--r--@ 1 me staff 5 2024-01-02 10:30 a b -> c"),
+            file("a b -> c")
+        );
+        assert_eq!(
+            read("drwxr-xr-x. 2 me staff 5 Nov 22 2025 docs"),
+            ("/srv/docs".into(), true, false, None)
+        );
+        assert_eq!(
+            read("drwxr-xr-x 2 me staff 5 2024-01-02 10:30 docs"),
+            ("/srv/docs".into(), true, false, None)
+        );
+        assert_eq!(
+            read("lrwxrwxrwx 1 me staff 5 2024-01-02 10:30 www -> public"),
+            ("/srv/www".into(), false, true, None)
+        );
+        let (_, stat) = entry(dir, "-rw-r--r-- 1 me staff 5 2024-01-02 10:30 iso").unwrap();
+        assert_eq!(stat.mtime, Some(1_704_191_400));
+        for bad in [
+            "-rw-r--r-- 1 me staff 5 2024-13-02 10:30 no month",
+            "-rw-r--r-- 1 me staff 5 2024-01-02 10:30 a\\b",
+            "drwxr-xr-x 1 me staff 5 2024-01-02 10:30 ..",
+            "lrwxrwxrwx 1 me staff 5 2024-01-02 10:30 a -> b -> c",
+            "-rw-r--r-- 1 me Domain Users 5 2024-01-02 10:30 group",
+        ] {
+            assert!(entry(dir, bad).is_none(), "{bad}");
+        }
     }
 
     #[test]

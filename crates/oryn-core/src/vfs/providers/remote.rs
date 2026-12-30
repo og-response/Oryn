@@ -72,7 +72,7 @@ impl Walk<'_> {
         };
         for name in &listing.left_out {
             self.failures
-                .push(format!("{prefix}: Oryn cannot use the name {name:?} here"));
+                .push(format!("{prefix}: Oryn cannot work with {name:?}"));
         }
         let named = listing.entries.into_iter().filter_map(|(path, stat)| {
             let name = path.file_name()?.to_string_lossy().into_owned();

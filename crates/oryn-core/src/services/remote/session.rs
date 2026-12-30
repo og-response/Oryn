@@ -50,8 +50,9 @@ impl From<ssh2::FileStat> for RemoteStat {
 #[derive(Debug, Default)]
 pub struct Listing {
     pub entries: Vec<(PathBuf, RemoteStat)>,
-    /// Names that are not in `entries`, because no path here can stand for them. Work on a whole
-    /// folder has to say so, or it would leave files behind without a word.
+    /// What is not in `entries`: names that no path here can stand for, and whole lines of an FTP
+    /// server that Oryn cannot read. Work on a whole folder has to say so, or it would leave files
+    /// behind without a word.
     pub left_out: Vec<String>,
 }
 

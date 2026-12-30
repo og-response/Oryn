@@ -107,7 +107,7 @@ pub fn delete_dir_recursive(session: &RemoteSession, remote_path: &str) -> Resul
     if let Ok(listing) = session.list(path) {
         if !listing.left_out.is_empty() {
             bail!(
-                "{remote_path} has names that Oryn cannot use here, so nothing in it was deleted: {:?}",
+                "{remote_path} has files that Oryn cannot work with, so nothing in it was deleted: {:?}",
                 listing.left_out
             );
         }
