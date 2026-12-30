@@ -573,6 +573,16 @@ fn an_answer_under_a_question_of_the_host_counts() {
 }
 
 #[test]
+fn escape_goes_back_to_the_button_that_a_key_pressed() {
+    let mut stage = Stage::new(Mode::List);
+    stage.ui.focus_visible(stage.button("Type a path").id);
+    stage.key("space");
+    assert_eq!(stage.ui.focused(), field(&stage));
+    stage.key("escape");
+    assert!(stage.button("Type a path").focused);
+}
+
+#[test]
 fn a_folder_that_is_open_already_is_no_step() {
     let mut stage = Stage::new(Mode::List);
     go(&mut stage, "/home/Photos", None);
