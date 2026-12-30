@@ -462,3 +462,33 @@ fn a_folder_that_is_gone_takes_no_files_and_says_so() {
     assert_eq!(asked(&mut stage), None);
     assert!(stage.has_text("Files cannot be put here"));
 }
+
+#[test]
+fn the_dialog_for_copy_and_move_lets_no_files_through() {
+    let files = vec![PathBuf::from("/other/x.txt")];
+    for key in ["f5", "f6"] {
+        let mut stage = Stage::new(Mode::List);
+        let (from, to) = (stage.middle("b.txt"), stage.middle("Photos"));
+        // The key may also come while files are dragged.
+        drag(&mut stage, from, to);
+        stage.key(key);
+        let field = stage.ui.focused();
+        let middle = stage.button("Choose…").bounds.center();
+        // Without a move of the pointer.
+        let_go(&mut stage, to);
+        assert_eq!((label(&stage), framed(&stage)), (None, None));
+        assert_eq!(asked(&mut stage), None);
+        for at in [to, middle] {
+            assert!(!stage.ui.files_over(at, &files));
+            stage.settle();
+            assert_eq!(framed(&stage), None);
+            assert!(!stage.ui.files_drop(at, files.clone()));
+            stage.settle();
+            assert_eq!(asked(&mut stage), None);
+        }
+        assert_eq!(stage.ui.overlays().len(), 1);
+        assert_eq!(stage.ui.focused(), field);
+        stage.key("enter");
+        assert!(matches!(asked(&mut stage), Some(Work::FindFolder { .. })));
+    }
+}
