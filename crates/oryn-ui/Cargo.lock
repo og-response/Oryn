@@ -5,12 +5,12 @@ version = 4
 [[package]]
 name = "organza"
 version = "0.1.0"
-source = "git+https://github.com/og-response/organza?rev=df66f5c6a776626f85076390223ac1624db7f53e#df66f5c6a776626f85076390223ac1624db7f53e"
+source = "git+https://github.com/og-response/organza?rev=50a1a4f4f9d7a0d29d262b1985256686acf98a27#50a1a4f4f9d7a0d29d262b1985256686acf98a27"
 
 [[package]]
 name = "organza-desktop"
 version = "0.1.0"
-source = "git+https://github.com/og-response/organza?rev=df66f5c6a776626f85076390223ac1624db7f53e#df66f5c6a776626f85076390223ac1624db7f53e"
+source = "git+https://github.com/og-response/organza?rev=50a1a4f4f9d7a0d29d262b1985256686acf98a27#50a1a4f4f9d7a0d29d262b1985256686acf98a27"
 dependencies = [
  "organza",
  "organza-linux",
@@ -23,12 +23,12 @@ dependencies = [
 [[package]]
 name = "organza-files"
 version = "0.1.0"
-source = "git+https://github.com/og-response/organza?rev=df66f5c6a776626f85076390223ac1624db7f53e#df66f5c6a776626f85076390223ac1624db7f53e"
+source = "git+https://github.com/og-response/organza?rev=50a1a4f4f9d7a0d29d262b1985256686acf98a27#50a1a4f4f9d7a0d29d262b1985256686acf98a27"
 
 [[package]]
 name = "organza-linux"
 version = "0.1.0"
-source = "git+https://github.com/og-response/organza?rev=df66f5c6a776626f85076390223ac1624db7f53e#df66f5c6a776626f85076390223ac1624db7f53e"
+source = "git+https://github.com/og-response/organza?rev=50a1a4f4f9d7a0d29d262b1985256686acf98a27#50a1a4f4f9d7a0d29d262b1985256686acf98a27"
 dependencies = [
  "organza",
  "organza-shell",
@@ -37,7 +37,7 @@ dependencies = [
 [[package]]
 name = "organza-macos"
 version = "0.1.0"
-source = "git+https://github.com/og-response/organza?rev=df66f5c6a776626f85076390223ac1624db7f53e#df66f5c6a776626f85076390223ac1624db7f53e"
+source = "git+https://github.com/og-response/organza?rev=50a1a4f4f9d7a0d29d262b1985256686acf98a27#50a1a4f4f9d7a0d29d262b1985256686acf98a27"
 dependencies = [
  "organza",
  "organza-shell",
@@ -46,7 +46,7 @@ dependencies = [
 [[package]]
 name = "organza-markdown"
 version = "0.1.0"
-source = "git+https://github.com/og-response/organza?rev=df66f5c6a776626f85076390223ac1624db7f53e#df66f5c6a776626f85076390223ac1624db7f53e"
+source = "git+https://github.com/og-response/organza?rev=50a1a4f4f9d7a0d29d262b1985256686acf98a27#50a1a4f4f9d7a0d29d262b1985256686acf98a27"
 dependencies = [
  "organza",
  "organza-widgets",
@@ -55,7 +55,7 @@ dependencies = [
 [[package]]
 name = "organza-shell"
 version = "0.1.0"
-source = "git+https://github.com/og-response/organza?rev=df66f5c6a776626f85076390223ac1624db7f53e#df66f5c6a776626f85076390223ac1624db7f53e"
+source = "git+https://github.com/og-response/organza?rev=50a1a4f4f9d7a0d29d262b1985256686acf98a27#50a1a4f4f9d7a0d29d262b1985256686acf98a27"
 dependencies = [
  "organza",
 ]
@@ -63,7 +63,7 @@ dependencies = [
 [[package]]
 name = "organza-web"
 version = "0.1.0"
-source = "git+https://github.com/og-response/organza?rev=df66f5c6a776626f85076390223ac1624db7f53e#df66f5c6a776626f85076390223ac1624db7f53e"
+source = "git+https://github.com/og-response/organza?rev=50a1a4f4f9d7a0d29d262b1985256686acf98a27#50a1a4f4f9d7a0d29d262b1985256686acf98a27"
 dependencies = [
  "organza",
  "organza-shell",
@@ -72,7 +72,7 @@ dependencies = [
 [[package]]
 name = "organza-widgets"
 version = "0.1.0"
-source = "git+https://github.com/og-response/organza?rev=df66f5c6a776626f85076390223ac1624db7f53e#df66f5c6a776626f85076390223ac1624db7f53e"
+source = "git+https://github.com/og-response/organza?rev=50a1a4f4f9d7a0d29d262b1985256686acf98a27#50a1a4f4f9d7a0d29d262b1985256686acf98a27"
 dependencies = [
  "organza",
 ]
@@ -80,7 +80,7 @@ dependencies = [
 [[package]]
 name = "organza-windows"
 version = "0.1.0"
-source = "git+https://github.com/og-response/organza?rev=df66f5c6a776626f85076390223ac1624db7f53e#df66f5c6a776626f85076390223ac1624db7f53e"
+source = "git+https://github.com/og-response/organza?rev=50a1a4f4f9d7a0d29d262b1985256686acf98a27#50a1a4f4f9d7a0d29d262b1985256686acf98a27"
 dependencies = [
  "organza",
  "organza-shell",

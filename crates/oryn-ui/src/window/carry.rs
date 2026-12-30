@@ -3,9 +3,9 @@
 
 use std::path::{Path, PathBuf};
 
-use organza::{NodeId, Point, PointerButton, PressEvent, Ui};
+use organza::{NodeId, Point, PointerButton, PressEvent, Rect, Ui};
 
-use super::jobs::{IN_FOLDERS, can_change};
+use super::jobs::{IN_ARCHIVE, IN_FOLDERS, can_change};
 use super::pane::Pick;
 use super::{Window, folder_at};
 use crate::carry::{Goal, Hold};
@@ -45,8 +45,6 @@ impl Window {
         let Some(&entry) = open.order.get(index) else {
             return;
         };
-        // Nothing takes hold of results, as they are not in one folder.
-        let held = held && !open.is_results();
         let keys = press.modifiers;
         let pick = match (keys.shift, keys.command) {
             (true, keep) => Pick::Range { keep },
@@ -59,15 +57,17 @@ impl Window {
         let among = open.selection.contains(entry);
         let waits = held && !twice && (!plain || among && open.selection.count() > 1);
         let files = if among && !twice {
-            open.selected()
+            open.files(open.chosen())
         } else {
             open.files(std::iter::once(entry))
         };
-        self.carry.hold = (!open.is_results()).then(|| Hold {
+        self.carry.hold = Some(Hold {
             files,
             list: self.pane.files.list(),
             pressed: open.place_of(entry),
             among,
+            found: open.is_results(),
+            packed: open.archive.is_some(),
         });
         self.carry.waits = waits.then_some(pick);
         if !waits {
@@ -100,7 +100,6 @@ impl Window {
     pub(super) fn carry(&mut self, ui: &mut Ui, at: Point) {
         self.carry.at = at;
         self.carry.clicked = false;
-        self.refuse_drag(ui);
         let waited = self.carry.waits.take().is_some();
         // What is dragged is selected, and the keys of the press mean the drag.
         if waited && self.carry.hold.as_ref().is_some_and(|hold| !hold.among) {
@@ -108,11 +107,17 @@ impl Window {
         }
     }
 
-    /// Says why nothing is dragged, if the last press was on a result.
-    fn refuse_drag(&mut self, ui: &mut Ui) {
-        if self.carry.hold.is_none() && self.pane.open().is_results() {
-            self.jobs.tell(IN_FOLDERS.into());
-            self.show_status(ui);
+    /// The files of the last press left the window with the pointer. Other
+    /// applications may copy them, and nothing happens to them here. What is in
+    /// an archive is no file that they could open.
+    pub(super) fn carry_out(&mut self, ui: &mut Ui) {
+        match &self.carry.hold {
+            Some(hold) if hold.packed => {
+                self.jobs.tell(IN_ARCHIVE.into());
+                self.show_status(ui);
+            }
+            Some(hold) => ui.drag_files_out(hold.files.paths()),
+            None => {}
         }
     }
 
@@ -123,7 +128,11 @@ impl Window {
 
     /// The files of the last press were let go on `goal`.
     pub(super) fn put_down(&mut self, ui: &mut Ui, goal: &Goal, moves: bool) {
-        self.refuse_drag(ui);
+        if self.carry.hold.as_ref().is_some_and(|hold| hold.found) {
+            self.carry.hold = None;
+            self.jobs.tell(IN_FOLDERS.into());
+            return self.show_status(ui);
+        }
         let moves = moves && self.pane.open().archive.is_none();
         let taker = self.taker(goal, true);
         if let (Some(to), Some(hold)) = (taker, self.carry.hold.take()) {
@@ -203,14 +212,16 @@ impl Window {
             }
         };
         let hold = self.carry.hold.as_ref();
-        let stays = own && hold.is_none_or(|hold| hold.stays_in(&taker.place.path()));
+        let stays = own && hold.is_none_or(|hold| hold.found || hold.stays_in(&taker.place.path()));
         (!stays).then_some(taker)
     }
 
     /// Shows where the files that are dragged would go. Runs in every frame, as
     /// nothing says when a key is pressed or the files under the pointer move.
     pub(super) fn show_carry(&mut self, ui: &mut Ui) {
-        let own = ui.dragged().is_some();
+        let window = Rect::new(0., 0., self.size.w, self.size.h);
+        let is_here = ui.pointer().is_some_and(|at| window.contains(at));
+        let own = ui.dragged().is_some() && is_here;
         // A place that went said nothing.
         self.carry
             .over

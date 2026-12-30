@@ -276,6 +276,20 @@ fn files_in_an_archive_can_be_copied_out_and_nothing_else() {
 }
 
 #[test]
+fn files_in_an_archive_are_not_handed_to_other_applications() {
+    let mut stage = in_archive();
+    let (file, out) = (stage.middle("x.txt"), stage.middle("My work"));
+    drag(&mut stage, file, OUTSIDE);
+    assert_eq!(stage.ui.take_files_out(), None);
+    stage.settle();
+    assert!(stage.has_text(REFUSED));
+    drag(&mut stage, file, out);
+    let_go(&mut stage, out);
+    let to = Place::At("/home/Work/".into());
+    assert_eq!(asked(&mut stage), put(&["/home/a.zip/x.txt"], to, false));
+}
+
+#[test]
 fn an_archive_takes_no_files_and_those_in_it_are_dragged_out_as_a_copy() {
     let mut stage = in_archive();
     let out = stage.middle("My work");

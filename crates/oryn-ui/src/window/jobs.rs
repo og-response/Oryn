@@ -28,7 +28,7 @@ use crate::work::{Clashes, FoundPath, Outcome, Selected, Troubles, Work};
 const OPEN: usize = 20;
 pub(super) const IN_FOLDERS: &str = "This works in a folder, not in the results of a search. \
     Show in Folder goes to the folder of a file";
-const IN_ARCHIVE: &str = "This does not work in an archive. Copy the files out first";
+pub(super) const IN_ARCHIVE: &str = "This does not work in an archive. Copy the files out first";
 
 /// The work that the window asks for, and what there is to say about it.
 #[derive(Default)]

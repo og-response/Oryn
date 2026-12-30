@@ -10,7 +10,7 @@ use oryn_ui::{
     FoundPath, Hit, Mode, Outcome, Place, Search, Searched, Selected, Settings, Theme, View, Work,
 };
 
-use crate::drag::{asked, drag, framed, label, let_go, put};
+use crate::drag::{OUTSIDE, asked, drag, framed, label, let_go, put};
 use crate::stage::{COMMAND, SHIFT, Stage};
 use crate::view::press_hidden_key;
 
@@ -813,23 +813,54 @@ fn nothing_is_picked_up_from_results() {
                 stage.key_with("a", COMMAND);
             }
             let from = tile(&stage, "b.txt", "home/Work").bounds.center();
-            let mut goals = vec![stage.button("My work").bounds.center()];
-            goals.push(stage.tile("Plans").bounds.center());
-            goals.push(stage.button("home").bounds.center());
-            for to in goals {
+            let goals = [
+                (stage.button("My work").bounds.center(), true),
+                (stage.tile("Plans").bounds.center(), true),
+                (stage.button("home").bounds.center(), false),
+            ];
+            let picked = places(&stage);
+            for (to, takes_files) in goals {
                 for held in [KeyModifiers::default(), SHIFT] {
                     drag(&mut stage, from, to);
                     stage.ui.set_modifiers(held);
                     stage.settle();
                     assert_eq!((label(&stage), framed(&stage)), (None, None));
-                    assert!(stage.has_text(IN_FOLDERS));
                     let_go(&mut stage, to);
+                    assert_eq!(stage.has_text(IN_FOLDERS), takes_files, "{to:?}");
                     assert_eq!(asked(&mut stage), None, "{mode:?}");
                     stage.ui.set_modifiers(KeyModifiers::default());
                 }
             }
-            assert_eq!(places(&stage), ["In home/Work"], "the press selects it");
+            if all {
+                assert_eq!(places(&stage), picked, "they are dragged together");
+            } else {
+                assert_eq!(places(&stage), ["In home/Work"], "the press selects it");
+            }
         }
+    }
+}
+
+#[test]
+fn results_are_dragged_to_other_applications() {
+    for mode in [Mode::List, Mode::Grid] {
+        let mut stage = results(mode);
+        let from = tile(&stage, "b.txt", "home/Work").bounds.center();
+        drag(&mut stage, from, OUTSIDE);
+        let one = [PathBuf::from("/home/Work/b.txt")];
+        assert_eq!(stage.ui.take_files_out().as_deref(), Some(&one[..]));
+        stage.ui.files_out_ended();
+        stage.settle();
+
+        stage.key_with("a", COMMAND);
+        drag(&mut stage, from, OUTSIDE);
+        let all = stage.ui.take_files_out().expect("they go out");
+        assert!(all.len() > 1 && all.contains(&one[0]), "{all:?}");
+        assert!(all.iter().all(|file| file.is_absolute()), "{all:?}");
+        stage.ui.files_out_ended();
+        stage.settle();
+        assert_eq!(places(&stage).len(), all.len(), "they stay selected");
+        assert_eq!(asked(&mut stage), None);
+        assert!(!stage.has_text(IN_FOLDERS));
     }
 }
 
