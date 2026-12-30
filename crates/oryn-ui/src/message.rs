@@ -70,6 +70,8 @@ pub(crate) enum Message {
         moves: bool,
     },
     Trash,
+    /// Ask whether to delete the selected files for good.
+    Delete,
     Undo,
     /// Undo what the row at the bottom speaks of.
     UndoThis,
@@ -148,18 +150,25 @@ pub(crate) fn for_key(key: &Key) -> Option<Message> {
 
 /// What people press on macOS only.
 fn on_the_mac(key: &Key) -> Option<Message> {
-    // The character comes with its Shift: ">" on an American keyboard, ":" on a German one.
-    let dot = matches!(key.name.as_str(), "." | ">" | ":");
-    let held = key.command && key.shift && !key.option && !key.control;
-    (dot && held).then_some(Message::ToggleHidden)
+    if !key.command || key.control {
+        return None;
+    }
+    match (key.option, key.shift, key.name.as_str()) {
+        (true, false, "backspace") => Some(Message::Delete),
+        // The character comes with its Shift: ">" on an American keyboard, ":" on a German one.
+        (false, true, "." | ">" | ":") => Some(Message::ToggleHidden),
+        _ => None,
+    }
 }
 
 /// What people press on Windows and Linux, and on macOS for nothing or for something else.
 fn off_the_mac(key: &Key) -> Option<Message> {
+    let name = key.name.as_str();
     if key.shift || key.control {
-        return None;
+        let delete = name == "delete" && !key.control && !key.command && !key.option;
+        return delete.then_some(Message::Delete);
     }
-    match (key.command, key.option, key.name.as_str()) {
+    match (key.command, key.option, name) {
         (false, false, "delete") => Some(Message::Trash),
         (false, false, "backspace") | (false, true, "up") => Some(Message::Up),
         (false, true, "left") => Some(Message::Back),
@@ -195,6 +204,7 @@ fn on_every_system(key: &Key) -> Option<Message> {
             "f5" => Some(Message::Send { moves: false }),
             "f6" => Some(Message::Send { moves: true }),
             "f7" => Some(Message::NewFolder),
+            "f8" if key.shift => Some(Message::Delete),
             "f8" => Some(Message::Trash),
             _ => None,
         },
@@ -273,7 +283,20 @@ mod tests {
             ("cmd-h", Message::ToggleHidden),
         ] {
             assert_eq!(message(key), (!MAC).then_some(right), "{key}");
-            assert_eq!(message(&format!("shift-{key}")), None);
+            let shifted = (key == "delete" && !MAC).then_some(Message::Delete);
+            assert_eq!(message(&format!("shift-{key}")), shifted);
+        }
+    }
+
+    #[test]
+    fn files_are_deleted_for_good_only_with_another_key_held() {
+        assert_eq!(message("f8"), Some(Message::Trash));
+        assert_eq!(message("shift-f8"), Some(Message::Delete));
+        assert_eq!(message("cmd-backspace"), Some(Message::Trash));
+        let on_the_mac = MAC.then_some(Message::Delete);
+        assert_eq!(message("cmd-alt-backspace"), on_the_mac);
+        for key in ["cmd-shift-delete", "alt-shift-delete", "ctrl-shift-delete"] {
+            assert_eq!(message(key), None, "{key}");
         }
     }
 }

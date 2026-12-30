@@ -148,6 +148,72 @@ fn the_menu_and_the_row_at_the_bottom_ask_for_the_same() {
     assert_eq!(dialog(&stage).as_deref(), Some("Rename"));
 }
 
+/// Presses the key that deletes for good.
+fn press_delete(stage: &mut Stage) {
+    if cfg!(target_os = "macos") {
+        let option = KeyModifiers {
+            option: true,
+            ..COMMAND
+        };
+        stage.key_with("backspace", option);
+    } else {
+        stage.key_with("delete", SHIFT);
+    }
+}
+
+#[test]
+fn files_are_deleted_for_good_only_after_a_question() {
+    let mut stage = Stage::new(Mode::List);
+    press_delete(&mut stage);
+    assert_eq!(dialog(&stage), None, "nothing is selected");
+    stage.click("b.txt");
+    for no in ["escape", "Cancel"] {
+        press_delete(&mut stage);
+        let words = "Delete b.txt permanently?";
+        assert_eq!(dialog(&stage).as_deref(), Some(words));
+        assert!(stage.has_text("This cannot be undone."));
+        if no == "escape" {
+            stage.key(no);
+        } else {
+            stage.click(no);
+        }
+        assert_eq!(dialog(&stage), None);
+        assert_eq!(stage.window.next_work(), None, "after {no}");
+    }
+    assert_eq!(stage.selected(), ["b.txt"]);
+    press_delete(&mut stage);
+    stage.click("Delete");
+    assert_eq!(dialog(&stage), None);
+    let delete = |names| Some(Work::Delete(home(names)));
+    assert_eq!(stage.window.next_work(), delete(&["b.txt"]));
+    stage.key_with("f8", SHIFT);
+    stage.key("enter");
+    assert_eq!(stage.window.next_work(), delete(&["b.txt"]));
+    assert_eq!(stage.window.next_work(), None);
+}
+
+#[test]
+fn the_question_says_what_goes_and_the_files_of_that_time_go() {
+    let mut stage = Stage::new(Mode::List);
+    select(&mut stage, &["Work"]);
+    press_delete(&mut stage);
+    assert!(stage.has_text("Everything in it is deleted too. This cannot be undone."));
+    stage.key("escape");
+    select(&mut stage, &["Work", "b.txt"]);
+    let at = stage.middle("b.txt");
+    stage.press_with(PointerButton::Secondary, at);
+    let item = stage.node(Role::MenuItem, "Delete permanently…");
+    stage.click_at(item.expect("the item").bounds.center());
+    let words = "Delete 2 items permanently?";
+    assert_eq!(dialog(&stage).as_deref(), Some(words));
+    let all = "Everything in the folders is deleted too. This cannot be undone.";
+    assert!(stage.has_text(all));
+    stage.change("/home", |names| names.retain(|name| name != "Work/"));
+    stage.key("enter");
+    let both = Work::Delete(home(&["Work", "b.txt"]));
+    assert_eq!(stage.window.next_work(), Some(both));
+}
+
 /// Adds the folder "name" of the home folder to the Favourites.
 fn pin(name: &str) -> Option<Work> {
     let folder = Place::Inside {

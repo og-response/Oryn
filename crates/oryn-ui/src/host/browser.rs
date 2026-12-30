@@ -274,6 +274,7 @@ impl Browser {
                 names,
             },
             Work::Trash(files) => Task::Trash(paths(&files)),
+            Work::Delete(files) => Task::Delete(paths(&files)),
             Work::Undo(number) => Task::Undo(number),
             Work::Pin { folder, on } => return self.pin(ui, &folder.path(), on),
             Work::Update => return self.go_on_with_update(ui),

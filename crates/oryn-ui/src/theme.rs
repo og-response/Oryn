@@ -50,6 +50,8 @@ pub(crate) const FOLDER: (Color, Color) = (rgb(0x3873EE), rgb(0x6A9EFF));
 pub(crate) const HIDDEN_OPACITY: f32 = 0.5;
 /// The text on a coloured band.
 pub(crate) const ON_TONE: Color = Color::WHITE;
+/// The fill of the button that deletes for good.
+pub(crate) const DELETE: Color = rgb(0xBE2F2B);
 /// The shadow under a panel.
 pub(crate) const SHADOW: Color = Color {
     r: 0.,

@@ -1,0 +1,75 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use super::{Count, Desk, Progress, is_same_disk};
+use crate::system::WINDOWS;
+use crate::{Outcome, items};
+
+impl Desk {
+    pub(super) fn delete(&self, files: &[PathBuf]) -> Outcome {
+        let all = files.len();
+        let mut progress = self.progress(format!("Deleting {}", items(all)), 0);
+        let whole = files.iter().map(|file| progress.count(file)).sum();
+        progress.whole = whole;
+        let (mut count, mut part) = (Count::default(), false);
+        for file in files {
+            let before = progress.done;
+            if remove(file, &mut count, &mut progress) {
+                count.done += 1;
+            } else {
+                part |= progress.done > before;
+            }
+        }
+        let words = match (count.done, part) {
+            (done, _) if done == all => format!("Deleted {}", items(all)),
+            (0, false) => "Nothing deleted".into(),
+            (0, true) => format!("Deleted only a part of {}", items(all)),
+            (done, false) => format!("Deleted {done} of {}", items(all)),
+            (done, true) => format!("Deleted {done} of {} and a part of the rest", items(all)),
+        };
+        Outcome {
+            words: count.with_reason(words),
+            ..Outcome::default()
+        }
+    }
+}
+
+impl Progress<'_> {
+    /// How many files and folders `path` is, with all in it that can be deleted.
+    pub(super) fn count(&mut self, path: &Path) -> u64 {
+        let around = path.parent().unwrap_or(path);
+        let folder = fs::symlink_metadata(path).is_ok_and(|facts| facts.is_dir());
+        let (mut count, mut open) = (1, Vec::new());
+        open.extend(folder.then(|| path.to_path_buf()));
+        while let Some(folder) = open.pop() {
+            if !self.at(0) {
+                break;
+            }
+            // On Windows another disk is behind a link.
+            if !WINDOWS && !is_same_disk(&folder, around) {
+                continue;
+            }
+            for file in fs::read_dir(folder).into_iter().flatten().flatten() {
+                count += 1;
+                if file.file_type().is_ok_and(|kind| kind.is_dir()) {
+                    open.push(file.path());
+                }
+            }
+        }
+        count
+    }
+}
+
+/// Deletes a file, a link, or a folder with all that is in it, and returns
+/// whether it is gone. What a link leads to stays, and so does a disk that is
+/// mounted in the folder. What cannot be deleted does not keep the rest.
+pub(super) fn remove(file: &Path, count: &mut Count, progress: &mut Progress) -> bool {
+    progress.at(0)
+        && organza_files::delete(file, &mut |path, removed| {
+            match removed {
+                Ok(()) => progress.done += 1,
+                Err(error) => count.fail(path, None, &error),
+            }
+            progress.at(0)
+        })
+}

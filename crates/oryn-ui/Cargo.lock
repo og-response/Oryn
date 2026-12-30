@@ -22,7 +22,7 @@ dependencies = [
 [[package]]
 name = "organza-files"
 version = "0.1.0"
-source = "git+https://github.com/og-response/organza?rev=7bfd57a5ac67dd91c7a603efc2a71cf158f7ccde#7bfd57a5ac67dd91c7a603efc2a71cf158f7ccde"
+source = "git+https://github.com/og-response/organza?rev=f091db9c98b42e4ee6f0890fac6c0fa0458439f6#f091db9c98b42e4ee6f0890fac6c0fa0458439f6"
 
 [[package]]
 name = "organza-linux"

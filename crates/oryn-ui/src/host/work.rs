@@ -13,6 +13,8 @@ use crate::system::{TRASH, folded};
 use crate::{Choice, Clash, Clashes, Facts, Outcome, Selected, items};
 use organza_files::{FileId, Moved};
 
+#[path = "delete.rs"]
+mod delete;
 #[path = "past.rs"]
 mod past;
 #[path = "unfinished.rs"]
@@ -41,6 +43,7 @@ pub enum Task {
         names: Vec<(String, String)>,
     },
     Trash(Vec<PathBuf>),
+    Delete(Vec<PathBuf>),
     Undo(Option<u64>),
 }
 
@@ -222,13 +225,18 @@ impl Count {
     }
 
     fn words(&self, done: &str, to: &str, all: usize) -> String {
-        let mut words = if self.done == all {
+        let words = if self.done == all {
             format!("{done} {}{to}", items(all))
         } else if self.done == 0 {
             format!("Nothing {}", done.to_lowercase())
         } else {
             format!("{done} {} of {}{to}", self.done, items(all))
         };
+        self.with_reason(words)
+    }
+
+    /// Adds why something was not done.
+    fn with_reason(&self, mut words: String) -> String {
         if let Some(why) = &self.why {
             words = format!("{words}. {why}");
             if self.trouble > 1 {
@@ -246,6 +254,7 @@ impl Desk {
             Task::NewFolder { folder, name } => self.new_folder(&folder, &name),
             Task::Rename { folder, names } => self.rename(&folder, names),
             Task::Trash(files) => self.throw(&files),
+            Task::Delete(files) => self.delete(&files),
             Task::Undo(number) => self.undo(number),
         }
     }

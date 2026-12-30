@@ -2,6 +2,7 @@
 #![deny(clippy::print_stderr)]
 
 mod clash;
+mod delete;
 mod details;
 mod dialog;
 mod files;

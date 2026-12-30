@@ -5,6 +5,7 @@ use organza::{NodeId, Ui};
 
 use super::Window;
 use crate::clash::ClashDialog;
+use crate::delete::DeleteDialog;
 use crate::dialog::{self, Dialog};
 use crate::folder::Open;
 use crate::format;
@@ -216,6 +217,7 @@ impl Window {
                 moves,
             },
             Message::Trash if some => Work::Trash(selected(open)),
+            Message::Delete if some => return self.ask_to_delete(ui),
             Message::Undo => Work::Undo(None),
             Message::UndoThis => Work::Undo(self.jobs.undo),
             Message::Stop => Work::Stop,
@@ -281,6 +283,12 @@ impl Window {
         };
     }
 
+    fn ask_to_delete(&mut self, ui: &mut Ui) {
+        let open = self.pane.open();
+        let dialog = DeleteDialog::ask(ui, &self.parts.kit, open, selected(open));
+        self.jobs.dialog = Some(Dialog::Delete(dialog));
+    }
+
     fn change_dialog(&mut self, ui: &mut Ui, message: Message) {
         match (&mut self.jobs.dialog, message) {
             (Some(Dialog::Name(dialog)), Message::Retype) => dialog.show(ui),
@@ -305,6 +313,7 @@ impl Window {
             Some(Dialog::Name(dialog)) => dialog.work(ui),
             Some(Dialog::Rename(dialog)) => dialog.work(),
             Some(Dialog::Clash(dialog)) => Ok(Some(dialog.work())),
+            Some(Dialog::Delete(dialog)) => Ok(Some(dialog.work())),
             None => return,
         };
         if let Ok(work) = work {

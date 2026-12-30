@@ -17,6 +17,7 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 - Enter or a double click opens a folder, or a file in its default app.
 - Copy and move with F5 and F6 to a folder you choose, or with Ctrl+C, Ctrl+X and Ctrl+V, also between Oryn and other apps. What was cut in another app is copied and stays there.
 - Rename one file or several with a preview, make folders, and put files in the Trash, which is the Recycle Bin on Windows.
+- Shift+Delete deletes files for good. Oryn asks first, as nothing brings them back. A link goes without what it leads to.
 - Ctrl+Z takes back each of these: copy, move, rename, new folder and Trash.
 - A name that is taken is never replaced without asking, and a replaced file goes to the Trash.
 - Work on files runs in the background and can be stopped. Oryn asks first when you quit while it still works on files.
@@ -27,6 +28,6 @@ Oryn looks for a newer release on GitHub when it starts, and every four hours wh
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: two panes, column view, the terminal, servers (SFTP, FTPS and FTP), archives, encryption, the tools (search in contents, find and replace, Git, compare, duplicates, checksums, disk space and the rest), Quick View, the command palette, settings and your own commands and keys, deleting for good, permissions, tags, and dragging files.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: two panes, column view, the terminal, servers (SFTP, FTPS and FTP), archives, encryption, the tools (search in contents, find and replace, Git, compare, duplicates, checksums, disk space and the rest), Quick View, the command palette, settings and your own commands and keys, permissions, tags, and dragging files.
 
 Your settings, tags, favourites and saved servers stay on the disk.
