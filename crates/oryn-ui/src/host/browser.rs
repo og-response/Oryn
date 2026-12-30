@@ -654,7 +654,6 @@ fn find_folder(path: &str) -> Result<PathBuf, String> {
         if !path.metadata()?.is_dir() {
             return Ok(None);
         }
-        path.read_dir()?;
         // As the window has it, to know the folder again: with no separator at
         // its end, and with those of the system.
         let folder: PathBuf = path.components().collect();

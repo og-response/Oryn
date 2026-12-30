@@ -607,21 +607,32 @@ fn a_folder_is_found_by_the_path_that_people_write() {
 
 #[cfg(unix)]
 #[test]
-fn a_folder_that_cannot_be_read_is_told() {
+fn files_go_into_a_folder_that_cannot_be_read() {
     use std::os::unix::fs::PermissionsExt;
 
-    let (root, [shut]) = folders("shut", ["shut"]);
+    let (root, [from, drop, inside]) = folders("shut", ["from", "drop", "drop/inside"]);
+    std::fs::write(Path::new(&from).join("a.txt"), "a").expect("a file");
     let allow = |mode| {
         let mode = std::fs::Permissions::from_mode(mode);
-        std::fs::set_permissions(&shut, mode).expect("it is ours");
+        std::fs::set_permissions(&drop, mode).expect("it is ours");
     };
+    let mut desk = Desk::new();
+    select_in(&mut desk, &from);
+    allow(0o300);
+    desk.press("f5");
+    type_path(&mut desk, &drop);
+    desk.wait_for("Copied 1 item to drop");
     allow(0o000);
-    // The administrator reads all.
-    if std::fs::read_dir(&shut).is_err() {
+    // The administrator gets in.
+    if std::fs::metadata(&inside).is_err() {
         let why = "Cannot open this folder: there is no permission for it";
-        assert_eq!(find_folder(&shut), Err(why.into()));
+        assert_eq!(find_folder(&inside), Err(why.into()));
+        desk.press("f5");
+        type_path(&mut desk, &drop);
+        desk.wait_for("Nothing copied");
     }
     allow(0o700);
+    assert!(Path::new(&drop).join("a.txt").exists());
     let _ = std::fs::remove_dir_all(root);
 }
 
