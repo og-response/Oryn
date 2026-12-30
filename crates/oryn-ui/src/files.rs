@@ -6,14 +6,15 @@ use std::rc::Rc;
 
 use organza::style::{Dimension, Display, LengthPercentage, LengthPercentageAuto};
 use organza::{
-    AccessValue, Color, El, FONT_SEMIBOLD, GridCell, GridShape, Key, KeyModifiers, NodeId, Point,
-    PointerButton, PressEvent, Role, Slot, Ui, VirtualGrid, div, text,
+    AccessValue, Color, Corners, El, FONT_SEMIBOLD, GridCell, GridShape, Key, KeyModifiers, NodeId,
+    Point, PointerButton, PressEvent, Role, Slot, Ui, VirtualGrid, div, text,
 };
 use organza_files::{SortKey, local_time};
 
 use crate::carry::{Goal, Grip, takes_files};
 use crate::folder::Open;
 use crate::format;
+use crate::header::Look;
 use crate::kind::kind;
 use crate::kit::{Kit, SMALL, at, line, show};
 use crate::message::{Message, Step};
@@ -72,8 +73,9 @@ struct Slots {
     root: Slot,
     /// The line over the active one of two panes.
     edge: Slot,
-    /// The box of the path.
+    /// The box of the path, and what it stands in.
     path: Slot,
+    path_row: Slot,
     /// Whether it stands beside another one, for the handlers.
     beside: Rc<Cell<bool>>,
     header: Slot,
@@ -169,17 +171,17 @@ impl Files {
             .text_size(SMALL)
             .children(titles);
         let path = div()
+            .slot(&slots.path)
             .h(34.)
             .flex_1()
             .min_w_0()
             .flex_row()
             .items_center()
-            .px(4.)
-            .rounded(9.)
-            .bg(kit.colors.field)
+            .px(3.)
+            .border(1.)
             .child(path.el());
         let path = div()
-            .slot(&slots.path)
+            .slot(&slots.path_row)
             .flex_shrink_0()
             .flex_row()
             .pt(10.)
@@ -328,10 +330,19 @@ impl Files {
         }
     }
 
-    /// Shows the path above the files, or none.
-    pub fn offer_path(&self, ui: &mut Ui, shown: bool) {
-        show(ui, at(&self.slots.path), Display::Flex, shown);
+    /// Shows the path above the files, or none. Its box looks as the one at the top.
+    pub fn offer_path(&mut self, ui: &mut Ui, shown: bool, look: Look) {
+        show(ui, at(&self.slots.path_row), Display::Flex, shown);
         self.path.offer(ui, shown);
+        self.path.round(ui, look.round(7.));
+        let colors = &self.kit.colors;
+        let (radius, fill, line) = match look {
+            Look::Plain => (9., colors.field, colors.field),
+            Look::Capsules => (17., colors.side, colors.line),
+        };
+        ui.set_paint(at(&self.slots.path), |p| {
+            (p.radius, p.bg, p.border_color) = (Corners::all(radius), fill, line);
+        });
     }
 
     /// Says to a screen reader what the list holds: the files of the folder

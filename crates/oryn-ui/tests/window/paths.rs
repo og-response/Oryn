@@ -342,10 +342,25 @@ fn the_field_in_a_pane_stays_when_the_top_gets_another_look() {
     assert!(stage.node(Role::Group, "Places").is_some());
     stage.key_with("l", COMMAND);
     let input = stage.ui.focused_input();
+    let round = |stage: &Stage| {
+        let input = stage.ui.focused_input();
+        let search = stage.node(Role::TextField, "Search").map(|n| n.id);
+        [input, search].map(|field| stage.ui.paint(field.expect("a field")).map(|p| p.radius))
+    };
+    let [beside, search] = round(&stage);
+    assert_eq!(beside, search);
     resize(&mut stage, 1000.);
+    let [without, search] = round(&stage);
+    assert_eq!(without, search);
+    assert_ne!(without, beside);
     assert!(stage.node(Role::Group, "Places").is_none());
     assert_eq!(stage.ui.focused_input(), input);
     assert!(field(&stage).is_some());
+    // One that opens later has the look too.
+    stage.key("escape");
+    stage.key_with("l", COMMAND);
+    assert_ne!(stage.ui.focused_input(), input);
+    assert_eq!(round(&stage), [without, search]);
 }
 
 #[test]

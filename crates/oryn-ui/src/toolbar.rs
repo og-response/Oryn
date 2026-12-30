@@ -1,7 +1,9 @@
 //! Back, forward, and the path with the search in it.
 
 use organza::style::{Dimension, Display};
-use organza::{Color, Cursor, El, FONT_SEMIBOLD, NodeId, Role, Slot, Ui, div, text, text_input};
+use organza::{
+    Color, Corners, Cursor, El, FONT_SEMIBOLD, NodeId, Role, Slot, Ui, div, text, text_input,
+};
 
 use crate::carry::leads_to;
 use crate::folder::{Crumb, Open};
@@ -266,6 +268,16 @@ impl PathBar {
         match self.side {
             Some(side) => format!("{what} on the {side}"),
             None => what.into(),
+        }
+    }
+
+    /// Gives the field this radius, also while it is open.
+    pub fn round(&mut self, ui: &mut Ui, radius: f32) {
+        self.radius = radius;
+        for node in ui.children(self.root()) {
+            if ui.input_text(node).is_some() {
+                ui.set_paint(node, |p| p.radius = Corners::all(radius));
+            }
         }
     }
 

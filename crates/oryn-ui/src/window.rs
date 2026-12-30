@@ -1183,10 +1183,11 @@ impl Window {
         if let Some(other) = &mut self.other {
             other.stand(ui, stand(!right, false, Stand::Hidden));
         }
-        let (dates, paths) = (self.beside.dates, self.beside.paths.is_some());
+        let Beside { dates, paths, .. } = self.beside;
+        let look = self.beside.look();
         for pane in self.panes_mut() {
             pane.files.fit(ui, dates);
-            pane.files.offer_path(ui, paths);
+            pane.files.offer_path(ui, paths.is_some(), look);
         }
         self.parts.keyboard.set(Some(self.pane.files.list()));
         let beside = self.other.as_ref().filter(|other| other.shown);
