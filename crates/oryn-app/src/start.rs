@@ -1,4 +1,6 @@
-use std::path::PathBuf;
+use std::fs::File;
+use std::io::{self, ErrorKind};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use oryn_core::favorites::Favorites;
@@ -16,6 +18,7 @@ pub fn run() -> ! {
         folder: std::env::args_os().nth(1).map(PathBuf::from),
         last: settings.left.map(PathBuf::from),
         pins: pins(),
+        pin: Some(Box::new(pin)),
         updates: looks.then(|| look_in(Arc::new(GitHubUpdates::default()))),
         ..Start::default()
     })
@@ -25,6 +28,38 @@ pub fn run() -> ! {
 fn pins() -> Option<Vec<PathBuf>> {
     let path = Favorites::path().filter(|path| path.is_file())?;
     Some(Favorites::load_from(&path, &host::home()).paths)
+}
+
+fn pin(folder: &Path, on: bool, shown: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
+    let file = Favorites::path().ok_or("There is no folder to keep them in")?;
+    change_favourites(&file, folder, on, shown).map_err(|error| plain_error(&error.to_string()))
+}
+
+/// Changes the Favourites in `file`, which another Oryn may have changed since this one read them.
+/// They start as the folders that are `shown` when there is no such file.
+fn change_favourites(
+    file: &Path,
+    folder: &Path,
+    on: bool,
+    shown: &[PathBuf],
+) -> io::Result<Vec<PathBuf>> {
+    let mut favourites = match File::open(file) {
+        Ok(_) => Favorites::load_from(file, &host::home()),
+        Err(error) if error.kind() == ErrorKind::NotFound => Favorites {
+            paths: shown.to_vec(),
+        },
+        // A list that cannot be read now must not be replaced.
+        Err(error) => return Err(error),
+    };
+    let changed = if on {
+        favourites.add(folder)
+    } else {
+        favourites.remove(folder)
+    };
+    if changed {
+        favourites.save_to(file)?;
+    }
+    Ok(favourites.paths)
 }
 
 /// Every look asks the source that Oryn started with. It knows where the program is, and Linux gives
@@ -117,6 +152,58 @@ mod tests {
             release: Some(release()),
             ..Canned::default()
         }
+    }
+
+    /// A folder for one test, which goes with it.
+    struct Room(PathBuf);
+
+    impl Room {
+        fn new(name: &str) -> Room {
+            let room = std::env::temp_dir().join(format!("oryn-{name}-{}", std::process::id()));
+            std::fs::create_dir_all(&room).expect("a folder");
+            Room(room)
+        }
+    }
+
+    impl Drop for Room {
+        fn drop(&mut self) {
+            std::fs::remove_dir_all(&self.0).expect("the room goes");
+        }
+    }
+
+    #[test]
+    fn the_first_change_of_the_favourites_keeps_the_folders_that_are_shown() {
+        let room = Room::new("first-favourite");
+        let file = room.0.join("favorites.json");
+        let (a, b, c) = (Path::new("/a"), Path::new("/b"), Path::new("/c"));
+        let shown = [a.to_path_buf(), b.to_path_buf()];
+        let change = |folder, on| change_favourites(&file, folder, on, &shown).expect("it is kept");
+        assert_eq!(change(c, true), [a, b, c]);
+        assert_eq!(change(c, true), [a, b, c], "it is there already");
+        assert_eq!(change(a, false), [b, c]);
+        assert_eq!(change(b, false), [c]);
+        assert!(change(c, false).is_empty());
+        let kept = Favorites::load_from(&file, &host::home());
+        assert!(kept.paths.is_empty(), "a list that is emptied stays empty");
+        assert_eq!(change(b, true), [b]);
+    }
+
+    #[test]
+    fn a_change_of_the_favourites_keeps_what_another_window_added() {
+        let room = Room::new("two-windows");
+        let file = room.0.join("favorites.json");
+        let (a, b) = (Path::new("/a"), Path::new("/b"));
+        change_favourites(&file, a, true, &[]).expect("it is kept");
+        assert_eq!(change_favourites(&file, b, true, &[]).unwrap(), [a, b]);
+    }
+
+    #[test]
+    fn favourites_that_cannot_be_written_are_told() {
+        let room = Room::new("no-favourites");
+        // Its folder is a file.
+        let file = room.0.join("file").join("favorites.json");
+        std::fs::write(room.0.join("file"), "").expect("a file");
+        assert!(change_favourites(&file, Path::new("/a"), true, &[]).is_err());
     }
 
     #[test]

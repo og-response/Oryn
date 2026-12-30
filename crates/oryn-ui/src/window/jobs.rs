@@ -61,6 +61,10 @@ impl Jobs {
         Some((&done.words, done.undo.map(|_| Offer::Undo)))
     }
 
+    pub fn ask(&mut self, work: Work) {
+        self.asked.push_back(work);
+    }
+
     fn tell(&mut self, words: String) {
         self.done = None;
         self.said = Some(words);
@@ -227,13 +231,7 @@ impl Window {
     /// Goes to the selected folder, or has the selected files opened.
     pub(super) fn open_selected(&mut self, ui: &mut Ui) {
         let open = self.pane.open();
-        let single = open.selection.single();
-        let entry = single.map(|i| open.entries.get(i as usize));
-        if let Some(entry) = entry.filter(|entry| entry.folder && !is_app(entry.name)) {
-            let place = crate::folder::Place::Inside {
-                parent: open.path().into(),
-                name: entry.name.into(),
-            };
+        if let Some(place) = super::selected_folder(open) {
             return self.ask_for(place, crate::folder::Travel::To);
         }
         let files = files(open);

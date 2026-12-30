@@ -114,11 +114,20 @@ impl Stage {
             label: "Home".into(),
             path: "/home".into(),
             note: String::new(),
+            pinned: false,
         };
-        let places = vec![PlaceGroup {
-            title: String::new(),
-            places: vec![home],
-        }];
+        let work = SidebarPlace {
+            kind: PlaceKind::Folder,
+            label: "My work".into(),
+            path: "/home/Work/".into(),
+            pinned: true,
+            ..home.clone()
+        };
+        let group = |title: &str, place| PlaceGroup {
+            title: title.into(),
+            places: vec![place],
+        };
+        let places = vec![group("", home), group("Favourites", work)];
         let mut window = Window::new(&mut ui, places, View::default(), files);
         window.visit(path);
         let mut stage = Stage {

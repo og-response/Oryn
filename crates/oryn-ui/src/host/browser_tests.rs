@@ -5,6 +5,7 @@ use organza::text::FakeText;
 use organza::{div, size};
 
 use super::*;
+use crate::Place;
 
 struct Desk {
     ui: Ui,
@@ -109,7 +110,7 @@ impl Desk {
 
 fn pinned(pins: Option<&[PathBuf]>) -> Vec<(PlaceKind, String)> {
     let groups = places(pins, &[]).into_iter();
-    let pinned = groups.filter(|group| group.title == "Pinned");
+    let pinned = groups.filter(|group| group.title == "Favourites");
     let pinned = pinned.flat_map(|group| group.places);
     pinned.map(|p| (p.kind, p.label)).collect()
 }
@@ -147,6 +148,51 @@ fn a_user_who_took_all_folders_out_gets_none() {
     let groups = places(Some(&[]), &disk);
     let titles: Vec<&str> = groups.iter().map(|group| &group.title[..]).collect();
     assert_eq!(titles, ["", "Disks and servers"]);
+}
+
+#[test]
+fn a_folder_is_added_to_the_favourites_and_taken_away() {
+    let mut desk = Desk::new();
+    let films = home().join("Films");
+    let usual: Vec<PathBuf> = usual_folders().into_iter().map(|(_, path)| path).collect();
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let heard = asked.clone();
+    desk.browser.pin = Some(Box::new(move |folder, on, shown| {
+        heard.lock().unwrap().push(shown.to_vec());
+        let mut pins = shown.to_vec();
+        pins.retain(|pin| pin != folder);
+        pins.extend(on.then(|| folder.to_path_buf()));
+        Ok(pins)
+    }));
+    let mut pin = |folder: Place, on| {
+        let work = Work::Pin { folder, on };
+        desk.browser.work(&mut desk.ui, work);
+        desk.frame();
+    };
+    let inside = Place::Inside {
+        parent: home().to_string_lossy().into(),
+        name: "Films".into(),
+    };
+    pin(inside, true);
+    pin(Place::At(films.to_string_lossy().into()), false);
+    assert!(desk.shows("Removed Films from Favourites"));
+    let mut more = usual.clone();
+    more.push(films);
+    assert_eq!(*asked.lock().unwrap(), [usual.clone(), more]);
+    assert_eq!(desk.browser.pins, Some(usual));
+}
+
+#[test]
+fn favourites_that_cannot_be_kept_stay_as_they_were() {
+    let mut desk = Desk::new();
+    desk.browser.pin = Some(Box::new(|_, _, _| Err("The disk is full".into())));
+    let folder = Place::At(home().join("Films").to_string_lossy().into());
+    let work = Work::Pin { folder, on: true };
+    desk.browser.work(&mut desk.ui, work);
+    desk.frame();
+    assert!(desk.shows("The Favourites stay as they were. The disk is full"));
+    assert!(!desk.labels().contains(&"Films".to_string()));
+    assert_eq!(desk.browser.pins, None);
 }
 
 #[test]

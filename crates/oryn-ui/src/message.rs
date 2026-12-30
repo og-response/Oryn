@@ -5,9 +5,10 @@ use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::Rc;
 
-use organza::{Key, NodeId, PressEvent, Ui};
+use organza::{Key, NodeId, Point, PressEvent, Ui};
 use organza_files::SortKey;
 
+use crate::folder::Place;
 use crate::rename::Letters;
 use crate::system::MAC;
 use crate::view::{Mode, RowHeight};
@@ -35,6 +36,14 @@ pub(crate) enum Message {
     /// Show the files that the system hides, or keep them out of sight.
     ShowHidden(bool),
     ToggleHidden,
+    /// Add the folder to the Favourites in the sidebar, or take it away. Without
+    /// one it is the selected folder, or else the open one.
+    ToggleFavourite(Option<Place>),
+    /// Open the menu of the favourite with this path.
+    PlaceMenu {
+        path: String,
+        at: Point,
+    },
     ToggleViewPanel,
     ClosePanel,
     /// A press on a tile of the file area, or beside them.
@@ -201,6 +210,7 @@ fn on_every_system(key: &Key) -> Option<Message> {
             "1" => Some(Message::Show(Mode::List)),
             "2" => Some(Message::Show(Mode::Grid)),
             "c" => Some(Message::Copy { moves: false }),
+            "d" => Some(Message::ToggleFavourite(None)),
             "v" => Some(Message::Paste { moves }),
             "z" => Some(Message::Undo),
             "backspace" => Some(Message::Trash),
@@ -239,6 +249,7 @@ mod tests {
         );
         assert_eq!(message("cmd-up"), Some(Message::Up));
         assert_eq!(message("cmd-1"), Some(Message::Show(Mode::List)));
+        assert_eq!(message("cmd-d"), Some(Message::ToggleFavourite(None)));
         assert_eq!(message("cmd-shift-a"), None);
         assert_eq!(message("cmd-shift-n"), Some(Message::NewFolder));
         for (key, moves) in [("cmd-v", false), ("cmd-alt-v", true)] {

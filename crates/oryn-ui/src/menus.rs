@@ -2,12 +2,14 @@
 
 use organza::{Key, Menu, MenuItem};
 
+use crate::folder::Place;
 use crate::message::{Inbox, Message};
 use crate::system::{MAC, TRASH};
 use crate::view::{HIDDEN, Mode};
 
-/// The menu of the selected files.
-pub(crate) fn files(inbox: &Inbox) -> Menu {
+/// The menu of the selected files. `favourite` says of a single folder whether
+/// it is one of the Favourites.
+pub(crate) fn files(inbox: &Inbox, favourite: Option<bool>) -> Menu {
     let item = |title, key, message| item(inbox, title, key, message);
     let menu = Menu::new("Selected files")
         .item(item("Open", "enter", Message::Open))
@@ -21,18 +23,23 @@ pub(crate) fn files(inbox: &Inbox) -> Menu {
     } else {
         menu.item(item("Cut", "cmd-x", Message::Copy { moves: true }))
     };
+    let menu = menu.separator().item(item("Rename", "f2", Message::Rename));
+    let menu = match favourite {
+        Some(on) => menu.item(favourite_item(inbox, on, None)),
+        None => menu,
+    };
     menu.separator()
-        .item(item("Rename", "f2", Message::Rename))
-        .separator()
         .item(item(&format!("Move to {TRASH}"), "f8", Message::Trash).danger())
 }
 
-/// The menu of the open folder. `hidden` says whether it shows hidden files.
-pub(crate) fn folder(inbox: &Inbox, hidden: bool) -> Menu {
+/// The menu of the open folder. `favourite` says whether it is one of the
+/// Favourites, and `hidden` whether it shows hidden files.
+pub(crate) fn folder(inbox: &Inbox, favourite: bool, hidden: bool) -> Menu {
     let item = |title, key, message| item(inbox, title, key, message);
     Menu::new("Folder")
         .item(item("New folder", "f7", Message::NewFolder))
         .item(item("Paste", "cmd-v", Message::Paste { moves: false }))
+        .item(favourite_item(inbox, favourite, None))
         .separator()
         .item(item("List", "cmd-1", Message::Show(Mode::List)))
         .item(item("Grid", "cmd-2", Message::Show(Mode::Grid)))
@@ -47,6 +54,23 @@ pub(crate) fn folder(inbox: &Inbox, hidden: bool) -> Menu {
             HIDDEN,
             Message::ToggleHidden,
         ))
+}
+
+/// The menu of the favourite with this path in the sidebar.
+pub(crate) fn place(inbox: &Inbox, path: String) -> Menu {
+    Menu::new("Favourite").item(favourite_item(inbox, true, Some(Place::At(path))))
+}
+
+/// `on` says whether the folder is one of the Favourites now.
+fn favourite_item(inbox: &Inbox, on: bool, folder: Option<Place>) -> MenuItem {
+    let title = if on {
+        "Remove from Favourites"
+    } else {
+        "Add to Favourites"
+    };
+    // The key is for the folder that is selected or open.
+    let key = if folder.is_none() { "cmd-d" } else { "" };
+    item(inbox, title, key, Message::ToggleFavourite(folder))
 }
 
 fn item(inbox: &Inbox, title: &str, key: &str, message: Message) -> MenuItem {
@@ -70,14 +94,14 @@ mod tests {
             keys.map(Key::label).collect()
         };
         let (of_files, of_folder) = if MAC {
-            ("↩ F5 F6 ⌘C F2 F8", "F7 ⌘V ⌘1 ⌘2 ⌘A ⇧⌘.")
+            ("↩ F5 F6 ⌘C F2 ⌘D F8", "F7 ⌘V ⌘D ⌘1 ⌘2 ⌘A ⇧⌘.")
         } else {
             (
-                "Enter F5 F6 Ctrl+C Ctrl+X F2 F8",
-                "F7 Ctrl+V Ctrl+1 Ctrl+2 Ctrl+A Ctrl+H",
+                "Enter F5 F6 Ctrl+C Ctrl+X F2 Ctrl+D F8",
+                "F7 Ctrl+V Ctrl+D Ctrl+1 Ctrl+2 Ctrl+A Ctrl+H",
             )
         };
-        assert_eq!(keys(files(&inbox)).join(" "), of_files);
-        assert_eq!(keys(folder(&inbox, false)).join(" "), of_folder);
+        assert_eq!(keys(files(&inbox, Some(false))).join(" "), of_files);
+        assert_eq!(keys(folder(&inbox, true, false)).join(" "), of_folder);
     }
 }

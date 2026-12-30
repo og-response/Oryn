@@ -16,6 +16,7 @@
 | Ctrl+X, then Ctrl+V | Cmd+C, then Cmd+Option+V | Move here |
 | F2 | F2 | Rename |
 | F7, Ctrl+Shift+N | F7, Cmd+Shift+N | New folder |
+| Ctrl+D | Cmd+D | Add the selected or open folder to the Favourites, or take it away |
 | Delete, F8 | Cmd+Backspace, F8 | Move to Trash or the Recycle Bin |
 | Ctrl+Z | Cmd+Z | Undo |
 | Ctrl+Q | Cmd+Q | Quit |
