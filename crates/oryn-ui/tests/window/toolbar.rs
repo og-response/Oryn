@@ -394,6 +394,21 @@ fn the_search_and_the_keyboard_stay_when_the_buttons_move() {
 }
 
 #[test]
+fn the_search_goes_on_when_the_new_place_hides_the_sidebar() {
+    let mut stage = Stage::new(Mode::List);
+    resize(&mut stage, 720., 600.);
+    stage.key_with("f", COMMAND);
+    stage.type_text(".");
+    assert!(group(&stage, "Places").is_some());
+    stage.key_with(",", COMMAND);
+    pick(&mut stage, "Left");
+    stage.key("escape");
+    assert!(group(&stage, "Places").is_none());
+    stage.type_text("jpg");
+    assert_eq!(stage.tiles(), ["a.jpg"]);
+}
+
+#[test]
 fn another_theme_and_look_keep_the_place() {
     for place in PLACES {
         let mut stage = Stage::new(Mode::Grid);

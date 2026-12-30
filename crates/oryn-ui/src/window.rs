@@ -791,7 +791,8 @@ impl Window {
             Message::OpenSettings => {
                 self.close_settings(ui);
                 self.close_path(ui);
-                let panel = SettingsPanel::open(ui, &self.parts.kit, &self.settings);
+                let searches = self.parts.header.toolbar.is_searching(ui);
+                let panel = SettingsPanel::open(ui, &self.parts.kit, &self.settings, searches);
                 self.settings_panel = Some(panel);
                 // One may have been installed since the last time.
                 self.jobs.ask(Work::FindComparers);
@@ -1005,7 +1006,11 @@ impl Window {
             ui.close_overlay(panel.node);
             // The control that had the keyboard before may have gone.
             if ui.focused().is_none() {
-                self.pane.files.focus(ui);
+                if panel.searches {
+                    self.parts.header.toolbar.focus_search(ui);
+                } else {
+                    self.pane.files.focus(ui);
+                }
             }
         }
     }
