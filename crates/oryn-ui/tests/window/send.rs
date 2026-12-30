@@ -326,6 +326,11 @@ fn the_path_goes_to_the_host_as_it_is_in_the_field() {
     stage.key("f5");
     stage.key("enter");
     assert_eq!(looks(&mut stage).1, odd);
+    // What the user types counts, also if the field looked the same before.
+    retype(&mut stage, "/");
+    retype(&mut stage, "/home/two lines ");
+    stage.key("enter");
+    assert_eq!(looks(&mut stage).1, "/home/two lines ");
     // The host drops the spaces, if there is no folder with them.
     retype(&mut stage, " /home/Work ");
     stage.key("enter");

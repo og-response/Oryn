@@ -10,8 +10,8 @@ use crate::kit::at;
 pub(crate) struct PathField {
     pub slot: Slot,
     start: String,
-    /// How the field has the first path: it has a space for a line break.
-    shown: String,
+    /// Whether the user changed the path since.
+    pub edited: bool,
 }
 
 impl PathField {
@@ -27,12 +27,6 @@ impl PathField {
         &self.start
     }
 
-    /// Goes to the field, which was just mounted with its first path.
-    pub fn open(&mut self, ui: &mut Ui) {
-        self.shown = typed(ui, &self.slot);
-        self.select(ui);
-    }
-
     /// Goes to the field and selects the whole path.
     pub fn select(&self, ui: &mut Ui) {
         self.focus(ui);
@@ -45,13 +39,13 @@ impl PathField {
         ui.focus(at(&self.slot));
     }
 
-    /// The path in the field. The first one is taken as it was, also with a line break.
+    /// The path in the field. Until the user changes it, it is the first one as it
+    /// was, also with a line break, for which the field has a space.
     pub fn path(&self, ui: &Ui) -> String {
-        let path = typed(ui, &self.slot);
-        if path == self.shown {
-            self.start.clone()
+        if self.edited {
+            typed(ui, &self.slot)
         } else {
-            path
+            self.start.clone()
         }
     }
 }
