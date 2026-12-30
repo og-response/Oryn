@@ -28,6 +28,8 @@ pub(super) struct Quick {
     way: Way,
     /// Whether its bytes are not what is shown already.
     bytes: bool,
+    /// The room there was when it was asked for.
+    room: (u32, u32),
     state: State,
 }
 
@@ -59,6 +61,7 @@ impl Window {
             facts: None,
             way: Way::Whole,
             bytes: false,
+            room: (0, 0),
             state: State::Shown,
         });
         self.look_at(ui, index);
@@ -89,7 +92,7 @@ impl Window {
         quick.way = Way::Whole;
         quick.bytes = !file.folder;
         quick.facts = Some((file.size, file.modified));
-        quick.view.name(ui, file.name, &facts(open, entry));
+        quick.view.name(ui, file.name, &facts(open, entry, None));
         quick.view.mark(ui, quick.way, quick.bytes);
         if file.folder {
             quick.view.show_folder(ui);
@@ -192,7 +195,7 @@ impl Window {
         }
         quick.facts = now;
         quick.bytes = true;
-        quick.view.name(ui, file.name, &facts(open, entry));
+        quick.view.name(ui, file.name, &facts(open, entry, None));
         quick.view.mark(ui, quick.way, quick.bytes);
         quick.state = State::Wanted;
     }
@@ -200,6 +203,7 @@ impl Window {
     /// The next file to read for Quick View. Ask only when there is room to read
     /// it: one that the user has passed by then is not asked for.
     pub fn next_read(&mut self) -> Option<ReadRequest> {
+        let room = self.quick_room();
         let quick = self.quick.as_mut()?;
         if !matches!(quick.state, State::Wanted) {
             return None;
@@ -207,11 +211,13 @@ impl Window {
         self.lists.ticket += 1;
         let ticket = self.lists.ticket;
         quick.state = State::Asked(ticket, None);
+        quick.room = room;
         Some(ReadRequest {
             ticket,
             folder: self.pane.open().path().into(),
             file: quick.file.clone(),
             way: quick.way,
+            room,
         })
     }
 
@@ -229,37 +235,62 @@ impl Window {
             Ok(contents) => contents,
             Err(why) => return quick.view.say(ui, &why),
         };
+        let open = self.pane.open();
         // One that is shown as its bytes has no other way.
-        let Contents::Lines { bytes, .. } = contents;
-        quick.bytes = !(bytes && quick.way == Way::Whole);
+        let is_bytes = matches!(contents, Contents::Lines { bytes: true, .. });
+        quick.bytes = !(is_bytes && quick.way == Way::Whole);
         quick.view.mark(ui, quick.way, quick.bytes);
+        let size = match contents {
+            Contents::Picture { size, .. } => Some(size),
+            _ => None,
+        };
+        if let Some(&entry) = open.order.get(quick.index) {
+            quick.view.name(ui, &quick.file, &facts(open, entry, size));
+        }
         let bytes = quick.facts.map_or(0, |(size, _)| size);
         quick.view.show(ui, contents, bytes);
     }
 
     /// Brings Quick View up to date, in every frame.
     pub(super) fn settle_quick(&mut self, ui: &mut Ui, now: Instant) {
+        let room = self.quick_room();
         let Some(quick) = &mut self.quick else {
             return;
         };
-        if let State::Asked(_, at) = &mut quick.state {
-            let at = *at.get_or_insert(now + SOON);
-            if now < at {
-                ui.wake_at(at);
-            } else if quick.view.is_blank(ui) {
-                quick.view.say(ui, "Reading…");
+        match &mut quick.state {
+            State::Shown if quick.room != room && quick.view.is_small(room) => {
+                quick.state = State::Wanted;
             }
+            State::Asked(_, at) => {
+                let at = *at.get_or_insert(now + SOON);
+                if now < at {
+                    ui.wake_at(at);
+                } else if quick.view.is_blank(ui) {
+                    quick.view.say(ui, "Reading…");
+                }
+            }
+            _ => {}
         }
         quick.view.settle(ui);
     }
+
+    fn quick_room(&self) -> (u32, u32) {
+        let room = QuickView::room((self.size.w, self.size.h));
+        let side = |side: f32| (side * self.scale) as u32;
+        (side(room.0).max(1), side(room.1).max(1))
+    }
 }
 
-/// What stands beside the name: what the file is, and its size.
-fn facts(open: &Open, entry: u32) -> String {
+/// What stands beside the name: what the file is, its size, and that of its picture.
+fn facts(open: &Open, entry: u32, picture: Option<(u32, u32)>) -> String {
     let file = open.entries.get(entry as usize);
     let words = match kind(file.name, file.folder) {
         Kind::Folder => return "Folder".into(),
         Kind::Document { words, .. } => words,
     };
-    format!("{words}, {}", format::size(file.size))
+    let mut facts = format!("{words}, {}", format::size(file.size));
+    if let Some((width, height)) = picture {
+        facts += &format!(", {width} × {height}");
+    }
+    facts
 }

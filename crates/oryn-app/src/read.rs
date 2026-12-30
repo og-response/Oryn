@@ -6,12 +6,16 @@ use std::path::Path;
 
 use oryn_core::cloud::{CloudState, state_of};
 use oryn_core::plain_error::plain_error;
-use oryn_core::preview::{Kind, Lang, Tok, hex_dump, highlight, kind_of, looks_text, read_text};
-use oryn_ui::{Contents, Line, Tone, Way};
+use oryn_core::preview::{
+    Kind, Lang, Tok, hex_dump, highlight, kind_of, looks_text, picture_size, read_text,
+};
+use oryn_ui::{Contents, Found, Line, Tone, Way};
 
 /// The most bytes that are shown of a text and of any other file.
 const TEXT: usize = 1 << 20;
 const BYTES: usize = 256 << 10;
+/// A picture is read whole, so a larger one is not shown as a picture.
+const PICTURE: u64 = 256 << 20;
 /// The most characters in a line. What is longer goes on in the next.
 const LONG: usize = 4096;
 /// The columns from one tab stop to the next.
@@ -19,7 +23,7 @@ const TAB: usize = 4;
 /// The width of 16 bytes as numbers.
 const NUMBERS: usize = 48;
 
-pub fn read(path: &Path, way: Way) -> Result<Contents, String> {
+pub fn read(path: &Path, way: Way) -> Result<Found, String> {
     here(path, path.symlink_metadata())?;
     // What a link leads to may be away too.
     let facts = here(path, path.metadata())?;
@@ -28,8 +32,9 @@ pub fn read(path: &Path, way: Way) -> Result<Contents, String> {
         return Err("This is not a file that can be shown".into());
     }
     let found = match way {
-        Way::Whole => whole(path),
-        Way::Bytes => bytes(path),
+        Way::Whole => whole(path, facts.len()),
+        Way::Source => source(path).map(Found::Contents),
+        Way::Bytes => bytes(path).map(Found::Contents),
     };
     found.map_err(plain)
 }
@@ -47,13 +52,21 @@ fn plain(error: io::Error) -> String {
     plain_error(&error.to_string())
 }
 
+fn whole(path: &Path, size: u64) -> io::Result<Found> {
+    match kind_of(path) {
+        Kind::Image if size <= PICTURE => Ok(Found::Picture(picture_size(path))),
+        _ => source(path).map(Found::Contents),
+    }
+}
+
 /// The lines of a text, and the bytes of a file that is none.
-fn whole(path: &Path) -> io::Result<Contents> {
+fn source(path: &Path) -> io::Result<Contents> {
     if !looks_text(path) {
         return bytes(path);
     }
     let lang = match kind_of(path) {
         Kind::Code(lang) => Some(lang),
+        Kind::Image => Some(Lang::Markup),
         _ => None,
     };
     let (text, cut) = read_text(path, TEXT)?;
@@ -183,7 +196,10 @@ mod tests {
 
     /// The lines of a file, how much of it they are, and whether they are its bytes.
     fn lines(path: &Path, way: Way) -> (Vec<Line>, Option<u64>, bool) {
-        let Contents::Lines { lines, cut, bytes } = read(path, way).expect("it can be read");
+        let found = read(path, way).expect("it can be read");
+        let Found::Contents(Contents::Lines { lines, cut, bytes }) = found else {
+            panic!("{} is not shown as lines", path.display());
+        };
         (lines, cut, bytes)
     }
 
@@ -231,7 +247,7 @@ mod tests {
         let room = Room::new();
         for name in ["a", "a.txt", "a.md", "a.rs", "a.zip"] {
             let file = room.file(name, "");
-            for way in [Way::Whole, Way::Bytes] {
+            for way in [Way::Whole, Way::Source, Way::Bytes] {
                 assert!(shown(&file, way).0.is_empty(), "{name} {way:?}");
             }
         }
@@ -270,9 +286,32 @@ mod tests {
             format!("00000000|{first}  ........ $(,048<"),
             format!("00000010|{last:NUMBERS$}  @DHL"),
         ];
-        for way in [Way::Whole, Way::Bytes] {
+        for way in [Way::Whole, Way::Source, Way::Bytes] {
             assert_eq!(shown(&file, way), (right.to_vec(), None, true), "{way:?}");
         }
+    }
+
+    #[test]
+    fn a_picture_is_found_by_its_name_and_its_size_in_the_file() {
+        let room = Room::new();
+        let mut head = b"BM".to_vec();
+        for n in [54_u32 + 60 * 20 * 3, 0, 54, 40, 60, 20, 24 << 16 | 1] {
+            head.extend(n.to_le_bytes());
+        }
+        head.resize(54 + 60 * 20 * 3, 0);
+        let picture = room.file("a.bmp", &head);
+        assert!(matches!(
+            read(&picture, Way::Whole),
+            Ok(Found::Picture(Some((60, 20))))
+        ));
+        assert!(matches!(
+            read(&room.file("a.heic", "no picture"), Way::Whole),
+            Ok(Found::Picture(None))
+        ));
+        assert_eq!(
+            shown(&room.file("a.svg", "<svg/>"), Way::Source).0,
+            ["1|<svg/>"]
+        );
     }
 
     #[test]
@@ -292,7 +331,7 @@ mod tests {
         let room = Room::new();
         let file = room.file("a.txt", "far away");
         simulate(&file, Some(CloudState::Placeholder));
-        for way in [Way::Whole, Way::Bytes] {
+        for way in [Way::Whole, Way::Source, Way::Bytes] {
             let why = read(&file, way).err().expect("it is not read");
             assert!(why.contains("only in the cloud"), "{why}");
         }

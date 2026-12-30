@@ -33,7 +33,8 @@ F3 or Ctrl+Y, or Quick View in the menu of a file, shows what is in the selected
 
 - The arrows go to the next file and to the one before, and select it. When several files are selected, they go through these, which stay selected.
 - Text and code have line numbers, and code has colours. Oryn finds out the encoding of a text by itself: UTF-8, UTF-16 or an older one such as Windows-1251.
-- Tab shows the bytes of any file, and goes back. A file that is no text starts with its bytes.
+- Pictures are fitted to the window and never enlarged. Their width and height in pixels stand at the top.
+- Tab shows the bytes of any file, and goes back. A file that is neither a text nor a picture starts with its bytes.
 - Of a long file only the beginning is shown, and a line at the bottom says how much: 1 MB of a text and 262 KB of bytes.
 - A file that changes while it is shown is read again. When it goes, Quick View says so.
 - A file that is only in the cloud is not downloaded for this. Ctrl+O opens a file in its default app, which downloads it.

@@ -198,7 +198,8 @@ impl Stage {
 
     /// How many pictures are on the screen.
     pub fn pictures(&self) -> usize {
-        let (mut count, mut nodes) = (0, vec![self.ui.root()]);
+        let (mut count, mut nodes) = (0, self.ui.overlays());
+        nodes.push(self.ui.root());
         while let Some(node) = nodes.pop() {
             let hidden = |style: &organza::style::Style| style.display == Display::None;
             if self.ui.style(node).is_some_and(hidden) {

@@ -13,6 +13,7 @@ use crate::{
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
 
+use super::read::contents;
 use super::work::{News, Task, Worker};
 use super::{Look, Newer, Pin, Read, Set, Start, note};
 
@@ -480,7 +481,7 @@ impl Browser {
         self.outbox.start(move |_| {
             let path = Path::new(&request.folder).join(&request.file);
             let found = match read {
-                Some(read) => read(&path, request.way),
+                Some(read) => contents(&read, &path, request.way, request.room),
                 None => Err("This window does not read files".into()),
             };
             Answer::Read(request.ticket, found)

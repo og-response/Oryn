@@ -4,6 +4,8 @@ use std::path::Path;
 
 use chardetng::{EncodingDetector, Iso2022JpDetection, Utf8Detection};
 use encoding_rs::{Encoding, UTF_8};
+use image::metadata::Orientation;
+use image::{ImageDecoder, ImageReader};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -41,9 +43,8 @@ pub fn kind_of(path: &Path) -> Kind {
         .map(|n| n.to_string_lossy().to_ascii_lowercase())
         .unwrap_or_default();
     match ext.as_str() {
-        "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "ico" | "svg" | "tif" | "tiff" => {
-            Kind::Image
-        }
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "ico" | "svg" | "tif" | "tiff"
+        | "heic" | "heif" => Kind::Image,
         "md" | "markdown" | "mdx" => Kind::Markdown,
         "rs" | "c" | "h" | "cc" | "cpp" | "hpp" | "cs" | "java" | "kt" | "swift" | "go" | "js"
         | "jsx" | "ts" | "tsx" | "mjs" | "cjs" | "dart" | "scala" | "php" | "zig" | "css"
@@ -113,6 +114,24 @@ pub fn read_text(path: &Path, max: usize) -> std::io::Result<(String, bool)> {
         }
     }
     Ok((text.replace("\r\n", "\n"), truncated))
+}
+
+/// The width and the height of a picture the right way up, from the head of its
+/// file. Only for the kinds that Oryn reads by itself.
+pub fn picture_size(path: &Path) -> Option<(u32, u32)> {
+    let reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;
+    let mut decoder = reader.into_decoder().ok()?;
+    let (width, height) = decoder.dimensions();
+    use Orientation::{Rotate270, Rotate270FlipH, Rotate90, Rotate90FlipH};
+    let lies = matches!(
+        decoder.orientation(),
+        Ok(Rotate90 | Rotate270 | Rotate90FlipH | Rotate270FlipH)
+    );
+    Some(if lies {
+        (height, width)
+    } else {
+        (width, height)
+    })
 }
 
 fn decode(bytes: &[u8]) -> String {
@@ -624,6 +643,7 @@ pub fn inline(text: &str) -> Vec<(Span, String)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::picture_batch::samples::photo;
 
     #[test]
     fn detects_kinds() {
@@ -698,6 +718,19 @@ mod tests {
         broken.push(0xff);
         assert_eq!(read(&broken, 1000), format!("{right}\u{fffd}"));
         assert_eq!(read(b"", 1000), "");
+    }
+
+    #[test]
+    fn a_photo_has_the_size_that_it_has_the_right_way_up() {
+        let tmp = tempfile::tempdir().unwrap();
+        let p = tmp.path().join("a.jpg");
+        for orientation in 1..=8 {
+            std::fs::write(&p, photo(30, 20, orientation)).unwrap();
+            let right = if orientation < 5 { (30, 20) } else { (20, 30) };
+            assert_eq!(picture_size(&p), Some(right), "{orientation}");
+        }
+        std::fs::write(&p, "no picture").unwrap();
+        assert_eq!(picture_size(&p), None);
     }
 
     #[test]
