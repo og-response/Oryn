@@ -100,6 +100,10 @@ impl Tags {
 
 const DOT: f32 = 8.;
 
+/// How far the dots are below the middle of the line of the name, so that they stand
+/// where its letters do.
+const LOWER: f32 = 1.;
+
 /// A dot in the colour of a tag.
 pub(crate) fn dot(color: u32) -> El {
     div()
@@ -123,6 +127,8 @@ impl Dots {
             .flex_row()
             .flex_shrink_0()
             .gap(3.)
+            .relative()
+            .top(LOWER)
             .hidden()
     }
 

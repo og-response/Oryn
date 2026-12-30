@@ -4,7 +4,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use organza::style::Display;
-use organza::{AccessValue, Color, Event, KeyModifiers, PointerButton, Role, point, rgb};
+use organza::{AccessValue, Color, Event, KeyModifiers, PointerButton, Rect, Role, point, rgb};
 use organza_files::SortKey;
 use oryn_ui::{
     Crumb, FileView, Folder, Mode, OtherPane, Outcome, Place, PlaceGroup, PlaceKind, Selected,
@@ -44,6 +44,11 @@ impl Stage {
 
     /// The colours of the dots on a file, from the left to the right.
     fn dots(&self, name: &str) -> Vec<Color> {
+        let dots = self.places_of_dots(name).into_iter();
+        dots.map(|(_, color)| color).collect()
+    }
+
+    fn places_of_dots(&self, name: &str) -> Vec<(Rect, Color)> {
         let (mut dots, mut nodes) = (Vec::new(), vec![self.tile(name).id]);
         while let Some(node) = nodes.pop() {
             let style = self.ui.style(node).expect("a node");
@@ -53,12 +58,24 @@ impl Stage {
             let bounds = self.ui.bounds(node).expect("it is laid out");
             let paint = self.ui.paint(node).expect("a node");
             if (bounds.w, bounds.h) == (8., 8.) && paint.bg.is_visible() {
-                dots.push((bounds.x, paint.bg));
+                dots.push((bounds, paint.bg));
             }
             nodes.extend(self.ui.children(node));
         }
-        dots.sort_by(|a, b| a.0.total_cmp(&b.0));
-        dots.into_iter().map(|(_, color)| color).collect()
+        dots.sort_by(|a, b| a.0.x.total_cmp(&b.0.x));
+        dots
+    }
+
+    /// The box of the name that is written on a file.
+    fn box_of_name(&self, name: &str) -> Rect {
+        let mut nodes = vec![self.tile(name).id];
+        while let Some(node) = nodes.pop() {
+            if self.ui.text(node) == Some(name) {
+                return self.ui.bounds(node).expect("it is laid out");
+            }
+            nodes.extend(self.ui.children(node));
+        }
+        panic!("no name {name}");
     }
 }
 
@@ -134,6 +151,20 @@ fn a_file_shows_the_colours_of_its_tags_after_its_name() {
         assert_eq!(stage.dots("a.jpg"), colors(&["Gray"]));
         assert_eq!(stage.dots("Work"), []);
         assert_eq!(help(&stage, "Work"), "");
+    }
+}
+
+/// Letters stand lower than the middle of their line, and dots in its middle look
+/// as if they hang.
+#[test]
+fn the_dots_stand_where_the_letters_of_the_name_do() {
+    for mode in [Mode::List, Mode::Grid] {
+        let mut stage = Stage::new(mode);
+        stage.set_tags(&[("/home", "a.jpg", &["Blue", "Red"])]);
+        let name = stage.box_of_name("a.jpg").center().y;
+        let dots = stage.places_of_dots("a.jpg").into_iter();
+        let lower: Vec<f32> = dots.map(|(dot, _)| dot.center().y - name).collect();
+        assert_eq!(lower, [1., 1.], "{mode:?}");
     }
 }
 
