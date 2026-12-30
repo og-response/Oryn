@@ -1,3 +1,4 @@
+pub mod error;
 pub mod ftp;
 pub mod mount;
 pub mod ops;
@@ -6,6 +7,7 @@ pub mod session;
 mod tcp;
 pub mod transfer;
 
+pub use error::{ConnectError, HostKey};
 #[allow(unused_imports)]
 pub use profile::AuthMethod;
 pub use profile::RemoteProfile;

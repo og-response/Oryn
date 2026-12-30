@@ -9,6 +9,7 @@ use suppaftp::rustls::{ClientConfig, RootCertStore};
 use suppaftp::types::FileType;
 use suppaftp::{FtpError, FtpResult, RustlsConnector, RustlsFtpStream, Status};
 
+use super::error::ConnectError;
 use super::profile::{Protocol, RemoteProfile};
 use super::session::RemoteStat;
 use super::tcp;
@@ -92,7 +93,7 @@ impl<S: Write> Write for Paced<S> {
     }
 }
 
-pub fn connect(profile: &RemoteProfile) -> Result<RustlsFtpStream> {
+pub fn connect(profile: &RemoteProfile) -> Result<RustlsFtpStream, ConnectError> {
     let addr = format!("{}:{}", profile.host, profile.port);
     let timeout = tcp::io_timeout();
     let control = tcp::connect(&profile.host, profile.port)?;
@@ -103,14 +104,48 @@ pub fn connect(profile: &RemoteProfile) -> Result<RustlsFtpStream> {
     if profile.protocol == Protocol::Ftps {
         stream = stream
             .into_secure(RustlsConnector::from(tls_config()?), &profile.host)
-            .map_err(|e| anyhow!("Could not open a secure connection to {}: {e}. The server certificate is not trusted, does not match the host name, or the server does not offer FTPS. The password was not sent.", profile.host))?;
+            .map_err(|e| tls_error(&profile.host, e))?;
     }
     let password = profile.password.as_deref().unwrap_or_default();
     stream
         .login(profile.username.as_str(), password)
-        .context("FTP login failed. Check the user name and password")?;
-    stream.transfer_type(FileType::Binary)?;
+        .map_err(|e| login_error(password, e))?;
+    stream
+        .transfer_type(FileType::Binary)
+        .context("The server does not send files as they are")?;
     Ok(stream)
+}
+
+fn tls_error(host: &str, error: FtpError) -> ConnectError {
+    let failed = format!("Could not open a secure connection to {host}: {error}.");
+    let untrusted = match &error {
+        FtpError::ConnectionError(e) => e.get_ref().is_some_and(|inner| {
+            matches!(
+                inner.downcast_ref(),
+                Some(suppaftp::rustls::Error::InvalidCertificate(_))
+            )
+        }),
+        _ => false,
+    };
+    if untrusted {
+        return ConnectError::UntrustedCertificate(format!("{failed} The server certificate is not trusted or does not match the host name. The password was not sent."));
+    }
+    anyhow!("{failed} The server may not offer FTPS. The password was not sent.").into()
+}
+
+/// The words of the server are shown, but not when they repeat the password.
+fn login_error(password: &str, error: FtpError) -> ConnectError {
+    let mut said = error.to_string();
+    if !password.is_empty() && said.contains(password) {
+        said = "The server refused it".into();
+    }
+    let text = format!("FTP login failed. Check the user name and password: {said}");
+    match error {
+        FtpError::UnexpectedResponse(reply) if reply.status == Status::NotLoggedIn => {
+            ConnectError::Login(text)
+        }
+        _ => anyhow!(text).into(),
+    }
 }
 
 fn tls_config() -> Result<Arc<ClientConfig>> {

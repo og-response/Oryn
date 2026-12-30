@@ -8,13 +8,20 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use oryn_core::services::remote::ftp::test_support;
-use oryn_core::services::remote::profile::RemoteProfile;
+use oryn_core::services::remote::profile::{AuthMethod, RemoteProfile};
 use oryn_core::services::remote::session::RemoteSession;
+use oryn_core::services::remote::ConnectError;
 
-use common::start_sshd;
+use common::{keygen, start_sshd};
+
+/// With a known_hosts of its own in `dir`, never that of the user.
+fn connect(profile: &RemoteProfile, dir: &Path) -> Result<RemoteSession, ConnectError> {
+    RemoteSession::connect_with_known_hosts(profile, &dir.join("ssh").join("known_hosts"))
+}
 
 #[test]
 fn a_silent_server_is_given_up() {
+    let root = tempfile::tempdir().unwrap();
     let silent = TcpListener::bind("127.0.0.1:0").unwrap();
     let profile = RemoteProfile {
         host: "127.0.0.1".into(),
@@ -23,8 +30,9 @@ fn a_silent_server_is_given_up() {
     };
     test_support::set_timeout(Duration::from_millis(200));
     let started = Instant::now();
-    let error = RemoteSession::connect(&profile).err().unwrap();
-    assert!(format!("{error:#}").contains("SSH handshake failed"));
+    let error = connect(&profile, root.path()).err().unwrap();
+    assert!(matches!(error, ConnectError::Other(_)), "{error:?}");
+    assert!(error.to_string().contains("SSH handshake failed"));
     assert!(started.elapsed() < Duration::from_secs(20));
 }
 
@@ -58,14 +66,13 @@ fn relay(port: u16) -> (u16, Arc<AtomicBool>) {
 #[test]
 fn a_server_that_goes_silent_later_is_given_up() {
     let root = tempfile::tempdir().unwrap();
-    std::env::set_var("HOME", root.path());
     let Some((_sshd, mut profile)) = start_sshd(root.path()) else {
         return;
     };
     let (port, silent) = relay(profile.port);
     profile.port = port;
     test_support::set_timeout(Duration::from_secs(2));
-    let session = RemoteSession::connect(&profile).unwrap();
+    let session = connect(&profile, root.path()).unwrap();
     session.read_dir(Path::new("/")).unwrap();
     silent.store(true, Ordering::SeqCst);
     let started = Instant::now();
@@ -81,7 +88,6 @@ fn a_server_that_goes_silent_later_is_given_up() {
 #[test]
 fn unsafe_names_from_a_server_are_not_listed() {
     let root = tempfile::tempdir().unwrap();
-    std::env::set_var("HOME", root.path());
     let Some((_sshd, profile)) = start_sshd(root.path()) else {
         return;
     };
@@ -90,9 +96,37 @@ fn unsafe_names_from_a_server_are_not_listed() {
     for name in ["good.txt", "..\\up", "a\nDELE b", ".hidden"] {
         std::fs::write(served.join(name), "").unwrap();
     }
-    let session = RemoteSession::connect(&profile).unwrap();
+    let session = connect(&profile, root.path()).unwrap();
     let mut listed = session.read_dir(&served).unwrap();
     listed.sort_by(|a, b| a.0.cmp(&b.0));
     let paths: Vec<_> = listed.into_iter().map(|(path, _)| path).collect();
     assert_eq!(paths, [served.join(".hidden"), served.join("good.txt")]);
+}
+
+#[test]
+fn a_refused_login_is_told_apart() {
+    let root = tempfile::tempdir().unwrap();
+    let Some((_sshd, profile)) = start_sshd(root.path()) else {
+        return;
+    };
+    let stranger = keygen(root.path(), "stranger", "ed25519");
+    let with_key = |key: &Path| RemoteProfile {
+        key_path: Some(key.to_string_lossy().into_owned()),
+        ..profile.clone()
+    };
+    let with_password = |password: Option<&str>| RemoteProfile {
+        auth_type: AuthMethod::Password,
+        password: password.map(str::to_string),
+        ..profile.clone()
+    };
+    for wrong in [
+        with_key(&stranger),
+        with_key(&root.path().join("missing")),
+        with_password(Some("hunter2")),
+        with_password(None),
+    ] {
+        let error = connect(&wrong, root.path()).err().unwrap();
+        assert!(matches!(error, ConnectError::Login(_)), "{error:?}");
+        assert!(!format!("{error} {error:?}").contains("hunter2"));
+    }
 }

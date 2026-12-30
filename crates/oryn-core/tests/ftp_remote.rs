@@ -9,6 +9,7 @@ use oryn_core::services::remote::ops;
 use oryn_core::services::remote::profile::{Protocol, RemoteProfile};
 use oryn_core::services::remote::session::RemoteSession;
 use oryn_core::services::remote::transfer;
+use oryn_core::services::remote::ConnectError;
 use oryn_core::vfs::{VfsRouter, VirtualFileSystem};
 use parking_lot::Mutex;
 
@@ -18,11 +19,15 @@ fn fixture(served: &Path) {
     std::fs::write(served.join("nested/deep/inside.txt"), b"deep bytes").unwrap();
 }
 
-fn connect_err(profile: &RemoteProfile) -> String {
+fn connect_error(profile: &RemoteProfile) -> ConnectError {
     match RemoteSession::connect(profile) {
         Ok(_) => panic!("connected to {}:{}", profile.host, profile.port),
-        Err(e) => format!("{e:#}"),
+        Err(e) => e,
     }
+}
+
+fn connect_err(profile: &RemoteProfile) -> String {
+    connect_error(profile).to_string()
 }
 
 fn names(session: &RemoteSession, dir: &str) -> Vec<String> {
@@ -220,7 +225,9 @@ fn a_wrong_password_is_refused() {
         password: Some(test_support::wrong_password()),
         ..server.profile.clone()
     };
-    let err = connect_err(&wrong);
+    let error = connect_error(&wrong);
+    assert!(matches!(error, ConnectError::Login(_)), "{error:?}");
+    let err = error.to_string();
     assert!(err.contains("FTP login failed"), "{err}");
     assert!(!err.contains(&test_support::wrong_password()), "{err}");
 }
@@ -229,7 +236,12 @@ fn a_wrong_password_is_refused() {
 fn ftps_refuses_an_untrusted_certificate() {
     let root = tempfile::tempdir().unwrap();
     let server = test_support::start(root.path(), true);
-    let err = connect_err(&server.profile);
+    let error = connect_error(&server.profile);
+    assert!(
+        matches!(error, ConnectError::UntrustedCertificate(_)),
+        "{error:?}"
+    );
+    let err = error.to_string();
     assert!(
         err.contains("Could not open a secure connection to 127.0.0.1"),
         "{err}"
@@ -254,8 +266,10 @@ fn ftps_to_a_server_without_tls_fails_plainly() {
         protocol: Protocol::Ftps,
         ..server.profile.clone()
     };
-    let err = connect_err(&secure);
-    assert!(err.contains("does not offer FTPS"), "{err}");
+    let error = connect_error(&secure);
+    assert!(matches!(error, ConnectError::Other(_)), "{error:?}");
+    let err = error.to_string();
+    assert!(err.contains("may not offer FTPS"), "{err}");
 }
 
 #[test]
@@ -321,6 +335,35 @@ fn a_name_whose_first_address_is_dead_still_connects() {
         ..server.profile.clone()
     };
     assert!(RemoteSession::connect(&named).is_ok());
+}
+
+/// Some servers repeat the command that they do not take.
+#[test]
+fn a_password_that_the_server_repeats_is_not_shown() {
+    use std::io::{BufRead, BufReader, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        socket.write_all(b"220 ready\r\n").unwrap();
+        for line in BufReader::new(socket.try_clone().unwrap()).lines() {
+            let Ok(line) = line else { break };
+            let reply = match line.starts_with("USER") {
+                true => "331 password please\r\n".into(),
+                false => format!("530 {line} is wrong\r\n"),
+            };
+            socket.write_all(reply.as_bytes()).unwrap();
+        }
+    });
+    let error = connect_error(&RemoteProfile {
+        protocol: Protocol::Ftp,
+        host: "127.0.0.1".into(),
+        port,
+        password: Some("hunter2".into()),
+        ..RemoteProfile::default()
+    });
+    assert!(matches!(error, ConnectError::Login(_)), "{error:?}");
+    assert!(!format!("{error} {error:?}").contains("hunter2"));
 }
 
 fn list_err(session: &RemoteSession) -> String {
