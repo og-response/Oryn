@@ -605,6 +605,35 @@ fn a_folder_is_found_by_the_path_that_people_write() {
     let _ = std::fs::remove_dir_all(root);
 }
 
+#[test]
+fn a_path_is_taken_as_it_is_typed_and_else_without_what_is_around_it() {
+    let (root, [plain]) = folders("around", ["a"]);
+    let right = Ok(PathBuf::from(&plain));
+    for path in [
+        format!("  {plain}\t"),
+        format!("\"{plain}\""),
+        format!(" \"{plain}\" "),
+    ] {
+        assert_eq!(find_folder(&path), right, "{path}");
+    }
+    assert_eq!(find_folder("\"~\""), Ok(home()));
+    for path in ["\"", "\"\"", &format!("\"{plain}")] {
+        assert!(find_folder(path).is_err(), "{path}");
+    }
+    // Windows has no such names.
+    if !WINDOWS {
+        for name in ["a ", "a\"", "two\nlines "] {
+            let path = root.join(name).to_string_lossy().into_owned();
+            std::fs::create_dir(&path).expect("a folder");
+            assert_eq!(find_folder(&path), Ok(path.clone().into()), "{name:?}");
+            let quoted = format!("\"{path}\"");
+            assert_eq!(find_folder(&quoted), Ok(path.into()), "{name:?}");
+        }
+        assert_eq!(find_folder(&plain), right);
+    }
+    let _ = std::fs::remove_dir_all(root);
+}
+
 #[cfg(unix)]
 #[test]
 fn files_go_into_a_folder_that_cannot_be_read() {

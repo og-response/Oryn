@@ -1,4 +1,4 @@
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind};
 use std::path::{Component, Path, PathBuf, is_separator};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -634,9 +634,26 @@ pub fn list(path: &Path) -> Result<Folder, String> {
     })
 }
 
-/// The folder that a user means with `path`, or why it is none. It has to be a
-/// whole path, or one that starts with ~ for the home folder.
+/// The folder that a user means with `path`, or why it is none. A name may end
+/// in a space, so the path without the spaces around it, and without the quotes
+/// that Windows copies it with, comes second.
 fn find_folder(path: &str) -> Result<PathBuf, String> {
+    let bare = path.trim();
+    let quoted = bare.strip_prefix('"').and_then(|p| p.strip_suffix('"'));
+    let bare = quoted.unwrap_or(bare);
+    // Windows finds a folder without the space at its end, but no file in it.
+    if bare != path
+        && !WINDOWS
+        && let Ok(folder) = folder_at(path)
+    {
+        return Ok(folder);
+    }
+    folder_at(bare)
+}
+
+/// The folder at `path`, which has to be whole or to start with ~ for the home
+/// folder, or why there is none.
+fn folder_at(path: &str) -> Result<PathBuf, String> {
     let in_home = path.strip_prefix('~');
     let in_home = in_home.filter(|rest| rest.is_empty() || rest.starts_with(is_separator));
     let path = match in_home {
@@ -650,26 +667,20 @@ fn find_folder(path: &str) -> Result<PathBuf, String> {
             "Write the whole path, starting with / or ~.".into()
         });
     }
-    let look = || {
-        if !path.metadata()?.is_dir() {
-            return Ok(None);
-        }
-        // As the window has it, to know the folder again: with no separator at
-        // its end, and with those of the system.
-        let folder: PathBuf = path.components().collect();
-        if folder.components().any(|part| part == Component::ParentDir) {
-            return organza_files::real_path(&folder).map(Some);
-        }
-        Ok(Some(folder))
+    let cannot = |error: io::Error| match error.kind() {
+        ErrorKind::NotFound | ErrorKind::NotADirectory => "There is no such folder.".into(),
+        _ => format!("Cannot open this folder: {}", why(&error)),
     };
-    match look() {
-        Ok(Some(folder)) => Ok(folder),
-        Ok(None) => Err("This is a file, not a folder.".into()),
-        Err(error) => Err(match error.kind() {
-            ErrorKind::NotFound | ErrorKind::NotADirectory => "There is no such folder.".into(),
-            _ => format!("Cannot open this folder: {}", why(&error)),
-        }),
+    if !path.metadata().map_err(cannot)?.is_dir() {
+        return Err("This is a file, not a folder.".into());
     }
+    // As a pane writes the path, so that the new files are selected in it. A
+    // path in other capitals or through a link stays another one.
+    let folder: PathBuf = path.components().collect();
+    if folder.components().any(|part| part == Component::ParentDir) {
+        return organza_files::real_path(&folder).map_err(cannot);
+    }
+    Ok(folder)
 }
 
 fn trail(path: &Path) -> Vec<Crumb> {
