@@ -7,8 +7,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::system::MAC;
 use crate::{
-    Crumb, Folder, ListRequest, PictureRequest, PictureTicket, Place, PlaceGroup, PlaceKind,
-    Selected, SidebarPlace, View, Window, Work, items,
+    Crumb, FileView, Folder, ListRequest, PictureRequest, PictureTicket, Place, PlaceGroup,
+    PlaceKind, Selected, SidebarPlace, View, Window, Work, items,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
@@ -133,12 +133,13 @@ impl Browser {
         folder: &Path,
         pins: Option<&[PathBuf]>,
         view: View,
+        files: FileView,
         wake: fn(),
     ) -> Browser {
         let home = home();
         let root = home.ancestors().last().unwrap_or(&home);
         let disks = [(root_name(root), root.to_path_buf())];
-        let mut window = Window::new(ui, places(pins, &disks), view);
+        let mut window = Window::new(ui, places(pins, &disks), view, files);
         window.visit(folder.to_string_lossy());
         let (sender, answers) = channel();
         Browser {

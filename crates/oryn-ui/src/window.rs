@@ -23,7 +23,7 @@ use crate::pictures::{PictureRequest, PictureTicket, Pictures};
 use crate::sidebar::{self, PlaceGroup, Sidebar};
 use crate::status::{Offer, Status};
 use crate::system::MAC;
-use crate::view::{ICON, Mode, View, sort_clicked};
+use crate::view::{FileView, ICON, Mode, View, sort_clicked};
 use jobs::Jobs;
 
 /// The least width that the files get. What stands beside them gives way.
@@ -45,6 +45,8 @@ pub struct Window {
     inbox: Inbox,
     places: Vec<PlaceGroup>,
     view: View,
+    /// How the files are shown.
+    files: FileView,
     parts: Parts,
     tabs: Vec<Tab>,
     current: usize,
@@ -185,12 +187,8 @@ impl Parts {
 
 impl Window {
     /// Builds the window in an empty page. It shows nothing until [`Window::visit`].
-    pub fn new(ui: &mut Ui, places: Vec<PlaceGroup>, view: View) -> Window {
+    pub fn new(ui: &mut Ui, places: Vec<PlaceGroup>, view: View, files: FileView) -> Window {
         let (icons, inbox) = (Icons::new(ui), Inbox::default());
-        let view = View {
-            icon: view.icon.clamp(ICON.0, ICON.1),
-            ..view
-        };
         let kit = Kit::new(view.theme, icons.clone(), inbox.clone());
         let beside = Beside::new(&view, ui.viewport());
         let mut window = Window {
@@ -199,6 +197,10 @@ impl Window {
             inbox,
             places,
             view,
+            files: FileView {
+                icon: files.icon.clamp(ICON.0, ICON.1),
+                ..files
+            },
             tabs: vec![Tab::default()],
             current: 0,
             tabs_moved: true,
@@ -221,6 +223,10 @@ impl Window {
         self.view
     }
 
+    pub fn file_view(&self) -> FileView {
+        self.files
+    }
+
     /// Shows other places in the sidebar.
     pub fn set_places(&mut self, ui: &mut Ui, places: Vec<PlaceGroup>) {
         if places != self.places {
@@ -231,15 +237,12 @@ impl Window {
         }
     }
 
-    /// Changes how everything looks. Another theme builds the window again.
+    /// Changes how the window looks. Another theme builds the window again.
     pub fn set_view(&mut self, ui: &mut Ui, view: View) {
         self.close_panel(ui);
         self.cancel_all(ui);
         let offset = self.parts.files.offset(ui);
-        self.view = View {
-            icon: view.icon.clamp(ICON.0, ICON.1),
-            ..view
-        };
+        self.view = view;
         if let Some(root) = self.parts.root {
             ui.remove(root);
         }
@@ -327,7 +330,7 @@ impl Window {
         } else {
             tab.open.offset
         };
-        match tab.arrive(folder, self.view.sort, offset) {
+        match tab.arrive(folder, self.files.sort, offset) {
             Some(arrival) if front => self.show_folder(ui, arrival),
             Some(arrival) => {
                 self.tabs[index].open.offset = arrival.offset;
@@ -439,17 +442,17 @@ impl Window {
             Message::PickTab(_) => {}
             Message::CloseTab(index) => self.close_tab(ui, index),
             Message::CloseThisTab => self.close_tab(ui, self.current),
-            Message::Show(mode) => self.restyle(ui, View { mode, ..self.view }),
-            Message::RowHeight(row) => self.restyle(ui, View { row, ..self.view }),
+            Message::Show(mode) => self.restyle(ui, FileView { mode, ..self.files }),
+            Message::RowHeight(row) => self.restyle(ui, FileView { row, ..self.files }),
             Message::IconSize(size) => {
                 let icon = size.clamp(ICON.0, ICON.1);
-                self.restyle(ui, View { icon, ..self.view });
+                self.restyle(ui, FileView { icon, ..self.files });
             }
             Message::Sort(key) => {
-                self.view.sort = sort_clicked(self.view.sort, key);
+                self.files.sort = sort_clicked(self.files.sort, key);
                 let open = &mut self.tabs[self.current].open;
-                open.sort(self.view.sort);
-                self.parts.files.show_titles(ui, &self.view);
+                open.sort(self.files.sort);
+                self.parts.files.show_titles(ui, &self.files);
                 self.parts.files.refill(ui, open);
                 self.reveal(ui, self.single());
                 self.show_options(ui);
@@ -465,7 +468,7 @@ impl Window {
             Message::ToggleViewPanel => {
                 let button = self.parts.header.toolbar.view_button();
                 self.close_panel(ui);
-                self.panel = Some(ViewPanel::open(ui, &self.parts.kit, button, &self.view));
+                self.panel = Some(ViewPanel::open(ui, &self.parts.kit, button, &self.files));
             }
             Message::ClosePanel => self.close_panel(ui),
             Message::Press(tile, press) => {
@@ -633,7 +636,7 @@ impl Window {
 
     /// Shows the whole state on parts that were just mounted.
     fn show_all(&mut self, ui: &mut Ui) {
-        self.parts.files.restyle(ui, &self.view);
+        self.parts.files.restyle(ui, &self.files);
         self.size_pictures(ui);
         self.show_beside(ui);
         self.show_tab(ui);
@@ -656,7 +659,7 @@ impl Window {
             .strip
             .offer_sidebar(ui, !self.view.sidebar);
         self.parts.details.show(ui, details);
-        self.parts.header.toolbar.show_view(ui, &self.view);
+        self.show_view(ui);
         self.parts.header.toolbar.fit(ui, wide);
         self.parts.status.fit(ui, wide);
         self.show_path(ui);
@@ -727,7 +730,7 @@ impl Window {
     /// Shows the tab in front as it was left.
     fn show_tab(&mut self, ui: &mut Ui) {
         let open = &mut self.tabs[self.current].open;
-        open.sort(self.view.sort);
+        open.sort(self.files.sort);
         let offset = open.offset;
         self.show_folder(
             ui,
@@ -776,25 +779,30 @@ impl Window {
     }
 
     /// Shows the files in another way.
-    fn restyle(&mut self, ui: &mut Ui, view: View) {
-        if view == self.view {
+    fn restyle(&mut self, ui: &mut Ui, view: FileView) {
+        if view == self.files {
             return;
         }
-        if view.mode != self.view.mode {
+        if view.mode != self.files.mode {
             // The rows of the list have no pictures.
             self.thumbs.clear(ui);
         }
-        self.view = view;
-        self.parts.files.restyle(ui, &self.view);
+        self.files = view;
+        self.parts.files.restyle(ui, &self.files);
         self.size_pictures(ui);
         self.reveal(ui, self.single());
-        self.parts.header.toolbar.show_view(ui, &self.view);
+        self.show_view(ui);
         self.show_options(ui);
+    }
+
+    fn show_view(&self, ui: &mut Ui) {
+        let toolbar = &self.parts.header.toolbar;
+        toolbar.show_view(ui, self.files.mode, self.view.details);
     }
 
     fn show_options(&self, ui: &mut Ui) {
         if let Some(panel) = &self.panel {
-            panel.show(ui, &self.view);
+            panel.show(ui, &self.files);
         }
     }
 
@@ -802,7 +810,7 @@ impl Window {
     fn size_pictures(&mut self, ui: &Ui) {
         let scale = ui.scale();
         let pixels = |(w, h): (f32, f32)| ((w * scale) as u32, (h * scale) as u32);
-        self.thumbs.resize(pixels(files::picture(self.view.icon)));
+        self.thumbs.resize(pixels(files::picture(self.files.icon)));
         self.preview.resize(pixels(details::PICTURE));
     }
 
@@ -859,8 +867,8 @@ impl App for Window {
         self.hear(ui);
         self.settle_dialog(ui);
         let open = &self.tabs[self.current].open;
-        if self.parts.files.settle(ui, open, &self.view, &self.thumbs)
-            && self.view.mode == Mode::Grid
+        if self.parts.files.settle(ui, open, &self.files, &self.thumbs)
+            && self.files.mode == Mode::Grid
         {
             let near = self.parts.files.near(open).iter().copied();
             self.thumbs.want(ui, near.filter(|&i| has_picture(open, i)));

@@ -16,7 +16,8 @@ impl Desk {
         let text = Box::new(FakeText::default());
         let mut ui = Ui::new(text, size(1200., 800.), 2., div().size_full());
         let folder = std::env::temp_dir();
-        let browser = Browser::new(&mut ui, &folder, None, View::default(), || {});
+        let (view, files) = (View::default(), FileView::default());
+        let browser = Browser::new(&mut ui, &folder, None, view, files, || {});
         Desk { ui, browser }
     }
 

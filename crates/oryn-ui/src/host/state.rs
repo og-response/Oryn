@@ -2,7 +2,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::{Mode, RowHeight, View};
+use crate::{FileView, Mode, RowHeight, View};
 use organza_files::{Sort, SortKey};
 
 const MODES: [(&str, Mode); 2] = [("list", Mode::List), ("grid", Mode::Grid)];
@@ -20,6 +20,7 @@ const KEYS: [(&str, SortKey); 3] = [
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {
     pub view: View,
+    pub files: FileView,
     pub folder: Option<PathBuf>,
 }
 
@@ -40,17 +41,17 @@ impl State {
 
     fn read(text: &str) -> State {
         let mut state = State::default();
-        let view = &mut state.view;
+        let (view, files) = (&mut state.view, &mut state.files);
         for (name, value) in text.split('\n').filter_map(|line| line.split_once('=')) {
             match name {
-                "mode" => pick(&MODES, value, &mut view.mode),
-                "row" => pick(&ROWS, value, &mut view.row),
-                "sort" => pick(&KEYS, value, &mut view.sort.key),
-                "descending" => read(value, &mut view.sort.descending),
+                "mode" => pick(&MODES, value, &mut files.mode),
+                "row" => pick(&ROWS, value, &mut files.row),
+                "sort" => pick(&KEYS, value, &mut files.sort.key),
+                "descending" => read(value, &mut files.sort.descending),
                 "icon" => {
-                    read(value, &mut view.icon);
-                    if !view.icon.is_finite() {
-                        view.icon = View::default().icon;
+                    read(value, &mut files.icon);
+                    if !files.icon.is_finite() {
+                        files.icon = FileView::default().icon;
                     }
                 }
                 "sidebar" => read(value, &mut view.sidebar),
@@ -63,14 +64,14 @@ impl State {
     }
 
     fn write(&self) -> String {
-        let view = &self.view;
-        let Sort { key, descending } = view.sort;
+        let (view, files) = (&self.view, &self.files);
+        let Sort { key, descending } = files.sort;
         let mut text = format!(
             "mode={}\nrow={}\nsort={}\ndescending={descending}\nicon={}\nsidebar={}\ndetails={}\n",
-            word(&MODES, view.mode),
-            word(&ROWS, view.row),
+            word(&MODES, files.mode),
+            word(&ROWS, files.row),
             word(&KEYS, key),
-            view.icon,
+            files.icon,
             view.sidebar,
             view.details,
         );
@@ -105,7 +106,7 @@ mod tests {
 
     #[test]
     fn what_is_written_is_read_again() {
-        let view = View {
+        let files = FileView {
             mode: Mode::List,
             row: RowHeight::Roomy,
             sort: Sort {
@@ -113,12 +114,18 @@ mod tests {
                 descending: true,
             },
             icon: 87.5,
+        };
+        let view = View {
             sidebar: false,
             details: false,
             ..View::default()
         };
         let folder = Some("/tmp/a = b/Ёлка\r".into());
-        let state = State { view, folder };
+        let state = State {
+            view,
+            files,
+            folder,
+        };
         assert_eq!(State::read(&state.write()), state);
         let state = State {
             folder: Some("/tmp/a\nmode=grid".into()),
@@ -131,7 +138,7 @@ mod tests {
     fn what_cannot_be_read_is_as_in_a_new_window() {
         let text = "mode=tiles\nicon=NaN\nsidebar=maybe\nno value\nother=1\nrow=compact";
         let mut right = State::default();
-        right.view.row = RowHeight::Compact;
+        right.files.row = RowHeight::Compact;
         assert_eq!(State::read(text), right);
         assert_eq!(State::load(Path::new("/no/such/file")), State::default());
     }

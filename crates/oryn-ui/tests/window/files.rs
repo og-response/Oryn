@@ -250,7 +250,7 @@ fn a_click_on_a_control_leaves_the_keyboard_with_the_files() {
     stage.ui.focus_visible(size);
     stage.key("space");
     stage.key("space");
-    assert!(stage.window.view().sort.descending);
+    assert!(stage.window.file_view().sort.descending);
 }
 
 #[test]
