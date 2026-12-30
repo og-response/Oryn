@@ -35,6 +35,7 @@ fn start(settings: Settings, can_look: bool) -> Start {
             compare: shown_comparer(settings.compare_with),
             comparers: None,
             toolbar: shown_place(settings.toolbar_place),
+            shortcuts: settings.toolbar_shortcuts,
         },
         set: Some(Box::new(set)),
         read: Some(Arc::new(read)),
@@ -62,6 +63,7 @@ fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
             Settings::save_compare_with(file, &saved_comparer(with))
         }
         Setting::Toolbar(place) => Settings::save_toolbar_place(file, saved_place(*place)),
+        Setting::Shortcuts(on) => Settings::save_toolbar_shortcuts(file, *on),
     }
 }
 
@@ -504,6 +506,20 @@ mod tests {
             assert_eq!(shown(), place);
             std::fs::write(&file, "{}").expect("a file");
             change_setting(&file, &Setting::Toolbar(place)).expect("it is kept");
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+        }
+    }
+
+    #[test]
+    fn the_shortcuts_on_the_toolbar_are_saved_as_the_old_window_did() {
+        let room = Room::new("shortcuts");
+        let file = room.0.join("settings.json");
+        let shown = || start(Settings::load_from(&file), true).settings.shortcuts;
+        assert!(!shown());
+        for on in [true, false] {
+            change_setting(&file, &Setting::Shortcuts(on)).expect("it is kept");
+            assert_eq!(shown(), on);
+            let text = format!("{{\n  \"toolbarShortcuts\": {on}\n}}");
             assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
         }
     }

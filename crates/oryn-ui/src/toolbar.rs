@@ -1,14 +1,15 @@
 //! Back, forward, and the path with the search in it.
 
-use organza::style::Dimension;
+use organza::style::{Dimension, Display};
 use organza::{Color, Cursor, El, FONT_SEMIBOLD, NodeId, Role, Slot, Ui, div, text, text_input};
 
 use crate::carry::leads_to;
 use crate::folder::{Crumb, Open};
 use crate::header::{Look, moves_window};
 use crate::icons::Glyph;
-use crate::kit::{Kit, at, enable, line};
+use crate::kit::{Kit, at, enable, line, show};
 use crate::message::Message;
+use crate::system::MAC;
 
 pub(crate) const HEIGHT: f32 = 34.;
 /// The most folders of a path that are shown, in a wide window and in a narrow one.
@@ -18,12 +19,20 @@ const CRUMBS: [usize; 2] = [4, 1];
 const SEARCH: [f32; 3] = [238., 190., 160.];
 /// The least width of the place after the path that a click turns into a field.
 const EMPTY: f32 = 24.;
+/// The keys for back and forward, as each system has them.
+const STEP_KEYS: [&str; 2] = if MAC {
+    ["cmd-[", "cmd-]"]
+} else {
+    ["alt-left", "alt-right"]
+};
 
 pub(crate) struct Toolbar {
     kit: Kit,
     look: Look,
     back: Slot,
     forward: Slot,
+    /// The shortcuts on these two.
+    keys: [Slot; 2],
     path: Slot,
     /// The empty place after the path, which turns it into a field.
     empty: Slot,
@@ -39,6 +48,7 @@ impl Toolbar {
             look,
             back: Slot::default(),
             forward: Slot::default(),
+            keys: Default::default(),
             path: Slot::default(),
             empty: Slot::default(),
             search_box: Slot::default(),
@@ -48,19 +58,21 @@ impl Toolbar {
 
     /// The buttons back and forward, which stand in one of the two rows.
     pub fn steps_el(&self) -> El {
-        let step = |glyph, label: &str, message: Message, slot: &Slot| {
+        let step = |at: usize, glyph, label: &str, message: Message, slot: &Slot| {
             self.kit
                 .icon_button(glyph, 18., label, message)
                 .rounded(self.look.round(7.))
                 .slot(slot)
+                .child(self.kit.shortcut(STEP_KEYS[at]).slot(&self.keys[at]))
         };
         let steps = match self.look {
             Look::Plain => div().flex_row().flex_shrink_0(),
             Look::Capsules => self.kit.capsule(),
         };
         steps
-            .child(step(Glyph::Back, "Back", Message::Back, &self.back))
+            .child(step(0, Glyph::Back, "Back", Message::Back, &self.back))
             .child(step(
+                1,
                 Glyph::Forward,
                 "Forward",
                 Message::Forward,
@@ -138,8 +150,11 @@ impl Toolbar {
     }
 
     /// Leaves the path its room. The search is narrower when the button for two
-    /// panes is there `without_word`.
-    pub fn fit(&self, ui: &mut Ui, wide: bool, without_word: bool) {
+    /// panes is there `without_word`. Back and forward may show their `keys`.
+    pub fn fit(&self, ui: &mut Ui, wide: bool, without_word: bool, keys: bool) {
+        for key in self.keys.iter().map(at) {
+            show(ui, key, Display::Block, keys);
+        }
         let search = match (wide, without_word) {
             (false, _) => SEARCH[2],
             (true, true) => SEARCH[1],
