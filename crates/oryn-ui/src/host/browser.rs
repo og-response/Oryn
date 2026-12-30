@@ -675,7 +675,9 @@ fn folder_at(path: &str) -> Result<FoundPath, String> {
 fn shown_at(path: &str) -> Result<FoundPath, String> {
     let path = whole(path)?;
     let cannot = |error| cannot_open(&error, "There is no such folder or file.");
-    let folder = path.metadata().map_err(cannot)?.is_dir();
+    // A link that leads nowhere is a file of its folder, as in the pane.
+    let facts = path.metadata().or_else(|_| path.symlink_metadata());
+    let folder = facts.map_err(cannot)?.is_dir();
     let name = path.file_name();
     let file = name.filter(|name| !folder || is_app(&name.to_string_lossy()));
     let Some((name, parent)) = file.zip(path.parent()) else {
