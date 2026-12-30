@@ -1,6 +1,8 @@
 //! Files that the user drags: what a press takes hold of, where it can go, and
 //! what is asked of the host when it is let go.
 
+use std::path::PathBuf;
+
 use organza::{NodeId, Point, PointerButton, PressEvent, Ui};
 
 use super::jobs::{can_change, selected};
@@ -22,7 +24,7 @@ pub(super) struct Carry {
     clicked: bool,
     /// Where the pointer is with the files of this window.
     at: Point,
-    /// What is under the pointer, while it has files.
+    /// What is under the pointer, while it has files from anywhere.
     over: Option<Goal>,
     /// Whether something of it is on the screen.
     shown: bool,
@@ -122,6 +124,22 @@ impl Window {
                 to: to.place,
                 moves,
             });
+        }
+    }
+
+    /// Files from another application were let go on `goal`. They are copied,
+    /// which is what the pointer said.
+    pub(super) fn take_in(&mut self, ui: &mut Ui, goal: &Goal, files: Vec<PathBuf>) {
+        match self.taker(goal, false) {
+            Some(to) => self.jobs.ask(Work::Put {
+                files,
+                to: to.place,
+                moves: false,
+            }),
+            None => {
+                self.jobs.tell("Files cannot be put here".into());
+                self.show_status(ui);
+            }
         }
     }
 

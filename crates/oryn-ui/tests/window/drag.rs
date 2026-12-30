@@ -407,3 +407,58 @@ fn how_the_last_work_went_stays_in_sight_while_files_are_dragged() {
     let_go(&mut stage, to);
     assert!(!stage.has_text(words), "the user has gone on");
 }
+
+#[test]
+fn files_from_another_application_are_copied_to_where_they_are_let_go() {
+    let files = vec![PathBuf::from("/other/x.txt"), PathBuf::from("/other/y")];
+    let names = ["/other/x.txt", "/other/y"];
+    let mut stage = Stage::new(Mode::List);
+    let list = stage.files().bounds;
+    let places = [
+        (stage.middle("Photos"), inside("/home", "Photos")),
+        (stage.middle("c.pdf"), Place::At("/home".into())),
+        (
+            point(list.x + 60., list.bottom() - 60.),
+            Place::At("/home".into()),
+        ),
+        (
+            stage.button("My work").bounds.center(),
+            Place::At("/home/Work/".into()),
+        ),
+    ];
+    // The key is of this window, and the pointer of the system says that it copies.
+    stage.ui.set_modifiers(SHIFT);
+    for (at, to) in places {
+        assert!(stage.ui.files_over(at, &files));
+        stage.settle();
+        assert!(framed(&stage).is_some_and(|frame| frame.contains(at)));
+        assert_eq!(label(&stage), None, "the system has its own");
+        assert!(stage.ui.files_drop(at, files.clone()));
+        stage.settle();
+        assert_eq!(framed(&stage), None);
+        assert_eq!(asked(&mut stage), put(&names, to, false));
+    }
+    let at = stage.middle("Photos");
+    stage.ui.files_over(at, &files);
+    stage.settle();
+    stage.ui.files_exit();
+    stage.settle();
+    assert_eq!((framed(&stage), asked(&mut stage)), (None, None));
+}
+
+#[test]
+fn a_folder_that_is_gone_takes_no_files_and_says_so() {
+    let mut stage = Stage::new(Mode::List);
+    stage.disk.retain(|(path, _)| *path != "/home");
+    stage.window.changed("/home");
+    stage.settle();
+    let list = stage.files().bounds;
+    let at = point(list.x + 60., list.bottom() - 60.);
+    stage.ui.files_over(at, &["/other/x.txt".into()]);
+    stage.settle();
+    assert_eq!(framed(&stage), None);
+    stage.ui.files_drop(at, vec!["/other/x.txt".into()]);
+    stage.settle();
+    assert_eq!(asked(&mut stage), None);
+    assert!(stage.has_text("Files cannot be put here"));
+}

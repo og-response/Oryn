@@ -56,8 +56,8 @@ pub(crate) fn takes_files(
     inbox: &Inbox,
     goal: impl Fn(&Ui, NodeId) -> Goal + Clone + 'static,
 ) -> El {
-    let (over, own) = (goal.clone(), goal);
-    let (hears_over, hears_own) = (inbox.clone(), inbox.clone());
+    let (over, own, others) = (goal.clone(), goal.clone(), goal);
+    let (hears_over, hears_own, hears_others) = (inbox.clone(), inbox.clone(), inbox.clone());
     el.on_drop_over(move |ui, node, over_it| {
         let goal = over_it.then(|| over(ui, node));
         hears_over.send(ui, Message::Over(goal));
@@ -65,6 +65,10 @@ pub(crate) fn takes_files(
     .on_drop::<Own>(move |ui, node, _, _| {
         let (goal, moves) = (own(ui, node), ui.modifiers().shift);
         hears_own.send(ui, Message::PutDown { goal, moves });
+    })
+    .on_drop::<organza::Files>(move |ui, node, files, _| {
+        let (goal, files) = (others(ui, node), files.0.clone());
+        hears_others.send(ui, Message::TakeIn { goal, files });
     })
 }
 
