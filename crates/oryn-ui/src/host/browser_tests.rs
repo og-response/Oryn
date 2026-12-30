@@ -591,8 +591,13 @@ fn the_switch_stops_the_looks_and_on_looks_at_once() {
         assert_eq!(looks.load(Ordering::SeqCst), 1);
         desk.switch();
         assert_eq!(desk.switched(), AccessValue::Toggled(true));
+        // No other frame comes before the look.
+        let end = Instant::now() + Duration::from_secs(20);
+        while looks.load(Ordering::SeqCst) < 2 {
+            assert!(Instant::now() < end, "it does not look");
+            thread::sleep(Duration::from_millis(2));
+        }
         desk.after(Duration::ZERO);
-        assert_eq!(looks.load(Ordering::SeqCst), 2);
         desk.press("escape");
         assert!(desk.shows("Update to 9.9.9"));
     }
@@ -691,6 +696,42 @@ fn an_update_that_fails_is_offered_again_only_while_the_switch_is_on() {
         go.send(()).expect("it goes on");
         desk.wait_for("Oryn is not updated. No network");
         assert_eq!(desk.shows("Update to 9.9.9"), on);
+    }
+}
+
+#[test]
+fn the_window_gets_what_it_starts_with() {
+    let mut desk = Desk::new();
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let (pinned, set) = (asked.clone(), asked.clone());
+    let (look, _go, looks) = slow("9.9.9");
+    let updates = Some(false);
+    let start = Start {
+        pin: Some(Box::new(move |_, _, shown| {
+            pinned.lock().unwrap().push("pin".to_string());
+            Ok(shown.to_vec())
+        })),
+        updates: Some(look),
+        settings: Settings { updates },
+        set: Some(Box::new(move |setting| {
+            set.lock().unwrap().push(format!("{setting:?}"));
+            Ok(())
+        })),
+        ..Start::default()
+    };
+    desk.browser.begin(&mut desk.ui, start);
+    let folder = Place::At("/Films".into());
+    let work = Work::Pin { folder, on: true };
+    desk.browser.work(&mut desk.ui, work);
+    desk.press("cmd-,");
+    assert_eq!(desk.switched(), AccessValue::Toggled(false));
+    assert_eq!(looks.load(Ordering::SeqCst), 0);
+    desk.switch();
+    assert_eq!(*asked.lock().unwrap(), ["pin", "Updates(true)"]);
+    let end = Instant::now() + Duration::from_secs(20);
+    while looks.load(Ordering::SeqCst) == 0 {
+        assert!(Instant::now() < end, "it does not look");
+        thread::sleep(Duration::from_millis(2));
     }
 }
 

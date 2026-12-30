@@ -14,7 +14,7 @@ use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
 
 use super::work::{News, Task, Worker};
-use super::{Look, Newer, Pin, Set, note};
+use super::{Look, Newer, Pin, Set, Start, note};
 
 const PICTURES: usize = 2;
 const REST: u32 = 9;
@@ -164,6 +164,16 @@ impl Browser {
             answers,
             making: 0,
             watched: Vec::new(),
+        }
+    }
+
+    /// Takes what the program gives the window, but for what it shows first.
+    pub fn begin(&mut self, ui: &mut Ui, start: Start) {
+        self.pin = start.pin;
+        self.set = start.set;
+        self.show_settings(ui, start.settings);
+        if let Some(look) = start.updates {
+            self.look_for_newer(look);
         }
     }
 

@@ -288,3 +288,33 @@ pub(crate) fn page(colors: &Palette) -> El {
         .line_height(LINE)
         .text_color(colors.text)
 }
+
+#[cfg(test)]
+mod tests {
+    use organza::size;
+    use organza::text::FakeText;
+
+    use super::*;
+
+    #[test]
+    fn a_switch_has_its_colour_and_its_knob_on_the_side_of_its_state() {
+        for theme in [Theme::Dark, Theme::Light] {
+            let text = Box::new(FakeText::default());
+            let mut ui = Ui::new(text, size(200., 100.), 1., div().size_full());
+            let kit = Kit::new(theme, Icons::new(&mut ui), Inbox::default());
+            let switch = Switch::default();
+            let el = switch.el(&kit, "Switch", "", Message::ToggleUpdates);
+            ui.append(ui.root(), el);
+            for on in [true, false, true] {
+                switch.show(&mut ui, &kit, on);
+                ui.prepare();
+                let track = at(&switch.track);
+                let color = if on { kit.colors.fill } else { kit.colors.dim };
+                assert_eq!(ui.paint(track).map(|p| p.bg), Some(color));
+                let knob = ui.children(track)[0];
+                let middle = |node| ui.bounds(node).expect("it is laid out").center().x;
+                assert_eq!(middle(knob) > middle(track), on);
+            }
+        }
+    }
+}
