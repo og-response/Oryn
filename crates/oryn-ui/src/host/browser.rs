@@ -568,8 +568,8 @@ impl Browser {
             Answer::Found(ticket, found) => self.window.found(ui, ticket, found),
             Answer::Closed(words) | Answer::Compared(words) => self.window.say(ui, words),
             Answer::Comparers(found) => {
-                self.settings.comparers = Some(found);
-                self.window.set_settings(ui, self.settings.clone(), None);
+                self.settings.comparers = Some(found.clone());
+                self.window.set_comparers(ui, found);
             }
             Answer::Looked(found) => self.looked(ui, found),
             Answer::Installed(newer, Ok(app)) => {

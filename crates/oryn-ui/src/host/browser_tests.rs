@@ -1305,6 +1305,26 @@ fn a_window_without_a_program_around_it_says_that_it_does_not_compare() {
 }
 
 #[test]
+fn programs_that_come_late_leave_why_a_setting_is_not_kept() {
+    let mut desk = Desk::new();
+    let (go, gate) = channel::<()>();
+    let gate = Mutex::new(gate);
+    desk.browser.comparers = Some(Arc::new(move || {
+        let _ = gate.lock().expect("the gate").recv();
+        vec!["Meld".into()]
+    }));
+    desk.browser.set = Some(Box::new(|_| Err("The disk is full".into())));
+    desk.press("cmd-,");
+    let with = Comparer::Program("Meld".into());
+    desk.browser
+        .work(&mut desk.ui, Work::Set(Setting::Compare(with)));
+    desk.frame();
+    go.send(()).expect("it waits");
+    desk.wait_for("Opens two files");
+    assert!(desk.shows("The setting stays as it was. The disk is full"));
+}
+
+#[test]
 fn the_settings_look_for_programs_each_time_they_open() {
     let mut desk = Desk::new();
     let looks = Arc::new(AtomicUsize::new(0));
