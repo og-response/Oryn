@@ -215,6 +215,7 @@ impl Browser {
             match setting {
                 Setting::Updates(on) => self.look_for_updates(ui, on),
                 Setting::Compare(with) => self.settings.compare = with,
+                Setting::Toolbar(place) => self.settings.toolbar = place,
             }
         }
         let trouble = trouble.map(|why| format!("The setting stays as it was. {why}"));

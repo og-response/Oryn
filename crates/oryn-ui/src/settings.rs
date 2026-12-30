@@ -21,6 +21,7 @@ pub struct Settings {
     /// The programs that can compare files, the one that
     /// [`Comparer::Automatic`] takes first. None while the host looks for them.
     pub comparers: Option<Vec<String>>,
+    pub toolbar: ToolbarPlace,
 }
 
 /// What opens two files that differ.
@@ -35,11 +36,33 @@ pub enum Comparer {
     Command(String),
 }
 
+/// Where the buttons of the toolbar are. The path and the search stay at the top.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ToolbarPlace {
+    #[default]
+    Top,
+    /// In a row under the files.
+    Bottom,
+    /// In a column beside the files.
+    Left,
+    Right,
+}
+
+impl ToolbarPlace {
+    const ALL: [(&'static str, ToolbarPlace); 4] = [
+        ("Top", ToolbarPlace::Top),
+        ("Bottom", ToolbarPlace::Bottom),
+        ("Left", ToolbarPlace::Left),
+        ("Right", ToolbarPlace::Right),
+    ];
+}
+
 /// A value that the user has changed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Setting {
     Updates(bool),
     Compare(Comparer),
+    Toolbar(ToolbarPlace),
 }
 
 const UPDATES: &str = "Look for updates";
@@ -53,12 +76,17 @@ const LOOKING: &str = "Oryn is looking for programs.";
 const NO_PROGRAM: &str = "Oryn found no program. You can enter a command.";
 const COMMAND: &str = "The two files come at its end.";
 
+const POSITION: &str = "Position";
+const POSITION_ABOUT: &str =
+    "Where the buttons of the toolbar are. The path and the search stay at the top.";
+
 /// The Settings panel, in the middle of the window.
 pub(crate) struct SettingsPanel {
     kit: Kit,
     pub node: NodeId,
     updates: Switch,
     compare: Compare,
+    position: Position,
     /// Why the last change was not kept.
     trouble: Slot,
 }
@@ -71,6 +99,7 @@ impl SettingsPanel {
         let panel = Slot::default();
         let (updates, trouble) = (Switch::default(), Slot::default());
         let compare = Compare::default();
+        let position = Position::default();
         let top = div()
             .flex_row()
             .items_center()
@@ -100,6 +129,7 @@ impl SettingsPanel {
             .child(top)
             .child(row)
             .child(compare.el(kit))
+            .child(option(kit, POSITION, POSITION_ABOUT).child(position.el()))
             .child(
                 text("")
                     .slot(&trouble)
@@ -137,6 +167,7 @@ impl SettingsPanel {
             node,
             updates,
             compare,
+            position,
             trouble,
         };
         panel.show(ui, settings, None);
@@ -149,6 +180,7 @@ impl SettingsPanel {
             self.updates.show(ui, &self.kit, on);
         }
         self.show_compare(ui, settings);
+        self.position.show(ui, &self.kit, settings.toolbar);
         ui.set_text(at(&self.trouble), trouble.unwrap_or_default());
         show(ui, at(&self.trouble), Display::Block, trouble.is_some());
     }
@@ -338,6 +370,53 @@ impl Compare {
         // It was on the button that was pressed.
         if focused && ui.focused().is_none() {
             ui.focus(at(&self.field));
+        }
+    }
+}
+
+/// The menu for the place of the toolbar.
+#[derive(Default)]
+struct Position {
+    /// What the menu stands in.
+    choice: Slot,
+    shown: Option<ToolbarPlace>,
+}
+
+impl Position {
+    fn el(&self) -> El {
+        div().slot(&self.choice).flex_shrink_0()
+    }
+
+    /// Puts another menu in place of the one that is there, as what it says is
+    /// chosen cannot change.
+    fn show(&mut self, ui: &mut Ui, kit: &Kit, place: ToolbarPlace) {
+        if self.shown.replace(place) == Some(place) {
+            return;
+        }
+        let names = ToolbarPlace::ALL.map(|(name, _)| name);
+        let chosen = ToolbarPlace::ALL.iter().position(|&(_, p)| p == place);
+        let chosen = chosen.unwrap_or_default();
+        let inbox = kit.inbox.clone();
+        let menu = kit
+            .menus
+            .select(&names, chosen, move |ui, index| {
+                if let Some(&(_, place)) = ToolbarPlace::ALL.get(index) {
+                    inbox.send(ui, Message::PlaceToolbar(place));
+                }
+            })
+            .access_label(POSITION)
+            .access_help(POSITION_ABOUT)
+            .access_value(AccessValue::Text(names[chosen].into()))
+            .w(132.)
+            .h(32.)
+            .min_h(32.);
+        let choice = at(&self.choice);
+        let focused = ui.focused().is_some();
+        ui.clear_children(choice);
+        let menu = ui.append(choice, menu);
+        // It was on the menu that went.
+        if focused && ui.focused().is_none() {
+            menu.inspect(|&menu| ui.focus(menu));
         }
     }
 }

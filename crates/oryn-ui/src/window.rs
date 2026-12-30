@@ -28,10 +28,11 @@ use crate::menus;
 use crate::message::{Inbox, Message, Step, for_key};
 use crate::panels::ViewPanel;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
-use crate::settings::{Comparer, Setting, Settings, SettingsPanel};
+use crate::settings::{Comparer, Setting, Settings, SettingsPanel, ToolbarPlace};
 use crate::sidebar::{self, PlaceGroup, Sidebar};
 use crate::status::{Offer, Status};
 use crate::system::{MAC, folded};
+use crate::tools;
 use crate::view::{FileView, ICON, OtherPane, View};
 use crate::work::Work;
 use carry::Carry;
@@ -129,6 +130,7 @@ pub struct Window {
 /// What stands beside the files.
 #[derive(Clone, Copy, Default, PartialEq)]
 struct Beside {
+    toolbar: ToolbarPlace,
     two: bool,
     sidebar: bool,
     details: bool,
@@ -144,15 +146,19 @@ struct Beside {
 
 impl Beside {
     /// What the view asks for, as far as there is room.
-    fn new(view: &View, two: bool, size: Size) -> Beside {
-        let two_fit = size.w >= 2. * PANE;
+    fn new(view: &View, settings: &Settings, two: bool, size: Size) -> Beside {
+        let toolbar = settings.toolbar;
+        // The rows above and below the files go over the column.
+        let column = tools::column(toolbar);
+        let two_fit = size.w - column >= 2. * PANE;
         let two = two && two_fit;
         let files = if two { 2. * PANE } else { FILES };
-        let sidebar_fit = size.w - files >= sidebar::WIDTH;
+        let sidebar_fit = size.w - column - files >= sidebar::WIDTH;
         let sidebar = view.sidebar && sidebar_fit;
         let main = size.w - if sidebar { sidebar::WIDTH } else { 0. };
-        let details_fit = main - files >= details::WIDTH;
+        let details_fit = main - column - files >= details::WIDTH;
         Beside {
+            toolbar,
             two,
             sidebar,
             details: view.details && details_fit,
@@ -160,7 +166,11 @@ impl Beside {
             sidebar_fit,
             details_fit,
             wide: main - FILES >= details::WIDTH,
-            word: main >= WORDS,
+            word: match toolbar {
+                ToolbarPlace::Top => main >= WORDS,
+                ToolbarPlace::Bottom => true,
+                ToolbarPlace::Left | ToolbarPlace::Right => false,
+            },
         }
     }
 
@@ -193,9 +203,9 @@ struct Parts {
 }
 
 impl Parts {
-    fn mount(ui: &mut Ui, kit: Kit, places: &[PlaceGroup], look: Look) -> Parts {
+    fn mount(ui: &mut Ui, kit: Kit, places: &[PlaceGroup], beside: &Beside) -> Parts {
         let mut sidebar = Sidebar::new(kit.clone());
-        let header = Header::new(kit.clone(), look);
+        let mut header = Header::new(kit.clone(), beside.look());
         let details = Details::new(kit.clone());
         let status = Status::new(kit.clone());
         let marks = Marks::default();
@@ -207,12 +217,21 @@ impl Parts {
             .child(header.el())
             .child(
                 div()
-                    .slot(&middle)
                     .flex_1()
                     .min_h_0()
                     .flex_row()
-                    .child(details.el()),
+                    .child(header.tools.spot(ToolbarPlace::Left))
+                    .child(
+                        div()
+                            .slot(&middle)
+                            .flex_1()
+                            .min_w_0()
+                            .flex_row()
+                            .child(details.el()),
+                    )
+                    .child(header.tools.spot(ToolbarPlace::Right)),
             )
+            .child(header.tools.spot(ToolbarPlace::Bottom))
             .child(status.el());
         let (keys, buttons) = (kit.inbox.clone(), kit.inbox.clone());
         let keyboard: Rc<Cell<Option<NodeId>>> = Rc::default();
@@ -259,8 +278,10 @@ impl Parts {
                 buttons.send(ui, message);
                 true
             });
+        let root = ui.append(ui.root(), page);
+        header.tools.dress(ui, beside.look(), beside.toolbar);
         Parts {
-            root: ui.append(ui.root(), page),
+            root,
             middle,
             keyboard,
             passed,
@@ -285,8 +306,9 @@ impl Window {
     pub fn new(ui: &mut Ui, places: Vec<PlaceGroup>, view: View, files: FileView) -> Window {
         let (icons, inbox) = (Icons::new(ui), Inbox::default());
         let kit = Kit::new(view.theme, icons.clone(), inbox.clone());
-        let beside = Beside::new(&view, false, ui.viewport());
-        let parts = Parts::mount(ui, kit, &places, beside.look());
+        let settings = Settings::default();
+        let beside = Beside::new(&view, &settings, false, ui.viewport());
+        let parts = Parts::mount(ui, kit, &places, &beside);
         let mut window = Window {
             pane: Pane::new(parts.mount_files(ui, 0), files),
             other: None,
@@ -302,7 +324,7 @@ impl Window {
             lists: Lists::default(),
             preview: Pictures::default(),
             panel: None,
-            settings: Settings::default(),
+            settings,
             settings_panel: None,
             jobs: Jobs::default(),
             carry: Carry::default(),
@@ -365,6 +387,9 @@ impl Window {
     /// kept.
     pub fn set_settings(&mut self, ui: &mut Ui, settings: Settings, trouble: Option<&str>) {
         self.settings = settings;
+        if self.fits_beside() != self.beside {
+            self.show_beside(ui);
+        }
         match (&mut self.settings_panel, trouble) {
             (Some(panel), _) => panel.show(ui, &self.settings, trouble),
             // It was closed in the frame of the press.
@@ -399,8 +424,7 @@ impl Window {
             ui.remove(root);
         }
         let kit = Kit::new(view.theme, self.icons.clone(), self.inbox.clone());
-        let look = Beside::new(&self.view, self.two, self.size).look();
-        self.parts = Parts::mount(ui, kit, &self.places, look);
+        self.parts = Parts::mount(ui, kit, &self.places, &self.fits_beside());
         self.pane.files = self.parts.mount_files(ui, 0);
         if let Some(other) = &mut self.other {
             other.files = self.parts.mount_files(ui, usize::from(!self.right));
@@ -745,7 +769,7 @@ impl Window {
                 kit.menus.open_menu(ui, at, menus::place(&kit.inbox, path));
             }
             Message::ToggleViewPanel => {
-                let button = self.parts.header.tools.view_button();
+                let button = self.parts.header.tools.view_anchor();
                 self.close_panel(ui);
                 self.panel = Some(ViewPanel::open(ui, &self.parts.kit, button, &view));
             }
@@ -790,6 +814,14 @@ impl Window {
                     let with = Comparer::Command(command);
                     self.jobs.ask(Work::Set(Setting::Compare(with)));
                 }
+            }
+            Message::PlaceToolbar(toolbar) => {
+                self.jobs.ask(Work::Set(Setting::Toolbar(toolbar)));
+                let settings = Settings {
+                    toolbar,
+                    ..self.settings.clone()
+                };
+                self.set_settings(ui, settings, None);
             }
             Message::Press { tile, press, held } => {
                 let index = self.pane.files.tile_at(tile, press.local);
@@ -984,14 +1016,20 @@ impl Window {
         self.show_update(ui);
     }
 
+    /// What has room beside the files as the window is now.
+    fn fits_beside(&self) -> Beside {
+        Beside::new(&self.view, &self.settings, self.two, self.size)
+    }
+
     fn show_beside(&mut self, ui: &mut Ui) {
         let (seen, focused) = (self.cursors_in_view(ui), ui.focused().is_some());
         self.hold_tab(ui);
-        self.beside = Beside::new(&self.view, self.two, self.size);
+        self.beside = self.fits_beside();
         let comes = (self.other.as_ref()).is_some_and(|other| self.beside.two && !other.shown);
         self.show_panes(ui);
         self.dress(ui);
         let Beside {
+            toolbar: place,
             sidebar,
             details,
             two_fit,
@@ -1009,7 +1047,7 @@ impl Window {
         self.parts.details.show(ui, details);
         self.show_view(ui);
         let Header { toolbar, tools, .. } = &self.parts.header;
-        toolbar.fit(ui, wide, two_fit && !word);
+        toolbar.fit(ui, wide, two_fit && !word && place == ToolbarPlace::Top);
         tools.fit(ui, word, two_fit, details_fit);
         self.parts.status.fit(ui, wide);
         self.show_path(ui);
@@ -1055,17 +1093,23 @@ impl Window {
         }
     }
 
-    /// Gives the top of the window the look that goes with the sidebar.
+    /// Gives the top of the window the look that goes with the sidebar, and puts
+    /// the buttons of the toolbar in their place.
     fn dress(&mut self, ui: &mut Ui) {
         let (searches, focused) = (
             self.parts.header.toolbar.is_searching(ui),
             ui.focused().is_some(),
         );
-        if self.parts.header.look() != self.beside.look() {
-            let typed = self.typed.as_ref().map(|typed| typed.text(ui));
+        let (look, place) = (self.beside.look(), self.beside.toolbar);
+        let other_look = self.parts.header.look() != look;
+        let moves = other_look || self.parts.header.tools.place() != place;
+        if moves {
             // It hangs on a button that goes.
             self.close_panel(ui);
-            self.parts.header.dress(ui, self.beside.look());
+        }
+        if other_look {
+            let typed = self.typed.as_ref().map(|typed| typed.text(ui));
+            self.parts.header.dress(ui, look);
             self.show_tabs(ui);
             self.show_steps(ui);
             let open = self.pane.open();
@@ -1078,7 +1122,10 @@ impl Window {
                 self.pane.files.focus(ui);
             }
         }
-        self.parts.status.dress(ui, self.beside.look());
+        if moves {
+            self.parts.header.tools.dress(ui, look, place);
+        }
+        self.parts.status.dress(ui, look);
         self.leave_room(ui);
     }
 
@@ -1257,7 +1304,7 @@ impl App for Window {
             let seen = self.cursors_in_view(ui);
             self.size = ui.viewport();
             self.hold_tab(ui);
-            if Beside::new(&self.view, self.two, self.size) != self.beside {
+            if self.fits_beside() != self.beside {
                 self.show_beside(ui);
             }
             self.reveal(ui, seen);

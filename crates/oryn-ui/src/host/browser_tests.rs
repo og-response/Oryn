@@ -6,7 +6,7 @@ use organza::{AccessNode, AccessValue, EditCommand, Event, Role, div, size};
 
 use super::super::state::State;
 use super::*;
-use crate::{Comparer, Mode};
+use crate::{Comparer, Mode, Place, ToolbarPlace};
 
 struct Desk {
     ui: Ui,
@@ -1215,6 +1215,33 @@ fn a_setting_that_is_not_kept_goes_back_and_says_why() {
     desk.switch();
     assert_eq!(desk.switched(), AccessValue::Toggled(false));
     assert!(!desk.shows(words));
+}
+
+#[test]
+fn the_toolbar_stays_where_it_was_when_its_place_is_not_kept() {
+    let mut desk = Desk::new();
+    let middle = |desk: &Desk| {
+        let mut tree = desk.ui.access_tree().into_iter();
+        let button = tree.find(|node| node.label == "New folder");
+        button.expect("the button").bounds.center()
+    };
+    let top = middle(&desk);
+    let set = |desk: &mut Desk, place| {
+        let work = Work::Set(Setting::Toolbar(place));
+        desk.browser.work(&mut desk.ui, work);
+        desk.frame();
+    };
+    desk.browser.set = Some(Box::new(|_| Err("The disk is full".into())));
+    set(&mut desk, ToolbarPlace::Bottom);
+    assert_eq!(middle(&desk), top);
+    assert!(desk.shows("The setting stays as it was. The disk is full"));
+    desk.browser.set = Some(Box::new(|_| Ok(())));
+    set(&mut desk, ToolbarPlace::Bottom);
+    assert!(middle(&desk).y > 700.);
+    // Another change leaves it there.
+    desk.switch();
+    desk.press("escape");
+    assert!(middle(&desk).y > 700.);
 }
 
 #[test]

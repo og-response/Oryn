@@ -12,5 +12,6 @@ mod quick;
 mod send;
 mod settings;
 mod stage;
+mod toolbar;
 mod view;
 mod work;

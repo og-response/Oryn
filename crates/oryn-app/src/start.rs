@@ -6,7 +6,7 @@ use std::sync::Arc;
 use oryn_core::compare::{Comparer, Places, Program, check_command, same_content};
 use oryn_core::favorites::Favorites;
 use oryn_core::plain_error::plain_error;
-use oryn_core::settings::Settings;
+use oryn_core::settings::{Settings, ToolbarPlace};
 use oryn_core::update::{Plan, Release};
 use oryn_ui::Setting;
 use oryn_ui::host::{self, Look, Newer, Start};
@@ -34,6 +34,7 @@ fn start(settings: Settings, can_look: bool) -> Start {
             updates: can_look.then_some(settings.check_updates),
             compare: shown_comparer(settings.compare_with),
             comparers: None,
+            toolbar: shown_place(settings.toolbar_place),
         },
         set: Some(Box::new(set)),
         read: Some(Arc::new(read)),
@@ -60,6 +61,25 @@ fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
             }
             Settings::save_compare_with(file, &saved_comparer(with))
         }
+        Setting::Toolbar(place) => Settings::save_toolbar_place(file, saved_place(*place)),
+    }
+}
+
+fn shown_place(place: ToolbarPlace) -> oryn_ui::ToolbarPlace {
+    match place {
+        ToolbarPlace::Top => oryn_ui::ToolbarPlace::Top,
+        ToolbarPlace::Bottom => oryn_ui::ToolbarPlace::Bottom,
+        ToolbarPlace::Left => oryn_ui::ToolbarPlace::Left,
+        ToolbarPlace::Right => oryn_ui::ToolbarPlace::Right,
+    }
+}
+
+fn saved_place(place: oryn_ui::ToolbarPlace) -> ToolbarPlace {
+    match place {
+        oryn_ui::ToolbarPlace::Top => ToolbarPlace::Top,
+        oryn_ui::ToolbarPlace::Bottom => ToolbarPlace::Bottom,
+        oryn_ui::ToolbarPlace::Left => ToolbarPlace::Left,
+        oryn_ui::ToolbarPlace::Right => ToolbarPlace::Right,
     }
 }
 
@@ -464,6 +484,27 @@ mod tests {
             let got = std::fs::read_to_string(&out).expect("the arguments");
             assert_eq!(got, format!("{args}{paths}"));
             std::fs::remove_file(out).expect("it goes");
+        }
+    }
+
+    #[test]
+    fn a_place_that_the_old_window_saved_is_shown_and_a_new_one_is_saved_the_same_way() {
+        let room = Room::new("toolbar");
+        let file = room.0.join("settings.json");
+        let shown = || start(Settings::load_from(&file), true).settings.toolbar;
+        assert_eq!(shown(), oryn_ui::ToolbarPlace::Top);
+        for (name, place) in [
+            ("bottom", oryn_ui::ToolbarPlace::Bottom),
+            ("left", oryn_ui::ToolbarPlace::Left),
+            ("right", oryn_ui::ToolbarPlace::Right),
+            ("top", oryn_ui::ToolbarPlace::Top),
+        ] {
+            let text = format!("{{\n  \"toolbarPlace\": \"{name}\"\n}}");
+            std::fs::write(&file, &text).expect("a file");
+            assert_eq!(shown(), place);
+            std::fs::write(&file, "{}").expect("a file");
+            change_setting(&file, &Setting::Toolbar(place)).expect("it is kept");
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
         }
     }
 

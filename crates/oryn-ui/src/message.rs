@@ -13,7 +13,7 @@ use crate::carry::Goal;
 use crate::contents::Way;
 use crate::folder::Place;
 use crate::rename::Letters;
-use crate::settings::Comparer;
+use crate::settings::{Comparer, ToolbarPlace};
 use crate::system::MAC;
 use crate::view::{Mode, RowHeight};
 use crate::work::Choice;
@@ -66,6 +66,8 @@ pub(crate) enum Message {
     /// The command in the field changed, or is to be kept.
     TypeCommand,
     KeepCommand,
+    /// Put the buttons of the toolbar there.
+    PlaceToolbar(ToolbarPlace),
     /// A press on a tile of the files, or beside them. When it is `held`, a
     /// release or a drag follows.
     Press {

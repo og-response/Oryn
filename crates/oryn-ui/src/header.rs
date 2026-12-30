@@ -4,6 +4,7 @@
 use organza::{El, Slot, Ui, div};
 
 use crate::kit::{Kit, at};
+use crate::settings::ToolbarPlace;
 use crate::strip::Strip;
 use crate::system::MAC;
 use crate::toolbar::Toolbar;
@@ -52,7 +53,7 @@ impl Header {
             root: Slot::default(),
             strip: Strip::new(kit.clone(), look),
             toolbar: Toolbar::new(kit.clone(), look),
-            tools: Tools::new(kit.clone(), look),
+            tools: Tools::new(kit.clone()),
             kit,
         }
     }
@@ -74,7 +75,7 @@ impl Header {
         };
         [
             moves_window(self.strip.el(first)),
-            moves_window(self.toolbar.el(second, self.tools.el())),
+            moves_window(self.toolbar.el(second, self.tools.spot(ToolbarPlace::Top))),
         ]
     }
 
@@ -82,14 +83,13 @@ impl Header {
         self.look
     }
 
-    /// Takes on a look, with new rows that show nothing yet.
+    /// Takes on a look, with new rows that show nothing yet. [`Tools::dress`] has to follow.
     pub fn dress(&mut self, ui: &mut Ui, look: Look) {
         let root = at(&self.root);
         ui.clear_children(root);
-        *self = Header {
-            root: std::mem::take(&mut self.root),
-            ..Header::new(self.kit.clone(), look)
-        };
+        self.look = look;
+        self.strip = Strip::new(self.kit.clone(), look);
+        self.toolbar = Toolbar::new(self.kit.clone(), look);
         for row in self.rows() {
             ui.append(root, row);
         }
