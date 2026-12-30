@@ -99,6 +99,7 @@ fn the_keys_ask_for_what_they_stand_for_with_the_selected_files() {
     let send = |moves| Work::Send {
         files: home(&["Work", "c.pdf"]),
         moves,
+        start: "/home".into(),
     };
     let copy = |files| Work::Copy {
         files,

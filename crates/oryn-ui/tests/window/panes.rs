@@ -1,7 +1,7 @@
 //! Two panes: which one is active, and what each keeps for itself.
 
 use organza::{AccessNode, AccessValue, EditCommand, Event, PointerButton, Role, point, size};
-use oryn_ui::{Mode, Outcome, Selected, Theme, View};
+use oryn_ui::{Mode, Outcome, Selected, Theme, View, Work};
 
 use crate::stage::{COMMAND, SHIFT, Stage, folder, picture};
 
@@ -560,4 +560,31 @@ fn two_panes_ask_for_no_frame_at_rest() {
     let mut stage = two(Mode::Grid);
     stage.frame();
     assert!(!stage.ui.wants_frame());
+}
+
+#[test]
+fn copy_and_move_start_in_the_folder_of_the_other_pane_while_it_is_shown() {
+    let mut stage = two(Mode::List);
+    stage.click("one.jpg");
+    let starts = |stage: &mut Stage, key: &str| {
+        stage.key(key);
+        let Some(Work::Send { files, start, .. }) = stage.window.next_work() else {
+            panic!("{key} does not ask");
+        };
+        assert_eq!(files.folder, "/home/Photos");
+        start
+    };
+    assert_eq!(starts(&mut stage, "f5"), "/home");
+    assert_eq!(starts(&mut stage, "f6"), "/home");
+    toggle(&mut stage);
+    assert_eq!(starts(&mut stage, "f5"), "/home/Photos", "it is hidden");
+    toggle(&mut stage);
+    resize(&mut stage, 700.);
+    assert_eq!(starts(&mut stage, "f6"), "/home/Photos", "it has no room");
+    resize(&mut stage, 1200.);
+    // Nothing can be put into a folder that is gone.
+    stage.disk.retain(|(path, _)| *path != "/home");
+    stage.window.changed("/home");
+    stage.settle();
+    assert_eq!(starts(&mut stage, "f5"), "/home/Photos");
 }

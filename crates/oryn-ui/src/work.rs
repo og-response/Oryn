@@ -34,6 +34,9 @@ pub enum Work {
     Send {
         files: Selected,
         moves: bool,
+        /// Where the choice starts: the folder of the other pane when there are
+        /// two on the screen, or else that of the files.
+        start: String,
     },
     /// Make a folder.
     NewFolder {

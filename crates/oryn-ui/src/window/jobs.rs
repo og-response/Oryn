@@ -215,6 +215,7 @@ impl Window {
             Message::Send { moves } if some => Work::Send {
                 files: selected(open),
                 moves,
+                start: self.beside_folder().unwrap_or(open.path()).into(),
             },
             Message::Trash if some => Work::Trash(selected(open)),
             Message::Delete if some => return self.ask_to_delete(ui),
@@ -228,6 +229,14 @@ impl Window {
         };
         self.jobs.asked.push_back(work);
         self.show_status(ui);
+    }
+
+    /// The folder of the other pane, if it is on the screen and can be used.
+    fn beside_folder(&self) -> Option<&str> {
+        let other = self.other.as_ref().filter(|other| other.shown)?;
+        Some(other.open())
+            .filter(|open| can_change(open))
+            .map(Open::path)
     }
 
     /// Goes to the selected folder, or has the selected files opened.

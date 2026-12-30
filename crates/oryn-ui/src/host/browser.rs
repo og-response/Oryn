@@ -248,7 +248,11 @@ impl Browser {
                 self.cut = if moves { files } else { Vec::new() };
                 return;
             }
-            Work::Send { files, moves } => return self.send(ui, &files, moves),
+            Work::Send {
+                files,
+                moves,
+                start,
+            } => return self.send(ui, &files, moves, &start),
             Work::Stop => return self.worker.iter().for_each(Worker::stop),
             Work::Settle(choices) => {
                 return self.worker.iter().for_each(|w| w.settle(choices.clone()));
@@ -334,12 +338,12 @@ impl Browser {
         });
     }
 
-    fn send(&self, ui: &mut Ui, files: &Selected, moves: bool) {
+    fn send(&self, ui: &mut Ui, files: &Selected, moves: bool, start: &str) {
         let verb = if moves { "Move" } else { "Copy" };
         let dialog = FileDialog::folder()
             .title(format!("{verb} {} to", items(files.names.len())))
             .button(verb)
-            .start_in(&files.folder);
+            .start_in(start);
         let (outbox, files) = (self.outbox.clone(), paths(files));
         ui.choose_files(dialog, move |_, to| {
             if let Some(to) = to.into_iter().next() {
