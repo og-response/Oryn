@@ -36,6 +36,6 @@ pub use format::items;
 pub use pictures::{PictureRequest, PictureTicket};
 pub use sidebar::{PlaceGroup, PlaceKind, SidebarPlace};
 pub use theme::Theme;
-pub use view::{FileView, Mode, RowHeight, View};
+pub use view::{FileView, Mode, OtherPane, RowHeight, View};
 pub use window::{ListRequest, Window};
 pub use work::{Choice, Clash, Clashes, Facts, Outcome, Selected, Work};

@@ -28,6 +28,8 @@ pub(crate) enum Message {
     CloseThisTab,
     Show(Mode),
     Sort(SortKey),
+    /// Sort the pane with this list of files, which gets active.
+    SortPane(NodeId, SortKey),
     RowHeight(RowHeight),
     /// The width of a picture in the grid, in logical pixels.
     IconSize(f32),
@@ -44,10 +46,18 @@ pub(crate) enum Message {
         path: String,
         at: Point,
     },
+    TogglePanes,
+    /// Make the pane with this list of files active, or the other one.
+    Activate(NodeId),
+    SwitchPane,
     ToggleViewPanel,
     ClosePanel,
-    /// A press on a tile of the file area, or beside them.
-    Press(Option<NodeId>, PressEvent),
+    /// A press on a tile of the list of files, or beside them.
+    Press {
+        list: NodeId,
+        tile: Option<NodeId>,
+        press: PressEvent,
+    },
     /// Move the cursor, and stretch the selection to it if `extend`.
     Step {
         step: Step,
@@ -219,6 +229,7 @@ fn on_every_system(key: &Key) -> Option<Message> {
             "w" => Some(Message::CloseThisTab),
             "1" => Some(Message::Show(Mode::List)),
             "2" => Some(Message::Show(Mode::Grid)),
+            "\\" => Some(Message::TogglePanes),
             "c" => Some(Message::Copy { moves: false }),
             "d" => Some(Message::ToggleFavourite(None)),
             "v" => Some(Message::Paste { moves }),
@@ -260,6 +271,7 @@ mod tests {
         assert_eq!(message("cmd-up"), Some(Message::Up));
         assert_eq!(message("cmd-1"), Some(Message::Show(Mode::List)));
         assert_eq!(message("cmd-d"), Some(Message::ToggleFavourite(None)));
+        assert_eq!(message("cmd-\\"), Some(Message::TogglePanes));
         assert_eq!(message("cmd-shift-a"), None);
         assert_eq!(message("cmd-shift-n"), Some(Message::NewFolder));
         for (key, moves) in [("cmd-v", false), ("cmd-alt-v", true)] {

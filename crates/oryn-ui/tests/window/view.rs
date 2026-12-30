@@ -155,6 +155,8 @@ fn every_control_has_a_name() {
         }
     };
     check(&stage);
+    stage.click("Two panes");
+    check(&stage);
     stage.open_view_panel();
     check(&stage);
 }
@@ -162,8 +164,16 @@ fn every_control_has_a_name() {
 #[test]
 fn every_control_that_is_shown_works() {
     // With the sidebar and without it, the top has another look.
-    for sidebar in [true, false] {
+    for (sidebar, panes) in [(true, false), (false, false), (true, true), (false, true)] {
         let mut stage = Stage::new(Mode::List);
+        if panes {
+            stage.click("Two panes");
+            // The other one has another folder, so that each file is there once.
+            stage.key("tab");
+            stage.window.visit("/home/Work");
+            stage.settle();
+            stage.key("tab");
+        }
         if !sidebar {
             stage.click("Hide sidebar");
         }
@@ -186,6 +196,7 @@ fn every_control_that_is_shown_works() {
         stage.key("escape");
         let below = stage.middle("c.pdf") + point(0., 200.);
         stage.press_with(PointerButton::Secondary, below);
+        assert_eq!(stage.window.path(), Some("/home"));
         assert!(stage.node(Role::Menu, "Folder").is_some());
         check(&stage);
         stage.key("escape");

@@ -65,6 +65,11 @@ impl Kit {
 
     /// A control that sends `message`.
     pub fn control(&self, label: &str, message: Message) -> El {
+        self.button(label, self.inbox.sends(message))
+    }
+
+    /// A control that does `act`.
+    pub fn button(&self, label: &str, act: impl FnMut(&mut Ui, NodeId) + 'static) -> El {
         div()
             .role(Role::Button)
             .access_label(label)
@@ -75,7 +80,7 @@ impl Kit {
             .focus_ring(self.colors.accent, 2., -2.)
             .focusable()
             .hover_bg(self.colors.hover)
-            .on_click(self.inbox.sends(message))
+            .on_click(act)
     }
 
     /// A square button with an icon of `size`.

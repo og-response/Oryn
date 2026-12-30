@@ -116,6 +116,18 @@ impl Default for View {
     }
 }
 
+/// The pane that is not active, for a window that opens later.
+#[derive(Clone, Debug, PartialEq)]
+pub struct OtherPane {
+    /// Whether both panes are on the screen, as far as there is room.
+    pub shown: bool,
+    /// Whether it is the right one.
+    pub right: bool,
+    pub files: FileView,
+    /// The path of its folder in front, once one has come.
+    pub folder: Option<String>,
+}
+
 /// How the files are shown. It applies to every folder of a pane.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FileView {

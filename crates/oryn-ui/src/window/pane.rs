@@ -4,11 +4,12 @@ use organza::{Image, Ui};
 use organza_files::SortKey;
 
 use super::{has_picture, picture_request, pixels};
-use crate::files::{self, Files};
+use crate::files::{self, Files, Stand};
 use crate::folder::{Arrival, Folder, Moves, Open, Tab, Travel};
 use crate::message::Step;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
 use crate::view::{FileView, ICON, Mode, sort_clicked};
+use crate::work::Selected;
 
 pub(super) struct Pane {
     pub tabs: Vec<Tab>,
@@ -16,6 +17,9 @@ pub(super) struct Pane {
     pub current: usize,
     pub files: Files,
     pub view: FileView,
+    /// Whether it is on the screen. While it is not, the tab in front keeps
+    /// how far it is scrolled, as the tabs behind do.
+    pub shown: bool,
     /// The pictures of the files in view.
     thumbs: Pictures,
 }
@@ -32,6 +36,7 @@ pub(super) enum Pick {
 }
 
 impl Pane {
+    /// A pane that is not on the screen yet.
     pub fn new(files: Files, view: FileView) -> Pane {
         Pane {
             tabs: vec![Tab::default()],
@@ -41,6 +46,7 @@ impl Pane {
                 icon: view.icon.clamp(ICON.0, ICON.1),
                 ..view
             },
+            shown: false,
             thumbs: Pictures::default(),
         }
     }
@@ -75,15 +81,15 @@ impl Pane {
         index: usize,
         folder: Result<Folder, String>,
     ) -> Option<Arrival> {
-        let front = index == self.current;
+        let in_view = self.shown && index == self.current;
         let tab = &mut self.tabs[index];
-        let offset = if front {
+        let offset = if in_view {
             self.files.offset(ui)
         } else {
             tab.open.offset
         };
         let arrival = tab.arrive(folder, self.view.arrangement(), offset)?;
-        if !front {
+        if !in_view {
             tab.open.offset = arrival.offset;
         }
         Some(arrival)
@@ -115,7 +121,32 @@ impl Pane {
 
     /// Keeps how far the tab in front is scrolled.
     pub fn leave_tab(&mut self, ui: &Ui) {
-        self.open_mut().offset = self.files.offset(ui);
+        if self.shown {
+            self.open_mut().offset = self.files.offset(ui);
+        }
+    }
+
+    /// How the tab in front was left, with its files as this pane shows them.
+    pub fn come_back(&mut self) -> Arrival {
+        let arrangement = self.view.arrangement();
+        let open = self.open_mut();
+        open.arrange(arrangement);
+        Arrival {
+            offset: open.offset,
+            cursor: None,
+        }
+    }
+
+    /// Puts the pane where it goes in the window, or takes it off the screen.
+    pub fn stand(&mut self, ui: &mut Ui, stand: Stand) {
+        let shown = stand != Stand::Hidden;
+        if !shown {
+            self.leave_tab(ui);
+            self.thumbs.clear(ui);
+        }
+        self.shown = shown;
+        self.files.stand(ui, stand);
+        self.mark(ui);
     }
 
     /// Puts a tab without a folder in front, next to the one that was there.
@@ -238,11 +269,12 @@ impl Pane {
     }
 
     pub fn cursor_in_view(&self, ui: &Ui) -> Option<usize> {
-        self.cursor().filter(|&index| self.files.shows(ui, index))
+        self.cursor()
+            .filter(|&index| self.shown && self.files.shows(ui, index))
     }
 
     pub fn reveal(&mut self, ui: &mut Ui, index: Option<usize>) {
-        if let Some(index) = index {
+        if let Some(index) = index.filter(|_| self.shown) {
             self.files.reveal(ui, index);
         }
     }
@@ -250,6 +282,38 @@ impl Pane {
     /// Shows what is selected.
     pub fn mark(&mut self, ui: &mut Ui) {
         self.files.mark(ui, &self.tabs[self.current].open);
+    }
+
+    /// Selects the files that were just made, if they are listed by now.
+    /// Returns whether it did.
+    pub fn select_made(&mut self, ui: &mut Ui, made: &mut Option<Selected>) -> bool {
+        let tab = &mut self.tabs[self.current];
+        let Some(new) = made.take_if(|made| made.folder == tab.open.path()) else {
+            return false;
+        };
+        let open = &mut tab.open;
+        let found = new.names.iter().map(|name| open.entries.position(name));
+        let found: Vec<u32> = found.flatten().map(|entry| entry as u32).collect();
+        if found.len() < new.names.len() && tab.again().is_some() {
+            // The next listing has them.
+            *made = Some(new);
+            return false;
+        }
+        // The first of them in the order on the screen gets the keys.
+        let open = &mut tab.open;
+        let mut shown: Vec<usize> =
+            (found.iter().filter_map(|&entry| open.index_of(entry))).collect();
+        shown.sort_unstable();
+        let Some(&first) = shown.first() else {
+            return false;
+        };
+        let picked: Vec<u32> = shown.iter().map(|&index| open.order[index]).collect();
+        open.selection.clear();
+        open.selection
+            .range(&open.entries, &picked, picked[0], false);
+        self.reveal(ui, Some(first));
+        self.mark(ui);
+        true
     }
 
     /// The next picture to make for the files in view.
