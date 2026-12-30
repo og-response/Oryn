@@ -232,7 +232,27 @@ impl Stage {
     }
 
     pub fn tile_nodes(&self) -> Vec<AccessNode> {
-        let files = self.node(Role::List, "Files").expect("the files");
+        self.tiles_in(&self.files())
+    }
+
+    /// The list of files, which is that of the active pane when there are two.
+    pub fn files(&self) -> AccessNode {
+        let tree = self.ui.access_tree();
+        let active = tree.iter().find(|n| n.label.ends_with("pane, active"));
+        let group = active.map(|n| n.id);
+        let mut lists = tree.iter().filter(|n| n.role == Role::List);
+        let list = lists.find(|n| group.is_none() || n.parent == group);
+        list.expect("the files").clone()
+    }
+
+    /// The list of files on the "left" or on the "right" of two panes.
+    pub fn side(&self, side: &str) -> AccessNode {
+        let list = self.node(Role::List, &format!("Files on the {side}"));
+        list.unwrap_or_else(|| panic!("no pane on the {side}"))
+    }
+
+    /// The tiles of a list, from the first to the last on the screen.
+    pub fn tiles_in(&self, files: &AccessNode) -> Vec<AccessNode> {
         let mut tiles: Vec<_> = self.ui.access_tree();
         tiles.retain(|n| n.parent == Some(files.id) && n.role == Role::ListItem);
         tiles.sort_by(|a, b| {
@@ -371,7 +391,7 @@ impl Stage {
 
     /// Turns the wheel. More than zero goes down.
     pub fn scroll(&mut self, by: f32) {
-        let files = self.node(Role::List, "Files").expect("the files").bounds;
+        let files = self.files().bounds;
         let pos = point(files.x + 20., files.y.max(0.) + 200.);
         self.ui.dispatch(Event::Scroll {
             pos,

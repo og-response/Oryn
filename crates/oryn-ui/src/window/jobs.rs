@@ -66,7 +66,7 @@ impl Jobs {
         self.asked.push_back(work);
     }
 
-    fn tell(&mut self, words: String) {
+    pub fn tell(&mut self, words: String) {
         self.done = None;
         self.said = Some(words);
     }
@@ -325,37 +325,20 @@ impl Window {
 
     /// Selects the files that were just made, if they are listed by now.
     pub(super) fn select_made(&mut self, ui: &mut Ui) {
-        let tab = self.pane.tab_mut();
-        let Some(made) = self
-            .jobs
-            .made
-            .take_if(|made| made.folder == tab.open.path())
-        else {
-            return;
-        };
-        let open = &mut tab.open;
-        let found = made.names.iter().map(|name| open.entries.position(name));
-        let found: Vec<u32> = found.flatten().map(|entry| entry as u32).collect();
-        if found.len() < made.names.len() && tab.again().is_some() {
-            // The next listing has them.
-            self.jobs.made = Some(made);
-            return;
+        if self.pane.select_made(ui, &mut self.jobs.made) {
+            self.show_selection(ui);
         }
-        // The first of them in the order on the screen gets the keys.
-        let order = &tab.open.order;
-        let mut shown: Vec<usize> =
-            (found.iter().filter_map(|&entry| tab.open.index_of(entry))).collect();
-        shown.sort_unstable();
-        let Some(&first) = shown.first() else {
-            return;
-        };
-        let picked: Vec<u32> = shown.iter().map(|&index| order[index]).collect();
-        let open = &mut tab.open;
-        open.selection.clear();
-        open.selection
-            .range(&open.entries, &picked, picked[0], false);
-        self.pane.reveal(ui, Some(first));
-        self.show_selection(ui);
+    }
+
+    /// Selects them in the other pane, unless they are in the active one too.
+    pub(super) fn select_made_beside(&mut self, ui: &mut Ui) {
+        let here = self.pane.open().path();
+        if let Some(other) = &mut self.other
+            && other.shown
+            && other.open().path() != here
+        {
+            other.select_made(ui, &mut self.jobs.made);
+        }
     }
 }
 

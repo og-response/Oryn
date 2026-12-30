@@ -1,10 +1,13 @@
 //! The file area: the files of a folder as a list or as a grid. Only the tiles
 //! in view are nodes.
 
-use organza::style::{Display, LengthPercentageAuto};
+use std::cell::Cell;
+use std::rc::Rc;
+
+use organza::style::{Display, LengthPercentage, LengthPercentageAuto};
 use organza::{
-    AccessValue, Color, El, FONT_SEMIBOLD, GridCell, GridShape, NodeId, Point, PointerButton,
-    PressEvent, Role, Slot, Ui, VirtualGrid, div, text,
+    AccessValue, Color, El, FONT_SEMIBOLD, GridCell, GridShape, Key, KeyModifiers, NodeId, Point,
+    PointerButton, PressEvent, Role, Slot, Ui, VirtualGrid, div, text,
 };
 use organza_files::{SortKey, local_time};
 
@@ -18,6 +21,21 @@ use crate::symbol::{Frame, Symbol};
 use crate::system;
 use crate::theme::HIDDEN_OPACITY;
 use crate::view::{FileView, HIDDEN, Mode, sort_arrow};
+
+/// How the file area stands in the window.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Stand {
+    Hidden,
+    Alone,
+    /// Next to another one.
+    Beside {
+        right: bool,
+        active: bool,
+    },
+}
+
+/// The list of files that has the keyboard, for the handlers.
+pub(crate) type Keyboard = Rc<Cell<Option<NodeId>>>;
 
 /// The widths of the date and the size in the list, and the gap before each.
 const DATE: f32 = 160.;
@@ -34,10 +52,17 @@ pub(crate) struct Files {
     slots: Slots,
     /// The tiles. A tile that leaves the view is used for the next file.
     grid: VirtualGrid<Tile>,
+    /// The fill of a selected tile, which is grey in the pane that is not active.
+    selected: Color,
 }
 
 #[derive(Default)]
 struct Slots {
+    root: Slot,
+    /// The line over the active one of two panes.
+    edge: Slot,
+    /// Whether it stands beside another one, for the handler of Tab.
+    beside: Rc<Cell<bool>>,
     header: Slot,
     titles: [Slot; 3],
     /// What the tiles lie in. Its parent scrolls.
@@ -49,7 +74,8 @@ struct Slots {
 
 /// What a tile shows.
 struct Tile {
-    selected: bool,
+    /// Its fill, which says whether it is selected.
+    fill: Color,
     /// Whether its file is one that the system hides.
     faint: bool,
     symbol: Symbol,
@@ -61,22 +87,36 @@ struct Tile {
 
 impl Files {
     /// Puts the file area into `parent`, as its child at `index`.
-    pub fn mount(ui: &mut Ui, kit: Kit, parent: NodeId, index: usize) -> Files {
+    pub fn mount(
+        ui: &mut Ui,
+        kit: Kit,
+        keyboard: &Keyboard,
+        parent: NodeId,
+        index: usize,
+    ) -> Files {
         let slots = Slots::default();
-        ui.insert(parent, index, Files::el(&kit, &slots));
+        ui.insert(parent, index, Files::el(&kit, keyboard, &slots));
         let grid = VirtualGrid::new(at(&slots.body), GridShape::rows(1.));
-        Files { kit, slots, grid }
+        Files {
+            selected: kit.colors.selected,
+            kit,
+            slots,
+            grid,
+        }
     }
 
-    fn el(kit: &Kit, slots: &Slots) -> El {
+    fn el(kit: &Kit, keyboard: &Keyboard, slots: &Slots) -> El {
         let titles =
             COLUMNS
                 .iter()
                 .zip(&slots.titles)
                 .enumerate()
                 .map(|(i, (&(label, key), slot))| {
+                    let (inbox, list) = (kit.inbox.clone(), slots.body.clone());
                     let el = kit
-                        .control(label, Message::Sort(key))
+                        .button(label, move |ui, _| {
+                            inbox.send(ui, Message::SortPane(at(&list), key));
+                        })
                         .hover_bg(Color::TRANSPARENT)
                         .h(24.)
                         .child(text(label).slot(slot).whitespace_nowrap());
@@ -121,6 +161,7 @@ impl Files {
             )
             .child(text("").slot(&slots.empty_hint))
             .hidden();
+        let (keys, beside) = (kit.inbox.clone(), slots.beside.clone());
         let body = div()
             .slot(&slots.body)
             .relative()
@@ -128,14 +169,70 @@ impl Files {
             .access_label("Files")
             .focusable()
             .child(empty)
-            .on_press(presses(kit, |_| None));
+            .on_key(move |ui, _, key| {
+                let switches = is_plain_tab(key) && beside.get();
+                if switches {
+                    keys.send(ui, Message::SwitchPane);
+                }
+                switches
+            })
+            .on_press(presses(kit, |_, list| (list, None)));
+        let edge = div()
+            .slot(&slots.edge)
+            .absolute()
+            .left(0.)
+            .right(0.)
+            .top(0.)
+            .h(2.)
+            .bg(kit.colors.accent)
+            .hidden();
+        let (inbox, keyboard, list) = (kit.inbox.clone(), keyboard.clone(), slots.body.clone());
         div()
+            .slot(&slots.root)
+            .relative()
             .flex_1()
             .min_w_0()
             .min_h_0()
             .flex_col()
+            .border_color(kit.colors.line)
             .child(header)
             .child(kit.widgets.scroll_area(body).flex_1().min_h_0())
+            .child(edge)
+            // What no tile takes, as a press beside the titles.
+            .on_press(move |ui, _, _| {
+                if keyboard.get() != list.get() {
+                    inbox.send(ui, Message::Activate(at(&list)));
+                }
+                false
+            })
+    }
+
+    /// Shows the file area alone or beside another one, or hides it.
+    /// [`Files::mark`] has to follow.
+    pub fn stand(&mut self, ui: &mut Ui, stand: Stand) {
+        let root = at(&self.slots.root);
+        show(ui, root, Display::Flex, stand != Stand::Hidden);
+        let right = matches!(stand, Stand::Beside { right: true, .. });
+        ui.set_style(root, |s| {
+            s.border.left = LengthPercentage::Length(if right { 1. } else { 0. });
+        });
+        self.slots.beside.set(matches!(stand, Stand::Beside { .. }));
+        let active = matches!(stand, Stand::Beside { active: true, .. });
+        show(ui, at(&self.slots.edge), Display::Block, active);
+        self.selected = match stand {
+            Stand::Beside { active: false, .. } => self.kit.colors.field,
+            _ => self.kit.colors.selected,
+        };
+        let side =
+            matches!(stand, Stand::Beside { .. }).then_some(if right { "right" } else { "left" });
+        ui.set_access(root, |a| {
+            a.role = side.map(|_| Role::Group);
+            let active = if active { ", active" } else { "" };
+            a.label = side.map(|side| format!("The {side} pane{active}"));
+        });
+        ui.set_access(self.list(), |a| {
+            a.label = Some(side.map_or("Files".into(), |side| format!("Files on the {side}")));
+        });
     }
 
     /// The files or their order changed.
@@ -298,12 +395,12 @@ impl Files {
         view: &FileView,
         pictures: &Pictures,
     ) -> bool {
-        let kit = &self.kit;
+        let (kit, selected) = (&self.kit, self.selected);
         let filled = self
             .grid
             .update(ui, &mut |_| Tile::new(kit, view), &mut |ui, cell| {
                 fill(ui, cell, kit, open, pictures);
-                mark(ui, cell, kit, open);
+                mark(ui, cell, kit, selected, open);
             });
         filled || open.order.is_empty()
     }
@@ -316,7 +413,7 @@ impl Files {
     /// Shows what is selected on the tiles whose state changed.
     pub fn mark(&mut self, ui: &mut Ui, open: &Open) {
         for cell in self.grid.cells_mut() {
-            mark(ui, cell, &self.kit, open);
+            mark(ui, cell, &self.kit, self.selected, open);
         }
     }
 
@@ -329,6 +426,10 @@ impl Files {
             cell.state.symbol.show(ui, &kind, pictures.get(entry));
         }
     }
+}
+
+fn is_plain_tab(key: &Key) -> bool {
+    key.name == "tab" && key.modifiers() == KeyModifiers::default()
 }
 
 /// The width and the height of the pictures to make for tiles whose symbols are
@@ -353,7 +454,7 @@ fn thumb(size: f32) -> Frame {
 impl Tile {
     fn new(kit: &Kit, view: &FileView) -> (El, Tile) {
         let tile = Tile {
-            selected: false,
+            fill: Color::TRANSPARENT,
             faint: false,
             symbol: Symbol::default(),
             icon: Slot::default(),
@@ -418,14 +519,20 @@ impl Tile {
                         .style(|s| s.max_size.width = LengthPercentageAuto::Percent(1.)),
                 ),
         };
-        (el.on_press(presses(kit, Some)), tile)
+        (
+            el.on_press(presses(kit, |ui, tile| {
+                (ui.parent(tile).unwrap_or(tile), Some(tile))
+            })),
+            tile,
+        )
     }
 }
 
-/// Sends the presses that are for the files. `tile` says on which tile they are.
+/// Sends the presses that are for the files. `place` says in which list and on
+/// which tile they are, from the node that is pressed.
 fn presses(
     kit: &Kit,
-    tile: fn(NodeId) -> Option<NodeId>,
+    place: fn(&Ui, NodeId) -> (NodeId, Option<NodeId>),
 ) -> impl FnMut(&mut Ui, NodeId, PressEvent) -> bool + 'static {
     let inbox = kit.inbox.clone();
     move |ui, id, press| {
@@ -434,7 +541,8 @@ fn presses(
             PointerButton::Primary | PointerButton::Secondary
         );
         if mine {
-            inbox.send(ui, Message::Press(tile(id), press));
+            let (list, tile) = place(ui, id);
+            inbox.send(ui, Message::Press { list, tile, press });
         }
         mine
     }
@@ -469,16 +577,16 @@ fn fill(ui: &mut Ui, cell: &mut GridCell<Tile>, kit: &Kit, open: &Open, pictures
     }
 }
 
-fn mark(ui: &mut Ui, cell: &mut GridCell<Tile>, kit: &Kit, open: &Open) {
+fn mark(ui: &mut Ui, cell: &mut GridCell<Tile>, kit: &Kit, selected: Color, open: &Open) {
     let entry = open.order.get(cell.index);
     let on = entry.is_some_and(|&entry| open.selection.contains(entry));
-    if std::mem::replace(&mut cell.state.selected, on) == on {
+    let fill = if on { selected } else { Color::TRANSPARENT };
+    if std::mem::replace(&mut cell.state.fill, fill) == fill {
         return;
     }
-    let selected = kit.colors.selected;
-    ui.set_bg(cell.node, if on { selected } else { Color::TRANSPARENT });
+    ui.set_bg(cell.node, fill);
     ui.set_hover(cell.node, |h| {
-        h.bg = Some(if on { selected } else { kit.colors.hover })
+        h.bg = Some(if on { fill } else { kit.colors.hover })
     });
     ui.set_access(cell.node, |a| a.selected = on);
 }
