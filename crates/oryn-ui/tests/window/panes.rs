@@ -874,3 +874,80 @@ fn the_button_leaves_the_path_its_room() {
         }
     }
 }
+
+#[test]
+fn beside_another_pane_the_dates_are_narrower_and_the_names_have_more_room() {
+    let mut stage = Stage::new(Mode::List);
+    // From the date to the end of the size, by the titles and by a file.
+    let widths = |stage: &Stage| {
+        let title = |label| {
+            let mut tree = stage.ui.access_tree().into_iter();
+            tree.find(|n| n.label == label && n.parent == stage.files().parent)
+                .expect("the title")
+                .bounds
+        };
+        let parts = stage.ui.children(stage.tile_nodes()[0].id);
+        let part = |i: usize| stage.ui.bounds(parts[i]).expect("it is laid out");
+        assert_eq!(part(1).x, title("Modified").x);
+        [
+            title("Size").right() - title("Modified").x,
+            part(2).right() - part(1).x,
+        ]
+    };
+    let alone = widths(&stage);
+    toggle(&mut stage);
+    for _ in 0..2 {
+        assert_eq!(widths(&stage), alone.map(|width| width - 24.));
+        // Rows that come later have it too.
+        stage.window.visit("/many");
+        stage.settle();
+        assert_eq!(widths(&stage), alone.map(|width| width - 24.));
+        stage.key("tab");
+    }
+    toggle(&mut stage);
+    assert_eq!(widths(&stage), alone);
+}
+
+#[test]
+fn each_list_says_which_folder_it_shows_and_where() {
+    let lists = |stage: &Stage| {
+        let mut tree = stage.ui.access_tree();
+        tree.retain(|n| n.role == Role::List);
+        names(tree)
+    };
+    let mut stage = Stage::new(Mode::List);
+    assert_eq!(lists(&stage), ["Files"]);
+    stage.key_with("\\", COMMAND);
+    assert_eq!(
+        lists(&stage),
+        ["home, files on the left", "home, files on the right"]
+    );
+    stage.window.visit("/home/Photos");
+    stage.settle();
+    stage.key("tab");
+    stage.key_with("t", COMMAND);
+    stage.window.visit("/many");
+    stage.settle();
+    assert_eq!(
+        lists(&stage),
+        ["Photos, files on the left", "many, files on the right"]
+    );
+    stage.click("home");
+    assert_eq!(lists(&stage)[1], "home, files on the right");
+    toggle(&mut stage);
+    stage.window.visit("/home/Work");
+    stage.settle();
+    assert_eq!(lists(&stage), ["Files"]);
+
+    // Before its folder has come.
+    let mut stage = Stage::new(Mode::List);
+    let other = OtherPane {
+        shown: true,
+        right: true,
+        folder: Some("/home/Work".into()),
+        ..OtherPane::default()
+    };
+    stage.window.open_other(&mut stage.ui, other);
+    stage.frame();
+    assert_eq!(lists(&stage)[1], "Files on the right");
+}

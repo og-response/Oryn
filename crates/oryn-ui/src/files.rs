@@ -4,7 +4,7 @@
 use std::cell::Cell;
 use std::rc::Rc;
 
-use organza::style::{Display, LengthPercentage, LengthPercentageAuto};
+use organza::style::{Dimension, Display, LengthPercentage, LengthPercentageAuto};
 use organza::{
     AccessValue, Color, El, FONT_SEMIBOLD, GridCell, GridShape, Key, KeyModifiers, NodeId, Point,
     PointerButton, PressEvent, Role, Slot, Ui, VirtualGrid, div, text,
@@ -35,7 +35,9 @@ pub(crate) enum Stand {
 }
 
 /// The widths of the date and the size in the list, and the gap before each.
-const DATE: f32 = 160.;
+/// The date is narrower beside another pane, where the names have less room.
+/// The longest one, such as "30 May 2044, 00:00", is 124 wide on macOS.
+const DATE: [f32; 2] = [160., 136.];
 const SIZE: f32 = 76.;
 const GAP: f32 = 14.;
 const COLUMNS: [(&str, SortKey); 3] = [
@@ -51,6 +53,10 @@ pub(crate) struct Files {
     grid: VirtualGrid<Tile>,
     /// The fill of a selected tile, which is grey in the pane that is not active.
     selected: Color,
+    /// The width of the dates.
+    date: f32,
+    /// The side of the window it is on, when it stands beside another one.
+    side: Option<&'static str>,
 }
 
 #[derive(Default)]
@@ -62,6 +68,8 @@ struct Slots {
     beside: Rc<Cell<bool>>,
     header: Slot,
     titles: [Slot; 3],
+    /// What the title of the dates stands in.
+    date: Slot,
     /// What the tiles lie in. Its parent scrolls.
     body: Slot,
     empty: Slot,
@@ -90,6 +98,8 @@ impl Files {
         let grid = VirtualGrid::new(at(&slots.body), GridShape::rows(1.));
         Files {
             selected: kit.colors.selected,
+            date: DATE[0],
+            side: None,
             kit,
             slots,
             grid,
@@ -113,7 +123,12 @@ impl Files {
                         .child(text(label).slot(slot).whitespace_nowrap());
                     match i {
                         0 => div().flex_1().min_w_0().flex_row().child(el),
-                        1 => div().w(DATE).flex_shrink_0().flex_row().child(el),
+                        1 => div()
+                            .slot(&slots.date)
+                            .w(DATE[0])
+                            .flex_shrink_0()
+                            .flex_row()
+                            .child(el),
                         _ => div()
                             .w(SIZE)
                             .flex_shrink_0()
@@ -199,7 +214,7 @@ impl Files {
     }
 
     /// Shows the file area alone or beside another one, or hides it.
-    /// [`Files::mark`] has to follow.
+    /// [`Files::mark`] and [`Files::name`] have to follow.
     pub fn stand(&mut self, ui: &mut Ui, stand: Stand) {
         let root = self.root();
         show(ui, root, Display::Flex, stand != Stand::Hidden);
@@ -207,23 +222,37 @@ impl Files {
         ui.set_style(root, |s| {
             s.border.left = LengthPercentage::Length(if right { 1. } else { 0. });
         });
-        self.slots.beside.set(matches!(stand, Stand::Beside { .. }));
+        let beside = matches!(stand, Stand::Beside { .. });
+        self.slots.beside.set(beside);
+        self.side = beside.then_some(if right { "right" } else { "left" });
+        self.date = DATE[usize::from(beside)];
+        let tiles = self.grid.cells().iter();
+        let dates = tiles.filter_map(|cell| Some(&cell.state.facts.as_ref()?[0]));
+        for date in dates.chain([&self.slots.date]) {
+            ui.set_style(at(date), |s| s.size.width = Dimension::Length(self.date));
+        }
         let active = matches!(stand, Stand::Beside { active: true, .. });
         show(ui, at(&self.slots.edge), Display::Block, active);
         self.selected = match stand {
             Stand::Beside { active: false, .. } => self.kit.colors.resting,
             _ => self.kit.colors.selected,
         };
-        let side =
-            matches!(stand, Stand::Beside { .. }).then_some(if right { "right" } else { "left" });
         ui.set_access(root, |a| {
-            a.role = side.map(|_| Role::Group);
+            a.role = self.side.map(|_| Role::Group);
             let active = if active { ", active" } else { "" };
-            a.label = side.map(|side| format!("The {side} pane{active}"));
+            a.label = self.side.map(|side| format!("The {side} pane{active}"));
         });
-        ui.set_access(self.list(), |a| {
-            a.label = Some(side.map_or("Files".into(), |side| format!("Files on the {side}")));
-        });
+    }
+
+    /// Says to a screen reader what the list holds: the files of the folder
+    /// `label`, which is empty before one has come.
+    pub fn name(&self, ui: &mut Ui, label: &str) {
+        let name = match self.side {
+            None => "Files".into(),
+            Some(side) if label.is_empty() => format!("Files on the {side}"),
+            Some(side) => format!("{label}, files on the {side}"),
+        };
+        ui.set_access(self.list(), |a| a.label = Some(name));
     }
 
     /// The files or their order changed.
@@ -397,10 +426,10 @@ impl Files {
         view: &FileView,
         pictures: &Pictures,
     ) -> bool {
-        let (kit, selected) = (&self.kit, self.selected);
+        let (kit, selected, date) = (&self.kit, self.selected, self.date);
         let filled = self
             .grid
-            .update(ui, &mut |_| Tile::new(kit, view), &mut |ui, cell| {
+            .update(ui, &mut |_| Tile::new(kit, view, date), &mut |ui, cell| {
                 fill(ui, cell, kit, open, pictures);
                 mark(ui, cell, kit, selected, open);
             });
@@ -454,7 +483,8 @@ fn thumb(size: f32) -> Frame {
 }
 
 impl Tile {
-    fn new(kit: &Kit, view: &FileView) -> (El, Tile) {
+    /// A tile whose date, if it has one, is `width` wide.
+    fn new(kit: &Kit, view: &FileView, width: f32) -> (El, Tile) {
         let tile = Tile {
             fill: Color::TRANSPARENT,
             faint: false,
@@ -495,7 +525,7 @@ impl Tile {
                     .child(
                         line("")
                             .slot(date)
-                            .w(DATE)
+                            .w(width)
                             .flex_shrink_0()
                             .text_color(kit.colors.muted),
                     )
