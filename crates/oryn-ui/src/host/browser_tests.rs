@@ -674,6 +674,27 @@ fn the_switch_takes_back_an_offer_but_not_an_update_that_was_started() {
 }
 
 #[test]
+fn an_update_that_fails_is_offered_again_only_while_the_switch_is_on() {
+    for on in [true, false] {
+        let mut desk = Desk::new();
+        let (go, gate) = channel::<()>();
+        let gate = Mutex::new(gate);
+        desk.offer(move || {
+            let _ = gate.lock().expect("the gate").recv();
+            Err("No network".into())
+        });
+        desk.go_on();
+        if !on {
+            desk.switch();
+            desk.press("escape");
+        }
+        go.send(()).expect("it goes on");
+        desk.wait_for("Oryn is not updated. No network");
+        assert_eq!(desk.shows("Update to 9.9.9"), on);
+    }
+}
+
+#[test]
 fn a_setting_that_is_not_kept_goes_back_and_says_why() {
     let mut desk = Desk::new();
     let looks = desk.looks(vec![Ok(None), Ok(None)]);
