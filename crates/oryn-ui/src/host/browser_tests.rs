@@ -463,8 +463,12 @@ fn a_restart_waits_for_the_work() {
 /// Folders of a test's own, by their paths as the window has them.
 fn folders<const N: usize>(name: &str, inside: [&str; N]) -> (PathBuf, [String; N]) {
     let root = std::env::temp_dir().join(format!("oryn-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&root).expect("a folder");
+    // Windows may have the folder for these in the short form, such as RUNNER~1.
+    let root = organza_files::real_path(&root).expect("it is there");
     let paths = inside.map(|inside| {
-        let path = root.join(inside);
+        // With the separators of the system.
+        let path: PathBuf = root.join(inside).components().collect();
         std::fs::create_dir_all(&path).expect("a folder");
         path.to_string_lossy().into_owned()
     });
@@ -788,7 +792,8 @@ fn written(path: Result<PathBuf, String>) -> Option<String> {
 
 #[test]
 fn a_folder_in_other_capitals_is_the_one_that_is_there() {
-    let (root, [deep]) = folders("Capitals", ["One/Cafe\u{301}"]);
+    let inside = ["One/Cafe\u{301}", "One/A long folder"];
+    let (root, [deep, long]) = folders("Capitals", inside);
     let one = root.join("One");
     std::fs::write(one.join("a.txt"), "").expect("a file");
     let one = one.to_string_lossy().into_owned();
@@ -799,6 +804,8 @@ fn a_folder_in_other_capitals_is_the_one_that_is_there() {
         (format!("{}/", one.replace("One", "one")), &one),
         (deep.replace("One", "one"), &deep),
         (deep.replace("e\u{301}", "\u{e9}"), &deep),
+        // The short name that Windows gives it.
+        (long.replace("A long folder", "ALONGF~1"), &long),
     ] {
         // Not every disk finds it.
         if Path::new(&typed).exists() {
