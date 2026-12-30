@@ -202,9 +202,12 @@ pub fn save_profile(mut profile: RemoteProfile) -> Result<Vec<RemoteProfile>> {
             profile.passphrase = profiles[pos].passphrase.clone();
         }
         match profile.expected_fingerprint.as_deref() {
-            None => profile.expected_fingerprint = profiles[pos].expected_fingerprint.clone(),
+            // The key belongs to the server, and another address is another server.
+            None if (&profile.host, profile.port) == (&profiles[pos].host, profiles[pos].port) => {
+                profile.expected_fingerprint = profiles[pos].expected_fingerprint.clone()
+            }
             Some("") => profile.expected_fingerprint = None,
-            Some(_) => {}
+            _ => {}
         }
         profiles[pos] = profile;
     } else {

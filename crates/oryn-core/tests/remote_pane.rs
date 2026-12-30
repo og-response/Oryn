@@ -30,6 +30,7 @@ fn profiles_get_ids_and_a_mounted_server_folder_copies_out() {
     std::env::set_var("HOME", root.path().join("home"));
     std::env::set_var("ORYN_DATA_DIR", root.path().join("data"));
     profiles_get_ids_and_keep_them();
+    a_saved_key_goes_when_the_address_changes();
     saved_servers_are_never_lost();
     mounted_server_folder_copies_out(root.path());
     browsing_and_copy_edge_cases(&root.path().join("browse"));
@@ -303,6 +304,24 @@ fn profiles_get_ids_and_keep_them() {
     let read_only = profile::load_profiles().expect("loading must not fail when saving fails");
     assert!(!read_only[0].id.is_empty());
     set_mode(&path, 0o600);
+}
+
+fn a_saved_key_goes_when_the_address_changes() {
+    let mut server = RemoteProfile {
+        id: "pinned".into(),
+        host: "one.example".into(),
+        expected_fingerprint: Some("SHA256:abc".into()),
+        ..RemoteProfile::default()
+    };
+    let mut saved = |change: fn(&mut RemoteProfile)| {
+        change(&mut server);
+        let all = profile::save_profile(server.clone()).unwrap();
+        let saved = all.into_iter().find(|p| p.id == "pinned").unwrap();
+        saved.expected_fingerprint
+    };
+    assert!(saved(|_| {}).is_some());
+    assert!(saved(|p| p.expected_fingerprint = None).is_some());
+    assert!(saved(|p| p.host = "two.example".into()).is_none());
 }
 
 fn saved_servers_are_never_lost() {
