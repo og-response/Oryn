@@ -24,7 +24,7 @@ pub fn let_go(stage: &mut Stage, pos: Point) {
 }
 
 /// Drags the file to `to` and lets go of it. Returns what the host is asked for.
-pub fn drop_at(stage: &mut Stage, file: &str, to: Point) -> Option<Work> {
+fn drop_at(stage: &mut Stage, file: &str, to: Point) -> Option<Work> {
     let from = stage.middle(file);
     drag(stage, from, to);
     let_go(stage, to);

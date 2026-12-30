@@ -234,7 +234,18 @@ impl Files {
             .hidden();
         let (inbox, list, beside) = (kit.inbox.clone(), slots.body.clone(), slots.beside.clone());
         let taker = slots.body.clone();
-        let root = div()
+        // Of the path above them only its folders take files.
+        let files = div()
+            .flex_1()
+            .min_h_0()
+            .flex_col()
+            .child(header)
+            .child(kit.widgets.scroll_area(body).flex_1().min_h_0());
+        let files = takes_files(files, &kit.inbox, move |_, _| Goal::Files {
+            list: at(&taker),
+            tile: None,
+        });
+        div()
             .slot(&slots.root)
             .relative()
             .flex_1()
@@ -243,8 +254,7 @@ impl Files {
             .flex_col()
             .border_color(kit.colors.line)
             .child(path)
-            .child(header)
-            .child(kit.widgets.scroll_area(body).flex_1().min_h_0())
+            .child(files)
             .child(edge)
             // What no tile takes, as a press beside the titles.
             .on_press(move |ui, _, _| {
@@ -252,11 +262,7 @@ impl Files {
                     inbox.send(ui, Message::Activate(at(&list)));
                 }
                 false
-            });
-        takes_files(root, &kit.inbox, move |_, _| Goal::Files {
-            list: at(&taker),
-            tile: None,
-        })
+            })
     }
 
     /// Shows the file area alone or beside another one, or hides it.

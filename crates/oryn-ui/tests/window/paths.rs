@@ -1,12 +1,14 @@
 //! The path bar that each of two panes has, when the user wants them.
 
+use std::path::PathBuf;
+
 use organza::{
     AccessNode, AccessValue, Color, Event, NodeId, Point, PointerButton, Role, WindowCommand,
     point, size,
 };
 use oryn_ui::{Mode, Place, Setting, Settings, Theme, ToolbarPlace, View, Work};
 
-use crate::drag::{drag, drop_at, framed, put};
+use crate::drag::{drag, framed, put};
 use crate::path::{NONE, enter, refuse, say};
 use crate::stage::{COMMAND, SHIFT, Stage};
 
@@ -360,17 +362,75 @@ fn files_go_to_the_folders_of_both_paths() {
         assert_eq!(stage.window.next_work(), right, "{side}");
         assert_eq!(active(&stage), "right", "a drag does not switch");
     }
-    // The empty part of a path is of its pane, as the files under it are.
-    let left = empty(&stage, "left").bounds.center();
-    let right = put(
-        &["/home/Photos/one.jpg"],
-        Place::At("/home/Work".into()),
-        false,
-    );
-    assert_eq!(drop_at(&mut stage, "one.jpg", left), right);
-    let own = empty(&stage, "right").bounds.center();
-    assert_eq!(drop_at(&mut stage, "one.jpg", own), None);
-    assert_eq!(field(&stage), None);
+}
+
+#[test]
+fn a_path_takes_no_files_beside_its_folders() {
+    let mut stage = two();
+    let deep = "/home/Work/a/b/c";
+    stage.disk.push((deep, Vec::new()));
+    stage.key("tab");
+    stage.window.visit(deep);
+    stage.settle();
+    stage.key("tab");
+    let files = [PathBuf::from("/other/x.txt")];
+    for typing in [false, true] {
+        for side in SIDES {
+            let path = bar(&stage, side).0.bounds;
+            let mut places = vec![
+                // The edge above the path, and the start of the box.
+                point(path.center().x, path.y - 6.),
+                point(path.x - 2., path.center().y),
+            ];
+            if typing {
+                if side == "left" {
+                    stage.key("tab");
+                }
+                stage.key_with("l", COMMAND);
+                places.push(middle_of_field(&stage));
+            } else {
+                places.push(empty(&stage, side).bounds.center());
+                let first = &bar(&stage, side).1[0];
+                let (gap, home) = (first.bounds.right() + 4., first.bounds.center());
+                places.push(point(gap, home.y));
+                if side == "left" {
+                    assert_ne!(first.label, "Disk", "there is a mark before it");
+                    places.push(point(path.x + 14., home.y));
+                }
+            }
+            for at in places {
+                let what = format!("{side}, typing {typing}: {at:?}");
+                assert!(!stage.ui.files_over(at, &files), "{what}");
+                stage.settle();
+                assert_eq!(framed(&stage), None, "{what}");
+                assert!(!stage.ui.files_drop(at, files.to_vec()), "{what}");
+                stage.settle();
+                if typing {
+                    continue;
+                }
+                let from = stage.middle("one.jpg");
+                drag(&mut stage, from, at);
+                assert_eq!(framed(&stage), None, "{what}");
+                stage.ui.dispatch(Event::MouseUp { pos: at });
+                stage.settle();
+                assert_eq!(stage.window.next_work(), None, "{what}");
+            }
+            if typing {
+                stage.key("escape");
+                assert_eq!(stage.window.next_work(), None);
+                if side == "left" {
+                    stage.key("tab");
+                }
+            }
+        }
+    }
+    // Its folders take those of another application too.
+    let home = crumb(&stage, "right", "home").bounds.center();
+    assert!(stage.ui.files_over(home, &files));
+    assert!(stage.ui.files_drop(home, files.to_vec()));
+    stage.settle();
+    let right = put(&["/other/x.txt"], Place::At("/home".into()), false);
+    assert_eq!(stage.window.next_work(), right);
 }
 
 #[test]
