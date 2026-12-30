@@ -80,6 +80,10 @@ fn name_regex(q: &FindQuery) -> Result<Option<Regex>, String> {
     } else {
         // Any of the words will do.
         let words = q.name.split(' ').filter(|word| !word.is_empty());
+        // No name is so long, and braces in braces would take all the stack.
+        if words.clone().any(|word| word.len() > 4_000) {
+            return Err("Name: The word is too long".into());
+        }
         let words: Vec<String> = words.map(|w| wildcard::regex(&composed(w))).collect();
         words.join("|")
     };
@@ -414,6 +418,8 @@ mod tests {
             assert!(Finder::new(q(name, "", false)).is_ok(), "{name}");
         }
         assert!(Finder::new(q(r".*\.txt", "", true)).is_ok());
+        let braces = "{".repeat(100_000) + &"}".repeat(100_000);
+        assert_eq!(trouble(q(&braces, "", false)), "Name: The word is too long");
         assert_eq!(trouble(q("", "[", true)), "Text: unclosed character class");
         assert!(
             Finder::new(q("(a[", "(", false)).is_ok(),

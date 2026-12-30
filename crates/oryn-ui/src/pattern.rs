@@ -4,6 +4,9 @@ use std::collections::HashMap;
 
 use organza_files::{Entry, Listing, ListingBuilder, Sort};
 
+/// More letters than a name can have on any disk.
+const TOO_MANY: usize = 256;
+
 /// A pattern for the whole name. Letter case and accents count as little as in
 /// [`Listing::order`], which is asked what letters are the same.
 pub(crate) struct Pattern {
@@ -27,8 +30,16 @@ impl Pattern {
         if !search.contains(['*', '?']) {
             return None;
         }
-        let search = search.trim();
-        let letters = listing(letters(search));
+        // No name fits so many letters, and more of them would only take time.
+        let mut room = TOO_MANY;
+        let search = letters(search.trim()).take_while(|letter| {
+            let fits = *letter == "*" || room > 0;
+            room -= usize::from(*letter != "*" && room > 0);
+            fits
+        });
+        let search: Vec<&str> = search.collect();
+        let is_letter = |letter: &&str| !matches!(*letter, "*" | "?");
+        let letters = listing(search.iter().copied().filter(is_letter));
         let ascii = (0..128u8).map(|c| find(&letters, char::from(c).encode_utf8(&mut [0; 4])));
         let part = |letter| match letter {
             "*" => Some(Part::Any),
@@ -37,7 +48,7 @@ impl Pattern {
         };
         Some(Pattern {
             ascii: ascii.collect(),
-            parts: self::letters(search).filter_map(part).collect(),
+            parts: search.into_iter().filter_map(part).collect(),
             letters,
         })
     }
@@ -57,11 +68,23 @@ impl Pattern {
         fits.collect()
     }
 
-    /// Goes back to the last `*` only, so a pattern with many takes no longer.
+    /// Goes back to the last `*` only, so a pattern with many takes no longer. What
+    /// comes after the last one of all is compared with the end of the name alone.
     fn fits_name(&self, name: &[Option<u32>]) -> bool {
+        let last = self.parts.iter().rposition(|part| *part == Part::Any);
         let (mut at, mut part, mut back) = (0, 0, None);
         while at < name.len() {
             match self.parts.get(part) {
+                Some(Part::Any) if Some(part) == last => {
+                    part += 1;
+                    let Some(end) = name.len().checked_sub(self.parts.len() - part) else {
+                        return false;
+                    };
+                    if end < at {
+                        return false;
+                    }
+                    (at, back) = (end, None);
+                }
                 Some(Part::Any) => {
                     part += 1;
                     back = Some((at, part));
@@ -179,5 +202,15 @@ mod tests {
     fn a_pattern_with_many_stars_ends_soon() {
         let pattern = "*a".repeat(100) + "b";
         assert!(!fits(&pattern, &"a".repeat(250)));
+    }
+
+    #[test]
+    fn a_long_text_with_a_question_mark_fits_nothing_and_is_read_soon() {
+        let start = std::time::Instant::now();
+        assert!(!fits(&("lorem ipsum ".repeat(5_000) + "?"), "lorem"));
+        assert!(fits(&"*".repeat(50_000), "lorem"));
+        assert!(fits(&"?".repeat(255), &"a".repeat(255)));
+        assert!(!fits(&"?".repeat(300), &"a".repeat(255)));
+        assert!(start.elapsed().as_secs() < 5);
     }
 }
