@@ -54,6 +54,7 @@ md-5 = "0.11"
 hayro = "0.9.0"
 calamine = { version = "0.38.0", features = ["dates"] }
 cfb = "0.16.0"
+chardetng = "1"
 encoding_rs = "0.8.44"
 sevenz-rust2 = "0.27"
 lzma-rust2 = "0.26"
