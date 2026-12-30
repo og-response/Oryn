@@ -1,7 +1,7 @@
 //! The tabs.
 
 use organza::style::{Display, LengthPercentage};
-use organza::{AccessValue, Color, El, FONT_SEMIBOLD, Role, Slot, Ui, div};
+use organza::{AccessValue, Color, El, FONT_SEMIBOLD, NodeId, Role, Slot, Ui, div};
 
 use crate::header::{Look, ROW, beside_buttons};
 use crate::icons::Glyph;
@@ -88,14 +88,14 @@ impl Strip {
         }
     }
 
-    /// Shows the tabs by their labels, with the one at `current` in front. One
-    /// tab alone cannot be closed.
-    pub fn show(&self, ui: &mut Ui, labels: &[&str], current: usize) {
+    /// Shows the tabs of the pane with this list of files, by their labels and
+    /// with the one at `current` in front. One tab alone cannot be closed.
+    pub fn show(&self, ui: &mut Ui, list: NodeId, labels: &[&str], current: usize) {
         let strip = at(&self.tabs);
         ui.clear_children(strip);
         for (index, label) in labels.iter().enumerate() {
             let on = index == current;
-            ui.append(strip, self.tab(index, label, on, labels.len() > 1));
+            ui.append(strip, self.tab(list, index, label, on, labels.len() > 1));
         }
     }
 
@@ -120,14 +120,14 @@ impl Strip {
         }
     }
 
-    fn tab(&self, index: usize, label: &str, on: bool, closes: bool) -> El {
+    fn tab(&self, list: NodeId, index: usize, label: &str, on: bool, closes: bool) -> El {
         let (kit, colors) = (&self.kit, &self.kit.colors);
         let (width, height, radius, fill) = match self.look {
             Look::Plain => (150., 30., 8., colors.field),
             Look::Capsules => (146., 28., 14., colors.segment),
         };
         let pick = kit
-            .control(label, Message::PickTab(index))
+            .control(label, Message::PickTab(index).in_pane(list))
             .access_value(AccessValue::Toggled(on))
             .hover_bg(Color::TRANSPARENT)
             .flex_1()
@@ -143,7 +143,7 @@ impl Strip {
                 Glyph::Close,
                 12.,
                 &format!("Close {label}"),
-                Message::CloseTab(index),
+                Message::CloseTab(index).in_pane(list),
             )
             .size(22.)
             .rounded(radius - 3.);

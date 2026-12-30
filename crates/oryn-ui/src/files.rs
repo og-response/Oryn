@@ -34,9 +34,6 @@ pub(crate) enum Stand {
     },
 }
 
-/// The list of files that has the keyboard, for the handlers.
-pub(crate) type Keyboard = Rc<Cell<Option<NodeId>>>;
-
 /// The widths of the date and the size in the list, and the gap before each.
 const DATE: f32 = 160.;
 const SIZE: f32 = 76.;
@@ -61,7 +58,7 @@ struct Slots {
     root: Slot,
     /// The line over the active one of two panes.
     edge: Slot,
-    /// Whether it stands beside another one, for the handler of Tab.
+    /// Whether it stands beside another one, for the handlers.
     beside: Rc<Cell<bool>>,
     header: Slot,
     titles: [Slot; 3],
@@ -87,15 +84,9 @@ struct Tile {
 
 impl Files {
     /// Puts the file area into `parent`, as its child at `index`.
-    pub fn mount(
-        ui: &mut Ui,
-        kit: Kit,
-        keyboard: &Keyboard,
-        parent: NodeId,
-        index: usize,
-    ) -> Files {
+    pub fn mount(ui: &mut Ui, kit: Kit, parent: NodeId, index: usize) -> Files {
         let slots = Slots::default();
-        ui.insert(parent, index, Files::el(&kit, keyboard, &slots));
+        ui.insert(parent, index, Files::el(&kit, &slots));
         let grid = VirtualGrid::new(at(&slots.body), GridShape::rows(1.));
         Files {
             selected: kit.colors.selected,
@@ -105,7 +96,7 @@ impl Files {
         }
     }
 
-    fn el(kit: &Kit, keyboard: &Keyboard, slots: &Slots) -> El {
+    fn el(kit: &Kit, slots: &Slots) -> El {
         let titles =
             COLUMNS
                 .iter()
@@ -115,7 +106,7 @@ impl Files {
                     let (inbox, list) = (kit.inbox.clone(), slots.body.clone());
                     let el = kit
                         .button(label, move |ui, _| {
-                            inbox.send(ui, Message::SortPane(at(&list), key));
+                            inbox.send(ui, Message::Sort(key).in_pane(at(&list)));
                         })
                         .hover_bg(Color::TRANSPARENT)
                         .h(24.)
@@ -186,7 +177,7 @@ impl Files {
             .h(2.)
             .bg(kit.colors.accent)
             .hidden();
-        let (inbox, keyboard, list) = (kit.inbox.clone(), keyboard.clone(), slots.body.clone());
+        let (inbox, list, beside) = (kit.inbox.clone(), slots.body.clone(), slots.beside.clone());
         div()
             .slot(&slots.root)
             .relative()
@@ -200,7 +191,7 @@ impl Files {
             .child(edge)
             // What no tile takes, as a press beside the titles.
             .on_press(move |ui, _, _| {
-                if keyboard.get() != list.get() {
+                if beside.get() {
                     inbox.send(ui, Message::Activate(at(&list)));
                 }
                 false
@@ -542,7 +533,7 @@ fn presses(
         );
         if mine {
             let (list, tile) = place(ui, id);
-            inbox.send(ui, Message::Press { list, tile, press });
+            inbox.send(ui, Message::Press { tile, press }.in_pane(list));
         }
         mine
     }

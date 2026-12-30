@@ -626,3 +626,95 @@ fn copy_and_move_start_in_the_folder_of_the_other_pane_while_it_is_shown() {
     stage.settle();
     assert_eq!(starts(&mut stage, "f5"), "/home/Photos");
 }
+
+#[test]
+fn a_press_in_a_pane_that_goes_in_the_same_frame_does_nothing_in_the_other() {
+    let click = |stage: &mut Stage, pos| {
+        stage.press(pos);
+        stage.ui.dispatch(Event::MouseUp { pos });
+    };
+    let narrow = |stage: &mut Stage| stage.ui.set_viewport(size(800., 800.), 2.);
+    let turn_off = |stage: &mut Stage| click(stage, stage.middle("Two panes"));
+    for by_button in [true, false] {
+        for tiles in [true, false] {
+            let mut stage = two(Mode::List);
+            stage.key("tab");
+            stage.key("down");
+            let right = stage.side("right").bounds;
+            let pos = match tiles {
+                true => tile(&stage, "right", "two.jpg").bounds.center(),
+                false => point(right.x + 40., right.bottom() - 40.),
+            };
+            if by_button {
+                turn_off(&mut stage);
+            }
+            click(&mut stage, pos);
+            if !by_button {
+                narrow(&mut stage);
+                stage.frame();
+            }
+            stage.send_key("f8");
+            let Some(Work::Trash(files)) = stage.window.next_work() else {
+                panic!("the selection is as it was");
+            };
+            assert_eq!(files.folder, "/home");
+            assert_eq!(files.names, ["Photos"]);
+        }
+        // A title of it sorts nothing.
+        let mut stage = two(Mode::List);
+        stage.key("tab");
+        let before = stage.tiles();
+        let pos = title(&stage, "right", "Name").bounds.center();
+        if by_button {
+            turn_off(&mut stage);
+        }
+        click(&mut stage, pos);
+        if !by_button {
+            narrow(&mut stage);
+        }
+        stage.settle();
+        assert_eq!(stage.tiles(), before);
+    }
+}
+
+#[test]
+fn a_press_right_after_tab_is_for_what_was_on_the_screen() {
+    let click = |stage: &mut Stage, pos| {
+        stage.press(pos);
+        stage.ui.dispatch(Event::MouseUp { pos });
+        stage.settle();
+    };
+    // The left pane has the tabs "home" and "Work", the right one "Photos" and "many".
+    let tabs = || {
+        let mut stage = two(Mode::List);
+        stage.key_with("t", COMMAND);
+        stage.window.visit("/many");
+        stage.key("tab");
+        stage.key_with("t", COMMAND);
+        stage.window.visit("/home/Work");
+        stage.settle();
+        stage
+    };
+    let mut stage = tabs();
+    let close = stage.button("Close Work").bounds.center();
+    stage.send_key("tab");
+    click(&mut stage, close);
+    let folders: Vec<_> = stage.window.folders().collect();
+    assert_eq!(folders, ["/home", "/home/Photos", "/many"]);
+    assert_eq!(active(&stage), Some("left"));
+
+    let mut stage = tabs();
+    let pick = stage.middle("home");
+    stage.send_key("tab");
+    click(&mut stage, pick);
+    assert_eq!(path(&stage), "home");
+    stage.key("tab");
+    assert_eq!(path(&stage), "many", "its tab is as it was");
+
+    // Beside the titles.
+    let mut stage = tabs();
+    let size = title(&stage, "left", "Size").bounds;
+    stage.send_key("tab");
+    click(&mut stage, point(size.right() + 10., size.center().y));
+    assert_eq!(active(&stage), Some("left"));
+}

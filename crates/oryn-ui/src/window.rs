@@ -4,15 +4,17 @@
 mod jobs;
 mod pane;
 
+use std::cell::Cell;
 use std::collections::VecDeque;
 use std::path::Path;
+use std::rc::Rc;
 
 use organza::{
     App, FrameInfo, Image, Key, NodeId, PointerButton, PressEvent, Rect, Size, Slot, Ui, div,
 };
 
 use crate::details::{self, Details};
-use crate::files::{Files, Keyboard, Stand};
+use crate::files::{Files, Stand};
 use crate::folder::{Arrival, Folder, Open, Place, Tab, Travel};
 use crate::header::{Header, Look};
 use crate::icons::Icons;
@@ -153,8 +155,9 @@ struct Parts {
     root: Option<NodeId>,
     /// What the files and the details stand in.
     middle: Slot,
-    /// The list of the active pane.
-    keyboard: Keyboard,
+    /// The files of the active pane, for the handlers of the page: they get
+    /// the focus with Escape, and with a press beside all controls.
+    keyboard: Rc<Cell<Option<NodeId>>>,
     sidebar: Sidebar,
     header: Header,
     details: Details,
@@ -183,7 +186,7 @@ impl Parts {
             )
             .child(status.el());
         let (keys, buttons) = (kit.inbox.clone(), kit.inbox.clone());
-        let keyboard = Keyboard::default();
+        let keyboard: Rc<Cell<Option<NodeId>>> = Rc::default();
         let (escape_to, press_to) = (keyboard.clone(), keyboard.clone());
         let page = page(&kit.colors)
             .child(sidebar.el(places))
@@ -228,7 +231,7 @@ impl Parts {
     /// Puts a file area into the middle, as its child at `index`.
     fn mount_files(&self, ui: &mut Ui, index: usize) -> Files {
         let (kit, middle) = (self.kit.clone(), at(&self.middle));
-        Files::mount(ui, kit, &self.keyboard, middle, index)
+        Files::mount(ui, kit, middle, index)
     }
 }
 
@@ -512,11 +515,13 @@ impl Window {
     }
 
     /// Makes the pane with this list of files active, if it is the other one.
-    fn activate(&mut self, ui: &mut Ui, list: NodeId) {
+    /// Returns whether it is active now, which a hidden one does not get.
+    fn activate(&mut self, ui: &mut Ui, list: NodeId) -> bool {
         let other = self.other.as_ref().filter(|other| other.shown);
         if other.is_some_and(|other| other.files.list() == list) {
             self.switch_pane(ui);
         }
+        self.pane.files.list() == list
     }
 
     fn switch_pane(&mut self, ui: &mut Ui) {
@@ -588,6 +593,11 @@ impl Window {
                 self.visit(path);
                 self.show_tab(ui);
             }
+            Message::InPane(list, message) => {
+                if self.activate(ui, list) {
+                    self.update(ui, *message);
+                }
+            }
             Message::PickTab(index)
                 if index != self.pane.current && index < self.pane.tabs.len() =>
             {
@@ -605,12 +615,10 @@ impl Window {
                 self.restyle(ui, FileView { icon, ..view });
             }
             Message::TogglePanes => self.toggle_panes(ui),
-            Message::Activate(list) => self.activate(ui, list),
-            Message::SwitchPane => self.switch_pane(ui),
-            Message::SortPane(list, key) => {
+            Message::Activate(list) => {
                 self.activate(ui, list);
-                self.update(ui, Message::Sort(key));
             }
+            Message::SwitchPane => self.switch_pane(ui),
             Message::Sort(key) => {
                 self.pane.sort(ui, key);
                 self.show_options(ui);
@@ -636,8 +644,7 @@ impl Window {
                 self.panel = Some(ViewPanel::open(ui, &self.parts.kit, button, &view));
             }
             Message::ClosePanel => self.close_panel(ui),
-            Message::Press { list, tile, press } => {
-                self.activate(ui, list);
+            Message::Press { tile, press } => {
                 let index = self.pane.files.tile_at(tile, press.local);
                 self.press(ui, index, press);
             }
@@ -929,7 +936,8 @@ impl Window {
     fn show_tabs(&self, ui: &mut Ui) {
         let tabs = &self.pane.tabs;
         let labels: Vec<&str> = tabs.iter().map(|tab| tab.open.label()).collect();
-        self.parts.header.strip.show(ui, &labels, self.pane.current);
+        let list = self.pane.files.list();
+        (self.parts.header.strip).show(ui, list, &labels, self.pane.current);
     }
 
     fn show_folder(&mut self, ui: &mut Ui, arrival: Arrival) {
