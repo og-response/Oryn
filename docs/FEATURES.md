@@ -47,7 +47,7 @@ F3 or Ctrl+Y, or Quick View in the menu of a file, shows what is in the selected
 
 Compare files is in the menu when two files are selected in one pane, or one file in each of two panes that are on the screen. When two files are selected in the active pane, those are the ones, whatever is selected beside it. Folders cannot be compared.
 
-Oryn first checks whether the files have the same content, whatever their names and dates. This runs in the background and changes nothing. If they are the same, the row at the bottom says so and nothing opens. If they differ, both open in the program for that, the file of the left pane first, or the upper one of two in one pane. That program goes on when Oryn quits.
+Oryn first checks whether the files have the same content, whatever their names and dates. This runs in the background and changes nothing. It cannot be stopped, but ends when you quit Oryn. If they are the same, the row at the bottom says so and nothing opens. If they differ, both open in the program for that, the file of the left pane first, or the upper one of two in one pane. That program goes on when Oryn quits.
 
 Compare files with in Settings has the programs that Oryn finds: Meld, KDiff3, Beyond Compare, VS Code, and on a Mac FileMerge, which comes with Xcode. Automatic takes the first of them in this order and says which one that is. Own command takes a command such as `mydiff --wait`, with quotes around what has spaces in it, and the two files come at its end. No shell reads it, so `~`, `$HOME` and `|` have no meaning there, and on Windows it cannot be a `.cmd` or `.bat` file. Without a program Oryn still says whether the files differ.
 
