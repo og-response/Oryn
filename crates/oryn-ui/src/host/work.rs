@@ -450,7 +450,7 @@ impl Desk {
                 left: Some(left),
             });
         }
-        let old = old.map(|(before, now)| Step::Moved { before, now });
+        let old = old.map(|(before, now)| Step::Thrown { before, now });
         let new = if moves {
             Step::Moved {
                 before: file.into(),
@@ -500,7 +500,7 @@ impl Desk {
             Err((name, error)) => {
                 let mut left = Vec::new();
                 while let Some(step) = steps.pop() {
-                    if let Step::Moved { before, now } = &step
+                    if let Some((before, now)) = step.went()
                         && organza_files::rename(now, before).is_err()
                     {
                         left.push(step);
@@ -534,7 +534,7 @@ impl Desk {
             match (self.trash)(file) {
                 Ok(now) => {
                     count.done += 1;
-                    steps.push(Step::Moved {
+                    steps.push(Step::Thrown {
                         before: file.clone(),
                         now,
                     });

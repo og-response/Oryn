@@ -14,9 +14,30 @@ const OF_THE_SYSTEM: [&str; 3] = [".DS_Store", "Thumbs.db", "desktop.ini"];
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Step {
-    Copied { path: PathBuf, id: Id },
+    Copied {
+        path: PathBuf,
+        id: Id,
+    },
     Folder(PathBuf),
-    Moved { before: PathBuf, now: PathBuf },
+    Moved {
+        before: PathBuf,
+        now: PathBuf,
+    },
+    /// It went to the trash, where it is `now`.
+    Thrown {
+        before: PathBuf,
+        now: PathBuf,
+    },
+}
+
+impl Step {
+    /// Where the file was and where it is now, unless the step made it.
+    pub fn went(&self) -> Option<(&Path, &Path)> {
+        match self {
+            Step::Moved { before, now } | Step::Thrown { before, now } => Some((before, now)),
+            Step::Copied { .. } | Step::Folder(_) => None,
+        }
+    }
 }
 
 pub struct Past {
@@ -71,11 +92,11 @@ impl Desk {
         let (mut undone, mut failed) = (Vec::new(), None);
         for (i, step) in past.steps.iter().enumerate().rev() {
             progress.at(0);
-            if let Step::Moved { before, now } = step {
+            if let Some((before, now)) = step.went() {
                 match rename(now, before) {
                     Ok(()) => undone.push(i),
                     Err(error) => {
-                        failed = Some((now.clone(), before.clone(), error));
+                        failed = Some((now.to_path_buf(), before.to_path_buf(), error));
                         break;
                     }
                 }
@@ -92,9 +113,9 @@ impl Desk {
         let mut count = Count::default();
         count.fail(&now, before.parent(), &error);
         undone.reverse();
-        undone.retain(|&i| match &past.steps[i] {
-            Step::Moved { before, now } => rename(before, now).is_err(),
-            _ => false,
+        undone.retain(|&i| {
+            let went = past.steps[i].went();
+            went.is_some_and(|(before, now)| rename(before, now).is_err())
         });
         count.done = undone.len();
         for i in undone.into_iter().rev() {
@@ -112,18 +133,12 @@ impl Desk {
         let steps = std::mem::take(&mut past.steps);
         let all = steps.len();
         let mut progress = self.progress("Undoing".into(), 0);
-        let goes_far = |step: &Step| match step {
-            Step::Moved { before, now } => {
-                !super::is_same_disk(now, before.parent().unwrap_or(before))
-            }
-            _ => false,
-        };
         let mut to = Vec::new();
         let mut sizes = Vec::new();
         for step in &steps {
             let mut size = 0;
-            if let Step::Moved { before, now } = step
-                && goes_far(step)
+            if let Some((before, now)) = step.went()
+                && !super::is_same_disk(now, before.parent().unwrap_or(before))
             {
                 size = progress.size(now);
                 to.extend(before.parent());
@@ -142,7 +157,7 @@ impl Desk {
             let done = match &step {
                 Step::Copied { path, id } => self.throw_copy(path, id).inspect(|_| copies += 1),
                 Step::Folder(path) => self.remove_new_folder(path),
-                Step::Moved { before, now } => {
+                Step::Moved { before, now } | Step::Thrown { before, now } => {
                     relocate(now, before, &mut |bytes| progress.at(bytes)).map(|moved| {
                         if let Moved::Left(error) = moved {
                             count.left(now, &super::why(&error));
@@ -157,7 +172,9 @@ impl Desk {
                 }
                 Err(error) => {
                     let (path, folder) = match &step {
-                        Step::Moved { before, now } => (now, before.parent()),
+                        Step::Moved { before, now } | Step::Thrown { before, now } => {
+                            (now, before.parent())
+                        }
                         Step::Copied { path, .. } | Step::Folder(path) => (path, None),
                     };
                     if error.kind() != ErrorKind::Interrupted {
@@ -217,10 +234,7 @@ impl Desk {
 }
 
 fn back(went: &[Step]) -> Option<Selected> {
-    let before = went.iter().filter_map(|step| match step {
-        Step::Moved { before, .. } => Some(before),
-        _ => None,
-    });
+    let before = went.iter().filter_map(|step| Some(step.went()?.0));
     let before: Vec<_> = before.collect();
     let folder = before.last()?.parent()?;
     let here = before.iter().filter(|path| path.parent() == Some(folder));
