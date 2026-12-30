@@ -172,12 +172,19 @@ impl Tools {
                 el.child(text("").slot(&self.view_word).whitespace_nowrap())
                     .child(kit.icon(Glyph::Down, 12.))
             });
+        let panes_key = self.key(PANES_KEY, 1);
         let panes = if self.look == Look::Plain && !side {
             self.button("Two panes", Message::TogglePanes)
                 .child(kit.icon(Glyph::Panes, 17.))
                 .child(text("Two panes").slot(&self.panes_word).whitespace_nowrap())
+                .child(panes_key)
         } else {
-            self.icon_button(Glyph::Panes, "Two panes", Message::TogglePanes)
+            let button = self.icon_button(Glyph::Panes, "Two panes", Message::TogglePanes);
+            if side {
+                button.child(panes_key)
+            } else {
+                Kit::with_shortcut(button, panes_key)
+            }
         };
         group
             .role(Role::Group)
@@ -185,7 +192,7 @@ impl Tools {
             .flex_shrink_0()
             .child(new)
             .child(view)
-            .child(panes.slot(&self.panes).child(self.key(PANES_KEY, 1)))
+            .child(panes.slot(&self.panes))
             .child(
                 self.icon_button(Glyph::Details, "Details", Message::ToggleDetails)
                     .slot(&self.details),

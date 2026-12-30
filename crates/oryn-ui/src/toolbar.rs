@@ -59,11 +59,11 @@ impl Toolbar {
     /// The buttons back and forward, which stand in one of the two rows.
     pub fn steps_el(&self) -> El {
         let step = |at: usize, glyph, label: &str, message: Message, slot: &Slot| {
-            self.kit
-                .icon_button(glyph, 18., label, message)
+            let button = self.kit.icon_button(glyph, 18., label, message);
+            let shortcut = self.kit.shortcut(STEP_KEYS[at]).slot(&self.keys[at]);
+            Kit::with_shortcut(button, shortcut)
                 .rounded(self.look.round(7.))
                 .slot(slot)
-                .child(self.kit.shortcut(STEP_KEYS[at]).slot(&self.keys[at]))
         };
         let steps = match self.look {
             Look::Plain => div().flex_row().flex_shrink_0(),
