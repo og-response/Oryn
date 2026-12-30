@@ -76,3 +76,23 @@ fn a_server_that_goes_silent_later_is_given_up() {
     let closed = started.elapsed() - gave_up;
     assert!(closed < Duration::from_secs(3), "{closed:?}");
 }
+
+#[cfg(unix)]
+#[test]
+fn unsafe_names_from_a_server_are_not_listed() {
+    let root = tempfile::tempdir().unwrap();
+    std::env::set_var("HOME", root.path());
+    let Some((_sshd, profile)) = start_sshd(root.path()) else {
+        return;
+    };
+    let served = root.path().join("served");
+    std::fs::create_dir(&served).unwrap();
+    for name in ["good.txt", "..\\up", "a\nDELE b", ".hidden"] {
+        std::fs::write(served.join(name), "").unwrap();
+    }
+    let session = RemoteSession::connect(&profile).unwrap();
+    let mut listed = session.read_dir(&served).unwrap();
+    listed.sort_by(|a, b| a.0.cmp(&b.0));
+    let paths: Vec<_> = listed.into_iter().map(|(path, _)| path).collect();
+    assert_eq!(paths, [served.join(".hidden"), served.join("good.txt")]);
+}

@@ -1,6 +1,6 @@
 use anyhow::{anyhow, Context, Result};
 use parking_lot::Mutex;
-use ssh2::{RenameFlags, Session, Sftp};
+use ssh2::{ErrorCode, RenameFlags, Session, Sftp};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use suppaftp::{RustlsConnector, RustlsFtpStream, TlsConnector, TransferStream};
@@ -9,6 +9,8 @@ use super::ftp;
 use super::profile::{AuthMethod, Protocol, RemoteProfile};
 use super::tcp;
 
+/// `LIBSSH2_ERROR_FILE`, which ssh2 gives at the end of a folder.
+const NO_MORE_FILES: i32 = -16;
 const S_IFMT: u32 = 0o170000;
 const S_IFLNK: u32 = 0o120000;
 
@@ -209,11 +211,7 @@ impl RemoteSession {
 
     pub fn read_dir(&self, dir: &Path) -> Result<Vec<(PathBuf, RemoteStat)>> {
         match &self.link {
-            Link::Sftp { sftp, .. } => Ok(sftp
-                .readdir(dir)?
-                .into_iter()
-                .map(|(path, stat)| (path, stat.into()))
-                .collect()),
+            Link::Sftp { sftp, .. } => read_sftp_dir(sftp, dir),
             Link::Ftp(ftp) => ftp::read_dir(&mut ftp.lock(), dir),
         }
     }
@@ -296,6 +294,27 @@ impl RemoteSession {
                 Ok(sftp.rename(from, to, Some(flags))?)
             }
             Link::Ftp(ftp) => ftp::rename(&mut ftp.lock(), from, to, replace),
+        }
+    }
+}
+
+/// The names come from the server, so they are looked at before they are joined to `dir`. A name such
+/// as `../x` or `/x` would lead out of it.
+fn read_sftp_dir(sftp: &Sftp, dir: &Path) -> Result<Vec<(PathBuf, RemoteStat)>> {
+    let mut folder = sftp.opendir(dir)?;
+    let mut found = Vec::new();
+    loop {
+        match folder.readdir() {
+            Ok((name, stat)) => {
+                let text = name.to_string_lossy();
+                if ftp::safe_name(&text) {
+                    found.push((dir.join(&name), stat.into()));
+                } else if !matches!(&*text, "." | "..") {
+                    tracing::warn!("skipped a server entry with an unsafe name: {text:?}");
+                }
+            }
+            Err(e) if e.code() == ErrorCode::Session(NO_MORE_FILES) => return Ok(found),
+            Err(e) => return Err(e.into()),
         }
     }
 }
