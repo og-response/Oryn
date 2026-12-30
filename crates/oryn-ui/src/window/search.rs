@@ -63,11 +63,13 @@ impl Window {
         // What the user did so far is meant for the files on the screen.
         self.hear(ui);
         if let Some(index) = searching_tab(&self.pane, ticket) {
+            let quick = self.quick_entry();
             let moves = self.pane.add_hits(ui, index, hits);
             if let Some(moves) = moves.filter(|_| index == self.pane.current) {
                 let entries = &self.pane.open().entries;
                 self.preview
                     .carry(ui, |entry| moves.to_same(entry, entries));
+                self.quick_moved(quick, &moves);
                 self.show_selection(ui);
             }
         } else if let Some(other) = &mut self.other

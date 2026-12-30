@@ -55,7 +55,9 @@ pub(crate) fn files(inbox: &Inbox, favourite: Option<bool>, two: bool) -> Menu {
 /// and what changes files is left out.
 pub(crate) fn results(inbox: &Inbox, favourite: Option<bool>, single: bool) -> Menu {
     let item = |title, key, message| item(inbox, title, key, message);
-    let menu = Menu::new("Selected files").item(item("Open", "enter", Message::Open));
+    let menu = Menu::new("Selected files")
+        .item(item("Open", "enter", Message::Open))
+        .item(item("Quick View", "f3", Message::QuickView));
     let menu = match single {
         true => menu.item(item("Show in Folder", "", Message::ShowInFolder)),
         false => menu,

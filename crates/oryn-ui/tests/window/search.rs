@@ -23,7 +23,7 @@ const COMMAND_SHIFT: KeyModifiers = KeyModifiers {
 };
 
 /// A file, or a folder if its name ends in "/". The size tells it from others.
-fn hit(parent: &str, name: &str, size: u64) -> Hit {
+pub fn hit(parent: &str, name: &str, size: u64) -> Hit {
     Hit {
         parent: parent.into(),
         name: name.trim_end_matches('/').into(),
@@ -68,7 +68,7 @@ fn ask(stage: &mut Stage) -> (u32, Search) {
 }
 
 /// Searches for `name` in the folder that is open. The search goes on.
-fn begin(stage: &mut Stage, name: &str) -> u32 {
+pub fn begin(stage: &mut Stage, name: &str) -> u32 {
     open_panel(stage);
     fill(stage, "Name", name);
     let (ticket, _) = ask(stage);
@@ -77,12 +77,12 @@ fn begin(stage: &mut Stage, name: &str) -> u32 {
     ticket
 }
 
-fn bring(stage: &mut Stage, ticket: u32, hits: Vec<Hit>) {
+pub fn bring(stage: &mut Stage, ticket: u32, hits: Vec<Hit>) {
     stage.window.hits(&mut stage.ui, ticket, hits);
     stage.settle();
 }
 
-fn end(stage: &mut Stage, ticket: u32, more: bool, unread: usize) {
+pub fn end(stage: &mut Stage, ticket: u32, more: bool, unread: usize) {
     let how = Some(Searched { more, unread });
     stage.window.searched(&mut stage.ui, ticket, how);
     stage.settle();
@@ -102,7 +102,7 @@ fn hits() -> Vec<Hit> {
 }
 
 /// The window with these results in front, and "/home" in the tab before.
-fn results(mode: Mode) -> Stage {
+pub fn results(mode: Mode) -> Stage {
     let mut stage = Stage::new(mode);
     let ticket = begin(&mut stage, "x");
     bring(&mut stage, ticket, hits());
@@ -119,7 +119,7 @@ fn tile(stage: &Stage, name: &str, place: &str) -> AccessNode {
         .unwrap_or_else(|| panic!("no {name} in {place}"))
 }
 
-fn select(stage: &mut Stage, name: &str, place: &str) {
+pub fn select(stage: &mut Stage, name: &str, place: &str) {
     let at = tile(stage, name, place).bounds.center();
     stage.time += std::time::Duration::from_secs(2);
     stage.frame();
@@ -127,14 +127,14 @@ fn select(stage: &mut Stage, name: &str, place: &str) {
 }
 
 /// The places of the selected files.
-fn places(stage: &Stage) -> Vec<String> {
+pub fn places(stage: &Stage) -> Vec<String> {
     let mut tiles = stage.tile_nodes();
     tiles.retain(|n| n.selected);
     let places = tiles.into_iter().map(|n| n.help);
     places.map(|p| p.replace('\\', "/")).collect()
 }
 
-fn tabs(stage: &Stage) -> Vec<String> {
+pub fn tabs(stage: &Stage) -> Vec<String> {
     let strip = stage.node(Role::Group, "Tabs").expect("the tabs").id;
     let tree = stage.ui.access_tree();
     let mut picks: Vec<_> = (tree.iter())
@@ -144,7 +144,7 @@ fn tabs(stage: &Stage) -> Vec<String> {
     picks.iter().map(|n| n.label.clone()).collect()
 }
 
-fn works(stage: &mut Stage) -> Vec<Work> {
+pub fn works(stage: &mut Stage) -> Vec<Work> {
     std::iter::from_fn(|| stage.window.next_work()).collect()
 }
 
@@ -602,7 +602,7 @@ fn pictures_are_of_the_file_in_its_own_folder() {
 }
 
 /// Whether the host may do this for a results tab: nothing of it changes a file.
-fn is_harmless(work: &Work) -> bool {
+pub fn is_harmless(work: &Work) -> bool {
     match work {
         Work::Open(files) => files.folder.starts_with("/home/"),
         Work::Pin { folder, .. } => {
@@ -713,12 +713,16 @@ fn no_key_changes_a_file_from_results() {
     let harmful = harmful.iter().filter(|(_, work)| !is_harmless(work));
     assert!(harmful.count() > 10);
     type Choose = fn(&mut Stage);
-    let choices: [(&str, Choose); 5] = [
+    let choices: [(&str, Choose); 6] = [
         ("nothing", |_| {}),
         ("one file", |s| select(s, "b.txt", "home/Work")),
         ("a folder", |s| s.click("Plans")),
         ("all", |s| {
             s.key_with("a", COMMAND);
+        }),
+        ("Quick View", |s| {
+            select(s, "b.txt", "home/Work");
+            s.key("f3");
         }),
         ("a search that goes on", |s| {
             let ticket = begin(s, "z");
@@ -1036,12 +1040,15 @@ fn no_button_and_no_menu_offers_to_change_results() {
     let folder = stage.tile("Plans").bounds.center();
     assert_eq!(
         menu(&mut stage, folder),
-        ["Open", "Show in Folder", "Add to Favourites"]
+        ["Open", "Quick View", "Show in Folder", "Add to Favourites"]
     );
     let file = stage.tile(".env").bounds.center();
-    assert_eq!(menu(&mut stage, file), ["Open", "Show in Folder"]);
+    assert_eq!(
+        menu(&mut stage, file),
+        ["Open", "Quick View", "Show in Folder"]
+    );
     stage.key_with("a", COMMAND);
-    assert_eq!(menu(&mut stage, file), ["Open"]);
+    assert_eq!(menu(&mut stage, file), ["Open", "Quick View"]);
     let files = stage.files().bounds;
     let below = point(files.x + 50., files.bottom() - 20.);
     let beside = ["List", "Grid", "Select all", "Search in all folders below…"];

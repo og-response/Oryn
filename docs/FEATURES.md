@@ -47,6 +47,7 @@ F3 or Ctrl+Y, or Quick View in the menu of a file, shows what is in the selected
 - Tab shows the bytes of any file, and goes back. A file that is neither a text nor a picture starts with its bytes.
 - Of a long file only the beginning is shown, and a line at the bottom says how much: 1 MB of a text, 131 KB of a Markdown page and 262 KB of bytes.
 - A file that changes while it is shown is read again. When it goes, Quick View says so.
+- In the results of a search it works as in a folder. A file that changes there is read again only when it is opened again or when the arrows come back to it.
 - A file that is only in the cloud is not downloaded for this. Ctrl+O opens a file in its default app, which downloads it.
 
 ## Comparing two files
