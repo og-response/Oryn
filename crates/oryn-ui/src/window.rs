@@ -740,6 +740,7 @@ impl Window {
             Message::Carry(at) => self.carry(ui, at),
             Message::Over(goal) => self.carry_over(goal),
             Message::PutDown { goal, moves } => self.put_down(&goal, moves),
+            Message::TakeIn { goal, files } => self.take_in(ui, &goal, files),
             Message::Step { step, extend } => self.step(ui, step, extend),
             Message::SelectAll => {
                 self.pane.select_all();

@@ -3,6 +3,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
+use std::path::PathBuf;
 use std::rc::Rc;
 
 use organza::{Key, NodeId, Point, PressEvent, Ui};
@@ -74,6 +75,11 @@ pub(crate) enum Message {
     PutDown {
         goal: Goal,
         moves: bool,
+    },
+    /// Files from another application were let go here.
+    TakeIn {
+        goal: Goal,
+        files: Vec<PathBuf>,
     },
     /// Move the cursor, and stretch the selection to it if `extend`.
     Step {
