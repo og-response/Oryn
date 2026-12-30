@@ -142,6 +142,13 @@ fn off_leaves_the_active_pane_and_on_brings_both_back_as_they_were() {
         "it has the keyboard"
     );
 
+    // Also when a title of the pane that goes had it.
+    stage.click("Two panes");
+    let gone = title(&stage, "left", "Size").id;
+    stage.ui.focus_visible(gone);
+    toggle(&mut stage);
+    assert_eq!(stage.ui.focused(), Some(stage.files().id));
+
     stage.click("Two panes");
     assert_eq!(active(&stage), Some("right"));
     assert_eq!([tiles(&stage, "left"), tiles(&stage, "right")], both);
@@ -333,6 +340,24 @@ fn a_folder_that_comes_to_a_hidden_pane_is_there_when_it_comes_back() {
     assert_eq!(stage.tiles().len(), 5);
     toggle(&mut stage);
     assert_eq!(tiles(&stage, "right")[0], "file 0.txt");
+
+    // The way back leads to where it was left.
+    let mut stage = two(Mode::List);
+    stage.window.visit("/many");
+    stage.settle();
+    stage.scroll(3000.);
+    let seen = stage.tiles();
+    stage.window.visit("/home/Work");
+    stage.settle();
+    stage.send_key("cmd-[");
+    let late = stage.window.next_list().expect("asked");
+    stage.key("tab");
+    toggle(&mut stage);
+    let many = folder("/many", &stage.disk[4].1);
+    stage.window.listed(&mut stage.ui, late.ticket, Ok(many));
+    stage.settle();
+    toggle(&mut stage);
+    assert_eq!(tiles(&stage, "right"), seen);
 }
 
 #[test]
@@ -541,10 +566,23 @@ fn both_panes_have_pictures_and_the_preview_goes_with_the_active_one() {
     stage.click_at(tile(&stage, "left", "a.jpg").bounds.center());
     assert_eq!(stage.make_pictures(), ["a.jpg 454x302"]);
 
+    // The file with the same number in the other folder is another one.
+    stage
+        .disk
+        .push(("/more", vec!["x.jpg".into(), "y.jpg".into()]));
+    stage.window.visit("/more");
+    stage.settle();
+    stage.key("down");
+    stage.make_pictures();
+    stage.click("one.jpg");
+    assert_eq!(stage.make_pictures(), ["one.jpg 454x302"]);
+    stage.click("x.jpg");
+    assert_eq!(stage.make_pictures(), ["x.jpg 454x302"]);
+
     // Another screen has those of both made again.
     stage.ui.set_viewport(stage.ui.viewport(), 1.);
     stage.settle();
-    assert_eq!(stage.make_pictures().len(), 4);
+    assert_eq!(stage.make_pictures().len(), 5);
 
     // A picture that comes for a pane that is hidden by then is dropped.
     stage.change("/home/Photos", |names| names.push("three.jpg".into()));
@@ -552,7 +590,7 @@ fn both_panes_have_pictures_and_the_preview_goes_with_the_active_one() {
     toggle(&mut stage);
     let ui = &mut stage.ui;
     stage.window.pictured(ui, asked.ticket, picture());
-    assert_eq!(stage.pictures(), 2);
+    assert_eq!(stage.pictures(), 3);
 }
 
 #[test]
