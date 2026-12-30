@@ -31,6 +31,13 @@ fn bytes() -> Contents {
     }
 }
 
+fn page(source: &str) -> Contents {
+    Contents::Page {
+        source: source.into(),
+        cut: None,
+    }
+}
+
 /// A picture of this size in the file that fits the room as `width` by `height`.
 fn picture(size: (u32, u32), width: u32, height: u32) -> Contents {
     let pixels = vec![255; (width * height * 4) as usize];
@@ -262,20 +269,42 @@ fn a_file_that_takes_long_says_that_it_is_read() {
 }
 
 #[test]
-fn every_file_has_its_bytes() {
+fn a_page_has_a_source_and_every_file_has_its_bytes() {
     let mut stage = Stage::new(Mode::List);
     let request = stage.quick("b.txt");
-    stage.answer(request.ticket, Ok(lines(&["here"])));
-    assert_eq!(stage.way("Bytes"), Some(false));
+    assert_eq!(stage.way("Source"), None);
+    stage.answer(request.ticket, Ok(page("# One\n\n**two**")));
+    assert!(stage.shows("One") && !stage.shows("# One"));
+    assert_eq!(
+        (stage.way("Source"), stage.way("Bytes")),
+        (Some(false), Some(false))
+    );
+    for key in ["r", "cmd-r"] {
+        assert!(stage.send_key(key));
+        stage.settle();
+        assert_eq!(stage.way("Source"), Some(true));
+        let request = stage.asked();
+        assert_eq!(request.way, Way::Source);
+        stage.answer(request.ticket, Ok(lines(&["# One", "", "**two**"])));
+        assert!(stage.shows("# One"));
+        assert!(stage.send_key(key));
+        stage.settle();
+        let request = stage.asked();
+        assert_eq!(request.way, Way::Whole);
+        stage.answer(request.ticket, Ok(page("# One\n\n**two**")));
+        assert_eq!(stage.way("Source"), Some(false));
+    }
     stage.key("tab");
     let request = stage.asked();
     assert_eq!(request.way, Way::Bytes);
     stage.answer(request.ticket, Ok(bytes()));
     assert!(stage.shows("ff 00") && stage.shows("00000000"));
-    assert_eq!(stage.way("Bytes"), Some(true));
-    stage.click("Bytes");
-    assert_eq!(stage.way("Bytes"), Some(false));
-    assert_eq!(stage.asked().way, Way::Whole);
+    assert_eq!(
+        (stage.way("Source"), stage.way("Bytes")),
+        (Some(false), Some(true))
+    );
+    stage.click("Source");
+    assert_eq!(stage.asked().way, Way::Source);
 }
 
 #[test]
@@ -283,8 +312,9 @@ fn a_file_without_text_starts_with_its_bytes_and_has_no_other_way() {
     let mut stage = Stage::new(Mode::List);
     let request = stage.quick("c.pdf");
     stage.answer(request.ticket, Ok(bytes()));
-    assert_eq!(stage.way("Bytes"), None);
+    assert_eq!((stage.way("Source"), stage.way("Bytes")), (None, None));
     stage.key("tab");
+    stage.key("r");
     assert!(stage.window.next_read().is_none());
     assert!(stage.shows("ff 00"));
     stage.key_with("tab", SHIFT);
@@ -331,7 +361,7 @@ fn a_file_that_goes_says_so_and_the_arrows_go_on_from_its_place() {
     stage.answer(request.ticket, Ok(lines(&["here again"])));
     stage.change("/home", |names| names.retain(|n| n != "b.txt"));
     assert!(stage.shows("b.txt is not here any more") && !stage.shows("here again"));
-    for button in ["Bytes", "Open"] {
+    for button in ["Source", "Bytes", "Open"] {
         assert_eq!(stage.way(button), None, "{button}");
     }
     stage.key("tab");

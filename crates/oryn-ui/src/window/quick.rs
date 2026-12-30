@@ -26,6 +26,8 @@ pub(super) struct Quick {
     /// Its size and its date when it was asked for, unless it went.
     facts: Option<(u64, i64)>,
     way: Way,
+    /// Whether it has a source that is not what is shown.
+    source: bool,
     /// Whether its bytes are not what is shown already.
     bytes: bool,
     /// The room there was when it was asked for.
@@ -60,6 +62,7 @@ impl Window {
             index,
             facts: None,
             way: Way::Whole,
+            source: false,
             bytes: false,
             room: (0, 0),
             state: State::Shown,
@@ -90,10 +93,10 @@ impl Window {
         quick.file = file.name.into();
         quick.index = index;
         quick.way = Way::Whole;
-        quick.bytes = !file.folder;
+        (quick.source, quick.bytes) = (false, !file.folder);
         quick.facts = Some((file.size, file.modified));
         quick.view.name(ui, file.name, &facts(open, entry, None));
-        quick.view.mark(ui, quick.way, quick.bytes);
+        quick.view.mark(ui, quick.way, false, quick.bytes);
         if file.folder {
             quick.view.show_folder(ui);
             quick.state = State::Shown;
@@ -135,11 +138,16 @@ impl Window {
         let Some(quick) = &mut self.quick else {
             return;
         };
-        if !quick.bytes {
+        let there = match way {
+            Way::Whole => true,
+            Way::Source => quick.source,
+            Way::Bytes => quick.bytes,
+        };
+        if !there {
             return;
         }
         quick.way = if quick.way == way { Way::Whole } else { way };
-        quick.view.mark(ui, quick.way, quick.bytes);
+        quick.view.mark(ui, quick.way, quick.source, quick.bytes);
         quick.view.clear(ui);
         quick.state = State::Wanted;
     }
@@ -179,7 +187,7 @@ impl Window {
         let Some((entry, index)) = place else {
             if quick.facts.take().is_some() {
                 quick.state = State::Shown;
-                quick.bytes = false;
+                (quick.source, quick.bytes) = (false, false);
                 quick.view.gone(ui, &quick.file);
             }
             return;
@@ -196,7 +204,7 @@ impl Window {
         quick.facts = now;
         quick.bytes = true;
         quick.view.name(ui, file.name, &facts(open, entry, None));
-        quick.view.mark(ui, quick.way, quick.bytes);
+        quick.view.mark(ui, quick.way, quick.source, quick.bytes);
         quick.state = State::Wanted;
     }
 
@@ -236,10 +244,13 @@ impl Window {
             Err(why) => return quick.view.say(ui, &why),
         };
         let open = self.pane.open();
+        quick.source = quick.way == Way::Source
+            || matches!(contents, Contents::Page { .. })
+            || quick.source && quick.way == Way::Bytes;
         // One that is shown as its bytes has no other way.
         let is_bytes = matches!(contents, Contents::Lines { bytes: true, .. });
         quick.bytes = !(is_bytes && quick.way == Way::Whole);
-        quick.view.mark(ui, quick.way, quick.bytes);
+        quick.view.mark(ui, quick.way, quick.source, quick.bytes);
         let size = match contents {
             Contents::Picture { size, .. } => Some(size),
             _ => None,

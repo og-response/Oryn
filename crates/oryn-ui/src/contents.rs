@@ -5,7 +5,7 @@ use organza::Image;
 /// How Quick View shows a file.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Way {
-    /// As what it is: a picture or a text. A file that is none of them as its bytes.
+    /// As what it is: a picture, a page or a text. A file that is none of them as its bytes.
     #[default]
     Whole,
     /// As the text that it is written in.
@@ -40,6 +40,8 @@ pub enum Contents {
         /// Whether they are the bytes of the file, and not its text.
         bytes: bool,
     },
+    /// The source of a page in Markdown.
+    Page { source: String, cut: Option<u64> },
     Picture {
         /// The whole picture, not larger than the room there is for it.
         image: Image,
