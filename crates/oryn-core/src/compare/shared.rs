@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::fmt::Display;
 use std::fs;
 use std::io::Read;
 use std::path::Path;
@@ -89,24 +90,32 @@ pub fn same_inode(a: &DirEnt, b: &DirEnt) -> bool {
     a.dev == b.dev && a.ino != "0" && a.ino == b.ino
 }
 
+/// Whether two files have different bytes. It holds only a piece of each at a time.
 pub fn binary_differ(l: &Path, r: &Path) -> Result<bool, String> {
-    let mut f1 = fs::File::open(l).map_err(|e| e.to_string())?;
-    let mut f2 = fs::File::open(r).map_err(|e| e.to_string())?;
-    let mut b1 = vec![0u8; READ_CHUNK];
-    let mut b2 = vec![0u8; READ_CHUNK];
+    let open = |path| fs::File::open(path).map_err(|e| cannot_read(path, e));
+    let (mut f1, mut f2) = (open(l)?, open(r)?);
+    let (mut b1, mut b2) = (Vec::new(), Vec::new());
     loop {
-        let n1 = f1.read(&mut b1).map_err(|e| e.to_string())?;
-        let n2 = f2.read(&mut b2).map_err(|e| e.to_string())?;
-        if n1 != n2 {
+        // One read may give less than there is, as from a network drive.
+        let next = |file: &mut fs::File, bytes: &mut Vec<u8>, path| {
+            bytes.clear();
+            let read = file.take(READ_CHUNK as u64).read_to_end(bytes);
+            read.map_err(|e| cannot_read(path, e))
+        };
+        next(&mut f1, &mut b1, l)?;
+        next(&mut f2, &mut b2, r)?;
+        if b1 != b2 {
             return Ok(true);
         }
-        if n1 == 0 {
+        if b1.is_empty() {
             return Ok(false);
         }
-        if b1[..n1] != b2[..n2] {
-            return Ok(true);
-        }
     }
+}
+
+pub fn cannot_read(path: &Path, why: impl Display) -> String {
+    let name = path.file_name().unwrap_or(path.as_os_str());
+    format!("Cannot read {}: {why}", name.to_string_lossy())
 }
 
 pub fn buffer_looks_binary(buf: &[u8]) -> bool {

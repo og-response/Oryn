@@ -2,7 +2,7 @@ use serde_json::{json, Value};
 use std::fs;
 use std::path::Path;
 
-use super::shared::{binary_differ, buffer_looks_binary, filetime_ms, MAX_JS_DIFF};
+use super::shared::{binary_differ, buffer_looks_binary, cannot_read, filetime_ms, MAX_JS_DIFF};
 
 #[derive(serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -68,6 +68,31 @@ pub fn compare_files(input: CompareFilesIn) -> Result<Value, String> {
             "engine": "fallback"
         })),
     }
+}
+
+/// Whether two files have the same bytes. It reads them only when they have one size, and never
+/// what is no file, as a pipe may give nothing for ever.
+pub fn same_content(l: &Path, r: &Path) -> Result<bool, String> {
+    let facts = |path| {
+        let facts = fs::metadata(path).map_err(|e| cannot_read(path, e))?;
+        if facts.is_file() {
+            Ok(facts)
+        } else {
+            Err(cannot_read(path, "It is not a file"))
+        }
+    };
+    let (ls, rs) = (facts(l)?, facts(r)?);
+    #[cfg(unix)]
+    let one_file = {
+        use std::os::unix::fs::MetadataExt;
+        (ls.dev(), ls.ino()) == (rs.dev(), rs.ino())
+    };
+    #[cfg(not(unix))]
+    let one_file = l == r;
+    if one_file || ls.len() != rs.len() {
+        return Ok(one_file);
+    }
+    Ok(!binary_differ(l, r)?)
 }
 
 #[cfg(test)]
@@ -143,5 +168,80 @@ mod tests {
         assert_eq!(res["ok"], true);
         assert_eq!(res["same"], false);
         assert_eq!(res["engine"], "binary");
+    }
+
+    #[test]
+    fn the_content_counts_and_not_the_size_or_the_date() {
+        let tmp = tempdir().unwrap();
+        let at = |name: &str| tmp.path().join(name);
+        let long = vec![7; super::super::shared::READ_CHUNK + 5];
+        let mut other = long.clone();
+        *other.last_mut().unwrap() = 8;
+        for (name, bytes) in [
+            ("a", &long[..]),
+            ("b", &long),
+            ("other", &other),
+            ("short", b"x"),
+            ("empty", b""),
+            ("nothing", b""),
+        ] {
+            std::fs::write(at(name), bytes).unwrap();
+        }
+        for (l, r, same) in [
+            ("a", "a", true),
+            ("a", "b", true),
+            // Written in the same second, with the same size.
+            ("a", "other", false),
+            ("a", "short", false),
+            ("empty", "short", false),
+            ("empty", "nothing", true),
+        ] {
+            assert_eq!(same_content(&at(l), &at(r)), Ok(same), "{l} {r}");
+        }
+    }
+
+    #[test]
+    fn what_cannot_be_compared_is_named() {
+        let tmp = tempdir().unwrap();
+        let (file, gone) = (tmp.path().join("a.txt"), tmp.path().join("gone.txt"));
+        std::fs::write(&file, "a").unwrap();
+        for (l, r) in [(&file, &gone), (&gone, &file), (&gone, &gone)] {
+            let why = same_content(l, r).unwrap_err();
+            assert!(why.starts_with("Cannot read gone.txt: "), "{why}");
+        }
+        let why = same_content(tmp.path(), &file).unwrap_err();
+        assert!(why.ends_with("It is not a file"), "{why}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn links_lead_to_their_file_and_a_pipe_is_not_read() {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        let tmp = tempdir().unwrap();
+        let at = |name: &str| tmp.path().join(name);
+        std::fs::write(at("a"), "a").unwrap();
+        std::fs::hard_link(at("a"), at("hard")).unwrap();
+        symlink(at("a"), at("soft")).unwrap();
+        symlink(at("gone"), at("broken")).unwrap();
+        for link in ["hard", "soft"] {
+            assert_eq!(same_content(&at("a"), &at(link)), Ok(true));
+        }
+        assert!(same_content(&at("a"), &at("broken")).is_err());
+        let made = std::process::Command::new("mkfifo")
+            .arg(at("pipe"))
+            .status();
+        assert!(made.unwrap().success());
+        for (l, r) in [("a", "pipe"), ("pipe", "pipe")] {
+            assert!(same_content(&at(l), &at(r)).is_err());
+        }
+        assert!(same_content(&at("a"), "/dev/zero".as_ref()).is_err());
+        std::fs::write(at("locked"), "b").unwrap();
+        let none = std::fs::Permissions::from_mode(0o000);
+        std::fs::set_permissions(at("locked"), none).unwrap();
+        // Root reads it all the same.
+        if std::fs::read(at("locked")).is_err() {
+            let why = same_content(&at("a"), &at("locked")).unwrap_err();
+            assert!(why.starts_with("Cannot read locked: "), "{why}");
+        }
     }
 }
