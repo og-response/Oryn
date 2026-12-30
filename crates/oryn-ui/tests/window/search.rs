@@ -209,8 +209,32 @@ fn the_panel_asks_for_what_stands_in_it() {
         case: true,
         regex: true,
         hidden: true,
+        here: false,
     };
     assert_eq!(search, right, "as it was written");
+}
+
+#[test]
+fn the_folders_below_are_searched_until_that_is_turned_off() {
+    let mut stage = Stage::new(Mode::List);
+    let below = |stage: &Stage| stage.node(Role::Switch, "Subfolders").expect("the switch");
+    open_panel(&mut stage);
+    assert_eq!(below(&stage).value, AccessValue::Toggled(true));
+    let at = below(&stage).bounds.center();
+    stage.click_at(at);
+    assert_eq!(below(&stage).value, AccessValue::Toggled(false));
+    fill(&mut stage, "Name", "x");
+    let (ticket, search) = ask(&mut stage);
+    assert!(search.here);
+    stage.window.search_begins(&mut stage.ui, ticket, Ok(0));
+    stage.settle();
+    // The next search from the results starts with it, and one from a folder does not.
+    open_panel(&mut stage);
+    assert_eq!(below(&stage).value, AccessValue::Toggled(false));
+    stage.key("escape");
+    stage.click("home");
+    open_panel(&mut stage);
+    assert_eq!(below(&stage).value, AccessValue::Toggled(true));
 }
 
 #[test]

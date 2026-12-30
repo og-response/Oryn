@@ -183,6 +183,7 @@ fn change_favourites(
 
 /// Reads what the user searches for.
 fn find(search: &Search) -> Result<Hunt, String> {
+    let here = search.here;
     let search = search.clone();
     let search = SavedSearch {
         name: String::new(),
@@ -197,6 +198,7 @@ fn find(search: &Search) -> Result<Hunt, String> {
     };
     let finder = Finder::new(FindQuery {
         limit: MOST,
+        here,
         ..search.query()?
     })?;
     Ok(Box::new(move |stop, pass_on| {
@@ -622,6 +624,11 @@ mod tests {
         let all = |search| found(&room, search).expect("it can be done").0;
         assert_eq!(all(named("same")), ["a/same.txt", "same.txt"]);
         assert_eq!(all(named("a")), ["a/", "a/same.txt", "same.txt"]);
+        let here = Search {
+            here: true,
+            ..named("a")
+        };
+        assert_eq!(all(here), ["a/", "same.txt"]);
         let text = Search {
             text: "TWO".into(),
             hidden: true,

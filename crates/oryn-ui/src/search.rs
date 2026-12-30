@@ -8,7 +8,7 @@ use crate::kit::{Kit, Switch, at};
 use crate::message::Message;
 use crate::work::Work;
 
-/// What to search for in a folder and in all below it. The texts are as the
+/// What to search for in a folder and in those below it. The texts are as the
 /// user wrote them, and one that is empty leaves its part open.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Search {
@@ -26,6 +26,8 @@ pub struct Search {
     pub regex: bool,
     /// Whether it goes into files and folders that the system hides.
     pub hidden: bool,
+    /// Whether it stays in the folder and does not go into those below it.
+    pub here: bool,
 }
 
 impl Search {
@@ -72,12 +74,14 @@ pub struct Searched {
 /// An option in the dialog.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Flag {
+    Below,
     Case,
     Regex,
     Hidden,
 }
 
-const FLAGS: [(&str, Flag); 3] = [
+const FLAGS: [(&str, Flag); 4] = [
+    ("Subfolders", Flag::Below),
     ("Match case", Flag::Case),
     ("Regular expressions", Flag::Regex),
     ("Hidden files", Flag::Hidden),
@@ -92,7 +96,7 @@ pub(crate) struct SearchDialog {
     pub search: Search,
     /// The name, the text, the size and the date.
     fields: [Slot; 4],
-    flags: [Switch; 3],
+    flags: [Switch; 4],
     note: Slot,
     bar: Bar,
     /// The search that the host was asked for and has not begun.
@@ -102,7 +106,7 @@ pub(crate) struct SearchDialog {
 impl SearchDialog {
     /// Asks what to search for in the folder at the end of `trail`. It starts as `search`.
     pub fn open(ui: &mut Ui, kit: &Kit, trail: Vec<Crumb>, search: Search) -> SearchDialog {
-        let (fields, flags) = (<[Slot; 4]>::default(), <[Switch; 3]>::default());
+        let (fields, flags) = (<[Slot; 4]>::default(), <[Switch; 4]>::default());
         let (note, bar) = (Slot::default(), Bar::default());
         let words = format!("Search in {}", trail.last().map_or("", |c| &c.label));
         let input = |i: usize, label, initial: &str, hint| {
@@ -133,15 +137,14 @@ impl SearchDialog {
             .px(22.)
             .pt(18.)
             .child(title(&words))
-            .child(row().child(name))
-            .child(row().child(inside))
+            .child(row().child(name).child(inside))
             .child(row().child(size).child(date))
             .child(row().justify_between().flex_wrap().children(switches));
         let content = div().flex_col().child(form).child(
             // It may need two lines.
             text("").slot(&note).flex_shrink_0().px(22.).py(10.),
         );
-        let node = dialog::open(ui, kit, &words, (560., None), content, &bar);
+        let node = dialog::open(ui, kit, &words, (632., None), content, &bar);
         ui.focus(at(&fields[0]));
         let mut dialog = SearchDialog {
             kit: kit.clone(),
@@ -169,7 +172,8 @@ impl SearchDialog {
         self.search.size = typed(ui, size);
         self.search.modified = typed(ui, modified);
         for ((_, flag), switch) in FLAGS.iter().zip(&self.flags) {
-            let on = *self.search.flag(*flag);
+            // The search keeps the opposite of this one.
+            let on = *self.search.flag(*flag) != (*flag == Flag::Below);
             switch.show(ui, &self.kit, on);
         }
         let empty = self.search.is_empty();
@@ -207,6 +211,7 @@ impl SearchDialog {
 impl Search {
     fn flag(&mut self, flag: Flag) -> &mut bool {
         match flag {
+            Flag::Below => &mut self.here,
             Flag::Case => &mut self.case,
             Flag::Regex => &mut self.regex,
             Flag::Hidden => &mut self.hidden,

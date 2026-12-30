@@ -22,6 +22,8 @@ pub struct FindQuery {
     pub case_sensitive: bool,
     pub regex: bool,
     pub hidden: bool,
+    /// Whether it does not go into the folders in `root`.
+    pub here: bool,
     pub limit: usize,
     pub size: Option<SizeRange>,
     pub modified: Option<DateRange>,
@@ -178,7 +180,7 @@ impl Finder {
         })
     }
 
-    /// Goes through the folder and all below it. Links are found and not followed.
+    /// Goes through the folder, and through all below it unless `here` is set. Links are found and not followed.
     pub fn run(&self, cancel: &AtomicBool, mut on_hit: impl FnMut(Hit)) -> Outcome {
         let (q, mut done) = (&self.query, Outcome::default());
         if self.name.is_none() && self.content.is_none() && q.size.is_none() && q.modified.is_none()
@@ -188,6 +190,7 @@ impl Finder {
         let limit = if q.limit == 0 { 5000 } else { q.limit };
         let mut walker = walkdir::WalkDir::new(&q.root)
             .min_depth(1)
+            .max_depth(if q.here { 1 } else { usize::MAX })
             .follow_links(false)
             .into_iter();
         while let Some(entry) = walker.next() {
@@ -318,6 +321,12 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(run(&q), ["src/lib.rs", "src/main.rs"]);
+
+        q.here = true;
+        assert!(run(&q).is_empty());
+        q.name = "*s*".into();
+        assert_eq!(run(&q), ["notes.md", "src"]);
+        q.here = false;
 
         q.name = "MAIN".into();
         assert_eq!(run(&q), ["src/main.rs"]);
