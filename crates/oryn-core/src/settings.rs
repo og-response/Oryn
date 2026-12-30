@@ -307,6 +307,43 @@ mod tests {
     }
 
     #[test]
+    fn the_update_check_is_saved_only_in_a_file_that_can_be_loaded() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("settings.json");
+        let deep = format!(
+            r#"{{"a": {}{}, "tray": 4}}"#,
+            "[".repeat(200),
+            "]".repeat(200)
+        );
+        for (text, loads) in [
+            (r#"{"tray": 4, "n": 1e999}"#, false),
+            (r#"{"tray": 4, "left": "\ud800"}"#, false),
+            (r#"{"\ud800": 1, "tray": 4}"#, false),
+            (
+                r#"{"$serde_json::private::RawValue": "1", "tray": 4}"#,
+                false,
+            ),
+            (&deep, false),
+            (r#"{"tray": 4, "n": 123456789012345678901234567890}"#, true),
+            (r#"{"check\u0055pdates": true, "tray": 4}"#, true),
+            (r#"{"checkUpdates": "no", "tray": 4}"#, true),
+        ] {
+            fs::write(&path, text).unwrap();
+            let tray = if loads { 4 } else { 0 };
+            assert_eq!(Settings::load_from(&path).tray, tray, "{text}");
+            let done = Settings::save_check_updates(&path, false);
+            assert_eq!(done.is_ok(), loads, "{text}");
+            if loads {
+                let kept = Settings::load_from(&path);
+                assert_eq!((kept.tray, kept.check_updates), (4, false), "{text}");
+            } else {
+                assert!(done.unwrap_err().to_string().contains("is damaged"));
+                assert_eq!(fs::read_to_string(&path).unwrap(), text);
+            }
+        }
+    }
+
+    #[test]
     fn keeps_editor_and_recent_apps_and_loads_old_files() {
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("settings.json");

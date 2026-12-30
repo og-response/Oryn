@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use serde::de::{DeserializeOwned, Deserializer, MapAccess, Visitor};
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::value::{to_raw_value, RawValue};
+use serde_json::Value;
 
 /// A JSON object as it stands in its file: the keys in their order, and each value as it is written.
 #[derive(Default)]
@@ -71,12 +72,19 @@ pub fn save<T: Serialize + ?Sized>(path: &Path, value: &T) -> std::io::Result<()
     done
 }
 
+/// Reads only what [`load`] can read as well. A raw value alone may hold what no value can be, such
+/// as `1e999`.
+fn read_object(bytes: &[u8]) -> serde_json::Result<Object> {
+    serde_json::from_slice::<Value>(bytes)?;
+    serde_json::from_slice(bytes)
+}
+
 /// Changes one value in the object in the file, and keeps all others as they are written there, also
 /// those that Oryn does not know. It reads the file anew, as another Oryn may have changed it.
 /// Without a file it makes one. A file that cannot be read, or holds no object, stays as it is.
 pub fn set<T: Serialize + ?Sized>(path: &Path, key: &str, value: &T) -> io::Result<()> {
     let mut object = match fs::read(path) {
-        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| {
+        Ok(bytes) => read_object(&bytes).map_err(|error| {
             let words = format!("{} is damaged: {error}", path.display());
             io::Error::new(ErrorKind::InvalidData, words)
         })?,
