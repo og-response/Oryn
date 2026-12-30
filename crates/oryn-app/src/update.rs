@@ -42,7 +42,7 @@ impl Default for GitHubUpdates {
 impl UpdateSource for GitHubUpdates {
     fn latest(&self) -> Result<Option<Release>> {
         let json = GitHub::new().api(&self.latest_url)?;
-        Ok(parse_latest(&json, &self.current))
+        parse_latest(&json, &self.current)
     }
 
     fn plan(&self, release: &Release) -> Plan {
@@ -196,6 +196,14 @@ MCowBQYDK2VwAyEAdQgQ0aj1DhQERFRrdBtkAsoV2jUW4/63qW9ackbEd68=
     #[test]
     fn latest_fails_for_an_error_status() {
         let (url, server) = serve_once("404 Not Found", "missing");
+        let dir = tempfile::tempdir().unwrap();
+        assert!(source(url, None, dir.path().into()).latest().is_err());
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn latest_fails_for_an_answer_that_is_no_release() {
+        let (url, server) = serve_once("200 OK", "<html>Sign in</html>");
         let dir = tempfile::tempdir().unwrap();
         assert!(source(url, None, dir.path().into()).latest().is_err());
         server.join().unwrap();
