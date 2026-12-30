@@ -11,7 +11,7 @@ use super::queue::{Queue, Turn};
 use super::reach::{Disks, Reach};
 use super::unfinished::Notes;
 use super::{Answers, Desk, News, Task, locked, says, why};
-use crate::host::{KeepTags, Permit};
+use crate::host::{Archives, KeepTags, Permit};
 use crate::{Choice, Outcome};
 
 const PARTING: Duration = Duration::from_secs(3);
@@ -30,6 +30,7 @@ impl Worker {
         notes: Option<PathBuf>,
         permit: Option<Permit>,
         tags: Option<Arc<dyn KeepTags>>,
+        archives: Option<Arc<dyn Archives>>,
         tell: impl Fn(News) + Send + Sync + 'static,
     ) -> Worker {
         let (answers, heard) = channel();
@@ -42,6 +43,7 @@ impl Worker {
             notes: notes.map(Notes::new),
             permit,
             tags,
+            archives,
         };
         Worker {
             crew: Arc::new(crew),
@@ -89,6 +91,7 @@ struct Crew {
     notes: Option<Arc<Notes>>,
     permit: Option<Permit>,
     tags: Option<Arc<dyn KeepTags>>,
+    archives: Option<Arc<dyn Archives>>,
 }
 
 impl Crew {
@@ -143,6 +146,7 @@ impl Crew {
             notes: self.notes.clone(),
             permit: self.permit.clone(),
             tags: self.tags.clone(),
+            archives: self.archives.clone(),
         }
     }
 }

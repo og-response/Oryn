@@ -30,7 +30,7 @@ Oryn looks and works the same on macOS, Windows, and Linux:
 - Copy, move and rename files, one or many, make folders, and put files in the Trash. Undo takes each of these back.
 - Nothing is replaced without asking, and a replaced file goes to the Trash.
 
-This window is new, and it is the only one now. It does not have all that the earlier one had: the terminal, servers, archives, Git and the other tools are not in it yet. See [the feature guide](docs/FEATURES.md) for what it has and what it lacks, and [keyboard shortcuts](docs/SHORTCUTS.md) for the keys.
+This window is new, and it is the only one now. It does not have all that the earlier one had: the terminal, servers, Git and the other tools are not in it yet. See [the feature guide](docs/FEATURES.md) for what it has and what it lacks, and [keyboard shortcuts](docs/SHORTCUTS.md) for the keys.
 
 ## Install
 

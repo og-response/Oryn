@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::folder::Place;
 use crate::format::items;
+use crate::pack::Packing;
 use crate::rights::Change;
 use crate::search::Search;
 use crate::settings::Setting;
@@ -120,6 +121,12 @@ pub enum Work {
         folder: String,
         names: Vec<(String, String)>,
     },
+    Extract(Selected),
+    Compress {
+        files: Selected,
+        name: String,
+        packing: Packing,
+    },
     Trash(Selected),
     /// Delete the files for good. The user has been asked.
     Delete(Selected),
@@ -179,6 +186,7 @@ impl Work {
         let whole = |folder: &str| Path::new(folder).is_absolute();
         match self {
             Work::Open(files) | Work::Trash(files) | Work::Delete(files) => files.is_whole(),
+            Work::Extract(files) | Work::Compress { files, .. } => files.is_whole(),
             Work::Permit { files, .. } => files.is_whole(),
             Work::Copy { files, .. } | Work::Tag { files, .. } => files.is_whole(),
             Work::Send { files, to, .. } => files.is_whole() && to.is_absolute(),

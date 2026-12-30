@@ -6,7 +6,7 @@ use super::*;
 use crate::host::Permitted;
 use crate::system::WINDOWS;
 
-pub struct Room(PathBuf);
+pub struct Room(pub(super) PathBuf);
 
 impl Room {
     pub fn new(files: &[&str]) -> Room {
@@ -69,7 +69,7 @@ impl Room {
         found
     }
 
-    fn trashed(&self) -> usize {
+    pub(super) fn trashed(&self) -> usize {
         fs::read_dir(self.at(".trash")).expect("it").count()
     }
 
@@ -244,7 +244,7 @@ pub fn to_trash(path: &Path) -> io::Result<PathBuf> {
     fs::rename(path, &to).map(|()| to)
 }
 
-fn desk(choices: Option<Vec<Choice>>) -> (Desk, Receiver<News>) {
+pub(super) fn desk(choices: Option<Vec<Choice>>) -> (Desk, Receiver<News>) {
     let ((news, told), (answer, answers)) = (channel(), channel());
     let desk = Desk {
         tell: Box::new(move |said| {
@@ -261,6 +261,7 @@ fn desk(choices: Option<Vec<Choice>>) -> (Desk, Receiver<News>) {
         notes: None,
         permit: None,
         tags: None,
+        archives: None,
     };
     (desk, told)
 }

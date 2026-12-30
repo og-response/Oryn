@@ -19,8 +19,8 @@ use crate::folder::tag_at;
 use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
 use crate::{
-    Change, Comparer, Found, Hit, Mode, OtherPane, Search, Searched, Setting, Settings, Tags,
-    Theme, Traits, Way,
+    Change, Comparer, Found, Hit, Mode, OtherPane, Packing, Search, Searched, Setting, Settings,
+    Tags, Theme, Traits, Troubles, Way,
 };
 use browser::Leave;
 use state::State;
@@ -46,6 +46,7 @@ pub struct Start {
     pub examine: Option<Examine>,
     pub permit: Option<Permit>,
     pub tags: Option<Arc<dyn KeepTags>>,
+    pub archives: Option<Arc<dyn Archives>>,
     pub find: Option<Find>,
     pub theme: Option<Theme>,
     pub mode: Option<Mode>,
@@ -100,6 +101,20 @@ pub trait KeepTags: Send + Sync {
     /// back to a place that they had taken the tags that it had `lost`.
     fn go_back(&self, moves: &[(PathBuf, PathBuf)], lost: &[Tagged]) -> Result<(), String>;
 }
+
+pub trait Archives: Send + Sync {
+    fn extract(&self, archive: &Path, to: &Path, step: &mut Step) -> Result<Troubles, String>;
+
+    fn compress(
+        &self,
+        files: &[PathBuf],
+        to: &Path,
+        packing: Packing,
+        step: &mut Step,
+    ) -> Result<(), String>;
+}
+
+pub type Step<'a> = dyn FnMut(u64) -> bool + 'a;
 
 /// The path of a file and the names of its tags.
 pub type Tagged = (PathBuf, Vec<String>);

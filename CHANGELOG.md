@@ -10,9 +10,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Coloured tags are back. Tags… in the menu of the files gives them to the selected files and takes them away. A file shows the colours of its tags after its name, and a click on a tag in the sidebar lists all files that have it, from every folder. Tags go along when Oryn renames or moves a file, and come back with Undo. Those from 0.0.22 are still there. (#475)
+- Archives can be extracted and made again, from the menu of the files. Extract here puts a ZIP, 7z, TAR, TAR.GZ, TAR.BZ2, TAR.XZ or TAR.ZST into a new folder beside it. Compress makes a ZIP, and Compress as… also TAR.GZ, TAR.XZ and TAR.ZST at Fast, Normal or Smallest. Both show how far they are, can be stopped and taken back with Undo, and leave nothing half made when they fail. Opening an archive like a folder is not back yet. (#492)
+- Files from a downloaded archive keep the mark that they come from the internet, on macOS and Windows. (#492)
 
 ### Changed
 - A large copy does not hold up other work any more. A folder is made, and files are renamed, deleted or put in the Trash, while it goes on. Only work on the same files waits. Copies between different disks run at the same time, and those that share a disk one after the other. The row at the bottom says how many more there are to do. (#507)
+
+### Fixed
+- Files of 4 GB and more can be put into a ZIP. (#492)
+- A large archive is no longer refused for unpacking to more than 5 GB or for one file over 2 GB. The limits now grow with the size of the archive. (#492)
+- Extract stops at once when the disk is full, instead of trying every file that is left, and a program from an archive no longer keeps the right to run as its owner. (#492)
 
 ## [0.1.4] - 2026-12-30
 

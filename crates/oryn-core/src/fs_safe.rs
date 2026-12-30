@@ -78,7 +78,7 @@ impl SafeRoot {
         let mut out = self.create_file(&part, unix_mode)?.into_std();
 
         let result = (|| -> Result<u64> {
-            let mut limited = (&mut *reader).take(max_bytes + 1);
+            let mut limited = (&mut *reader).take(max_bytes.saturating_add(1));
             let written = std::io::copy(&mut limited, &mut out)?;
             if written > max_bytes {
                 return Err(anyhow!(

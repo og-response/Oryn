@@ -52,7 +52,7 @@ pub fn stem_of(name: &str) -> &str {
     ending(name).map_or(name, |(len, _)| &name[..name.len() - len])
 }
 
-pub fn tar_stream(codec: Codec, file: File) -> io::Result<Box<dyn Read>> {
+pub fn tar_stream<'a>(codec: Codec, file: impl Read + 'a) -> io::Result<Box<dyn Read + 'a>> {
     let file = BufReader::with_capacity(256 * 1024, file);
     Ok(match codec {
         Codec::Plain => Box::new(file),
