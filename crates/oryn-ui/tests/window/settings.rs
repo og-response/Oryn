@@ -50,6 +50,7 @@ fn the_switch_asks_for_what_it_shows() {
         works.push(stage.window.next_work());
     }
     // Two presses in one frame are two changes.
+    stage.ui.focus(switch(&stage).id);
     for _ in 0..2 {
         assert!(stage.send_key("space"));
     }
@@ -67,7 +68,7 @@ fn the_keyboard_goes_into_the_settings_stays_there_and_comes_back() {
     stage.click("b.txt");
     assert_eq!(focused(&stage).as_deref(), Some("Files"));
     stage.open_settings(Some(true));
-    for label in ["Look for updates", "Close", "Look for updates"] {
+    for label in ["Settings", "Close", "Look for updates", "Close"] {
         assert_eq!(focused(&stage).as_deref(), Some(label));
         stage.key("tab");
     }
@@ -78,10 +79,31 @@ fn the_keyboard_goes_into_the_settings_stays_there_and_comes_back() {
     assert_eq!(stage.selected(), ["b.txt"]);
     stage.key_with("f", COMMAND);
     stage.open_settings(None);
+    assert_eq!(focused(&stage).as_deref(), Some("Settings"));
+    stage.key("tab");
     assert_eq!(focused(&stage).as_deref(), Some("Close"));
     stage.key("enter");
     assert!(!is_open(&stage));
     assert_eq!(focused(&stage).as_deref(), Some("Search"));
+}
+
+#[test]
+fn a_key_that_is_still_held_from_opening_changes_nothing() {
+    for key in ["enter", "space"] {
+        let mut stage = Stage::new(Mode::List);
+        let updates = Some(true);
+        stage
+            .window
+            .set_settings(&mut stage.ui, Settings { updates }, None);
+        let button = stage.button("Settings").id;
+        stage.ui.focus(button);
+        for _ in 0..5 {
+            stage.key(key);
+            assert!(is_open(&stage));
+        }
+        assert_eq!(switch(&stage).value, AccessValue::Toggled(true));
+        assert_eq!(stage.window.next_work(), None);
+    }
 }
 
 #[test]

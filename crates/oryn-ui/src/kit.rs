@@ -233,11 +233,6 @@ impl Switch {
             .child(div().size(18.).rounded_full().bg(Color::WHITE))
     }
 
-    /// The node of the switch, once it is mounted.
-    pub fn node(&self) -> Option<NodeId> {
-        self.track.get()
-    }
-
     pub fn show(&self, ui: &mut Ui, kit: &Kit, on: bool) {
         let track = at(&self.track);
         let color = if on { kit.colors.fill } else { kit.colors.dim };

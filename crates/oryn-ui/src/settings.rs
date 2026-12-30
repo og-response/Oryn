@@ -13,7 +13,7 @@ use crate::theme::VEIL;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Settings {
     /// Whether Oryn looks for updates. None when it cannot, whatever the user
-    /// would choose: the environment variable `ORYN_NO_UPDATE_CHECK` is set.
+    /// would choose, as with the environment variable `ORYN_NO_UPDATE_CHECK`.
     pub updates: Option<bool>,
 }
 
@@ -25,8 +25,8 @@ pub enum Setting {
 
 const UPDATES: &str = "Look for updates";
 const UPDATES_ON: &str = "When Oryn starts, and every four hours while it is open.";
-const NO_UPDATES: &str = "Oryn does not look for updates now, because the environment variable \
-    ORYN_NO_UPDATE_CHECK is set. Start it without the variable to choose here.";
+const NO_UPDATES: &str = "This Oryn does not look for updates. It never does while the \
+    environment variable ORYN_NO_UPDATE_CHECK is set.";
 
 /// The Settings panel, in the middle of the window.
 pub(crate) struct SettingsPanel {
@@ -42,17 +42,14 @@ impl SettingsPanel {
 
     /// Opens the panel with the keyboard in it.
     pub fn open(ui: &mut Ui, kit: &Kit, settings: &Settings) -> SettingsPanel {
-        let (panel, close) = (Slot::default(), Slot::default());
+        let panel = Slot::default();
         let (updates, trouble) = (Switch::default(), Slot::default());
         let top = div()
             .flex_row()
             .items_center()
             .justify_between()
             .child(title("Settings"))
-            .child(
-                kit.icon_button(Glyph::Close, 14., "Close", Message::CloseSettings)
-                    .slot(&close),
-            );
+            .child(kit.icon_button(Glyph::Close, 14., "Close", Message::CloseSettings));
         let row = match settings.updates {
             Some(_) => {
                 let switch = updates.el(kit, UPDATES, UPDATES_ON, Message::ToggleUpdates);
@@ -64,6 +61,8 @@ impl SettingsPanel {
             .panel("Settings", 14.)
             .slot(&panel)
             .role(Role::Dialog)
+            .focusable()
+            .tab_index(-1)
             .w(Self::WIDTH)
             .style(|s| s.max_size.width = LengthPercentageAuto::Percent(1.))
             .flex_col()
@@ -79,7 +78,7 @@ impl SettingsPanel {
                     .text_color(kit.colors.danger)
                     .hidden(),
             );
-        let inbox = kit.inbox.clone();
+        let (inbox, inner) = (kit.inbox.clone(), panel.clone());
         let veil = div()
             .size_full()
             .flex_row()
@@ -88,7 +87,7 @@ impl SettingsPanel {
             .p(20.)
             .bg(VEIL)
             .on_press(move |ui, _, press| {
-                let inside = ui.bounds(at(&panel));
+                let inside = ui.bounds(at(&inner));
                 let beside = !inside.is_some_and(|panel| panel.contains(press.pos));
                 if beside && press.button == PointerButton::Primary {
                     inbox.send(ui, Message::CloseSettings);
@@ -103,7 +102,8 @@ impl SettingsPanel {
             ..Default::default()
         };
         let node = ui.open_overlay(veil, overlay);
-        ui.focus(updates.node().unwrap_or_else(|| at(&close)));
+        // Not a control: Enter may still be held from the button that opened it.
+        ui.focus(at(&panel));
         let panel = SettingsPanel {
             kit: kit.clone(),
             node,

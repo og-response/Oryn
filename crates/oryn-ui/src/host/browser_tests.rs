@@ -2,7 +2,7 @@ use std::sync::Mutex;
 use std::sync::atomic::AtomicUsize;
 
 use organza::text::FakeText;
-use organza::{AccessValue, Role, div, size};
+use organza::{AccessNode, AccessValue, Role, div, size};
 
 use super::super::state::State;
 use super::*;
@@ -109,24 +109,24 @@ impl Desk {
         }
     }
 
+    fn switch_node(&self) -> Option<AccessNode> {
+        let mut tree = self.ui.access_tree().into_iter();
+        tree.find(|node| node.role == Role::Switch)
+    }
+
     /// Presses the switch in the Settings panel.
     fn switch(&mut self) {
-        let has_switch = |desk: &Desk| {
-            let mut tree = desk.ui.access_tree().into_iter();
-            tree.any(|node| node.role == Role::Switch)
-        };
-        if !has_switch(self) {
+        if self.switch_node().is_none() {
             self.press("cmd-,");
         }
-        assert!(self.press("enter"));
-        assert!(has_switch(self));
+        let switch = self.switch_node().expect("the switch");
+        self.ui.focus(switch.id);
+        assert!(self.press("space"));
     }
 
     /// What the switch says.
     fn switched(&self) -> AccessValue {
-        let mut tree = self.ui.access_tree().into_iter();
-        let switch = tree.find(|node| node.role == Role::Switch);
-        switch.expect("the switch").value
+        self.switch_node().expect("the switch").value
     }
 
     fn go_on(&mut self) {
@@ -738,7 +738,10 @@ fn the_panel_says_so_when_nothing_can_look_for_updates() {
     thread::sleep(Duration::from_millis(20));
     assert_eq!(looks.load(Ordering::SeqCst), 0);
     desk.press("cmd-,");
-    assert!(desk.shows("ORYN_NO_UPDATE_CHECK is set"));
+    // The window for development never looks, also without the variable.
+    assert!(desk.shows("This Oryn does not look for updates"));
+    assert!(desk.shows("while the environment variable ORYN_NO_UPDATE_CHECK is set"));
+    assert!(!desk.shows("because"));
     let tree = desk.ui.access_tree();
     assert!(tree.iter().all(|node| node.role != Role::Switch));
 }
