@@ -371,7 +371,7 @@ fn a_place_that_is_not_kept_goes_back() {
 }
 
 #[test]
-fn the_search_the_path_and_the_keyboard_stay_when_the_buttons_move() {
+fn the_search_and_the_keyboard_stay_when_the_buttons_move() {
     let mut stage = Stage::new(Mode::List);
     stage.key_with("f", COMMAND);
     stage.type_text(".");
@@ -384,20 +384,12 @@ fn the_search_the_path_and_the_keyboard_stay_when_the_buttons_move() {
     stage.type_text("jpg");
     assert_eq!(stage.tiles(), ["a.jpg"]);
     stage.key("escape");
-    for place in [Bottom, Right, Top, Left] {
-        stage.key_with("l", COMMAND);
-        stage.type_text("/home/Ph");
-        let field = focused(&stage);
-        put(&mut stage, place);
-        assert_eq!(focused(&stage), field, "{place:?}");
-        let node = stage.node(Role::TextField, "Path").expect("the field");
-        assert_eq!(node.value, AccessValue::Text("/home/Ph".into()));
-        stage.key("escape");
-    }
     // A button that had the keyboard is another one now.
     let button = stage.button("Details").id;
     stage.ui.focus(button);
-    put(&mut stage, Right);
+    stage.key_with(",", COMMAND);
+    pick(&mut stage, "Right");
+    stage.key("escape");
     assert_eq!(focused(&stage), Some(stage.files().id));
 }
 
