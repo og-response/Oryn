@@ -82,17 +82,8 @@ pub fn same_content(l: &Path, r: &Path) -> Result<bool, String> {
         }
     };
     let (ls, rs) = (facts(l)?, facts(r)?);
-    #[cfg(unix)]
-    let one_file = {
-        use std::os::unix::fs::MetadataExt;
-        (ls.dev(), ls.ino()) == (rs.dev(), rs.ino())
-    };
-    #[cfg(not(unix))]
-    let one_file = l == r;
-    if one_file || ls.len() != rs.len() {
-        return Ok(one_file);
-    }
-    Ok(!binary_differ(l, r)?)
+    // The number of a file says nothing, as some file systems give all of them one.
+    Ok(ls.len() == rs.len() && !binary_differ(l, r)?)
 }
 
 #[cfg(test)]
