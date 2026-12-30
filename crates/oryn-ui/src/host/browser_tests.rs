@@ -2,7 +2,7 @@ use std::sync::Mutex;
 use std::sync::atomic::AtomicUsize;
 
 use organza::text::FakeText;
-use organza::{div, size};
+use organza::{AccessValue, Role, div, size};
 
 use super::super::state::State;
 use super::*;
@@ -22,7 +22,10 @@ impl Desk {
     fn with(folder: &Path, files: FileView) -> Desk {
         let text = Box::new(FakeText::default());
         let mut ui = Ui::new(text, size(1200., 800.), 2., div().size_full());
-        let browser = Browser::new(&mut ui, folder, None, View::default(), files, || {});
+        let mut browser = Browser::new(&mut ui, folder, None, View::default(), files, || {});
+        let updates = Some(true);
+        browser.show_settings(&mut ui, Settings { updates });
+        browser.set = Some(Box::new(|_| Ok(())));
         Desk { ui, browser }
     }
 
@@ -104,6 +107,26 @@ impl Desk {
             thread::sleep(Duration::from_millis(2));
             self.frame();
         }
+    }
+
+    /// Presses the switch in the Settings panel.
+    fn switch(&mut self) {
+        let has_switch = |desk: &Desk| {
+            let mut tree = desk.ui.access_tree().into_iter();
+            tree.any(|node| node.role == Role::Switch)
+        };
+        if !has_switch(self) {
+            self.press("cmd-,");
+        }
+        assert!(self.press("enter"));
+        assert!(has_switch(self));
+    }
+
+    /// What the switch says.
+    fn switched(&self) -> AccessValue {
+        let mut tree = self.ui.access_tree().into_iter();
+        let switch = tree.find(|node| node.role == Role::Switch);
+        switch.expect("the switch").value
     }
 
     fn go_on(&mut self) {
@@ -537,4 +560,164 @@ fn a_folder_whose_watch_has_ended_gets_another_with_the_next_listing() {
     std::fs::write(Path::new(&here).join("two.txt"), "").expect("a file");
     desk.wait_for("two.txt");
     let _ = std::fs::remove_dir_all(root);
+}
+
+/// A source that answers when it is told to, and the number of its looks.
+fn slow(version: &'static str) -> (Look, Sender<()>, Arc<AtomicUsize>) {
+    let (go, gate) = channel::<()>();
+    let (gate, looks) = (Mutex::new(gate), Arc::new(AtomicUsize::new(0)));
+    let count = looks.clone();
+    let look = Arc::new(move || {
+        count.fetch_add(1, Ordering::SeqCst);
+        let _ = gate.lock().expect("the gate").recv();
+        Ok(Some(Newer {
+            version: version.into(),
+            install: Arc::new(|| Ok("/Oryn.app".into())),
+        }))
+    });
+    (look, go, looks)
+}
+
+#[test]
+fn the_switch_stops_the_looks_and_on_looks_at_once() {
+    for first in [Ok(None), Err("No network")] {
+        let mut desk = Desk::new();
+        let looks = desk.looks(vec![first, Ok(Some("9.9.9"))]);
+        desk.switch();
+        assert_eq!(desk.switched(), AccessValue::Toggled(false));
+        for wait in [LOOK_SOON, LOOK_AGAIN, 2 * LOOK_AGAIN] {
+            desk.after(wait);
+        }
+        assert_eq!(looks.load(Ordering::SeqCst), 1);
+        desk.switch();
+        assert_eq!(desk.switched(), AccessValue::Toggled(true));
+        desk.after(Duration::ZERO);
+        assert_eq!(looks.load(Ordering::SeqCst), 2);
+        desk.press("escape");
+        assert!(desk.shows("Update to 9.9.9"));
+    }
+}
+
+#[test]
+fn an_oryn_that_starts_with_the_switch_off_looks_only_once_it_is_on() {
+    let mut desk = Desk::new();
+    let updates = Some(false);
+    desk.browser
+        .show_settings(&mut desk.ui, Settings { updates });
+    let looks = Arc::new(AtomicUsize::new(0));
+    let count = looks.clone();
+    desk.browser.look_for_newer(Arc::new(move || {
+        count.fetch_add(1, Ordering::SeqCst);
+        Ok(None)
+    }));
+    desk.frame_at(Instant::now() + LOOK_AGAIN);
+    thread::sleep(Duration::from_millis(20));
+    assert_eq!(looks.load(Ordering::SeqCst), 0);
+    desk.switch();
+    desk.after(Duration::ZERO);
+    assert_eq!(looks.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn an_answer_that_comes_after_the_switch_is_off_offers_nothing() {
+    let mut desk = Desk::new();
+    let (look, go, looks) = slow("9.9.9");
+    desk.browser.look_for_newer(look);
+    desk.frame();
+    desk.switch();
+    go.send(()).expect("it waits");
+    desk.after(Duration::ZERO);
+    desk.press("escape");
+    assert!(!desk.shows("Update to"));
+    assert_eq!(looks.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn a_look_that_is_on_its_way_counts_when_the_switch_is_on_again() {
+    let mut desk = Desk::new();
+    let (look, go, looks) = slow("9.9.9");
+    desk.browser.look_for_newer(look);
+    desk.frame();
+    desk.switch();
+    desk.switch();
+    go.send(()).expect("it waits");
+    desk.after(Duration::ZERO);
+    desk.press("escape");
+    assert!(desk.shows("Update to 9.9.9"));
+    assert_eq!(looks.load(Ordering::SeqCst), 1);
+}
+
+#[test]
+fn the_switch_takes_back_an_offer_but_not_an_update_that_was_started() {
+    let mut desk = Desk::new();
+    let (go, gate) = channel::<()>();
+    let gate = Mutex::new(gate);
+    desk.offer(move || {
+        let _ = gate.lock().expect("the gate").recv();
+        Ok("/Oryn.app".into())
+    });
+    desk.switch();
+    desk.press("escape");
+    assert!(!desk.shows("Update to 9.9.9"));
+    desk.switch();
+    desk.press("escape");
+    desk.wait_for("Update to 9.9.9");
+    desk.go_on();
+    desk.switch();
+    desk.press("escape");
+    go.send(()).expect("it goes on");
+    desk.wait_for("Restart to update");
+    desk.switch();
+    desk.switch();
+    desk.press("escape");
+    assert!(desk.shows("Restart to update"));
+}
+
+#[test]
+fn a_setting_that_is_not_kept_goes_back_and_says_why() {
+    let mut desk = Desk::new();
+    let looks = desk.looks(vec![Ok(None), Ok(None)]);
+    desk.browser.set = Some(Box::new(|_| Err("The disk is full".into())));
+    desk.switch();
+    assert_eq!(desk.switched(), AccessValue::Toggled(true));
+    let words = "The setting stays as it was. The disk is full";
+    assert!(desk.shows(words));
+    desk.after(LOOK_AGAIN);
+    assert_eq!(looks.load(Ordering::SeqCst), 2, "it still looks");
+    desk.browser.set = Some(Box::new(|_| Ok(())));
+    desk.switch();
+    assert_eq!(desk.switched(), AccessValue::Toggled(false));
+    assert!(!desk.shows(words));
+}
+
+#[test]
+fn a_setting_is_kept_as_the_switch_shows_it() {
+    let mut desk = Desk::new();
+    let asked = Arc::new(Mutex::new(Vec::new()));
+    let heard = asked.clone();
+    desk.browser.set = Some(Box::new(move |setting| {
+        heard.lock().unwrap().push(setting);
+        Ok(())
+    }));
+    desk.switch();
+    desk.switch();
+    let right = [Setting::Updates(false), Setting::Updates(true)];
+    assert_eq!(*asked.lock().unwrap(), right);
+}
+
+#[test]
+fn the_panel_says_so_when_nothing_can_look_for_updates() {
+    let mut desk = Desk::new();
+    let updates = None;
+    desk.browser
+        .show_settings(&mut desk.ui, Settings { updates });
+    let (look, _go, looks) = slow("9.9.9");
+    desk.browser.look_for_newer(look);
+    desk.frame_at(Instant::now() + LOOK_AGAIN);
+    thread::sleep(Duration::from_millis(20));
+    assert_eq!(looks.load(Ordering::SeqCst), 0);
+    desk.press("cmd-,");
+    assert!(desk.shows("ORYN_NO_UPDATE_CHECK is set"));
+    let tree = desk.ui.access_tree();
+    assert!(tree.iter().all(|node| node.role != Role::Switch));
 }

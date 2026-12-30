@@ -7,21 +7,45 @@ use oryn_core::favorites::Favorites;
 use oryn_core::plain_error::plain_error;
 use oryn_core::settings::Settings;
 use oryn_core::update::{Plan, Release};
+use oryn_ui::Setting;
 use oryn_ui::host::{self, Look, Newer, Start};
 
 use crate::update::{GitHubUpdates, UpdateSource};
 
 pub fn run() -> ! {
-    let settings = Settings::load();
-    let looks = settings.check_updates && std::env::var_os("ORYN_NO_UPDATE_CHECK").is_none();
+    let can_look = std::env::var_os("ORYN_NO_UPDATE_CHECK").is_none();
     host::run(Start {
         folder: std::env::args_os().nth(1).map(PathBuf::from),
-        last: settings.left.map(PathBuf::from),
         pins: pins(),
         pin: Some(Box::new(pin)),
-        updates: looks.then(|| look_in(Arc::new(GitHubUpdates::default()))),
-        ..Start::default()
+        ..start(Settings::load(), can_look)
     })
+}
+
+/// What the window gets from the saved settings. Unless it `can_look`, it looks for no updates,
+/// whatever is saved.
+fn start(settings: Settings, can_look: bool) -> Start {
+    Start {
+        last: settings.left.map(PathBuf::from),
+        updates: can_look.then(|| look_in(Arc::new(GitHubUpdates::default()))),
+        settings: oryn_ui::Settings {
+            updates: can_look.then_some(settings.check_updates),
+        },
+        set: Some(Box::new(set)),
+        ..Start::default()
+    }
+}
+
+fn set(setting: Setting) -> Result<(), String> {
+    let file = Settings::path().ok_or("There is no folder to keep it in")?;
+    change_setting(&file, setting).map_err(|error| plain_error(&error.to_string()))
+}
+
+/// Changes one value in `file`, which another Oryn may have changed since this one read it.
+fn change_setting(file: &Path, setting: Setting) -> io::Result<()> {
+    match setting {
+        Setting::Updates(on) => Settings::save_check_updates(file, on),
+    }
 }
 
 /// The saved favourites. A list that the user has emptied stays empty.
@@ -204,6 +228,51 @@ mod tests {
         let file = room.0.join("file").join("favorites.json");
         std::fs::write(room.0.join("file"), "").expect("a file");
         assert!(change_favourites(&file, Path::new("/a"), true, &[]).is_err());
+    }
+
+    #[test]
+    fn a_change_of_the_settings_keeps_what_another_window_saved() {
+        let room = Room::new("two-settings");
+        let file = room.0.join("settings.json");
+        let mut other = Settings::load_from(&file);
+        change_setting(&file, Setting::Updates(false)).expect("it is kept");
+        assert!(!Settings::load_from(&file).check_updates, "a new file");
+        // The other window started before that, and saves a value that this one does not show.
+        other.tray = 5;
+        other.save_to(&file).expect("it is kept");
+        change_setting(&file, Setting::Updates(false)).expect("it is kept");
+        let kept = Settings::load_from(&file);
+        assert_eq!((kept.tray, kept.check_updates), (5, false));
+    }
+
+    #[test]
+    fn settings_that_are_damaged_stay_as_they_are_and_the_user_is_told() {
+        let room = Room::new("damaged-settings");
+        let file = room.0.join("settings.json");
+        std::fs::write(&file, "{ \"tray\": 5, ").expect("a file");
+        let error = change_setting(&file, Setting::Updates(false)).expect_err("it is damaged");
+        assert!(error.to_string().contains("settings.json is damaged"));
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "{ \"tray\": 5, ");
+    }
+
+    #[test]
+    fn the_window_starts_with_the_saved_choice_and_can_look_later_when_it_is_off() {
+        for on in [true, false] {
+            let saved = Settings {
+                check_updates: on,
+                ..Settings::default()
+            };
+            let start = start(saved, true);
+            assert_eq!(start.settings.updates, Some(on));
+            assert!(start.updates.is_some() && start.set.is_some());
+        }
+    }
+
+    #[test]
+    fn nothing_looks_for_updates_when_the_environment_says_no() {
+        let start = start(Settings::default(), false);
+        assert!(start.updates.is_none());
+        assert_eq!(start.settings.updates, None);
     }
 
     #[test]

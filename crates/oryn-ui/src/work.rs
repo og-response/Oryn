@@ -2,6 +2,7 @@
 //! does it and tells how it went.
 
 use crate::folder::Place;
+use crate::settings::Setting;
 
 /// Files and folders of one folder, by their names.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -59,6 +60,11 @@ pub enum Work {
         folder: Place,
         on: bool,
     },
+    /// Keep a value that the user changed in the Settings panel. The host answers
+    /// with [`Window::set_settings`].
+    ///
+    /// [`Window::set_settings`]: crate::Window::set_settings
+    Set(Setting),
     /// Stop what is being done.
     Stop,
     /// The answer to [`Window::ask`]: what to do with each of the files, or

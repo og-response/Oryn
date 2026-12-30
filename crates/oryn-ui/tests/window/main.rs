@@ -6,6 +6,7 @@ mod folders;
 mod header;
 mod panes;
 mod pictures;
+mod settings;
 mod stage;
 mod view;
 mod work;

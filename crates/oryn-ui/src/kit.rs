@@ -1,6 +1,6 @@
 //! The controls the parts of the window are made of.
 
-use organza::style::Display;
+use organza::style::{AlignContent, Display};
 use organza::{
     AccessValue, Color, El, FONT_SEMIBOLD, NodeId, Role, Slot, Ui, div, icon as icon_el, point,
     span, text,
@@ -208,6 +208,49 @@ impl Segments {
                 });
             });
         }
+    }
+}
+
+/// A switch that is on or off. It shows what it is told to, and a press only
+/// sends its message.
+#[derive(Default)]
+pub(crate) struct Switch {
+    track: Slot,
+}
+
+impl Switch {
+    /// The switch, with more about it for a screen reader.
+    pub fn el(&self, kit: &Kit, label: &str, help: &str, message: Message) -> El {
+        kit.control(label, message)
+            .slot(&self.track)
+            .role(Role::Switch)
+            .access_help(help)
+            .w(44.)
+            .h(24.)
+            .px(3.)
+            .rounded(12.)
+            .focus_ring(kit.colors.accent, 2., 2.)
+            .child(div().size(18.).rounded_full().bg(Color::WHITE))
+    }
+
+    /// The node of the switch, once it is mounted.
+    pub fn node(&self) -> Option<NodeId> {
+        self.track.get()
+    }
+
+    pub fn show(&self, ui: &mut Ui, kit: &Kit, on: bool) {
+        let track = at(&self.track);
+        let color = if on { kit.colors.fill } else { kit.colors.dim };
+        ui.set_access(track, |a| a.value = AccessValue::Toggled(on));
+        ui.set_paint(track, |p| p.bg = color);
+        ui.set_hover(track, |h| h.bg = Some(color.opacity(0.9)));
+        ui.set_style(track, |s| {
+            s.justify_content = if on {
+                AlignContent::FLEX_END
+            } else {
+                AlignContent::FLEX_START
+            };
+        });
     }
 }
 

@@ -10,7 +10,8 @@ use organza::{
 };
 use organza_files::{Entry, ListingBuilder};
 use oryn_ui::{
-    Crumb, FileView, Folder, Mode, Place, PlaceGroup, PlaceKind, SidebarPlace, View, Window,
+    Crumb, FileView, Folder, Mode, Place, PlaceGroup, PlaceKind, Settings, SidebarPlace, View,
+    Window,
 };
 
 pub const SHIFT: KeyModifiers = KeyModifiers {
@@ -312,6 +313,14 @@ impl Stage {
 
     pub fn open_view_panel(&mut self) {
         self.click_at(self.view_button());
+    }
+
+    /// Opens the Settings panel with the key, where the update check has this value.
+    pub fn open_settings(&mut self, updates: Option<bool>) {
+        let settings = Settings { updates };
+        self.window.set_settings(&mut self.ui, settings, None);
+        self.key_with(",", COMMAND);
+        assert!(self.node(Role::Dialog, "Settings").is_some());
     }
 
     pub fn click(&mut self, label: &str) {
