@@ -15,8 +15,9 @@ use crate::view::Mode;
 const HEIGHT: f32 = 34.;
 /// The most folders of a path that are shown, in a wide window and in a narrow one.
 const CRUMBS: [usize; 2] = [4, 1];
-/// The width of the search, in a wide window and in a narrow one.
-const SEARCH: [f32; 2] = [238., 160.];
+/// The width of the search in a wide window, in one where it makes room for
+/// the button for two panes, and in a narrow one.
+const SEARCH: [f32; 3] = [238., 190., 160.];
 
 pub(crate) struct Toolbar {
     kit: Kit,
@@ -32,6 +33,8 @@ pub(crate) struct Toolbar {
     view_icon: Slot,
     view_word: Slot,
     panes: Slot,
+    /// The word on that button, beside the sidebar.
+    panes_word: Slot,
     details: Slot,
 }
 
@@ -49,6 +52,7 @@ impl Toolbar {
             view_icon: Slot::default(),
             view_word: Slot::default(),
             panes: Slot::default(),
+            panes_word: Slot::default(),
             details: Slot::default(),
         }
     }
@@ -155,7 +159,7 @@ impl Toolbar {
             Look::Plain => self
                 .button("Two panes", Message::TogglePanes)
                 .child(kit.icon(Glyph::Panes, 17.))
-                .child(text("Two panes").whitespace_nowrap()),
+                .child(text("Two panes").slot(&self.panes_word).whitespace_nowrap()),
             Look::Capsules => kit
                 .icon_button(Glyph::Panes, 17., "Two panes", Message::TogglePanes)
                 .rounded(self.round(7.)),
@@ -195,12 +199,21 @@ impl Toolbar {
         }
     }
 
-    /// Leaves out what a narrow window has no room for.
-    pub fn fit(&self, ui: &mut Ui, wide: bool, panes: bool, details: bool) {
+    /// Leaves out what a narrow window has no room for. `word` is the one on
+    /// the button for two panes.
+    pub fn fit(&self, ui: &mut Ui, [wide, word]: [bool; 2], panes: bool, details: bool) {
         show(ui, at(&self.panes), Display::Flex, panes);
+        if let Some(text) = self.panes_word.get() {
+            show(ui, text, Display::Block, word);
+        }
         show(ui, at(&self.details), Display::Flex, details);
+        let search = match (wide, panes && !word) {
+            (false, _) => SEARCH[2],
+            (true, true) => SEARCH[1],
+            (true, false) => SEARCH[0],
+        };
         ui.set_style(at(&self.search_box), |s| {
-            s.size.width = Dimension::Length(SEARCH[usize::from(!wide)]);
+            s.size.width = Dimension::Length(search);
         });
     }
 

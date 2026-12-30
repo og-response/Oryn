@@ -36,6 +36,9 @@ use pane::{Pane, Pick};
 /// stands beside them gives way.
 const FILES: f32 = 480.;
 const PANE: f32 = 440.;
+/// The least width beside the sidebar where the button for two panes has its
+/// word. In less the word would take the room of the path.
+const WORDS: f32 = 1040.;
 
 /// A folder the host should list. It answers with [`Window::listed`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -123,6 +126,8 @@ struct Beside {
     details_fit: bool,
     /// Whether the rows above and below the files have room for all controls.
     wide: bool,
+    /// Whether the button for two panes has room for its word.
+    word: bool,
 }
 
 impl Beside {
@@ -143,6 +148,7 @@ impl Beside {
             sidebar_fit,
             details_fit,
             wide: main - FILES >= details::WIDTH,
+            word: main >= WORDS,
         }
     }
 
@@ -862,6 +868,7 @@ impl Window {
             sidebar_fit,
             details_fit,
             wide,
+            word,
             ..
         } = self.beside;
         self.parts.sidebar.show(ui, sidebar);
@@ -872,7 +879,7 @@ impl Window {
         self.parts.details.show(ui, details);
         self.show_view(ui);
         let toolbar = &self.parts.header.toolbar;
-        toolbar.fit(ui, wide, two_fit, details_fit);
+        toolbar.fit(ui, [wide, word], two_fit, details_fit);
         self.parts.status.fit(ui, wide);
         self.show_path(ui);
         self.show_selection(ui);

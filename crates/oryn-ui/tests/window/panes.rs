@@ -856,3 +856,21 @@ fn the_sidebar_is_offered_when_there_is_room_for_it() {
     stage.click("Show sidebar");
     assert!(stage.node(Role::Group, "Places").is_some());
 }
+
+#[test]
+fn the_button_leaves_the_path_its_room() {
+    let mut stage = Stage::new(Mode::List);
+    for sidebar in ["shown", "hidden"] {
+        if sidebar == "hidden" {
+            stage.click("Hide sidebar");
+        }
+        for width in (880..=1440).step_by(10) {
+            resize(&mut stage, width as f32);
+            let path = stage.node(Role::Group, "Path").expect("the path").bounds;
+            assert!(path.w >= 230., "{} at {width}, {sidebar}", path.w);
+            let button = stage.button("Two panes").bounds.w;
+            let word = sidebar == "shown" && width >= 1264;
+            assert_eq!(button > 60., word, "at {width}, {sidebar}");
+        }
+    }
+}
