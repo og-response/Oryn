@@ -1,7 +1,7 @@
-//! The places on the left: home, pinned folders, disks and servers.
+//! The places on the left: home, favourites, disks and servers.
 
 use organza::style::{Display, LengthPercentage};
-use organza::{AccessValue, Color, El, FONT_SEMIBOLD, Role, Slot, Ui, div, text};
+use organza::{AccessValue, Color, El, FONT_SEMIBOLD, PointerButton, Role, Slot, Ui, div, text};
 
 use crate::header::{ROW, beside_buttons, moves_window};
 use crate::icons::Glyph;
@@ -32,6 +32,8 @@ pub struct SidebarPlace {
     pub path: String,
     /// A word after the label, such as the size of a disk.
     pub note: String,
+    /// Whether it is one of the Favourites, which the user can take away.
+    pub pinned: bool,
 }
 
 /// Places under a title. The first group has none.
@@ -143,7 +145,18 @@ impl Sidebar {
             let slot = Slot::default();
             self.places.push((place.path.clone(), slot.clone()));
             let visit = Message::Visit(place.path.clone());
-            item(kit, place.kind.glyph(), &place.label, &place.note, visit).slot(&slot)
+            let item = item(kit, place.kind.glyph(), &place.label, &place.note, visit);
+            let (inbox, path) = (kit.inbox.clone(), place.path.clone());
+            item.slot(&slot).when(place.pinned, |el| {
+                el.on_press(move |ui, _, press| {
+                    let menu = press.button == PointerButton::Secondary;
+                    if menu {
+                        let (path, at) = (path.clone(), press.pos);
+                        inbox.send(ui, Message::PlaceMenu { path, at });
+                    }
+                    menu
+                })
+            })
         });
         div()
             .flex_col()

@@ -1,7 +1,7 @@
 //! What the window asks the host to do with files, and what it says about it.
 
 use organza::{AccessValue, EditCommand, KeyModifiers, PointerButton, Role};
-use oryn_ui::{Choice, Clash, Clashes, Facts, Mode, Outcome, Selected, Work};
+use oryn_ui::{Choice, Clash, Clashes, Facts, Mode, Outcome, Place, Selected, Work};
 
 use crate::stage::{COMMAND, SHIFT, Stage};
 
@@ -146,6 +146,87 @@ fn the_menu_and_the_row_at_the_bottom_ask_for_the_same() {
     assert_eq!(stage.window.next_work(), Some(trash));
     stage.click("Rename");
     assert_eq!(dialog(&stage).as_deref(), Some("Rename"));
+}
+
+/// Adds the folder "name" of the home folder to the Favourites.
+fn pin(name: &str) -> Option<Work> {
+    let folder = Place::Inside {
+        parent: "/home".into(),
+        name: name.into(),
+    };
+    Some(Work::Pin { folder, on: true })
+}
+
+/// Takes the favourite with this path away.
+fn unpin(path: &str) -> Option<Work> {
+    let folder = Place::At(path.into());
+    Some(Work::Pin { folder, on: false })
+}
+
+#[test]
+fn the_key_adds_the_selected_folder_to_the_favourites_or_else_the_open_one() {
+    let mut stage = Stage::new(Mode::List);
+    let press = |stage: &mut Stage| {
+        stage.key_with("d", COMMAND);
+        stage.window.next_work()
+    };
+    let open = Work::Pin {
+        folder: Place::At("/home".into()),
+        on: true,
+    };
+    assert_eq!(press(&mut stage), Some(open.clone()));
+    stage.click("Photos");
+    assert_eq!(press(&mut stage), pin("Photos"));
+    stage.click("Work");
+    let kept = unpin("/home/Work/");
+    assert_eq!(press(&mut stage), kept, "with the path it is kept with");
+    for others in [&["b.txt"][..], &["Photos", "Work"]] {
+        select(&mut stage, others);
+        assert_eq!(press(&mut stage), Some(open.clone()), "{others:?}");
+    }
+    stage.window.visit("/home/Work");
+    stage.settle();
+    assert_eq!(press(&mut stage), kept);
+}
+
+#[test]
+fn the_menus_add_a_folder_to_the_favourites_and_take_it_away() {
+    let mut stage = Stage::new(Mode::List);
+    let (add, remove) = ("Add to Favourites", "Remove from Favourites");
+    let choose = |stage: &mut Stage, at, title| {
+        stage.press_with(PointerButton::Secondary, at);
+        let item = stage.node(Role::MenuItem, title).expect(title);
+        stage.click_at(item.bounds.center());
+        stage.window.next_work()
+    };
+    let at = stage.middle("Photos");
+    assert_eq!(choose(&mut stage, at, add), pin("Photos"));
+    let at = stage.middle("Work");
+    assert_eq!(choose(&mut stage, at, remove), unpin("/home/Work/"));
+    let at = stage.middle("b.txt");
+    stage.press_with(PointerButton::Secondary, at);
+    assert!(stage.node(Role::MenuItem, add).is_none(), "it is a file");
+    stage.key("escape");
+    // The tab has no folder, and the sidebar works all the same.
+    stage.window.visit("/gone");
+    stage.settle();
+    let at = stage.middle("My work");
+    assert_eq!(choose(&mut stage, at, remove), unpin("/home/Work/"));
+    let at = stage.middle("Home");
+    stage.press_with(PointerButton::Secondary, at);
+    assert!(stage.node(Role::MenuItem, remove).is_none());
+}
+
+#[test]
+fn the_keyboard_goes_on_in_the_files_when_its_favourite_is_taken_away() {
+    let mut stage = Stage::new(Mode::List);
+    let place = stage.button("My work").id;
+    stage.ui.focus(place);
+    stage.window.set_places(&mut stage.ui, Vec::new());
+    stage.settle();
+    assert!(stage.node(Role::Button, "My work").is_none());
+    let files = stage.node(Role::List, "Files").expect("the files");
+    assert_eq!(stage.ui.focused(), Some(files.id));
 }
 
 #[test]

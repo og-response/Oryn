@@ -1,6 +1,6 @@
 //! An open folder, and the tab that shows it.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use organza_files::{Listing, Sort, local_time};
 
@@ -34,6 +34,15 @@ pub enum Place {
         parent: String,
         name: String,
     },
+}
+
+impl Place {
+    pub(crate) fn path(&self) -> PathBuf {
+        match self {
+            Place::At(path) => path.into(),
+            Place::Inside { parent, name } => Path::new(parent).join(name),
+        }
+    }
 }
 
 /// Which files of a folder are shown, and in what order.

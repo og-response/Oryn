@@ -7,14 +7,14 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::system::MAC;
 use crate::{
-    Crumb, FileView, Folder, ListRequest, PictureRequest, PictureTicket, Place, PlaceGroup,
-    PlaceKind, Selected, SidebarPlace, View, Window, Work, items,
+    Crumb, FileView, Folder, ListRequest, PictureRequest, PictureTicket, PlaceGroup, PlaceKind,
+    Selected, SidebarPlace, View, Window, Work, items,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
 
 use super::work::{News, Task, Worker};
-use super::{Look, Newer, note};
+use super::{Look, Newer, Pin, note};
 
 const PICTURES: usize = 2;
 const REST: u32 = 9;
@@ -115,7 +115,9 @@ pub struct Browser {
     pub window: Window,
     pub notes: Option<PathBuf>,
     pub leaves: Option<Leave>,
+    pub pin: Option<Pin>,
     pins: Option<Vec<PathBuf>>,
+    disks: Vec<(String, PathBuf)>,
     disks_at: Option<Instant>,
     cut: Vec<PathBuf>,
     update: Update,
@@ -138,7 +140,7 @@ impl Browser {
     ) -> Browser {
         let home = home();
         let root = home.ancestors().last().unwrap_or(&home);
-        let disks = [(root_name(root), root.to_path_buf())];
+        let disks = vec![(root_name(root), root.to_path_buf())];
         let mut window = Window::new(ui, places(pins, &disks), view, files);
         window.visit(folder.to_string_lossy());
         let (sender, answers) = channel();
@@ -146,7 +148,9 @@ impl Browser {
             window,
             notes: None,
             leaves: None,
+            pin: None,
             pins: pins.map(<[_]>::to_vec),
+            disks,
             disks_at: None,
             cut: Vec::new(),
             update: Update::None,
@@ -271,10 +275,40 @@ impl Browser {
             },
             Work::Trash(files) => Task::Trash(paths(&files)),
             Work::Undo(number) => Task::Undo(number),
+            Work::Pin { folder, on } => return self.pin(ui, &folder.path(), on),
             Work::Update => return self.go_on_with_update(ui),
             Work::Quit => return self.leaves = Some(Leave::Quit),
         };
         self.start(task);
+    }
+
+    fn pin(&mut self, ui: &mut Ui, folder: &Path, on: bool) {
+        let usual = || usual_folders().into_iter().map(|(_, path)| path).collect();
+        let shown = self.pins.clone().unwrap_or_else(usual);
+        let pinned = match &self.pin {
+            Some(pin) => pin(folder, on, &shown),
+            None => Err("This window does not keep them".into()),
+        };
+        let words = match pinned {
+            Ok(pins) => {
+                self.pins = Some(pins);
+                self.show_places(ui);
+                let name = folder.file_name().unwrap_or(folder.as_os_str());
+                let name = name.to_string_lossy();
+                if on {
+                    format!("Added {name} to Favourites")
+                } else {
+                    format!("Removed {name} from Favourites")
+                }
+            }
+            Err(why) => format!("The Favourites stay as they were. {why}"),
+        };
+        self.window.say(ui, words);
+    }
+
+    fn show_places(&mut self, ui: &mut Ui) {
+        let places = places(self.pins.as_deref(), &self.disks);
+        self.window.set_places(ui, places);
     }
 
     fn start(&mut self, task: Task) {
@@ -328,10 +362,7 @@ impl Browser {
         if !request.again {
             self.look_for_disks();
         }
-        let path = match request.place {
-            Place::At(path) => PathBuf::from(path),
-            Place::Inside { parent, name } => Path::new(&parent).join(name),
-        };
+        let path = request.place.path();
         let name = path.to_string_lossy().to_string();
         let last = self.watched.iter().find(|w| w.path == name);
         let rest = last.filter(|_| request.again).map_or(Duration::ZERO, |w| {
@@ -407,9 +438,10 @@ impl Browser {
                 self.offer(ui, Update::Newer(newer));
                 self.window.say(ui, format!("Oryn is not updated. {why}"));
             }
-            Answer::Disks(disks) => self
-                .window
-                .set_places(ui, places(self.pins.as_deref(), &disks)),
+            Answer::Disks(disks) => {
+                self.disks = disks;
+                self.show_places(ui);
+            }
             Answer::Work(News::Working(words)) => self.window.working(ui, words),
             Answer::Work(News::Ask(clashes)) => self.window.ask(ui, clashes),
             Answer::Work(News::Done(outcome)) => {
@@ -520,33 +552,42 @@ fn root_name(root: &Path) -> String {
     }
 }
 
-fn places(pins: Option<&[PathBuf]>, disks: &[(String, PathBuf)]) -> Vec<PlaceGroup> {
-    let place = |kind, label: &str, path: &Path| SidebarPlace {
-        kind,
-        label: label.into(),
-        path: path.to_string_lossy().into(),
-        note: String::new(),
-    };
-    let group = |title: &str, places| PlaceGroup {
-        title: title.into(),
-        places,
-    };
-    let home = home();
+/// What stands in the sidebar for a user who has no Favourites of their own.
+fn usual_folders() -> Vec<(PlaceKind, PathBuf)> {
     let usual = [
         (PlaceKind::Desktop, UserFolder::Desktop),
         (PlaceKind::Documents, UserFolder::Documents),
         (PlaceKind::Downloads, UserFolder::Downloads),
         (PlaceKind::Pictures, UserFolder::Pictures),
     ];
-    let usual = usual
-        .into_iter()
-        .filter_map(|(kind, which)| Some((kind, user_folder(which)?)));
-    let usual: Vec<_> = usual.collect();
+    let there = usual.into_iter();
+    there
+        .filter_map(|(kind, which)| Some((kind, user_folder(which)?)))
+        .collect()
+}
+
+fn places(pins: Option<&[PathBuf]>, disks: &[(String, PathBuf)]) -> Vec<PlaceGroup> {
+    let place = |kind, label: &str, path: &Path| SidebarPlace {
+        kind,
+        label: label.into(),
+        path: path.to_string_lossy().into(),
+        note: String::new(),
+        pinned: false,
+    };
+    let group = |title: &str, places| PlaceGroup {
+        title: title.into(),
+        places,
+    };
+    let home = home();
+    let usual = usual_folders();
     let pin = |path: &PathBuf| {
         let known = usual.iter().find(|(_, usual)| usual == path);
         let kind = known.map_or(PlaceKind::Folder, |(kind, _)| *kind);
         let name = path.file_name().unwrap_or(path.as_os_str());
-        place(kind, &name.to_string_lossy(), path)
+        SidebarPlace {
+            pinned: true,
+            ..place(kind, &name.to_string_lossy(), path)
+        }
     };
     let pinned = match pins {
         Some(pins) => pins.iter().map(pin).collect(),
@@ -554,7 +595,7 @@ fn places(pins: Option<&[PathBuf]>, disks: &[(String, PathBuf)]) -> Vec<PlaceGro
     };
     let mut groups = vec![
         group("", vec![place(PlaceKind::Home, "Home", &home)]),
-        group("Pinned", pinned),
+        group("Favourites", pinned),
         group(
             "Disks and servers",
             disks

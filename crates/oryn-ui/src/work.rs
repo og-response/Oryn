@@ -1,6 +1,8 @@
 //! What the user wants done, mostly with files. The window only asks: the host
 //! does it and tells how it went.
 
+use crate::folder::Place;
+
 /// Files and folders of one folder, by their names.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Selected {
@@ -47,6 +49,11 @@ pub enum Work {
     /// Take back the last thing that was done, if it is the one with this
     /// number: see [`Outcome::undo`].
     Undo(Option<u64>),
+    /// Add a folder to the Favourites in the sidebar, or take it away.
+    Pin {
+        folder: Place,
+        on: bool,
+    },
     /// Stop what is being done.
     Stop,
     /// The answer to [`Window::ask`]: what to do with each of the files, or

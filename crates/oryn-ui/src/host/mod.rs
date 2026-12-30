@@ -26,12 +26,18 @@ pub use organza_macos::PageAlloc;
 pub struct Start {
     pub folder: Option<PathBuf>,
     pub last: Option<PathBuf>,
-    /// The folders in the sidebar, or none to show the usual ones.
+    /// The Favourites in the sidebar, or none to show the usual folders.
     pub pins: Option<Vec<PathBuf>>,
+    pub pin: Option<Pin>,
     pub updates: Option<Look>,
     pub theme: Option<Theme>,
     pub mode: Option<Mode>,
 }
+
+/// Adds a folder to the Favourites that are kept, or takes it away, and returns
+/// them all. They start as the folders in the last argument when none are kept
+/// yet. The window waits for it.
+pub type Pin = Box<dyn Fn(&Path, bool, &[PathBuf]) -> Result<Vec<PathBuf>, String>>;
 
 /// Looks for an Oryn that is newer than this one. It may take a while.
 pub type Look = Arc<dyn Fn() -> Result<Option<Newer>, String> + Send + Sync>;
@@ -71,6 +77,7 @@ pub fn run(start: Start) -> ! {
         let wake = || organza_desktop::on_main(|ui| ui.wake_at(Instant::now()));
         let mut browser = Browser::new(ui, &folder, start.pins.as_deref(), view, files, wake);
         browser.notes = Some(notes.clone());
+        browser.pin = start.pin;
         if let Some(look) = start.updates {
             browser.look_for_newer(look);
         }

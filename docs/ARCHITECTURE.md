@@ -28,7 +28,7 @@ graph TD
 
 The window uses `favorites`, `settings` and `update` of it so far. All else waits there, tested, for the tools to come back.
 
-`crates/oryn-app` (edition 2024) is the program. `start.rs` starts the window of `crates/oryn-ui` and gives it the saved favourites, the last folder and the updates. `update.rs` fetches them from GitHub.
+`crates/oryn-app` (edition 2024) is the program. `start.rs` starts the window of `crates/oryn-ui` and gives it the saved favourites, the last folder and the updates, and saves the favourites that the user changes. `update.rs` fetches them from GitHub.
 
 `crates/oryn-ui` (edition 2024) is the window. It shows and orders folders, finds names, previews pictures, and copies, moves, renames and trashes files, with Undo. The crate stands apart from the workspace, with a `Cargo.lock` of its own, because it needs none of the packages of the other two crates, and nothing but Organza:
 

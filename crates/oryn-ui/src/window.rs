@@ -5,6 +5,7 @@ mod jobs;
 mod pane;
 
 use std::collections::VecDeque;
+use std::path::Path;
 
 use organza::{
     App, FrameInfo, Image, Key, NodeId, PointerButton, PressEvent, Rect, Size, Slot, Ui, div,
@@ -15,7 +16,7 @@ use crate::files::Files;
 use crate::folder::{Arrival, Folder, Open, Place, Travel};
 use crate::header::{Header, Look};
 use crate::icons::Icons;
-use crate::kind::is_picture;
+use crate::kind::{is_app, is_picture};
 use crate::kit::{Kit, at, page};
 use crate::menus;
 use crate::message::{Inbox, Message, Step, for_key};
@@ -23,8 +24,9 @@ use crate::panels::ViewPanel;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
 use crate::sidebar::{self, PlaceGroup, Sidebar};
 use crate::status::{Offer, Status};
-use crate::system::MAC;
+use crate::system::{MAC, folded};
 use crate::view::{FileView, ICON, View};
+use crate::work::Work;
 use jobs::Jobs;
 use pane::{Pane, Pick};
 
@@ -215,10 +217,15 @@ impl Window {
     /// Shows other places in the sidebar.
     pub fn set_places(&mut self, ui: &mut Ui, places: Vec<PlaceGroup>) {
         if places != self.places {
+            let focused = ui.focused().is_some();
             self.places = places;
             self.parts.sidebar.fill(ui, &self.places);
             let open = self.pane.open();
             self.parts.sidebar.mark(ui, open.path());
+            // The place that had the keyboard went.
+            if focused && ui.focused().is_none() {
+                self.pane.files.focus(ui);
+            }
         }
     }
 
@@ -429,6 +436,11 @@ impl Window {
             }
             Message::ShowHidden(hidden) => self.show_hidden(ui, hidden),
             Message::ToggleHidden => self.show_hidden(ui, !view.hidden),
+            Message::ToggleFavourite(folder) => self.toggle_favourite(folder),
+            Message::PlaceMenu { path, at } => {
+                let kit = &self.parts.kit;
+                kit.menus.open_menu(ui, at, menus::place(&kit.inbox, path));
+            }
             Message::ToggleViewPanel => {
                 let button = self.parts.header.toolbar.view_button();
                 self.close_panel(ui);
@@ -531,12 +543,40 @@ impl Window {
     fn open_file_menu(&mut self, ui: &mut Ui, at: organza::Point) {
         let open = self.pane.open();
         let kit = &self.parts.kit;
+        let folder = selected_folder(open);
+        let favourite = |place: &Place| self.favourite(place).is_some();
         let menu = if open.selection.count() > 0 {
-            menus::files(&kit.inbox)
+            menus::files(&kit.inbox, folder.as_ref().map(favourite))
         } else {
-            menus::folder(&kit.inbox, self.pane.view.hidden)
+            let favourite = favourite(&Place::At(open.path().into()));
+            menus::folder(&kit.inbox, favourite, self.pane.view.hidden)
         };
         kit.menus.open_menu(ui, at, menu);
+    }
+
+    /// The path that the folder has as one of the Favourites in the sidebar.
+    fn favourite(&self, folder: &Place) -> Option<&str> {
+        let folder = folded(&folder.path().to_string_lossy());
+        let mut places = self.places.iter().flat_map(|group| &group.places);
+        let same = |path: &str| Path::new(&folded(path)) == Path::new(&folder);
+        let place = places.find(|place| place.pinned && same(&place.path));
+        place.map(|place| &place.path[..])
+    }
+
+    fn toggle_favourite(&mut self, folder: Option<Place>) {
+        let open = self.pane.open();
+        let here = || open.is_here().then(|| Place::At(open.path().into()));
+        let Some(folder) = folder.or_else(|| selected_folder(open)).or_else(here) else {
+            return;
+        };
+        let work = match self.favourite(&folder) {
+            Some(path) => Work::Pin {
+                folder: Place::At(path.into()),
+                on: false,
+            },
+            None => Work::Pin { folder, on: true },
+        };
+        self.jobs.ask(work);
     }
 
     fn close_overlays(&mut self, ui: &mut Ui) {
@@ -746,6 +786,15 @@ impl Window {
         self.parts.details.select(ui, open, &self.preview);
         self.show_status(ui);
     }
+}
+
+/// The selected entry, when it is one that opens as a folder.
+fn selected_folder(open: &Open) -> Option<Place> {
+    let entry = open.entries.get(open.selection.single()? as usize);
+    (entry.folder && !is_app(entry.name)).then(|| Place::Inside {
+        parent: open.path().into(),
+        name: entry.name.into(),
+    })
 }
 
 /// Whether the host is asked for a picture of the entry.
