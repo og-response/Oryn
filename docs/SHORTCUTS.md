@@ -25,6 +25,7 @@
 | Ctrl+D | Cmd+D | Add the selected or open folder to the Favourites, or take it away |
 | Delete, F8 | Cmd+Backspace, F8 | Move to Trash or the Recycle Bin |
 | Shift+Delete, Shift+F8 | Cmd+Option+Backspace, Shift+F8 | Delete for good, after a question |
+| Alt+Enter | Cmd+I | Properties |
 | Ctrl+Z | Cmd+Z | Undo |
 | Ctrl+, | Cmd+, | Settings |
 | Ctrl+Q | Cmd+Q | Quit |

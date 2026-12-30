@@ -8,6 +8,7 @@ mod header;
 mod panes;
 mod path;
 mod pictures;
+mod properties;
 mod quick;
 mod send;
 mod settings;

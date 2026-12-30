@@ -44,7 +44,7 @@ pub fn link_error(e: &io::Error) -> String {
 pub fn link_target(path: &Path) -> Option<(PathBuf, bool)> {
     let raw = fs::read_link(path).ok()?;
     let full = match (raw.is_absolute(), path.parent()) {
-        (false, Some(dir)) => lexical(&dir.join(raw)),
+        (false, Some(dir)) => without_dots(&dir.join(raw)),
         _ => raw,
     };
     Some((full, fs::metadata(path).is_ok()))
@@ -58,12 +58,19 @@ pub fn link_state(path: &Path) -> LinkState {
     }
 }
 
-fn lexical(path: &Path) -> PathBuf {
+/// `path` without `.` and `..`. After a link on Unix, `..` is the folder around what it leads to.
+fn without_dots(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for part in path.components() {
         match part {
             Component::CurDir => {}
             Component::ParentDir => {
+                if cfg!(unix) && out.is_symlink() {
+                    let Ok(real) = fs::canonicalize(&out) else {
+                        return path.into();
+                    };
+                    out = real;
+                }
                 if !out.pop() {
                     out.push("..");
                 }
@@ -138,10 +145,35 @@ mod tests {
     }
 
     #[test]
-    fn lexical_folds_dots_and_climbs_past_the_start() {
-        assert_eq!(lexical(Path::new("a/b/../c/./d")), PathBuf::from("a/c/d"));
-        assert_eq!(lexical(Path::new("../x")), PathBuf::from("../x"));
-        assert_eq!(lexical(Path::new("./x")), PathBuf::from("x"));
+    fn dots_are_folded_and_climb_past_the_start() {
+        for (path, folded) in [("a/b/../c/./d", "a/c/d"), ("../x", "../x"), ("./x", "x")] {
+            assert_eq!(without_dots(Path::new(path)), PathBuf::from(folded));
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn dots_after_a_link_count_from_where_it_leads() {
+        let tmp = tempdir().unwrap();
+        let root = fs::canonicalize(tmp.path()).unwrap();
+        let (base, far) = (root.join("base"), root.join("far"));
+        fs::create_dir(&base).unwrap();
+        fs::create_dir_all(far.join("child")).unwrap();
+        for folder in [&base, &far] {
+            fs::write(folder.join("f"), "x").unwrap();
+        }
+        let target = |to: &str, name: &str| {
+            let link = base.join(name);
+            make_link(Path::new(to), &link).unwrap();
+            link_target(&link)
+        };
+        target("../far/child", "alias");
+        let right = Some((far.join("f"), true));
+        assert_eq!(target("alias/../f", "through"), right);
+        assert_eq!(target("../f", "alias/inside"), right);
+        target("nowhere", "gone");
+        let lost = Some((base.join("gone/../f"), false));
+        assert_eq!(target("gone/../f", "lost"), lost);
     }
 
     #[test]

@@ -129,6 +129,8 @@ pub(crate) enum Message {
         moves: bool,
     },
     Trash,
+    /// Show what the selected files are.
+    Properties,
     /// Ask whether to delete the selected files for good.
     Delete,
     Undo,
@@ -289,6 +291,7 @@ fn off_the_mac(key: &Key) -> Option<Message> {
         (false, false, "backspace") | (false, true, "up") => Some(Message::Up),
         (false, true, "left") => Some(Message::Back),
         (false, true, "right") => Some(Message::Forward),
+        (false, true, "enter") => Some(Message::Properties),
         (true, false, "x") => Some(Message::Copy { moves: true }),
         (true, false, "h") => Some(Message::ToggleHidden),
         _ => None,
@@ -341,6 +344,7 @@ fn on_every_system(key: &Key) -> Option<Message> {
             "," => Some(Message::OpenSettings),
             "c" => Some(Message::Copy { moves: false }),
             "d" => Some(Message::ToggleFavourite(None)),
+            "i" => Some(Message::Properties),
             "v" => Some(Message::Paste { moves }),
             "y" => Some(Message::QuickView),
             "z" => Some(Message::Undo),
@@ -396,7 +400,7 @@ mod tests {
         assert_eq!(message("cmd-ctrl-v"), None);
         assert_eq!(message("cmd-shift-backspace"), None);
         assert_eq!(message("ctrl-down"), None);
-        assert_eq!(message("alt-enter"), None);
+        assert_eq!(message("cmd-i"), Some(Message::Properties));
     }
 
     #[test]
@@ -416,6 +420,7 @@ mod tests {
             ("alt-right", Message::Forward),
             ("cmd-x", Message::Copy { moves: true }),
             ("cmd-h", Message::ToggleHidden),
+            ("alt-enter", Message::Properties),
         ] {
             assert_eq!(message(key), (!MAC).then_some(right), "{key}");
             let shifted = (key == "delete" && !MAC).then_some(Message::Delete);

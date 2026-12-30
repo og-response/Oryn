@@ -11,16 +11,16 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use crate::kind::is_app;
 use crate::system::{MAC, WINDOWS};
 use crate::{
-    Contents, Crumb, FileView, Folder, FoundPath, ListRequest, PictureRequest, PictureTicket,
-    Place, PlaceGroup, PlaceKind, ReadRequest, Selected, Setting, Settings, SidebarPlace, View,
-    Window, Work, items,
+    Contents, Crumb, ExamineRequest, FileView, Folder, FoundPath, ListRequest, PictureRequest,
+    PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, Selected, Setting, Settings,
+    SidebarPlace, Traits, View, Window, Work, items,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
 
 use super::read::contents;
 use super::work::{News, Task, Worker, why};
-use super::{Compare, FindComparers, Look, Newer, Pin, Read, Set, Start, note};
+use super::{Compare, Examine, FindComparers, Look, Newer, Pin, Read, Set, Start, note};
 
 const PICTURES: usize = 2;
 /// The most files that are read for Quick View at once. One on a slow disk keeps none waiting.
@@ -43,6 +43,7 @@ enum Answer {
     Pictured(PictureTicket, Option<Image>),
     Read(u32, Result<Contents, String>),
     Found(u32, Result<FoundPath, String>),
+    Examined(u32, Result<Traits, String>),
     Closed(String),
     Work(News),
     Looked(Result<Option<Newer>, String>),
@@ -131,6 +132,7 @@ pub struct Browser {
     pub read: Option<Read>,
     pub comparers: Option<FindComparers>,
     pub compare: Option<Compare>,
+    pub examine: Option<Examine>,
     settings: Settings,
     pins: Option<Vec<PathBuf>>,
     disks: Vec<(String, PathBuf)>,
@@ -170,6 +172,7 @@ impl Browser {
             read: None,
             comparers: None,
             compare: None,
+            examine: None,
             settings: Settings::default(),
             pins: pins.map(<[_]>::to_vec),
             disks,
@@ -193,6 +196,7 @@ impl Browser {
         self.read = start.read;
         self.comparers = start.comparers;
         self.compare = start.compare;
+        self.examine = start.examine;
         self.show_settings(ui, start.settings);
         if let Some(look) = start.updates {
             self.look_for_newer(look);
@@ -532,6 +536,22 @@ impl Browser {
         });
     }
 
+    fn examine(&self, request: ExamineRequest) {
+        let (outbox, examine) = (self.outbox.clone(), self.examine.clone());
+        thread::spawn(move || {
+            let ExamineRequest {
+                ticket,
+                files,
+                stop,
+            } = request;
+            let mut tell = |found| outbox.send(Answer::Examined(ticket, found));
+            match examine {
+                Some(examine) => examine(&files.paths(), &stop, &mut tell),
+                None => tell(Err("This window knows no more about files".into())),
+            }
+        });
+    }
+
     fn take(&mut self, ui: &mut Ui, answer: Answer) {
         match answer {
             Answer::Listed {
@@ -568,6 +588,7 @@ impl Browser {
                 self.window.read(ui, ticket, contents);
             }
             Answer::Found(ticket, found) => self.window.found(ui, ticket, found),
+            Answer::Examined(ticket, found) => self.window.examined(ui, ticket, found),
             Answer::Closed(words) | Answer::Compared(words) => self.window.say(ui, words),
             Answer::Comparers(found) => {
                 self.settings.comparers = Some(found.clone());
@@ -625,6 +646,9 @@ impl App for Browser {
         }
         while let Some(request) = self.window.next_list() {
             self.list(request);
+        }
+        while let Some(request) = self.window.next_examine() {
+            self.examine(request);
         }
         while self.making < PICTURES
             && let Some(request) = self.window.next_picture()

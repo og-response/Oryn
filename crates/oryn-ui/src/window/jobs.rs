@@ -12,6 +12,7 @@ use crate::format;
 use crate::kind::is_app;
 use crate::message::Message;
 use crate::names::{NameDialog, Taken};
+use crate::properties::ExamineRequest;
 use crate::rename::RenameDialog;
 use crate::send::SendDialog;
 use crate::status::Offer;
@@ -35,7 +36,7 @@ pub(super) struct Jobs {
     undo: Option<u64>,
     /// The new files, to select once their folder is listed with them.
     made: Option<Selected>,
-    dialog: Option<Dialog>,
+    pub dialog: Option<Dialog>,
     /// The number of the last folder that the host was to look for.
     pub ticket: u32,
     /// A question of the host that waits for the dialog to close.
@@ -44,6 +45,8 @@ pub(super) struct Jobs {
     quit: Option<NodeId>,
     /// What the button for the update of Oryn says, while there is one.
     update: Option<String>,
+    /// What Properties asks the host.
+    pub examine: Option<ExamineRequest>,
 }
 
 impl Jobs {
@@ -220,6 +223,7 @@ impl Window {
             },
             Message::Trash if some => Work::Trash(selected(open)),
             Message::Delete if some => return self.ask_to_delete(ui),
+            Message::Properties if some => return self.open_properties(ui),
             Message::Undo => Work::Undo(None),
             Message::UndoThis => Work::Undo(self.jobs.undo),
             Message::Stop => Work::Stop,
@@ -378,6 +382,7 @@ impl Window {
                 let work = dialog.check(ui, self.jobs.ticket);
                 return self.jobs.asked.extend(work);
             }
+            Some(Dialog::Properties(_)) => Ok(None),
             None => return,
         };
         if let Ok(work) = work {

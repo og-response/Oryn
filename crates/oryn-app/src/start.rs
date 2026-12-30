@@ -11,6 +11,7 @@ use oryn_core::update::{Plan, Release};
 use oryn_ui::Setting;
 use oryn_ui::host::{self, Look, Newer, Start};
 
+use crate::properties::examine;
 use crate::read::read;
 use crate::update::{GitHubUpdates, UpdateSource};
 
@@ -43,6 +44,7 @@ fn start(settings: Settings, can_look: bool) -> Start {
         compare: Some(Arc::new(|files, with| {
             compare(files, &saved_comparer(with), Places::here)
         })),
+        examine: Some(Arc::new(examine)),
         ..Start::default()
     }
 }
@@ -352,6 +354,7 @@ mod tests {
             let start = start(saved, true);
             assert_eq!(start.settings.updates, Some(on));
             assert!(start.updates.is_some() && start.set.is_some());
+            assert!(start.read.is_some() && start.examine.is_some());
         }
     }
 

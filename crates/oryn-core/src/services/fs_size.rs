@@ -9,6 +9,8 @@ pub struct DirSizeSummary {
     pub files: u64,
     pub dirs: u64,
     pub incomplete: bool,
+    /// Whether a folder in it was left out, as it is on another disk.
+    pub elsewhere: bool,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
@@ -115,7 +117,7 @@ pub fn paths_size(roots: &[&Path]) -> Vec<DirSizeSummary> {
                     bytes: meta.len(),
                     files: 1,
                     dirs: 0,
-                    incomplete: false,
+                    ..DirSizeSummary::default()
                 }
             }
             Err(_) => {}
@@ -142,7 +144,7 @@ pub fn folder_size(root: &Path, cancelled: &AtomicBool) -> Option<DirSizeSummary
             bytes: meta.len(),
             files: 1,
             dirs: 0,
-            incomplete: false,
+            ..DirSizeSummary::default()
         });
     }
     let scan = Scan {
@@ -200,6 +202,7 @@ struct Tally {
     files: AtomicU64,
     dirs: AtomicU64,
     incomplete: AtomicBool,
+    elsewhere: AtomicBool,
     root_unreadable: AtomicBool,
 }
 
@@ -218,6 +221,7 @@ impl Tally {
             files: AtomicU64::new(0),
             dirs: AtomicU64::new(0),
             incomplete: AtomicBool::new(false),
+            elsewhere: AtomicBool::new(false),
             root_unreadable: AtomicBool::new(false),
         }
     }
@@ -228,6 +232,7 @@ impl Tally {
             files: self.files.load(Ordering::SeqCst),
             dirs: self.dirs.load(Ordering::SeqCst),
             incomplete: self.incomplete.load(Ordering::SeqCst),
+            elsewhere: self.elsewhere.load(Ordering::SeqCst),
         };
         (summary, self.root_unreadable.load(Ordering::SeqCst))
     }
@@ -310,8 +315,13 @@ fn scan_one(
         let kept = tally
             .note(entry)
             .and_then(|e| tally.note(e.file_type()).map(|ft| (e, ft)))
+            .filter(|(_, ft)| !ft.is_symlink())
             .filter(|(e, ft)| {
-                !ft.is_symlink() && tally.note(scan.on_device(e, *ft)).unwrap_or(false)
+                let here = tally.note(scan.on_device(e, *ft));
+                tally
+                    .elsewhere
+                    .fetch_or(here == Some(false), Ordering::Relaxed);
+                here == Some(true)
             });
         let Some((entry, ft)) = kept else { continue };
         if ft.is_dir() {
@@ -498,6 +508,20 @@ mod tests {
         let dir = |e: &fs::DirEntry| e.file_type().unwrap();
         assert!(scan.on_device(&same, dir(&same)).unwrap());
         assert!(!scan.on_device(&other, dir(&other)).unwrap());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_folder_that_has_another_disk_in_it_says_so() {
+        // The terminals in /dev/pts are a file system of their own.
+        assert!(
+            folder_size(std::path::Path::new("/dev"), &live())
+                .unwrap()
+                .elsewhere
+        );
+        let tmp = tempfile::tempdir().unwrap();
+        fs::create_dir(tmp.path().join("inner")).unwrap();
+        assert!(!folder_size(tmp.path(), &live()).unwrap().elsewhere);
     }
 
     #[cfg(unix)]
