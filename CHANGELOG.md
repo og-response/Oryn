@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Coloured tags are back. Tags… in the menu of the files gives them to the selected files and takes them away. A file shows the colours of its tags after its name, and a click on a tag in the sidebar lists all files that have it, from every folder. Tags go along when Oryn renames or moves a file, and come back with Undo. Those from 0.0.22 are still there. (#475)
+
+## [0.1.4] - 2026-12-30
+
+### Added
 - Hidden files. Ctrl+H, or Cmd+Shift+. on a Mac, shows and hides them, and so do the View panel and the menu of the folder. Oryn remembers the choice. A folder that has only hidden files says so instead of "This folder is empty", and a new name can start with a dot while they are shown.
 - Files can be deleted for good. Shift+Delete, or Cmd+Option+Backspace on a Mac, and Delete permanently… in the menu of the files ask first and then delete them without the Trash. It runs in the background and can be stopped. A link is deleted without what it leads to, and what cannot be deleted is named.
 - The Favourites in the sidebar can be changed again. Ctrl+D, or Cmd+D on a Mac, adds the selected or open folder and takes it away again, and so do the menu of a folder and a right click on a favourite. They are saved in the same list as before. The first change keeps the folders that are shown.
@@ -22,7 +27,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The toolbar can move again. Position in Settings puts its buttons at the top, at the bottom, or in a column on the left or right of the files, while the path and the search stay at the top. Show shortcuts, off by default, writes the keys of a command on its button. Both work at once, and what you chose in the old window counts again. (#456)
 - Properties of the selected files, with Alt+Enter (Cmd+I on macOS) or at the end of their menu: kind, size, place, dates, and what a link leads to. The size of a folder and the number of files in it are counted while the dialog is open.
 - Permissions can be changed in Properties again, on macOS and Linux: tick read, write and execute for the owner, the group and others, or type the octal value. It works for one file, for many, and with Apply to the contents for all that is in a folder, where files never gain execute. On Windows the same place has Read-only and Hidden. It runs in the background and can be stopped.
-- Coloured tags are back. Tags… in the menu of the files gives them to the selected files and takes them away. A file shows the colours of its tags after its name, and a click on a tag in the sidebar lists all files that have it, from every folder. Tags go along when Oryn renames or moves a file, and come back with Undo. Those from 0.0.22 are still there. (#475)
 - Show all, in the row at the bottom, lists every file that could not be copied, moved, deleted or changed, with the reason. Before, only the first one was named.
 - The search field at the top (Ctrl+F, or Cmd+F on a Mac) takes patterns for the whole name, such as `*.txt` or `photo ?.jpg`, in a folder and in the results of a search. (#470)
 - Search in a folder and all folders below it. Ctrl+Shift+F, or Cmd+Shift+F on a Mac, asks for a name, text in the files, a size or a date, with options for subfolders, case, regular expressions and hidden files. The results come into a new tab while the search goes on, and it can be stopped. They have a column that says where each file is. Enter opens a file, and Show in Folder goes to its folder. Files cannot be changed from the results yet. (#470)
@@ -31,7 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - F5 and F6, and Copy to… and Move to… in the menu, ask for the folder in a small dialog of Oryn, with its path in a field. Enter takes it, or type another one, also with `~` for the home folder. Choose… opens the folder dialog of the system as before. A path that is no folder is told, and nothing is copied. (#465)
 - On a Mac a double-click on the empty part of the path does not zoom the window any more, as a click opens the field. Dragging it still moves the window, and the other empty places work as before. (#467)
-- Buttons and menu items that do not work yet are hidden, such as Trash in the sidebar, Compress, Terminal and the views Columns, Gallery, Days and Space. Each one comes back when it works.
+- Buttons and menu items that do not work yet are hidden, such as Trash and the tags in the sidebar, Compress, Terminal and the views Columns, Gallery, Days and Space. Each one comes back when it works.
 
 ### Fixed
 - Cmd+Shift+N makes a new folder on a Mac. It did nothing before.
