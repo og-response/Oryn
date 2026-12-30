@@ -7,7 +7,7 @@ use organza::{
 };
 use oryn_ui::{FoundPath, Mode, Outcome, PlaceGroup, Theme, View, Work};
 
-use crate::stage::{COMMAND, SHIFT, Stage};
+use crate::stage::{COMMAND, SHIFT, Stage, folder};
 use crate::work::clashes;
 
 const LOOKING: &str = "Looking for the folder…";
@@ -44,6 +44,13 @@ fn crumbs(stage: &Stage) -> Vec<String> {
     tree.retain(|n| n.parent == Some(path) && n.role == Role::Button);
     let labels = tree.into_iter().map(|n| n.label);
     labels.filter(|label| label != "Type a path").collect()
+}
+
+/// Brings the listing of a folder with one file in it.
+fn list(stage: &mut Stage, ticket: u32, path: &str, name: &str) {
+    let there = folder(path, &[name.to_string()]);
+    stage.window.listed(&mut stage.ui, ticket, Ok(there));
+    stage.settle();
 }
 
 fn files_have_keys(stage: &Stage) -> bool {
@@ -468,6 +475,18 @@ fn a_folder_that_is_open_already_is_no_step() {
     assert!(!stage.button("Back").can_press);
     stage.click("Forward");
     assert_eq!(stage.window.path(), Some("/home/Photos"));
+}
+
+#[test]
+fn the_path_as_it_was_ends_the_way_to_another_folder() {
+    let mut stage = Stage::new(Mode::List);
+    stage.window.visit("/home/Photos");
+    let late = stage.window.next_list().expect("a listing").ticket;
+    stage.key_with("l", COMMAND);
+    stage.key("enter");
+    list(&mut stage, late, "/home/Photos", "one.jpg");
+    assert_eq!(stage.window.path(), Some("/home"));
+    assert!(!stage.button("Back").can_press);
 }
 
 #[test]

@@ -141,8 +141,12 @@ impl Window {
         }
         let path = typed.field.path(ui);
         if path == self.pane.open().path() {
-            // It is open.
-            return self.close_path(ui);
+            // It is open, and stays so.
+            self.close_path(ui);
+            if self.pane.tab().leaves() {
+                self.visit(path);
+            }
+            return;
         }
         self.jobs.ticket += 1;
         let ticket = self.jobs.ticket;
