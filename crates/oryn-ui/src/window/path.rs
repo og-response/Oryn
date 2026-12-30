@@ -5,6 +5,7 @@ use organza::{NodeId, Ui};
 use super::Window;
 use crate::dialog;
 use crate::folder::{Place, Travel};
+use crate::message::Message;
 use crate::path::PathField;
 use crate::work::{FoundPath, Work};
 
@@ -91,11 +92,16 @@ impl Window {
         before.inspect(|&before| ui.focus(before));
     }
 
-    /// Brings the path back once the user has gone on to something else. A
-    /// dialog above the field gives the keyboard back to it.
-    pub(super) fn settle_path(&mut self, ui: &mut Ui) {
+    /// Brings the path back once the user has gone on to something else, before
+    /// `next` is done, which may open a dialog. A question of the host above the
+    /// field gives the keyboard back to it.
+    pub(super) fn settle_path(&mut self, ui: &mut Ui, next: Option<&Message>) {
+        // The files have the keyboard by then.
+        let escape = next == Some(&Message::Escape);
+        let ends = next.is_some_and(|next| !next.works_beside_path());
         let left = |typed: &TypedPath| {
-            typed.overtaken || (ui.overlays().is_empty() && !typed.has_focus(ui))
+            let moved = ends || !(escape || typed.has_focus(ui));
+            typed.overtaken || (moved && ui.overlays().is_empty())
         };
         if self.typed.as_ref().is_some_and(left) {
             self.close_path(ui);

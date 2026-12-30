@@ -158,11 +158,15 @@ pub(crate) enum Message {
 }
 
 impl Message {
-    /// Whether a key does this too while a path is typed. The others are for the files.
+    /// Whether the field for a path stays open for this. All else ends it, and a key
+    /// for it does nothing in the field.
     pub fn works_beside_path(&self) -> bool {
         matches!(
             self,
             Message::TypePath
+                | Message::RetypePath
+                | Message::GoToPath
+                | Message::Escape
                 | Message::FocusFilter
                 | Message::NewTab
                 | Message::CloseThisTab
