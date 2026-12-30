@@ -8,6 +8,7 @@ use organza::{
 
 use crate::icons::{Glyph, Icons};
 use crate::message::{Inbox, Message};
+use crate::system;
 use crate::theme::{Palette, SHADOW, Theme};
 
 /// The text size of the window, and of what is smaller.
@@ -83,11 +84,13 @@ impl Kit {
             .on_click(act)
     }
 
-    /// A square button with an icon of `size`.
+    /// A button with an icon of `size`, which is square but for a shortcut on it.
     pub fn icon_button(&self, glyph: Glyph, size: f32, label: &str, message: Message) -> El {
         self.control(label, message)
             .justify_center()
-            .w(32.)
+            .gap(5.)
+            .min_w(32.)
+            .px(7.)
             .h(30.)
             .text_color(self.colors.muted)
             .hover_text_color(self.colors.text)
@@ -104,6 +107,14 @@ impl Kit {
             .when(!key.is_empty(), |el| {
                 el.child(text(key).whitespace_nowrap().text_color(self.colors.dim))
             })
+    }
+
+    /// The key that does the same as the button it is on, hidden at first.
+    pub fn shortcut(&self, key: &str) -> El {
+        text(system::key(key))
+            .whitespace_nowrap()
+            .text_color(self.colors.dim)
+            .hidden()
     }
 
     pub fn icon(&self, glyph: Glyph, size: f32) -> El {

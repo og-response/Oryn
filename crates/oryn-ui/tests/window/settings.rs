@@ -75,6 +75,7 @@ fn the_keyboard_goes_into_the_settings_stays_there_and_comes_back() {
         "Look for updates",
         "Compare files with",
         "Position",
+        "Show shortcuts",
         "Close",
     ] {
         assert_eq!(focused(&stage).as_deref(), Some(label));

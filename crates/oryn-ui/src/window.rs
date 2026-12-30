@@ -48,6 +48,10 @@ const PANE: f32 = 440.;
 /// The least width beside the sidebar where the button for two panes has its
 /// word. In less the word would take the room of the path.
 const WORDS: f32 = 1040.;
+/// The least width beside the sidebar for shortcuts on the buttons at the top,
+/// and how much room those take.
+const KEYS: f32 = 900.;
+const KEYS_WIDTH: f32 = 140.;
 
 /// A folder the host should list. It answers with [`Window::listed`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -131,6 +135,9 @@ pub struct Window {
 #[derive(Clone, Copy, Default, PartialEq)]
 struct Beside {
     toolbar: ToolbarPlace,
+    /// Whether back and forward show their shortcuts, and whether the tools do.
+    step_keys: bool,
+    tool_keys: bool,
     two: bool,
     sidebar: bool,
     details: bool,
@@ -149,7 +156,7 @@ impl Beside {
     fn new(view: &View, settings: &Settings, two: bool, size: Size) -> Beside {
         let toolbar = settings.toolbar;
         // The rows above and below the files go over the column.
-        let column = tools::column(toolbar);
+        let column = tools::column(toolbar, settings.shortcuts);
         let two_fit = size.w - column >= 2. * PANE;
         let two = two && two_fit;
         let files = if two { 2. * PANE } else { FILES };
@@ -157,8 +164,15 @@ impl Beside {
         let sidebar = view.sidebar && sidebar_fit;
         let main = size.w - if sidebar { sidebar::WIDTH } else { 0. };
         let details_fit = main - column - files >= details::WIDTH;
+        let step_keys = settings.shortcuts && main >= KEYS;
+        let words = WORDS + if step_keys { KEYS_WIDTH } else { 0. };
         Beside {
             toolbar,
+            step_keys,
+            tool_keys: match toolbar {
+                ToolbarPlace::Top => step_keys,
+                _ => settings.shortcuts,
+            },
             two,
             sidebar,
             details: view.details && details_fit,
@@ -167,7 +181,7 @@ impl Beside {
             details_fit,
             wide: main - FILES >= details::WIDTH,
             word: match toolbar {
-                ToolbarPlace::Top => main >= WORDS,
+                ToolbarPlace::Top => main >= words,
                 ToolbarPlace::Bottom => true,
                 ToolbarPlace::Left | ToolbarPlace::Right => false,
             },
@@ -823,6 +837,15 @@ impl Window {
                 };
                 self.set_settings(ui, settings, None);
             }
+            Message::ToggleShortcuts => {
+                let shortcuts = !self.settings.shortcuts;
+                self.jobs.ask(Work::Set(Setting::Shortcuts(shortcuts)));
+                let settings = Settings {
+                    shortcuts,
+                    ..self.settings.clone()
+                };
+                self.set_settings(ui, settings, None);
+            }
             Message::Press { tile, press, held } => {
                 let index = self.pane.files.tile_at(tile, press.local);
                 self.press(ui, index, press, held);
@@ -1030,6 +1053,8 @@ impl Window {
         self.dress(ui);
         let Beside {
             toolbar: place,
+            step_keys,
+            tool_keys,
             sidebar,
             details,
             two_fit,
@@ -1047,8 +1072,9 @@ impl Window {
         self.parts.details.show(ui, details);
         self.show_view(ui);
         let Header { toolbar, tools, .. } = &self.parts.header;
-        toolbar.fit(ui, wide, two_fit && !word && place == ToolbarPlace::Top);
-        tools.fit(ui, word, two_fit, details_fit);
+        let narrower = two_fit && !word && place == ToolbarPlace::Top;
+        toolbar.fit(ui, wide, narrower, step_keys);
+        tools.fit(ui, word, tool_keys, two_fit, details_fit);
         self.parts.status.fit(ui, wide);
         self.show_path(ui);
         self.show_selection(ui);

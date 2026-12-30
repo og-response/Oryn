@@ -128,7 +128,7 @@ impl Desk {
 
     fn switch_node(&self) -> Option<AccessNode> {
         let mut tree = self.ui.access_tree().into_iter();
-        tree.find(|node| node.role == Role::Switch)
+        tree.find(|node| node.role == Role::Switch && node.label == "Look for updates")
     }
 
     /// Presses the switch in the Settings panel.
@@ -1275,7 +1275,12 @@ fn the_panel_says_so_when_nothing_can_look_for_updates() {
     assert!(desk.shows("while the environment variable ORYN_NO_UPDATE_CHECK is set"));
     assert!(!desk.shows("because"));
     let tree = desk.ui.access_tree();
-    assert!(tree.iter().all(|node| node.role != Role::Switch));
+    let label = "Look for updates";
+    assert!(
+        !tree
+            .iter()
+            .any(|n| n.role == Role::Switch && n.label == label)
+    );
 }
 
 /// The two files "a" and "b" of a folder.

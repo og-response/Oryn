@@ -1,6 +1,6 @@
-//! The place of the buttons of the toolbar.
+//! The place of the buttons of the toolbar, and the shortcuts on them.
 
-use organza::{AccessNode, AccessValue, NodeId, Rect, Role, point, size};
+use organza::{AccessNode, AccessValue, Key, NodeId, Rect, Role, point, size};
 use oryn_ui::{Mode, Setting, Settings, Theme, ToolbarPlace, View, Work};
 
 use crate::stage::{COMMAND, Stage};
@@ -10,13 +10,31 @@ const PLACES: [ToolbarPlace; 4] = [Top, Bottom, Left, Right];
 const BUTTONS: [&str; 4] = ["New folder", "View", "Two panes", "Details"];
 
 fn put(stage: &mut Stage, toolbar: ToolbarPlace) {
+    set(stage, toolbar, false);
+}
+
+fn set(stage: &mut Stage, toolbar: ToolbarPlace, shortcuts: bool) {
     let settings = Settings {
         updates: Some(true),
         toolbar,
+        shortcuts,
         ..Settings::default()
     };
     stage.window.set_settings(&mut stage.ui, settings, None);
     stage.settle();
+}
+
+/// The words on a button that are shown.
+fn words(stage: &Stage, node: NodeId) -> Vec<String> {
+    let parts = stage.ui.children(node).into_iter();
+    let shown = parts.filter(|&part| stage.ui.bounds(part).is_some_and(|b| b.w > 0.));
+    let words = shown.filter_map(|part| stage.ui.text(part));
+    words.map(Into::into).collect()
+}
+
+/// A key as the system writes it.
+fn key(name: &str) -> String {
+    name.parse::<Key>().expect("a key").label()
 }
 
 fn resize(stage: &mut Stage, width: f32, height: f32) {
@@ -81,9 +99,9 @@ fn only_the_buttons_move_and_they_cover_nothing() {
         put(stage, Top);
         let (path, find) = (group(stage, "Path").expect("the path"), search(stage));
         let places = group(stage, "Places");
-        for place in PLACES {
-            put(stage, place);
-            let what = format!("{place:?} {window}");
+        for (place, keys) in PLACES.into_iter().flat_map(|p| [(p, false), (p, true)]) {
+            set(stage, place, keys);
+            let what = format!("{place:?} {window}, shortcuts {keys}");
             let all = stage.ui.viewport();
             // The list may be longer than the area that it scrolls in.
             let area = stage.ui.parent(stage.files().id);
@@ -95,7 +113,7 @@ fn only_the_buttons_move_and_they_cover_nothing() {
             assert_eq!(shown[1].label, "View: List");
             let now = group(stage, "Path").expect("the path");
             // Without room for two panes there may be some for the sidebar.
-            if group(stage, "Places") == places {
+            if group(stage, "Places") == places && !keys {
                 assert_eq!((now.x, now.y), (path.x, path.y), "{what}");
                 assert!(now.w >= path.w, "{what}: {now:?}");
             }
@@ -433,5 +451,118 @@ fn a_press_beside_the_buttons_leaves_the_files_the_keyboard_and_the_selection() 
         stage.click_at(beside);
         assert_eq!(focused(&stage), Some(stage.files().id));
         assert_eq!(stage.selected(), ["b.txt"]);
+    }
+}
+
+const STEPS: [&str; 2] = if cfg!(target_os = "macos") {
+    ["cmd-[", "cmd-]"]
+} else {
+    ["alt-left", "alt-right"]
+};
+
+/// The last word on each button of the top and the tools.
+fn keys(stage: &Stage) -> Vec<String> {
+    let steps = ["Back", "Forward"].map(|label| stage.node(Role::Button, label).expect(label));
+    let all = steps.into_iter().chain(buttons(stage));
+    let last = all.map(|n| words(stage, n.id).pop().unwrap_or_default());
+    last.collect()
+}
+
+#[test]
+fn the_buttons_show_the_shortcuts_that_they_have() {
+    for (sidebar, place) in [true, false]
+        .into_iter()
+        .flat_map(|s| PLACES.map(|p| (s, p)))
+    {
+        let mut stage = Stage::new(Mode::List);
+        if !sidebar {
+            stage.click("Hide sidebar");
+        }
+        put(&mut stage, place);
+        let names = |stage: &Stage| -> Vec<String> {
+            let tree = stage.ui.access_tree().into_iter();
+            tree.map(|n| n.label).collect()
+        };
+        let (before, without) = (names(&stage), keys(&stage));
+        let right = [
+            key(STEPS[0]),
+            key(STEPS[1]),
+            key("f7"),
+            without[3].clone(),
+            key("cmd-\\"),
+            String::new(),
+        ];
+        for key in [&right[0], &right[1], &right[2], &right[4]] {
+            assert!(!without.contains(key), "{place:?}");
+        }
+        set(&mut stage, place, true);
+        assert_eq!(keys(&stage), right, "{place:?}, sidebar {sidebar}");
+        assert_eq!(names(&stage), before, "a screen reader says the same");
+        set(&mut stage, place, false);
+        assert_eq!(keys(&stage), without);
+    }
+}
+
+#[test]
+fn the_shortcuts_on_the_buttons_do_what_the_buttons_do() {
+    let press = |stage: &mut Stage, key| {
+        stage.send_key(key);
+        stage.settle();
+    };
+    let mut stage = Stage::new(Mode::List);
+    stage.key("f7");
+    assert!(stage.node(Role::Dialog, "New folder").is_some());
+    stage.key("escape");
+    press(&mut stage, "cmd-\\");
+    assert_eq!(stage.button("Two panes").value, AccessValue::Toggled(true));
+    press(&mut stage, "cmd-\\");
+    let steps = |stage: &Stage| {
+        ["Back", "Forward"].map(|label| stage.node(Role::Button, label).expect(label).disabled)
+    };
+    stage.window.visit("/home/Photos");
+    stage.settle();
+    assert_eq!(steps(&stage), [false, true]);
+    press(&mut stage, STEPS[0]);
+    assert_eq!(steps(&stage), [true, false]);
+    press(&mut stage, STEPS[1]);
+    assert_eq!(steps(&stage), [false, true]);
+}
+
+#[test]
+fn shortcuts_at_the_top_give_way_to_the_path() {
+    let mut stage = Stage::new(Mode::List);
+    set(&mut stage, Top, true);
+    for (width, shown) in [(1440., true), (1130., true), (1110., false), (640., false)] {
+        resize(&mut stage, width, 700.);
+        let back = stage.node(Role::Button, "Back").expect("back").id;
+        let new = stage.button("New folder").id;
+        assert_eq!(!words(&stage, back).is_empty(), shown, "at {width}");
+        assert_eq!(words(&stage, new).len() == 2, shown, "at {width}");
+        let path = group(&stage, "Path").expect("the path");
+        assert!(path.w >= 100., "at {width}: {path:?}");
+    }
+    // Elsewhere the tools keep theirs.
+    for place in [Bottom, Left, Right] {
+        set(&mut stage, place, true);
+        assert_eq!(keys(&stage)[..3], [String::new(), String::new(), key("f7")]);
+    }
+}
+
+#[test]
+fn the_switch_in_the_settings_shows_the_shortcuts_at_once() {
+    let mut stage = Stage::new(Mode::List);
+    stage.open_settings(Some(true));
+    for on in [true, false] {
+        let switch = |stage: &Stage| stage.node(Role::Switch, "Show shortcuts").expect("it");
+        assert_eq!(switch(&stage).value, AccessValue::Toggled(!on));
+        let at = switch(&stage).bounds.center();
+        stage.click_at(at);
+        let set = Work::Set(Setting::Shortcuts(on));
+        assert_eq!(stage.window.next_work(), Some(set));
+        assert_eq!(switch(&stage).value, AccessValue::Toggled(on));
+        stage.key("escape");
+        assert_eq!(keys(&stage)[2] == key("f7"), on);
+        stage.key_with(",", COMMAND);
+        assert_eq!(stage.window.next_work(), Some(Work::FindComparers));
     }
 }

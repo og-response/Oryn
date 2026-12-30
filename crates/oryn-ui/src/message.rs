@@ -68,6 +68,8 @@ pub(crate) enum Message {
     KeepCommand,
     /// Put the buttons of the toolbar there.
     PlaceToolbar(ToolbarPlace),
+    /// Show the shortcuts on those buttons, or no longer.
+    ToggleShortcuts,
     /// A press on a tile of the files, or beside them. When it is `held`, a
     /// release or a drag follows.
     Press {

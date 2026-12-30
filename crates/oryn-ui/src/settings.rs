@@ -22,6 +22,8 @@ pub struct Settings {
     /// [`Comparer::Automatic`] takes first. None while the host looks for them.
     pub comparers: Option<Vec<String>>,
     pub toolbar: ToolbarPlace,
+    /// Whether the buttons of the toolbar show the keys that do the same.
+    pub shortcuts: bool,
 }
 
 /// What opens two files that differ.
@@ -63,6 +65,7 @@ pub enum Setting {
     Updates(bool),
     Compare(Comparer),
     Toolbar(ToolbarPlace),
+    Shortcuts(bool),
 }
 
 const UPDATES: &str = "Look for updates";
@@ -80,6 +83,9 @@ const POSITION: &str = "Position";
 const POSITION_ABOUT: &str =
     "Where the buttons of the toolbar are. The path and the search stay at the top.";
 
+const SHORTCUTS: &str = "Show shortcuts";
+const SHORTCUTS_ABOUT: &str = "On the buttons of the toolbar that have one.";
+
 /// The Settings panel, in the middle of the window.
 pub(crate) struct SettingsPanel {
     kit: Kit,
@@ -87,6 +93,7 @@ pub(crate) struct SettingsPanel {
     updates: Switch,
     compare: Compare,
     position: Position,
+    shortcuts: Switch,
     /// Why the last change was not kept.
     trouble: Slot,
 }
@@ -99,7 +106,7 @@ impl SettingsPanel {
         let panel = Slot::default();
         let (updates, trouble) = (Switch::default(), Slot::default());
         let compare = Compare::default();
-        let position = Position::default();
+        let (position, shortcuts) = (Position::default(), Switch::default());
         let top = div()
             .flex_row()
             .items_center()
@@ -134,6 +141,12 @@ impl SettingsPanel {
             .child(row)
             .child(compare.el(kit))
             .child(option(kit, POSITION, POSITION_ABOUT).child(position.el()))
+            .child(option(kit, SHORTCUTS, SHORTCUTS_ABOUT).child(shortcuts.el(
+                kit,
+                SHORTCUTS,
+                SHORTCUTS_ABOUT,
+                Message::ToggleShortcuts,
+            )))
             .child(
                 text("")
                     .slot(&trouble)
@@ -172,6 +185,7 @@ impl SettingsPanel {
             updates,
             compare,
             position,
+            shortcuts,
             trouble,
         };
         panel.show(ui, settings, None);
@@ -185,6 +199,7 @@ impl SettingsPanel {
         }
         self.show_compare(ui, settings);
         self.position.show(ui, &self.kit, settings.toolbar);
+        self.shortcuts.show(ui, &self.kit, settings.shortcuts);
         ui.set_text(at(&self.trouble), trouble.unwrap_or_default());
         show(ui, at(&self.trouble), Display::Block, trouble.is_some());
     }

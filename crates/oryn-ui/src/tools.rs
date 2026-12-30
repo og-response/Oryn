@@ -12,12 +12,19 @@ use crate::settings::ToolbarPlace;
 use crate::toolbar::HEIGHT;
 use crate::view::Mode;
 
-/// The width of the column.
-const COLUMN: f32 = 52.;
+/// The width of the column, and of one with shortcuts.
+const COLUMN: [f32; 2] = [52., 68.];
+/// The shortcuts of the buttons that have one.
+const NEW_KEY: &str = "f7";
+const PANES_KEY: &str = "cmd-\\";
 
-/// How much room the buttons take beside the files.
-pub(crate) fn column(place: ToolbarPlace) -> f32 {
-    if is_side(place) { COLUMN } else { 0. }
+/// How much room the buttons take beside the files, with their shortcuts or without.
+pub(crate) fn column(place: ToolbarPlace, keys: bool) -> f32 {
+    if is_side(place) {
+        COLUMN[usize::from(keys)]
+    } else {
+        0.
+    }
 }
 
 fn is_side(place: ToolbarPlace) -> bool {
@@ -40,6 +47,9 @@ pub(crate) struct Tools {
     /// The word on that button.
     panes_word: Slot,
     details: Slot,
+    /// The shortcuts.
+    keys: [Slot; 2],
+    column: Slot,
 }
 
 impl Tools {
@@ -57,6 +67,8 @@ impl Tools {
             panes: Slot::default(),
             panes_word: Slot::default(),
             details: Slot::default(),
+            keys: Default::default(),
+            column: Slot::default(),
         }
     }
 
@@ -106,7 +118,7 @@ impl Tools {
             ToolbarPlace::Left | ToolbarPlace::Right => {
                 let left = self.place == ToolbarPlace::Left;
                 let column = div()
-                    .w(COLUMN)
+                    .slot(&self.column)
                     .flex_col()
                     .overflow_y_scroll()
                     .py(8.)
@@ -149,7 +161,8 @@ impl Tools {
         let new = self
             .button("New folder", Message::NewFolder)
             .child(kit.icon(Glyph::Plus, 15.))
-            .when(!side, |el| el.child(text("New").whitespace_nowrap()));
+            .when(!side, |el| el.child(text("New").whitespace_nowrap()))
+            .child(self.key(NEW_KEY, 0));
         let view = self
             .button("View", Message::ToggleViewPanel)
             .slot(&self.view)
@@ -172,11 +185,17 @@ impl Tools {
             .flex_shrink_0()
             .child(new)
             .child(view)
-            .child(panes.slot(&self.panes))
+            .child(panes.slot(&self.panes).child(self.key(PANES_KEY, 1)))
             .child(
                 self.icon_button(Glyph::Details, "Details", Message::ToggleDetails)
                     .slot(&self.details),
             )
+    }
+
+    /// The shortcut on a button. In a column it is under the icon.
+    fn key(&self, key: &str, at: usize) -> El {
+        let key = self.kit.shortcut(key).slot(&self.keys[at]);
+        key.when(is_side(self.place), |el| el.text_size(11.).line_height(14.))
     }
 
     /// A button with an icon and a word, on a field of its own or in a capsule.
@@ -191,7 +210,12 @@ impl Tools {
         };
         if is_side(self.place) {
             button
+                .style(|s| s.size.height = Dimension::Auto)
+                .min_h(if plain { HEIGHT } else { 30. })
+                .py(5.)
+                .flex_col()
                 .justify_center()
+                .gap(2.)
                 .text_color(kit.colors.muted)
                 .hover_text_color(kit.colors.text)
         } else {
@@ -211,8 +235,15 @@ impl Tools {
     }
 
     /// Leaves out what a narrow window has no room for. `word` is the one on
-    /// the button for two panes.
-    pub fn fit(&self, ui: &mut Ui, word: bool, panes: bool, details: bool) {
+    /// the button for two panes, and `keys` are the shortcuts.
+    pub fn fit(&self, ui: &mut Ui, word: bool, keys: bool, panes: bool, details: bool) {
+        for key in self.keys.iter().map(at) {
+            show(ui, key, Display::Block, keys);
+        }
+        if let Some(node) = self.column.get() {
+            let width = column(self.place, keys);
+            ui.set_style(node, |s| s.size.width = Dimension::Length(width));
+        }
         show(ui, at(&self.panes), Display::Flex, panes);
         if let Some(text) = self.panes_word.get() {
             show(ui, text, Display::Block, word);
