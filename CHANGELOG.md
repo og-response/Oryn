@@ -17,9 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Files can be dragged again: to a folder in either pane, to the other pane, to a place in the sidebar and to a folder of the path at the top. A drag copies, and Shift+drag moves. A label at the pointer says what will happen, and a frame shows where the files go. Files dragged in from another app are copied. A press on one of several selected files keeps them selected until the button is let go, so all of them can be dragged.
 - Quick View is back. F3 or Ctrl+Y (Cmd+Y on macOS), and Quick View in the menu of a file, show what is in the selected file without opening it. The arrows go on to the next file. Text and code have line numbers, and code has colours. Pictures are fitted to the window. Markdown is shown as a page, and Ctrl+R or R shows its source. Tab shows the bytes of any file.
 - Texts in UTF-16 and in older encodings, such as Windows-1251, can be read in Quick View.
+- A folder can be opened by its path. Ctrl+L, or Cmd+L on a Mac, or a click on the empty part of the path turns the path into a text field. Enter opens the folder, and Esc brings the path back. `~` is the home folder, and the path of a file selects it in its folder. If a path does not open, the field stays and Oryn says why. (#467)
 
 ### Changed
 - F5 and F6, and Copy to… and Move to… in the menu, ask for the folder in a small dialog of Oryn, with its path in a field. Enter takes it, or type another one, also with `~` for the home folder. Choose… opens the folder dialog of the system as before. A path that is no folder is told, and nothing is copied. (#465)
+- On a Mac a double-click on the empty part of the path does not zoom the window any more, as a click opens the field. Dragging it still moves the window, and the other empty places work as before. (#467)
 - Buttons and menu items that do not work yet are hidden, such as Trash and the tags in the sidebar, Compress, Terminal and the views Columns, Gallery, Days and Space. Each one comes back when it works.
 
 ### Fixed
