@@ -7,6 +7,7 @@ mod pane;
 mod path;
 mod properties;
 mod quick;
+mod tags;
 
 use std::cell::Cell;
 use std::collections::VecDeque;
@@ -33,7 +34,7 @@ use crate::settings::{Comparer, Setting, Settings, SettingsPanel, ToolbarPlace};
 use crate::sidebar::{self, PlaceGroup, Sidebar};
 use crate::status::Status;
 use crate::system::{MAC, folded};
-use crate::tags::Tags;
+use crate::tags::{Tags, TagsPanel};
 use crate::tools;
 use crate::view::{FileView, ICON, OtherPane, View};
 use crate::work::Work;
@@ -121,6 +122,7 @@ pub struct Window {
     /// The picture in the details.
     preview: Pictures,
     panel: Option<ViewPanel>,
+    tags_panel: Option<TagsPanel>,
     settings: Settings,
     settings_panel: Option<SettingsPanel>,
     jobs: Jobs,
@@ -337,6 +339,7 @@ impl Window {
             lists: Lists::default(),
             preview: Pictures::default(),
             panel: None,
+            tags_panel: None,
             settings,
             settings_panel: None,
             jobs: Jobs::default(),
@@ -396,16 +399,6 @@ impl Window {
         }
     }
 
-    /// Shows other tags on the files.
-    pub fn set_tags(&mut self, ui: &mut Ui, tags: Tags) {
-        if tags != self.tags {
-            self.tags = tags;
-            for pane in self.panes().filter(|pane| pane.shown) {
-                pane.files.show_tags(ui, pane.open(), &self.tags);
-            }
-        }
-    }
-
     /// Has the Settings panel show these values, and why the last change was not
     /// kept.
     pub fn set_settings(&mut self, ui: &mut Ui, settings: Settings, trouble: Option<&str>) {
@@ -433,6 +426,7 @@ impl Window {
     /// Changes how the window looks. Another theme builds the window again.
     pub fn set_view(&mut self, ui: &mut Ui, view: View) {
         self.close_panel(ui);
+        self.close_tags(ui);
         self.close_settings(ui);
         self.close_quick(ui);
         self.cancel_all(ui);
@@ -589,6 +583,7 @@ impl Window {
             .carry(ui, |entry| moves.to_same(entry, entries));
         self.show_selection(ui);
         self.select_made(ui);
+        self.renew_tags_panel(ui);
         self.quick_again(ui);
     }
 
@@ -797,6 +792,9 @@ impl Window {
                 self.panel = Some(ViewPanel::open(ui, &self.parts.kit, button, &view));
             }
             Message::ClosePanel => self.close_panel(ui),
+            Message::OpenTags(at) => self.open_tags(ui, at),
+            Message::CloseTags => self.close_tags(ui),
+            Message::ToggleTag(tag) => self.toggle_tag(tag),
             Message::OpenSettings => {
                 self.close_settings(ui);
                 self.close_path(ui);
@@ -962,7 +960,8 @@ impl Window {
         let favourite = |place: &Place| self.favourite(place).is_some();
         let menu = if open.selection.count() > 0 {
             let two = self.two_files().is_some();
-            menus::files(&kit.inbox, folder.as_ref().map(favourite), two)
+            let tags = (!self.tags.list().is_empty()).then_some(at);
+            menus::files(&kit.inbox, folder.as_ref().map(favourite), two, tags)
         } else {
             let favourite = favourite(&Place::At(open.path().into()));
             menus::folder(&kit.inbox, favourite, self.pane.view.hidden)
@@ -997,6 +996,7 @@ impl Window {
 
     fn close_overlays(&mut self, ui: &mut Ui) {
         self.close_panel(ui);
+        self.close_tags(ui);
         self.close_settings(ui);
         self.close_quick(ui);
         for overlay in ui.overlays() {

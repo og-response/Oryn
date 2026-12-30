@@ -3,11 +3,11 @@
 use std::path::Path;
 
 use organza::style::Display;
-use organza::{Color, rgb};
+use organza::{AccessValue, Color, KeyModifiers, PointerButton, Role, point, rgb};
 use organza_files::SortKey;
-use oryn_ui::{FileView, Mode, OtherPane, Tag, Tags};
+use oryn_ui::{FileView, Mode, OtherPane, Selected, Tag, Tags, Work};
 
-use crate::stage::Stage;
+use crate::stage::{COMMAND, Stage};
 
 const COLORS: [(&str, u32); 5] = [
     ("Red", 0xff0000),
@@ -56,6 +56,52 @@ impl Stage {
         dots.sort_by(|a, b| a.0.total_cmp(&b.0));
         dots.into_iter().map(|(_, color)| color).collect()
     }
+}
+
+impl Stage {
+    /// Opens the panel of the tags from the menu of a file.
+    fn open_tags(&mut self, name: &str) {
+        self.press_with(PointerButton::Secondary, self.middle(name));
+        self.choose("Tags…");
+    }
+
+    fn choose(&mut self, item: &str) {
+        let item = self.node(Role::MenuItem, item).expect("the item");
+        self.click_at(item.bounds.center());
+    }
+
+    /// The tags in the panel: "+" before one that all files have, and "~" before
+    /// one that only some have.
+    fn ticks(&self) -> String {
+        let mut rows = self.ui.access_tree();
+        rows.retain(|n| n.role == Role::CheckBox);
+        let rows = rows.into_iter().map(|row| match row.value {
+            AccessValue::Toggled(true) => format!("+{}", row.label),
+            _ if row.help == "Only some of the files have it" => format!("~{}", row.label),
+            _ => row.label,
+        });
+        rows.collect::<Vec<_>>().join(" ")
+    }
+
+    fn click_tag(&mut self, name: &str) {
+        let row = self.node(Role::CheckBox, name).expect("the tag");
+        self.click_at(row.bounds.center());
+    }
+
+    fn has_tags_panel(&self) -> bool {
+        self.node(Role::Dialog, "Tags").is_some()
+    }
+}
+
+fn tag(names: &[&str], tag: &str, on: bool) -> Option<Work> {
+    Some(Work::Tag {
+        files: Selected {
+            folder: "/home".into(),
+            names: names.iter().map(|name| name.to_string()).collect(),
+        },
+        tag: tag.into(),
+        on,
+    })
 }
 
 fn colors(names: &[&str]) -> Vec<Color> {
@@ -121,9 +167,9 @@ fn a_hidden_file_says_that_it_is_hidden_and_its_tags() {
     stage.change("/home", |names| names.push(".secret".into()));
     stage.key_with(
         if cfg!(target_os = "macos") { "." } else { "h" },
-        organza::KeyModifiers {
+        KeyModifiers {
             shift: cfg!(target_os = "macos"),
-            ..crate::stage::COMMAND
+            ..COMMAND
         },
     );
     assert_eq!(stage.tile(".secret").help, "Hidden");
@@ -159,4 +205,105 @@ fn both_panes_show_the_tags_and_a_hidden_one_does_when_it_comes_back() {
     stage.set_tags(&[("/home/Photos", "one.jpg", &["Green"])]);
     stage.click("Two panes");
     assert_eq!(help(&stage), ["", "Tags: Green"]);
+}
+
+#[test]
+fn the_menu_of_the_files_gives_them_tags_and_takes_them_away() {
+    let mut stage = Stage::new(Mode::List);
+    stage.set_tags(&[("/home", "a.jpg", &["Red"])]);
+    stage.open_tags("a.jpg");
+    assert_eq!(stage.ticks(), "+Red Green Blue Gray Later");
+    stage.click_tag("Blue");
+    assert_eq!(stage.window.next_work(), tag(&["a.jpg"], "Blue", true));
+    // The host has kept it. The panel stays for the next one.
+    stage.set_tags(&[("/home", "a.jpg", &["Red", "Blue"])]);
+    assert_eq!(stage.ticks(), "+Red Green +Blue Gray Later");
+    stage.click_tag("Red");
+    assert_eq!(stage.window.next_work(), tag(&["a.jpg"], "Red", false));
+    stage.set_tags(&[("/home", "a.jpg", &["Blue"])]);
+    assert_eq!(stage.ticks(), "Red Green +Blue Gray Later");
+    stage.key("escape");
+    assert!(!stage.has_tags_panel());
+    assert_eq!(stage.selected(), ["a.jpg"]);
+    assert!(stage.files().focused, "the files have the keys again");
+}
+
+#[test]
+fn a_tag_that_only_some_of_the_files_have_goes_to_all_of_them() {
+    let mut stage = Stage::new(Mode::Grid);
+    stage.set_tags(&[
+        ("/home", "a.jpg", &["Red", "Gray"]),
+        ("/home", "b.txt", &["Gray"]),
+    ]);
+    stage.click("a.jpg");
+    stage.click_with("b.txt", COMMAND);
+    stage.open_tags("b.txt");
+    assert_eq!(stage.ticks(), "~Red Green Blue +Gray Later");
+    stage.click_tag("Red");
+    let both = ["a.jpg", "b.txt"];
+    assert_eq!(stage.window.next_work(), tag(&both, "Red", true));
+    stage.click_tag("Gray");
+    assert_eq!(stage.window.next_work(), tag(&both, "Gray", false));
+}
+
+#[test]
+fn the_panel_of_the_tags_follows_the_files() {
+    let mut stage = Stage::new(Mode::List);
+    stage.set_tags(&[("/home", "a.jpg", &["Red"])]);
+    stage.click("a.jpg");
+    stage.click_with("b.txt", COMMAND);
+    stage.open_tags("b.txt");
+    assert_eq!(stage.ticks(), "~Red Green Blue Gray Later");
+    stage.change("/home", |names| names.retain(|name| name != "b.txt"));
+    assert_eq!(stage.ticks(), "+Red Green Blue Gray Later");
+    stage.change("/home", |names| names.retain(|name| name != "a.jpg"));
+    assert!(!stage.has_tags_panel(), "there are no files for it");
+    assert_eq!(stage.window.next_work(), None);
+}
+
+#[test]
+fn the_panel_shows_the_tags_that_another_oryn_has_made() {
+    let mut stage = Stage::new(Mode::List);
+    stage.set_tags(&[]);
+    stage.open_tags("a.jpg");
+    let mine = Tag {
+        name: "Mine".into(),
+        color: 0x112233,
+    };
+    let tags = Tags::new(vec![mine], []);
+    stage.window.set_tags(&mut stage.ui, tags);
+    stage.frame();
+    assert_eq!(stage.ticks(), "Mine");
+}
+
+#[test]
+fn the_keyboard_goes_through_the_tags() {
+    let mut stage = Stage::new(Mode::List);
+    stage.set_tags(&[]);
+    stage.open_tags("a.jpg");
+    for key in ["down", "down", "down", "up", "space"] {
+        stage.key(key);
+    }
+    assert_eq!(stage.window.next_work(), tag(&["a.jpg"], "Green", true));
+}
+
+#[test]
+fn the_panel_stays_in_the_window_and_a_press_beside_it_closes_it() {
+    let mut stage = Stage::at(Mode::List, "/many");
+    stage.set_tags(&[]);
+    let edge = point(880., 740.);
+    stage.press_with(PointerButton::Secondary, edge);
+    stage.choose("Tags…");
+    let panel = stage.node(Role::Dialog, "Tags").expect("the panel").bounds;
+    assert_eq!((panel.x, panel.bottom()), (880., 792.));
+    stage.click_at(point(panel.x - 20., panel.y));
+    assert!(!stage.has_tags_panel());
+}
+
+#[test]
+fn without_tags_the_menu_has_no_item_for_them() {
+    let mut stage = Stage::new(Mode::List);
+    stage.press_with(PointerButton::Secondary, stage.middle("a.jpg"));
+    assert!(stage.node(Role::MenuItem, "Rename").is_some());
+    assert!(stage.node(Role::MenuItem, "Tags…").is_none());
 }
