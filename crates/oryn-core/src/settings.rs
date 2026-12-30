@@ -218,6 +218,16 @@ impl Settings {
         json_store::set(path, "compareWith", with)
     }
 
+    /// The same for the side of the window that the toolbar is on.
+    pub fn save_toolbar_place(path: &Path, place: ToolbarPlace) -> std::io::Result<()> {
+        json_store::set(path, "toolbarPlace", &place)
+    }
+
+    /// The same for the shortcuts on the buttons of the toolbar.
+    pub fn save_toolbar_shortcuts(path: &Path, on: bool) -> std::io::Result<()> {
+        json_store::set(path, "toolbarShortcuts", &on)
+    }
+
     pub fn save(&self) {
         if let Some(p) = Self::path() {
             let _ = self.save_to(&p);
@@ -312,6 +322,34 @@ mod tests {
         Settings::save_check_updates(&path, true).unwrap();
         assert!(Settings::load_from(&path).check_updates);
         assert_eq!(fs::read_to_string(&path).unwrap(), old);
+    }
+
+    #[test]
+    fn the_choices_for_the_toolbar_are_saved_without_a_change_to_the_rest() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("settings.json");
+        let old = r#"{
+  "theme": "purple",
+  "toolbarPlace": "top",
+  "toolbarShortcuts": false,
+  "fromAnotherVersion": 7
+}"#;
+        fs::write(&path, old).unwrap();
+        for (place, name) in [
+            (ToolbarPlace::Bottom, "bottom"),
+            (ToolbarPlace::Left, "left"),
+            (ToolbarPlace::Right, "right"),
+            (ToolbarPlace::Top, "top"),
+        ] {
+            Settings::save_toolbar_place(&path, place).unwrap();
+            assert_eq!(Settings::load_from(&path).toolbar_place, place);
+            let new = old.replace("top", name);
+            assert_eq!(fs::read_to_string(&path).unwrap(), new);
+        }
+        Settings::save_toolbar_shortcuts(&path, true).unwrap();
+        assert!(Settings::load_from(&path).toolbar_shortcuts);
+        let new = old.replace("false", "true");
+        assert_eq!(fs::read_to_string(&path).unwrap(), new);
     }
 
     #[test]
