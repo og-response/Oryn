@@ -48,7 +48,7 @@ pub(crate) struct Bar {
 impl Bar {
     fn el(&self, kit: &Kit) -> El {
         let button = |label: &str, message| {
-            kit.control(label, Some(message))
+            kit.control(label, message)
                 .h(34.)
                 .px(16.)
                 .rounded(9.)

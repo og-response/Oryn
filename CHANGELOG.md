@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Buttons and menu items that do not work yet are hidden, such as Settings, Trash and the tags in the sidebar, Two panes, Quick View, Compress, Terminal and the views Columns, Gallery, Days and Space. Each one comes back when it works.
+
 ## [0.1.3] - 2026-12-29
 
 ### Changed

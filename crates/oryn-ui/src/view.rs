@@ -19,46 +19,21 @@ pub(crate) struct ViewInfo {
     pub key: &'static str,
     /// Its picture: the quiet part and the part that stands out.
     pub picture: (Glyph, Glyph),
-    /// None for a view that is not built yet.
-    pub mode: Option<Mode>,
+    pub mode: Mode,
 }
 
-pub(crate) const VIEWS: [ViewInfo; 6] = [
+pub(crate) const VIEWS: [ViewInfo; 2] = [
     ViewInfo {
         label: "List",
         key: "cmd-1",
         picture: (Glyph::ListDim, Glyph::ListTone),
-        mode: Some(Mode::List),
+        mode: Mode::List,
     },
     ViewInfo {
         label: "Grid",
         key: "cmd-2",
         picture: (Glyph::GridDim, Glyph::GridTone),
-        mode: Some(Mode::Grid),
-    },
-    ViewInfo {
-        label: "Columns",
-        key: "cmd-3",
-        picture: (Glyph::ColumnsDim, Glyph::ColumnsTone),
-        mode: None,
-    },
-    ViewInfo {
-        label: "Gallery",
-        key: "cmd-4",
-        picture: (Glyph::GalleryDim, Glyph::GalleryTone),
-        mode: None,
-    },
-    ViewInfo {
-        label: "Days",
-        key: "cmd-5",
-        picture: (Glyph::DaysDim, Glyph::DaysTone),
-        mode: None,
-    },
-    ViewInfo {
-        label: "Space",
-        key: "cmd-6",
-        picture: (Glyph::SpaceDim, Glyph::SpaceTone),
-        mode: None,
+        mode: Mode::Grid,
     },
 ];
 

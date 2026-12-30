@@ -57,16 +57,6 @@ pub(crate) const SHADOW: Color = Color {
 };
 /// Over the window while a dialog is open.
 pub(crate) const VEIL: Color = rgba(0x06070A8C);
-/// The colours of the tags.
-pub(crate) const TAGS: [(&str, Color); 7] = [
-    ("Red", rgb(0xF0524F)),
-    ("Orange", rgb(0xF2913D)),
-    ("Yellow", rgb(0xE5BE3B)),
-    ("Green", rgb(0x46B866)),
-    ("Blue", rgb(0x4C80FF)),
-    ("Purple", rgb(0x8D5BFF)),
-    ("Gray", rgb(0x8D91A1)),
-];
 
 impl Theme {
     /// The colour of the window before its first frame.

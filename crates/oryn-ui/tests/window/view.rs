@@ -1,6 +1,6 @@
 //! The look of the window: the View panel, its size and its colours.
 
-use organza::{AccessValue, Event, PointerButton, Role, size};
+use organza::{AccessValue, Event, PointerButton, Role, point, size};
 use oryn_ui::{Mode, Theme, View};
 
 use crate::stage::{COMMAND, Stage};
@@ -11,10 +11,6 @@ fn the_view_panel_changes_the_view_and_says_which_one_is_on() {
     assert!(stage.node(Role::PopUpButton, "View: Grid").is_some());
     stage.open_view_panel();
     assert_eq!(stage.button("Grid").value, AccessValue::Toggled(true));
-    assert!(
-        !stage.button("Gallery").can_press,
-        "Gallery is not built yet"
-    );
     stage.click("List");
     assert_eq!(stage.window.view().mode, Mode::List);
     assert_eq!(stage.button("List").value, AccessValue::Toggled(true));
@@ -89,6 +85,41 @@ fn every_control_has_a_name() {
     check(&stage);
     stage.open_view_panel();
     check(&stage);
+}
+
+#[test]
+fn every_control_that_is_shown_works() {
+    // With the sidebar and without it, the top has another look.
+    for sidebar in [true, false] {
+        let mut stage = Stage::new(Mode::List);
+        if !sidebar {
+            stage.click("Hide sidebar");
+        }
+        // Then there is a way back and one forward.
+        stage.double_click("Photos");
+        stage.click("home");
+        stage.double_click("Work");
+        stage.click("Back");
+        stage.click("a.jpg");
+        let check = |stage: &Stage| {
+            for node in stage.ui.access_tree() {
+                assert!(!node.disabled, "{:?} {} is off", node.role, node.label);
+            }
+        };
+        check(&stage);
+        let file = stage.middle("a.jpg");
+        stage.press_with(PointerButton::Secondary, file);
+        assert!(stage.node(Role::Menu, "Selected files").is_some());
+        check(&stage);
+        stage.key("escape");
+        let below = stage.middle("c.pdf") + point(0., 200.);
+        stage.press_with(PointerButton::Secondary, below);
+        assert!(stage.node(Role::Menu, "Folder").is_some());
+        check(&stage);
+        stage.key("escape");
+        stage.open_view_panel();
+        check(&stage);
+    }
 }
 
 #[test]

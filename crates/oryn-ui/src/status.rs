@@ -7,7 +7,6 @@ use organza::{Color, El, FONT_SEMIBOLD, Role, Slot, Ui, div, text};
 use crate::folder::Open;
 use crate::format;
 use crate::header::Look;
-use crate::icons::Glyph;
 use crate::kit::{Kit, at, line, show};
 use crate::message::Message;
 use crate::system::TRASH;
@@ -50,7 +49,7 @@ impl Status {
     pub fn el(&self) -> El {
         let kit = &self.kit;
         let offer = |label, message, slot| {
-            kit.text_button(label, "", Some(message))
+            kit.text_button(label, "", message)
                 .slot(slot)
                 .text_color(kit.colors.accent)
                 .font_weight(FONT_SEMIBOLD)
@@ -63,24 +62,22 @@ impl Status {
             .flex_row()
             .flex_shrink_0()
             .gap(2.)
-            .child(kit.text_button("Open", "", Some(Message::Open)))
+            .child(kit.text_button("Open", "", Message::Open))
             .child(
                 div()
                     .slot(&self.more)
                     .flex_row()
                     .gap(2.)
-                    .child(kit.text_button("Quick View", "F3", None))
-                    .child(kit.text_button("Rename", "F2", Some(Message::Rename)))
-                    .child(kit.text_button("Compress", "", None))
-                    .child(kit.text_button(TRASH, "F8", Some(Message::Trash))),
+                    .child(kit.text_button("Rename", "F2", Message::Rename))
+                    .child(kit.text_button(TRASH, "F8", Message::Trash)),
             )
             .child(
-                kit.text_button("Clear", "", Some(Message::ClearSelection))
+                kit.text_button("Clear", "", Message::ClearSelection)
                     .text_color(kit.colors.muted),
             )
             .hidden();
         let update = kit
-            .control("", Some(Message::Update))
+            .control("", Message::Update)
             .slot(&self.update)
             .h(28.)
             .px(10.)
@@ -104,14 +101,6 @@ impl Status {
             .child(offer("Stop", Message::Stop, &self.stop))
             .child(actions)
             .child(update)
-            .child(
-                div()
-                    .px(6.)
-                    .flex_shrink_0()
-                    .child(div().w(1.).h(18.).bg(kit.colors.line)),
-            )
-            .child(kit.icon_button(Glyph::Commands, 16., "All commands", None))
-            .child(kit.icon_button(Glyph::Terminal, 16., "Terminal", None))
     }
 
     /// Goes with the look of the top, where the capsules have no lines around them.

@@ -23,7 +23,7 @@ pub(crate) struct ViewPanel {
     kit: Kit,
     pub node: NodeId,
     /// The tile of each view, and the part of its picture that has a colour.
-    views: [(Slot, Slot); 6],
+    views: [(Slot, Slot); VIEWS.len()],
     sorts: Segments,
     rows: Segments,
     size: Slot,
@@ -39,13 +39,12 @@ impl ViewPanel {
     pub fn open(ui: &mut Ui, kit: &Kit, button: NodeId, view: &View) -> ViewPanel {
         let (sorts, rows, size) = (Segments::new(3), Segments::new(3), Slot::default());
         let (list, grid) = (Slot::default(), Slot::default());
-        let views: [(Slot, Slot); 6] = Default::default();
-        let mut tiles = VIEWS
+        let views: [(Slot, Slot); VIEWS.len()] = Default::default();
+        let tiles = VIEWS
             .iter()
             .zip(&views)
             .map(|(info, slots)| view_tile(kit, info, slots));
-        let mut row = || div().flex_row().gap(6.).children(tiles.by_ref().take(3));
-        let tiles = div().flex_col().gap(6.).child(row()).child(row());
+        let tiles = div().flex_row().gap(6.).children(tiles);
         let heights = RowHeight::ALL.map(|(_, row)| Message::RowHeight(row));
         let sort = SORTS.map(|(_, key)| Message::Sort(key));
         let options = div()
@@ -96,7 +95,7 @@ impl ViewPanel {
     /// Shows the view and the options as they are now.
     pub fn show(&self, ui: &mut Ui, view: &View) {
         for (info, slots) in VIEWS.iter().zip(&self.views) {
-            self.mark(ui, slots, info.mode == Some(view.mode));
+            self.mark(ui, slots, info.mode == view.mode);
         }
         show(ui, at(&self.grid), Display::Flex, view.mode == Mode::Grid);
         show(ui, at(&self.list), Display::Flex, view.mode == Mode::List);
@@ -156,7 +155,7 @@ fn view_tile(kit: &Kit, info: &ViewInfo, (tile, tone_slot): &(Slot, Slot)) -> El
         .border_color(colors.line)
         .child(part(quiet).text_color(colors.dim.opacity(0.55)))
         .child(part(tone).slot(tone_slot));
-    kit.control(info.label, info.mode.map(Message::Show))
+    kit.control(info.label, Message::Show(info.mode))
         .slot(tile)
         .flex_col()
         .flex_1()

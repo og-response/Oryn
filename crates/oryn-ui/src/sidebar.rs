@@ -1,4 +1,4 @@
-//! The places on the left: home, pinned folders, disks and servers, tags and the trash.
+//! The places on the left: home, pinned folders, disks and servers.
 
 use organza::style::{Display, LengthPercentage};
 use organza::{AccessValue, Color, El, FONT_SEMIBOLD, Role, Slot, Ui, div, text};
@@ -7,8 +7,6 @@ use crate::header::{ROW, beside_buttons, moves_window};
 use crate::icons::Glyph;
 use crate::kit::{Kit, SMALL, at, line, show};
 use crate::message::Message;
-use crate::system::TRASH;
-use crate::theme::TAGS;
 
 pub(crate) const WIDTH: f32 = 224.;
 const PAD: f32 = 10.;
@@ -82,12 +80,7 @@ impl Sidebar {
     pub fn el(&mut self, groups: &[PlaceGroup]) -> El {
         let kit = self.kit.clone();
         let groups = self.groups(groups);
-        let hide = kit.icon_button(
-            Glyph::Sidebar,
-            17.,
-            "Hide sidebar",
-            Some(Message::ToggleSidebar),
-        );
+        let hide = kit.icon_button(Glyph::Sidebar, 17., "Hide sidebar", Message::ToggleSidebar);
         div()
             .slot(&self.root)
             .role(Role::Group)
@@ -118,7 +111,6 @@ impl Sidebar {
                     .min_h_0()
                     .overflow_y_scroll()
                     .flex_col()
-                    .gap(18.)
                     .pt(6.)
                     .child(
                         div()
@@ -127,17 +119,7 @@ impl Sidebar {
                             .flex_shrink_0()
                             .gap(18.)
                             .children(groups),
-                    )
-                    .child(tags(&kit)),
-            )
-            .child(
-                div()
-                    .flex_row()
-                    .items_center()
-                    .gap(4.)
-                    .pt(8.)
-                    .child(item(&kit, Glyph::Trash, TRASH, "", None).flex_1())
-                    .child(kit.icon_button(Glyph::Settings, 17., "Settings", None)),
+                    ),
             )
     }
 
@@ -161,14 +143,7 @@ impl Sidebar {
             let slot = Slot::default();
             self.places.push((place.path.clone(), slot.clone()));
             let visit = Message::Visit(place.path.clone());
-            item(
-                kit,
-                place.kind.glyph(),
-                &place.label,
-                &place.note,
-                Some(visit),
-            )
-            .slot(&slot)
+            item(kit, place.kind.glyph(), &place.label, &place.note, visit).slot(&slot)
         });
         div()
             .flex_col()
@@ -239,7 +214,7 @@ fn title(kit: &Kit, label: &str) -> El {
         .text_color(kit.colors.dim)
 }
 
-fn item(kit: &Kit, glyph: Glyph, label: &str, note: &str, message: Option<Message>) -> El {
+fn item(kit: &Kit, glyph: Glyph, label: &str, note: &str, message: Message) -> El {
     kit.control(label, message)
         .h(30.)
         .px(10.)
@@ -253,21 +228,4 @@ fn item(kit: &Kit, glyph: Glyph, label: &str, note: &str, message: Option<Messag
                 .text_size(SMALL)
                 .text_color(kit.colors.dim),
         )
-}
-
-/// The tags, which do not find files yet.
-fn tags(kit: &Kit) -> El {
-    let dots = TAGS.iter().map(|&(name, color)| {
-        kit.control(&format!("Files tagged {name}"), None)
-            .size(14.)
-            .rounded_full()
-            .bg(color)
-    });
-    div()
-        .flex_col()
-        .flex_shrink_0()
-        .gap(4.)
-        .px(10.)
-        .child(title(kit, "Tags"))
-        .child(div().flex_row().gap(9.).children(dots))
 }
