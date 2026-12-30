@@ -55,6 +55,14 @@ Compare files with in Settings has the programs that Oryn finds: Meld, KDiff3, B
 
 Oryn looks in the folders for applications and in those of `PATH`, and on a Mac in those of Homebrew too. It finds FileMerge only when Xcode is the one that `xcode-select -p` shows. A program from Flatpak is not found, but works as an own command, such as `flatpak run org.gnome.meld`.
 
+## Properties
+
+Alt+Enter, or Properties at the end of the menu of the files, shows the kind, size and place of the selected files, and when a single one was created and last changed. On a Mac the key is Cmd+I.
+
+- The size of a folder is that of all files in it. It is counted in the background, one selected folder after the other. What cannot be read is not in it, and neither is another disk that is mounted in the folder. Oryn says so.
+- Several files are shown together, with the size of all of them.
+- A link shows what it leads to, and whether that is there. Its target is not counted.
+
 ## Updates
 
 Oryn looks for a newer release on GitHub when it starts, and every four hours while it is open. If GitHub can't be reached, it tries again after five minutes. When there is one, Update to its version stands at the bottom of the window. Click it and go on working: Oryn downloads the build for your system, checks the signature of the release and its SHA-256 checksums, and puts it in place. Then click Restart to update. On macOS it replaces the whole Oryn.app and checks its code signature first. Copies installed by a package manager, such as the `.deb`, are updated from the package manager instead, and the button opens the release page.

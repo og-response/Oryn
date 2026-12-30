@@ -1201,6 +1201,44 @@ fn the_window_gets_what_it_starts_with() {
 }
 
 #[test]
+fn properties_come_from_the_program_until_the_dialog_is_closed() {
+    let room = std::env::temp_dir().join(format!("oryn-properties-{}", std::process::id()));
+    std::fs::create_dir_all(room.join("inner")).expect("a folder");
+    let mut desk = Desk::with(&room, FileView::default());
+    desk.wait_for("inner");
+    let properties = if MAC { "cmd-i" } else { "alt-enter" };
+    desk.press("cmd-a");
+    desk.press(properties);
+    desk.wait_for("This window knows no more about files");
+    desk.press("escape");
+    let (sender, asked) = channel();
+    desk.browser.examine = Some(Arc::new(move |files, stop, tell| {
+        sender.send(files.to_vec()).expect("the test listens");
+        let counting = true;
+        tell(Ok(Traits {
+            size: 5000,
+            counting,
+            ..Traits::default()
+        }));
+        while !stop.load(Ordering::Relaxed) {
+            thread::sleep(Duration::from_millis(2));
+        }
+        sender.send(Vec::new()).expect("the test listens");
+    }));
+    desk.press(properties);
+    desk.wait_for("5 KB (5,000 bytes) so far");
+    let next = || {
+        asked
+            .recv_timeout(Duration::from_secs(20))
+            .expect("it asks")
+    };
+    assert_eq!(next(), [room.join("inner")]);
+    desk.press("escape");
+    assert!(next().is_empty(), "it is told to stop");
+    std::fs::remove_dir_all(&room).expect("the room goes");
+}
+
+#[test]
 fn a_setting_that_is_not_kept_goes_back_and_says_why() {
     let mut desk = Desk::new();
     let looks = desk.looks(vec![Ok(None), Ok(None)]);

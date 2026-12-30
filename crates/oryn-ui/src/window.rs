@@ -5,6 +5,7 @@ mod carry;
 mod jobs;
 mod pane;
 mod path;
+mod properties;
 mod quick;
 
 use std::cell::Cell;

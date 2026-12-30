@@ -14,6 +14,9 @@ const DELETE: &str = if MAC {
     "shift-delete"
 };
 
+/// The key for the facts about a file, as the Finder and the Explorer have it.
+const PROPERTIES: &str = if MAC { "cmd-i" } else { "alt-enter" };
+
 /// The menu of the selected files. `favourite` says of a single folder whether
 /// it is one of the Favourites, and `two` whether there are two files to compare.
 pub(crate) fn files(inbox: &Inbox, favourite: Option<bool>, two: bool) -> Menu {
@@ -44,6 +47,8 @@ pub(crate) fn files(inbox: &Inbox, favourite: Option<bool>, two: bool) -> Menu {
     menu.separator()
         .item(item(&format!("Move to {TRASH}"), "f8", Message::Trash).danger())
         .item(item("Delete permanently…", DELETE, Message::Delete).danger())
+        .separator()
+        .item(item("Properties", PROPERTIES, Message::Properties))
 }
 
 /// The menu of the open folder. `favourite` says whether it is one of the
@@ -108,10 +113,10 @@ mod tests {
             keys.map(Key::label).collect()
         };
         let (of_files, of_folder) = if MAC {
-            ("↩ F3 F5 F6 ⌘C F2 ⌘D F8 ⌥⌘⌫", "F7 ⌘V ⌘D ⌘1 ⌘2 ⌘A ⇧⌘.")
+            ("↩ F3 F5 F6 ⌘C F2 ⌘D F8 ⌥⌘⌫ ⌘I", "F7 ⌘V ⌘D ⌘1 ⌘2 ⌘A ⇧⌘.")
         } else {
             (
-                "Enter F3 F5 F6 Ctrl+C Ctrl+X F2 Ctrl+D F8 Shift+Delete",
+                "Enter F3 F5 F6 Ctrl+C Ctrl+X F2 Ctrl+D F8 Shift+Delete Alt+Enter",
                 "F7 Ctrl+V Ctrl+D Ctrl+1 Ctrl+2 Ctrl+A Ctrl+H",
             )
         };

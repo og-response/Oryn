@@ -8,13 +8,14 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
 use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
 use organza::{App, FrameInfo, Key, Ui, WindowIcon, WindowOptions};
 
 use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
-use crate::{Comparer, Found, Mode, OtherPane, Setting, Settings, Theme, Way};
+use crate::{Comparer, Found, Mode, OtherPane, Setting, Settings, Theme, Traits, Way};
 use browser::Leave;
 use state::State;
 use work::unfinished;
@@ -36,6 +37,7 @@ pub struct Start {
     pub read: Option<Read>,
     pub comparers: Option<FindComparers>,
     pub compare: Option<Compare>,
+    pub examine: Option<Examine>,
     pub theme: Option<Theme>,
     pub mode: Option<Mode>,
 }
@@ -58,6 +60,11 @@ pub type Compare = Arc<dyn Fn(&[PathBuf; 2], &Comparer) -> String + Send + Sync>
 
 /// Finds what Quick View shows of a file, or says why it cannot be read. It may take a while.
 pub type Read = Arc<dyn Fn(&Path, Way) -> Result<Found, String> + Send + Sync>;
+
+/// Finds what Properties shows of files, and tells it each time it knows more,
+/// until the flag is set. It may take a while.
+pub type Examine = Arc<dyn Fn(&[PathBuf], &AtomicBool, &mut Tell) + Send + Sync>;
+pub type Tell<'a> = dyn FnMut(Result<Traits, String>) + 'a;
 
 /// Looks for an Oryn that is newer than this one. It may take a while.
 pub type Look = Arc<dyn Fn() -> Result<Option<Newer>, String> + Send + Sync>;

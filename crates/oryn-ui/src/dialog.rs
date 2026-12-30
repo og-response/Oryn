@@ -1,14 +1,15 @@
 //! What the dialogs have in common: a panel in the middle of the window with a
 //! line of buttons at its bottom.
 
-use organza::style::LengthPercentageAuto;
+use organza::style::{Display, LengthPercentageAuto};
 use organza::{Color, El, FONT_SEMIBOLD, NodeId, Overlay, Role, Slot, Ui, div, text, text_input};
 
 use crate::clash::ClashDialog;
 use crate::delete::DeleteDialog;
-use crate::kit::{Kit, SMALL, at, enable, line};
+use crate::kit::{Kit, SMALL, at, enable, line, show};
 use crate::message::Message;
 use crate::names::NameDialog;
+use crate::properties::PropertiesDialog;
 use crate::rename::RenameDialog;
 use crate::send::SendDialog;
 use crate::theme::{DELETE, VEIL};
@@ -20,6 +21,7 @@ pub(crate) enum Dialog {
     Clash(ClashDialog),
     Delete(DeleteDialog),
     Send(SendDialog),
+    Properties(PropertiesDialog),
 }
 
 impl Dialog {
@@ -30,13 +32,14 @@ impl Dialog {
             Dialog::Clash(dialog) => dialog.node,
             Dialog::Delete(dialog) => dialog.node,
             Dialog::Send(dialog) => dialog.node,
+            Dialog::Properties(dialog) => dialog.node,
         }
     }
 
     /// Brings the rows in view in line with the scroll. It runs in every frame.
     pub fn settle(&mut self, ui: &mut Ui) {
         match self {
-            Dialog::Name(_) | Dialog::Delete(_) | Dialog::Send(_) => {}
+            Dialog::Name(_) | Dialog::Delete(_) | Dialog::Send(_) | Dialog::Properties(_) => {}
             Dialog::Rename(dialog) => dialog.settle(ui),
             Dialog::Clash(dialog) => dialog.settle(ui),
         }
@@ -47,6 +50,7 @@ impl Dialog {
 #[derive(Default)]
 pub(crate) struct Bar {
     note: Slot,
+    cancel: Slot,
     go: Slot,
     word: Slot,
 }
@@ -69,7 +73,7 @@ impl Bar {
             .border_t(1.)
             .border_color(kit.colors.line)
             .child(line("").slot(&self.note).flex_1())
-            .child(button(kit, "Cancel", Message::Cancel))
+            .child(button(kit, "Cancel", Message::Cancel).slot(&self.cancel))
             .child(go)
     }
 
@@ -88,6 +92,11 @@ impl Bar {
     pub fn warn(&self, ui: &mut Ui) {
         ui.set_bg(at(&self.go), DELETE);
         ui.set_hover(at(&self.go), |h| h.bg = Some(DELETE.opacity(0.9)));
+    }
+
+    /// Shows Cancel, or leaves it out while the dialog has changed nothing.
+    pub fn offer_cancel(&self, ui: &mut Ui, offered: bool) {
+        show(ui, at(&self.cancel), Display::Flex, offered);
     }
 
     pub fn focus(&self, ui: &mut Ui) {
