@@ -1028,8 +1028,8 @@ impl Window {
             self.show_steps(ui);
             let open = self.pane.open();
             self.parts.header.toolbar.show_search(ui, open);
-            if let Some(text) = typed {
-                self.keep_typing(ui, &text);
+            if let Some((text, selected)) = typed {
+                self.keep_typing(ui, &text, selected);
             } else if searches {
                 self.parts.header.toolbar.focus_search(ui);
             } else if focused && ui.focused().is_none() {
