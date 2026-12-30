@@ -280,7 +280,7 @@ fn the_files_of_that_time_go() {
 }
 
 #[test]
-fn space_around_a_path_is_dropped_but_not_from_the_one_that_was_there() {
+fn the_path_goes_to_the_host_as_it_is_in_the_field() {
     let odd = "/home/two\nlines ";
     let mut stage = Stage::new(Mode::List);
     stage.disk.push((odd, vec!["x.txt".into()]));
@@ -290,9 +290,10 @@ fn space_around_a_path_is_dropped_but_not_from_the_one_that_was_there() {
     stage.key("f5");
     stage.key("enter");
     assert_eq!(looks(&mut stage).1, odd);
-    retype(&mut stage, "  /home/Work \n");
+    // The host drops the spaces, if there is no folder with them.
+    retype(&mut stage, " /home/Work ");
     stage.key("enter");
-    assert_eq!(looks(&mut stage).1, "/home/Work");
+    assert_eq!(looks(&mut stage).1, " /home/Work ");
     for nothing in ["", "  "] {
         retype(&mut stage, nothing);
         assert!(stage.has_text("It needs a folder."));

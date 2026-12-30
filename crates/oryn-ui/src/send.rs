@@ -65,20 +65,20 @@ impl SendDialog {
         dialog
     }
 
-    /// The path in the field. The one that the dialog came with is taken as it
-    /// is, as a name may end in a space or have a line break.
+    /// The path in the field, which has a space for a line break. So the one
+    /// that the dialog came with is taken as it was.
     fn target(&self, ui: &Ui) -> String {
         let path = typed(ui, &self.path);
         if path == self.shown {
             self.start.clone()
         } else {
-            path.trim().into()
+            path
         }
     }
 
     /// Says what the button does, and `trouble`, which is why it did not.
     fn show(&self, ui: &mut Ui, trouble: &str) {
-        let empty = self.target(ui).is_empty();
+        let empty = self.target(ui).trim().is_empty();
         let (note, bad) = match self.check {
             Some(_) => ("Looking for the folder…", false),
             None if empty => ("It needs a folder.", true),
@@ -98,7 +98,7 @@ impl SendDialog {
     /// Has the host look for the folder, unless it does already.
     pub fn check(&mut self, ui: &mut Ui, ticket: u32) -> Option<Work> {
         let path = self.target(ui);
-        if self.check.is_some() || path.is_empty() {
+        if self.check.is_some() || path.trim().is_empty() {
             return None;
         }
         self.check = Some(ticket);
