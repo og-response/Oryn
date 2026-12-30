@@ -382,10 +382,11 @@ impl Window {
         self.pane.tab().path()
     }
 
-    /// The folders of all tabs, by their paths. Those of a hidden pane are
-    /// among them, so that it hears what changes until it comes back.
+    /// The folders to watch, by their paths: those of all tabs, but not of a
+    /// hidden pane. Windows does not rename a folder while one in it is watched.
     pub fn folders(&self) -> impl Iterator<Item = &str> {
-        let open = self.panes().flat_map(|pane| &pane.tabs);
+        let shown = self.panes().filter(|pane| pane.shown);
+        let open = shown.flat_map(|pane| &pane.tabs);
         let open = open.map(|tab| &tab.open);
         open.filter(|open| open.is_here()).map(Open::path)
     }
@@ -891,6 +892,8 @@ impl Window {
         if let Some(other) = self.other.as_mut().filter(|_| comes) {
             let arrival = other.come_back();
             other.show_folder(ui, arrival);
+            // Its folders were not watched.
+            other.tabs.iter_mut().for_each(Tab::went_stale);
             self.list_again_beside();
         }
         // It may have been on a pane that is hidden now.

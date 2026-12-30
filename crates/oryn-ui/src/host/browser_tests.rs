@@ -492,3 +492,49 @@ fn a_window_opens_with_the_panes_of_the_one_before() {
     }
     let _ = std::fs::remove_dir_all(root);
 }
+
+#[test]
+fn a_hidden_pane_holds_no_folder_and_shows_what_changed_when_it_comes_back() {
+    let (root, [here, deep]) = folders("held", ["here", "above/deep"]);
+    std::fs::write(Path::new(&here).join("here.txt"), "").expect("a file");
+    let mut desk = Desk::new();
+    desk.browser.window.visit(deep.clone());
+    desk.wait_for("This folder is empty");
+    desk.press("cmd-\\");
+    desk.browser.window.visit(here);
+    desk.wait_for("here.txt");
+    desk.press("cmd-\\");
+    // Windows renames no folder while one in it is watched. The watch ends on a thread of its own.
+    let (above, moved) = (root.join("above"), root.join("moved"));
+    let end = Instant::now() + Duration::from_secs(20);
+    while let Err(error) = std::fs::rename(&above, &moved) {
+        assert!(Instant::now() < end, "it is held: {error}");
+        thread::sleep(Duration::from_millis(2));
+        desk.frame();
+    }
+    std::fs::rename(&moved, &above).expect("it goes back");
+    std::fs::write(Path::new(&deep).join("meanwhile.txt"), "").expect("a file");
+    desk.press("cmd-\\");
+    desk.wait_for("meanwhile.txt");
+    std::fs::write(Path::new(&deep).join("later.txt"), "").expect("a file");
+    desk.wait_for("later.txt");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_folder_whose_watch_has_ended_gets_another_with_the_next_listing() {
+    let (root, [here]) = folders("unwatched", ["here"]);
+    let mut desk = Desk::new();
+    desk.browser.window.visit(here.clone());
+    desk.wait_for("This folder is empty");
+    // So it is when the answer from before the pane was hidden comes after it is back.
+    for folder in &mut desk.browser.watched {
+        folder.watch = None;
+    }
+    std::fs::write(Path::new(&here).join("one.txt"), "").expect("a file");
+    desk.browser.window.changed(&here);
+    desk.wait_for("one.txt");
+    std::fs::write(Path::new(&here).join("two.txt"), "").expect("a file");
+    desk.wait_for("two.txt");
+    let _ = std::fs::remove_dir_all(root);
+}
