@@ -50,15 +50,7 @@ pub(crate) struct Bar {
 
 impl Bar {
     fn el(&self, kit: &Kit) -> El {
-        let button = |label: &str, message| {
-            kit.control(label, message)
-                .h(34.)
-                .px(16.)
-                .rounded(9.)
-                .font_weight(FONT_SEMIBOLD)
-                .focus_ring(kit.colors.accent, 2., 2.)
-        };
-        let go = button("", Message::Confirm)
+        let go = blank(kit, "", Message::Confirm)
             .slot(&self.go)
             .bg(kit.colors.fill)
             .hover_bg(kit.colors.fill.opacity(0.9))
@@ -74,14 +66,7 @@ impl Bar {
             .border_t(1.)
             .border_color(kit.colors.line)
             .child(line("").slot(&self.note).flex_1())
-            .child(
-                button("Cancel", Message::Cancel)
-                    .bg(kit.colors.field)
-                    .border(1.)
-                    .border_color(kit.colors.line)
-                    .hover_bg(kit.colors.segment)
-                    .child(text("Cancel").whitespace_nowrap()),
-            )
+            .child(button(kit, "Cancel", Message::Cancel))
             .child(go)
     }
 
@@ -105,6 +90,26 @@ impl Bar {
     pub fn focus(&self, ui: &mut Ui) {
         ui.focus(at(&self.go));
     }
+}
+
+/// A button of a dialog without its colours and its word.
+fn blank(kit: &Kit, label: &str, message: Message) -> El {
+    kit.control(label, message)
+        .h(34.)
+        .px(16.)
+        .rounded(9.)
+        .font_weight(FONT_SEMIBOLD)
+        .focus_ring(kit.colors.accent, 2., 2.)
+}
+
+/// A button that is not the one that does what the dialog is for.
+pub(crate) fn button(kit: &Kit, label: &str, message: Message) -> El {
+    blank(kit, label, message)
+        .bg(kit.colors.field)
+        .border(1.)
+        .border_color(kit.colors.line)
+        .hover_bg(kit.colors.segment)
+        .child(text(label).whitespace_nowrap())
 }
 
 /// Opens a dialog of at most this size. Without a height it is as high as
