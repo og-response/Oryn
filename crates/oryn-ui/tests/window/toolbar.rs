@@ -365,7 +365,7 @@ fn the_menu_in_the_settings_moves_the_buttons_at_once() {
     stage.open_settings(Some(true));
     let says = |stage: &Stage| menu(stage).value;
     assert_eq!(says(&stage), AccessValue::Text("Top".into()));
-    assert!(menu(&stage).help.contains("stay at the top"));
+    assert!(menu(&stage).help.contains("do not move with them"));
     for (name, place) in [
         ("Left", Left),
         ("Bottom", Bottom),

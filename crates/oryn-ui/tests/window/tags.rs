@@ -359,7 +359,7 @@ fn many(files: &[(&str, &[&str])]) -> Folder {
 
 impl Stage {
     /// Answers for the list of the files with a tag.
-    fn list_tag(&mut self, files: &[(&str, &[&str])]) {
+    pub fn list_tag(&mut self, files: &[(&str, &[&str])]) {
         let request = self.window.next_list().expect("it asks for the files");
         assert_eq!(request.place, Place::At("tag:Red".into()));
         self.window

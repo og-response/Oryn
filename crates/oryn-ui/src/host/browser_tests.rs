@@ -1520,14 +1520,18 @@ fn the_toolbar_stays_where_it_was_when_its_place_is_not_kept() {
 }
 
 #[test]
-fn another_change_leaves_the_shortcuts_on_the_toolbar() {
-    let mut desk = Desk::new();
-    let work = Work::Set(Setting::Shortcuts(true));
-    desk.browser.work(&mut desk.ui, work);
-    desk.switch();
-    let mut tree = desk.ui.access_tree().into_iter();
-    let shows = tree.find(|node| node.label == "Show shortcuts" && node.role == Role::Switch);
-    assert_eq!(shows.expect("the switch").value, AccessValue::Toggled(true));
+fn another_change_leaves_the_other_switches_as_they_are() {
+    for (setting, label) in [
+        (Setting::Shortcuts(true), "Show shortcuts"),
+        (Setting::PanePaths(true), "Path bar in each pane"),
+    ] {
+        let mut desk = Desk::new();
+        desk.browser.work(&mut desk.ui, Work::Set(setting));
+        desk.switch();
+        let mut tree = desk.ui.access_tree().into_iter();
+        let shows = tree.find(|node| node.label == label && node.role == Role::Switch);
+        assert_eq!(shows.expect(label).value, AccessValue::Toggled(true));
+    }
 }
 
 #[test]

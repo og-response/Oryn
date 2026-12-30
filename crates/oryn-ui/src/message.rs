@@ -71,6 +71,8 @@ pub(crate) enum Message {
     PlaceToolbar(ToolbarPlace),
     /// Show the shortcuts on those buttons, or no longer.
     ToggleShortcuts,
+    /// Give each of two panes a path of its own, or both the one at the top.
+    TogglePanePaths,
     /// A press on a tile of the files, or beside them. When it is `held`, a
     /// release or a drag follows.
     Press {

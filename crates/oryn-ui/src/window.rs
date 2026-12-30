@@ -36,6 +36,7 @@ use crate::sidebar::{self, PlaceGroup, Sidebar};
 use crate::status::Status;
 use crate::system::{MAC, folded};
 use crate::tags::{Tags, TagsPanel};
+use crate::toolbar::{self, PathBar};
 use crate::tools;
 use crate::view::{FileView, ICON, OtherPane, View};
 use crate::work::Work;
@@ -58,6 +59,9 @@ const KEYS: f32 = 900.;
 const KEYS_WIDTH: f32 = 140.;
 /// The least width of a pane where results have room for their dates.
 const DATES: f32 = 640.;
+/// The width of a pane counts in steps of this for the path in it, so that a drag
+/// at the edge of the window builds the path anew only now and then.
+const PATH_STEP: f32 = 40.;
 
 /// A folder the host should list. It answers with [`Window::listed`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -146,6 +150,8 @@ struct Beside {
     /// Whether the buttons show their shortcuts.
     keys: bool,
     two: bool,
+    /// The room for a path in each pane, when they have their own.
+    paths: Option<f32>,
     sidebar: bool,
     details: bool,
     /// Whether two panes, the sidebar and the details have room.
@@ -175,12 +181,15 @@ impl Beside {
         let details_fit = main - column - files >= details::WIDTH;
         let details = view.details && details_fit;
         let room = main - column - if details { details::WIDTH } else { 0. };
+        let pane = if two { room / 2. } else { room };
+        let paths = two && settings.pane_paths;
         let keys = settings.shortcuts && (toolbar != ToolbarPlace::Top || main >= KEYS);
         let words = WORDS + if keys { KEYS_WIDTH } else { 0. };
         Beside {
             toolbar,
             keys,
             two,
+            paths: paths.then_some((pane / PATH_STEP).floor() * PATH_STEP),
             sidebar,
             details,
             two_fit,
@@ -192,7 +201,7 @@ impl Beside {
                 ToolbarPlace::Bottom => true,
                 ToolbarPlace::Left | ToolbarPlace::Right => false,
             },
-            dates: room / if two { 2. } else { 1. } >= DATES,
+            dates: pane >= DATES,
         }
     }
 
@@ -577,6 +586,7 @@ impl Window {
             && in_view
         {
             other.show_folder(ui, arrival);
+            self.show_path_beside(ui);
             self.list_made();
         }
         self.list_again_beside();
@@ -696,14 +706,22 @@ impl Window {
     }
 
     fn switch_pane(&mut self, ui: &mut Ui) {
-        let Some(other) = self.other.as_mut().filter(|other| other.shown) else {
+        if !self.other.as_ref().is_some_and(|other| other.shown) {
             return;
-        };
-        std::mem::swap(&mut self.pane, other);
+        }
+        // The field is for the pane that is active until now.
+        self.close_path(ui);
+        if let Some(other) = &mut self.other {
+            std::mem::swap(&mut self.pane, other);
+        }
         self.right = !self.right;
         self.show_panes(ui);
         self.tabs_moved = true;
         self.show_around(ui);
+        // Each pane keeps its own, which may be pressed at this moment.
+        if self.beside.paths.is_none() {
+            self.show_path(ui);
+        }
         self.show_view(ui);
         self.show_selection(ui);
         // It stays on a control, but not on one of the pane before.
@@ -883,6 +901,15 @@ impl Window {
                 self.jobs.ask(Work::Set(Setting::Shortcuts(shortcuts)));
                 let settings = Settings {
                     shortcuts,
+                    ..self.settings.clone()
+                };
+                self.set_settings(ui, settings, None);
+            }
+            Message::TogglePanePaths => {
+                let pane_paths = !self.settings.pane_paths;
+                self.jobs.ask(Work::Set(Setting::PanePaths(pane_paths)));
+                let settings = Settings {
+                    pane_paths,
                     ..self.settings.clone()
                 };
                 self.set_settings(ui, settings, None);
@@ -1107,6 +1134,7 @@ impl Window {
 
     fn show_beside(&mut self, ui: &mut Ui) {
         let (seen, focused) = (self.cursors_in_view(ui), ui.focused().is_some());
+        let typed = self.typed.as_ref().map(|typed| typed.text(ui));
         self.hold_tab(ui);
         self.beside = self.fits_beside();
         let comes = (self.other.as_ref()).is_some_and(|other| self.beside.two && !other.shown);
@@ -1115,6 +1143,7 @@ impl Window {
         let Beside {
             toolbar: place,
             keys,
+            paths,
             sidebar,
             details,
             two_fit,
@@ -1133,10 +1162,14 @@ impl Window {
         self.show_view(ui);
         let Header { toolbar, tools, .. } = &self.parts.header;
         let narrower = two_fit && !word && place == ToolbarPlace::Top;
-        toolbar.fit(ui, wide, narrower, keys);
+        toolbar.fit(ui, wide, narrower, keys, paths.is_some());
         tools.fit(ui, word, keys, two_fit, details_fit);
         self.parts.status.fit(ui, wide);
+        if let Some((text, selected)) = typed {
+            self.keep_typing(ui, &text, selected);
+        }
         self.show_path(ui);
+        self.show_path_beside(ui);
         self.show_selection(ui);
         self.reveal(ui, seen);
         if let Some(other) = self.other.as_mut().filter(|_| comes) {
@@ -1163,8 +1196,12 @@ impl Window {
         if let Some(other) = &mut self.other {
             other.stand(ui, stand(!right, false, Stand::Hidden));
         }
-        let dates = self.beside.dates;
-        self.panes_mut().for_each(|pane| pane.files.fit(ui, dates));
+        let Beside { dates, paths, .. } = self.beside;
+        let look = self.beside.look();
+        for pane in self.panes_mut() {
+            pane.files.fit(ui, dates);
+            pane.files.offer_path(ui, paths.is_some(), look);
+        }
         self.parts.keyboard.set(Some(self.pane.files.list()));
         let beside = self.other.as_ref().filter(|other| other.shown);
         (self.parts.passed).set(beside.map(|other| other.files.root()));
@@ -1196,15 +1233,12 @@ impl Window {
             self.close_panel(ui);
         }
         if other_look {
-            let typed = self.typed.as_ref().map(|typed| typed.text(ui));
             self.parts.header.dress(ui, look);
             self.show_tabs(ui);
             self.show_steps(ui);
             let open = self.pane.open();
             self.parts.header.toolbar.show_search(ui, open);
-            if let Some((text, selected)) = typed {
-                self.keep_typing(ui, &text, selected);
-            } else if searches {
+            if searches {
                 self.parts.header.toolbar.focus_search(ui);
             } else if focused && ui.focused().is_none() {
                 self.pane.files.focus(ui);
@@ -1224,11 +1258,37 @@ impl Window {
     }
 
     fn show_path(&self, ui: &mut Ui) {
-        if self.typed.is_some() {
-            return;
+        if self.typed.is_none() {
+            self.show_path_of(ui, &self.pane);
         }
-        let toolbar = &self.parts.header.toolbar;
-        toolbar.show_path(ui, self.pane.open(), self.beside.wide);
+    }
+
+    /// Shows the path of the other pane, if it has its own.
+    fn show_path_beside(&self, ui: &mut Ui) {
+        if let Some(other) = self.other.as_ref().filter(|_| self.beside.paths.is_some()) {
+            self.show_path_of(ui, other);
+        }
+    }
+
+    fn show_path_of(&self, ui: &mut Ui, pane: &Pane) {
+        let (open, list) = (pane.open(), pane.files.list());
+        let most = match self.beside.paths {
+            Some(width) => toolbar::fitting(open, width),
+            None => toolbar::most(self.beside.wide),
+        };
+        self.path_bar_of(pane).show_path(ui, list, open, most);
+    }
+
+    /// What has the path of the active pane.
+    fn path_bar(&self) -> &PathBar {
+        self.path_bar_of(&self.pane)
+    }
+
+    fn path_bar_of<'a>(&'a self, pane: &'a Pane) -> &'a PathBar {
+        match self.beside.paths {
+            Some(_) => &pane.files.path,
+            None => &self.parts.header.toolbar.path,
+        }
     }
 
     /// Shows the tab in front as it was left.
@@ -1256,6 +1316,7 @@ impl Window {
         self.close_quick(ui);
         self.tabs_moved = true;
         self.show_around(ui);
+        self.show_path(ui);
         self.pane.show_folder(ui, arrival);
         // It may come while the path of another one is typed.
         if self.typed.is_none() {
@@ -1264,10 +1325,9 @@ impl Window {
         self.show_selection(ui);
     }
 
-    /// Shows all that is not the files of the folder in front, but goes with it.
+    /// Shows what is around the files of the folder in front, all but its path.
     fn show_around(&mut self, ui: &mut Ui) {
         self.show_tabs(ui);
-        self.show_path(ui);
         self.show_steps(ui);
         let open = self.pane.open();
         let Header { toolbar, tools, .. } = &self.parts.header;

@@ -251,6 +251,7 @@ impl Browser {
                 Setting::Compare(with) => self.settings.compare = with,
                 Setting::Toolbar(place) => self.settings.toolbar = place,
                 Setting::Shortcuts(on) => self.settings.shortcuts = on,
+                Setting::PanePaths(on) => self.settings.pane_paths = on,
             }
         }
         let trouble = trouble.map(|why| format!("The setting stays as it was. {why}"));
