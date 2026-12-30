@@ -30,6 +30,7 @@ fn profiles_get_ids_and_a_mounted_server_folder_copies_out() {
     std::env::set_var("HOME", root.path().join("home"));
     std::env::set_var("ORYN_DATA_DIR", root.path().join("data"));
     profiles_get_ids_and_keep_them();
+    saved_servers_are_never_lost();
     mounted_server_folder_copies_out(root.path());
     browsing_and_copy_edge_cases(&root.path().join("browse"));
     upload_edge_cases(&root.path().join("upload-edges"));
@@ -302,6 +303,40 @@ fn profiles_get_ids_and_keep_them() {
     let read_only = profile::load_profiles().expect("loading must not fail when saving fails");
     assert!(!read_only[0].id.is_empty());
     set_mode(&path, 0o600);
+}
+
+fn saved_servers_are_never_lost() {
+    let path = profile::get_profiles_file_path().unwrap();
+    let bad = path.with_file_name("remote_profiles.json.bad");
+    let damaged = r#"[{"id":"a","name":"Box","password":"kept"#;
+    std::fs::write(&path, damaged).unwrap();
+    let added = profile::save_profile(RemoteProfile::default()).unwrap();
+    assert_eq!(added.len(), 1);
+    assert_eq!(std::fs::read_to_string(&bad).unwrap(), damaged);
+    assert_eq!(profile::load_profiles().unwrap().len(), 1);
+
+    // Whoever may not read the list now must not replace it either.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600, "only the user may read passwords");
+        let before = std::fs::read(&path).unwrap();
+        set_mode(&path, 0o000);
+        if std::fs::read(&path).is_err() {
+            assert!(profile::load_profiles().is_err());
+            assert!(profile::save_profile(RemoteProfile::default()).is_err());
+            assert!(profile::delete_profile(&added[0].id).is_err());
+        }
+        set_mode(&path, 0o600);
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+    }
+
+    let names: Vec<_> = std::fs::read_dir(path.parent().unwrap())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(names.len(), 2, "no other files are left: {names:?}");
 }
 
 #[cfg(unix)]

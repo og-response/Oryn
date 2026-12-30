@@ -2,7 +2,10 @@ use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::PathBuf;
+
+use crate::json_store;
 
 /// Stands for a saved password, which is never shown.
 const HIDDEN: &str = "••••••••";
@@ -136,14 +139,19 @@ pub fn new_id() -> String {
     )
 }
 
+/// The saved servers. A damaged file is kept beside the new one, as `remote_profiles.json.bad`.
 pub fn load_profiles() -> Result<Vec<RemoteProfile>> {
     let path = get_profiles_file_path()?;
-    if !path.exists() {
-        return Ok(Vec::new());
+    match fs::File::open(&path) {
+        Ok(_) => {}
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        // A list that cannot be read now must not be replaced.
+        Err(e) => {
+            return Err(e)
+                .with_context(|| format!("Failed to read profiles from {}", path.display()))
+        }
     }
-    let content = fs::read_to_string(&path)
-        .with_context(|| format!("Failed to read profiles from {}", path.display()))?;
-    let mut profiles: Vec<RemoteProfile> = serde_json::from_str(&content).unwrap_or_default();
+    let mut profiles: Vec<RemoteProfile> = json_store::load(&path, |_| true).unwrap_or_default();
     if profiles.iter().any(|p| p.id.is_empty()) {
         for profile in profiles.iter_mut().filter(|p| p.id.is_empty()) {
             profile.id = new_id();
@@ -176,20 +184,13 @@ impl RemoteProfile {
 
 pub fn save_profiles(profiles: &[RemoteProfile]) -> Result<()> {
     let path = get_profiles_file_path()?;
-    let json = serde_json::to_string_pretty(profiles)?;
-    fs::write(&path, json)
-        .with_context(|| format!("Failed to write profiles to {}", path.display()))?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o600));
-    }
-    Ok(())
+    json_store::save_private(&path, profiles)
+        .with_context(|| format!("Failed to write profiles to {}", path.display()))
 }
 
 pub fn save_profile(mut profile: RemoteProfile) -> Result<Vec<RemoteProfile>> {
     assign_id(&mut profile);
-    let mut profiles = load_profiles().unwrap_or_default();
+    let mut profiles = load_profiles()?;
     if let Some(pos) = profiles.iter().position(|p| p.id == profile.id) {
         if profile.password.as_deref() == Some(HIDDEN) {
             profile.password = profiles[pos].password.clone();
@@ -211,7 +212,7 @@ pub fn save_profile(mut profile: RemoteProfile) -> Result<Vec<RemoteProfile>> {
 }
 
 pub fn delete_profile(id: &str) -> Result<Vec<RemoteProfile>> {
-    let mut profiles = load_profiles().unwrap_or_default();
+    let mut profiles = load_profiles()?;
     profiles.retain(|p| p.id != id);
     save_profiles(&profiles)?;
     Ok(profiles)
@@ -221,7 +222,7 @@ pub fn pin_fingerprint(id: &str, fingerprint: &str) -> Result<()> {
     if id.is_empty() {
         return Ok(());
     }
-    let mut profiles = load_profiles().unwrap_or_default();
+    let mut profiles = load_profiles()?;
     let Some(prof) = profiles.iter_mut().find(|p| p.id == id) else {
         return Ok(());
     };

@@ -1,6 +1,6 @@
 use std::fmt;
-use std::fs;
-use std::io::{self, ErrorKind};
+use std::fs::{self, OpenOptions};
+use std::io::{self, ErrorKind, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -58,6 +58,17 @@ pub fn load<T: DeserializeOwned>(path: &Path, accept: impl FnOnce(&T) -> bool) -
 /// Writes a file of its own beside the old one and puts it in its place, so that the file is whole
 /// also when another Oryn saves at the same time.
 pub fn save<T: Serialize + ?Sized>(path: &Path, value: &T) -> std::io::Result<()> {
+    write(path, value, false)
+}
+
+/// As [`save`], for a file that has secrets in it: no other user can read it at any time. On Windows
+/// the folder of the user sees to that.
+pub fn save_private<T: Serialize + ?Sized>(path: &Path, value: &T) -> std::io::Result<()> {
+    write(path, value, true)
+}
+
+#[cfg_attr(not(unix), allow(unused_variables))]
+fn write<T: Serialize + ?Sized>(path: &Path, value: &T, private: bool) -> std::io::Result<()> {
     static SAVES: AtomicU64 = AtomicU64::new(0);
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
@@ -65,7 +76,16 @@ pub fn save<T: Serialize + ?Sized>(path: &Path, value: &T) -> std::io::Result<()
     let text = serde_json::to_string_pretty(value).map_err(std::io::Error::other)?;
     let (process, save) = (std::process::id(), SAVES.fetch_add(1, Ordering::Relaxed));
     let tmp = path.with_extension(format!("json.{process}-{save}.tmp"));
-    let done = fs::write(&tmp, text).and_then(|()| fs::rename(&tmp, path));
+    let mut options = OpenOptions::new();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    if private {
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    }
+    let done = options
+        .open(&tmp)
+        .and_then(|mut file| file.write_all(text.as_bytes()))
+        .and_then(|()| fs::rename(&tmp, path));
     if done.is_err() {
         let _ = fs::remove_file(&tmp);
     }
