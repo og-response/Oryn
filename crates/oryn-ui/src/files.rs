@@ -60,14 +60,10 @@ struct Tile {
 }
 
 impl Files {
-    /// Puts the file area into `parent`, before what is there. `body` gets the
-    /// node that takes the keyboard.
-    pub fn mount(ui: &mut Ui, kit: Kit, parent: NodeId, body: Slot) -> Files {
-        let slots = Slots {
-            body,
-            ..Slots::default()
-        };
-        ui.insert(parent, 0, Files::el(&kit, &slots));
+    /// Puts the file area into `parent`, as its child at `index`.
+    pub fn mount(ui: &mut Ui, kit: Kit, parent: NodeId, index: usize) -> Files {
+        let slots = Slots::default();
+        ui.insert(parent, index, Files::el(&kit, &slots));
         let grid = VirtualGrid::new(at(&slots.body), GridShape::rows(1.));
         Files { kit, slots, grid }
     }
@@ -222,8 +218,13 @@ impl Files {
         }
     }
 
+    /// The node that takes the keyboard.
+    pub fn list(&self) -> NodeId {
+        self.grid.body()
+    }
+
     pub fn focus(&self, ui: &mut Ui) {
-        ui.focus(self.grid.body());
+        ui.focus(self.list());
     }
 
     /// How far the files are scrolled.

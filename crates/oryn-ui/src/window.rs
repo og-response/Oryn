@@ -4,8 +4,10 @@
 mod jobs;
 mod pane;
 
+use std::cell::Cell;
 use std::collections::VecDeque;
 use std::path::Path;
+use std::rc::Rc;
 
 use organza::{
     App, FrameInfo, Image, Key, NodeId, PointerButton, PressEvent, Rect, Size, Slot, Ui, div,
@@ -13,7 +15,7 @@ use organza::{
 
 use crate::details::{self, Details};
 use crate::files::Files;
-use crate::folder::{Arrival, Folder, Open, Place, Travel};
+use crate::folder::{Arrival, Folder, Open, Place, Tab, Travel};
 use crate::header::{Header, Look};
 use crate::icons::Icons;
 use crate::kind::{is_app, is_picture};
@@ -42,6 +44,37 @@ pub struct ListRequest {
     pub again: bool,
 }
 
+/// The folders that the host is still to list.
+#[derive(Default)]
+struct Lists {
+    /// The number of the last listing or picture asked for.
+    ticket: u32,
+    waiting: VecDeque<ListRequest>,
+}
+
+impl Lists {
+    /// Asks for the folder that `tab` goes to.
+    fn ask(&mut self, tab: &mut Tab, place: Place, travel: Travel) {
+        self.ticket += 1;
+        tab.waits_for(self.ticket, travel);
+        self.waiting.push_back(ListRequest {
+            ticket: self.ticket,
+            place,
+            again: false,
+        });
+    }
+
+    /// Asks for the folder of `tab` again if it changed.
+    fn ask_again(&mut self, tab: &mut Tab) {
+        if let Some(path) = tab.again().map(String::from) {
+            self.ask(tab, Place::At(path), Travel::Stay);
+            if let Some(request) = self.waiting.back_mut() {
+                request.again = true;
+            }
+        }
+    }
+}
+
 /// Oryn's window. The host runs its frames, takes its requests after each one
 /// and brings the answers back.
 pub struct Window {
@@ -53,9 +86,7 @@ pub struct Window {
     pane: Pane,
     /// Whether the tab in front may be out of view.
     tabs_moved: bool,
-    /// The number of the last listing or picture asked for.
-    ticket: u32,
-    lists: VecDeque<ListRequest>,
+    lists: Lists,
     /// The picture in the details.
     preview: Pictures,
     panel: Option<ViewPanel>,
@@ -104,6 +135,10 @@ impl Beside {
 struct Parts {
     kit: Kit,
     root: Option<NodeId>,
+    /// What the files and the details stand in.
+    middle: Slot,
+    /// The list of files that has the keyboard.
+    keyboard: Rc<Cell<Option<NodeId>>>,
     sidebar: Sidebar,
     header: Header,
     details: Details,
@@ -111,8 +146,7 @@ struct Parts {
 }
 
 impl Parts {
-    /// Builds the parts, and the file area between them.
-    fn mount(ui: &mut Ui, kit: Kit, places: &[PlaceGroup], look: Look) -> (Parts, Files) {
+    fn mount(ui: &mut Ui, kit: Kit, places: &[PlaceGroup], look: Look) -> Parts {
         let mut sidebar = Sidebar::new(kit.clone());
         let header = Header::new(kit.clone(), look);
         let details = Details::new(kit.clone());
@@ -133,8 +167,8 @@ impl Parts {
             )
             .child(status.el());
         let (keys, buttons) = (kit.inbox.clone(), kit.inbox.clone());
-        let body = Slot::default();
-        let (files, keyboard) = (body.clone(), body.clone());
+        let keyboard = Rc::<Cell<Option<NodeId>>>::default();
+        let (escape_to, press_to) = (keyboard.clone(), keyboard.clone());
         let page = page(&kit.colors)
             .child(sidebar.el(places))
             .child(main)
@@ -143,7 +177,7 @@ impl Parts {
                 let escape = key.name == "escape";
                 if escape {
                     // Now, so that what is typed after it is not in the search.
-                    ui.focus(at(&files));
+                    escape_to.get().inspect(|&files| ui.focus(files));
                     keys.send(ui, Message::Escape);
                 }
                 escape
@@ -155,7 +189,7 @@ impl Parts {
                     _ => {
                         // The files keep the keyboard, whatever is pressed beside them.
                         if ui.focused_input().is_none() {
-                            ui.focus(at(&keyboard));
+                            press_to.get().inspect(|&files| ui.focus(files));
                         }
                         return false;
                     }
@@ -163,17 +197,21 @@ impl Parts {
                 buttons.send(ui, message);
                 true
             });
-        let root = ui.append(ui.root(), page);
-        let files = Files::mount(ui, kit.clone(), at(&middle), body);
-        let parts = Parts {
-            root,
+        Parts {
+            root: ui.append(ui.root(), page),
+            middle,
+            keyboard,
             sidebar,
             header,
             details,
             status,
             kit,
-        };
-        (parts, files)
+        }
+    }
+
+    /// Puts a file area into the middle, as its child at `index`.
+    fn mount_files(&self, ui: &mut Ui, index: usize) -> Files {
+        Files::mount(ui, self.kit.clone(), at(&self.middle), index)
     }
 }
 
@@ -183,17 +221,16 @@ impl Window {
         let (icons, inbox) = (Icons::new(ui), Inbox::default());
         let kit = Kit::new(view.theme, icons.clone(), inbox.clone());
         let beside = Beside::new(&view, ui.viewport());
-        let (parts, area) = Parts::mount(ui, kit, &places, beside.look());
+        let parts = Parts::mount(ui, kit, &places, beside.look());
         let mut window = Window {
+            pane: Pane::new(parts.mount_files(ui, 0), files),
             parts,
-            pane: Pane::new(area, files),
             icons,
             inbox,
             places,
             view,
             tabs_moved: true,
-            ticket: 0,
-            lists: VecDeque::new(),
+            lists: Lists::default(),
             preview: Pictures::default(),
             panel: None,
             jobs: Jobs::default(),
@@ -240,7 +277,8 @@ impl Window {
         }
         let kit = Kit::new(view.theme, self.icons.clone(), self.inbox.clone());
         let look = Beside::new(&self.view, self.size).look();
-        (self.parts, self.pane.files) = Parts::mount(ui, kit, &self.places, look);
+        self.parts = Parts::mount(ui, kit, &self.places, look);
+        self.pane.files = self.parts.mount_files(ui, 0);
         self.show_all(ui);
     }
 
@@ -279,17 +317,17 @@ impl Window {
 
     /// The next folder to list.
     pub fn next_list(&mut self) -> Option<ListRequest> {
-        self.lists.pop_front()
+        self.lists.waiting.pop_front()
     }
 
     /// The next picture to make. Ask only when there is room to make it: what
     /// has left the view by then is not asked for.
     pub fn next_picture(&mut self) -> Option<PictureRequest> {
-        let ticket = PictureTicket(self.ticket + 1);
+        let ticket = PictureTicket(self.lists.ticket + 1);
         let preview = self.preview.next(ticket);
         let preview = preview.map(|next| picture_request(ticket, self.pane.open(), next));
         let request = preview.or_else(|| self.pane.next_picture(ticket))?;
-        self.ticket += 1;
+        self.lists.ticket += 1;
         Some(request)
     }
 
@@ -348,23 +386,12 @@ impl Window {
     }
 
     fn ask_for(&mut self, place: Place, travel: Travel) {
-        self.ticket += 1;
-        self.pane.tab_mut().waits_for(self.ticket, travel);
-        self.lists.push_back(ListRequest {
-            ticket: self.ticket,
-            place,
-            again: false,
-        });
+        self.lists.ask(self.pane.tab_mut(), place, travel);
     }
 
     /// Has the folder in front listed again if it changed.
     fn list_again(&mut self) {
-        if let Some(path) = self.pane.tab().again().map(String::from) {
-            self.ask_for(Place::At(path), Travel::Stay);
-            if let Some(request) = self.lists.back_mut() {
-                request.again = true;
-            }
-        }
+        self.lists.ask_again(self.pane.tab_mut());
     }
 
     fn travel(&mut self, travel: Travel) {
@@ -612,6 +639,7 @@ impl Window {
 
     /// Shows the whole state on parts that were just mounted.
     fn show_all(&mut self, ui: &mut Ui) {
+        self.parts.keyboard.set(Some(self.pane.files.list()));
         self.pane.files.restyle(ui, &self.pane.view);
         self.size_pictures(ui);
         self.show_beside(ui);
