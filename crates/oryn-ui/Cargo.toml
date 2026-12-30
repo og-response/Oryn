@@ -11,7 +11,7 @@ publish = false
 [dependencies]
 organza = { git = "https://github.com/og-response/organza", rev = "7bfd57a5ac67dd91c7a603efc2a71cf158f7ccde" }
 organza-desktop = { git = "https://github.com/og-response/organza", rev = "7bfd57a5ac67dd91c7a603efc2a71cf158f7ccde" }
-organza-files = { git = "https://github.com/og-response/organza", rev = "7bfd57a5ac67dd91c7a603efc2a71cf158f7ccde" }
+organza-files = { git = "https://github.com/og-response/organza", rev = "f091db9c98b42e4ee6f0890fac6c0fa0458439f6" }
 organza-widgets = { git = "https://github.com/og-response/organza", rev = "7bfd57a5ac67dd91c7a603efc2a71cf158f7ccde" }
 
 [target.'cfg(target_os = "macos")'.dependencies]

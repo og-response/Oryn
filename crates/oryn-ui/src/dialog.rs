@@ -5,17 +5,19 @@ use organza::style::LengthPercentageAuto;
 use organza::{Color, El, FONT_SEMIBOLD, NodeId, Overlay, Role, Slot, Ui, div, text, text_input};
 
 use crate::clash::ClashDialog;
+use crate::delete::DeleteDialog;
 use crate::kit::{Kit, SMALL, at, enable, line};
 use crate::message::Message;
 use crate::names::NameDialog;
 use crate::rename::RenameDialog;
-use crate::theme::VEIL;
+use crate::theme::{DELETE, VEIL};
 
 /// The dialog that is open.
 pub(crate) enum Dialog {
     Name(NameDialog),
     Rename(RenameDialog),
     Clash(ClashDialog),
+    Delete(DeleteDialog),
 }
 
 impl Dialog {
@@ -24,13 +26,14 @@ impl Dialog {
             Dialog::Name(dialog) => dialog.node,
             Dialog::Rename(dialog) => dialog.node,
             Dialog::Clash(dialog) => dialog.node,
+            Dialog::Delete(dialog) => dialog.node,
         }
     }
 
     /// Brings the rows in view in line with the scroll. It runs in every frame.
     pub fn settle(&mut self, ui: &mut Ui) {
         match self {
-            Dialog::Name(_) => {}
+            Dialog::Name(_) | Dialog::Delete(_) => {}
             Dialog::Rename(dialog) => dialog.settle(ui),
             Dialog::Clash(dialog) => dialog.settle(ui),
         }
@@ -91,6 +94,12 @@ impl Bar {
         let colors = &kit.colors;
         let color = if bad { colors.danger } else { colors.muted };
         ui.set_text_color(at(&self.note), color);
+    }
+
+    /// Gives the button the colour of what cannot be taken back.
+    pub fn warn(&self, ui: &mut Ui) {
+        ui.set_bg(at(&self.go), DELETE);
+        ui.set_hover(at(&self.go), |h| h.bg = Some(DELETE.opacity(0.9)));
     }
 
     pub fn focus(&self, ui: &mut Ui) {

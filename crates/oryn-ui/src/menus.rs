@@ -7,6 +7,13 @@ use crate::message::{Inbox, Message};
 use crate::system::{MAC, TRASH};
 use crate::view::{HIDDEN, Mode};
 
+/// The key that deletes for good, as the Finder and the Explorer have it.
+const DELETE: &str = if MAC {
+    "cmd-alt-backspace"
+} else {
+    "shift-delete"
+};
+
 /// The menu of the selected files. `favourite` says of a single folder whether
 /// it is one of the Favourites.
 pub(crate) fn files(inbox: &Inbox, favourite: Option<bool>) -> Menu {
@@ -30,6 +37,7 @@ pub(crate) fn files(inbox: &Inbox, favourite: Option<bool>) -> Menu {
     };
     menu.separator()
         .item(item(&format!("Move to {TRASH}"), "f8", Message::Trash).danger())
+        .item(item("Delete permanently…", DELETE, Message::Delete).danger())
 }
 
 /// The menu of the open folder. `favourite` says whether it is one of the
@@ -94,10 +102,10 @@ mod tests {
             keys.map(Key::label).collect()
         };
         let (of_files, of_folder) = if MAC {
-            ("↩ F5 F6 ⌘C F2 ⌘D F8", "F7 ⌘V ⌘D ⌘1 ⌘2 ⌘A ⇧⌘.")
+            ("↩ F5 F6 ⌘C F2 ⌘D F8 ⌥⌘⌫", "F7 ⌘V ⌘D ⌘1 ⌘2 ⌘A ⇧⌘.")
         } else {
             (
-                "Enter F5 F6 Ctrl+C Ctrl+X F2 Ctrl+D F8",
+                "Enter F5 F6 Ctrl+C Ctrl+X F2 Ctrl+D F8 Shift+Delete",
                 "F7 Ctrl+V Ctrl+D Ctrl+1 Ctrl+2 Ctrl+A Ctrl+H",
             )
         };

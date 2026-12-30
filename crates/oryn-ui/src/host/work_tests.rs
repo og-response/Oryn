@@ -461,6 +461,151 @@ fn a_file_that_cannot_be_read_stops_the_copy() {
     assert_eq!(outcome.words, right);
 }
 
+/// Makes a link at `at` to the folder `to`. On Windows it is a junction, which needs no rights.
+fn link_folder(to: &Path, at: &Path) {
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(to, at).expect("a link");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let mut shell = std::process::Command::new("cmd");
+        // The shell takes a "/" for an option.
+        let own = |path: &Path| path.to_string_lossy().replace('/', "\\");
+        shell.raw_arg(format!("/c mklink /J \"{}\" \"{}\"", own(at), own(to)));
+        assert!(shell.output().expect("a shell").status.success());
+    }
+}
+
+#[test]
+fn files_are_deleted_for_good_with_all_that_is_in_them() {
+    let room = Room::new(&["Set/In/a", "Set/b", "Set/None/", "c.txt", "d.txt"]);
+    let (mut desk, _told) = desk(None);
+    desk.work(room.put(&["d.txt"], "Set/None", false));
+    let outcome = desk.work(Task::Delete(room.paths(&["Set", "c.txt"])));
+    let right = Outcome {
+        words: "Deleted 2 items".into(),
+        ..Outcome::default()
+    };
+    assert_eq!(outcome, right);
+    assert_eq!((room.all(), room.trashed()), (vec!["d.txt".into()], 0));
+    let outcome = desk.work(Task::Delete(room.paths(&["gone", "d.txt"])));
+    let words = "Deleted 1 of 2 items. gone: it is not there any more";
+    assert_eq!(outcome.words, words);
+}
+
+#[test]
+fn a_link_is_deleted_and_what_it_leads_to_stays() {
+    let room = Room::new(&["Far/a", "Set/b"]);
+    let (mut desk, _told) = desk(None);
+    link_folder(&room.at("Far"), &room.at("Set/Link"));
+    link_folder(&room.at("Far"), &room.at("Link"));
+    assert!(room.at("Set/Link/a").exists() && room.at("Link/a").exists());
+    let outcome = desk.work(Task::Delete(room.paths(&["Set", "Link"])));
+    assert_eq!(outcome.words, "Deleted 2 items");
+    assert_eq!(room.all(), ["Far/", "Far/a"]);
+}
+
+#[cfg(windows)]
+#[test]
+fn files_that_are_marked_as_read_only_are_deleted_and_one_in_use_stays() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let room = Room::new(&["Set/In/a", "Set/b", "Set/c"]);
+    let (mut desk, _told) = desk(None);
+    let marked = |path: &str| {
+        let facts = fs::metadata(room.at(path)).expect("it is there");
+        facts.permissions().readonly()
+    };
+    for path in ["Set/In/a", "Set/In", "Set/b", "Set"] {
+        let mut allowed = fs::metadata(room.at(path)).expect("it").permissions();
+        allowed.set_readonly(true);
+        fs::set_permissions(room.at(path), allowed).expect("it is mine");
+    }
+    let mut alone = fs::OpenOptions::new();
+    let used = alone.read(true).share_mode(0).open(room.at("Set/b"));
+    let used = used.expect("it opens");
+    let words = desk.work(Task::Delete(room.paths(&["Set"]))).words;
+    let begin = "Deleted only a part of 1 item. b: ";
+    assert!(words.starts_with(begin), "{words}");
+    assert!(!words.contains("more"), "its folder is not told: {words}");
+    drop(used);
+    assert_eq!(room.all(), ["Set/", "Set/b"]);
+    assert!(marked("Set/b") && marked("Set"), "what stays is as it was");
+    let outcome = desk.work(Task::Delete(room.paths(&["Set"])));
+    assert_eq!(outcome.words, "Deleted 1 item");
+    assert!(room.all().is_empty());
+}
+
+#[cfg(unix)]
+#[test]
+fn what_cannot_be_deleted_is_told_and_the_rest_goes() {
+    use std::os::unix::fs::PermissionsExt;
+    let room = Room::new(&["Set/Closed/a", "Set/b", "c"]);
+    let (mut desk, _told) = desk(None);
+    let allow = |mode| {
+        let mode = fs::Permissions::from_mode(mode);
+        fs::set_permissions(room.at("Set/Closed"), mode).expect("it is mine");
+    };
+    allow(0o500);
+    let outcome = desk.work(Task::Delete(room.paths(&["Set", "c"])));
+    allow(0o700);
+    let right = "Deleted 1 of 2 items and a part of the rest. a: there is no permission for it";
+    assert_eq!(outcome.words, right);
+    assert_eq!(room.all(), ["Set/", "Set/Closed/", "Set/Closed/a"]);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_disk_that_is_mounted_in_a_folder_is_not_counted() {
+    let (desk, _told) = desk(None);
+    let mut progress = desk.progress("Deleting 1 item".into(), 0);
+    // The system mounts it on its own, but not in every sandbox.
+    let mounted = Path::new("/dev");
+    if !is_same_disk(mounted, Path::new("/")) {
+        assert_eq!(progress.count(mounted), 1);
+    }
+}
+
+#[test]
+fn a_folder_that_is_swapped_for_a_link_meanwhile_leads_nowhere() {
+    let room = Room::new(&[
+        "Far/a", "Far/b", "Far/c", "Set/In/a", "Set/In/b", "Set/In/c",
+    ]);
+    let (mut desk, _told) = desk(None);
+    let [inside, moved, far] = ["Set/In", "Moved", "Far"].map(|path| room.at(path));
+    desk.tell = Box::new(move |_| {
+        if !moved.exists() {
+            fs::rename(&inside, &moved).expect("it is mine");
+            link_folder(&far, &inside);
+        }
+    });
+    let mut progress = desk.progress("Deleting 1 item".into(), 5);
+    // It tells after the first file.
+    progress.percent = Some(0);
+    progress.next = Instant::now();
+    delete::remove(&room.at("Set"), &mut Count::default(), &mut progress);
+    assert!(room.at("Moved").exists(), "it was swapped");
+    let far = fs::read_dir(room.at("Far")).expect("it is there");
+    assert_eq!(far.count(), 3, "nobody asked to delete these");
+}
+
+#[test]
+fn a_stop_halfway_keeps_what_is_left() {
+    let room = Room::new(&["Set/a", "Set/b", "Set/c"]);
+    let (mut desk, _told) = desk(None);
+    let stop = desk.stop.clone();
+    desk.tell = Box::new(move |_| stop.store(true, Ordering::Release));
+    let mut progress = desk.progress("Deleting 1 item".into(), 4);
+    // It tells after the first file, and hears the stop then.
+    progress.percent = Some(0);
+    progress.next = Instant::now();
+    let mut count = Count::default();
+    assert!(!delete::remove(&room.at("Set"), &mut count, &mut progress));
+    assert_eq!((progress.done, count.trouble), (1, 0));
+    assert_eq!(room.all().len(), 3, "the folder and two files");
+    let outcome = desk.delete(&room.paths(&["Set"]));
+    assert_eq!(outcome.words, "Nothing deleted", "it is stopped by now");
+}
+
 #[test]
 fn copies_that_were_not_finished_are_cleared_by_the_next_program() {
     let room = Room::new(&["Work/.copy-7-0.part/a", "Work/.copy-8-0.part/a", "Work/b"]);

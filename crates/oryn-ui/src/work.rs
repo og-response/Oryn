@@ -46,6 +46,8 @@ pub enum Work {
         names: Vec<(String, String)>,
     },
     Trash(Selected),
+    /// Delete the files for good. The user has been asked.
+    Delete(Selected),
     /// Take back the last thing that was done, if it is the one with this
     /// number: see [`Outcome::undo`].
     Undo(Option<u64>),
