@@ -33,6 +33,10 @@ pub(crate) struct Kit {
 impl Kit {
     pub fn new(theme: Theme, icons: Icons, inbox: Inbox) -> Kit {
         let colors = theme.palette();
+        let base = match theme {
+            Theme::Dark => organza_widgets::Theme::dark(),
+            Theme::Light => organza_widgets::Theme::light(),
+        };
         let widgets = organza_widgets::Theme {
             background: colors.window,
             surface: colors.accent,
@@ -47,6 +51,7 @@ impl Kit {
             danger: colors.danger,
             radius: 7.,
             text_size: TEXT,
+            ..base
         };
         let menus = organza_widgets::Theme {
             surface: colors.panel,
