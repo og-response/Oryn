@@ -223,6 +223,7 @@ fn a_key_that_does_not_work_says_why() {
         std::fs::write(root.path().join("user.pub"), public).unwrap();
         let needed = failure(&locked, None);
         assert_eq!(needed, Some(LoginFailure::PassphraseNeeded), "{name}");
+        assert_eq!(failure(&locked, Some("")), needed, "{name}");
         let wrong = failure(&locked, Some("sesame"));
         assert_eq!(wrong, Some(LoginFailure::PassphraseWrong), "{name}");
         assert_eq!(failure(&locked, Some("open sesame")), None, "{name}");
@@ -260,6 +261,7 @@ fn a_password_is_asked_for_only_where_one_is_taken() {
         return;
     };
     assert_eq!(failure(None), (LoginFailure::PasswordNeeded, true));
+    assert_eq!(failure(Some("")), (LoginFailure::PasswordNeeded, true));
     let refused = failure(Some("hunter2"));
     assert_eq!(refused, (LoginFailure::PasswordRefused, true));
 }

@@ -267,6 +267,11 @@ impl RemoteSession {
     }
 }
 
+/// An empty field is no secret.
+fn given(secret: &Option<String>) -> Option<&str> {
+    secret.as_deref().filter(|secret| !secret.is_empty())
+}
+
 fn log_in(session: &Session, profile: &RemoteProfile) -> Result<(), ConnectError> {
     let user = &profile.username;
     let methods = unpanicked(|| session.auth_methods(user).map(str::to_string));
@@ -286,7 +291,7 @@ fn log_in(session: &Session, profile: &RemoteProfile) -> Result<(), ConnectError
             Err(failed(LoginFailure::NothingLeft, text))
         }
         AuthMethod::Password => {
-            let Some(password) = profile.password.as_deref() else {
+            let Some(password) = given(&profile.password) else {
                 let text = "A password is needed".into();
                 return Err(failed(LoginFailure::PasswordNeeded, text));
             };
@@ -312,7 +317,7 @@ fn log_in(session: &Session, profile: &RemoteProfile) -> Result<(), ConnectError
                 let text = format!("Private key file {shown} cannot be read: {e}");
                 failed(LoginFailure::KeyUnreadable, text)
             })?;
-            let passphrase = profile.passphrase.as_deref();
+            let passphrase = given(&profile.passphrase);
             session
                 .userauth_pubkey_file(user, None, &key, passphrase)
                 .map_err(|e| {
