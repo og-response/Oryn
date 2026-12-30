@@ -14,7 +14,7 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 - Ctrl+D adds the selected folder to your Favourites, or the open one when none is selected, and takes it away again. The menu of a folder does the same, and so does a right click on a favourite in the sidebar.
 - Oryn opens the folder you had open last, or the one you start it with, and the other pane as it was, without its other tabs. A folder refreshes on its own when files change on the disk.
 - Hidden files stay out of sight until you press Ctrl+H, or choose Show in the View panel. They are fainter than the others then, and Oryn remembers the choice. Each of two panes has its own.
-- Settings opens with its button in the sidebar or with Ctrl+,. So far it has one option, Look for updates.
+- Settings opens with its button in the sidebar or with Ctrl+,. It has two options, Look for updates and Compare files with.
 - It is dark or light, as the system is when Oryn starts.
 
 ## Files
@@ -25,6 +25,7 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 - Drag files to a folder, to the other pane, to a place in the sidebar or to a folder of the path at the top. A drag copies, and with Shift it moves. While you drag, a label at the pointer says what will happen, and a frame shows where. Escape ends the drag. Files dragged in from another app are copied.
 - Rename one file or several with a preview, make folders, and put files in the Trash, which is the Recycle Bin on Windows.
 - Shift+Delete deletes files for good. Oryn asks first, as nothing brings them back. A link goes without what it leads to.
+- Compare files, in the menu of a file, says whether two files are the same, and opens them in another program when they differ. See [below](#comparing-two-files).
 - Ctrl+Z takes back each of these: copy, move, rename, new folder and Trash.
 - A name that is taken is never replaced without asking, and a replaced file goes to the Trash.
 - Work on files runs in the background and can be stopped. Oryn asks first when you quit while it still works on files.
@@ -42,6 +43,16 @@ F3 or Ctrl+Y, or Quick View in the menu of a file, shows what is in the selected
 - A file that changes while it is shown is read again. When it goes, Quick View says so.
 - A file that is only in the cloud is not downloaded for this. Ctrl+O opens a file in its default app, which downloads it.
 
+## Comparing two files
+
+Compare files is in the menu when two files are selected in one pane, or one file in each of two panes that are on the screen. When two files are selected in the active pane, those are the ones, whatever is selected beside it. Folders cannot be compared.
+
+Oryn first checks whether the files have the same content, whatever their names and dates. This runs in the background and changes nothing. If they are the same, the row at the bottom says so and nothing opens. If they differ, both open in the program for that, the file of the left pane first, or the upper one of two in one pane. That program goes on when Oryn quits.
+
+Compare files with in Settings has the programs that Oryn finds: Meld, KDiff3, Beyond Compare, VS Code, and on a Mac FileMerge, which comes with Xcode. Automatic takes the first of them in this order and says which one that is. Own command takes a command such as `mydiff --wait`, with quotes around what has spaces in it, and the two files come at its end. No shell reads it, so `~`, `$HOME` and `|` have no meaning there, and on Windows it cannot be a `.cmd` or `.bat` file. Without a program Oryn still says whether the files differ.
+
+Oryn looks in the folders for applications and in those of `PATH`, and on a Mac in those of Homebrew too. It finds FileMerge only when Xcode is the one that `xcode-select -p` shows. A program from Flatpak is not found, but works as an own command, such as `flatpak run org.gnome.meld`.
+
 ## Updates
 
 Oryn looks for a newer release on GitHub when it starts, and every four hours while it is open. If GitHub can't be reached, it tries again after five minutes. When there is one, Update to its version stands at the bottom of the window. Click it and go on working: Oryn downloads the build for your system, checks the signature of the release and its SHA-256 checksums, and puts it in place. Then click Restart to update. On macOS it replaces the whole Oryn.app and checks its code signature first. Copies installed by a package manager, such as the `.deb`, are updated from the package manager instead, and the button opens the release page.
@@ -50,6 +61,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, the terminal, servers (SFTP, FTPS and FTP), archives, encryption, the tools (search in contents, find and replace, Git, compare, duplicates, checksums, disk space and the rest), the command palette, all settings but the update check, your own commands and keys, permissions, tags, and dragging files out to other apps. Quick View does not show PDF and office documents yet, plays no sound or video, and does not edit files.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, the terminal, servers (SFTP, FTPS and FTP), archives, encryption, the tools (search in contents, find and replace, Git, comparing folders, duplicates, checksums, disk space and the rest), the command palette, all other settings, your own commands and keys, permissions, tags, and dragging files out to other apps. Quick View does not show PDF and office documents yet, plays no sound or video, and does not edit files.
 
 Your settings, tags, favourites and saved servers stay on the disk.
