@@ -81,14 +81,19 @@ fn read_object(bytes: &[u8]) -> serde_json::Result<Object> {
 
 /// Changes one value in the object in the file, and keeps all others as they are written there, also
 /// those that Oryn does not know. It reads the file anew, as another Oryn may have changed it.
-/// Without a file it makes one. A file that cannot be read, or holds no object, stays as it is.
+/// Without a file it makes one. A file that cannot be read, or holds no object, stays as it is, and
+/// so does a link to a file that is away.
 pub fn set<T: Serialize + ?Sized>(path: &Path, key: &str, value: &T) -> io::Result<()> {
     let mut object = match fs::read(path) {
         Ok(bytes) => read_object(&bytes).map_err(|error| {
             let words = format!("{} is damaged: {error}", path.display());
             io::Error::new(ErrorKind::InvalidData, words)
         })?,
-        Err(error) if error.kind() == ErrorKind::NotFound => Object::default(),
+        Err(error)
+            if error.kind() == ErrorKind::NotFound && fs::symlink_metadata(path).is_err() =>
+        {
+            Object::default()
+        }
         Err(error) => return Err(error),
     };
     let value = to_raw_value(value)?;
@@ -303,6 +308,17 @@ mod tests {
         let file = tmp.path().join("deep").join("sample.json");
         set(&file, "n", &7).unwrap();
         assert_eq!(load::<Sample>(&file, |_| true), Some(Sample { n: 7 }));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn set_does_not_replace_a_link_to_a_file_that_is_away() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (file, away) = (tmp.path().join("sample.json"), tmp.path().join("away.json"));
+        std::os::unix::fs::symlink(&away, &file).unwrap();
+        assert_eq!(set(&file, "n", &7).unwrap_err().kind(), ErrorKind::NotFound);
+        fs::write(&away, r#"{"n": 1}"#).unwrap();
+        assert_eq!(load::<Sample>(&file, |_| true), Some(Sample { n: 1 }));
     }
 
     #[test]
