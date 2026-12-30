@@ -154,17 +154,17 @@ fn a_file_shows_the_colours_of_its_tags_after_its_name() {
     }
 }
 
-/// Letters stand lower than the middle of their line, and dots in its middle look
-/// as if they hang.
+/// The middle of small letters is lower than that of their line, where dots look as
+/// if they hang.
 #[test]
-fn the_dots_stand_where_the_letters_of_the_name_do() {
+fn the_dots_are_at_the_middle_of_the_small_letters_of_the_name() {
     for mode in [Mode::List, Mode::Grid] {
         let mut stage = Stage::new(mode);
         stage.set_tags(&[("/home", "a.jpg", &["Blue", "Red"])]);
         let name = stage.box_of_name("a.jpg").center().y;
         let dots = stage.places_of_dots("a.jpg").into_iter();
         let lower: Vec<f32> = dots.map(|(dot, _)| dot.center().y - name).collect();
-        assert_eq!(lower, [1., 1.], "{mode:?}");
+        assert_eq!(lower, [2., 2.], "{mode:?}");
     }
 }
 

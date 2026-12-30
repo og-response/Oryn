@@ -100,9 +100,9 @@ impl Tags {
 
 const DOT: f32 = 8.;
 
-/// How far the dots are below the middle of the line of the name, so that they stand
-/// where its letters do.
-const LOWER: f32 = 1.;
+/// How far the dots are below the middle of the line of the name, which is above the
+/// middle of its small letters.
+const LOWER: f32 = 2.;
 
 /// A dot in the colour of a tag.
 pub(crate) fn dot(color: u32) -> El {
