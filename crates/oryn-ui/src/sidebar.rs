@@ -1,4 +1,5 @@
-//! The places on the left: home, favourites, disks and servers.
+//! The places on the left: home, favourites, disks and servers. Below them is
+//! the button for the settings.
 
 use organza::style::{Display, LengthPercentage};
 use organza::{AccessValue, Color, El, FONT_SEMIBOLD, PointerButton, Role, Slot, Ui, div, text};
@@ -7,6 +8,7 @@ use crate::header::{ROW, beside_buttons, moves_window};
 use crate::icons::Glyph;
 use crate::kit::{Kit, SMALL, at, line, show};
 use crate::message::Message;
+use crate::system;
 
 pub(crate) const WIDTH: f32 = 224.;
 const PAD: f32 = 10.;
@@ -123,6 +125,13 @@ impl Sidebar {
                             .children(groups),
                     ),
             )
+            .child(div().flex_col().flex_shrink_0().pt(8.).child(item(
+                &kit,
+                Glyph::Settings,
+                "Settings",
+                &system::key("cmd-,"),
+                Message::OpenSettings,
+            )))
     }
 
     /// Shows other places.

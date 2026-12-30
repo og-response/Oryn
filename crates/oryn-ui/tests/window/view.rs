@@ -159,6 +159,9 @@ fn every_control_has_a_name() {
     check(&stage);
     stage.open_view_panel();
     check(&stage);
+    stage.key("escape");
+    stage.open_settings(Some(true));
+    check(&stage);
 }
 
 #[test]
@@ -209,6 +212,12 @@ fn every_control_that_is_shown_works() {
         stage.key("escape");
         stage.open_view_panel();
         check(&stage);
+        stage.key("escape");
+        for updates in [Some(true), None] {
+            stage.open_settings(updates);
+            check(&stage);
+            stage.key("escape");
+        }
     }
 }
 

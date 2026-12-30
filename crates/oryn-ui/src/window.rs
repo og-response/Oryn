@@ -24,6 +24,7 @@ use crate::menus;
 use crate::message::{Inbox, Message, Step, for_key};
 use crate::panels::ViewPanel;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
+use crate::settings::{Setting, Settings, SettingsPanel};
 use crate::sidebar::{self, PlaceGroup, Sidebar};
 use crate::status::{Offer, Status};
 use crate::system::{MAC, folded};
@@ -105,6 +106,8 @@ pub struct Window {
     /// The picture in the details.
     preview: Pictures,
     panel: Option<ViewPanel>,
+    settings: Settings,
+    settings_panel: Option<SettingsPanel>,
     jobs: Jobs,
     /// The size of the window at the last frame, and its pixels for a point.
     size: Size,
@@ -284,6 +287,8 @@ impl Window {
             lists: Lists::default(),
             preview: Pictures::default(),
             panel: None,
+            settings: Settings::default(),
+            settings_panel: None,
             jobs: Jobs::default(),
             size: ui.viewport(),
             scale: ui.scale(),
@@ -339,9 +344,22 @@ impl Window {
         }
     }
 
+    /// Has the Settings panel show these values, and why the last change was not
+    /// kept.
+    pub fn set_settings(&mut self, ui: &mut Ui, settings: Settings, trouble: Option<&str>) {
+        self.settings = settings;
+        match (&self.settings_panel, trouble) {
+            (Some(panel), _) => panel.show(ui, &self.settings, trouble),
+            // It was closed in the frame of the press.
+            (None, Some(why)) => self.say(ui, why),
+            (None, None) => {}
+        }
+    }
+
     /// Changes how the window looks. Another theme builds the window again.
     pub fn set_view(&mut self, ui: &mut Ui, view: View) {
         self.close_panel(ui);
+        self.close_settings(ui);
         self.cancel_all(ui);
         self.pane.leave_tab(ui);
         if let Some(other) = &mut self.other {
@@ -689,6 +707,19 @@ impl Window {
                 self.panel = Some(ViewPanel::open(ui, &self.parts.kit, button, &view));
             }
             Message::ClosePanel => self.close_panel(ui),
+            Message::OpenSettings => {
+                self.close_settings(ui);
+                let panel = SettingsPanel::open(ui, &self.parts.kit, &self.settings);
+                self.settings_panel = Some(panel);
+            }
+            Message::CloseSettings => self.close_settings(ui),
+            Message::ToggleUpdates => {
+                if let Some(on) = &mut self.settings.updates {
+                    *on = !*on;
+                    self.jobs.ask(Work::Set(Setting::Updates(*on)));
+                }
+                self.set_settings(ui, self.settings, None);
+            }
             Message::Press { tile, press } => {
                 let index = self.pane.files.tile_at(tile, press.local);
                 self.press(ui, index, press);
@@ -823,6 +854,7 @@ impl Window {
 
     fn close_overlays(&mut self, ui: &mut Ui) {
         self.close_panel(ui);
+        self.close_settings(ui);
         for overlay in ui.overlays() {
             ui.close_overlay(overlay);
         }
@@ -831,6 +863,16 @@ impl Window {
     fn close_panel(&mut self, ui: &mut Ui) {
         if let Some(panel) = self.panel.take() {
             ui.close_overlay(panel.node);
+        }
+    }
+
+    fn close_settings(&mut self, ui: &mut Ui) {
+        if let Some(panel) = self.settings_panel.take() {
+            ui.close_overlay(panel.node);
+            // The control that had the keyboard before may have gone.
+            if ui.focused().is_none() {
+                self.pane.files.focus(ui);
+            }
         }
     }
 

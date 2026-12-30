@@ -13,7 +13,7 @@ use organza::{App, FrameInfo, Key, Ui, WindowIcon, WindowOptions};
 
 use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
-use crate::{Mode, OtherPane, Theme};
+use crate::{Mode, OtherPane, Setting, Settings, Theme};
 use browser::Leave;
 use state::State;
 use work::unfinished;
@@ -30,6 +30,8 @@ pub struct Start {
     pub pins: Option<Vec<PathBuf>>,
     pub pin: Option<Pin>,
     pub updates: Option<Look>,
+    pub settings: Settings,
+    pub set: Option<Set>,
     pub theme: Option<Theme>,
     pub mode: Option<Mode>,
 }
@@ -38,6 +40,9 @@ pub struct Start {
 /// them all. They start as the folders in the last argument when none are kept
 /// yet. The window waits for it.
 pub type Pin = Box<dyn Fn(&Path, bool, &[PathBuf]) -> Result<Vec<PathBuf>, String>>;
+
+/// Keeps a value that the user changed in the Settings panel. The window waits for it.
+pub type Set = Box<dyn Fn(Setting) -> Result<(), String>>;
 
 /// Looks for an Oryn that is newer than this one. It may take a while.
 pub type Look = Arc<dyn Fn() -> Result<Option<Newer>, String> + Send + Sync>;
@@ -83,6 +88,8 @@ pub fn run(start: Start) -> ! {
         if let Some(other) = other {
             browser.window.open_other(ui, other);
         }
+        browser.set = start.set;
+        browser.show_settings(ui, start.settings);
         if let Some(look) = start.updates {
             browser.look_for_newer(look);
         }

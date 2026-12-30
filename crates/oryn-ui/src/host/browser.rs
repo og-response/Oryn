@@ -8,13 +8,13 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use crate::system::MAC;
 use crate::{
     Crumb, FileView, Folder, ListRequest, PictureRequest, PictureTicket, PlaceGroup, PlaceKind,
-    Selected, SidebarPlace, View, Window, Work, items,
+    Selected, Setting, Settings, SidebarPlace, View, Window, Work, items,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
 
 use super::work::{News, Task, Worker};
-use super::{Look, Newer, Pin, note};
+use super::{Look, Newer, Pin, Set, note};
 
 const PICTURES: usize = 2;
 const REST: u32 = 9;
@@ -116,6 +116,8 @@ pub struct Browser {
     pub notes: Option<PathBuf>,
     pub leaves: Option<Leave>,
     pub pin: Option<Pin>,
+    pub set: Option<Set>,
+    settings: Settings,
     pins: Option<Vec<PathBuf>>,
     disks: Vec<(String, PathBuf)>,
     disks_at: Option<Instant>,
@@ -149,6 +151,8 @@ impl Browser {
             notes: None,
             leaves: None,
             pin: None,
+            set: None,
+            settings: Settings::default(),
             pins: pins.map(<[_]>::to_vec),
             disks,
             disks_at: None,
@@ -163,14 +167,56 @@ impl Browser {
         }
     }
 
-    /// Looks for a newer Oryn in the next frame, and again and again after that.
+    /// Starts with these values in the Settings panel.
+    pub fn show_settings(&mut self, ui: &mut Ui, settings: Settings) {
+        self.settings = settings;
+        self.window.set_settings(ui, settings, None);
+    }
+
+    fn set(&mut self, ui: &mut Ui, setting: Setting) {
+        let kept = match &self.set {
+            Some(set) => set(setting),
+            None => Err("This window does not keep it".into()),
+        };
+        let trouble = kept.err();
+        if trouble.is_none() {
+            match setting {
+                Setting::Updates(on) => self.look_for_updates(ui, on),
+            }
+        }
+        let trouble = trouble.map(|why| format!("The setting stays as it was. {why}"));
+        self.window
+            .set_settings(ui, self.settings, trouble.as_deref());
+    }
+
+    /// Looks at once, or no more. An update that the user has started goes on.
+    fn look_for_updates(&mut self, ui: &mut Ui, on: bool) {
+        self.settings.updates = Some(on);
+        if on {
+            let now = Instant::now();
+            // The answer that is on its way counts as well.
+            if let Some(next) = self.lookout.as_mut().and_then(|l| l.next.as_mut()) {
+                *next = now;
+            }
+            self.look_when_due(ui, now);
+        } else if matches!(self.update, Update::Newer(_)) {
+            self.offer(ui, Update::None);
+        }
+    }
+
+    fn looks(&self) -> bool {
+        self.settings.updates == Some(true)
+    }
+
+    /// Looks for a newer Oryn in the next frame, and again and again after that,
+    /// while the settings say so.
     pub fn look_for_newer(&mut self, look: Look) {
         let next = Some(Instant::now());
         self.lookout = Some(Lookout { look, next });
     }
 
     fn look_when_due(&mut self, ui: &mut Ui, now: Instant) {
-        if self.has_taken_update() {
+        if !self.looks() || self.has_taken_update() {
             return;
         }
         let Some(lookout) = &mut self.lookout else {
@@ -193,6 +239,7 @@ impl Browser {
             lookout.next = Some(Instant::now() + wait);
         }
         match found {
+            _ if !self.looks() => {}
             Ok(_) if self.has_taken_update() => {}
             Ok(found) => self.offer(ui, found.map_or(Update::None, Update::Newer)),
             Err(why) => note(format_args!("Oryn cannot look for a newer version: {why}")),
@@ -281,6 +328,7 @@ impl Browser {
             Work::Delete(files) => Task::Delete(paths(&files)),
             Work::Undo(number) => Task::Undo(number),
             Work::Pin { folder, on } => return self.pin(ui, &folder.path(), on),
+            Work::Set(setting) => return self.set(ui, setting),
             Work::Update => return self.go_on_with_update(ui),
             Work::Quit => return self.leaves = Some(Leave::Quit),
         };

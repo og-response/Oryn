@@ -52,6 +52,10 @@ pub(crate) enum Message {
     SwitchPane,
     ToggleViewPanel,
     ClosePanel,
+    OpenSettings,
+    CloseSettings,
+    /// Look for updates of Oryn, or stop that.
+    ToggleUpdates,
     /// A press on a tile of the files, or beside them.
     Press {
         tile: Option<NodeId>,
@@ -237,6 +241,7 @@ fn on_every_system(key: &Key) -> Option<Message> {
             "1" => Some(Message::Show(Mode::List)),
             "2" => Some(Message::Show(Mode::Grid)),
             "\\" => Some(Message::TogglePanes),
+            "," => Some(Message::OpenSettings),
             "c" => Some(Message::Copy { moves: false }),
             "d" => Some(Message::ToggleFavourite(None)),
             "v" => Some(Message::Paste { moves }),
@@ -279,6 +284,7 @@ mod tests {
         assert_eq!(message("cmd-1"), Some(Message::Show(Mode::List)));
         assert_eq!(message("cmd-d"), Some(Message::ToggleFavourite(None)));
         assert_eq!(message("cmd-\\"), Some(Message::TogglePanes));
+        assert_eq!(message("cmd-,"), Some(Message::OpenSettings));
         assert_eq!(message("cmd-shift-a"), None);
         assert_eq!(message("cmd-shift-n"), Some(Message::NewFolder));
         for (key, moves) in [("cmd-v", false), ("cmd-alt-v", true)] {
