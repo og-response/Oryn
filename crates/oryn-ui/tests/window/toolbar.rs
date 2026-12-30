@@ -590,10 +590,13 @@ fn shortcuts_at_the_top_give_way_to_the_path() {
         let path = group(&stage, "Path").expect("the path");
         assert!(path.w >= 100., "at {width}: {path:?}");
     }
-    // Elsewhere the tools keep theirs.
+    // Without the tools beside it the path has room for them.
     for place in [Bottom, Left, Right] {
         set(&mut stage, place, true);
-        assert_eq!(keys(&stage)[..3], [String::new(), String::new(), key("f7")]);
+        let right = [key(STEPS[0]), key(STEPS[1]), key("f7")];
+        assert_eq!(keys(&stage)[..3], right);
+        let path = group(&stage, "Path").expect("the path");
+        assert!(path.w >= 100., "{place:?}: {path:?}");
     }
 }
 

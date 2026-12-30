@@ -48,8 +48,8 @@ const PANE: f32 = 440.;
 /// The least width beside the sidebar where the button for two panes has its
 /// word. In less the word would take the room of the path.
 const WORDS: f32 = 1040.;
-/// The least width beside the sidebar for shortcuts on the buttons at the top,
-/// and how much room those take.
+/// The least width beside the sidebar for shortcuts while all buttons are at the
+/// top, and how much room those take.
 const KEYS: f32 = 900.;
 const KEYS_WIDTH: f32 = 140.;
 
@@ -135,9 +135,8 @@ pub struct Window {
 #[derive(Clone, Copy, Default, PartialEq)]
 struct Beside {
     toolbar: ToolbarPlace,
-    /// Whether back and forward show their shortcuts, and whether the tools do.
-    step_keys: bool,
-    tool_keys: bool,
+    /// Whether the buttons show their shortcuts.
+    keys: bool,
     two: bool,
     sidebar: bool,
     details: bool,
@@ -164,15 +163,11 @@ impl Beside {
         let sidebar = view.sidebar && sidebar_fit;
         let main = size.w - if sidebar { sidebar::WIDTH } else { 0. };
         let details_fit = main - column - files >= details::WIDTH;
-        let step_keys = settings.shortcuts && main >= KEYS;
-        let words = WORDS + if step_keys { KEYS_WIDTH } else { 0. };
+        let keys = settings.shortcuts && (toolbar != ToolbarPlace::Top || main >= KEYS);
+        let words = WORDS + if keys { KEYS_WIDTH } else { 0. };
         Beside {
             toolbar,
-            step_keys,
-            tool_keys: match toolbar {
-                ToolbarPlace::Top => step_keys,
-                _ => settings.shortcuts,
-            },
+            keys,
             two,
             sidebar,
             details: view.details && details_fit,
@@ -1058,8 +1053,7 @@ impl Window {
         self.dress(ui);
         let Beside {
             toolbar: place,
-            step_keys,
-            tool_keys,
+            keys,
             sidebar,
             details,
             two_fit,
@@ -1078,8 +1072,8 @@ impl Window {
         self.show_view(ui);
         let Header { toolbar, tools, .. } = &self.parts.header;
         let narrower = two_fit && !word && place == ToolbarPlace::Top;
-        toolbar.fit(ui, wide, narrower, step_keys);
-        tools.fit(ui, word, tool_keys, two_fit, details_fit);
+        toolbar.fit(ui, wide, narrower, keys);
+        tools.fit(ui, word, keys, two_fit, details_fit);
         self.parts.status.fit(ui, wide);
         self.show_path(ui);
         self.show_selection(ui);
