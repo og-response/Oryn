@@ -805,3 +805,21 @@ fn a_pane_says_which_folder_it_was_asked_for_until_one_has_come() {
     stage.settle();
     assert_eq!(stage.window.path(), Some("/home/Work"));
 }
+
+#[test]
+fn new_files_are_selected_beside_a_pane_that_is_on_its_way_elsewhere() {
+    let mut stage = Stage::new(Mode::List);
+    toggle(&mut stage);
+    stage.window.visit("/many");
+    let late = stage.window.next_list().expect("asked");
+    stage.disk[1].1.push("d.txt".into());
+    let outcome = made("/home", &["d.txt"]);
+    stage.window.worked(&mut stage.ui, outcome);
+    stage.settle();
+    assert_eq!(selected(&stage, "right"), ["d.txt"]);
+    let many = folder("/many", &stage.disk[4].1);
+    stage.window.listed(&mut stage.ui, late.ticket, Ok(many));
+    stage.settle();
+    assert_eq!(path(&stage), "many");
+    assert_eq!(selected(&stage, "right"), ["d.txt"]);
+}

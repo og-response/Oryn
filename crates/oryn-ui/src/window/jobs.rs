@@ -339,12 +339,13 @@ impl Window {
         }
     }
 
-    /// Selects them in the other pane, unless they are in the active one too.
+    /// Selects them in the other pane, unless they are in the active one too,
+    /// which does not count when it is about to leave.
     pub(super) fn select_made_beside(&mut self, ui: &mut Ui) {
-        let here = self.pane.open().path();
+        let here = self.pane.tab();
         if let Some(other) = &mut self.other
             && other.shown
-            && other.open().path() != here
+            && (here.leaves() || other.open().path() != here.open.path())
         {
             other.select_made(ui, &mut self.jobs.made);
         }
