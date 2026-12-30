@@ -540,11 +540,11 @@ fn a_path_that_is_no_folder_starts_nothing_and_can_be_put_right() {
 
 #[test]
 fn the_dialog_of_the_system_starts_in_the_same_folder() {
-    let mut desk = Desk::new();
-    let (root, [from, to]) = folders("choose", ["from", "to"]);
-    std::fs::write(Path::new(&from).join("a.txt"), "a").expect("a file");
-    select_in(&mut desk, &from);
-    for (key, verb) in [("f5", "Copy"), ("f6", "Move")] {
+    for (key, verb, done) in [("f5", "Copy", "Copied"), ("f6", "Move", "Moved")] {
+        let mut desk = Desk::new();
+        let (root, [from, to]) = folders("choose", ["from", "to"]);
+        std::fs::write(Path::new(&from).join("a.txt"), "a").expect("a file");
+        select_in(&mut desk, &from);
         desk.press(key);
         for answer in [Vec::new(), vec![PathBuf::from(&to)]] {
             desk.click("Choose…");
@@ -558,13 +558,10 @@ fn the_dialog_of_the_system_starts_in_the_same_folder() {
             desk.frame();
             assert_eq!(desk.labels().contains(&title), !chosen);
         }
-        let words = if key == "f5" { "Copied" } else { "Moved" };
-        desk.wait_for(&format!("{words} 1 item to to"));
-        std::fs::remove_file(Path::new(&to).join("a.txt")).expect("it is there");
-        desk.wait_for("a.txt");
-        desk.press("home");
+        desk.wait_for(&format!("{done} 1 item to to"));
+        assert!(Path::new(&to).join("a.txt").exists());
+        let _ = std::fs::remove_dir_all(root);
     }
-    let _ = std::fs::remove_dir_all(root);
 }
 
 #[test]
