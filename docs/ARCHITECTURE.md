@@ -19,7 +19,7 @@ graph TD
 
 `crates/oryn-core` (edition 2021) has no UI code, so everything in it is unit tested:
 
-- `services/` lists folders, copies and moves with progress, deletes or trashes, packs and unpacks archives, watches folders and talks to SFTP, FTPS and FTP servers. `services/remote/session.rs` hides which protocol a server uses behind one `RemoteSession`.
+- `services/` lists folders, copies and moves with progress, deletes or trashes, packs and unpacks archives, watches folders and talks to SFTP, FTPS and FTP servers. `services/remote/session.rs` hides which protocol a server uses behind one `RemoteSession`. Its `connect` never asks: for a server that is not known yet it gives a `ConnectError` with the fingerprint, and only that fingerprint in `expected_fingerprint` accepts the key. `known_hosts.rs` reads the keys in `~/.ssh/known_hosts` as OpenSSH does.
 - `batch` runs multi-item operations (copy, move, trash, delete, compress, extract) and reports progress through `Progress`.
 - `tools/` holds the logic behind each power tool: `find`, `repo` (Git), `dircmp`, `checksum`, `tags` and `textreplace`.
 - `compare` says whether two files are the same (`same_content`), finds the programs that show how they differ (`Places`) and starts one, without a shell. `Comparer` is the choice of the user in the settings.
