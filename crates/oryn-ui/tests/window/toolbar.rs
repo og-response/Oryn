@@ -171,6 +171,45 @@ fn a_column_is_outermost_and_the_details_give_way_to_it() {
 }
 
 #[test]
+fn the_column_takes_the_room_that_is_kept_for_it() {
+    for (place, keys, column) in [
+        (Left, false, 52.),
+        (Right, false, 52.),
+        (Left, true, 68.),
+        (Right, true, 68.),
+    ] {
+        let mut stage = Stage::new(Mode::List);
+        let files = |stage: &Stage| {
+            let area = stage.ui.parent(stage.files().id);
+            area.and_then(|area| stage.ui.bounds(area)).map(|b| b.w)
+        };
+        let least = 480. + 268. + 224.;
+        resize(&mut stage, least, 700.);
+        let without = files(&stage);
+        set(&mut stage, place, keys);
+        let least = least + column;
+        resize(&mut stage, least, 700.);
+        assert_eq!(files(&stage), without, "{place:?}");
+        assert!(group(&stage, "Details").is_some(), "{place:?}");
+        resize(&mut stage, least - 1., 700.);
+        assert!(group(&stage, "Details").is_none(), "{place:?}");
+    }
+}
+
+#[test]
+fn the_search_makes_room_only_for_buttons_beside_it() {
+    let mut stage = Stage::new(Mode::List);
+    resize(&mut stage, 1440., 700.);
+    let full = search(&stage).w;
+    resize(&mut stage, 1200., 700.);
+    assert!(search(&stage).w < full);
+    for place in [Bottom, Left, Right] {
+        put(&mut stage, place);
+        assert_eq!(search(&stage).w, full, "{place:?}");
+    }
+}
+
+#[test]
 fn the_view_panel_opens_beside_its_button_and_inside_the_window() {
     let mut full = None;
     in_every_window(|stage, window| {
@@ -187,6 +226,9 @@ fn the_view_panel_opens_beside_its_button_and_inside_the_window() {
             assert!(panel.x >= 8. && panel.right() <= all.w - 8., "{what}");
             assert!(panel.y >= 8. && panel.bottom() <= all.h - 8., "{what}");
             assert_eq!(*full.get_or_insert(panel.h), panel.h, "{what} it is cut");
+            if place == Bottom {
+                assert_eq!(panel.x, buttons[1].bounds.x, "{what}");
+            }
             for button in buttons {
                 let b = button.bounds;
                 let beside = match place {
