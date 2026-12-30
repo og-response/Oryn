@@ -96,12 +96,11 @@ const WINDOWS: &[Known] = &[
         ],
         &["BCompare.exe"],
     ),
-    // The folder in PATH has `code.cmd`. A script would read the names of the files as commands.
     known(
         "VS Code",
         &["--diff"],
         &["Microsoft VS Code/Code.exe"],
-        &["../Code.exe"],
+        &["code.cmd"],
     ),
 ];
 
@@ -169,9 +168,10 @@ impl Places {
         };
         let found = |known: &Known| {
             let app = first(&self.apps, known.apps);
+            let command = || paths(&self.path, known.commands).find_map(behind);
             Some(Program {
                 name: known.name.into(),
-                path: app.or_else(|| first(&self.path, known.commands))?,
+                path: app.or_else(command)?,
                 args: known.args.iter().map(|arg| arg.to_string()).collect(),
             })
         };
@@ -245,10 +245,27 @@ fn xcode() -> Option<PathBuf> {
 
 /// The first of `names` that is a program in one of the folders.
 fn first(folders: &[PathBuf], names: &[&str]) -> Option<PathBuf> {
-    let mut paths = names
+    paths(folders, names).find(|path| starts(path))
+}
+
+fn paths<'a>(folders: &'a [PathBuf], names: &'a [&str]) -> impl Iterator<Item = PathBuf> + 'a {
+    names
         .iter()
-        .flat_map(|name| folders.iter().map(move |folder| folder.join(name)));
-    paths.find(|path| starts(path))
+        .flat_map(|name| folders.iter().map(move |folder| folder.join(name)))
+}
+
+/// The program that a command in `PATH` starts. `code.cmd` is a script, which would read the names
+/// of the files as commands. VS Code has its program beside the folder of that.
+fn behind(command: PathBuf) -> Option<PathBuf> {
+    if !starts(&command) {
+        return None;
+    }
+    let program = if command.ends_with("code.cmd") {
+        command.parent()?.parent()?.join("Code.exe")
+    } else {
+        command
+    };
+    starts(&program).then_some(program)
 }
 
 /// Whether the file is a program.
@@ -325,8 +342,6 @@ mod tests {
             let room = tempfile::tempdir().unwrap();
             let places = places(os, room.path());
             assert!(names(&places).is_empty(), "{os:?}");
-            // `../Code.exe` is beside a folder that is there.
-            fs::create_dir_all(room.path().join("bin")).unwrap();
             for (count, file) in files.iter().enumerate() {
                 assert!(names(&places).len() <= count);
                 put(&room.path().join(file));
@@ -337,6 +352,23 @@ mod tests {
             assert_eq!(code.args, ["--diff"]);
             assert_ne!(code.path.extension(), Some("cmd".as_ref()));
         }
+    }
+
+    #[test]
+    fn a_code_exe_counts_only_beside_the_folder_of_its_command() {
+        let room = tempfile::tempdir().unwrap();
+        let at = |file: &str| room.path().join(file);
+        let mut places = places(Os::Windows, room.path());
+        places.path = vec![at("downloads/tools"), at("npm/bin"), at("vscode/bin")];
+        // A folder of PATH stands in the one with the downloads.
+        put(&at("downloads/tools/adb.exe"));
+        put(&at("downloads/Code.exe"));
+        // Another tool may have a command with this name.
+        put(&at("npm/bin/code.cmd"));
+        assert!(names(&places).is_empty());
+        put(&at("vscode/bin/code.cmd"));
+        put(&at("vscode/Code.exe"));
+        assert_eq!(places.programs()[0].path, at("vscode/Code.exe"));
     }
 
     #[test]
