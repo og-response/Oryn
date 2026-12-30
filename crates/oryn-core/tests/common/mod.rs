@@ -1,0 +1,129 @@
+use std::net::{TcpListener, TcpStream};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::time::{Duration, Instant};
+
+use oryn_core::services::remote::profile::{AuthMethod, RemoteProfile};
+
+pub struct Sshd {
+    child: Child,
+}
+
+impl Drop for Sshd {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn free_port() -> u16 {
+    TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+}
+
+pub fn keygen(dir: &Path, name: &str, kind: &str) -> PathBuf {
+    let key = dir.join(name);
+    let status = Command::new("ssh-keygen")
+        .args(["-q", "-t", kind, "-N", "", "-f"])
+        .arg(&key)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    key
+}
+
+pub fn fingerprint(key: &Path) -> String {
+    let out = Command::new("ssh-keygen")
+        .args(["-lf"])
+        .arg(key.with_extension("pub"))
+        .args(["-E", "sha256"])
+        .output()
+        .unwrap();
+    String::from_utf8_lossy(&out.stdout)
+        .split_whitespace()
+        .find(|t| t.starts_with("SHA256:"))
+        .unwrap()
+        .to_string()
+}
+
+pub fn has_sshd() -> bool {
+    let found = Path::new("/usr/sbin/sshd").exists()
+        && Command::new("ssh-keygen").arg("-V").output().is_ok();
+    if !found {
+        eprintln!("skipped: sshd or ssh-keygen is not available on this machine");
+    }
+    found
+}
+
+/// Starts a server that shows `host_keys` and lets the key `user` in `dir` log in.
+pub fn serve(dir: &Path, port: u16, host_keys: &[&Path]) -> Option<Sshd> {
+    let host_keys: String = host_keys
+        .iter()
+        .map(|key| format!("HostKey {}\n", key.display()))
+        .collect();
+    let config = dir.join("sshd_config");
+    std::fs::write(
+        &config,
+        format!(
+            "Port {port}\nListenAddress 127.0.0.1\n{host_keys}PidFile {}\nAuthorizedKeysFile {}\nStrictModes no\nUsePAM no\nPasswordAuthentication no\nSubsystem sftp internal-sftp\n",
+            dir.join("pid").display(),
+            dir.join("user.pub").display(),
+        ),
+    )
+    .unwrap();
+    let child = Command::new("/usr/sbin/sshd")
+        .arg("-D")
+        .arg("-f")
+        .arg(&config)
+        .arg("-E")
+        .arg(dir.join("sshd.log"))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut server = Sshd { child };
+    let started = Instant::now();
+    loop {
+        if TcpStream::connect(("127.0.0.1", port)).is_ok() {
+            break;
+        }
+        if started.elapsed() > Duration::from_secs(5)
+            || server.child.try_wait().ok().flatten().is_some()
+        {
+            eprintln!("skipped: sshd did not start within 5 seconds");
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    Some(server)
+}
+
+/// A server with one Ed25519 key, and a profile that accepts this key.
+pub fn start_sshd(dir: &Path) -> Option<(Sshd, RemoteProfile)> {
+    if !has_sshd() {
+        return None;
+    }
+    let host = keygen(dir, "host", "ed25519");
+    let user = keygen(dir, "user", "ed25519");
+    let port = free_port();
+    let server = serve(dir, port, &[&host])?;
+    let username = String::from_utf8_lossy(&Command::new("id").arg("-un").output().unwrap().stdout)
+        .trim()
+        .to_string();
+    let profile = RemoteProfile {
+        id: "itest-server".into(),
+        name: "Test server".into(),
+        host: "127.0.0.1".into(),
+        port,
+        username,
+        auth_type: AuthMethod::Key,
+        key_path: Some(user.to_string_lossy().into_owned()),
+        expected_fingerprint: Some(fingerprint(&host)),
+        ..RemoteProfile::default()
+    };
+    Some((server, profile))
+}

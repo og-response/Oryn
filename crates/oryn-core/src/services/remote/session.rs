@@ -33,7 +33,7 @@ impl From<ssh2::FileStat> for RemoteStat {
 
 enum Link {
     Sftp {
-        _session: Session,
+        session: Session,
         sftp: Sftp,
     },
     /// One control connection: a call waits on this lock, and fails while a `RemoteFile` of it is open.
@@ -97,6 +97,17 @@ pub struct RemoteSession {
     link: Link,
 }
 
+/// To close is several calls, and each of them waits for a server that is gone.
+const CLOSE_TIMEOUT_MS: u32 = 500;
+
+impl Drop for RemoteSession {
+    fn drop(&mut self) {
+        if let Link::Sftp { session, .. } = &self.link {
+            session.set_timeout(CLOSE_TIMEOUT_MS);
+        }
+    }
+}
+
 impl RemoteSession {
     pub fn connect(profile: &RemoteProfile) -> Result<Self> {
         if profile.protocol != Protocol::Sftp {
@@ -108,6 +119,7 @@ impl RemoteSession {
         let tcp = tcp::connect(&profile.host, profile.port)?;
 
         let mut session = Session::new().context("Failed to create SSH session")?;
+        session.set_timeout(tcp::io_timeout().as_millis() as u32);
         session.set_tcp_stream(tcp);
         session.handshake().context("SSH handshake failed")?;
 
@@ -191,10 +203,7 @@ impl RemoteSession {
 
         Ok(Self {
             profile: profile.clone(),
-            link: Link::Sftp {
-                _session: session,
-                sftp,
-            },
+            link: Link::Sftp { session, sftp },
         })
     }
 

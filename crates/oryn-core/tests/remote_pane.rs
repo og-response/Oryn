@@ -1,130 +1,22 @@
-use std::net::{TcpListener, TcpStream};
+mod common;
+
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use oryn_core::batch::Progress;
 use oryn_core::services::fs_transfer::sink::ProgressSink;
 use oryn_core::services::fs_transfer::OverwritePolicy;
 use oryn_core::services::remote::mount;
 use oryn_core::services::remote::ops;
-use oryn_core::services::remote::profile::{self, AuthMethod, RemoteProfile};
+use oryn_core::services::remote::profile::{self, RemoteProfile};
 use oryn_core::services::remote::session::RemoteSession;
 use oryn_core::services::remote::transfer;
 use oryn_core::vfs::{VfsRouter, VirtualFileSystem, CLOSED};
 use parking_lot::Mutex;
 
-struct Sshd {
-    child: Child,
-}
-
-impl Drop for Sshd {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
-fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
-}
-
-fn keygen(dir: &Path, name: &str) -> PathBuf {
-    let key = dir.join(name);
-    let status = Command::new("ssh-keygen")
-        .args(["-q", "-t", "ed25519", "-N", "", "-f"])
-        .arg(&key)
-        .status()
-        .unwrap();
-    assert!(status.success());
-    key
-}
-
-fn host_fingerprint(host_pub: &Path) -> String {
-    let out = Command::new("ssh-keygen")
-        .args(["-lf"])
-        .arg(host_pub)
-        .args(["-E", "sha256"])
-        .output()
-        .unwrap();
-    String::from_utf8_lossy(&out.stdout)
-        .split_whitespace()
-        .find_map(|t| t.strip_prefix("SHA256:"))
-        .unwrap()
-        .to_string()
-}
-
-fn start_sshd(dir: &Path) -> Option<(Sshd, RemoteProfile)> {
-    let sshd = Path::new("/usr/sbin/sshd");
-    if !sshd.exists() || Command::new("ssh-keygen").arg("-V").output().is_err() {
-        eprintln!("skipped: sshd or ssh-keygen is not available on this machine");
-        return None;
-    }
-    let host = keygen(dir, "host");
-    let user = keygen(dir, "user");
-    std::fs::copy(dir.join("user.pub"), dir.join("auth")).unwrap();
-    let port = free_port();
-    let config = dir.join("sshd_config");
-    std::fs::write(
-        &config,
-        format!(
-            "Port {port}\nListenAddress 127.0.0.1\nHostKey {}\nPidFile {}\nAuthorizedKeysFile {}\nStrictModes no\nUsePAM no\nPasswordAuthentication no\nSubsystem sftp internal-sftp\n",
-            host.display(),
-            dir.join("pid").display(),
-            dir.join("auth").display(),
-        ),
-    )
-    .unwrap();
-    let child = Command::new(sshd)
-        .arg("-D")
-        .arg("-f")
-        .arg(&config)
-        .arg("-E")
-        .arg(dir.join("sshd.log"))
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
-    let mut server = Sshd { child };
-    let started = Instant::now();
-    loop {
-        if TcpStream::connect(("127.0.0.1", port)).is_ok() {
-            break;
-        }
-        if started.elapsed() > Duration::from_secs(5)
-            || server.child.try_wait().ok().flatten().is_some()
-        {
-            eprintln!("skipped: sshd did not start within 5 seconds");
-            return None;
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    let username = String::from_utf8_lossy(&Command::new("id").arg("-un").output().unwrap().stdout)
-        .trim()
-        .to_string();
-    let profile = RemoteProfile {
-        id: "itest-server".into(),
-        name: "Test server".into(),
-        host: "127.0.0.1".into(),
-        port,
-        username,
-        auth_type: AuthMethod::Key,
-        key_path: Some(user.to_string_lossy().into_owned()),
-        expected_fingerprint: Some(format!(
-            "SHA256:{}",
-            host_fingerprint(&dir.join("host.pub"))
-        )),
-        ..RemoteProfile::default()
-    };
-    Some((server, profile))
-}
+use common::start_sshd;
 
 fn fixture(served: &Path) {
     std::fs::create_dir_all(served.join("nested/deep")).unwrap();
