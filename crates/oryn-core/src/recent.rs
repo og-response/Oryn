@@ -303,7 +303,8 @@ mod tests {
         recent.push(Path::new("b"), RecentKind::Folder, Reason::Changed, 2);
         recent.save_to(&path).unwrap();
         assert_eq!(Recent::load_from(&path), recent);
-        assert!(!path.with_extension("json.tmp").exists());
+        let files = fs::read_dir(path.parent().unwrap()).unwrap();
+        assert_eq!(files.count(), 1);
     }
 
     #[test]
