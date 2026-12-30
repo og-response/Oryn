@@ -10,6 +10,8 @@ use crate::services::fs_vfs::DirListing;
 use crate::vfs::types::FileItem;
 
 const WHOLE_FILE: u64 = u64::MAX - 1;
+/// How deep work on a whole folder goes, as a server can show folders that never end.
+pub(crate) const MAX_DEPTH: usize = 64;
 
 pub struct RemoteEntry {
     pub path: PathBuf,
@@ -102,6 +104,13 @@ pub fn delete_file(session: &RemoteSession, remote_path: &str) -> Result<()> {
 }
 
 pub fn delete_dir_recursive(session: &RemoteSession, remote_path: &str) -> Result<()> {
+    delete_dir(session, remote_path, 0)
+}
+
+fn delete_dir(session: &RemoteSession, remote_path: &str, depth: usize) -> Result<()> {
+    if depth > MAX_DEPTH {
+        bail!("{remote_path}: folders are nested too deep");
+    }
     let path = Path::new(remote_path);
     let mut inside = None;
     if let Ok(listing) = session.list(path) {
@@ -118,7 +127,7 @@ pub fn delete_dir_recursive(session: &RemoteSession, remote_path: &str) -> Resul
             }
             let sub_path_str = sub_path.to_string_lossy().to_string();
             if stat.is_dir {
-                if let Err(e) = delete_dir_recursive(session, &sub_path_str) {
+                if let Err(e) = delete_dir(session, &sub_path_str, depth + 1) {
                     inside.get_or_insert(e);
                 }
             } else {
@@ -129,7 +138,7 @@ pub fn delete_dir_recursive(session: &RemoteSession, remote_path: &str) -> Resul
     // What stayed inside says more than that the folder is not empty.
     session.rmdir(path).map_err(|e| {
         let what = format!("Failed to remove remote directory: {remote_path}");
-        inside.unwrap_or(e).context(what)
+        inside.unwrap_or_else(|| e.context(what))
     })
 }
 

@@ -6,14 +6,13 @@ use std::sync::Arc;
 
 use crate::fs_safe::SafeRoot;
 use crate::services::remote::mount;
-use crate::services::remote::ops;
+use crate::services::remote::ops::{self, MAX_DEPTH};
 use crate::services::remote::session::{RemoteSession, RemoteStat};
 use crate::vfs::types::{ArchiveEntry, FileItem, VirtualFileSystem};
 
 pub const CLOSED: &str =
     "The connection to this server was closed. Open it again from the SFTP tool.";
 
-const MAX_DEPTH: usize = 64;
 const WHOLE_FILE: u64 = u64::MAX - 1;
 const LIBSSH2_FX_NO_SUCH_FILE: i32 = 2;
 

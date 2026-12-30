@@ -525,6 +525,19 @@ fn a_line_that_cannot_be_read_is_told() {
 }
 
 #[test]
+fn deleting_folders_without_end_stops_with_an_error() {
+    let port = scripted_ftp("drwxr-xr-x 2 me staff 5 Nov 22 2025 d\r\n");
+    let session = RemoteSession::connect(&scripted_profile(port)).unwrap();
+    let error = ops::delete_dir_recursive(&session, "/top").unwrap_err();
+    let error = format!("{error:#}");
+    assert!(
+        error.ends_with("/d: folders are nested too deep"),
+        "{error}"
+    );
+    assert_eq!(error.matches("/d").count(), 65, "{error}");
+}
+
+#[test]
 fn an_empty_listing_with_only_a_total_line_is_an_empty_folder() {
     let session = RemoteSession::connect(&scripted_profile(scripted_ftp("total 0\r\n"))).unwrap();
     assert!(ops::list_dir(&session, "/").unwrap().items.is_empty());
