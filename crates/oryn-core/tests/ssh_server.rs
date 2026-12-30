@@ -10,13 +10,13 @@ use std::time::{Duration, Instant};
 use oryn_core::services::remote::ftp::test_support;
 use oryn_core::services::remote::profile::{AuthMethod, RemoteProfile};
 use oryn_core::services::remote::session::RemoteSession;
-use oryn_core::services::remote::ConnectError;
 #[cfg(unix)]
 use oryn_core::services::remote::{mount, transfer};
+use oryn_core::services::remote::{ConnectError, LoginFailure};
 #[cfg(unix)]
 use oryn_core::vfs::VfsRouter;
 
-use common::{fingerprint, keygen, serve, start_sshd};
+use common::{fingerprint, keygen, serve, serve_with, start_sshd};
 
 /// With a known_hosts of its own in `dir`, never that of the user.
 fn connect(profile: &RemoteProfile, dir: &Path) -> Result<RemoteSession, ConnectError> {
@@ -160,32 +160,108 @@ fn a_listing_without_end_is_refused() {
     assert_eq!(session.read_dir(&served).unwrap().len(), 8);
 }
 
+fn why(error: &ConnectError) -> (LoginFailure, bool) {
+    match error {
+        ConnectError::Login {
+            why,
+            takes_password,
+            ..
+        } => (*why, *takes_password),
+        other => panic!("{other:?}"),
+    }
+}
+
 #[test]
-fn a_refused_login_is_told_apart() {
+fn a_key_that_does_not_work_says_why() {
     let root = tempfile::tempdir().unwrap();
     let Some((_sshd, profile)) = start_sshd(root.path()) else {
         return;
     };
+    let failure = |key: &Path, passphrase: Option<&str>| {
+        let error = connect(
+            &RemoteProfile {
+                key_path: Some(key.to_string_lossy().into_owned()),
+                passphrase: passphrase.map(str::to_string),
+                ..profile.clone()
+            },
+            root.path(),
+        )
+        .err()?;
+        assert!(!format!("{error} {error:?}").contains("sesame"));
+        Some(why(&error).0)
+    };
     let stranger = keygen(root.path(), "stranger", "ed25519");
-    let with_key = |key: &Path| RemoteProfile {
-        key_path: Some(key.to_string_lossy().into_owned()),
-        ..profile.clone()
-    };
-    let with_password = |password: Option<&str>| RemoteProfile {
-        auth_type: AuthMethod::Password,
-        password: password.map(str::to_string),
-        ..profile.clone()
-    };
-    for wrong in [
-        with_key(&stranger),
-        with_key(&root.path().join("missing")),
-        with_password(Some("hunter2")),
-        with_password(None),
+    assert_eq!(failure(&stranger, None), Some(LoginFailure::NothingLeft));
+    let missing = root.path().join("missing");
+    assert_eq!(failure(&missing, None), Some(LoginFailure::KeyUnreadable));
+    std::fs::write(&missing, "no key").unwrap();
+    assert_eq!(failure(&missing, None), Some(LoginFailure::KeyUnreadable));
+
+    for (name, kind, format) in [
+        ("locked", "ed25519", "RFC4716"),
+        ("locked-pem", "rsa", "PEM"),
+        ("locked-pkcs8", "rsa", "PKCS8"),
     ] {
-        let error = connect(&wrong, root.path()).err().unwrap();
-        assert!(matches!(error, ConnectError::Login(_)), "{error:?}");
-        assert!(!format!("{error} {error:?}").contains("hunter2"));
+        let locked = keygen(root.path(), name, kind);
+        let done = std::process::Command::new("ssh-keygen")
+            .args([
+                "-q",
+                "-p",
+                "-m",
+                format,
+                "-P",
+                "",
+                "-N",
+                "open sesame",
+                "-f",
+            ])
+            .arg(&locked)
+            .output()
+            .unwrap();
+        assert!(done.status.success());
+        let public = std::fs::read_to_string(locked.with_extension("pub")).unwrap();
+        std::fs::write(root.path().join("user.pub"), public).unwrap();
+        let needed = failure(&locked, None);
+        assert_eq!(needed, Some(LoginFailure::PassphraseNeeded), "{name}");
+        let wrong = failure(&locked, Some("sesame"));
+        assert_eq!(wrong, Some(LoginFailure::PassphraseWrong), "{name}");
+        assert_eq!(failure(&locked, Some("open sesame")), None, "{name}");
     }
+}
+
+#[test]
+fn a_password_is_asked_for_only_where_one_is_taken() {
+    let root = tempfile::tempdir().unwrap();
+    let Some((sshd, profile)) = start_sshd(root.path()) else {
+        return;
+    };
+    let failure = |password: Option<&str>| {
+        // Nobody on this machine, so that no real account sees a wrong password.
+        let error = connect(
+            &RemoteProfile {
+                username: "oryn-test-nobody".into(),
+                auth_type: AuthMethod::Password,
+                password: password.map(str::to_string),
+                ..profile.clone()
+            },
+            root.path(),
+        )
+        .err()
+        .unwrap();
+        assert!(!format!("{error} {error:?}").contains("hunter2"));
+        why(&error)
+    };
+    assert_eq!(failure(None), (LoginFailure::NothingLeft, false));
+    assert_eq!(failure(Some("hunter2")), (LoginFailure::NothingLeft, false));
+    drop(sshd);
+    let host = root.path().join("host");
+    let config = "PasswordAuthentication yes";
+    let Some(_sshd) = serve_with(root.path(), profile.port, &[&host], config) else {
+        return;
+    };
+    assert_eq!(failure(None), (LoginFailure::PasswordNeeded, true));
+    let refused = failure(Some("hunter2"));
+    assert_eq!(refused, (LoginFailure::PasswordRefused, true));
 }
 
 #[test]

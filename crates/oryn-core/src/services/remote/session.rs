@@ -1,5 +1,5 @@
 use anyhow::{anyhow, Context, Result};
-use base64::engine::general_purpose::STANDARD_NO_PAD;
+use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD};
 use base64::Engine;
 use parking_lot::Mutex;
 use sha2::{Digest, Sha256};
@@ -9,7 +9,7 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
 use suppaftp::{RustlsConnector, RustlsFtpStream, TlsConnector, TransferStream};
 
-use super::error::{ConnectError, HostKey};
+use super::error::{ConnectError, HostKey, LoginFailure};
 use super::ftp;
 use super::known_hosts::{self, Found, KnownHosts};
 use super::profile::{AuthMethod, Protocol, RemoteProfile};
@@ -21,6 +21,8 @@ const NO_MORE_FILES: ErrorCode = ErrorCode::Session(-16);
 const SEND_FAILED: ErrorCode = ErrorCode::Session(-7);
 const TIMED_OUT: ErrorCode = ErrorCode::Session(-9);
 const CUT_OFF: ErrorCode = ErrorCode::Session(-13);
+const REFUSED: ErrorCode = ErrorCode::Session(-18);
+const KEY_REFUSED: ErrorCode = ErrorCode::Session(-19);
 const RECEIVE_FAILED: ErrorCode = ErrorCode::Session(-43);
 const S_IFMT: u32 = 0o170000;
 const S_IFLNK: u32 = 0o120000;
@@ -266,78 +268,117 @@ impl RemoteSession {
 
 fn log_in(session: &Session, profile: &RemoteProfile) -> Result<(), ConnectError> {
     let user = &profile.username;
+    let methods = unpanicked(|| session.auth_methods(user).map(str::to_string));
+    if session.authenticated() {
+        return Ok(()); // The server asks for nothing.
+    }
+    let methods = methods.context("The server did not say how to log in")?;
+    let takes_password = methods.split(',').any(|method| method == "password");
+    let failed = |why, text| ConnectError::Login {
+        why,
+        takes_password,
+        text,
+    };
     match profile.auth_type {
+        AuthMethod::Password if !takes_password => {
+            let text = "The server takes no password".into();
+            Err(failed(LoginFailure::NothingLeft, text))
+        }
         AuthMethod::Password => {
-            let password = profile
-                .password
-                .as_deref()
-                .ok_or_else(|| ConnectError::Login("A password is needed".into()))?;
-            session
-                .userauth_password(user, password)
-                .map_err(|e| login_error("SSH password authentication failed".into(), e))?;
+            let Some(password) = profile.password.as_deref() else {
+                let text = "A password is needed".into();
+                return Err(failed(LoginFailure::PasswordNeeded, text));
+            };
+            session.userauth_password(user, password).map_err(|e| {
+                let text = format!("SSH password authentication failed: {e}");
+                match broken(session, user, &e) {
+                    true => anyhow!(text).into(),
+                    false => failed(LoginFailure::PasswordRefused, text),
+                }
+            })
         }
         AuthMethod::Key => {
-            let path = profile
-                .key_path
-                .as_deref()
-                .ok_or_else(|| ConnectError::Login("Private key path is required".into()))?;
+            let Some(path) = profile.key_path.as_deref() else {
+                let text = "Private key path is required".into();
+                return Err(failed(LoginFailure::KeyUnreadable, text));
+            };
             let key = match (path.strip_prefix("~/"), dirs::home_dir()) {
                 (Some(rest), Some(home)) => home.join(rest),
                 _ => PathBuf::from(path),
             };
             let shown = key.display();
-            if !key.exists() {
-                return Err(ConnectError::Login(format!(
-                    "Private key file not found: {shown}"
-                )));
-            }
+            let file = std::fs::read(&key).map_err(|e| {
+                let text = format!("Private key file {shown} cannot be read: {e}");
+                failed(LoginFailure::KeyUnreadable, text)
+            })?;
+            let passphrase = profile.passphrase.as_deref();
             session
-                .userauth_pubkey_file(user, None, &key, profile.passphrase.as_deref())
+                .userauth_pubkey_file(user, None, &key, passphrase)
                 .map_err(|e| {
-                    let what = format!("SSH public key authentication failed for key: {shown}");
-                    login_error(what, e)
-                })?;
+                    let text = format!("SSH public key authentication failed for key {shown}: {e}");
+                    let why = match e.code() {
+                        _ if broken(session, user, &e) => return anyhow!(text).into(),
+                        REFUSED | KEY_REFUSED => LoginFailure::NothingLeft,
+                        _ if !is_encrypted(&file) => LoginFailure::KeyUnreadable,
+                        _ if passphrase.is_none() => LoginFailure::PassphraseNeeded,
+                        _ => LoginFailure::PassphraseWrong,
+                    };
+                    failed(why, text)
+                })
         }
         AuthMethod::Agent => {
-            let no_agent = |e| ConnectError::Login(format!("SSH agent connection failed: {e}"));
+            let no_agent = |e| {
+                let text = format!("SSH agent connection failed: {e}");
+                failed(LoginFailure::NothingLeft, text)
+            };
             let mut agent = session.agent().map_err(no_agent)?;
             agent.connect().map_err(no_agent)?;
             agent.list_identities().map_err(no_agent)?;
             for identity in agent.identities().map_err(no_agent)? {
                 match agent.userauth(user, &identity) {
-                    Ok(()) => break,
-                    // Each other key would wait as long.
-                    Err(e) if e.code() == TIMED_OUT => {
-                        return Err(login_error("SSH agent authentication failed".into(), e))
+                    Ok(()) => return Ok(()),
+                    // It says nothing about the other keys, but they cannot be tried any more.
+                    Err(e) if broken(session, user, &e) => {
+                        return Err(anyhow!("SSH agent authentication failed: {e}").into())
                     }
                     Err(_) => {}
                 }
             }
+            let text = format!("The server took no key of the SSH agent for user {user}");
+            Err(failed(LoginFailure::NothingLeft, text))
         }
     }
-    if !session.authenticated() {
-        return Err(ConnectError::Login(format!(
-            "SSH authentication failed for user {user}"
-        )));
-    }
-    Ok(())
 }
 
-/// A connection that broke says nothing about the password or the key.
-fn login_error(what: String, error: ssh2::Error) -> ConnectError {
-    let text = format!("{what}: {error}");
+/// Whether the connection itself broke, which says nothing about the password or the key.
+fn broken(session: &Session, user: &str, error: &ssh2::Error) -> bool {
     match error.code() {
-        TIMED_OUT | CUT_OFF | SEND_FAILED | RECEIVE_FAILED => anyhow!(text).into(),
-        _ => ConnectError::Login(text),
+        TIMED_OUT | CUT_OFF | SEND_FAILED | RECEIVE_FAILED => true,
+        // libssh2 also gives this one when the server hangs up. Then it answers no more.
+        KEY_REFUSED => unpanicked(|| session.auth_methods(user).map(drop)).is_err(),
+        _ => false,
     }
 }
 
-/// ssh2 panics on Windows at a name that is not UTF-8. That is after libssh2 is done with the call, and
+/// Whether a private key asks for a passphrase. The errors of libssh2 do not say so.
+fn is_encrypted(file: &[u8]) -> bool {
+    let text = String::from_utf8_lossy(file);
+    if text.contains("ENCRYPTED") {
+        return true;
+    }
+    let body: String = text.lines().filter(|line| !line.starts_with('-')).collect();
+    let key = STANDARD.decode(body.trim()).unwrap_or_default();
+    // The format of OpenSSH names the cipher first, as a key names its kind.
+    key.strip_prefix(b"openssh-key-v1\0")
+        .is_some_and(|rest| known_hosts::kind(rest) != "none")
+}
+
+/// ssh2 panics at a list of login methods that is not UTF-8, and on Windows at such a name. That is after libssh2 is done with the call, and
 /// the lock of the session is let go on the way, so the session works on.
 fn unpanicked<T>(call: impl FnOnce() -> Result<T, ssh2::Error>) -> Result<T> {
     match catch_unwind(AssertUnwindSafe(call)) {
         Ok(answer) => Ok(answer?),
-        Err(_) => Err(anyhow!("The server sent a name that is not UTF-8")),
+        Err(_) => Err(anyhow!("The server sent a text that is not UTF-8")),
     }
 }
 
@@ -465,7 +506,7 @@ mod tests {
     #[test]
     fn a_panic_of_ssh2_is_an_error() {
         let answer = unpanicked::<()>(|| panic!("only a test"));
-        assert!(answer.unwrap_err().to_string().contains("not UTF-8"));
+        assert!(answer.unwrap_err().to_string().contains("UTF-8"));
         assert_eq!(unpanicked(|| Ok(1)).unwrap(), 1);
     }
 

@@ -9,7 +9,7 @@ use suppaftp::rustls::{ClientConfig, RootCertStore};
 use suppaftp::types::FileType;
 use suppaftp::{FtpError, FtpResult, RustlsConnector, RustlsFtpStream, Status};
 
-use super::error::ConnectError;
+use super::error::{ConnectError, LoginFailure};
 use super::profile::{Protocol, RemoteProfile};
 use super::session::{Listing, RemoteStat};
 use super::tcp;
@@ -142,7 +142,14 @@ fn login_error(password: &str, error: FtpError) -> ConnectError {
     let text = format!("FTP login failed. Check the user name and password: {said}");
     match error {
         FtpError::UnexpectedResponse(reply) if reply.status == Status::NotLoggedIn => {
-            ConnectError::Login(text)
+            ConnectError::Login {
+                why: match password {
+                    "" => LoginFailure::PasswordNeeded,
+                    _ => LoginFailure::PasswordRefused,
+                },
+                takes_password: true,
+                text,
+            }
         }
         _ => anyhow!(text).into(),
     }

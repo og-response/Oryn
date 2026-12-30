@@ -9,7 +9,7 @@ use oryn_core::services::remote::ops;
 use oryn_core::services::remote::profile::{Protocol, RemoteProfile};
 use oryn_core::services::remote::session::RemoteSession;
 use oryn_core::services::remote::transfer;
-use oryn_core::services::remote::ConnectError;
+use oryn_core::services::remote::{ConnectError, LoginFailure};
 use oryn_core::vfs::{VfsRouter, VirtualFileSystem};
 use parking_lot::Mutex;
 
@@ -23,6 +23,17 @@ fn connect_error(profile: &RemoteProfile) -> ConnectError {
     match RemoteSession::connect(profile) {
         Ok(_) => panic!("connected to {}:{}", profile.host, profile.port),
         Err(e) => e,
+    }
+}
+
+fn why(error: &ConnectError) -> LoginFailure {
+    match error {
+        ConnectError::Login {
+            why,
+            takes_password: true,
+            ..
+        } => *why,
+        other => panic!("{other:?}"),
     }
 }
 
@@ -226,7 +237,12 @@ fn a_wrong_password_is_refused() {
         ..server.profile.clone()
     };
     let error = connect_error(&wrong);
-    assert!(matches!(error, ConnectError::Login(_)), "{error:?}");
+    assert_eq!(why(&error), LoginFailure::PasswordRefused);
+    let none = connect_error(&RemoteProfile {
+        password: None,
+        ..server.profile.clone()
+    });
+    assert_eq!(why(&none), LoginFailure::PasswordNeeded);
     let err = error.to_string();
     assert!(err.contains("FTP login failed"), "{err}");
     assert!(!err.contains(&test_support::wrong_password()), "{err}");
@@ -397,7 +413,7 @@ fn a_password_that_the_server_repeats_is_not_shown() {
         password: Some("hunter2".into()),
         ..RemoteProfile::default()
     });
-    assert!(matches!(error, ConnectError::Login(_)), "{error:?}");
+    assert_eq!(why(&error), LoginFailure::PasswordRefused);
     assert!(!format!("{error} {error:?}").contains("hunter2"));
 }
 

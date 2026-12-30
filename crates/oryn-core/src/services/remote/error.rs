@@ -12,6 +12,19 @@ pub struct HostKey {
     pub fingerprint: String,
 }
 
+/// Why a login did not work, as far as a window can ask for something else.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LoginFailure {
+    PasswordNeeded,
+    PasswordRefused,
+    PassphraseNeeded,
+    PassphraseWrong,
+    /// There is no such key file, or it holds no key that can be used here.
+    KeyUnreadable,
+    /// The server took none of the keys, there is no agent, or the server takes no password.
+    NothingLeft,
+}
+
 /// Why there is no connection. The cases that a window answers in its own way stand apart. The text
 /// of each has all that is known, and never a password.
 #[derive(Debug)]
@@ -25,9 +38,13 @@ pub enum ConnectError {
         key: HostKey,
         known: Option<(PathBuf, usize)>,
     },
-    /// The server is the right one, but this way to log in did not work: a password or key that it
-    /// refused, no password, or no agent.
-    Login(String),
+    /// The server is the right one, but this way to log in did not work. A password can be asked for
+    /// when the server takes one at all.
+    Login {
+        why: LoginFailure,
+        takes_password: bool,
+        text: String,
+    },
     /// The certificate of an FTPS server is not trusted, or is for another name.
     UntrustedCertificate(String),
     Other(anyhow::Error),
@@ -54,7 +71,7 @@ impl fmt::Display for ConnectError {
                     None => f.write_str(" It is not the key that was accepted for this server."),
                 }
             }
-            Self::Login(why) | Self::UntrustedCertificate(why) => f.write_str(why),
+            Self::Login { text, .. } | Self::UntrustedCertificate(text) => f.write_str(text),
             Self::Other(error) => write!(f, "{error:#}"),
         }
     }
