@@ -696,7 +696,12 @@ fn a_path_leads_to_a_folder_or_to_a_file_in_its_folder() {
 #[test]
 fn a_file_is_found_by_the_name_that_its_folder_has_for_it() {
     let (root, [one]) = folders("named", ["one"]);
-    let names = ["Notes.txt", "other.txt", "Cafe\u{301}.txt"];
+    let names = [
+        "Notes.txt",
+        "other.txt",
+        "Cafe\u{301}.txt",
+        "A long name.txt",
+    ];
     for name in names {
         std::fs::write(Path::new(&one).join(name), "").expect("a file");
     }
@@ -705,6 +710,8 @@ fn a_file_is_found_by_the_name_that_its_folder_has_for_it() {
         ("notes.TXT", names[0]),
         (names[2], names[2]),
         ("Caf\u{e9}.txt", names[2]),
+        // The short name that Windows gives it.
+        ("ALONGN~1.TXT", names[3]),
     ] {
         let found = find_shown(&format!("{one}/{typed}"));
         // Not every disk finds it.

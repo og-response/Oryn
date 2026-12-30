@@ -745,7 +745,8 @@ fn tidy(folder: &Path) -> io::Result<PathBuf> {
 }
 
 /// How the folder itself writes the name of a file in it. The disk may find it in
-/// other capitals too, and on macOS with its accents apart.
+/// other capitals too, on macOS with its accents apart, and on Windows by its short
+/// name, such as LONGNA~1.TXT.
 fn own_name(folder: &Path, name: &OsStr) -> io::Result<OsString> {
     let file = folder.join(name).symlink_metadata()?;
     let folded = |name: &OsStr| crate::system::folded(&name.to_string_lossy());
@@ -761,7 +762,14 @@ fn own_name(folder: &Path, name: &OsStr) -> io::Result<OsString> {
             same = Some(entry.file_name());
         }
     }
-    Ok(alike.or(same).unwrap_or_else(|| name.to_owned()))
+    // The real path of a link is that of what it leads to.
+    let real = || {
+        let path = (!file.is_symlink()).then(|| folder.join(name))?;
+        let real = organza_files::real_path(&path).ok()?;
+        real.file_name().map(OsStr::to_owned)
+    };
+    let own = alike.or(same).or_else(real);
+    Ok(own.unwrap_or_else(|| name.to_owned()))
 }
 
 #[cfg(unix)]
