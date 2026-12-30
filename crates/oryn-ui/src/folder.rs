@@ -268,6 +268,11 @@ impl Tab {
             .map(|(_, travel)| travel)
     }
 
+    /// Whether it is on its way to another folder.
+    pub fn leaves(&self) -> bool {
+        self.waits.is_some_and(|(_, travel)| travel != Travel::Stay)
+    }
+
     /// The files of the open folder changed.
     pub fn went_stale(&mut self) {
         self.stale = self.open.is_here();
