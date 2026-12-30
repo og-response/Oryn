@@ -1,5 +1,6 @@
 mod browser;
 mod read;
+mod search;
 mod state;
 mod tagged;
 mod work;
@@ -18,7 +19,8 @@ use crate::folder::tag_at;
 use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
 use crate::{
-    Change, Comparer, Found, Mode, OtherPane, Setting, Settings, Tags, Theme, Traits, Way,
+    Change, Comparer, Found, Hit, Mode, OtherPane, Search, Searched, Setting, Settings, Tags,
+    Theme, Traits, Way,
 };
 use browser::Leave;
 use state::State;
@@ -44,6 +46,7 @@ pub struct Start {
     pub examine: Option<Examine>,
     pub permit: Option<Permit>,
     pub tags: Option<Arc<dyn KeepTags>>,
+    pub find: Option<Find>,
     pub theme: Option<Theme>,
     pub mode: Option<Mode>,
 }
@@ -100,6 +103,14 @@ pub trait KeepTags: Send + Sync {
 
 /// The path of a file and the names of its tags.
 pub type Tagged = (PathBuf, Vec<String>);
+
+/// Reads what the user searches for, and says why when it cannot be searched for.
+/// The window waits for it, so the search itself comes back to be done later.
+pub type Find = Box<dyn Fn(&Search) -> Result<Hunt, String>>;
+
+/// Searches until the end or until it is told to stop, on a thread of its own, and
+/// passes on what it finds.
+pub type Hunt = Box<dyn FnOnce(&AtomicBool, &mut dyn FnMut(Hit)) -> Searched + Send>;
 
 /// Looks for an Oryn that is newer than this one. It may take a while.
 pub type Look = Arc<dyn Fn() -> Result<Option<Newer>, String> + Send + Sync>;

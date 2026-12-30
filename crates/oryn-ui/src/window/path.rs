@@ -170,7 +170,7 @@ impl Window {
             return;
         }
         let path = typed.field.path(ui);
-        if path == self.pane.open().path() {
+        if !path.is_empty() && path == self.pane.open().path() {
             // It is open, and stays so.
             self.close_path(ui);
             if self.pane.tab().leaves() {
@@ -205,6 +205,9 @@ impl Window {
         };
         self.close_path(ui);
         let folder = found.folder.to_string_lossy().into_owned();
+        if self.pane.open().is_results() {
+            return self.open_beside_results(ui, Place::At(folder), found.file.clone());
+        }
         if found.file.is_none() {
             return self.visit(folder);
         }

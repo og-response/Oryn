@@ -8,6 +8,9 @@ use organza_files::{Listing, ListingBuilder, Sort, local_time};
 
 use crate::format;
 use crate::message::Step;
+use crate::pattern::Pattern;
+use crate::results::Results;
+use crate::search::Hit;
 use crate::selection::Selection;
 use crate::work::Selected;
 
@@ -105,10 +108,20 @@ pub(crate) struct Arrangement {
 
 /// A folder in a tab, with what is shown and selected of it. The default is
 /// what a tab holds before its first folder has come.
+///
+/// The results of a search stand in a tab as a folder does, and so do the files
+/// with a tag. They are not in one folder, so what needs that of a file asks
+/// [`Open::parent`]. For results [`Open::path`] leads nowhere. A tab holds either
+/// results or folders as long as it is there.
 #[derive(Default)]
 pub(crate) struct Open {
+    /// The way to the folder, or to the one that was searched.
     pub trail: Vec<Crumb>,
+    /// The search that found the files, unless it is a folder.
+    pub results: Option<Results>,
     pub entries: Listing,
+    /// Whether results came while they were out of sight.
+    pub grew: bool,
     /// The folder of each entry, or none when all are in this one.
     parents: Vec<Arc<str>>,
     /// The time of the listing on the user's clock.
@@ -129,6 +142,8 @@ impl Open {
         let order = arranged(&folder.entries, arrangement, "");
         Open {
             trail: folder.trail,
+            results: None,
+            grew: false,
             entries: folder.entries,
             parents: folder.parents,
             now: local_time(folder.now),
@@ -141,28 +156,74 @@ impl Open {
         }
     }
 
+    /// The results of a search below the folder at the end of `trail`. None has
+    /// come so far. `now` is the time in seconds since 1970 in UTC.
+    pub fn searched(trail: Vec<Crumb>, results: Results, now: i64) -> Open {
+        Open {
+            trail,
+            results: Some(results),
+            now: local_time(now),
+            ..Open::default()
+        }
+    }
+
     /// Whether a folder has come.
     pub fn is_here(&self) -> bool {
         !self.trail.is_empty()
     }
 
-    pub fn path(&self) -> &str {
-        self.trail.last().map_or("", |c| &c.path)
+    pub fn is_results(&self) -> bool {
+        self.results.is_some()
     }
 
-    pub fn label(&self) -> &str {
-        self.trail.last().map_or("", |c| &c.label)
-    }
-
-    /// Whether it lists the files of a folder, and not all that have a tag.
+    /// Whether it lists the files of a folder, and not results or all that have
+    /// a tag.
     pub fn is_folder(&self) -> bool {
-        tag_at(self.path()).is_none()
+        !self.is_results() && tag_at(self.path()).is_none()
+    }
+
+    /// The path of the open folder. Results have none, so that nothing is done to
+    /// files of the same names in the folder that was searched.
+    pub fn path(&self) -> &str {
+        if self.is_results() { "" } else { self.root() }
+    }
+
+    /// The path of the open folder, or of the one that was searched.
+    pub fn root(&self) -> &str {
+        self.trail.last().map_or("", |c| &c.path)
     }
 
     /// The path of the folder that the entry is in.
     pub fn parent(&self, entry: u32) -> &str {
-        let own = self.parents.get(entry as usize);
-        own.map_or(self.path(), |path| path)
+        match &self.results {
+            Some(results) => results.parent(entry),
+            None => {
+                let own = self.parents.get(entry as usize);
+                own.map_or(self.path(), |path| path)
+            }
+        }
+    }
+
+    pub fn label(&self) -> &str {
+        match &self.results {
+            Some(results) => &results.label,
+            None => self.folder_label(),
+        }
+    }
+
+    fn folder_label(&self) -> &str {
+        self.trail.last().map_or("", |c| &c.label)
+    }
+
+    /// Where the entry is, in words: its folder, for a result the way to it, and
+    /// for a file with a tag its path.
+    pub fn place(&self, entry: u32) -> String {
+        let label = self.folder_label();
+        match &self.results {
+            Some(results) => results.place(entry, self.root(), label),
+            None if self.is_folder() => label.into(),
+            None => self.parent(entry).into(),
+        }
     }
 
     /// Whether the folder at `path` is this one, or has some of the entries.
@@ -170,8 +231,8 @@ impl Open {
         self.path() == path || self.parents.iter().any(|parent| **parent == *path)
     }
 
-    /// Where the entry is.
-    pub fn place(&self, entry: u32) -> Place {
+    /// The entry by its folder and its name.
+    pub fn place_of(&self, entry: u32) -> Place {
         Place::Inside {
             parent: self.parent(entry).into(),
             name: self.entries.get(entry as usize).name.into(),
@@ -194,18 +255,34 @@ impl Open {
         shown.filter(|&entry| self.selection.contains(entry))
     }
 
+    /// The selected files, to do something with them. Nothing is done to results,
+    /// so there are none.
     pub fn selected(&self) -> Selected {
+        if self.is_results() {
+            return Selected::default();
+        }
         self.files(self.chosen())
+    }
+
+    /// Takes more results of the search. What was selected stays so. Returns
+    /// where the entries went.
+    pub fn add(&mut self, hits: Vec<Hit>) -> Option<Moves> {
+        let (entries, places) = self.results.as_mut()?.add(hits);
+        let old = std::mem::replace(&mut self.entries, entries);
+        let moves = Moves { old, places };
+        self.show(|entry| moves.to(entry));
+        Some(moves)
     }
 
     /// These entries, as files to do something with.
     pub fn files(&self, entries: impl Iterator<Item = u32>) -> Selected {
         let entries: Vec<u32> = entries.collect();
         let folder = entries.first().map_or(self.path(), |&e| self.parent(e));
-        let one = self.parents.is_empty() || entries.iter().all(|&e| self.parent(e) == folder);
+        let of_one = self.parents.is_empty() && !self.is_results();
+        let one = of_one || entries.iter().all(|&e| self.parent(e) == folder);
         let name = |entry: u32| match one {
             true => self.entries.get(entry as usize).name.into(),
-            false => self.place(entry).path().to_string_lossy().into(),
+            false => self.place_of(entry).path().to_string_lossy().into(),
         };
         Selected {
             folder: if one { folder.into() } else { String::new() },
@@ -215,6 +292,11 @@ impl Open {
 
     /// Shows the files in this way. What goes out of sight is not selected any more.
     pub fn arrange(&mut self, arrangement: Arrangement) {
+        // The user has said for the search whether it finds hidden files.
+        let arrangement = Arrangement {
+            hidden: arrangement.hidden || self.is_results(),
+            ..arrangement
+        };
         if self.arrangement != arrangement {
             self.arrangement = arrangement;
             self.show(Some);
@@ -236,8 +318,8 @@ impl Open {
         }
     }
 
-    /// Shows the files with `filter` in their names. The selection goes, so
-    /// that no file is selected that is not shown.
+    /// Shows the files with `filter` in their names, or those that fit it as a
+    /// pattern. The selection goes, so that no file is selected that is not shown.
     pub fn filter(&mut self, filter: String) {
         self.selection.clear();
         self.order = arranged(&self.entries, self.arrangement, &filter);
@@ -301,6 +383,15 @@ impl Open {
 fn arranged(entries: &Listing, arrangement: Arrangement, filter: &str) -> Vec<u32> {
     let Arrangement { sort, hidden } = arrangement;
     let mut order = entries.order(sort, filter);
+    if let Some(pattern) = Pattern::new(filter) {
+        // A name may have a real `*` or `?`, and is found by a part of it as well.
+        let mut found = pattern.fits(entries);
+        for entry in order {
+            found[entry as usize] = true;
+        }
+        order = entries.order(sort, "");
+        order.retain(|&entry| found[entry as usize]);
+    }
     if !hidden {
         order.retain(|&entry| !entries.get(entry as usize).hidden);
     }
@@ -331,7 +422,7 @@ pub(crate) struct Moves {
 }
 
 impl Moves {
-    fn to(&self, entry: u32) -> Option<u32> {
+    pub fn to(&self, entry: u32) -> Option<u32> {
         self.places[entry as usize]
     }
 
@@ -392,10 +483,11 @@ impl Tab {
         self.picks = None;
     }
 
-    /// The path of the open folder, or of the one that was asked for until one has come.
+    /// The path of the open folder, or of the one that was searched, or of the
+    /// one that was asked for until one has come.
     pub fn path(&self) -> Option<&str> {
         let path = if self.open.is_here() {
-            self.open.path()
+            self.open.root()
         } else {
             &self.asked
         };
@@ -403,14 +495,14 @@ impl Tab {
     }
 
     /// The path of the folder to put files into: the one it is on its way to,
-    /// or else the open one, unless that is gone.
+    /// or else the open one, unless that is gone. Results and the files with a tag
+    /// are no such folder.
     pub fn target(&self) -> Option<&str> {
-        let there = self.open.is_here() && self.open.gone.is_none();
-        let path = match self.leaves() {
-            true => Some(&self.asked[..]),
-            false => there.then(|| self.open.path()),
-        };
-        path.filter(|path| tag_at(path).is_none())
+        if self.leaves() {
+            return Some(&self.asked[..]).filter(|path| tag_at(path).is_none());
+        }
+        let there = self.open.is_here() && self.open.is_folder() && self.open.gone.is_none();
+        there.then(|| self.open.path())
     }
 
     /// How the tab gets to the folder of this ticket, if it waits for it.
@@ -427,7 +519,7 @@ impl Tab {
 
     /// The files of the open folder changed.
     pub fn went_stale(&mut self) {
-        self.stale = self.open.is_here();
+        self.stale = self.open.is_here() && !self.open.is_results();
     }
 
     /// The path to list again now. A tab asks for one listing at a time.
@@ -494,7 +586,7 @@ impl Tab {
                     .selection
                     .cursor
                     .filter(|_| !left.selection.gap)
-                    .map(|entry| left.place(entry)),
+                    .map(|entry| left.place_of(entry)),
                 path: left.path().into(),
                 offset,
             });
@@ -530,7 +622,7 @@ impl Tab {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use organza_files::{Entry, ListingBuilder};
+    use organza_files::{Entry, ListingBuilder, SortKey};
 
     use super::*;
 
@@ -586,7 +678,11 @@ pub(crate) mod tests {
             ("/c", &["x/"]),
         ];
         let open = Open::new(many(&folders), Arrangement::default());
-        let all: Vec<_> = open.order.iter().map(|&entry| open.place(entry)).collect();
+        let all: Vec<_> = open
+            .order
+            .iter()
+            .map(|&entry| open.place_of(entry))
+            .collect();
         let right = [
             inside("/a", "sub"),
             inside("/c", "x"),
@@ -615,7 +711,7 @@ pub(crate) mod tests {
             Arrangement::default(),
         );
         open.selection.only(&open.entries, 1);
-        assert_eq!(open.place(1), inside("/b", "x"));
+        assert_eq!(open.place_of(1), inside("/b", "x"));
         let same = many(&[("/a", &["x"]), ("/b", &["x", "y"])]);
         assert!(open.refresh(Ok(same)).is_none());
         let moves = open.refresh(Ok(many(&[("/b", &["x", "y"])])));
@@ -653,6 +749,39 @@ pub(crate) mod tests {
         assert_eq!(open.gone.as_deref(), Some("gone"));
         assert_eq!(open.selection.count() + open.order.len(), 0);
         assert!(open.refresh(Ok(folder(&[]))).is_some() && open.gone.is_none());
+    }
+
+    #[test]
+    fn a_pattern_also_finds_names_that_have_it_as_it_is_written() {
+        let names = ["a.txt", "b*.txt.bak", "c?.md", "cd.md", ".e.txt", "f/"];
+        let entries = listing(&names);
+        let found = |arrangement, filter| {
+            let order = arranged(&entries, arrangement, filter);
+            let names = order.iter().map(|&i| entries.get(i as usize).name);
+            names.collect::<Vec<_>>().join(" ")
+        };
+        let all = Arrangement {
+            hidden: true,
+            sort: Sort {
+                key: SortKey::Size,
+                descending: true,
+            },
+        };
+        for (filter, right, with_hidden) in [
+            ("*.txt", "a.txt b*.txt.bak", ".e.txt b*.txt.bak a.txt"),
+            ("?.m", "c?.md", "c?.md"),
+            ("c?.md", "c?.md cd.md", "cd.md c?.md"),
+            (
+                "*",
+                "f a.txt b*.txt.bak c?.md cd.md",
+                "f .e.txt cd.md c?.md b*.txt.bak a.txt",
+            ),
+            (".txt", "a.txt b*.txt.bak", ".e.txt b*.txt.bak a.txt"),
+            (" ", "", ""),
+        ] {
+            assert_eq!(found(Arrangement::default(), filter), right, "{filter}");
+            assert_eq!(found(all, filter), with_hidden, "{filter}");
+        }
     }
 
     #[test]

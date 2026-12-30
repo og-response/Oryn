@@ -13,6 +13,7 @@ use crate::carry::Goal;
 use crate::contents::Way;
 use crate::folder::Place;
 use crate::rename::Letters;
+use crate::search::Flag;
 use crate::settings::{Comparer, ToolbarPlace};
 use crate::system::MAC;
 use crate::view::{Mode, RowHeight};
@@ -181,6 +182,14 @@ pub(crate) enum Message {
     RetypePath,
     /// Open the folder with that path.
     GoToPath,
+    /// Ask what to search for in the open folder and in all below it.
+    OpenSearch,
+    /// Turn an option of that dialog on or off.
+    Flip(Flag),
+    /// Stop the search whose results are shown.
+    StopSearch,
+    /// Go to the folder that the selected result is in.
+    ShowInFolder,
 }
 
 impl Message {
@@ -200,6 +209,27 @@ impl Message {
                 | Message::ToggleHidden
                 | Message::TogglePanes
                 | Message::OpenSettings
+                | Message::OpenSearch
+        )
+    }
+
+    /// Whether it changes files, or gets them ready for that. It does nothing in
+    /// the results of a search, as all of it takes the files of one folder. Where
+    /// files that are dragged come from and go to is not always the pane in front,
+    /// so [`Message::PutDown`] and [`Message::TakeIn`] look at that themselves.
+    pub fn changes_files(&self) -> bool {
+        matches!(
+            self,
+            Message::NewFolder
+                | Message::Rename
+                | Message::Copy { .. }
+                | Message::Paste { .. }
+                | Message::Send { .. }
+                | Message::Trash
+                | Message::Delete
+                | Message::Properties
+                | Message::Undo
+                | Message::UndoThis
         )
     }
 
@@ -364,6 +394,7 @@ fn on_every_system(key: &Key) -> Option<Message> {
             _ => None,
         },
         (true, false) if name == "n" => Some(Message::NewFolder),
+        (true, false) if name == "f" => Some(Message::OpenSearch),
         // Where the Finder has it: the files that were copied move here.
         (true, true) if name == "v" && !key.control && !key.shift => Some(Message::Paste { moves }),
         _ => None,
@@ -406,6 +437,9 @@ mod tests {
         }
         assert_eq!(message("cmd-shift-a"), None);
         assert_eq!(message("cmd-shift-n"), Some(Message::NewFolder));
+        assert_eq!(message("cmd-f"), Some(Message::FocusFilter));
+        assert_eq!(message("cmd-shift-f"), Some(Message::OpenSearch));
+        assert_eq!(message("cmd-alt-shift-f"), None);
         for (key, moves) in [("cmd-v", false), ("cmd-alt-v", true)] {
             assert_eq!(message(key), Some(Message::Paste { moves }));
         }
@@ -417,9 +451,11 @@ mod tests {
 
     #[test]
     fn a_letter_may_come_in_upper_case_with_shift() {
-        let mut key: Key = "cmd-shift-n".parse().expect("a key");
-        key.name = "N".into();
-        assert_eq!(for_key(&key), Some(Message::NewFolder));
+        for (name, right) in [("N", Message::NewFolder), ("F", Message::OpenSearch)] {
+            let mut key: Key = "cmd-shift-n".parse().expect("a key");
+            key.name = name.into();
+            assert_eq!(for_key(&key), Some(right));
+        }
     }
 
     #[test]

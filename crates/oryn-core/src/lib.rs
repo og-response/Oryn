@@ -49,7 +49,6 @@ pub mod plain_error;
 pub mod preview;
 pub mod recent;
 pub mod saved_searches;
-pub mod search;
 pub mod services;
 pub mod set_date;
 pub mod settings;

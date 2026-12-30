@@ -27,7 +27,7 @@ impl Window {
     fn ticked(&self) -> Vec<Ticked> {
         let open = self.pane.open();
         self.tags
-            .ticked(open.chosen().map(|entry| open.place(entry)))
+            .ticked(open.chosen().map(|entry| open.place_of(entry)))
     }
 
     pub(super) fn open_tags(&mut self, ui: &mut Ui, at: Point) {

@@ -7,7 +7,7 @@ use organza::Ui;
 use super::pane::Pick;
 use super::{Window, folder_at};
 use crate::contents::{Contents, ReadRequest, Way};
-use crate::folder::{Open, Place, Travel};
+use crate::folder::{Moves, Open, Place};
 use crate::format;
 use crate::kind::{Kind, kind};
 use crate::message::Reach;
@@ -20,8 +20,10 @@ const SOON: Duration = Duration::from_millis(300);
 /// The file in Quick View.
 pub(super) struct Quick {
     view: QuickView,
-    file: String,
+    /// The path of the folder that the file is in. Each result of a search has its
+    /// own, and so has each file with a tag.
     folder: String,
+    file: String,
     /// Its place among the files, or where it was.
     index: usize,
     /// Its size and its date when it was asked for, unless it went.
@@ -59,8 +61,8 @@ impl Window {
         }
         self.quick = Some(Quick {
             view: QuickView::open(ui, &self.parts.kit),
-            file: String::new(),
             folder: String::new(),
+            file: String::new(),
             index,
             facts: None,
             way: Way::Whole,
@@ -92,8 +94,8 @@ impl Window {
             return;
         };
         let file = open.entries.get(entry as usize);
-        quick.file = file.name.into();
         quick.folder = open.parent(entry).into();
+        quick.file = file.name.into();
         quick.index = index;
         quick.way = Way::Whole;
         (quick.source, quick.bytes) = (false, !file.folder);
@@ -169,7 +171,7 @@ impl Window {
         let open = self.pane.open();
         let entry = open.order.get(quick.index);
         if let Some(place) = entry.and_then(|&entry| folder_at(open, entry)) {
-            self.ask_for(place, Travel::To);
+            self.go_to(ui, place);
         } else {
             self.jobs.ask(Work::Open(Selected {
                 folder: quick.folder.clone(),
@@ -212,6 +214,20 @@ impl Window {
         quick.view.name(ui, file.name, &facts(open, entry, None));
         quick.view.mark(ui, quick.way, quick.source, quick.bytes);
         quick.state = State::Wanted;
+    }
+
+    /// The entry of the file in Quick View.
+    pub(super) fn quick_entry(&self) -> Option<u32> {
+        let quick = self.quick.as_ref()?;
+        self.pane.open().order.get(quick.index).copied()
+    }
+
+    /// More results came around the file, which was the entry `was` before.
+    pub(super) fn quick_moved(&mut self, was: Option<u32>, moves: &Moves) {
+        let now = was.and_then(|entry| self.pane.open().index_of(moves.to(entry)?));
+        if let (Some(quick), Some(index)) = (&mut self.quick, now) {
+            quick.index = index;
+        }
     }
 
     /// The next file to read for Quick View. Ask only when there is room to read

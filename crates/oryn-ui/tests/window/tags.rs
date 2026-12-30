@@ -11,6 +11,7 @@ use oryn_ui::{
     SidebarPlace, Tag, Tags, Work,
 };
 
+use crate::search::{begin, bring, end, hit, tabs};
 use crate::stage::{COMMAND, Stage, folder};
 
 const COLORS: [(&str, u32); 5] = [
@@ -479,7 +480,8 @@ fn nothing_is_put_into_the_list_of_a_tag() {
 fn the_list_of_a_tag_says_where_each_file_is() {
     let files: [(&str, &[&str]); 2] = [("/x/deep", &["a.txt"]), ("/y", &["a.txt"])];
     let mut stage = Stage::red(&files);
-    assert_eq!(stage.words_in_rows("in "), ["in deep", "in y"]);
+    assert_eq!(stage.words_in_rows("/"), ["/x/deep", "/y"]);
+    assert!(stage.has_text("Where"));
     stage.set_tags(&[("/x/deep", "a.txt", &["Red"])]);
     stage.list_tag(&files);
     let help: Vec<String> = stage.tile_nodes().into_iter().map(|n| n.help).collect();
@@ -487,12 +489,37 @@ fn the_list_of_a_tag_says_where_each_file_is() {
 
     stage.window.visit("/home");
     stage.settle();
-    assert_eq!(
-        stage.words_in_rows("in "),
-        [""; 0],
-        "all are in the open folder"
-    );
+    assert_eq!(stage.words_in_rows("/"), [""; 0], "all are in one folder");
+    assert!(!stage.has_text("Where"));
     assert_eq!(stage.tile("a.jpg").help, "");
+}
+
+#[test]
+fn a_search_does_not_start_in_the_list_of_a_tag() {
+    let mut stage = Stage::red(&[("/x", &["a.txt"])]);
+    let held = KeyModifiers {
+        shift: true,
+        ..COMMAND
+    };
+    stage.key_with("f", held);
+    assert!(stage.has_text("Open a folder to search in it"));
+    assert_eq!(stage.window.next_work(), None);
+    assert!(stage.node(Role::Button, "New folder").is_none());
+}
+
+#[test]
+fn the_results_of_a_search_show_the_tags_of_each_file() {
+    for mode in [Mode::List, Mode::Grid] {
+        let mut stage = Stage::new(mode);
+        let ticket = begin(&mut stage, "b");
+        let hits = ["/home/Photos", "/home/Work"].map(|folder| hit(folder, "b.txt", 1));
+        bring(&mut stage, ticket, hits.into());
+        end(&mut stage, ticket, false, 0);
+        stage.set_tags(&[("/home/Work", "b.txt", &["Red"])]);
+        let help = stage.tile_nodes().into_iter().map(|n| n.help);
+        let help: Vec<String> = help.map(|help| help.replace('\\', "/")).collect();
+        assert_eq!(help, ["In home/Photos", "Tags: Red. In home/Work"]);
+    }
 }
 
 #[test]
@@ -534,4 +561,13 @@ fn a_click_on_a_tag_in_the_sidebar_lists_its_files() {
 
     stage.click("Back");
     assert_eq!(stage.window.path(), Some("/home"));
+
+    // Results stay in their tab.
+    stage.settle();
+    begin(&mut stage, "x");
+    stage.press(red);
+    stage.ui.dispatch(Event::MouseUp { pos: red });
+    stage.frame();
+    stage.list_tag(&[("/x", &["a.txt"])]);
+    assert_eq!(tabs(&stage), ["home", "Search: x", "Red"]);
 }

@@ -2,7 +2,6 @@
 //! in view are nodes.
 
 use std::cell::Cell;
-use std::path::Path;
 use std::rc::Rc;
 
 use organza::style::{Dimension, Display, LengthPercentage, LengthPercentageAuto};
@@ -42,6 +41,8 @@ pub(crate) enum Stand {
 /// The longest one, such as "30 May 2044, 00:00", is 124 wide on macOS.
 const DATE: [f32; 2] = [160., 136.];
 const SIZE: f32 = 76.;
+/// The height of the line under a name in the grid that says where a result is.
+const PLACE: f32 = 16.;
 const GAP: f32 = 14.;
 /// The most dots of tags in the grid, where they would take the room of the name.
 const DOTS: usize = 4;
@@ -60,6 +61,11 @@ pub(crate) struct Files {
     selected: Color,
     /// The width of the dates.
     date: f32,
+    /// Whether the files say where they are, as results of a search and the files
+    /// with a tag do.
+    places: bool,
+    /// Whether there is room for that and for the dates.
+    roomy: bool,
     /// The side of the window it is on, when it stands beside another one.
     side: Option<&'static str>,
 }
@@ -75,6 +81,8 @@ struct Slots {
     titles: [Slot; 3],
     /// What the title of the dates stands in.
     date: Slot,
+    /// The title over the folders of the files.
+    place: Slot,
     /// What the tiles lie in. Its parent scrolls.
     body: Slot,
     empty: Slot,
@@ -92,8 +100,8 @@ struct Tile {
     icon: Slot,
     name: Slot,
     dots: Dots,
-    /// The folder of the file, in a list of files from many.
-    place: Slot,
+    /// Where it is, in a list of files from many folders.
+    place: Option<Slot>,
     /// The date and the size, in the list.
     facts: Option<[Slot; 2]>,
 }
@@ -107,6 +115,8 @@ impl Files {
         Files {
             selected: kit.colors.selected,
             date: DATE[0],
+            places: false,
+            roomy: true,
             side: None,
             kit,
             slots,
@@ -115,36 +125,38 @@ impl Files {
     }
 
     fn el(kit: &Kit, slots: &Slots) -> El {
-        let titles =
-            COLUMNS
-                .iter()
-                .zip(&slots.titles)
-                .enumerate()
-                .map(|(i, (&(label, key), slot))| {
-                    let (inbox, list) = (kit.inbox.clone(), slots.body.clone());
-                    let el = kit
-                        .button(label, move |ui, _| {
-                            inbox.send(ui, Message::Sort(key).in_pane(at(&list)));
-                        })
-                        .hover_bg(Color::TRANSPARENT)
-                        .h(24.)
-                        .child(text(label).slot(slot).whitespace_nowrap());
-                    match i {
-                        0 => div().flex_1().min_w_0().flex_row().child(el),
-                        1 => div()
-                            .slot(&slots.date)
-                            .w(DATE[0])
-                            .flex_shrink_0()
-                            .flex_row()
-                            .child(el),
-                        _ => div()
-                            .w(SIZE)
-                            .flex_shrink_0()
-                            .flex_row()
-                            .justify_end()
-                            .child(el),
-                    }
-                });
+        let mut titles: Vec<El> = COLUMNS
+            .iter()
+            .zip(&slots.titles)
+            .enumerate()
+            .map(|(i, (&(label, key), slot))| {
+                let (inbox, list) = (kit.inbox.clone(), slots.body.clone());
+                let el = kit
+                    .button(label, move |ui, _| {
+                        inbox.send(ui, Message::Sort(key).in_pane(at(&list)));
+                    })
+                    .hover_bg(Color::TRANSPARENT)
+                    .h(24.)
+                    .child(text(label).slot(slot).whitespace_nowrap());
+                match i {
+                    0 => div().flex_1().min_w_0().flex_row().child(el),
+                    1 => div()
+                        .slot(&slots.date)
+                        .w(DATE[0])
+                        .flex_shrink_0()
+                        .flex_row()
+                        .child(el),
+                    _ => div()
+                        .w(SIZE)
+                        .flex_shrink_0()
+                        .flex_row()
+                        .justify_end()
+                        .child(el),
+                }
+            })
+            .collect();
+        let place = text("Where").text_color(kit.colors.dim).flex_1().min_w_0();
+        titles.insert(1, place.slot(&slots.place).hidden());
         let header = div()
             .slot(&slots.header)
             .flex_row()
@@ -239,9 +251,7 @@ impl Files {
         self.slots.beside.set(beside);
         self.side = beside.then_some(if right { "right" } else { "left" });
         self.date = DATE[usize::from(beside)];
-        let tiles = self.grid.cells().iter();
-        let dates = tiles.filter_map(|cell| Some(&cell.state.facts.as_ref()?[0]));
-        for date in dates.chain([&self.slots.date]) {
+        for date in self.dates() {
             ui.set_style(at(date), |s| s.size.width = Dimension::Length(self.date));
         }
         let active = matches!(stand, Stand::Beside { active: true, .. });
@@ -255,6 +265,42 @@ impl Files {
             let active = if active { ", active" } else { "" };
             a.label = self.side.map(|side| format!("The {side} pane{active}"));
         });
+    }
+
+    /// The title of the dates and the dates that are nodes now.
+    fn dates(&self) -> impl Iterator<Item = &Slot> {
+        let tiles = self.grid.cells().iter();
+        let dates = tiles.filter_map(|cell| Some(&cell.state.facts.as_ref()?[0]));
+        dates.chain([&self.slots.date])
+    }
+
+    /// Leaves out the dates when there is no room for them beside the names and
+    /// the folders.
+    pub fn fit(&mut self, ui: &mut Ui, roomy: bool) {
+        self.roomy = roomy;
+        for date in self.dates() {
+            // The title is a row with a button in it.
+            let shown = if date.get() == self.slots.date.get() {
+                Display::Flex
+            } else {
+                Display::Block
+            };
+            show(ui, at(date), shown, self.has_dates());
+        }
+    }
+
+    fn has_dates(&self) -> bool {
+        self.roomy || !self.places
+    }
+
+    /// Says of each file where it is, for files of many folders, or not.
+    pub fn show_places(&mut self, ui: &mut Ui, view: &FileView, places: bool) {
+        if self.places != places {
+            self.places = places;
+            show(ui, at(&self.slots.place), Display::Block, places);
+            self.fit(ui, self.roomy);
+            self.restyle(ui, view);
+        }
     }
 
     /// Says to a screen reader what the list holds: the files of the folder
@@ -277,6 +323,8 @@ impl Files {
             let hint;
             let (title, hint) = if let Some(why) = &open.gone {
                 ("This folder cannot be read any more".into(), why.as_str())
+            } else if let (Some(results), true) = (&open.results, open.entries.is_empty()) {
+                (results.says_empty().into(), "")
             } else if !open.filter.is_empty() {
                 (
                     format!("Nothing here matches “{}”", open.filter),
@@ -309,7 +357,8 @@ impl Files {
                 .gap(1.)
                 .padding(8., 0., 12.),
             Mode::Grid => {
-                let height = 12. + thumb(view.icon).height + 9. + 18. + 10.;
+                let place = if self.places { PLACE } else { 0. };
+                let height = 12. + thumb(view.icon).height + 9. + 18. + place + 10.;
                 GridShape::columns(view.icon + 18., height)
                     .gap(6.)
                     .padding(14., 14., 14.)
@@ -390,6 +439,16 @@ impl Files {
         self.grid.reveal(ui, index);
     }
 
+    /// How far the top of the tile at `index` is below that of the view.
+    pub fn depth(&self, ui: &Ui, index: usize) -> f32 {
+        self.grid.place(index).y - self.offset(ui)
+    }
+
+    /// Scrolls so that the tile at `index` is that far below it.
+    pub fn sink(&mut self, ui: &mut Ui, index: usize, depth: f32) {
+        self.scroll_to(ui, self.grid.place(index).y - depth);
+    }
+
     /// The index of the tile that `node` is, or else of the one at `local`: the
     /// line between two rows of the list is the upper one's.
     pub fn tile_at(&self, node: Option<NodeId>, local: Point) -> Option<usize> {
@@ -448,14 +507,17 @@ impl Files {
         pictures: &Pictures,
         tags: &Tags,
     ) -> bool {
-        let (kit, selected, date) = (&self.kit, self.selected, self.date);
-        let filled = self
-            .grid
-            .update(ui, &mut |_| Tile::new(kit, view, date), &mut |ui, cell| {
+        let date = self.has_dates().then_some(self.date);
+        let (kit, selected, places) = (&self.kit, self.selected, self.places);
+        let filled = self.grid.update(
+            ui,
+            &mut |_| Tile::new(kit, view, date, places),
+            &mut |ui, cell| {
                 fill(ui, cell, kit, open, pictures);
                 show_tags(ui, cell, open, tags);
                 mark(ui, cell, kit, selected, open);
-            });
+            },
+        );
         filled || open.order.is_empty()
     }
 
@@ -513,8 +575,8 @@ fn thumb(size: f32) -> Frame {
 }
 
 impl Tile {
-    /// A tile whose date, if it has one, is `width` wide.
-    fn new(kit: &Kit, view: &FileView, width: f32) -> (El, Tile) {
+    /// A tile whose date is this wide, if the tile is a row and shows it.
+    fn new(kit: &Kit, view: &FileView, date_width: Option<f32>, places: bool) -> (El, Tile) {
         let tile = Tile {
             fill: Color::TRANSPARENT,
             faint: false,
@@ -522,7 +584,7 @@ impl Tile {
             icon: Slot::default(),
             name: Slot::default(),
             dots: Dots::default(),
-            place: Slot::default(),
+            place: places.then(Slot::default),
             facts: (view.mode == Mode::List).then(Default::default),
         };
         // The start and the ending of a long name both stay in sight.
@@ -534,6 +596,10 @@ impl Tile {
             .min_w_0()
             .child(name.when(view.mode == Mode::Grid, El::text_center))
             .child(tile.dots.el());
+        let place = tile.place.as_ref().map(|place| {
+            let el = text("").slot(place).truncate_middle().min_w_0();
+            el.text_color(kit.colors.muted)
+        });
         let el = div()
             .role(Role::ListItem)
             .rounded(if view.mode == Mode::List { 6. } else { 12. })
@@ -559,25 +625,16 @@ impl Tile {
                             .items_center()
                             .gap(10.)
                             .child(tile.symbol.el(kit, frame).slot(&tile.icon))
-                            .child(name)
-                            .child(
-                                line("")
-                                    .slot(&tile.place)
-                                    .text_size(SMALL)
-                                    .text_color(kit.colors.dim)
-                                    // The name keeps its room longer.
-                                    .style(|s| {
-                                        s.display = Display::None;
-                                        s.flex_shrink = 20.;
-                                    }),
-                            ),
+                            .child(name),
                     )
+                    .children(place.map(|el| el.flex_1()))
                     .child(
                         line("")
                             .slot(date)
-                            .w(width)
+                            .w(date_width.unwrap_or(DATE[0]))
                             .flex_shrink_0()
-                            .text_color(kit.colors.muted),
+                            .text_color(kit.colors.muted)
+                            .when(date_width.is_none(), El::hidden),
                     )
                     .child(
                         line("")
@@ -596,7 +653,12 @@ impl Tile {
                 .pt(12.)
                 .px(8.)
                 .child(tile.symbol.el(kit, thumb(view.icon)).slot(&tile.icon))
-                .child(name.style(|s| s.max_size.width = LengthPercentageAuto::Percent(1.))),
+                .child(match place {
+                    None => in_tile(name),
+                    Some(place) => in_tile(div().flex_col().items_center())
+                        .child(in_tile(name))
+                        .child(in_tile(place).text_size(SMALL).line_height(PLACE)),
+                }),
         };
         let grip = Grip::default();
         let el = grip.on(el, &kit.inbox);
@@ -614,6 +676,12 @@ impl Tile {
 /// The list that a tile lies in.
 fn list_of(ui: &Ui, tile: NodeId) -> NodeId {
     ui.parent(tile).unwrap_or(tile)
+}
+
+/// What stands in the middle of a tile of the grid, and is no wider.
+fn in_tile(el: El) -> El {
+    el.text_center()
+        .style(|s| s.max_size.width = LengthPercentageAuto::Percent(1.))
 }
 
 /// Sends the presses that are for the files. `place` says in which list and on
@@ -652,12 +720,9 @@ fn fill(ui: &mut Ui, cell: &mut GridCell<Tile>, kit: &Kit, open: &Open, pictures
         let modified = local_time(file.modified);
         ui.set_text(at(date), &format::date(modified, open.now));
         ui.set_text(at(size), &format::size(file.size));
-        show(ui, at(&tile.place), Display::Block, !open.is_folder());
-        if !open.is_folder() {
-            let folder = Path::new(open.parent(entry));
-            let name = folder.file_name().unwrap_or(folder.as_os_str());
-            ui.set_text(at(&tile.place), &format!("in {}", name.to_string_lossy()));
-        }
+    }
+    if let Some(place) = &tile.place {
+        ui.set_text(at(place), &open.place(entry));
     }
     ui.set_access(cell.node, |a| a.label = Some(file.name.into()));
     if std::mem::replace(&mut tile.faint, file.hidden) != file.hidden {
@@ -677,7 +742,7 @@ fn show_tags(ui: &mut Ui, cell: &GridCell<Tile>, open: &Open, tags: &Tags) {
     let Some(&entry) = open.order.get(cell.index) else {
         return;
     };
-    let tags = tags.of(&open.place(entry));
+    let tags = tags.of(&open.place_of(entry));
     let shown = match cell.state.facts {
         Some(_) => tags.len(),
         None => tags.len().min(DOTS),
@@ -688,7 +753,7 @@ fn show_tags(ui: &mut Ui, cell: &GridCell<Tile>, open: &Open, tags: &Tags) {
     let help = [
         hidden.then(|| "Hidden".into()),
         (!names.is_empty()).then(|| format!("Tags: {}", names.join(", "))),
-        (!open.is_folder()).then(|| format!("In {}", open.parent(entry))),
+        (!open.is_folder()).then(|| format!("In {}", open.place(entry))),
     ];
     let help: Vec<String> = help.into_iter().flatten().collect();
     ui.set_access(cell.node, |a| {

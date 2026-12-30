@@ -168,11 +168,7 @@ impl Details {
         let facts = [
             format::size(file.size),
             format::date(local_time(file.modified), open.now),
-            if open.is_folder() {
-                open.label().into()
-            } else {
-                open.parent(entry).into()
-            },
+            open.place(entry),
         ];
         for (slot, fact) in self.facts.iter().zip(facts) {
             ui.set_text(at(slot), &fact);

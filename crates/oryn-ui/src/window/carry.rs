@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use organza::{NodeId, Point, PointerButton, PressEvent, Ui};
 
-use super::jobs::can_change;
+use super::jobs::{IN_FOLDERS, can_change};
 use super::pane::Pick;
 use super::{Window, folder_at};
 use crate::carry::{Goal, Hold};
@@ -45,6 +45,8 @@ impl Window {
         let Some(&entry) = open.order.get(index) else {
             return;
         };
+        // Nothing takes hold of results, as they are not in one folder.
+        let held = held && !open.is_results();
         let keys = press.modifiers;
         let pick = match (keys.shift, keys.command) {
             (true, keep) => Pick::Range { keep },
@@ -61,10 +63,10 @@ impl Window {
         } else {
             open.files(std::iter::once(entry))
         };
-        self.carry.hold = Some(Hold {
+        self.carry.hold = (!open.is_results()).then(|| Hold {
             files,
             list: self.pane.files.list(),
-            pressed: open.place(entry),
+            pressed: open.place_of(entry),
             among,
         });
         self.carry.waits = waits.then_some(pick);
@@ -98,10 +100,19 @@ impl Window {
     pub(super) fn carry(&mut self, ui: &mut Ui, at: Point) {
         self.carry.at = at;
         self.carry.clicked = false;
+        self.refuse_drag(ui);
         let waited = self.carry.waits.take().is_some();
         // What is dragged is selected, and the keys of the press mean the drag.
         if waited && self.carry.hold.as_ref().is_some_and(|hold| !hold.among) {
             self.pick_pressed(ui, Pick::Only);
+        }
+    }
+
+    /// Says why nothing is dragged, if the last press was on a result.
+    fn refuse_drag(&mut self, ui: &mut Ui) {
+        if self.carry.hold.is_none() && self.pane.open().is_results() {
+            self.jobs.tell(IN_FOLDERS.into());
+            self.show_status(ui);
         }
     }
 
@@ -111,7 +122,8 @@ impl Window {
     }
 
     /// The files of the last press were let go on `goal`.
-    pub(super) fn put_down(&mut self, goal: &Goal, moves: bool) {
+    pub(super) fn put_down(&mut self, ui: &mut Ui, goal: &Goal, moves: bool) {
+        self.refuse_drag(ui);
         let taker = self.taker(goal, true);
         if let (Some(to), Some(hold)) = (taker, self.carry.hold.take()) {
             self.jobs.ask(Work::Put {
@@ -156,6 +168,9 @@ impl Window {
                 let mut panes = self.panes().filter(|pane| pane.shown);
                 let pane = panes.find(|pane| pane.files.list() == *list)?;
                 let open = pane.open();
+                if open.is_results() {
+                    return None;
+                }
                 let on = tile.and_then(|tile| {
                     let index = pane.files.tile_at(Some(tile), Point::default())?;
                     let entry = *open.order.get(index)?;

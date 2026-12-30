@@ -201,17 +201,21 @@ impl Toolbar {
         ui.set_paint(at(slot), |p| p.text_color = color);
     }
 
-    /// Shows the way to the folder that is open.
-    pub fn show_path(&self, ui: &mut Ui, trail: &[Crumb], wide: bool) {
-        let path = at(&self.path);
+    /// Shows the way to the folder that is open, or to the one that was searched.
+    pub fn show_path(&self, ui: &mut Ui, open: &Open, wide: bool) {
+        let (path, trail) = (at(&self.path), &open.trail);
         ui.clear_children(path);
+        if open.is_results() {
+            let words = line("Results in").flex_shrink_0().px(8.);
+            ui.append(path, words.text_color(self.kit.colors.muted));
+        }
         let hidden = trail.len().saturating_sub(CRUMBS[usize::from(!wide)]);
         if hidden > 0 {
             ui.append(path, self.separator("… ›").pl(8.));
         }
         for (i, crumb) in trail.iter().enumerate().skip(hidden) {
             let last = i + 1 == trail.len();
-            ui.append(path, self.crumb(crumb, last));
+            ui.append(path, self.crumb(crumb, last, !open.is_results()));
             if !last {
                 ui.append(path, self.separator("›"));
             }
@@ -236,12 +240,14 @@ impl Toolbar {
         enable(ui, at(&self.forward), forward);
     }
 
-    fn crumb(&self, crumb: &Crumb, last: bool) -> El {
+    /// A folder of the way. Files can be let go on it if it `takes` them.
+    fn crumb(&self, crumb: &Crumb, last: bool, takes: bool) -> El {
         let colors = &self.kit.colors;
         let el = self
             .kit
             .control(&crumb.label, Message::Visit(crumb.path.clone()));
-        leads_to(el, &self.kit.inbox, &crumb.label, &crumb.path)
+        let to_it = |el| leads_to(el, &self.kit.inbox, &crumb.label, &crumb.path);
+        el.when(takes, to_it)
             .h(26.)
             .px(8.)
             .min_w_0()
@@ -262,7 +268,11 @@ impl Toolbar {
     /// Shows which folder the search is for, and what is searched for in it.
     pub fn show_search(&self, ui: &mut Ui, open: &Open) {
         let field = at(&self.field);
-        ui.set_placeholder(field, &format!("Search {}", open.label()));
+        let words = match open.is_results() {
+            true => "Search the results".into(),
+            false => format!("Search {}", open.label()),
+        };
+        ui.set_placeholder(field, &words);
         if ui.input_text(field) != Some(&open.filter) {
             ui.set_input_text(field, &open.filter);
         }
