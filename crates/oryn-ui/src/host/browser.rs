@@ -1,11 +1,12 @@
-use std::path::{Path, PathBuf};
+use std::io::ErrorKind;
+use std::path::{Component, Path, PathBuf, is_separator};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use crate::system::MAC;
+use crate::system::{MAC, WINDOWS};
 use crate::{
     Contents, Crumb, FileView, Folder, ListRequest, PictureRequest, PictureTicket, PlaceGroup,
     PlaceKind, ReadRequest, Selected, Setting, Settings, SidebarPlace, View, Window, Work, items,
@@ -14,7 +15,7 @@ use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
 
 use super::read::contents;
-use super::work::{News, Task, Worker};
+use super::work::{News, Task, Worker, why};
 use super::{Look, Newer, Pin, Read, Set, Start, note};
 
 const PICTURES: usize = 2;
@@ -37,7 +38,7 @@ enum Answer {
     },
     Pictured(PictureTicket, Option<Image>),
     Read(u32, Result<Contents, String>),
-    Chosen(Task),
+    Found(u32, Result<PathBuf, String>),
     Closed(String),
     Work(News),
     Looked(Result<Option<Newer>, String>),
@@ -314,11 +315,28 @@ impl Browser {
                 self.cut = if moves { files } else { Vec::new() };
                 return;
             }
-            Work::Send {
-                files,
-                moves,
+            Work::FindFolder { ticket, path } => {
+                let find = move |_: &Outbox| Answer::Found(ticket, find_folder(&path));
+                return self.outbox.start(find);
+            }
+            Work::ChooseFolder {
+                ticket,
+                title,
+                button,
                 start,
-            } => return self.send(ui, &files, moves, &start),
+            } => {
+                let dialog = FileDialog::folder().title(title).button(button);
+                let outbox = self.outbox.clone();
+                return ui.choose_files(dialog.start_in(start), move |_, to| {
+                    let to = to.into_iter().next().ok_or_else(String::new);
+                    outbox.send(Answer::Found(ticket, to));
+                });
+            }
+            Work::Send { files, moves, to } => Task::Put {
+                files: files.paths(),
+                to,
+                moves,
+            },
             Work::Stop => return self.worker.iter().for_each(Worker::stop),
             Work::Settle(choices) => {
                 return self.worker.iter().for_each(|w| w.settle(choices.clone()));
@@ -406,20 +424,6 @@ impl Browser {
         thread::spawn(move || {
             if let Err(why) = organza_files::open(&paths) {
                 outbox.send(Answer::Closed(format!("{words}: {why}")));
-            }
-        });
-    }
-
-    fn send(&self, ui: &mut Ui, files: &Selected, moves: bool, start: &str) {
-        let verb = if moves { "Move" } else { "Copy" };
-        let dialog = FileDialog::folder()
-            .title(format!("{verb} {} to", items(files.names.len())))
-            .button(verb)
-            .start_in(start);
-        let (outbox, files) = (self.outbox.clone(), files.paths());
-        ui.choose_files(dialog, move |_, to| {
-            if let Some(to) = to.into_iter().next() {
-                outbox.send(Answer::Chosen(Task::Put { files, to, moves }));
             }
         });
     }
@@ -523,7 +527,7 @@ impl Browser {
                 self.reading -= 1;
                 self.window.read(ui, ticket, contents);
             }
-            Answer::Chosen(task) => self.start(task),
+            Answer::Found(ticket, to) => self.window.found(ui, ticket, to),
             Answer::Closed(words) => self.window.say(ui, words),
             Answer::Looked(found) => self.looked(ui, found),
             Answer::Installed(newer, Ok(app)) => {
@@ -628,6 +632,45 @@ pub fn list(path: &Path) -> Result<Folder, String> {
         entries,
         now: now.map_or(0, |d| d.as_secs() as i64),
     })
+}
+
+/// The folder that a user means with `path`, or why it is none. It has to be a
+/// whole path, or one that starts with ~ for the home folder.
+fn find_folder(path: &str) -> Result<PathBuf, String> {
+    let in_home = path.strip_prefix('~');
+    let in_home = in_home.filter(|rest| rest.is_empty() || rest.starts_with(is_separator));
+    let path = match in_home {
+        Some(rest) => home().join(rest.trim_start_matches(is_separator)),
+        None => path.into(),
+    };
+    if !path.is_absolute() {
+        return Err(if WINDOWS {
+            r"Write the whole path, such as C:\Work.".into()
+        } else {
+            "Write the whole path, starting with / or ~.".into()
+        });
+    }
+    let look = || {
+        if !path.metadata()?.is_dir() {
+            return Ok(None);
+        }
+        path.read_dir()?;
+        // As the window has it, to know the folder again: with no separator at
+        // its end, and with those of the system.
+        let folder: PathBuf = path.components().collect();
+        if folder.components().any(|part| part == Component::ParentDir) {
+            return organza_files::real_path(&folder).map(Some);
+        }
+        Ok(Some(folder))
+    };
+    match look() {
+        Ok(Some(folder)) => Ok(folder),
+        Ok(None) => Err("This is a file, not a folder.".into()),
+        Err(error) => Err(match error.kind() {
+            ErrorKind::NotFound | ErrorKind::NotADirectory => "There is no such folder.".into(),
+            _ => format!("Cannot open this folder: {}", why(&error)),
+        }),
+    }
 }
 
 fn trail(path: &Path) -> Vec<Crumb> {

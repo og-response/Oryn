@@ -694,10 +694,8 @@ fn copy_and_move_start_in_the_folder_of_the_other_pane_while_it_is_shown() {
     stage.click("one.jpg");
     let starts = |stage: &mut Stage, key: &str| {
         stage.key(key);
-        let Some(Work::Send { files, start, .. }) = stage.window.next_work() else {
-            panic!("{key} does not ask");
-        };
-        assert_eq!(files.folder, "/home/Photos");
+        let start = crate::send::path(stage);
+        stage.key("escape");
         start
     };
     assert_eq!(starts(&mut stage, "f5"), "/home");

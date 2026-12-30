@@ -10,6 +10,7 @@ use crate::kit::{Kit, SMALL, at, enable, line};
 use crate::message::Message;
 use crate::names::NameDialog;
 use crate::rename::RenameDialog;
+use crate::send::SendDialog;
 use crate::theme::{DELETE, VEIL};
 
 /// The dialog that is open.
@@ -18,6 +19,7 @@ pub(crate) enum Dialog {
     Rename(RenameDialog),
     Clash(ClashDialog),
     Delete(DeleteDialog),
+    Send(SendDialog),
 }
 
 impl Dialog {
@@ -27,13 +29,14 @@ impl Dialog {
             Dialog::Rename(dialog) => dialog.node,
             Dialog::Clash(dialog) => dialog.node,
             Dialog::Delete(dialog) => dialog.node,
+            Dialog::Send(dialog) => dialog.node,
         }
     }
 
     /// Brings the rows in view in line with the scroll. It runs in every frame.
     pub fn settle(&mut self, ui: &mut Ui) {
         match self {
-            Dialog::Name(_) | Dialog::Delete(_) => {}
+            Dialog::Name(_) | Dialog::Delete(_) | Dialog::Send(_) => {}
             Dialog::Rename(dialog) => dialog.settle(ui),
             Dialog::Clash(dialog) => dialog.settle(ui),
         }

@@ -2,7 +2,7 @@ use std::sync::Mutex;
 use std::sync::atomic::AtomicUsize;
 
 use organza::text::FakeText;
-use organza::{AccessNode, AccessValue, Role, div, size};
+use organza::{AccessNode, AccessValue, EditCommand, Event, Role, div, size};
 
 use super::super::state::State;
 use super::*;
@@ -62,6 +62,16 @@ impl Desk {
         let used = self.ui.key(&key) || self.browser.key(&mut self.ui, &key);
         self.frame();
         used
+    }
+
+    fn click(&mut self, label: &str) {
+        let mut tree = self.ui.access_tree().into_iter();
+        let button = tree.find(|n| n.role == Role::Button && n.label == label);
+        let pos = button.expect("the button").bounds.center();
+        self.ui.dispatch(Event::MouseMove { pos });
+        self.ui.dispatch(Event::MouseDown { pos });
+        self.ui.dispatch(Event::MouseUp { pos });
+        self.frame();
     }
 
     fn offer(&mut self, install: impl Fn() -> Result<PathBuf, String> + Send + Sync + 'static) {
@@ -461,8 +471,22 @@ fn folders<const N: usize>(name: &str, inside: [&str; N]) -> (PathBuf, [String; 
     (root, paths)
 }
 
+/// Opens the folder at `path` and selects the file "a.txt" in it.
+fn select_in(desk: &mut Desk, path: &str) {
+    desk.browser.window.visit(path);
+    desk.wait_for("a.txt");
+    desk.press("down");
+}
+
+fn type_path(desk: &mut Desk, path: &str) {
+    desk.ui.edit(EditCommand::SelectAll);
+    desk.ui.edit(EditCommand::Insert(path.into()));
+    desk.ui.edit(EditCommand::Enter);
+    desk.frame();
+}
+
 #[test]
-fn the_dialog_for_copy_and_move_starts_in_the_other_pane() {
+fn copy_and_move_go_to_the_folder_that_the_dialog_starts_with() {
     let mut desk = Desk::new();
     let (root, [from, to]) = folders("send", ["from", "to"]);
     std::fs::write(Path::new(&from).join("a.txt"), "a").expect("a file");
@@ -470,28 +494,134 @@ fn the_dialog_for_copy_and_move_starts_in_the_other_pane() {
     desk.wait_for("This folder is empty");
     desk.press("cmd-\\");
     desk.wait_for("to, files on the right");
-    desk.browser.window.visit(from.clone());
-    desk.wait_for("a.txt");
-    desk.press("down");
-    for (key, verb) in [("f5", "Copy"), ("f6", "Move")] {
-        desk.press(key);
-        let (id, dialog) = desk.ui.take_file_dialog().expect("it asks first");
-        assert_eq!(dialog.folder.as_deref(), Some(Path::new(&to)));
-        assert_eq!(dialog.button.as_deref(), Some(verb));
-        desk.ui.answer_file_dialog(id, Vec::new());
-    }
-    assert!(!Path::new(&to).join("a.txt").exists(), "it was cancelled");
+    select_in(&mut desk, &from);
+    let there = |folder: &str, name: &str| Path::new(folder).join(name).exists();
     desk.press("f5");
-    let (id, dialog) = desk.ui.take_file_dialog().expect("it asks first");
-    desk.ui
-        .answer_file_dialog(id, dialog.folder.into_iter().collect());
+    desk.ui.edit(EditCommand::Enter);
     desk.wait_for("Copied 1 item to to");
-    assert!(Path::new(&to).join("a.txt").exists());
-    // With one pane it starts where the files are.
+    assert!(there(&to, "a.txt") && there(&from, "a.txt"));
+    assert!(desk.ui.take_file_dialog().is_none());
+    // With one pane the files are in that folder already.
     desk.press("cmd-\\");
     desk.press("f5");
-    let (_, dialog) = desk.ui.take_file_dialog().expect("it asks first");
-    assert_eq!(dialog.folder.as_deref(), Some(Path::new(&from)));
+    desk.ui.edit(EditCommand::Enter);
+    desk.wait_for("Copied 1 item to from");
+    assert!(there(&from, "a.txt") && there(&from, "a 2.txt"));
+    desk.press("f6");
+    desk.ui.edit(EditCommand::Enter);
+    desk.wait_for("Nothing moved");
+    let count = std::fs::read_dir(&from).expect("the folder").count();
+    assert_eq!(count, 2, "all is as it was");
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_path_that_is_no_folder_starts_nothing_and_can_be_put_right() {
+    let mut desk = Desk::new();
+    let (root, [from, to]) = folders("wrong", ["from", "to"]);
+    let file = Path::new(&from).join("a.txt");
+    std::fs::write(&file, "a").expect("a file");
+    select_in(&mut desk, &from);
+    desk.press("f6");
+    let gone = root.join("gone");
+    type_path(&mut desk, &gone.to_string_lossy());
+    desk.wait_for("There is no such folder.");
+    type_path(&mut desk, &file.to_string_lossy());
+    desk.wait_for("This is a file, not a folder.");
+    type_path(&mut desk, "to");
+    desk.wait_for("Write the whole path");
+    assert!(desk.shows("Move 1 item to"), "it is still open");
+    assert!(desk.browser.worker.is_none() && file.exists() && !gone.exists());
+    type_path(&mut desk, &format!(" {to}/ "));
+    desk.wait_for("Moved 1 item to to");
+    assert!(!file.exists() && Path::new(&to).join("a.txt").exists());
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn the_dialog_of_the_system_starts_in_the_same_folder() {
+    let mut desk = Desk::new();
+    let (root, [from, to]) = folders("choose", ["from", "to"]);
+    std::fs::write(Path::new(&from).join("a.txt"), "a").expect("a file");
+    select_in(&mut desk, &from);
+    for (key, verb) in [("f5", "Copy"), ("f6", "Move")] {
+        desk.press(key);
+        for answer in [Vec::new(), vec![PathBuf::from(&to)]] {
+            desk.click("Choose…");
+            let (id, dialog) = desk.ui.take_file_dialog().expect("it asks");
+            assert_eq!(dialog.folder.as_deref(), Some(Path::new(&from)));
+            assert_eq!(dialog.button.as_deref(), Some(verb));
+            let title = format!("{verb} 1 item to");
+            assert_eq!(dialog.title.as_ref(), Some(&title));
+            let chosen = !answer.is_empty();
+            desk.ui.answer_file_dialog(id, answer);
+            desk.frame();
+            assert_eq!(desk.labels().contains(&title), !chosen);
+        }
+        let words = if key == "f5" { "Copied" } else { "Moved" };
+        desk.wait_for(&format!("{words} 1 item to to"));
+        std::fs::remove_file(Path::new(&to).join("a.txt")).expect("it is there");
+        desk.wait_for("a.txt");
+        desk.press("home");
+    }
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_folder_is_found_by_the_path_that_people_write() {
+    let (root, [deep]) = folders("find", ["one/deep"]);
+    let one = root.join("one");
+    let (deep, name) = (PathBuf::from(deep), one.display());
+    for path in [
+        format!("{name}/deep"),
+        format!("{name}/deep/"),
+        format!("{name}//./deep//"),
+    ] {
+        assert_eq!(find_folder(&path), Ok(deep.clone()), "{path}");
+    }
+    let real = organza_files::real_path(&one).expect("it is there");
+    assert_eq!(find_folder(&format!("{name}/deep/..")), Ok(real));
+    for path in ["~", "~/", "~//"] {
+        assert_eq!(find_folder(path), Ok(home()), "{path}");
+    }
+    std::fs::write(one.join("file"), "").expect("a file");
+    let none = Err("There is no such folder.".to_string());
+    assert_eq!(find_folder(&format!("{name}/no")), none);
+    let file = format!("{name}/file");
+    assert!(find_folder(&file).is_err_and(|why| why.contains("a file")));
+    assert!(find_folder(&format!("{file}/in it")).is_err());
+    for path in ["deep", "./deep", "../deep", "~other", "~other/deep"] {
+        let why = find_folder(path).expect_err(path);
+        assert!(why.starts_with("Write the whole path"), "{path}: {why}");
+    }
+    if WINDOWS {
+        for path in ["C:", "C:deep", r"\deep", "/deep"] {
+            assert!(find_folder(path).is_err(), "{path}");
+        }
+        let turned = deep.to_string_lossy().replace('\\', "/");
+        assert_eq!(find_folder(&turned), Ok(deep));
+        assert_eq!(find_folder(r"~\"), Ok(home()));
+    }
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_that_cannot_be_read_is_told() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let (root, [shut]) = folders("shut", ["shut"]);
+    let allow = |mode| {
+        let mode = std::fs::Permissions::from_mode(mode);
+        std::fs::set_permissions(&shut, mode).expect("it is ours");
+    };
+    allow(0o000);
+    // The administrator reads all.
+    if std::fs::read_dir(&shut).is_err() {
+        let why = "Cannot open this folder: there is no permission for it";
+        assert_eq!(find_folder(&shut), Err(why.into()));
+    }
+    allow(0o700);
     let _ = std::fs::remove_dir_all(root);
 }
 

@@ -1,6 +1,8 @@
 //! What the user has done, mostly with the selected files. The window asks the
 //! host for it and shows how it goes.
 
+use std::path::PathBuf;
+
 use organza::{NodeId, Ui};
 
 use super::Window;
@@ -13,6 +15,7 @@ use crate::kind::is_app;
 use crate::message::Message;
 use crate::names::{NameDialog, Taken};
 use crate::rename::RenameDialog;
+use crate::send::SendDialog;
 use crate::status::Offer;
 use crate::work::{Clashes, Outcome, Selected, Work};
 
@@ -35,6 +38,8 @@ pub(super) struct Jobs {
     /// The new files, to select once their folder is listed with them.
     made: Option<Selected>,
     dialog: Option<Dialog>,
+    /// The number of the last folder that a dialog asked for.
+    ticket: u32,
     /// A question of the host that waits for the dialog to close.
     clashes: Option<Clashes>,
     /// The question whether to quit, which stands above any other dialog.
@@ -210,11 +215,7 @@ impl Window {
                 folder: open.path().into(),
                 moves,
             },
-            Message::Send { moves } if some => Work::Send {
-                files: selected(open),
-                moves,
-                start: self.beside_folder().unwrap_or(open.path()).into(),
-            },
+            Message::Send { moves } if some => return self.ask_where(ui, moves),
             Message::Trash if some => Work::Trash(selected(open)),
             Message::Delete if some => return self.ask_to_delete(ui),
             Message::Undo => Work::Undo(None),
@@ -296,6 +297,29 @@ impl Window {
         self.jobs.dialog = Some(Dialog::Delete(dialog));
     }
 
+    /// Asks where the selected files go. The answer starts as the folder of the
+    /// other pane when there are two on the screen, or else as their own.
+    fn ask_where(&mut self, ui: &mut Ui, moves: bool) {
+        let open = self.pane.open();
+        let start = self.beside_folder().unwrap_or(open.path()).into();
+        let dialog = SendDialog::open(ui, &self.parts.kit, selected(open), moves, start);
+        self.jobs.dialog = Some(Dialog::Send(dialog));
+    }
+
+    /// Brings the answer to a [`Work::FindFolder`] or a [`Work::ChooseFolder`]:
+    /// the folder, or why there is none, which is empty if the user chose none.
+    pub fn found(&mut self, ui: &mut Ui, ticket: u32, to: Result<PathBuf, String>) {
+        // The user may have cancelled it or typed something else before it.
+        self.hear(ui);
+        if let Some(Dialog::Send(dialog)) = &mut self.jobs.dialog
+            && let Some(work) = dialog.found(ui, ticket, to)
+        {
+            self.close_dialog(ui);
+            self.jobs.asked.push_back(work);
+            self.ask_next(ui);
+        }
+    }
+
     fn change_dialog(&mut self, ui: &mut Ui, message: Message) {
         match (&mut self.jobs.dialog, message) {
             (Some(Dialog::Name(dialog)), Message::Retype) => dialog.show(ui),
@@ -304,6 +328,12 @@ impl Window {
                 dialog.set_letters(ui, letters);
             }
             (Some(Dialog::Rename(dialog)), Message::Number(on)) => dialog.set_number(ui, on),
+            (Some(Dialog::Send(dialog)), Message::Retype) => dialog.retype(ui),
+            (Some(Dialog::Send(dialog)), Message::Browse) => {
+                self.jobs.ticket += 1;
+                let work = dialog.browse(ui, self.jobs.ticket);
+                self.jobs.asked.extend(work);
+            }
             (Some(Dialog::Clash(dialog)), Message::Choose { row, choice }) => {
                 dialog.choose(ui, row.map(|row| row.get()), choice);
             }
@@ -316,11 +346,17 @@ impl Window {
         if self.close_quit(ui) {
             return self.jobs.asked.push_back(Work::Quit);
         }
-        let work = match &self.jobs.dialog {
+        let work = match &mut self.jobs.dialog {
             Some(Dialog::Name(dialog)) => dialog.work(ui),
             Some(Dialog::Rename(dialog)) => dialog.work(),
             Some(Dialog::Clash(dialog)) => Ok(Some(dialog.work())),
             Some(Dialog::Delete(dialog)) => Ok(Some(dialog.work())),
+            // It stays open until the folder is found.
+            Some(Dialog::Send(dialog)) => {
+                self.jobs.ticket += 1;
+                let work = dialog.check(ui, self.jobs.ticket);
+                return self.jobs.asked.extend(work);
+            }
             None => return,
         };
         if let Ok(work) = work {
