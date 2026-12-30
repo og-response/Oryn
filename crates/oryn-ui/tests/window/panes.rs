@@ -510,11 +510,16 @@ fn a_narrow_window_shows_the_active_pane_and_a_wide_one_both() {
         let details = stage.node(Role::Button, "Details");
         assert_eq!(details.is_some(), beside[1], "at {width}");
     }
+    // There they can be turned off, but not on.
+    let narrow = "The window is too narrow for two panes";
     resize(&mut stage, 700.);
     toggle(&mut stage);
-    assert!(stage.has_text("The window is too narrow for two panes"));
+    assert!(!stage.has_text(narrow));
+    assert_eq!(stage.window.other().map(|other| other.shown), Some(false));
+    toggle(&mut stage);
+    assert!(stage.has_text(narrow));
     resize(&mut stage, 1440.);
-    assert_eq!(active(&stage), Some("right"), "it was not turned off");
+    assert_eq!(active(&stage), None);
 }
 
 #[test]
@@ -807,6 +812,18 @@ fn a_pane_says_which_folder_it_was_asked_for_until_one_has_come() {
 }
 
 #[test]
+fn without_an_open_folder_two_panes_say_why_they_do_not_come() {
+    let mut stage = Stage::at(Mode::List, "/gone");
+    stage.click("Two panes");
+    assert_eq!(active(&stage), None);
+    assert!(stage.has_text("Two panes need an open folder"));
+    stage.window.visit("/home");
+    stage.settle();
+    toggle(&mut stage);
+    assert_eq!(active(&stage), Some("left"));
+}
+
+#[test]
 fn new_files_are_selected_beside_a_pane_that_is_on_its_way_elsewhere() {
     let mut stage = Stage::new(Mode::List);
     toggle(&mut stage);
@@ -822,4 +839,20 @@ fn new_files_are_selected_beside_a_pane_that_is_on_its_way_elsewhere() {
     stage.settle();
     assert_eq!(path(&stage), "many");
     assert_eq!(selected(&stage, "right"), ["d.txt"]);
+}
+
+#[test]
+fn the_sidebar_is_offered_when_there_is_room_for_it() {
+    let mut stage = Stage::new(Mode::List);
+    stage.click("Hide sidebar");
+    toggle(&mut stage);
+    let offered = |stage: &Stage| stage.node(Role::Button, "Show sidebar").is_some();
+    for (width, room) in [(1200., true), (1103., false), (1104., true), (900., false)] {
+        resize(&mut stage, width);
+        assert_eq!(offered(&stage), room, "at {width}");
+    }
+    toggle(&mut stage);
+    assert!(offered(&stage), "one pane leaves room");
+    stage.click("Show sidebar");
+    assert!(stage.node(Role::Group, "Places").is_some());
 }

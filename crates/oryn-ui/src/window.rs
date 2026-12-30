@@ -117,8 +117,9 @@ struct Beside {
     two: bool,
     sidebar: bool,
     details: bool,
-    /// Whether two panes and the details have room.
+    /// Whether two panes, the sidebar and the details have room.
     two_fit: bool,
+    sidebar_fit: bool,
     details_fit: bool,
     /// Whether the rows above and below the files have room for all controls.
     wide: bool,
@@ -130,7 +131,8 @@ impl Beside {
         let two_fit = size.w >= 2. * PANE;
         let two = two && two_fit;
         let files = if two { 2. * PANE } else { FILES };
-        let sidebar = view.sidebar && size.w - files >= sidebar::WIDTH;
+        let sidebar_fit = size.w - files >= sidebar::WIDTH;
+        let sidebar = view.sidebar && sidebar_fit;
         let main = size.w - if sidebar { sidebar::WIDTH } else { 0. };
         let details_fit = main - files >= details::WIDTH;
         Beside {
@@ -138,6 +140,7 @@ impl Beside {
             sidebar,
             details: view.details && details_fit,
             two_fit,
+            sidebar_fit,
             details_fit,
             wide: main - FILES >= details::WIDTH,
         }
@@ -565,18 +568,23 @@ impl Window {
     }
 
     /// Shows the other pane too, or hides it. The first time it gets the folder
-    /// and the view of this one.
+    /// and the view of this one. When they cannot come it says why.
     fn toggle_panes(&mut self, ui: &mut Ui) {
-        if !self.beside.two_fit {
-            self.jobs
-                .tell("The window is too narrow for two panes".into());
+        let path = self.pane.open().path().to_string();
+        let why = if self.two {
+            None
+        } else if !self.beside.two_fit {
+            Some("The window is too narrow for two panes")
+        } else if self.other.is_none() && path.is_empty() {
+            Some("Two panes need an open folder")
+        } else {
+            None
+        };
+        if let Some(why) = why {
+            self.jobs.tell(why.into());
             return self.show_status(ui);
         }
         if self.other.is_none() {
-            let path = self.pane.open().path().to_string();
-            if path.is_empty() {
-                return;
-            }
             self.add_pane(ui, self.pane.view, path);
         }
         self.two = !self.two;
@@ -851,6 +859,7 @@ impl Window {
             sidebar,
             details,
             two_fit,
+            sidebar_fit,
             details_fit,
             wide,
             ..
@@ -859,7 +868,7 @@ impl Window {
         self.parts
             .header
             .strip
-            .offer_sidebar(ui, !self.view.sidebar);
+            .offer_sidebar(ui, sidebar_fit && !self.view.sidebar);
         self.parts.details.show(ui, details);
         self.show_view(ui);
         let toolbar = &self.parts.header.toolbar;
