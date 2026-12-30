@@ -35,7 +35,7 @@ mod view;
 mod window;
 mod work;
 
-pub use contents::{Contents, Line, ReadRequest, Tone, Way};
+pub use contents::{Contents, Found, Line, ReadRequest, Tone, Way};
 pub use folder::{Crumb, Folder, Place};
 pub use format::items;
 pub use pictures::{PictureRequest, PictureTicket};

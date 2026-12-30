@@ -1,11 +1,15 @@
 //! What is in a file, as Quick View shows it. The host reads it.
 
+use organza::Image;
+
 /// How Quick View shows a file.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Way {
-    /// As what it is: a text. A file that is none as its bytes.
+    /// As what it is: a picture or a text. A file that is none of them as its bytes.
     #[default]
     Whole,
+    /// As the text that it is written in.
+    Source,
     Bytes,
 }
 
@@ -16,6 +20,15 @@ pub struct ReadRequest {
     pub folder: String,
     pub file: String,
     pub way: Way,
+    /// The width and the height in pixels that there are for a picture.
+    pub room: (u32, u32),
+}
+
+/// What a reader finds in a file.
+pub enum Found {
+    Contents(Contents),
+    /// A picture. Its width and height the right way up, if the reader can tell them.
+    Picture(Option<(u32, u32)>),
 }
 
 /// What Quick View shows of a file. `cut` says how many bytes of the file it
@@ -26,6 +39,12 @@ pub enum Contents {
         cut: Option<u64>,
         /// Whether they are the bytes of the file, and not its text.
         bytes: bool,
+    },
+    Picture {
+        /// The whole picture, not larger than the room there is for it.
+        image: Image,
+        /// The width and the height that it has in the file.
+        size: (u32, u32),
     },
 }
 
@@ -47,4 +66,30 @@ pub enum Tone {
     Comment,
     Sign,
     Name,
+}
+
+/// The size of a picture that is as large as `room` lets it be, and not enlarged.
+pub(crate) fn within(size: (u32, u32), room: (u32, u32)) -> (u32, u32) {
+    let [width, height] = [size.0, size.1].map(|side| f64::from(side.max(1)));
+    let scale = (f64::from(room.0) / width).min(f64::from(room.1) / height);
+    let side = |side: f64| (side * scale.min(1.)).round().max(1.) as u32;
+    (side(width), side(height))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_picture_fits_the_room_in_its_own_shape_and_is_not_enlarged() {
+        for (size, room, right) in [
+            ((400, 200), (100, 100), (100, 50)),
+            ((200, 400), (100, 100), (50, 100)),
+            ((40, 20), (100, 100), (40, 20)),
+            ((60_000, 10), (600, 600), (600, 1)),
+            ((0, 0), (100, 100), (1, 1)),
+        ] {
+            assert_eq!(within(size, room), right, "{size:?} in {room:?}");
+        }
+    }
 }

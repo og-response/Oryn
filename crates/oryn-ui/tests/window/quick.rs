@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use organza::{AccessNode, AccessValue, Role, point};
+use organza::{AccessNode, AccessValue, Image, Role, point, size};
 use oryn_ui::{Contents, Line, Mode, ReadRequest, Tone, Way, Work};
 
 use crate::stage::{COMMAND, SHIFT, Stage};
@@ -29,6 +29,13 @@ fn bytes() -> Contents {
         cut: None,
         bytes: true,
     }
+}
+
+/// A picture of this size in the file that fits the room as `width` by `height`.
+fn picture(size: (u32, u32), width: u32, height: u32) -> Contents {
+    let pixels = vec![255; (width * height * 4) as usize];
+    let image = Image::new(width, height, pixels).expect("a picture");
+    Contents::Picture { image, size }
 }
 
 impl Stage {
@@ -199,7 +206,9 @@ fn a_text_shows_only_the_lines_in_view_and_the_keys_scroll_it() {
     let request = stage.quick("b.txt");
     let texts: Vec<String> = (1..=20_000).map(|n| format!("line {n}.")).collect();
     let texts: Vec<&str> = texts.iter().map(String::as_str).collect();
-    let Contents::Lines { lines, .. } = lines(&texts);
+    let Contents::Lines { lines, .. } = lines(&texts) else {
+        unreachable!();
+    };
     let contents = Contents::Lines {
         lines,
         cut: Some(1 << 20),
@@ -280,6 +289,39 @@ fn a_file_without_text_starts_with_its_bytes_and_has_no_other_way() {
     assert!(stage.shows("ff 00"));
     stage.key_with("tab", SHIFT);
     assert_eq!(stage.focused().as_deref(), Some("Close"));
+}
+
+#[test]
+fn a_picture_says_its_size_and_its_pixels_go_with_it() {
+    let mut stage = Stage::new(Mode::List);
+    let request = stage.quick("a.jpg");
+    let (width, height) = request.room;
+    assert!(
+        width > 2000 && height > 1200,
+        "the pixels of {width}x{height}"
+    );
+    let before = stage.pictures();
+    stage.answer(request.ticket, Ok(picture((4000, 40), width, 21)));
+    assert_eq!(stage.pictures(), before + 1);
+    assert!(stage.shows("4000 × 40"));
+    assert!(stage.window.next_read().is_none(), "it fits");
+    // A larger window has room for more of its pixels.
+    stage.ui.set_viewport(size(1500., 900.), 2.);
+    stage.settle();
+    let request = stage.asked();
+    assert!(request.room.0 > width);
+    assert_eq!(stage.pictures(), before + 1, "it stays until then");
+    stage.answer(request.ticket, Ok(picture((4000, 40), request.room.0, 27)));
+    assert_eq!(stage.pictures(), before + 1);
+    // One that is whole is not read again.
+    stage.key("right");
+    let request = stage.asked();
+    stage.answer(request.ticket, Ok(picture((40, 40), 40, 40)));
+    stage.ui.set_viewport(size(1600., 1000.), 2.);
+    stage.settle();
+    assert!(stage.window.next_read().is_none());
+    stage.key("escape");
+    assert_eq!(stage.pictures(), before);
 }
 
 #[test]

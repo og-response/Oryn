@@ -1,13 +1,13 @@
 //! Quick View: what is in a file, large and above the window.
 
-use organza::style::Display;
+use organza::style::{Display, LengthPercentageAuto};
 use organza::{
-    AccessValue, Color, El, FONT_SEMIBOLD, Key, NodeId, Overlay, PointerButton, Role, Slot, Ui,
-    VirtualList, div, rich_text, span, text,
+    AccessValue, Color, El, FONT_SEMIBOLD, Fit, ImageFill, ImageId, Key, NodeId, Overlay,
+    PointerButton, Role, Slot, Ui, VirtualList, div, rich_text, span, text,
 };
 use organza_markdown::{CodeColors, MarkdownStyle};
 
-use crate::contents::{Contents, Line, Tone, Way};
+use crate::contents::{Contents, Line, Tone, Way, within};
 use crate::format;
 use crate::icons::Glyph;
 use crate::kind::Kind;
@@ -55,6 +55,11 @@ enum Shown {
         lines: Vec<Line>,
         /// How wide the marks are.
         marks: f32,
+    },
+    Picture {
+        id: ImageId,
+        pixels: (u32, u32),
+        size: (u32, u32),
     },
 }
 
@@ -169,14 +174,32 @@ impl QuickView {
         ui.close_overlay(self.node);
     }
 
+    /// The room for a picture in a window of this size, in logical pixels.
+    pub fn room((width, height): (f32, f32)) -> (f32, f32) {
+        let beside = 2. * (AROUND + PAD + 1.);
+        let room = (width - beside, height - beside - HEAD);
+        (room.0.max(1.), room.1.max(1.))
+    }
+
+    /// Whether the picture was made for less room than there is now, in pixels.
+    pub fn is_small(&self, room: (u32, u32)) -> bool {
+        let Shown::Picture { pixels, size, .. } = self.shown else {
+            return false;
+        };
+        let wanted = within(size, room);
+        wanted.0 > pixels.0 + 1 || wanted.1 > pixels.1 + 1
+    }
+
     /// Whether nothing is shown.
     pub fn is_blank(&self, ui: &Ui) -> bool {
         ui.children(at(&self.body)).is_empty()
     }
 
-    /// Takes away what is shown.
+    /// Takes away what is shown, and gives the memory of a picture back.
     pub fn clear(&mut self, ui: &mut Ui) {
-        self.shown = Shown::Words;
+        if let Shown::Picture { id, .. } = std::mem::take(&mut self.shown) {
+            ui.remove_image(id);
+        }
         ui.clear_children(at(&self.body));
         ui.scroll_to(at(&self.body), 0.);
         self.end(ui, None, 0);
@@ -234,21 +257,43 @@ impl QuickView {
     /// Shows what is in a file of `size` bytes. A file that is read again stays
     /// where it was scrolled to.
     pub fn show(&mut self, ui: &mut Ui, contents: Contents, size: u64) {
-        let Contents::Lines { lines, cut, .. } = contents;
-        if lines.is_empty() {
-            return self.say(ui, "This file is empty");
-        }
         let body = at(&self.body);
         let offset = ui.scroll_y(body).unwrap_or(0.);
         self.clear(ui);
-        let marks = lines.iter().map(|line| line.mark.len()).max();
-        let list = VirtualList::new(ui, body, lines.len(), ROW).with_overscan(4. * ROW);
-        self.shown = Shown::Lines {
-            list: Box::new(list),
-            lines,
-            marks: (marks.unwrap_or(0) as f32 * ADVANCE).ceil(),
-        };
-        self.end(ui, cut, size);
+        match contents {
+            Contents::Lines { lines, .. } if lines.is_empty() => {
+                return self.say(ui, "This file is empty");
+            }
+            Contents::Lines { lines, cut, .. } => {
+                let marks = lines.iter().map(|line| line.mark.len()).max();
+                let list = VirtualList::new(ui, body, lines.len(), ROW).with_overscan(4. * ROW);
+                self.shown = Shown::Lines {
+                    list: Box::new(list),
+                    lines,
+                    marks: (marks.unwrap_or(0) as f32 * ADVANCE).ceil(),
+                };
+                self.end(ui, cut, size);
+            }
+            Contents::Picture { image, size } => {
+                let pixels = (image.width, image.height);
+                let id = ui.add_image(image);
+                let fill = ImageFill {
+                    id,
+                    fit: Fit::Contain,
+                };
+                let whole = LengthPercentageAuto::Percent(1.);
+                // A pixel of the picture is one of the screen, so that it is sharp.
+                let [width, height] = [size.0, size.1].map(|side| side as f32 / ui.scale());
+                let picture = div()
+                    .w(width)
+                    .h(height)
+                    .style(|s| (s.max_size.width, s.max_size.height) = (whole, whole));
+                let slot = Slot::default();
+                ui.append(body, middle().child(picture.slot(&slot)));
+                ui.set_paint(at(&slot), |p| p.image = Some(fill));
+                self.shown = Shown::Picture { id, pixels, size };
+            }
+        }
         ui.scroll_to(body, offset);
     }
 

@@ -1,4 +1,5 @@
 mod browser;
+mod read;
 mod state;
 mod work;
 
@@ -13,7 +14,7 @@ use organza::{App, FrameInfo, Key, Ui, WindowIcon, WindowOptions};
 
 use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
-use crate::{Contents, Mode, OtherPane, Setting, Settings, Theme, Way};
+use crate::{Found, Mode, OtherPane, Setting, Settings, Theme, Way};
 use browser::Leave;
 use state::State;
 use work::unfinished;
@@ -46,7 +47,7 @@ pub type Pin = Box<dyn Fn(&Path, bool, &[PathBuf]) -> Result<Vec<PathBuf>, Strin
 pub type Set = Box<dyn Fn(Setting) -> Result<(), String>>;
 
 /// Finds what Quick View shows of a file, or says why it cannot be read. It may take a while.
-pub type Read = Arc<dyn Fn(&Path, Way) -> Result<Contents, String> + Send + Sync>;
+pub type Read = Arc<dyn Fn(&Path, Way) -> Result<Found, String> + Send + Sync>;
 
 /// Looks for an Oryn that is newer than this one. It may take a while.
 pub type Look = Arc<dyn Fn() -> Result<Option<Newer>, String> + Send + Sync>;
