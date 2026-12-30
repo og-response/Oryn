@@ -283,6 +283,17 @@ impl Window {
         })
     }
 
+    /// Brings back the other pane of a window that was open before.
+    pub fn open_other(&mut self, ui: &mut Ui, other: OtherPane) {
+        let Some(path) = other.folder.filter(|_| self.other.is_none()) else {
+            return;
+        };
+        self.right = !other.right;
+        self.add_pane(ui, other.files, path);
+        self.two = other.shown;
+        self.show_beside(ui);
+    }
+
     /// Shows other places in the sidebar.
     pub fn set_places(&mut self, ui: &mut Ui, places: Vec<PlaceGroup>) {
         if places != self.places {

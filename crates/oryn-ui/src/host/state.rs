@@ -2,7 +2,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::{FileView, Mode, RowHeight, View};
+use crate::{FileView, Mode, OtherPane, RowHeight, View, Window};
 use organza_files::{Sort, SortKey};
 
 const MODES: [(&str, Mode); 2] = [("list", Mode::List), ("grid", Mode::Grid)];
@@ -17,14 +17,29 @@ const KEYS: [(&str, SortKey); 3] = [
     ("size", SortKey::Size),
 ];
 
+/// The names of what is kept of the other pane begin with this.
+const OTHER: &str = "other.";
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {
     pub view: View,
+    /// The view and the folder of the active pane.
     pub files: FileView,
     pub folder: Option<PathBuf>,
+    pub other: Option<OtherPane>,
 }
 
 impl State {
+    /// What to keep of a window that closes.
+    pub fn of(window: &Window) -> State {
+        State {
+            view: window.view(),
+            files: window.file_view(),
+            folder: window.path().map(PathBuf::from),
+            other: window.other(),
+        }
+    }
+
     pub fn load(path: &Path) -> State {
         let text = fs::read_to_string(path).unwrap_or_default();
         State::read(&text)
@@ -41,48 +56,78 @@ impl State {
 
     fn read(text: &str) -> State {
         let mut state = State::default();
-        let (view, files) = (&mut state.view, &mut state.files);
+        let (mut other, mut shown) = (OtherPane::default(), None);
         for (name, value) in text.split('\n').filter_map(|line| line.split_once('=')) {
-            match name {
-                "mode" => pick(&MODES, value, &mut files.mode),
-                "row" => pick(&ROWS, value, &mut files.row),
-                "sort" => pick(&KEYS, value, &mut files.sort.key),
-                "descending" => read(value, &mut files.sort.descending),
-                "icon" => {
-                    read(value, &mut files.icon);
-                    if !files.icon.is_finite() {
-                        files.icon = FileView::default().icon;
-                    }
+            if let Some(name) = name.strip_prefix(OTHER) {
+                match name {
+                    "shown" => shown = value.parse().ok(),
+                    "right" => read(value, &mut other.right),
+                    "folder" => other.folder = Some(value.into()),
+                    name => read_files(name, value, &mut other.files),
                 }
-                "sidebar" => read(value, &mut view.sidebar),
-                "details" => read(value, &mut view.details),
-                "hidden" => read(value, &mut files.hidden),
+                continue;
+            }
+            match name {
+                "sidebar" => read(value, &mut state.view.sidebar),
+                "details" => read(value, &mut state.view.details),
                 "folder" => state.folder = Some(value.into()),
-                _ => {}
+                name => read_files(name, value, &mut state.files),
             }
         }
+        state.other = shown.map(|shown| OtherPane { shown, ..other });
         state
     }
 
     fn write(&self) -> String {
-        let (view, files) = (&self.view, &self.files);
-        let Sort { key, descending } = files.sort;
-        let mut text = format!(
-            "mode={}\nrow={}\nsort={}\ndescending={descending}\nicon={}\nsidebar={}\ndetails={}\nhidden={}\n",
-            word(&MODES, files.mode),
-            word(&ROWS, files.row),
-            word(&KEYS, key),
-            files.icon,
-            view.sidebar,
-            view.details,
-            files.hidden,
-        );
-        let folder = self.folder.as_deref().and_then(Path::to_str);
-        if let Some(folder) = folder.filter(|folder| !folder.contains('\n')) {
-            text.push_str(&format!("folder={folder}\n"));
+        let view = &self.view;
+        let mut text = write_files("", &self.files);
+        text += &format!("sidebar={}\ndetails={}\n", view.sidebar, view.details);
+        text += &write_folder("", self.folder.as_deref().and_then(Path::to_str));
+        if let Some(other) = &self.other {
+            text += &format!(
+                "{OTHER}shown={}\n{OTHER}right={}\n",
+                other.shown, other.right
+            );
+            text += &write_files(OTHER, &other.files);
+            text += &write_folder(OTHER, other.folder.as_deref());
         }
         text
     }
+}
+
+/// Reads one of the lines of [`write_files`].
+fn read_files(name: &str, value: &str, files: &mut FileView) {
+    match name {
+        "mode" => pick(&MODES, value, &mut files.mode),
+        "row" => pick(&ROWS, value, &mut files.row),
+        "sort" => pick(&KEYS, value, &mut files.sort.key),
+        "descending" => read(value, &mut files.sort.descending),
+        "icon" => {
+            read(value, &mut files.icon);
+            if !files.icon.is_finite() {
+                files.icon = FileView::default().icon;
+            }
+        }
+        "hidden" => read(value, &mut files.hidden),
+        _ => {}
+    }
+}
+
+fn write_files(of: &str, files: &FileView) -> String {
+    let Sort { key, descending } = files.sort;
+    format!(
+        "{of}mode={}\n{of}row={}\n{of}sort={}\n{of}descending={descending}\n{of}icon={}\n{of}hidden={}\n",
+        word(&MODES, files.mode),
+        word(&ROWS, files.row),
+        word(&KEYS, key),
+        files.icon,
+        files.hidden,
+    )
+}
+
+fn write_folder(of: &str, folder: Option<&str>) -> String {
+    let folder = folder.filter(|folder| !folder.contains('\n'));
+    folder.map_or(String::new(), |folder| format!("{of}folder={folder}\n"))
 }
 
 fn pick<T: Copy>(words: &[(&str, T)], word: &str, to: &mut T) {
@@ -124,12 +169,25 @@ mod tests {
             ..View::default()
         };
         let folder = Some("/tmp/a = b/Ёлка\r".into());
-        let state = State {
+        let mut state = State {
             view,
             files,
             folder,
+            other: None,
         };
         assert_eq!(State::read(&state.write()), state);
+        for (shown, right) in [(true, false), (false, true)] {
+            state.other = Some(OtherPane {
+                shown,
+                right,
+                files: FileView {
+                    icon: 200.,
+                    ..FileView::default()
+                },
+                folder: Some("/tmp/other = c".into()),
+            });
+            assert_eq!(State::read(&state.write()), state);
+        }
         let state = State {
             folder: Some("/tmp/a\nmode=grid".into()),
             ..state
@@ -144,5 +202,39 @@ mod tests {
         right.files.row = RowHeight::Compact;
         assert_eq!(State::read(text), right);
         assert_eq!(State::load(Path::new("/no/such/file")), State::default());
+    }
+
+    #[test]
+    fn a_file_from_before_two_panes_is_read_and_so_is_a_new_one_by_an_old_oryn() {
+        let old = "mode=list\nrow=roomy\nsort=size\ndescending=true\nicon=90\nhidden=true\n\
+                   sidebar=false\ndetails=true\nfolder=/tmp\n";
+        let mut state = State::read(old);
+        assert_eq!(state.folder, Some("/tmp".into()));
+        assert_eq!(state.files.mode, Mode::List);
+        assert_eq!(state.other, None);
+        assert_eq!(state.write(), old, "with one pane nothing is new");
+        state.other = Some(OtherPane::default());
+        let text = state.write();
+        // What an old one does not know comes after, under names it passes over.
+        let new = text.strip_prefix(old).expect("the lines of before");
+        assert!(new.lines().all(|line| line.starts_with(OTHER)));
+    }
+
+    #[test]
+    fn another_pane_that_is_broken_leaves_the_rest_as_it_is() {
+        let read = |lines: &str| State::read(&format!("folder=/tmp\n{lines}"));
+        for lines in [
+            "other.shown=maybe\nother.folder=/",
+            "other.\nother.mode=list",
+        ] {
+            assert_eq!(read(lines), read(""), "{lines}");
+        }
+        let state = read("other.shown=true\nother.mode=tiles\nother.icon=inf\nother.x=1");
+        let other = OtherPane {
+            shown: true,
+            ..OtherPane::default()
+        };
+        assert_eq!(state.other, Some(other));
+        assert_eq!(state.folder, Some("/tmp".into()));
     }
 }
