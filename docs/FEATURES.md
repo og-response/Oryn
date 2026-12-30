@@ -10,7 +10,7 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 - When a window has too little room for two panes, the side panel gives way first and then the sidebar. In one that is narrower still, only the active pane is shown until there is room. Two panes can be turned off there, but not on.
 - Beside another pane the column with the dates is narrower, so that names have more room. A screen reader hears the folder and the side of each list, such as "Photos, files on the right".
 - The grid shows pictures, and a side panel shows a picture, size and dates of the selected file.
-- The sidebar shows your home folder, the folders from your Favourites (or Desktop, Documents, Downloads and Pictures when you have none), and the disks.
+- The sidebar shows your home folder, the folders from your Favourites (or Desktop, Documents, Downloads and Pictures when you have none), the disks, and the [tags](#tags) that some file has.
 - Ctrl+D adds the selected folder to your Favourites, or the open one when none is selected, and takes it away again. The menu of a folder does the same, and so does a right click on a favourite in the sidebar.
 - Oryn opens the folder you had open last, or the one you start it with, and the other pane as it was, without its other tabs. A folder refreshes on its own when files change on the disk.
 - Hidden files stay out of sight until you press Ctrl+H, or choose Show in the View panel. They are fainter than the others then, and Oryn remembers the choice. Each of two panes has its own.
@@ -69,6 +69,17 @@ Alt+Enter, or Properties at the end of the menu of the files, shows the kind, si
 - With several files, a box with a dash stands for what only some of them have. It stays so for each file until you press it.
 - The change is made in the background and can be stopped. Ctrl+Z does not take it back. Access control lists, the owner and the group cannot be changed here.
 
+## Tags
+
+Tags… in the menu of the files opens a small panel with every tag and its colour. A tick stands at a tag that all selected files have, and a dash at one that only some of them have. A click gives the tag to all of them, or takes it away when all have it. The panel stays open for the next tag; Escape or a click beside it closes it.
+
+- A file shows the colours of its tags after its name. The grid has room for four of them.
+- Tags in the sidebar has the tags that some file has. A click on one lists all files with it, from every folder, and in the list each row says which folder it is in. Files that are gone are left out, and hidden ones follow the same rule as in a folder.
+- In such a list a file can do what it can in its own folder. Nothing can be pasted or dropped into the list itself, and only files of one folder can be renamed together.
+- A file keeps its tags when Oryn renames or moves it, and so does all that is in a folder. Ctrl+Z brings them back with it, and also those of a file that was replaced. A copy starts without tags, and one that replaces a file has the tags of that file. When another program moves a file, its tags stay behind.
+- Tags are saved in the same `tags.json` and `tag_defs.json` as before, so those that you gave in the old window are still there. Each change reads the file again first, so two open windows keep the changes of both. If the tags cannot be saved, Oryn says so.
+- There are no tags on servers yet, and tags cannot be made, renamed or removed here yet. The tags of Finder are others.
+
 ## Updates
 
 Oryn looks for a newer release on GitHub when it starts, and every four hours while it is open. If GitHub can't be reached, it tries again after five minutes. When there is one, Update to its version stands at the bottom of the window. Click it and go on working: Oryn downloads the build for your system, checks the signature of the release and its SHA-256 checksums, and puts it in place. Then click Restart to update. On macOS it replaces the whole Oryn.app and checks its code signature first. Copies installed by a package manager, such as the `.deb`, are updated from the package manager instead, and the button opens the release page.
@@ -77,6 +88,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, the terminal, servers (SFTP, FTPS and FTP), archives, encryption, the tools (search in contents, find and replace, Git, comparing folders, duplicates, checksums, disk space and the rest), the command palette, all other settings, your own commands and keys, tags, and dragging files out to other apps. Quick View does not show PDF and office documents yet, plays no sound or video, and does not edit files.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, the terminal, servers (SFTP, FTPS and FTP), archives, encryption, the tools (search in contents, find and replace, Git, comparing folders, duplicates, checksums, disk space and the rest), the command palette, all other settings, your own commands and keys, making and changing tags, and dragging files out to other apps. Quick View does not show PDF and office documents yet, plays no sound or video, and does not edit files.
 
 Your settings, tags, favourites and saved servers stay on the disk.
