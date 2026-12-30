@@ -763,7 +763,10 @@ fn a_link_leads_to_its_folder_or_is_the_file() {
     assert_eq!(find("to a folder"), Ok((at("to a folder"), None)));
     let file = Some("to a file".to_string());
     assert_eq!(find("to a file"), Ok((PathBuf::from(&two), file)));
-    assert!(find("to nothing").is_err());
+    // The pane lists it too.
+    let file = Some("to nothing".to_string());
+    assert_eq!(find("to nothing"), Ok((PathBuf::from(&two), file)));
+    assert!(find_folder(&at("to nothing").to_string_lossy()).is_err());
     let _ = std::fs::remove_dir_all(root);
 }
 
