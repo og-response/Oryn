@@ -1,3 +1,4 @@
+use crate::compare::Comparer;
 use crate::json_store;
 use crate::shown::{Shown, SidebarSection, ToolbarButton};
 use crate::spring::Delay;
@@ -98,6 +99,7 @@ pub struct Settings {
     pub right: Option<String>,
     pub collapsed: Vec<String>,
     pub editor: String,
+    pub compare_with: Comparer,
     pub open_with: Vec<String>,
     pub text_size: u16,
     pub theme: ThemeChoice,
@@ -137,6 +139,7 @@ impl Default for Settings {
             right: None,
             collapsed: Vec::new(),
             editor: String::new(),
+            compare_with: Comparer::default(),
             open_with: Vec::new(),
             text_size: DEFAULT_TEXT_SIZE,
             theme: ThemeChoice::Dark,
@@ -208,6 +211,11 @@ impl Settings {
     /// what it cannot read, so saving what it gives would lose that.
     pub fn save_check_updates(path: &Path, on: bool) -> std::io::Result<()> {
         json_store::set(path, "checkUpdates", &on)
+    }
+
+    /// The same for what opens two files that differ.
+    pub fn save_compare_with(path: &Path, with: &Comparer) -> std::io::Result<()> {
+        json_store::set(path, "compareWith", with)
     }
 
     pub fn save(&self) {
@@ -340,6 +348,44 @@ mod tests {
                 assert!(done.unwrap_err().to_string().contains("is damaged"));
                 assert_eq!(fs::read_to_string(&path).unwrap(), text);
             }
+        }
+    }
+
+    #[test]
+    fn the_program_for_comparing_is_saved_without_a_change_to_the_rest() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("settings.json");
+        fs::write(&path, r#"{"tray": 4, "fromAnotherVersion": 7}"#).unwrap();
+        assert_eq!(
+            Settings::load_from(&path).compare_with,
+            Comparer::Automatic,
+            "an old file"
+        );
+        for (with, text) in [
+            (
+                Comparer::Command("mydiff \"a b\"".into()),
+                r#""command":"mydiff \"a b\"""#,
+            ),
+            (Comparer::Program("Meld".into()), r#""program":"Meld""#),
+            (Comparer::Automatic, r#""compareWith": "automatic""#),
+        ] {
+            Settings::save_compare_with(&path, &with).unwrap();
+            let loaded = Settings::load_from(&path);
+            assert_eq!((loaded.tray, loaded.compare_with), (4, with));
+            let kept = fs::read_to_string(&path).unwrap();
+            assert!(kept.contains(text), "{kept}");
+            assert!(kept.contains(r#""fromAnotherVersion": 7"#), "{kept}");
+        }
+    }
+
+    #[test]
+    fn a_way_to_compare_that_cannot_be_read_resets_only_itself() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("settings.json");
+        for bad in ["7", "null", r#""later""#, r#"{"later": "x"}"#, "{}"] {
+            fs::write(&path, format!(r#"{{"compareWith": {bad}, "tray": 2}}"#)).unwrap();
+            let loaded = Settings::load_from(&path);
+            assert_eq!((loaded.tray, loaded.compare_with), (2, Comparer::Automatic));
         }
     }
 
