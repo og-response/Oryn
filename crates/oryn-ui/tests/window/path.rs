@@ -767,6 +767,24 @@ fn a_tab_that_closes_takes_the_field_with_it() {
 }
 
 #[test]
+fn what_is_selected_in_the_field_stays_so_when_the_window_gets_narrow() {
+    for selected in [0..5, 1..3, 2..2] {
+        let mut stage = typing();
+        let id = field(&stage).expect("the field");
+        stage.ui.set_input_selection(id, selected.clone());
+        stage.ui.set_viewport(size(600., 700.), 2.);
+        stage.settle();
+        let now = field(&stage).expect("the field");
+        assert_ne!(now, id, "the toolbar is another one");
+        assert_eq!(stage.ui.input_selection(now), Some(selected.clone()));
+        stage.type_text("x");
+        let mut right = "/home".to_string();
+        right.replace_range(selected, "x");
+        assert_eq!(text(&stage), right);
+    }
+}
+
+#[test]
 fn the_field_goes_on_when_the_window_gets_narrow_and_wide() {
     let mut stage = typing();
     let long = format!("/home/{}/end", "deep/".repeat(60));

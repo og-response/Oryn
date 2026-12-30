@@ -1,10 +1,13 @@
 //! The field that takes the place of the path, for a folder that the user types.
 
+use std::ops::Range;
+
 use organza::{NodeId, Ui};
 
 use super::Window;
 use crate::dialog;
 use crate::folder::{Place, Travel};
+use crate::kit::at;
 use crate::message::Message;
 use crate::path::PathField;
 use crate::work::{FoundPath, Work};
@@ -34,9 +37,13 @@ impl TypedPath {
         ui.focused() == self.field.slot.get()
     }
 
-    /// The path as the field has it.
-    pub fn text(&self, ui: &Ui) -> String {
-        dialog::typed(ui, &self.field.slot)
+    /// The text of the field, and what is selected of it.
+    pub fn text(&self, ui: &Ui) -> (String, Range<usize>) {
+        let selected = ui.input_selection(at(&self.field.slot));
+        (
+            dialog::typed(ui, &self.field.slot),
+            selected.unwrap_or_default(),
+        )
     }
 
     /// What there is to say about the path.
@@ -120,11 +127,12 @@ impl Window {
     }
 
     /// Puts the field into a toolbar that was just built, as it was in the one before.
-    pub(super) fn keep_typing(&self, ui: &mut Ui, text: &str) {
+    pub(super) fn keep_typing(&self, ui: &mut Ui, text: &str, selected: Range<usize>) {
         if let Some(typed) = &self.typed {
             let toolbar = &self.parts.header.toolbar;
             toolbar.type_path(ui, &typed.field.slot, text);
             typed.field.focus(ui);
+            ui.set_input_selection(at(&typed.field.slot), selected);
             self.mark_path(ui);
         }
     }
