@@ -6,7 +6,7 @@ use organza::{AccessNode, AccessValue, EditCommand, Event, Role, div, size};
 
 use super::super::state::State;
 use super::*;
-use crate::{Comparer, Mode, Place, ToolbarPlace};
+use crate::{Comparer, Mode, Place, Tag, ToolbarPlace};
 
 struct Desk {
     ui: Ui,
@@ -289,6 +289,81 @@ fn files_that_are_cut_move_once_and_copied_ones_stay() {
     );
     assert!(desk.browser.cut.is_empty());
     let _ = std::fs::remove_dir_all(folder);
+}
+
+/// Keeps which files are red.
+#[derive(Default)]
+struct RedFiles(Mutex<Vec<PathBuf>>);
+
+impl RedFiles {
+    fn tags(files: &[PathBuf]) -> Tags {
+        let red = Tag {
+            name: "Red".into(),
+            color: 0xff0000,
+        };
+        let names = ["Red".to_string()];
+        let files: Vec<_> = files.iter().map(|file| file.to_string_lossy()).collect();
+        Tags::new(vec![red], files.iter().map(|file| (&file[..], &names[..])))
+    }
+}
+
+impl KeepTags for RedFiles {
+    fn read(&self) -> Tags {
+        RedFiles::tags(&self.0.lock().expect("the files"))
+    }
+}
+
+impl Desk {
+    /// The names of the files that are shown as red ones.
+    fn red(&self) -> Vec<String> {
+        let mut tiles = self.ui.access_tree();
+        tiles.retain(|n| n.role == Role::ListItem && n.help == "Tags: Red");
+        tiles.into_iter().map(|n| n.label).collect()
+    }
+
+    fn wait_for_red(&mut self, names: &[&str]) {
+        let end = Instant::now() + Duration::from_secs(20);
+        while self.red() != names {
+            assert!(Instant::now() < end, "red are {:?}", self.red());
+            thread::sleep(Duration::from_millis(2));
+            self.frame();
+        }
+    }
+}
+
+#[test]
+fn the_tags_are_read_again_with_each_folder_that_opens() {
+    let (room, [folder]) = folders("read-tags", ["folder"]);
+    let file = |name: &str| Path::new(&folder).join(name);
+    for name in ["a", "b"] {
+        std::fs::write(file(name), "").expect("a file");
+    }
+    let kept = Arc::new(RedFiles(Mutex::new(vec![file("a")])));
+    let mut desk = Desk::with(Path::new(&folder), FileView::default());
+    desk.browser.tags = Some(kept.clone());
+    desk.wait_for_red(&["a"]);
+
+    // Another Oryn takes the tag from one and gives it to the other.
+    *kept.0.lock().expect("the files") = vec![file("b")];
+    desk.browser.window.visit(folder);
+    desk.wait_for_red(&["b"]);
+    std::fs::remove_dir_all(room).expect("the test folder goes");
+}
+
+#[test]
+fn an_answer_with_old_tags_that_comes_late_is_not_shown() {
+    let (room, [folder]) = folders("late-tags", ["folder"]);
+    let file = Path::new(&folder).join("a");
+    std::fs::write(&file, "").expect("a file");
+    let mut desk = Desk::with(Path::new(&folder), FileView::default());
+    let new = Answer::Tags(2, RedFiles::tags(&[file]));
+    desk.browser.take(&mut desk.ui, new);
+    desk.wait_for_red(&["a"]);
+    let old = Answer::Tags(1, Tags::default());
+    desk.browser.take(&mut desk.ui, old);
+    desk.frame();
+    assert_eq!(desk.red(), ["a"]);
+    std::fs::remove_dir_all(room).expect("the test folder goes");
 }
 
 #[test]

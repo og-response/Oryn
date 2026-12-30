@@ -39,6 +39,10 @@ impl Tags {
         Tags { list, files }
     }
 
+    pub fn list(&self) -> &[Tag] {
+        &self.list
+    }
+
     /// The tags of the file at this place, in the order in which it got them.
     pub(crate) fn of(&self, file: &Place) -> Vec<&Tag> {
         if self.files.is_empty() {

@@ -13,14 +13,16 @@ use crate::system::{MAC, WINDOWS};
 use crate::{
     Contents, Crumb, ExamineRequest, FileView, Folder, FoundPath, ListRequest, PictureRequest,
     PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, Selected, Setting, Settings,
-    SidebarPlace, Traits, View, Window, Work,
+    SidebarPlace, Tags, Traits, View, Window, Work,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
 
 use super::read::contents;
 use super::work::{News, Task, Worker, why};
-use super::{Compare, Examine, FindComparers, Look, Newer, Permit, Pin, Read, Set, Start, note};
+use super::{
+    Compare, Examine, FindComparers, KeepTags, Look, Newer, Permit, Pin, Read, Set, Start, note,
+};
 
 const PICTURES: usize = 2;
 /// The most files that are read for Quick View at once. One on a slow disk keeps none waiting.
@@ -51,6 +53,8 @@ enum Answer {
     Comparers(Vec<String>),
     Compared(String),
     Disks(Vec<(String, PathBuf)>),
+    /// The tags, and the number of the question for them.
+    Tags(u32, Tags),
 }
 
 #[derive(Default)]
@@ -134,6 +138,11 @@ pub struct Browser {
     pub compare: Option<Compare>,
     pub examine: Option<Examine>,
     pub permit: Option<Permit>,
+    pub tags: Option<Arc<dyn KeepTags>>,
+    /// The number of the last question for the tags, and of the last one whose
+    /// answer is shown: an answer from before that is old.
+    tags_asked: u32,
+    tags_shown: u32,
     settings: Settings,
     pins: Option<Vec<PathBuf>>,
     disks: Vec<(String, PathBuf)>,
@@ -175,6 +184,9 @@ impl Browser {
             compare: None,
             examine: None,
             permit: None,
+            tags: None,
+            tags_asked: 0,
+            tags_shown: 0,
             settings: Settings::default(),
             pins: pins.map(<[_]>::to_vec),
             disks,
@@ -200,6 +212,7 @@ impl Browser {
         self.compare = start.compare;
         self.examine = start.examine;
         self.permit = start.permit;
+        self.tags = start.tags;
         self.show_settings(ui, start.settings);
         if let Some(look) = start.updates {
             self.look_for_newer(look);
@@ -431,6 +444,23 @@ impl Browser {
         self.window.say(ui, words);
     }
 
+    /// Reads the tags again, which another Oryn may have changed.
+    fn read_tags(&mut self) {
+        if let Some(tags) = self.tags.clone() {
+            self.tags_asked += 1;
+            let number = self.tags_asked;
+            self.outbox
+                .start(move |_| Answer::Tags(number, tags.read()));
+        }
+    }
+
+    fn show_tags(&mut self, ui: &mut Ui, number: u32, tags: Tags) {
+        if number > self.tags_shown {
+            self.tags_shown = number;
+            self.window.set_tags(ui, tags);
+        }
+    }
+
     fn show_places(&mut self, ui: &mut Ui) {
         let places = places(self.pins.as_deref(), &self.disks);
         self.window.set_places(ui, places);
@@ -489,6 +519,7 @@ impl Browser {
     fn list(&mut self, request: ListRequest) {
         if !request.again {
             self.look_for_disks();
+            self.read_tags();
         }
         let path = request.place.path();
         let name = path.to_string_lossy().to_string();
@@ -617,6 +648,7 @@ impl Browser {
                 self.disks = disks;
                 self.show_places(ui);
             }
+            Answer::Tags(number, tags) => self.show_tags(ui, number, tags),
             Answer::Work(News::Working(words)) => self.window.working(ui, words),
             Answer::Work(News::Ask(clashes)) => self.window.ask(ui, clashes),
             Answer::Work(News::Done(outcome)) => {

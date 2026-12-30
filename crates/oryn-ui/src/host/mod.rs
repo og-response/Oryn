@@ -15,7 +15,9 @@ use organza::{App, FrameInfo, Key, Ui, WindowIcon, WindowOptions};
 
 use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
-use crate::{Change, Comparer, Found, Mode, OtherPane, Setting, Settings, Theme, Traits, Way};
+use crate::{
+    Change, Comparer, Found, Mode, OtherPane, Setting, Settings, Tags, Theme, Traits, Way,
+};
 use browser::Leave;
 use state::State;
 use work::unfinished;
@@ -39,6 +41,7 @@ pub struct Start {
     pub compare: Option<Compare>,
     pub examine: Option<Examine>,
     pub permit: Option<Permit>,
+    pub tags: Option<Arc<dyn KeepTags>>,
     pub theme: Option<Theme>,
     pub mode: Option<Mode>,
 }
@@ -73,6 +76,12 @@ pub type Tell<'a> = dyn FnMut(Result<Traits, String>) + 'a;
 /// read, is told of twice in a row.
 pub type Permit = Arc<dyn Fn(&Path, Change, &mut Permitted) + Send + Sync>;
 pub type Permitted<'a> = dyn FnMut(&Path, Option<io::Result<()>>) -> bool + 'a;
+
+/// Keeps the tags of files.
+pub trait KeepTags: Send + Sync {
+    /// Reads them as they are now. It may take a while.
+    fn read(&self) -> Tags;
+}
 
 /// Looks for an Oryn that is newer than this one. It may take a while.
 pub type Look = Arc<dyn Fn() -> Result<Option<Newer>, String> + Send + Sync>;

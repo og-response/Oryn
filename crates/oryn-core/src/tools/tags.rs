@@ -93,6 +93,11 @@ impl Tags {
         }
     }
 
+    /// Every file that has tags, by its path, with their names.
+    pub fn files(&self) -> impl Iterator<Item = (&str, &[String])> {
+        self.map.iter().map(|(path, tags)| (&path[..], &tags[..]))
+    }
+
     pub fn tagged(&self, color: &str) -> Vec<PathBuf> {
         self.map
             .iter()
@@ -207,8 +212,9 @@ mod tests {
         t.set(&both, "Red", false);
         t.set(&both, "Red", false);
         t.set(std::slice::from_ref(&b), "Blue", false);
-        assert_eq!(t.of(&a), ["Blue"]);
-        assert_eq!(t.map.len(), 1, "a file without a tag is not kept");
+        let kept: Vec<_> = t.files().collect();
+        let blue = ["Blue".to_string()];
+        assert_eq!(kept, [("/a", &blue[..])], "one without a tag is not kept");
     }
 
     #[test]
