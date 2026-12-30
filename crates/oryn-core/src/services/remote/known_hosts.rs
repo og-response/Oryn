@@ -162,11 +162,16 @@ pub fn kind(key: &[u8]) -> &str {
 
 /// The marker, the names and the key of a line. Comments and lines that cannot be read give none.
 fn parts(line: &str) -> Option<(Option<&str>, &str, Vec<u8>)> {
-    let mut words = line.split_whitespace().peekable();
+    let mut words = line
+        .split([' ', '\t', '\r'])
+        .filter(|word| !word.is_empty())
+        .peekable();
     let marker = words.next_if(|word| word.starts_with('@'));
     let names = words.next().filter(|names| !names.starts_with('#'))?;
-    let key = STANDARD.decode(words.nth(1)?).ok()?;
-    Some((marker, names, key))
+    let kind_word = words.next()?;
+    let key = STANDARD.decode(words.next()?).ok()?;
+    // A key that is marked as revoked stays so, whatever the word before it says.
+    (marker.is_some() || kind_word == kind(&key)).then_some((marker, names, key))
 }
 
 fn names_match(names: &str, host: &str) -> bool {
@@ -194,17 +199,32 @@ fn hash_matches(hashed: &str, host: &str) -> Option<bool> {
     Some(hmac::verify(&key, host.as_bytes(), &hash).is_ok())
 }
 
+/// `*` and `?` as in a shell. Only the last `*` is tried again, so that a line with many of them does
+/// not take for ever.
 fn pattern_matches(pattern: &[u8], text: &[u8]) -> bool {
-    match (pattern.split_first(), text.split_first()) {
-        (None, rest) => rest.is_none(),
-        (Some((b'*', rest)), _) => {
-            (0..=text.len()).any(|skipped| pattern_matches(rest, &text[skipped..]))
+    let (mut p, mut t) = (0, 0);
+    let mut star = None;
+    while t < text.len() {
+        match pattern.get(p) {
+            Some(b'*') => {
+                star = Some((p, t));
+                p += 1;
+            }
+            Some(c) if *c == b'?' || *c == text[t] => {
+                p += 1;
+                t += 1;
+            }
+            _ => {
+                let Some((at, skipped)) = star else {
+                    return false;
+                };
+                star = Some((at, skipped + 1));
+                p = at + 1;
+                t = skipped + 1;
+            }
         }
-        (Some((p, rest)), Some((t, after))) => {
-            (*p == b'?' || p == t) && pattern_matches(rest, after)
-        }
-        (Some(_), None) => false,
     }
+    pattern[p..].iter().all(|c| *c == b'*')
 }
 
 #[cfg(test)]
@@ -254,6 +274,49 @@ mod tests {
             let got = find(&text, host, port, ED25519);
             assert_eq!(got, expected, "{names} for {host} at {port}");
         }
+    }
+
+    #[test]
+    fn patterns_match_as_in_a_shell() {
+        for (pattern, text, matches) in [
+            ("", "", true),
+            ("*", "", true),
+            ("a*", "a", true),
+            ("*a*b", "xaxbxb", true),
+            ("*a*b", "xaxbx", false),
+            ("a*b?d", "axxbbcd", true),
+            ("?", "", false),
+            ("a", "ab", false),
+        ] {
+            let got = pattern_matches(pattern.as_bytes(), text.as_bytes());
+            assert_eq!(got, matches, "{pattern:?} {text:?}");
+        }
+        let many = "*a".repeat(60) + "b";
+        assert!(!pattern_matches(
+            many.as_bytes(),
+            "a".repeat(250).as_bytes()
+        ));
+    }
+
+    #[test]
+    fn a_line_is_read_word_by_word_as_in_openssh() {
+        let line = |text: String| find(&text, "h", 22, ED25519);
+        assert_eq!(
+            line(format!(" \th\tssh-ed25519  {ED25519}\tx")),
+            Found::Same
+        );
+        assert_eq!(line(format!("h ssh-ed25519 {ED25519}\r")), Found::Same);
+        assert_eq!(line(format!("h ssh-rsa {ED25519}")), Found::Nothing);
+        assert_eq!(
+            line(format!("h\u{a0}x ssh-ed25519 {ED25519}")),
+            Found::Nothing
+        );
+        assert_eq!(
+            line(format!("h\u{a0}ssh-ed25519 {ED25519} {ED25519}")),
+            Found::Nothing
+        );
+        let revoked = format!("@revoked h ssh-rsa {ED25519}");
+        assert_eq!(line(revoked), Found::Revoked(1));
     }
 
     #[test]
