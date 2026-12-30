@@ -70,14 +70,14 @@ impl Window {
         let before = ui.focused();
         let start = self.pane.tab().path().unwrap_or_default();
         let field = PathField::new(start.into());
-        let toolbar = &self.parts.header.toolbar;
-        toolbar.type_path(ui, &field.slot, field.start());
+        let bar = self.path_bar();
+        bar.type_path(ui, &field.slot, field.start());
         field.select(ui);
         self.typed = Some(TypedPath {
             field,
             state: State::Typing,
             before,
-            from_button: before.is_some() && before == toolbar.path_button(),
+            from_button: before.is_some() && before == bar.path_button(),
             overtaken: false,
         });
     }
@@ -102,7 +102,7 @@ impl Window {
         let before = typed.and_then(|typed| typed.before);
         self.close_path(ui);
         if from_button {
-            let button = self.parts.header.toolbar.path_button();
+            let button = self.path_bar().path_button();
             button.inspect(|&button| ui.focus_visible(button));
         } else {
             before.inspect(|&before| ui.focus(before));
@@ -126,11 +126,15 @@ impl Window {
         }
     }
 
-    /// Puts the field into a toolbar that was just built, as it was in the one before.
+    /// Puts the field into the bar that has the path now, as it was in the one before.
     pub(super) fn keep_typing(&self, ui: &mut Ui, text: &str, selected: Range<usize>) {
-        if let Some(typed) = &self.typed {
-            let toolbar = &self.parts.header.toolbar;
-            toolbar.type_path(ui, &typed.field.slot, text);
+        let bar = self.path_bar();
+        let stays = |typed: &&TypedPath| {
+            let field = typed.field.slot.get();
+            field.and_then(|field| ui.parent(field)) == Some(bar.root())
+        };
+        if let Some(typed) = self.typed.as_ref().filter(|typed| !stays(typed)) {
+            bar.type_path(ui, &typed.field.slot, text);
             typed.field.focus(ui);
             ui.set_input_selection(at(&typed.field.slot), selected);
             self.mark_path(ui);
@@ -156,8 +160,7 @@ impl Window {
     fn mark_path(&self, ui: &mut Ui) {
         if let Some(typed) = &self.typed {
             let bad = matches!(typed.state, State::Failed(_));
-            let toolbar = &self.parts.header.toolbar;
-            toolbar.mark_path(ui, &typed.field.slot, bad);
+            self.path_bar().mark_path(ui, &typed.field.slot, bad);
         }
     }
 

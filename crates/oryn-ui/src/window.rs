@@ -34,6 +34,7 @@ use crate::settings::{Comparer, Setting, Settings, SettingsPanel, ToolbarPlace};
 use crate::sidebar::{self, PlaceGroup, Sidebar};
 use crate::status::Status;
 use crate::system::{MAC, folded};
+use crate::toolbar::{self, PathBar};
 use crate::tools;
 use crate::view::{FileView, ICON, OtherPane, View};
 use crate::work::Work;
@@ -1214,8 +1215,14 @@ impl Window {
         if self.typed.is_some() {
             return;
         }
-        let toolbar = &self.parts.header.toolbar;
-        toolbar.show_path(ui, self.pane.open(), self.beside.wide);
+        let (open, list) = (self.pane.open(), self.pane.files.list());
+        let most = toolbar::most(self.beside.wide);
+        self.path_bar().show_path(ui, list, open, most);
+    }
+
+    /// What has the path of the active pane.
+    fn path_bar(&self) -> &PathBar {
+        &self.parts.header.toolbar.path
     }
 
     /// Shows the tab in front as it was left.
