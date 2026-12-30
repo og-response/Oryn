@@ -384,7 +384,8 @@ mod tests {
         store.visit(Path::new("b"), 9);
         store.save_to(&path).unwrap();
         assert_eq!(Frecency::load_from(&path), store);
-        assert!(!path.with_extension("json.tmp").exists());
+        let files = std::fs::read_dir(path.parent().unwrap()).unwrap();
+        assert_eq!(files.count(), 1);
     }
 
     #[test]

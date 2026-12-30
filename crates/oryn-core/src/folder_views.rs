@@ -191,11 +191,8 @@ mod tests {
         store.save_to(&path).unwrap();
         let loaded = FolderViews::load_from(&path);
         assert_eq!(loaded, store);
-        assert!(!dir
-            .path()
-            .join("nested")
-            .join("folder_views.json.tmp")
-            .exists());
+        let files = std::fs::read_dir(path.parent().unwrap()).unwrap();
+        assert_eq!(files.count(), 1);
     }
 
     #[test]
