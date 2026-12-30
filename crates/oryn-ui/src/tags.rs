@@ -1,7 +1,7 @@
 //! Coloured tags: which there are, which files have them, their dots, and the
 //! panel that gives them to files.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use organza::style::{Display, LengthPercentageAuto};
 use organza::{El, NodeId, Overlay, Point, Role, Slot, Ui, div, rgb};
@@ -48,6 +48,14 @@ impl Tags {
 
     pub fn list(&self) -> &[Tag] {
         &self.list
+    }
+
+    /// The tags that some file has.
+    pub(crate) fn used(&self) -> Vec<Tag> {
+        let used: HashSet<usize> = self.files.values().flatten().copied().collect();
+        let list = self.list.iter().enumerate();
+        let list = list.filter(|(i, _)| used.contains(i));
+        list.map(|(_, tag)| tag.clone()).collect()
     }
 
     /// The tags of the file at this place, in the order in which it got them.

@@ -153,7 +153,7 @@ impl Desk {
 }
 
 fn pinned(pins: Option<&[PathBuf]>) -> Vec<(PlaceKind, String)> {
-    let groups = places(pins, &[]).into_iter();
+    let groups = places(pins, &[], &[]).into_iter();
     let pinned = groups.filter(|group| group.title == "Favourites");
     let pinned = pinned.flat_map(|group| group.places);
     pinned.map(|p| (p.kind, p.label)).collect()
@@ -189,7 +189,7 @@ fn the_folders_that_are_pinned_stand_in_place_of_the_usual_ones() {
 #[test]
 fn a_user_who_took_all_folders_out_gets_none() {
     let disk = [("A disk".into(), "/".into())];
-    let groups = places(Some(&[]), &disk);
+    let groups = places(Some(&[]), &disk, &[]);
     let titles: Vec<&str> = groups.iter().map(|group| &group.title[..]).collect();
     assert_eq!(titles, ["", "Disks and servers"]);
 }
@@ -432,6 +432,54 @@ fn all_files_with_a_tag_are_listed_from_every_folder_without_those_that_are_gone
     desk.browser.start(Task::Delete(vec![red[2].clone()]));
     desk.wait_for("Deleted 1 item");
     desk.wait_for_red(&["same"]);
+    std::fs::remove_dir_all(room).expect("the test folder goes");
+}
+
+#[test]
+fn the_sidebar_shows_the_tags_that_some_file_has() {
+    let tag = |name: &str, color| Tag {
+        name: name.into(),
+        color,
+    };
+    let list = vec![tag("Red", 1), tag("Green", 2), tag("Blue", 3)];
+    let names = ["Blue".to_string(), "Red".to_string()];
+    let tags = Tags::new(list, [("/a", &names[..]), ("/b", &names[..1])]);
+    let mut groups = places(None, &[], &tags.used());
+    let last = groups.pop().expect("a group");
+    assert_eq!(last.title, "Tags");
+    let shown = last
+        .places
+        .iter()
+        .map(|p| (p.kind, &p.label[..], &p.path[..]));
+    let right = [
+        (PlaceKind::Tag(1), "Red", "tag:Red"),
+        (PlaceKind::Tag(3), "Blue", "tag:Blue"),
+    ];
+    assert_eq!(shown.collect::<Vec<_>>(), right);
+}
+
+#[test]
+fn a_tag_goes_from_the_sidebar_with_its_last_file() {
+    let (room, [folder]) = folders("sidebar-tags", ["folder"]);
+    let file = Path::new(&folder).join("a");
+    std::fs::write(&file, "").expect("a file");
+    let kept = Arc::new(RedFiles(Mutex::new(vec![file])));
+    let mut desk = Desk::with(Path::new(&folder), FileView::default());
+    desk.browser.tags = Some(kept.clone());
+    desk.wait_for("Tags");
+    desk.wait_for_red(&["a"]);
+    let work = Work::Tag {
+        files: Selected {
+            folder,
+            names: vec!["a".into()],
+        },
+        tag: "Red".into(),
+        on: false,
+    };
+    desk.browser.work(&mut desk.ui, work);
+    desk.frame();
+    let tree = desk.ui.access_tree();
+    assert!(!tree.iter().any(|n| n.label == "Tags" || n.label == "Red"));
     std::fs::remove_dir_all(room).expect("the test folder goes");
 }
 

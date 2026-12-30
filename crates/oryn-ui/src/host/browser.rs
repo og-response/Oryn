@@ -8,13 +8,13 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use crate::folder::tag_at;
+use crate::folder::{tag_at, tag_path};
 use crate::kind::is_app;
 use crate::system::{MAC, WINDOWS};
 use crate::{
     Contents, Crumb, ExamineRequest, FileView, Folder, FoundPath, ListRequest, PictureRequest,
     PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, Selected, Setting, Settings,
-    SidebarPlace, Tags, Traits, View, Window, Work,
+    SidebarPlace, Tag, Tags, Traits, View, Window, Work,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
@@ -145,6 +145,8 @@ pub struct Browser {
     /// answer is shown: an answer from before that is old.
     tags_asked: u32,
     tags_shown: u32,
+    /// The tags in the sidebar.
+    tags_used: Vec<Tag>,
     settings: Settings,
     pins: Option<Vec<PathBuf>>,
     disks: Vec<(String, PathBuf)>,
@@ -172,7 +174,7 @@ impl Browser {
         let home = home();
         let root = home.ancestors().last().unwrap_or(&home);
         let disks = vec![(root_name(root), root.to_path_buf())];
-        let mut window = Window::new(ui, places(pins, &disks), view, files);
+        let mut window = Window::new(ui, places(pins, &disks, &[]), view, files);
         window.visit(folder.to_string_lossy());
         let (sender, answers) = channel();
         Browser {
@@ -189,6 +191,7 @@ impl Browser {
             tags: None,
             tags_asked: 0,
             tags_shown: 0,
+            tags_used: Vec::new(),
             settings: Settings::default(),
             pins: pins.map(<[_]>::to_vec),
             disks,
@@ -474,12 +477,14 @@ impl Browser {
     fn show_tags(&mut self, ui: &mut Ui, number: u32, tags: Tags) {
         if number > self.tags_shown {
             self.tags_shown = number;
+            self.tags_used = tags.used();
+            self.show_places(ui);
             self.window.set_tags(ui, tags);
         }
     }
 
     fn show_places(&mut self, ui: &mut Ui) {
-        let places = places(self.pins.as_deref(), &self.disks);
+        let places = places(self.pins.as_deref(), &self.disks, &self.tags_used);
         self.window.set_places(ui, places);
     }
 
@@ -949,7 +954,7 @@ fn usual_folders() -> Vec<(PlaceKind, PathBuf)> {
         .collect()
 }
 
-fn places(pins: Option<&[PathBuf]>, disks: &[(String, PathBuf)]) -> Vec<PlaceGroup> {
+fn places(pins: Option<&[PathBuf]>, disks: &[(String, PathBuf)], tags: &[Tag]) -> Vec<PlaceGroup> {
     let place = |kind, label: &str, path: &Path| SidebarPlace {
         kind,
         label: label.into(),
@@ -960,6 +965,10 @@ fn places(pins: Option<&[PathBuf]>, disks: &[(String, PathBuf)]) -> Vec<PlaceGro
     let group = |title: &str, places| PlaceGroup {
         title: title.into(),
         places,
+    };
+    let of_tag = |tag: &Tag| {
+        let path = tag_path(&tag.name);
+        place(PlaceKind::Tag(tag.color), &tag.name, Path::new(&path))
     };
     let home = home();
     let usual = usual_folders();
@@ -986,6 +995,7 @@ fn places(pins: Option<&[PathBuf]>, disks: &[(String, PathBuf)]) -> Vec<PlaceGro
                 .map(|(name, path)| place(PlaceKind::Disk, name, path))
                 .collect(),
         ),
+        group("Tags", tags.iter().map(of_tag).collect()),
     ];
     groups.retain(|group| !group.places.is_empty());
     groups

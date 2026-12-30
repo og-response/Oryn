@@ -4,10 +4,11 @@ use std::path::Path;
 use std::time::Duration;
 
 use organza::style::Display;
-use organza::{AccessValue, Color, KeyModifiers, PointerButton, Role, point, rgb};
+use organza::{AccessValue, Color, Event, KeyModifiers, PointerButton, Role, point, rgb};
 use organza_files::SortKey;
 use oryn_ui::{
-    Crumb, FileView, Folder, Mode, OtherPane, Outcome, Place, Selected, Tag, Tags, Work,
+    Crumb, FileView, Folder, Mode, OtherPane, Outcome, Place, PlaceGroup, PlaceKind, Selected,
+    SidebarPlace, Tag, Tags, Work,
 };
 
 use crate::stage::{COMMAND, Stage, folder};
@@ -469,4 +470,37 @@ fn an_empty_list_of_a_tag_says_so() {
     assert!(stage.has_text("No files have this tag"));
     let stage = Stage::red(&[("/x", &[".secret"])]);
     assert!(stage.has_text("All files with this tag are hidden"));
+}
+
+#[test]
+fn a_click_on_a_tag_in_the_sidebar_lists_its_files() {
+    let mut stage = Stage::new(Mode::List);
+    let tag = |(name, color): (&str, u32)| SidebarPlace {
+        kind: PlaceKind::Tag(color),
+        label: name.into(),
+        path: format!("tag:{name}"),
+        note: String::new(),
+        pinned: false,
+    };
+    let group = PlaceGroup {
+        title: "Tags".into(),
+        places: COLORS[..2].iter().copied().map(tag).collect(),
+    };
+    stage.window.set_places(&mut stage.ui, vec![group]);
+    stage.frame();
+    let red = stage.button("Red").bounds.center();
+    stage.press(red);
+    stage.ui.dispatch(Event::MouseUp { pos: red });
+    stage.frame();
+    stage.list_tag(&[("/x", &["a.txt"]), ("/y", &["b.txt"])]);
+    assert_eq!(stage.tiles(), ["a.txt", "b.txt"]);
+    assert_eq!(stage.window.path(), Some("tag:Red"));
+    // The tabs have the name too, but come later.
+    let mut tree = stage.ui.access_tree().into_iter();
+    let mut on = |name| tree.find(|n| n.label == name).expect("the place").value;
+    assert_eq!(on("Red"), AccessValue::Toggled(true));
+    assert_eq!(on("Green"), AccessValue::Toggled(false));
+
+    stage.click("Back");
+    assert_eq!(stage.window.path(), Some("/home"));
 }
