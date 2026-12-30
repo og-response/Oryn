@@ -373,6 +373,15 @@ impl Window {
         }
     }
 
+    /// Has the Settings panel offer these programs to compare files. What it says
+    /// about the last change stays.
+    pub fn set_comparers(&mut self, ui: &mut Ui, comparers: Vec<String>) {
+        self.settings.comparers = Some(comparers);
+        if let Some(panel) = &mut self.settings_panel {
+            panel.show_compare(ui, &self.settings);
+        }
+    }
+
     /// Changes how the window looks. Another theme builds the window again.
     pub fn set_view(&mut self, ui: &mut Ui, view: View) {
         self.close_panel(ui);
@@ -587,6 +596,10 @@ impl Window {
             self.update(ui, message);
         }
         self.settle_path(ui, None);
+        // Its menu may have closed.
+        if let Some(panel) = &mut self.settings_panel {
+            panel.renew_menu(ui, &self.settings);
+        }
         // A screen reader may have moved the focus into the other pane.
         if self.focus_is_beside(ui) {
             self.switch_pane(ui);
@@ -763,7 +776,7 @@ impl Window {
             }
             Message::OwnCommand => {
                 if let Some(panel) = &mut self.settings_panel {
-                    panel.ask_for_command(ui);
+                    panel.ask_for_command(ui, &self.settings);
                 }
             }
             Message::TypeCommand => {

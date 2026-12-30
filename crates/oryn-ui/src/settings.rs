@@ -148,22 +148,37 @@ impl SettingsPanel {
         if let Some(on) = settings.updates {
             self.updates.show(ui, &self.kit, on);
         }
-        self.compare.show(ui, &self.kit, settings);
+        self.show_compare(ui, settings);
         ui.set_text(at(&self.trouble), trouble.unwrap_or_default());
         show(ui, at(&self.trouble), Display::Block, trouble.is_some());
     }
 
+    /// Shows the program that compares files, and which ones there are.
+    pub fn show_compare(&mut self, ui: &mut Ui, settings: &Settings) {
+        self.compare.show(ui, settings);
+        self.renew_menu(ui, settings);
+    }
+
+    /// Puts a new menu in place of one that is out of date, but not while the
+    /// user has it open, as that would close it.
+    pub fn renew_menu(&mut self, ui: &mut Ui, settings: &Settings) {
+        if self.compare.late && ui.overlays().last() == Some(&self.node) {
+            self.compare.late = false;
+            self.compare.show_choice(ui, &self.kit, settings);
+        }
+    }
+
     /// Shows the field for a command of the user, with the keyboard in it.
     /// Nothing is kept until the user says so.
-    pub fn ask_for_command(&mut self, ui: &mut Ui) {
+    pub fn ask_for_command(&mut self, ui: &mut Ui, settings: &Settings) {
         self.compare.own = true;
-        self.compare.show_field(ui);
+        self.show_compare(ui, settings);
         ui.focus(at(&self.compare.field));
     }
 
     /// The user picked a program after all, which may be the one from before.
     pub fn leave_command(&mut self) {
-        self.compare.found = None;
+        self.compare.own = false;
     }
 
     /// Shows whether the command in the field is still to be kept.
@@ -190,9 +205,10 @@ struct Compare {
     keep: Slot,
     /// Whether the menu shows a command of the user.
     own: bool,
-    /// What is shown. None in `found` has all of it shown anew.
+    /// What is shown.
     with: Comparer,
-    found: Option<Option<Vec<String>>>,
+    /// Whether the menu is out of date.
+    late: bool,
 }
 
 impl Compare {
@@ -239,9 +255,8 @@ impl Compare {
             )
     }
 
-    fn show(&mut self, ui: &mut Ui, kit: &Kit, settings: &Settings) {
-        let first = self.found.is_none();
-        if first || settings.compare != self.with {
+    fn show(&mut self, ui: &mut Ui, settings: &Settings) {
+        if settings.compare != self.with {
             self.own = false;
             if let Comparer::Command(command) = &settings.compare {
                 self.own = true;
@@ -249,11 +264,9 @@ impl Compare {
                     ui.set_input_text(at(&self.field), command);
                 }
             }
-        } else if self.found.as_ref() == Some(&settings.comparers) {
-            return;
         }
         self.with = settings.compare.clone();
-        self.found = Some(settings.comparers.clone());
+        self.late = true;
         ui.set_text(
             at(&self.about),
             match settings.comparers.as_deref() {
@@ -262,7 +275,6 @@ impl Compare {
                 Some(_) => COMPARE_ABOUT,
             },
         );
-        self.show_choice(ui, kit, settings);
         self.show_field(ui);
     }
 

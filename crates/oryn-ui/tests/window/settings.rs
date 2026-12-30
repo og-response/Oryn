@@ -363,17 +363,52 @@ fn the_menu_says_when_nothing_is_found_and_when_what_was_chosen_is_gone() {
 fn programs_that_are_found_while_the_panel_is_open_come_into_the_menu() {
     let mut stage = Stage::new(Mode::List);
     let mut settings = comparing(Comparer::Automatic);
-    let found = settings.comparers.take();
-    stage.show_settings(settings.clone());
+    let found = settings.comparers.take().unwrap();
+    stage.show_settings(settings);
     pick(&mut stage, "Own command");
     stage.type_text("mydiff");
-    settings.comparers = found;
-    stage.window.set_settings(&mut stage.ui, settings, None);
+    stage.window.set_comparers(&mut stage.ui, found);
     stage.settle();
+    assert_eq!(chosen(&stage), "Own command");
     assert_eq!(focused(&stage).as_deref(), Some("Command"));
     let typed = AccessValue::Text("mydiff".into());
     assert_eq!(command(&stage).expect("the field").value, typed);
     assert_eq!(pick(&mut stage, "Meld").len(), 4);
+}
+
+#[test]
+fn programs_that_are_found_leave_an_open_menu_open_and_are_in_the_next_one() {
+    let mut stage = Stage::new(Mode::List);
+    let mut settings = comparing(Comparer::Automatic);
+    let found = settings.comparers.take().unwrap();
+    stage.show_settings(settings);
+    stage.click_at(menu(&stage).bounds.center());
+    let open = stage.ui.overlays();
+    assert_eq!(open.len(), 2);
+    stage.window.set_comparers(&mut stage.ui, found);
+    stage.settle();
+    assert_eq!(stage.ui.overlays(), open);
+    assert_eq!(focused(&stage).as_deref(), Some("Automatic"));
+    stage.key("escape");
+    assert!(is_open(&stage));
+    assert_eq!(chosen(&stage), "Automatic (Meld)");
+    assert_eq!(focused(&stage).as_deref(), Some("Compare files with"));
+    assert_eq!(pick(&mut stage, "Meld").len(), 4);
+    assert_eq!(chosen(&stage), "Meld");
+}
+
+#[test]
+fn programs_that_are_found_leave_the_words_about_a_change_that_is_not_kept() {
+    let mut stage = Stage::new(Mode::List);
+    let mut settings = comparing(Comparer::Automatic);
+    let found = settings.comparers.take().unwrap();
+    stage.show_settings(settings.clone());
+    let why = Some("The disk is full");
+    stage.window.set_settings(&mut stage.ui, settings, why);
+    stage.window.set_comparers(&mut stage.ui, found);
+    stage.settle();
+    assert_eq!(chosen(&stage), "Automatic (Meld)");
+    assert!(stage.has_text("The disk is full"));
 }
 
 #[test]
@@ -382,6 +417,7 @@ fn a_command_is_kept_only_when_the_user_says_so() {
     stage.show_settings(comparing(Comparer::Automatic));
     assert!(command(&stage).is_none());
     pick(&mut stage, "Own command");
+    assert_eq!(chosen(&stage), "Own command");
     assert_eq!(focused(&stage).as_deref(), Some("Command"));
     stage.type_text("mydiff -x");
     assert_eq!(stage.window.next_work(), None);
