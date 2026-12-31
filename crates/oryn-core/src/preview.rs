@@ -78,18 +78,14 @@ pub fn kind_of(path: &Path) -> Kind {
     }
 }
 
-/// How much of a file tells whether it is a text.
 const HEAD: u64 = 4096;
 
-/// Whether the file starts as a text does, in whatever encoding.
 pub fn looks_text(path: &Path) -> bool {
     let mut head = Vec::new();
     let read = File::open(path).and_then(|file| file.take(HEAD).read_to_end(&mut head));
     read.is_ok() && is_text(&head)
 }
 
-/// All of a text in whatever encoding, or nothing if the file does not start as
-/// a text does.
 pub fn whole_text(path: &Path) -> std::io::Result<Option<String>> {
     let (mut file, mut bytes) = (File::open(path)?, Vec::new());
     file.by_ref().take(HEAD).read_to_end(&mut bytes)?;
@@ -97,32 +93,28 @@ pub fn whole_text(path: &Path) -> std::io::Result<Option<String>> {
         return Ok(None);
     }
     file.read_to_end(&mut bytes)?;
-    Ok(Some(decode(&bytes)))
+    Ok(Some(decode(bytes)))
 }
 
 fn is_text(head: &[u8]) -> bool {
     if Encoding::for_bom(head).is_some() {
         return true;
     }
-    // An old encoding has all bytes but these, which texts do not have.
     let odd = |b: &u8| matches!(b, 0..=6 | 14..=26 | 28..=31);
     !head.contains(&0) && (is_utf8(head) || !head.iter().any(odd))
 }
 
-/// Whether it is UTF-8, of which the last character may be cut.
 fn is_utf8(head: &[u8]) -> bool {
     std::str::from_utf8(head).map_or_else(|e| e.error_len().is_none(), |_| true)
 }
 
-/// Reads at most `max` bytes of a text, and says whether there is more. The
-/// encoding is the one that its first bytes name, or the one that it looks like.
 pub fn read_text(path: &Path, max: usize) -> std::io::Result<(String, bool)> {
     let mut file = File::open(path)?;
     let mut buf = Vec::with_capacity(max.min(1 << 20));
     file.by_ref().take(max as u64 + 1).read_to_end(&mut buf)?;
     let truncated = buf.len() > max;
     buf.truncate(max);
-    let mut text = decode(&buf);
+    let mut text = decode(buf);
     if truncated {
         while text.ends_with('\u{fffd}') {
             text.pop();
@@ -131,8 +123,6 @@ pub fn read_text(path: &Path, max: usize) -> std::io::Result<(String, bool)> {
     Ok((text.replace("\r\n", "\n"), truncated))
 }
 
-/// The width and the height of a picture the right way up, from the head of its
-/// file. Only for the kinds that Oryn reads by itself.
 pub fn picture_size(path: &Path) -> Option<(u32, u32)> {
     let reader = ImageReader::open(path).ok()?.with_guessed_format().ok()?;
     let mut decoder = reader.into_decoder().ok()?;
@@ -149,16 +139,19 @@ pub fn picture_size(path: &Path) -> Option<(u32, u32)> {
     })
 }
 
-fn decode(bytes: &[u8]) -> String {
-    let (encoding, bytes) = match Encoding::for_bom(bytes) {
-        Some((encoding, mark)) => (encoding, &bytes[mark..]),
-        None => (guess(bytes), bytes),
-    };
-    encoding.decode_without_bom_handling(bytes).0.into_owned()
+fn decode(bytes: Vec<u8>) -> String {
+    if let Some((encoding, mark)) = Encoding::for_bom(&bytes) {
+        let text = encoding.decode_without_bom_handling(&bytes[mark..]).0;
+        return text.into_owned();
+    }
+    String::from_utf8(bytes).unwrap_or_else(|other| {
+        let bytes = other.as_bytes();
+        let text = guess(bytes).decode_without_bom_handling(bytes).0;
+        text.into_owned()
+    })
 }
 
 fn guess(bytes: &[u8]) -> &'static Encoding {
-    // Broken places do not make another encoding of a text in UTF-8.
     let (mut good, mut bad) = (0, 0);
     for chunk in bytes.utf8_chunks() {
         good += chunk.valid().chars().filter(|c| !c.is_ascii()).count();
@@ -659,6 +652,16 @@ pub fn inline(text: &str) -> Vec<(Span, String)> {
 mod tests {
     use super::*;
     use crate::picture_batch::samples::photo;
+
+    #[test]
+    fn a_text_is_decoded_from_what_its_bytes_are() {
+        assert_eq!(decode("щит".into()), "щит");
+        assert_eq!(decode(b"\xef\xbb\xbfab".to_vec()), "ab");
+        assert_eq!(decode(b"\xff\xfea\0b\0".to_vec()), "ab");
+        assert_eq!(decode(b"ab\xd1".to_vec()), "ab\u{fffd}");
+        let old = b"\xcf\xf0\xe8\xe2\xe5\xf2, \xec\xe8\xf0".to_vec();
+        assert_eq!(decode(old), "Привет, мир");
+    }
 
     #[test]
     fn detects_kinds() {

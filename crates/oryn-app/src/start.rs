@@ -11,16 +11,16 @@ use oryn_core::services::origin::SystemMark;
 use oryn_core::settings::{Settings, ToolbarPlace};
 use oryn_core::tools::find::{self, FindQuery, Finder};
 use oryn_core::update::{Plan, Release};
-use oryn_ui::host::{self, Hunt, Look, Newer, Start};
+use oryn_ui::host::{self, Hunt, KeepPictures, Look, Newer, Start};
 use oryn_ui::{Hit, Search, Searched, Setting};
 
 use crate::archives::DiskArchives;
+use crate::pictures::SavedPictures;
 use crate::properties::{examine, permit};
 use crate::read::read;
 use crate::tags::SavedTags;
 use crate::update::{GitHubUpdates, UpdateSource};
 
-/// The most results of a search. The window puts them in order again with every batch.
 const MOST: usize = 10_000;
 
 pub fn run() -> ! {
@@ -34,8 +34,6 @@ pub fn run() -> ! {
     })
 }
 
-/// What the window gets from the saved settings. Unless it `can_look`, it looks for no updates,
-/// whatever is saved.
 fn start(settings: Settings, can_look: bool) -> Start {
     Start {
         last: settings.left.map(PathBuf::from),
@@ -57,6 +55,7 @@ fn start(settings: Settings, can_look: bool) -> Start {
         examine: Some(Arc::new(examine)),
         permit: Some(Arc::new(permit)),
         tags: Some(Arc::new(SavedTags::here())),
+        pictures: SavedPictures::here().map(|kept| Arc::new(kept) as Arc<dyn KeepPictures>),
         archives: Some(Arc::new(DiskArchives::new(SystemMark))),
         ..Start::default()
     }
@@ -67,7 +66,6 @@ fn set(setting: &Setting) -> Result<(), String> {
     change_setting(&file, setting).map_err(|error| plain_error(&error.to_string()))
 }
 
-/// Changes one value in `file`, which another Oryn may have changed since this one read it.
 fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
     match setting {
         Setting::Updates(on) => Settings::save_check_updates(file, *on),
@@ -124,8 +122,6 @@ fn names(programs: &[Program]) -> Vec<String> {
         .collect()
 }
 
-/// Opens two files in the program for that unless they are the same, and says how it went. It looks
-/// for the program only when it needs one.
 fn compare([left, right]: &[PathBuf; 2], with: &Comparer, places: impl Fn() -> Places) -> String {
     match same_content(left, right) {
         Err(why) => return plain_error(&why),
@@ -150,7 +146,6 @@ fn compare([left, right]: &[PathBuf; 2], with: &Comparer, places: impl Fn() -> P
     format!("The files differ. {}", started.unwrap_or_else(|why| why))
 }
 
-/// The saved favourites. A list that the user has emptied stays empty.
 fn pins() -> Option<Vec<PathBuf>> {
     let path = Favorites::path().filter(|path| path.is_file())?;
     Some(Favorites::load_from(&path, &host::home()).paths)
@@ -161,8 +156,6 @@ fn pin(folder: &Path, on: bool, shown: &[PathBuf]) -> Result<Vec<PathBuf>, Strin
     change_favourites(&file, folder, on, shown).map_err(|error| plain_error(&error.to_string()))
 }
 
-/// Changes the Favourites in `file`, which another Oryn may have changed since this one read them.
-/// They start as the folders that are `shown` when there is no such file.
 fn change_favourites(
     file: &Path,
     folder: &Path,
@@ -174,7 +167,6 @@ fn change_favourites(
         Err(error) if error.kind() == ErrorKind::NotFound => Favorites {
             paths: shown.to_vec(),
         },
-        // A list that cannot be read now must not be replaced.
         Err(error) => return Err(error),
     };
     let changed = if on {
@@ -188,7 +180,6 @@ fn change_favourites(
     Ok(favourites.paths)
 }
 
-/// Reads what the user searches for.
 fn find(search: &Search) -> Result<Hunt, String> {
     let here = search.here;
     let search = search.clone();
@@ -217,7 +208,6 @@ fn find(search: &Search) -> Result<Hunt, String> {
     }))
 }
 
-/// What the window shows of a file that was found.
 fn hit(found: &find::Hit) -> Hit {
     let path = &found.path;
     let name = path.file_name().unwrap_or(path.as_os_str());
@@ -225,7 +215,6 @@ fn hit(found: &find::Hit) -> Hit {
     Hit {
         parent: parent.to_string_lossy().into(),
         name: name.to_string_lossy().into(),
-        // A link to a folder opens as a folder.
         folder: found.is_dir || (found.is_link && path.is_dir()),
         link: found.is_link,
         hidden: found.hidden,
@@ -234,8 +223,6 @@ fn hit(found: &find::Hit) -> Hit {
     }
 }
 
-/// Every look asks the source that Oryn started with. It knows where the program is, and Linux gives
-/// another path once the file has been replaced.
 fn look_in(source: Arc<dyn UpdateSource>) -> Look {
     Arc::new(move || newer(source.clone()))
 }
@@ -328,7 +315,6 @@ pub(crate) mod tests {
         }
     }
 
-    /// A folder for one test, which goes with it.
     pub(crate) struct Room(pub PathBuf);
 
     impl Room {
@@ -374,7 +360,6 @@ pub(crate) mod tests {
     #[test]
     fn favourites_that_cannot_be_written_are_told() {
         let room = Room::new("no-favourites");
-        // Its folder is a file.
         let file = room.0.join("file").join("favorites.json");
         std::fs::write(room.0.join("file"), "").expect("a file");
         assert!(change_favourites(&file, Path::new("/a"), true, &[]).is_err());
@@ -387,7 +372,6 @@ pub(crate) mod tests {
         let mut other = Settings::load_from(&file);
         change_setting(&file, &Setting::Updates(false)).expect("it is kept");
         assert!(!Settings::load_from(&file).check_updates, "a new file");
-        // The other window started before that, and saves a value that this one does not show.
         other.tray = 5;
         other.save_to(&file).expect("it is kept");
         change_setting(&file, &Setting::Updates(false)).expect("it is kept");
@@ -430,7 +414,6 @@ pub(crate) mod tests {
         let error = change("\"mydiff").expect_err("no closing quote");
         assert_eq!(error.to_string(), "Missing closing quote.");
         assert!(!file.exists());
-        // It may come later, as with a disk that is away.
         change("mydiff -x").expect("it is kept");
         let shown = start(Settings::load_from(&file), true).settings.compare;
         assert_eq!(shown, oryn_ui::Comparer::Command("mydiff -x".into()));
@@ -446,7 +429,6 @@ pub(crate) mod tests {
         }
     }
 
-    /// Two files that differ.
     fn two_files(room: &Room) -> [PathBuf; 2] {
         ["a.txt", "b.txt"].map(|name| {
             let file = room.0.join(name);
@@ -506,7 +488,6 @@ pub(crate) mod tests {
         use std::time::{Duration, Instant};
         let room = Room::new("programs");
         let files = two_files(&room);
-        // They stand in place of the programs that Oryn knows.
         let places = || Places {
             os: Os::Linux,
             apps: Vec::new(),
@@ -538,7 +519,6 @@ pub(crate) mod tests {
         ] {
             let end = Instant::now() + Duration::from_secs(20);
             let right = format!("The files differ. Opening them in {title}");
-            // Linux starts no script that a thread of another test still holds open.
             while compare(&files, &with, places) != right {
                 assert!(Instant::now() < end, "{title} does not start");
             }
@@ -609,7 +589,6 @@ pub(crate) mod tests {
         assert_eq!(start.settings.updates, None);
     }
 
-    /// What a search for this finds, as "folder/name" below the room, or why it cannot be done.
     fn found(room: &Room, search: Search) -> Result<(Vec<String>, Searched), String> {
         let search = Search {
             folder: room.0.to_string_lossy().into(),

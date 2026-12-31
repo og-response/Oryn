@@ -1,8 +1,12 @@
 use std::borrow::Cow;
 use std::fs;
 use std::io;
+use std::mem;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc::{sync_channel, SyncSender};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use regex::{Regex, RegexBuilder};
 use unicode_normalization::{is_nfc_quick, IsNormalized, UnicodeNormalization};
@@ -11,8 +15,20 @@ use crate::cloud::{self, CloudState};
 use crate::preview::whole_text;
 use crate::tools::filter::{unix_secs, DateRange, SizeRange};
 use crate::tools::wildcard;
+use crate::tools::work_queue::{Queue, Turn};
 
 const MAX_CONTENT_BYTES: u64 = 20 * 1024 * 1024;
+const HITS_AT_ONCE: usize = 256;
+const HITS_WAIT: Duration = Duration::from_millis(100);
+const WAITING_BATCHES: usize = 16;
+const WAITING_TEXTS: usize = 256;
+const MIN_WORKERS: usize = 2;
+const MAX_WORKERS: usize = 8;
+
+enum Work {
+    Folder(PathBuf),
+    Text(Hit),
+}
 
 #[derive(Clone, Debug, Default)]
 pub struct FindQuery {
@@ -22,7 +38,6 @@ pub struct FindQuery {
     pub case_sensitive: bool,
     pub regex: bool,
     pub hidden: bool,
-    /// Whether it does not go into the folders in `root`.
     pub here: bool,
     pub limit: usize,
     pub size: Option<SizeRange>,
@@ -36,24 +51,17 @@ pub struct Hit {
     pub is_link: bool,
     pub hidden: bool,
     pub size: u64,
-    /// The time of the last change, in seconds since 1970 in UTC.
     pub modified: i64,
     pub line: Option<(usize, String)>,
 }
 
-/// How a search went.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Outcome {
     pub found: usize,
-    /// Whether there is more than the limit let through.
     pub more: bool,
-    /// How many folders, and files whose text was wanted, could not be read. A file
-    /// that is only in the cloud is one of them: reading it would download it.
     pub unread: usize,
 }
 
-/// `text` with each accent in one character with its letter. macOS keeps some
-/// names in two, and keyboards write one.
 fn composed(text: &str) -> Cow<'_, str> {
     match is_nfc_quick(text.chars()) {
         IsNormalized::Yes => text.into(),
@@ -61,14 +69,12 @@ fn composed(text: &str) -> Cow<'_, str> {
     }
 }
 
-/// Reads a pattern for composed text.
 fn pattern(pattern: &str, case_sensitive: bool) -> Result<Regex, String> {
     let read = |pattern: &str| {
         RegexBuilder::new(pattern)
             .case_insensitive(!case_sensitive)
             .build()
     };
-    // An accent after a class such as "\d" would make another escape of it.
     read(&composed(pattern))
         .or_else(|_| read(pattern))
         .map_err(|e| reason(&e.to_string()).to_string())
@@ -78,9 +84,7 @@ fn name_regex(q: &FindQuery) -> Result<Option<Regex>, String> {
     let words = if q.regex {
         q.name.clone()
     } else {
-        // Any of the words will do.
         let words = q.name.split(' ').filter(|word| !word.is_empty());
-        // No name is so long, and braces in braces would take all the stack.
         if words.clone().any(|word| word.len() > 4_000) {
             return Err("Name: The word is too long".into());
         }
@@ -92,7 +96,6 @@ fn name_regex(q: &FindQuery) -> Result<Option<Regex>, String> {
     }
     let name = pattern(&words, q.case_sensitive);
     name.map(Some).map_err(|why| {
-        // As in "*.txt", which is no regular expression.
         if q.regex && q.name.starts_with(['*', '?']) {
             return "Name: Turn off Regular expressions to use * and ? as in *.txt".into();
         }
@@ -113,16 +116,15 @@ fn content_regex(q: &FindQuery) -> Result<Option<Regex>, String> {
     text.map(Some).map_err(|why| format!("Text: {why}"))
 }
 
-/// What is wrong with a pattern, without the picture of it that comes before.
 fn reason(error: &str) -> &str {
     let last = error.lines().last().unwrap_or(error);
     last.strip_prefix("error: ").unwrap_or(last)
 }
 
-fn passes_filters(q: &FindQuery, entry: &walkdir::DirEntry, meta: Option<&fs::Metadata>) -> bool {
+fn passes_filters(q: &FindQuery, kind: fs::FileType, meta: Option<&fs::Metadata>) -> bool {
     if let Some(range) = q.size {
         match meta {
-            Some(m) if entry.file_type().is_file() && range.contains(m.len()) => {}
+            Some(m) if kind.is_file() && range.contains(m.len()) => {}
             _ => return false,
         }
     }
@@ -136,7 +138,6 @@ fn passes_filters(q: &FindQuery, entry: &walkdir::DirEntry, meta: Option<&fs::Me
     true
 }
 
-/// The first line that matches. A binary file has none.
 fn first_match(
     path: &Path,
     re: &Regex,
@@ -159,7 +160,7 @@ fn first_match(
     Ok(None)
 }
 
-/// A search whose patterns can be read, so that nothing stops it but the user.
+#[derive(Clone)]
 pub struct Finder {
     query: FindQuery,
     name: Option<Regex>,
@@ -167,7 +168,6 @@ pub struct Finder {
 }
 
 impl Finder {
-    /// Reads the patterns, or says what is wrong with them.
     pub fn new(query: FindQuery) -> Result<Finder, String> {
         let name = name_regex(&query)?;
         let content = content_regex(&query)?;
@@ -178,7 +178,6 @@ impl Finder {
         })
     }
 
-    /// Goes through the folder, and through all below it unless `here` is set. Links are found and not followed.
     pub fn run(&self, cancel: &AtomicBool, mut on_hit: impl FnMut(Hit)) -> Outcome {
         let (q, mut done) = (&self.query, Outcome::default());
         if self.name.is_none() && self.content.is_none() && q.size.is_none() && q.modified.is_none()
@@ -186,88 +185,156 @@ impl Finder {
             return done;
         }
         let limit = if q.limit == 0 { 5000 } else { q.limit };
-        let mut walker = walkdir::WalkDir::new(&q.root)
-            .min_depth(1)
-            .max_depth(if q.here { 1 } else { usize::MAX })
-            .follow_links(false)
-            .into_iter();
-        while let Some(entry) = walker.next() {
-            if cancel.load(Ordering::Relaxed) {
+        let (full, unread) = (AtomicBool::new(false), AtomicUsize::new(0));
+        let stopped = || cancel.load(Ordering::Relaxed) || full.load(Ordering::Relaxed);
+        let queue = Queue::new(Work::Folder(q.root.clone()));
+        let (hits, found) = sync_channel(WAITING_BATCHES);
+        thread::scope(|scope| {
+            for _ in 0..workers() {
+                let (finder, hits) = (self.clone(), hits.clone());
+                let (queue, stopped, unread) = (&queue, &stopped, &unread);
+                scope.spawn(move || {
+                    while let Some(mut turn) = queue.next(stopped) {
+                        let missed = finder.work(&mut turn, cancel, stopped, &hits);
+                        unread.fetch_add(missed, Ordering::Relaxed);
+                    }
+                });
+            }
+            drop(hits);
+            for hit in found.into_iter().flatten() {
+                if cancel.load(Ordering::Relaxed) {
+                    break;
+                }
+                if done.found >= limit {
+                    done.more = true;
+                    full.store(true, Ordering::Relaxed);
+                    break;
+                }
+                done.found += 1;
+                on_hit(hit);
+            }
+        });
+        done.unread = unread.into_inner();
+        done
+    }
+
+    fn work(
+        &self,
+        turn: &mut Turn<Work>,
+        cancel: &AtomicBool,
+        stopped: &dyn Fn() -> bool,
+        hits: &SyncSender<Vec<Hit>>,
+    ) -> usize {
+        match turn.take() {
+            Some(Work::Folder(folder)) => self.look_in(&folder, turn, cancel, stopped, hits),
+            Some(Work::Text(hit)) => self.look_at(hit, cancel, hits),
+            None => 0,
+        }
+    }
+
+    fn look_at(&self, mut hit: Hit, cancel: &AtomicBool, hits: &SyncSender<Vec<Hit>>) -> usize {
+        let Some(re) = &self.content else { return 0 };
+        match first_match(&hit.path, re, cancel) {
+            Ok(Some(line)) => {
+                hit.line = Some(line);
+                let _ = hits.send(vec![hit]);
+                0
+            }
+            Ok(None) => 0,
+            Err(_) => 1,
+        }
+    }
+
+    fn look_in(
+        &self,
+        folder: &Path,
+        turn: &mut Turn<Work>,
+        cancel: &AtomicBool,
+        stopped: &dyn Fn() -> bool,
+        hits: &SyncSender<Vec<Hit>>,
+    ) -> usize {
+        let is_root = folder == self.query.root;
+        let entries = match fs::read_dir(folder) {
+            Ok(entries) => entries,
+            Err(error) => return usize::from(is_root || !is_gone(&error)),
+        };
+        let (mut unread, mut batch, mut sent) = (0, Vec::new(), Instant::now());
+        for entry in entries {
+            if stopped() {
                 break;
             }
-            let entry = match entry {
-                Ok(entry) => entry,
+            if !batch.is_empty() && (batch.len() >= HITS_AT_ONCE || sent.elapsed() >= HITS_WAIT) {
+                if hits.send(mem::take(&mut batch)).is_err() {
+                    break;
+                }
+                sent = Instant::now();
+            }
+            let looked = entry.and_then(|entry| Ok((entry.file_type()?, entry)));
+            let (kind, entry) = match looked {
+                Ok(looked) => looked,
                 Err(error) => {
-                    // What goes away meanwhile is not missed, but the folder itself is.
-                    let gone = error
-                        .io_error()
-                        .is_some_and(|e| e.kind() == io::ErrorKind::NotFound);
-                    done.unread += usize::from(!gone || error.depth() == 0);
+                    unread += usize::from(!is_gone(&error));
                     continue;
                 }
             };
-            let name = entry.file_name().to_string_lossy();
-            let is_dir = entry.file_type().is_dir();
-            let meta = entry.metadata().ok();
-            let hidden = crate::hidden::is_hidden(&name, meta.as_ref());
-            if !q.hidden && hidden {
-                if is_dir {
-                    walker.skip_current_dir();
-                }
-                continue;
-            }
-            if self
+            let name = entry.file_name();
+            let name = name.to_string_lossy();
+            let fits = self
                 .name
                 .as_ref()
-                .is_some_and(|m| !m.is_match(&composed(&name)))
-            {
+                .is_none_or(|m| m.is_match(&composed(&name)));
+            if !fits && !kind.is_dir() {
                 continue;
             }
-            if !passes_filters(q, &entry, meta.as_ref()) {
+            let needs_facts = fits || crate::hidden::HAS_FLAG;
+            let meta = needs_facts.then(|| entry.metadata().ok()).flatten();
+            let hidden = crate::hidden::is_hidden(&name, meta.as_ref());
+            if hidden && !self.query.hidden {
                 continue;
             }
-            let size = meta.as_ref().map(|m| m.len()).unwrap_or(0);
-            let line = match &self.content {
-                None => None,
-                Some(re) => {
-                    if !entry.file_type().is_file() || size > MAX_CONTENT_BYTES {
-                        continue;
-                    }
-                    let in_cloud = meta.as_ref().is_some_and(|meta| {
-                        cloud::state_of(entry.path(), meta) == CloudState::Placeholder
-                    });
-                    if in_cloud {
-                        done.unread += 1;
-                        continue;
-                    }
-                    match first_match(entry.path(), re, cancel) {
-                        Ok(Some(line)) => Some(line),
-                        Ok(None) => continue,
-                        Err(_) => {
-                            done.unread += 1;
-                            continue;
-                        }
-                    }
-                }
-            };
-            if done.found >= limit {
-                done.more = true;
-                break;
+            if kind.is_dir() && !self.query.here {
+                turn.add(Work::Folder(entry.path()));
             }
-            done.found += 1;
+            if !fits || !passes_filters(&self.query, kind, meta.as_ref()) {
+                continue;
+            }
+            let size = meta.as_ref().map_or(0, |m| m.len());
             let modified = meta.as_ref().and_then(|m| m.modified().ok());
-            on_hit(Hit {
-                path: entry.path().to_path_buf(),
-                is_dir,
-                is_link: entry.path_is_symlink(),
+            let hit = Hit {
+                path: entry.path(),
+                is_dir: kind.is_dir(),
+                is_link: kind.is_symlink(),
                 hidden,
-                size: if is_dir { 0 } else { size },
+                size: if kind.is_dir() { 0 } else { size },
                 modified: modified.map_or(0, unix_secs),
-                line,
-            });
+                line: None,
+            };
+            if self.content.is_none() {
+                batch.push(hit);
+            } else if kind.is_file() && size <= MAX_CONTENT_BYTES {
+                let in_cloud = meta
+                    .as_ref()
+                    .is_some_and(|m| cloud::state_of(&hit.path, m) == CloudState::Placeholder);
+                if in_cloud {
+                    unread += 1;
+                } else if let Some(Work::Text(hit)) = turn.share(Work::Text(hit), WAITING_TEXTS) {
+                    unread += self.look_at(hit, cancel, hits);
+                }
+            }
         }
-        done
+        if !batch.is_empty() {
+            let _ = hits.send(batch);
+        }
+        unread
     }
+}
+
+fn is_gone(error: &io::Error) -> bool {
+    error.kind() == io::ErrorKind::NotFound
+}
+
+fn workers() -> usize {
+    thread::available_parallelism().map_or(MIN_WORKERS, |n| n.get().clamp(MIN_WORKERS, MAX_WORKERS))
 }
 
 pub fn find(q: &FindQuery, cancel: &AtomicBool, on_hit: impl FnMut(Hit)) -> Result<usize, String> {
@@ -280,7 +347,7 @@ mod tests {
     use crate::tools::filter::{parse_modified_at, parse_size};
     use chrono::{DateTime, Local, TimeZone};
     use std::path::Path;
-    use std::time::{Duration, UNIX_EPOCH};
+    use std::time::UNIX_EPOCH;
 
     fn run(q: &FindQuery) -> Vec<String> {
         let mut v = Vec::new();
@@ -354,6 +421,21 @@ mod tests {
     }
 
     #[test]
+    fn every_text_of_a_large_folder_is_looked_at() {
+        let tmp = tempfile::tempdir().unwrap();
+        let count = WAITING_TEXTS * 3;
+        for i in 0..count {
+            fs::write(tmp.path().join(i.to_string()), "word").unwrap();
+        }
+        let q = FindQuery {
+            root: tmp.path().to_path_buf(),
+            content: "word".into(),
+            ..Default::default()
+        };
+        assert_eq!(run(&q).len(), count);
+    }
+
+    #[test]
     fn empty_query_finds_nothing_and_cancel_stops() {
         let tmp = tempfile::tempdir().unwrap();
         fs::write(tmp.path().join("a"), "").unwrap();
@@ -372,6 +454,53 @@ mod tests {
     fn outcome(q: &FindQuery) -> Outcome {
         let finder = Finder::new(q.clone()).unwrap();
         finder.run(&AtomicBool::new(false), |_| {})
+    }
+
+    #[test]
+    fn a_large_tree_is_searched_whole_and_each_file_is_found_once() {
+        let tmp = tempfile::tempdir().unwrap();
+        let mut all = Vec::new();
+        for i in 0..40 {
+            let folder = format!("a{}/b{}/c{i}", i % 3, i % 7);
+            fs::create_dir_all(tmp.path().join(&folder)).unwrap();
+            for j in 0..25 {
+                let file = format!("{folder}/{j}.txt");
+                fs::write(tmp.path().join(&file), format!("{j}\n")).unwrap();
+                all.push(file);
+            }
+        }
+        all.sort();
+        let mut q = FindQuery {
+            root: tmp.path().to_path_buf(),
+            name: "*.txt".into(),
+            ..Default::default()
+        };
+        assert_eq!(run(&q), all);
+        q.content = "^7$".into();
+        q.regex = true;
+        q.name = String::new();
+        assert_eq!(run(&q).len(), 40);
+    }
+
+    #[test]
+    fn it_ends_when_it_is_stopped_or_full_with_much_left() {
+        let tmp = tempfile::tempdir().unwrap();
+        for i in 0..4000 {
+            fs::write(tmp.path().join(format!("{i}.txt")), "x").unwrap();
+        }
+        let q = FindQuery {
+            root: tmp.path().to_path_buf(),
+            name: "txt".into(),
+            limit: 3,
+            ..Default::default()
+        };
+        let done = outcome(&q);
+        assert_eq!((done.found, done.more), (3, true));
+        let stop = AtomicBool::new(false);
+        let found = find(&FindQuery { limit: 0, ..q }, &stop, |_| {
+            stop.store(true, Ordering::Relaxed)
+        });
+        assert_eq!(found.unwrap(), 1);
     }
 
     #[test]
@@ -424,7 +553,6 @@ mod tests {
     #[test]
     fn a_text_is_found_in_any_encoding_that_has_plain_letters() {
         let tmp = tempfile::tempdir().unwrap();
-        // Latin-1, and lines that end as on Windows.
         fs::write(tmp.path().join("old.txt"), b"caf\xe9\r\nhello\r\n").unwrap();
         let q = FindQuery {
             root: tmp.path().to_path_buf(),
@@ -466,8 +594,6 @@ mod tests {
         };
         assert!(run(&empty).is_empty(), "no line comes after the last one");
     }
-
-    /// Which of the files a search for `name` finds.
     fn named(files: &[&str], name: &str, regex: bool) -> Vec<String> {
         let tmp = tempfile::tempdir().unwrap();
         for file in files {
@@ -487,7 +613,6 @@ mod tests {
         for (name, found) in [
             ("report *.txt", vec!["a.txt", "my report.doc"]),
             ("a.txt", vec!["a.txt", "a.txt.bak"]),
-            // Brackets alone may be meant as they are written.
             ("[01]", vec!["0", "Track [01].mp3"]),
             ("[01", vec!["Track [01].mp3"]),
             ("*[[]01*", vec!["Track [01].mp3"]),
@@ -528,7 +653,6 @@ mod tests {
                 assert_eq!(run(&q), ["a"]);
             }
         }
-        // Together they would be an escape that there is not.
         assert_eq!(named(&["1\u{323}"], "\\d\u{323}", true).len(), 1);
     }
 
@@ -573,7 +697,6 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let pipe = tmp.path().join("pipe");
         let path = std::ffi::CString::new(pipe.to_str().unwrap()).unwrap();
-        // To read it would wait for ever.
         assert_eq!(unsafe { libc::mkfifo(path.as_ptr(), 0o600) }, 0);
         let q = FindQuery {
             root: tmp.path().to_path_buf(),
@@ -613,7 +736,6 @@ mod tests {
             fs::set_permissions(root.join(path), fs::Permissions::from_mode(mode)).unwrap();
         };
         locked("sub/a.txt", 0);
-        // The administrator of the computer may read it all the same.
         if fs::File::open(root.join("sub/a.txt")).is_err() {
             assert_eq!(outcome(&q).unread, 0, "its text is not wanted");
             q.content = "x".into();

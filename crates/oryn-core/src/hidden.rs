@@ -1,5 +1,7 @@
 use std::fs::Metadata;
 
+pub const HAS_FLAG: bool = cfg!(any(windows, target_os = "macos"));
+
 pub fn is_hidden(name: &str, meta: Option<&Metadata>) -> bool {
     name.starts_with('.') || meta.is_some_and(flagged)
 }
