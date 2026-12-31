@@ -2,6 +2,7 @@
 //! the parts that show what changed.
 
 mod carry;
+mod closed;
 mod columns;
 mod commands;
 mod edit;
@@ -9,11 +10,13 @@ mod git;
 mod jobs;
 mod pane;
 mod path;
+mod pinned;
 mod properties;
 mod quick;
 mod saved;
 mod search;
 mod select;
+mod steps;
 mod tags;
 mod terminal;
 mod utility;
@@ -31,7 +34,7 @@ use oryn_words::{Language, tr};
 use crate::carry::Marks;
 use crate::details::{self, Details};
 use crate::files::{Files, Stand};
-use crate::folder::{Arrival, Folder, Open, Place, Tab, Travel};
+use crate::folder::{Arrival, Folder, Open, Place, Seek, Tab, Travel};
 use crate::header::{Header, Look};
 use crate::icons::Icons;
 use crate::kind::{archive_stem, is_app, is_picture};
@@ -48,6 +51,7 @@ use crate::settings_panel::{Held, Section, SettingsPanel};
 use crate::shortcuts::Keymap;
 use crate::sidebar::{self, PlaceGroup, Sidebar};
 use crate::status::Status;
+use crate::strip::Label;
 use crate::system::{MAC, folded};
 use crate::tags::{Tags, TagsPanel};
 use crate::terminal::Drawer;
@@ -63,6 +67,7 @@ pub use jobs::Unfinished;
 use pane::{Pane, Pick};
 use path::TypedPath;
 use quick::Quick;
+use steps::Hold;
 
 /// The least width that the files get, in one pane and in each of two. What
 /// stands beside them gives way.
@@ -172,6 +177,8 @@ pub struct Window {
     palette: Option<Palette>,
     programs: Vec<OwnCommand>,
     searches: Vec<KnownSearch>,
+    pins_aside: Vec<String>,
+    hold: Option<Hold>,
     running: Vec<(u64, String)>,
     drawer: Drawer,
     /// The size of the window at the last frame, and its pixels for a point.
@@ -431,6 +438,8 @@ impl Window {
             programs: Vec::new(),
             running: Vec::new(),
             searches: Vec::new(),
+            pins_aside: Vec::new(),
+            hold: None,
             drawer,
             size: ui.viewport(),
             scale: ui.scale(),
@@ -692,6 +701,11 @@ impl Window {
         let front = index == self.pane.current;
         let picks = self.pane.tabs[index].picks.clone();
         let arrival = self.pane.arrive(ui, index, folder);
+        if arrival.is_none() && self.seek_above(false, index) {
+            return;
+        }
+        let seek = self.pane.tabs[index].seek.take();
+        self.tell_found(seek);
         // It may have brought the hidden files into view.
         self.show_options(ui);
         match arrival {
@@ -730,12 +744,17 @@ impl Window {
             if in_view {
                 self.select_made_beside(ui);
             }
-        } else if let Some(arrival) = other.arrive(ui, index, folder)
-            && in_view
-        {
-            other.show_folder(ui, arrival);
-            self.show_path_beside(ui);
-            self.list_made();
+        } else if let Some(arrival) = other.arrive(ui, index, folder) {
+            let seek = other.tabs[index].seek.take();
+            if in_view {
+                other.show_folder(ui, arrival);
+                self.show_path_beside(ui);
+                self.list_made();
+            }
+            self.tell_found(seek);
+            self.show_status(ui);
+        } else {
+            self.seek_above(true, index);
         }
         self.list_again_beside();
     }
@@ -914,6 +933,7 @@ impl Window {
         pane.size_pictures(ui);
         pane.stand(ui, Stand::Hidden);
         self.lists.ask(pane.tab_mut(), Place::At(path), Travel::To);
+        pane.bring_pins(std::mem::take(&mut self.pins_aside));
         self.other = Some(pane);
     }
 
@@ -930,6 +950,9 @@ impl Window {
             Message::Visit(path) => self.visit(path),
             Message::Back => self.travel(Travel::Back),
             Message::Forward => self.travel(Travel::Forward),
+            Message::HoldStep(held) => self.hold_step(ui, held),
+            Message::ListSteps(travel) => self.list_steps(ui, travel),
+            Message::GoSteps(travel, count) => self.go_steps(travel, count),
             Message::Up => {
                 let open = self.pane.open();
                 // Above results is the folder that was searched.
@@ -953,16 +976,12 @@ impl Window {
                     self.update(ui, *message);
                 }
             }
-            Message::PickTab(index)
-                if index != self.pane.current && index < self.pane.tabs.len() =>
-            {
-                self.pane.leave_tab(ui);
-                self.pane.current = index;
-                self.show_tab(ui);
-            }
-            Message::PickTab(_) => {}
+            Message::PickTab(index) => self.bring_to_front(ui, index),
             Message::CloseTab(index) => self.close_tab(ui, index),
             Message::CloseThisTab => self.close_tab(ui, self.pane.current),
+            Message::ReopenTab => self.reopen_tab(ui),
+            Message::OnTab(index, act) => self.act_on_tab(ui, index, act),
+            Message::TabMenu { index, at } => self.open_tab_menu(ui, index, at),
             Message::Show(mode) => self.restyle(ui, FileView { mode, ..view }),
             Message::RowHeight(row) => self.restyle(ui, FileView { row, ..view }),
             Message::IconSize(size) => {
@@ -1287,12 +1306,24 @@ impl Window {
         }
     }
 
+    fn bring_to_front(&mut self, ui: &mut Ui, index: usize) {
+        if index != self.pane.current && index < self.pane.tabs.len() {
+            self.pane.leave_tab(ui);
+            self.pane.current = index;
+            self.show_tab(ui);
+        }
+    }
+
     fn close_tab(&mut self, ui: &mut Ui, index: usize) {
         if self.pane.tabs.len() < 2 || index >= self.pane.tabs.len() {
             return;
         }
+        if self.pane.is_pinned(index) {
+            return self.tell_pinned(ui);
+        }
         let front = index == self.pane.current;
         self.hold_tab(ui);
+        self.pane.leave_tab(ui);
         self.pane.remove_tab(index);
         if front {
             self.show_tab(ui);
@@ -1494,6 +1525,10 @@ impl Window {
         if let Some(results) = &mut self.pane.open_mut().results {
             results.look_again();
         }
+        if self.pane.tab().sleeps_at().is_some() {
+            self.travel(Travel::Forward);
+            self.pane.tab_mut().seek = Some(Seek::Closed);
+        }
         let arrival = self.pane.come_back();
         self.show_folder(ui, arrival);
         self.list_again();
@@ -1507,7 +1542,7 @@ impl Window {
 
     fn show_tabs(&self, ui: &mut Ui) {
         let tabs = &self.pane.tabs;
-        let labels: Vec<&str> = tabs.iter().map(|tab| tab.open.label()).collect();
+        let labels: Vec<Label> = tabs.iter().map(Label::of).collect();
         let list = self.pane.files.list();
         (self.parts.header.strip).show(ui, list, &labels, self.pane.current);
     }
@@ -1682,6 +1717,7 @@ impl App for Window {
         self.settle_quick(ui, info.time);
         self.begin_counts();
         self.settle_terminal(ui, info.time);
+        self.settle_steps(ui, info.time);
         let panes = std::iter::once(&mut self.pane).chain(&mut self.other);
         for pane in panes.filter(|pane| pane.shown) {
             pane.settle(ui, &self.tags, info.time);

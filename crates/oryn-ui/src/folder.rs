@@ -612,6 +612,14 @@ struct Stop {
 }
 
 impl Stop {
+    fn at(path: String) -> Stop {
+        Stop {
+            path,
+            offset: 0.,
+            cursor: None,
+        }
+    }
+
     fn of(open: &Open, offset: f32) -> Stop {
         let cursor = open.selection.cursor.filter(|_| !open.selection.gap);
         Stop {
@@ -637,6 +645,12 @@ pub(crate) enum Travel {
     Stay,
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Seek {
+    Closed,
+    Above(String),
+}
+
 #[derive(Default)]
 pub(crate) struct Tab {
     pub open: Open,
@@ -646,6 +660,9 @@ pub(crate) struct Tab {
     pub trouble: Option<String>,
     /// The file to select in the folder that was asked for.
     pub picks: Option<String>,
+    pub seek: Option<Seek>,
+    pub pin: Option<String>,
+    pub skips: usize,
     back: Vec<Stop>,
     forward: Vec<Stop>,
     /// The listing the tab waits for.
@@ -662,6 +679,42 @@ pub(crate) struct Arrival {
 }
 
 impl Tab {
+    pub fn asleep(home: String) -> Tab {
+        Tab {
+            forward: vec![Stop::at(home.clone())],
+            pin: Some(home),
+            ..Tab::default()
+        }
+    }
+
+    pub fn sleeps_at(&self) -> Option<&str> {
+        let still = self.waits.is_none() && self.trouble.is_none() && !self.open.is_here();
+        let stop = self.forward.last().filter(|_| still)?;
+        Some(&stop.path)
+    }
+
+    pub fn close(mut self) -> Option<Tab> {
+        if self.open.is_here() {
+            self.forward.push(Stop::of(&self.open, self.open.offset));
+        } else if !self.asked.is_empty() {
+            let ends_there = |stop: &Stop| stop.path == self.asked;
+            if !self.forward.last().is_some_and(ends_there) {
+                self.forward.push(Stop::at(self.asked));
+            }
+        } else if self.forward.is_empty() {
+            return None;
+        }
+        Some(Tab {
+            back: self.back,
+            forward: self.forward,
+            ..Tab::default()
+        })
+    }
+
+    pub fn skip_back(&mut self, path: &str) {
+        self.back.pop_if(|stop| stop.path == path);
+    }
+
     pub fn shift(&mut self, open: Open, stale: bool, offset: f32) -> (Open, bool) {
         let listed = matches!(self.waits.take(), Some((_, Travel::Stay)));
         let was_stale = std::mem::replace(&mut self.stale, stale) || listed;
@@ -677,7 +730,7 @@ impl Tab {
         self.stale =
             travel != Travel::Stay && (self.stale || matches!(self.waits, Some((_, Travel::Stay))));
         self.waits = Some((ticket, travel));
-        self.picks = None;
+        (self.picks, self.seek, self.skips) = (None, None, 0);
     }
 
     /// The path of the open folder, or of the one that was searched, or of the
@@ -754,12 +807,17 @@ impl Tab {
 
     /// Where Back or Forward leads.
     pub fn next(&self, travel: Travel) -> Option<Place> {
+        let path = self.steps(travel).next()?;
+        Some(Place::At(path.into()))
+    }
+
+    pub fn steps(&self, travel: Travel) -> impl Iterator<Item = &str> {
         let stops = match travel {
-            Travel::Back => &self.back,
-            Travel::Forward => &self.forward,
-            Travel::To | Travel::Stay => return None,
+            Travel::Back => &self.back[..],
+            Travel::Forward => &self.forward[..],
+            Travel::To | Travel::Stay => &[],
         };
-        stops.last().map(|stop| Place::At(stop.path.clone()))
+        stops.iter().rev().map(|stop| &stop.path[..])
     }
 
     /// Takes the answer the tab waited for. A folder that could not be read
@@ -772,14 +830,15 @@ impl Tab {
     ) -> Option<Arrival> {
         let (_, travel) = self.waits.take()?;
         let picks = self.picks.take();
+        let skips = std::mem::take(&mut self.skips);
         let folder = match folder {
             Ok(folder) => folder,
             Err(why) => {
                 self.trouble = Some(why);
                 // The next step goes past it.
                 match travel {
-                    Travel::Back => drop(self.back.pop()),
-                    Travel::Forward => drop(self.forward.pop()),
+                    Travel::Back => drop(self.back.remove(self.back.len() - 1 - skips)),
+                    Travel::Forward => drop(self.forward.remove(self.forward.len() - 1 - skips)),
                     Travel::To | Travel::Stay => {}
                 }
                 return None;
@@ -788,9 +847,16 @@ impl Tab {
         self.trouble = None;
         let was_stale = std::mem::take(&mut self.stale);
         let mut open = Open::new(folder, arrangement);
+        let mut passed = Vec::new();
         let stop = match travel {
-            Travel::Back => self.back.pop(),
-            Travel::Forward => self.forward.pop(),
+            Travel::Back => {
+                passed = self.back.split_off(self.back.len() - skips);
+                self.back.pop()
+            }
+            Travel::Forward => {
+                passed = self.forward.split_off(self.forward.len() - skips);
+                self.forward.pop()
+            }
             Travel::To | Travel::Stay => {
                 // The same folder again is no step.
                 if self.open.path() != open.path() {
@@ -812,9 +878,10 @@ impl Tab {
             .filter(|_| travel == Travel::To)
             .and_then(|left| step_below(open.path(), &left.path))
             .map(here);
+        let passed = passed.into_iter().rev();
         match travel {
-            Travel::Back => self.forward.extend(left),
-            Travel::Forward => self.back.extend(left),
+            Travel::Back => self.forward.extend(left.into_iter().chain(passed)),
+            Travel::Forward => self.back.extend(left.into_iter().chain(passed)),
             Travel::To | Travel::Stay => self
                 .back
                 .extend(left.filter(|left| left.path != open.path())),

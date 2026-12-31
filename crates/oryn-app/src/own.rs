@@ -3,10 +3,11 @@ use std::sync::{Mutex, PoisonError};
 
 use oryn_core::frecency::Frecency;
 use oryn_core::keymap;
+use oryn_core::pinned_tabs::PinnedTabs;
 use oryn_core::plain_error::plain_error;
 use oryn_core::recent::now_ms;
 use oryn_core::user_commands::{Place, Running, UserCommand, UserCommands};
-use oryn_ui::host::{KeepCommands, KeepFolders, Started};
+use oryn_ui::host::{KeepCommands, KeepFolders, KeepTabs, Started};
 use oryn_ui::{OwnCommand, RunAt, ShortcutChange, Shortcuts};
 use oryn_words::tr;
 
@@ -133,6 +134,26 @@ impl SavedFolders {
     }
 }
 
+pub struct SavedTabs(PathBuf);
+
+impl SavedTabs {
+    pub fn here() -> Option<SavedTabs> {
+        PinnedTabs::path().map(SavedTabs)
+    }
+}
+
+impl KeepTabs for SavedTabs {
+    fn read(&self) -> [Vec<PathBuf>; 2] {
+        let PinnedTabs { left, right } = PinnedTabs::load_from(&self.0);
+        [left, right]
+    }
+
+    fn keep(&self, [left, right]: [Vec<PathBuf>; 2]) -> Result<(), String> {
+        let saved = PinnedTabs { left, right }.save_to(&self.0);
+        saved.map_err(|error| plain_error(&error.to_string()))
+    }
+}
+
 impl KeepFolders for SavedFolders {
     fn visited(&self, folder: &Path) {
         let _ = self.change(|folders| folders.visit(folder, now_ms()));
@@ -247,6 +268,23 @@ mod tests {
         assert!(!program.has_ended());
         program.stop();
         assert_eq!(end(program).as_deref(), Some("Stopped “Long”."));
+    }
+
+    #[test]
+    fn the_pinned_tabs_of_the_old_window_are_there_and_can_be_changed() {
+        let room = Room::new("own-tabs");
+        let file = room.0.join("pinned_tabs.json");
+        let kept = SavedTabs(file.clone());
+        assert!(kept.read().iter().all(Vec::is_empty));
+        std::fs::write(&file, r#"{"left":["/a"],"right":["/b","/c"]}"#).expect("a file");
+        let [left, right] = kept.read();
+        assert_eq!(left, [PathBuf::from("/a")]);
+        assert_eq!(right, [PathBuf::from("/b"), PathBuf::from("/c")]);
+        let pinned = [right, left];
+        assert_eq!(kept.keep(pinned.clone()), Ok(()));
+        assert_eq!(kept.read(), pinned);
+        let nowhere = SavedTabs(file.join("inside.json"));
+        assert!(nowhere.keep(pinned).is_err());
     }
 
     #[test]

@@ -2975,6 +2975,106 @@ fn folders_are_counted_when_they_are_opened_and_forgotten_when_asked() {
     assert!(desk.shows("The folders are not forgotten. There are none"));
 }
 
+#[derive(Default)]
+struct KeptFiles(Mutex<Vec<(PathBuf, bool)>>);
+
+impl KeepFiles for KeptFiles {
+    fn used(&self, files: &[PathBuf], changed: bool) {
+        let used = files.iter().map(|file| (file.clone(), changed));
+        self.0.lock().unwrap().extend(used);
+    }
+
+    fn forget(&self) -> Result<(), String> {
+        match self.0.lock().unwrap().drain(..).count() {
+            0 => Err("There are none".into()),
+            _ => Ok(()),
+        }
+    }
+}
+
+#[test]
+fn files_that_are_used_are_kept_and_forgotten_when_asked() {
+    let mut desk = Desk::new();
+    desk.wait_for(" item");
+    assert!(!desk.shows("Recent"));
+    let kept = Arc::new(KeptFiles::default());
+    desk.browser.files = Some(kept.clone());
+    desk.browser
+        .show_settings(&mut desk.ui, Settings::default());
+    desk.frame();
+    let tree = desk.ui.access_tree();
+    assert!(tree.iter().any(|n| n.label == "Recent"));
+    desk.browser.openers = Some(Arc::new(Opened::default()));
+    let root = std::env::temp_dir().join(format!("oryn-used-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let file = root.join("new.txt");
+    let folder = root.to_string_lossy().into_owned();
+    let name = "new.txt".into();
+    let make = Work::NewFile { folder, name };
+    let edit = Work::OpenInEditor(vec![file.clone()]);
+    let with = Work::OpenWith {
+        files: vec![file.clone()],
+        program: "gimp".into(),
+    };
+    for (work, changed) in [(make, true), (edit, false), (with, false)] {
+        desk.browser.work(&mut desk.ui, work);
+        let end = Instant::now() + Duration::from_secs(20);
+        while kept.0.lock().unwrap().last() != Some(&(file.clone(), changed)) {
+            assert!(Instant::now() < end, "it is not kept");
+            thread::sleep(Duration::from_millis(2));
+            desk.frame();
+        }
+        kept.0.lock().unwrap().clear();
+    }
+    std::fs::remove_dir_all(root).unwrap();
+    kept.used(&[file], false);
+    desk.browser.window.say(&mut desk.ui, "");
+    desk.browser.work(&mut desk.ui, Work::ForgetRecent);
+    assert!(!desk.shows("The lists are not cleared"));
+    desk.browser.work(&mut desk.ui, Work::ForgetRecent);
+    assert!(desk.shows("The lists are not cleared. There are none"));
+}
+
+#[derive(Default)]
+struct KeptTabs(Mutex<[Vec<PathBuf>; 2]>);
+
+impl KeepTabs for KeptTabs {
+    fn read(&self) -> [Vec<PathBuf>; 2] {
+        self.0.lock().unwrap().clone()
+    }
+
+    fn keep(&self, pinned: [Vec<PathBuf>; 2]) -> Result<(), String> {
+        if pinned[0].is_empty() {
+            return Err("The disk is full".into());
+        }
+        *self.0.lock().unwrap() = pinned;
+        Ok(())
+    }
+}
+
+#[test]
+fn pinned_tabs_are_kept_and_there_again() {
+    let mut desk = Desk::new();
+    desk.wait_for(" item");
+    desk.browser.show_pins(&mut desk.ui);
+    desk.browser.keep_pins(&mut desk.ui, Default::default());
+    let kept = Arc::new(KeptTabs::default());
+    desk.browser.tabs = Some(kept.clone());
+    let pinned = [vec!["/some/Plans".into()], vec!["/other".into()]];
+    let work = Work::KeepPins(pinned);
+    desk.browser.work(&mut desk.ui, work);
+    assert_eq!(kept.read()[0], [PathBuf::from("/some/Plans")]);
+    assert_eq!(kept.read()[1], [PathBuf::from("/other")]);
+    let work = Work::KeepPins(Default::default());
+    desk.browser.work(&mut desk.ui, work);
+    assert!(desk.shows("The pinned tabs will not be here next time. The disk is full"));
+    desk.press("escape");
+    desk.browser.show_pins(&mut desk.ui);
+    desk.frame();
+    let tree = desk.ui.access_tree();
+    assert!(tree.iter().any(|n| n.label == "Plans, pinned"));
+}
+
 #[test]
 fn a_window_that_keeps_nothing_says_so() {
     let mut desk = Desk::new();

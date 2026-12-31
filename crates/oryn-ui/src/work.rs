@@ -138,6 +138,8 @@ pub enum Work {
         most: usize,
     },
     ForgetFolders,
+    ForgetRecent,
+    KeepPins([Vec<String>; 2]),
     /// Keep these changes of the shortcuts, each with its keys or with none for
     /// the usual ones. The answer goes to [`Window::set_shortcuts`].
     ///
@@ -354,6 +356,8 @@ impl Work {
             | Work::Leave
             | Work::FindOften { .. }
             | Work::ForgetFolders
+            | Work::ForgetRecent
+            | Work::KeepPins(_)
             | Work::SetKeys(_)
             | Work::PutCommand { .. }
             | Work::DropCommand(_)

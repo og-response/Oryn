@@ -30,12 +30,17 @@ impl Window {
         if let Some(other) = self.other.as_mut().filter(|other| other.shown) {
             other.show_state(ui);
         }
-        if !self.pane.open().is_results() {
-            self.pane.add_tab(ui);
-        }
         let results = Results::new(ticket, search);
         *self.pane.open_mut() = Open::searched(trail, results, now);
         self.show_tab(ui);
+    }
+
+    pub(super) fn make_room(&mut self, ui: &mut Ui, index: Option<usize>) {
+        if let Some(index) = index {
+            self.pane.insert_tab(ui, index, Tab::default());
+        } else if !self.pane.open().is_results() {
+            self.pane.add_tab(ui);
+        }
     }
 
     pub(super) fn open_beside_results(

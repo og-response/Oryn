@@ -13,6 +13,7 @@ mod parts;
 mod pictures;
 mod properties;
 mod read;
+mod recent;
 mod remakes;
 mod seals;
 mod searches;

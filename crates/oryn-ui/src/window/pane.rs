@@ -5,6 +5,7 @@ use std::time::Instant;
 use organza::{Image, Ui};
 use organza_files::SortKey;
 
+use super::closed::ClosedTabs;
 use super::columns::Columns;
 use super::{has_picture, picture_request, pixels};
 use crate::details;
@@ -22,6 +23,7 @@ pub(super) struct Pane {
     pub tabs: Vec<Tab>,
     /// The tab in front.
     pub current: usize,
+    pub closed: ClosedTabs,
     pub files: Files,
     pub view: FileView,
     /// Whether it is on the screen. While it is not, the tab in front keeps
@@ -50,6 +52,7 @@ impl Pane {
         Pane {
             tabs: vec![Tab::default()],
             current: 0,
+            closed: ClosedTabs::default(),
             files,
             view: FileView {
                 icon: view.icon.clamp(ICON.0, ICON.1),
@@ -221,6 +224,7 @@ impl Pane {
         for tab in &mut self.tabs {
             tab.tag_renamed(from, to);
         }
+        self.closed.tag_renamed(from, to);
     }
 
     /// Keeps how far the tab in front is scrolled.
@@ -261,12 +265,13 @@ impl Pane {
     /// Puts a tab without a folder in front, next to the one that was there.
     pub fn add_tab(&mut self, ui: &Ui) {
         self.leave_tab(ui);
-        self.current += 1;
+        self.current = (self.current + 1).max(self.pinned());
         self.tabs.insert(self.current, Tab::default());
     }
 
     pub fn remove_tab(&mut self, index: usize) {
-        self.tabs.remove(index);
+        let tab = self.tabs.remove(index);
+        self.closed.keep(index, tab);
         if index < self.current || self.current == self.tabs.len() {
             self.current -= 1;
         }

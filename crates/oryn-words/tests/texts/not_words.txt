@@ -60,6 +60,15 @@ SortBySize
 ToggleHidden
 NewTab
 CloseTab
+ReopenTab
+ShowRecent
+GoBackTo
+GoForwardTo
+PinTab
+UnpinTab
+BackToPinnedFolder
+CloseOtherTabs
+CloseTabsRight
 TogglePanes
 SwitchPane
 ToggleSidebar

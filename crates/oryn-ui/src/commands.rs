@@ -1,11 +1,13 @@
 use organza_files::SortKey;
 use oryn_words::{later, translated};
 
+use crate::folder::Travel;
 use crate::icons::Glyph;
 use crate::message::Message;
 use crate::path_form::PathForm;
 use crate::saved::SavedAct;
 use crate::system::{MAC, WINDOWS};
+use crate::tab_act::TabAct;
 use crate::tags_dialog::TagEdit;
 use crate::view::Mode;
 
@@ -428,6 +430,20 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::Forward,
     ),
     command(
+        "GoBackTo",
+        later!("Go back to…"),
+        Glyph::Back,
+        &[],
+        || Message::ListSteps(Travel::Back),
+    ),
+    command(
+        "GoForwardTo",
+        later!("Go forward to…"),
+        Glyph::Forward,
+        &[],
+        || Message::ListSteps(Travel::Forward),
+    ),
+    command(
         "GoParent",
         later!("Parent folder"),
         Glyph::Folder,
@@ -530,6 +546,13 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::OpenTrash,
     ),
     command(
+        "ShowRecent",
+        later!("Show recent files and folders"),
+        Glyph::Clock,
+        &[],
+        || Message::OpenRecent,
+    ),
+    command(
         "ShowReplace",
         later!("Replace text…"),
         Glyph::Pencil,
@@ -601,6 +624,44 @@ pub(crate) const COMMANDS: &[Command] = &[
         Glyph::Close,
         &["cmd-w"],
         || Message::CloseThisTab,
+    ),
+    command(
+        "ReopenTab",
+        later!("Reopen closed tab"),
+        Glyph::Undo,
+        &["cmd-shift-t"],
+        || Message::ReopenTab,
+    ),
+    command("PinTab", later!("Pin this tab"), Glyph::Pin, &[], || {
+        Message::OnTab(None, TabAct::Pin)
+    }),
+    command(
+        "UnpinTab",
+        later!("Unpin this tab"),
+        Glyph::Pin,
+        &[],
+        || Message::OnTab(None, TabAct::Unpin),
+    ),
+    command(
+        "BackToPinnedFolder",
+        later!("Back to the pinned folder"),
+        Glyph::Folder,
+        &[],
+        || Message::OnTab(None, TabAct::GoHome),
+    ),
+    command(
+        "CloseOtherTabs",
+        later!("Close the other tabs"),
+        Glyph::Close,
+        &[],
+        || Message::OnTab(None, TabAct::CloseOthers),
+    ),
+    command(
+        "CloseTabsRight",
+        later!("Close the tabs to the right"),
+        Glyph::Close,
+        &[],
+        || Message::OnTab(None, TabAct::CloseRight),
     ),
     command(
         "TogglePanes",

@@ -8,6 +8,7 @@ use organza::{NodeId, Ui};
 use organza_files::local_time;
 use oryn_words::{later, tr, translated};
 
+use super::closed::Run;
 use super::utility::single_file;
 use super::{Kit, Window};
 use crate::clash::ClashDialog;
@@ -26,7 +27,6 @@ use crate::properties::ExamineRequest;
 use crate::remake::{RemakeDialog, can_remake};
 use crate::rename::RenameDialog;
 use crate::rights::RightsPart;
-use crate::saved::KnownSearch;
 use crate::seal::is_sealed;
 use crate::seal::{Locked, Solver};
 use crate::search::{Search, SearchDialog};
@@ -70,7 +70,7 @@ pub(super) struct Jobs {
     /// last search.
     pub ticket: u32,
     pub target: Option<u32>,
-    pub runs: Option<(u32, KnownSearch)>,
+    pub runs: Vec<Run>,
     /// A question of the host that waits for the dialog to close.
     clashes: Option<Clashes>,
     locked: Option<(Locked, Solver)>,
@@ -429,6 +429,7 @@ impl Window {
             Message::DiskSpace => return self.open_space(ui),
             Message::CompareFolders => return self.open_compare(ui),
             Message::OpenTrash => return self.open_trash(ui),
+            Message::OpenRecent => return self.open_recent(ui),
             Message::OpenGit => return self.open_changes(ui),
             Message::OpenHistory => return self.open_history(ui),
             Message::ReplaceText => return self.open_replace(ui),
@@ -571,6 +572,7 @@ impl Window {
                 let trail = std::mem::take(&mut dialog.trail);
                 let search = dialog.search.clone();
                 self.close_dialog(ui);
+                self.make_room(ui, None);
                 self.show_results(ui, ticket, trail, search, now);
                 self.ask_next(ui);
             }

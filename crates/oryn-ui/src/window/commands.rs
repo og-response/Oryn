@@ -68,6 +68,7 @@ impl Window {
             | Message::MarkFile
             | Message::AskMask { selects: true } => !open.order.is_empty(),
             Message::Back => tab.next(Travel::Back).is_some(),
+            Message::ListSteps(travel) => tab.next(*travel).is_some(),
             Message::Forward => tab.next(Travel::Forward).is_some(),
             Message::Up => open.trail.len() > if results { 0 } else { 1 },
             Message::OpenSearch => open.is_folder() || results,
@@ -75,7 +76,11 @@ impl Window {
             Message::StopSearch => self.searching().is_some(),
             Message::ToggleHidden => !results,
             Message::NewTab => !open.root().is_empty(),
-            Message::CloseThisTab => self.pane.tabs.len() > 1,
+            Message::ReopenTab => !self.pane.closed.is_empty(),
+            Message::OnTab(index, act) => self.can_on_tab(*index, *act),
+            Message::CloseThisTab => {
+                self.pane.tabs.len() > 1 && !self.pane.is_pinned(self.pane.current)
+            }
             Message::TogglePanes => self.beside.two_fit,
             Message::SwitchPane => self.other.as_ref().is_some_and(|other| other.shown),
             Message::ToggleTerminal => self.drawer.is_offered(),
