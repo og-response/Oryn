@@ -25,6 +25,8 @@ pub struct Settings {
     /// would choose, as with the environment variable `ORYN_NO_UPDATE_CHECK`.
     pub updates: Option<bool>,
     pub compare: Comparer,
+    pub editor: String,
+    pub openers: Vec<String>,
     /// The programs that can compare files, the one that
     /// [`Comparer::Automatic`] takes first. None while the host looks for them.
     pub comparers: Option<Vec<String>>,
@@ -69,6 +71,7 @@ impl Settings {
             }
             Setting::Updates(on) => self.updates = Some(*on),
             Setting::Compare(with) => self.compare = with.clone(),
+            Setting::Editor(line) => self.editor.clone_from(line),
             Setting::Toolbar(place) => self.toolbar = *place,
             Setting::Shortcuts(on) => self.shortcuts = *on,
             Setting::PanePaths(on) => self.pane_paths = *on,
@@ -215,6 +218,7 @@ pub enum Setting {
     Group(SideGroup, bool),
     Updates(bool),
     Compare(Comparer),
+    Editor(String),
     Toolbar(ToolbarPlace),
     Shortcuts(bool),
     PanePaths(bool),

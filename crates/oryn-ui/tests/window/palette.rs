@@ -385,6 +385,12 @@ fn pressed(stage: &mut Stage, name: &str) {
     stage.settle();
 }
 
+fn act(stage: &mut Stage, label: &str) {
+    let button = stage.button(label).id;
+    stage.ui.access_press(button);
+    stage.settle();
+}
+
 fn key_of(stage: &Stage, name: &str) -> String {
     let label = format!("Shortcut of {name}: ");
     let mut tree = stage.ui.access_tree().into_iter();
@@ -430,12 +436,12 @@ fn a_press_sets_another_shortcut() {
     assert_eq!(works(&mut stage), [Work::SetKeys(vec![change])]);
     keep(&mut stage, &[("oryn::RenameItem", &["f12"])]);
     assert_eq!(key_of(&stage, "Rename"), "F12");
-    stage.click("Reset the shortcut of Rename");
+    act(&mut stage, "Reset the shortcut of Rename");
     let change = set("oryn::RenameItem", None);
     assert_eq!(works(&mut stage), [Work::SetKeys(vec![change.clone()])]);
     stage.click("Reset all");
     assert_eq!(works(&mut stage), [Work::SetKeys(vec![change])]);
-    stage.click("Remove the shortcut of Rename");
+    act(&mut stage, "Remove the shortcut of Rename");
     let change = set("oryn::RenameItem", Some(&[]));
     assert_eq!(works(&mut stage), [Work::SetKeys(vec![change])]);
     keep(&mut stage, &[("oryn::RenameItem", &[])]);

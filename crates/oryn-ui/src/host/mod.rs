@@ -2,6 +2,7 @@ mod again;
 mod browser;
 mod drives;
 mod held;
+mod openers;
 mod own;
 mod packed;
 mod picture;
@@ -45,6 +46,7 @@ pub use organza::Image;
 
 pub use browser::{Browser, home, list};
 pub use drives::{Drives, drives};
+pub use openers::Openers;
 #[cfg(target_os = "macos")]
 pub use organza_macos::PageAlloc;
 pub use own::{KeepCommands, KeepFolders, Started};
@@ -65,6 +67,7 @@ pub struct Start {
     pub edit: Option<Edit>,
     pub comparers: Option<FindComparers>,
     pub compare: Option<Compare>,
+    pub openers: Option<Arc<dyn Openers>>,
     pub examine: Option<Examine>,
     pub permit: Option<Permit>,
     pub tags: Option<Arc<dyn KeepTags>>,

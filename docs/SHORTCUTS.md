@@ -28,6 +28,7 @@ These are the keys that Oryn starts with. Keyboard shortcuts in Settings changes
 | Ctrl+\`, F9 | Ctrl+\`, F9 | Open and close the terminal; F9 goes to a program that runs in it |
 | Tab | Tab | Go to the other pane, from the files of one of two panes; else to the next control, past the pane that is not active |
 | Shift+Tab | Shift+Tab | Go to the control before; the pane that is not active is passed |
+| F4 | F4 | Open the selected files in the text editor |
 | F5, F6 | F5, F6 | Copy or move to a folder whose path you type or choose; with two panes it starts as the folder of the other one |
 | Ctrl+C, Ctrl+V | Cmd+C, Cmd+V | Copy, paste |
 | Ctrl+X, then Ctrl+V | Cmd+C, then Cmd+Option+V | Move here |

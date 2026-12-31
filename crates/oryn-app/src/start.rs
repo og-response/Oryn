@@ -32,6 +32,7 @@ use crate::checks::DiskChecks;
 use crate::draft;
 use crate::drives::DiskDrives;
 use crate::git::DiskRepositories;
+use crate::openers::SystemOpeners;
 use crate::own::{SavedCommands, SavedFolders, keep_keys};
 use crate::parts::DiskParts;
 use crate::pictures::SavedPictures;
@@ -93,6 +94,8 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
             updates: can_look.then_some(settings.check_updates),
             compare: shown_comparer(settings.compare_with),
             comparers: None,
+            editor: settings.editor,
+            openers: settings.open_with,
             toolbar: shown_place(settings.toolbar_place),
             shortcuts: settings.toolbar_shortcuts,
             pane_paths: settings.path_bar_per_pane,
@@ -109,6 +112,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
         compare: Some(Arc::new(|files, with| {
             compare(files, &saved_comparer(with), Places::here)
         })),
+        openers: Some(Arc::new(SystemOpeners::here())),
         examine: Some(Arc::new(examine)),
         permit: Some(Arc::new(permit)),
         tags: Some(Arc::new(SavedTags::here())),
@@ -174,6 +178,12 @@ fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
                 check_command(line).map_err(io::Error::other)?;
             }
             Settings::save_compare_with(file, &saved_comparer(with))
+        }
+        Setting::Editor(line) => {
+            if !line.is_empty() {
+                check_command(line).map_err(io::Error::other)?;
+            }
+            Settings::save_editor(file, line)
         }
         Setting::Toolbar(place) => Settings::save_toolbar_place(file, saved_place(*place)),
         Setting::Shortcuts(on) => Settings::save_toolbar_shortcuts(file, *on),

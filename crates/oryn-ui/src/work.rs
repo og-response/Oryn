@@ -56,6 +56,11 @@ impl Selected {
 pub enum Work {
     /// Open the files in the applications that are made for them.
     Open(Selected),
+    OpenWith {
+        files: Vec<PathBuf>,
+        program: String,
+    },
+    OpenInEditor(Vec<PathBuf>),
     /// Say whether two files have the same content, and open them in the program
     /// for that when they do not, the first one on the left. The host answers
     /// with [`Window::say`].
@@ -339,6 +344,9 @@ impl Work {
             | Work::PutTag { .. }
             | Work::DropTag(_)
             | Work::StopRun(_) => true,
+            Work::OpenWith { files, .. } | Work::OpenInEditor(files) => {
+                files.iter().all(|file| file.is_absolute())
+            }
             Work::Again(again) => again.to.is_absolute(),
             Work::Run { at, .. } => at.folder.is_absolute(),
         }

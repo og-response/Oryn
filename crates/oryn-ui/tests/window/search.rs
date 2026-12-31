@@ -645,6 +645,9 @@ pub fn is_harmless(work: &Work) -> bool {
         Work::Compare(files) => files.iter().all(
             |file| matches!(file, Place::Inside { parent, .. } if parent.starts_with("/home/")),
         ),
+        Work::OpenWith { files, .. } | Work::OpenInEditor(files) => {
+            files.iter().all(|file| file.is_absolute())
+        }
         Work::Search { .. } | Work::FindComparers | Work::Set(_) => true,
         Work::FindOften { .. } | Work::ForgetFolders | Work::SetKeys(_) => true,
         Work::PutCommand { .. }

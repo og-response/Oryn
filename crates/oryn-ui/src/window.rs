@@ -562,6 +562,10 @@ impl Window {
         }
     }
 
+    pub fn set_openers(&mut self, openers: Vec<String>) {
+        self.settings.openers = openers;
+    }
+
     /// Changes how the window looks. Another theme builds the window again.
     pub fn set_view(&mut self, ui: &mut Ui, view: View) {
         self.close_panel(ui);
@@ -1043,6 +1047,16 @@ impl Window {
                     self.jobs.ask(Work::Set(Setting::Compare(with)));
                 }
             }
+            Message::TypeEditor => {
+                if let Some(panel) = &self.settings_panel {
+                    panel.show_editor(ui);
+                }
+            }
+            Message::KeepEditor => {
+                if let Some(line) = self.settings_panel.as_ref().and_then(|p| p.editor(ui)) {
+                    self.jobs.ask(Work::Set(Setting::Editor(line)));
+                }
+            }
             Message::OpenPalette { folders } => self.open_palette(ui, folders),
             Message::InPalette(message) => self.in_palette(ui, message),
             Message::OpenShortcuts => self.open_shortcuts(ui),
@@ -1180,6 +1194,7 @@ impl Window {
             let state = menus::FilesState {
                 favourite: folder,
                 two,
+                files: self.can(&Message::OpenWith),
                 leads: self.can(&Message::ShowTarget),
                 several: count > 1 && self.can(&Message::Gather),
                 archives: jobs::are_archives(open),

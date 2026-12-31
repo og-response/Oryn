@@ -2018,6 +2018,50 @@ fn a_window_without_a_program_around_it_says_that_it_does_not_compare() {
     assert!(desk.shows("This window does not compare files"));
 }
 
+#[derive(Default)]
+struct Opened(Mutex<Vec<(String, usize)>>);
+
+impl Openers for Opened {
+    fn open_with(&self, program: &str, files: &[PathBuf]) -> Result<Vec<String>, String> {
+        let mut opened = self.0.lock().expect("the list");
+        opened.push((program.into(), files.len()));
+        Ok(opened.iter().map(|(name, _)| name.clone()).collect())
+    }
+
+    fn edit(&self, editor: &str, _: &[PathBuf]) -> Result<(), String> {
+        Err(format!("Cannot start “{editor}”"))
+    }
+}
+
+#[test]
+fn files_open_in_another_program_and_in_the_editor_of_the_settings() {
+    let mut desk = Desk::new();
+    let files = vec![home().join("a.txt")];
+    let edit = Work::OpenInEditor(files.clone());
+    let with = |program: &str| Work::OpenWith {
+        files: files.clone(),
+        program: program.into(),
+    };
+    for work in [edit.clone(), with("gimp")] {
+        desk.browser.work(&mut desk.ui, work);
+        desk.frame();
+        assert!(desk.shows("This window opens no other programs"));
+        desk.browser.window.say(&mut desk.ui, "");
+    }
+    let opened = Arc::new(Opened::default());
+    desk.browser.openers = Some(opened.clone());
+    desk.browser.set = Some(Box::new(|_| Ok(())));
+    let editor = Setting::Editor("kate".into());
+    desk.browser.work(&mut desk.ui, Work::Set(editor));
+    desk.browser.work(&mut desk.ui, with("gimp"));
+    desk.browser.work(&mut desk.ui, edit);
+    desk.wait_for("Cannot start “kate”");
+    wait_until(&mut desk, "it is remembered", |desk| {
+        desk.browser.settings.openers == ["gimp"]
+    });
+    assert_eq!(*opened.0.lock().expect("the list"), [("gimp".into(), 1)]);
+}
+
 #[test]
 fn programs_that_come_late_leave_why_a_setting_is_not_kept() {
     let mut desk = Desk::new();

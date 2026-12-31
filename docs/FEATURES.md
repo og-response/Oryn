@@ -90,6 +90,7 @@ Ctrl+3, or Columns in the View panel, shows each folder on the way to the open o
 - Copy the path (Ctrl+Shift+C, or Cmd+Option+C on macOS), in the menu of files and of the open folder, copies whole paths, one in a line. The list of all commands (Ctrl+P) has the other forms: the name, the name without its ending, the folder, the path in quotes for a terminal, a file URL, the path from the folder of the other pane, and on Windows the path with forward slashes.
 - Duplicate (Shift+F5), in the menu of files, puts a copy of each beside it, with a number in its name.
 - New folder with the selection, in the menu of several files, moves them into a new folder. Its name starts as what the names of the files have in common, such as `Trip` for `Trip 1.jpg` and `Trip 2.jpg`. Undo brings them back and takes the folder away.
+- Open with…, in the menu of files, opens them in the program whose name you type, and offers the last ones again. On macOS that is the name of an app, on Windows and Linux a command such as `gimp`, or a path in quotes. F4 opens each selected file in the text editor: the one from Settings, Programs and keys, or that of the system.
 - Make a link, in the list of all commands (Ctrl+P), puts a symbolic link beside each selected file or folder, such as `Report link.pdf`. Windows allows that only in Developer Mode or for an administrator, and Oryn says so. Show what the link leads to, in the menu of a link, goes to that file or folder.
 - Extract here, in the menu of an archive, puts what is in it into a new folder beside it. It takes ZIP, 7z, TAR, TAR.GZ, TAR.BZ2, TAR.XZ and TAR.ZST, one or several at once. Nothing is written outside the new folder: an item whose name or link leads out of it is left out and named, and so are devices and pipes. An archive that is damaged, or unpacks to far more than its size, is refused. Files from a downloaded archive keep the mark that they come from the internet, on macOS and Windows. Archives with a password cannot be extracted yet.
 - Compress, in the menu of the files, makes a ZIP of them. Compress as… asks for the name, for ZIP, TAR.GZ, TAR.XZ or TAR.ZST, and for Fast, Normal or Smallest. A name that is taken gets a number.
@@ -272,6 +273,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), archives with a password, some tools, and F4 for the editor.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), archives with a password and some tools.
 
 Your settings, tags, favourites and saved servers stay on the disk.

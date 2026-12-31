@@ -6,6 +6,7 @@ mod checks;
 mod draft;
 mod drives;
 mod git;
+mod openers;
 mod own;
 mod parts;
 mod pictures;

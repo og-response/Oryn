@@ -78,6 +78,11 @@ pub(crate) enum Message {
     Turn(Turn),
     /// Compare files with this, or show the field for a command of the user.
     CompareWith(Comparer),
+    TypeEditor,
+    KeepEditor,
+    OpenWith,
+    OpenInEditor,
+    TakeProgram(String),
     OwnCommand,
     /// The command in the field changed, or is to be kept.
     TypeCommand,
@@ -325,7 +330,7 @@ impl Message {
             Message::CompareFiles | Message::OpenSearch | Message::CopyPath(_) => false,
             Message::Checksums | Message::FindDuplicates | Message::FindEmptyFolders => false,
             Message::DiskSpace | Message::CountFolders | Message::CompareFolders => false,
-            Message::ShowTarget => false,
+            Message::ShowTarget | Message::OpenWith | Message::OpenInEditor => false,
             Message::ReplaceText | Message::OpenGit | Message::OpenHistory => false,
             other => !other.changes_files(),
         }

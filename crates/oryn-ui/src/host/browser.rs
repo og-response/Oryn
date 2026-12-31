@@ -38,8 +38,8 @@ use super::work::pace::Ways;
 use super::work::{News, Task, Tools, Worker, why};
 use super::{
     Archives, CheckCopies, Compare, Edit, Examine, Find, FindComparers, KeepCommands, KeepFolders,
-    KeepKeys, KeepPictures, KeepSearches, KeepTags, Look, Newer, Parts, Permit, Pin, Read, Remakes,
-    Repositories, Seals, Set, Start, Utilities, note,
+    KeepKeys, KeepPictures, KeepSearches, KeepTags, Look, Newer, Openers, Parts, Permit, Pin, Read,
+    Remakes, Repositories, Seals, Set, Start, Utilities, note,
 };
 
 const READS: usize = 2;
@@ -72,6 +72,7 @@ pub(super) enum Answer {
     Installed(Newer, Result<PathBuf, String>),
     Comparers(Vec<String>),
     Compared(String),
+    Opened(Result<Option<Vec<String>>, String>),
     Drives(Vec<(String, PathBuf)>),
     Room(PathBuf, Option<Disk>),
     Tags(u32, Tags),
@@ -161,6 +162,7 @@ pub struct Browser {
     pub edit: Option<Edit>,
     pub comparers: Option<FindComparers>,
     pub compare: Option<Compare>,
+    pub openers: Option<Arc<dyn Openers>>,
     pub examine: Option<Examine>,
     pub permit: Option<Permit>,
     pub tags: Option<Arc<dyn KeepTags>>,
@@ -187,7 +189,7 @@ pub struct Browser {
     pub(super) saved: Vec<SavedSearch>,
     pub(super) programs: Programs,
     search: Option<Running>,
-    settings: Settings,
+    pub(super) settings: Settings,
     pins: Option<Vec<PathBuf>>,
     drives: Board,
     cut: Vec<PathBuf>,
@@ -230,6 +232,7 @@ impl Browser {
             edit: None,
             comparers: None,
             compare: None,
+            openers: None,
             examine: None,
             permit: None,
             tags: None,
@@ -282,6 +285,7 @@ impl Browser {
         self.edit = start.edit;
         self.comparers = start.comparers;
         self.compare = start.compare;
+        self.openers = start.openers;
         self.examine = start.examine;
         self.permit = start.permit;
         self.tags = start.tags;
@@ -469,6 +473,8 @@ impl Browser {
         let task = match work {
             Work::Open(files) => return self.open(&files),
             Work::Compare(files) => return self.compare(ui, &files),
+            Work::OpenWith { files, program } => return self.open_with(ui, files, program),
+            Work::OpenInEditor(files) => return self.open_in_editor(ui, files),
             Work::FindComparers => return self.find_comparers(),
             Work::Copy { files, moves } => {
                 let files = files.paths();
@@ -1042,6 +1048,7 @@ impl Browser {
             Answer::Examined(ticket, found) => self.window.examined(ui, ticket, found),
             Answer::Finding(ticket, finding) => self.window.finding(ui, ticket, finding),
             Answer::Closed(words) | Answer::Compared(words) => self.window.say(ui, words),
+            Answer::Opened(done) => self.opened(ui, done),
             Answer::Comparers(found) => {
                 self.settings.comparers = Some(found.clone());
                 self.window.set_comparers(ui, found);

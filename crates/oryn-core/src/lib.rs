@@ -41,6 +41,7 @@ pub mod network_drives;
 pub mod no_replace;
 pub mod office;
 pub mod open_in;
+pub mod open_with;
 pub mod paste_file;
 pub mod paths;
 pub mod pdf;

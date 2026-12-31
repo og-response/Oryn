@@ -1,5 +1,4 @@
 use oryn_words::tr;
-use std::path::Path;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Os {
@@ -57,30 +56,6 @@ pub fn split_command(text: &str) -> Result<Vec<String>, String> {
     }
 }
 
-pub fn open_with_command(app: &str, file: &Path, os: Os) -> Result<(String, Vec<String>), String> {
-    if app.trim().is_empty() {
-        return Err(tr!("Enter an app name.").into());
-    }
-    match os {
-        Os::Mac => Ok((
-            "open".into(),
-            vec!["-a".into(), app.trim().into(), path_arg(file)],
-        )),
-        Os::Windows | Os::Linux => with_file(split_command(app)?, file),
-    }
-}
-
-pub fn editor_command(editor: &str, file: &Path, os: Os) -> Result<(String, Vec<String>), String> {
-    if editor.trim().is_empty() {
-        return Ok(match os {
-            Os::Mac => ("open".into(), vec!["-t".into(), path_arg(file)]),
-            Os::Windows => ("notepad.exe".into(), vec![path_arg(file)]),
-            Os::Linux => ("xdg-open".into(), vec![path_arg(file)]),
-        });
-    }
-    with_file(split_command(editor)?, file)
-}
-
 pub fn remember(recent: &mut Vec<String>, app: &str) {
     let app = app.trim();
     if app.is_empty() {
@@ -91,22 +66,9 @@ pub fn remember(recent: &mut Vec<String>, app: &str) {
     recent.truncate(8);
 }
 
-fn path_arg(file: &Path) -> String {
-    file.to_string_lossy().into_owned()
-}
-
-fn with_file(mut words: Vec<String>, file: &Path) -> Result<(String, Vec<String>), String> {
-    let program = words.remove(0);
-    words.push(path_arg(file));
-    Ok((program, words))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
-
-    const ALL: [Os; 3] = [Os::Mac, Os::Windows, Os::Linux];
 
     fn words(list: &[&str]) -> Vec<String> {
         list.iter().map(|s| s.to_string()).collect()
@@ -181,91 +143,6 @@ mod tests {
             "Missing closing quote."
         );
         assert!(split_command("'abc").is_err());
-    }
-
-    #[test]
-    fn mac_open_with_keeps_the_app_name_as_one_argument() {
-        let file = Path::new("/docs/a.txt");
-        assert_eq!(
-            open_with_command("Visual Studio Code", file, Os::Mac).unwrap(),
-            (
-                "open".to_string(),
-                words(&["-a", "Visual Studio Code", "/docs/a.txt"])
-            )
-        );
-    }
-
-    #[test]
-    fn mac_open_with_rejects_a_blank_app() {
-        let file = Path::new("/docs/a.txt");
-        assert!(open_with_command("  ", file, Os::Mac).is_err());
-    }
-
-    #[test]
-    fn windows_and_linux_open_with_split_the_app_and_append_the_file() {
-        let file = Path::new(r"C:\docs\a.txt");
-        assert_eq!(
-            open_with_command(
-                r#""C:\Program Files\Sublime Text\subl.exe" -w"#,
-                file,
-                Os::Windows
-            )
-            .unwrap(),
-            (
-                r"C:\Program Files\Sublime Text\subl.exe".to_string(),
-                words(&["-w", r"C:\docs\a.txt"])
-            )
-        );
-        let file = Path::new("/home/me/a.txt");
-        assert_eq!(
-            open_with_command("gimp --new", file, Os::Linux).unwrap(),
-            ("gimp".to_string(), words(&["--new", "/home/me/a.txt"]))
-        );
-    }
-
-    #[test]
-    fn windows_and_linux_open_with_reject_a_blank_app() {
-        let file = Path::new("/a.txt");
-        assert!(open_with_command("", file, Os::Windows).is_err());
-        assert!(open_with_command(" ", file, Os::Linux).is_err());
-    }
-
-    #[test]
-    fn blank_editor_uses_the_system_text_editor_on_each_os() {
-        let file = Path::new("/docs/a.txt");
-        for editor in ["", "   "] {
-            assert_eq!(
-                editor_command(editor, file, Os::Mac).unwrap(),
-                ("open".to_string(), words(&["-t", "/docs/a.txt"]))
-            );
-            assert_eq!(
-                editor_command(editor, file, Os::Windows).unwrap(),
-                ("notepad.exe".to_string(), words(&["/docs/a.txt"]))
-            );
-            assert_eq!(
-                editor_command(editor, file, Os::Linux).unwrap(),
-                ("xdg-open".to_string(), words(&["/docs/a.txt"]))
-            );
-        }
-    }
-
-    #[test]
-    fn custom_editor_gets_its_flags_and_the_file_on_each_os() {
-        let file = PathBuf::from("/docs/a.txt");
-        for os in ALL {
-            assert_eq!(
-                editor_command("myedit --wait", &file, os).unwrap(),
-                ("myedit".to_string(), words(&["--wait", "/docs/a.txt"]))
-            );
-        }
-    }
-
-    #[test]
-    fn custom_editor_with_an_unclosed_quote_is_an_error() {
-        let file = Path::new("/docs/a.txt");
-        for os in ALL {
-            assert!(editor_command("\"code -w", file, os).is_err());
-        }
     }
 
     #[test]
