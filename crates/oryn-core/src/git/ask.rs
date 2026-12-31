@@ -30,6 +30,9 @@ impl<'a> Look<'a> {
     }
 
     pub fn within(time: Duration, folder: &Path, stop: &'a AtomicBool) -> Option<Look<'a>> {
+        if stop.load(Ordering::Relaxed) {
+            return None;
+        }
         let program = program()?;
         let until = Instant::now() + time;
         Some(Look {
