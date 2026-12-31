@@ -2,8 +2,10 @@ use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 
+use super::damaged;
 use crate::services::ServiceResult;
 
+pub const MARK: [u8; 4] = [0xd0, 0xcf, 0x11, 0xe0];
 const MAX_STREAM_BYTES: u64 = 64 * 1024 * 1024;
 
 const CP1252_HIGH: [char; 32] = [
@@ -20,8 +22,7 @@ pub struct Compound {
 
 impl Compound {
     pub fn open(path: &Path) -> ServiceResult<Self> {
-        let file = cfb::open(path)
-            .map_err(|e| anyhow::anyhow!("not a readable Office 97-2003 file: {e}"))?;
+        let file = cfb::open(path).map_err(|_| damaged())?;
         Ok(Self {
             file,
             limit: MAX_STREAM_BYTES,
@@ -106,7 +107,7 @@ pub mod tests {
         let path = dir.path().join("a.doc");
         std::fs::write(&path, b"text").unwrap();
         let err = Compound::open(&path).err().unwrap().to_string();
-        assert!(err.contains("Office 97-2003"), "got: {err}");
+        assert_eq!(err, damaged().to_string());
         assert_eq!(sniff(&dir.path().join("gone")), [0u8; 8]);
     }
 

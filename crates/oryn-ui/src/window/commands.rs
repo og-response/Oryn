@@ -95,7 +95,7 @@ impl Window {
             let shown = self.can(&message);
             shown.then(|| {
                 own(
-                    Glyph::Play,
+                    Glyph::Run,
                     program.name.clone(),
                     program.line.clone(),
                     message,

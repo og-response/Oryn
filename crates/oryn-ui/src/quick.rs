@@ -1,14 +1,21 @@
-//! Quick View: what is in a file, large and above the window.
+mod film;
+mod pages;
+mod paper;
+mod sheets;
+mod sound;
+
+use std::sync::Arc;
+use std::time::Instant;
 
 use organza::style::{Display, LengthPercentageAuto};
 use organza::{
-    AccessValue, Color, El, FONT_SEMIBOLD, Fit, ImageFill, ImageId, Key, NodeId, Overlay,
+    AccessValue, Color, El, FONT_SEMIBOLD, Fit, Image, ImageFill, ImageId, Key, NodeId, Overlay,
     PointerButton, Role, Slot, Ui, VirtualList, div, rich_text, span, text,
 };
 use organza_markdown::{CodeColors, MarkdownStyle, markdown};
 use oryn_words::tr;
 
-use crate::contents::{Contents, Line, Tone, Way, within};
+use crate::contents::{Contents, Line, Pages, Paragraph, Tone, Way, within};
 use crate::format;
 use crate::icons::Glyph;
 use crate::kind::Kind;
@@ -17,23 +24,30 @@ use crate::message::{Message, Reach};
 use crate::shortcuts::Keymap;
 use crate::symbol::{Frame, Symbol};
 use crate::system;
+use film::show as show_film;
+use pages::PageViews;
+use paper::Paper;
+use sheets::Sheets;
+use sound::SoundView;
 
-/// The window that is left around it.
 const AROUND: f32 = 28.;
 const HEAD: f32 = 48.;
-/// The space beside and above what is shown.
 const PAD: f32 = 18.;
-/// The part of it that is above the first line and below the last.
 const EDGE: f32 = 9.;
-/// The widest that a page of text gets, so that its lines can be read.
 const PAGE: f32 = 820.;
-/// The text of lines, their height, and how wide a character of their font is.
 const SMALL: f32 = 12.5;
 const ROW: f32 = 19.;
 const ADVANCE: f32 = SMALL * 0.61;
-/// The rows that a page of the keys leaves in sight.
 const STAYS: f32 = 2. * ROW;
 const FOLDER: f32 = 160.;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Act {
+    Sheet(usize),
+    Play,
+    Seek(f32),
+    Skip { forward: bool },
+}
 
 pub(crate) struct QuickView {
     kit: Kit,
@@ -43,13 +57,13 @@ pub(crate) struct QuickView {
     source: Slot,
     bytes: Slot,
     open: Slot,
+    top: Slot,
     body: Slot,
     foot: Slot,
     style: MarkdownStyle,
     shown: Shown,
 }
 
-/// What stands in the body.
 #[derive(Default)]
 enum Shown {
     #[default]
@@ -57,7 +71,6 @@ enum Shown {
     Lines {
         list: Box<VirtualList>,
         lines: Vec<Line>,
-        /// How wide the marks are.
         marks: f32,
     },
     Page,
@@ -66,13 +79,17 @@ enum Shown {
         pixels: (u32, u32),
         size: (u32, u32),
     },
+    Paper(Paper),
+    Sheets(Box<Sheets>),
+    Pages(Box<PageViews>),
+    Sound(Box<SoundView>),
+    Film(Option<ImageId>),
 }
 
 impl QuickView {
-    /// Opens it with the keyboard in it. It shows nothing so far.
     pub fn open(ui: &mut Ui, kit: &Kit) -> QuickView {
         let [panel, name, facts, source] = <[Slot; 4]>::default();
-        let [bytes, open, body, foot] = <[Slot; 4]>::default();
+        let [bytes, open, top, body, foot] = <[Slot; 5]>::default();
         let button = |label: &str, key: &str, message| {
             kit.text_button(label, &system::key(key), message)
                 .text_color(kit.colors.muted)
@@ -134,11 +151,19 @@ impl QuickView {
             .child(head)
             .child(
                 div()
+                    .slot(&top)
+                    .flex_shrink_0()
+                    .border_b(1.)
+                    .border_color(kit.colors.line)
+                    .hidden(),
+            )
+            .child(
+                div()
                     .slot(&body)
                     .flex_1()
                     .min_h_0()
                     .w_full()
-                    .overflow_y_scroll()
+                    .overflow_scroll()
                     .py(EDGE)
                     .bg(kit.colors.window),
             )
@@ -157,7 +182,6 @@ impl QuickView {
             .child(el);
         let overlay = Overlay {
             modal: true,
-            // Escape.
             on_dismiss: Some(Box::new(kit.inbox.sends(Message::CloseQuickView))),
             ..Default::default()
         };
@@ -171,6 +195,7 @@ impl QuickView {
             source,
             bytes,
             open,
+            top,
             body,
             foot,
             style: MarkdownStyle {
@@ -190,7 +215,6 @@ impl QuickView {
         ui.close_overlay(self.node);
     }
 
-    /// The room for a picture in a window of this size, in logical pixels.
     pub fn room(kit: &Kit, (width, height): (f32, f32)) -> (f32, f32) {
         let beside = 2. * (AROUND + PAD + 1.);
         let above = (kit.captions.height() - AROUND).max(0.);
@@ -198,7 +222,6 @@ impl QuickView {
         (room.0.max(1.), room.1.max(1.))
     }
 
-    /// Whether the picture was made for less room than there is now, in pixels.
     pub fn is_small(&self, room: (u32, u32)) -> bool {
         let Shown::Picture { pixels, size, .. } = self.shown else {
             return false;
@@ -207,29 +230,31 @@ impl QuickView {
         wanted.0 > pixels.0 + 1 || wanted.1 > pixels.1 + 1
     }
 
-    /// Whether nothing is shown.
     pub fn is_blank(&self, ui: &Ui) -> bool {
         ui.children(at(&self.body)).is_empty()
     }
 
-    /// Takes away what is shown, and gives the memory of a picture back.
     pub fn clear(&mut self, ui: &mut Ui) {
-        if let Shown::Picture { id, .. } = std::mem::take(&mut self.shown) {
-            ui.remove_image(id);
+        match std::mem::take(&mut self.shown) {
+            Shown::Picture { id, .. } | Shown::Film(Some(id)) => ui.remove_image(id),
+            Shown::Pages(pages) => pages.leave(ui),
+            _ => {}
         }
-        ui.clear_children(at(&self.body));
+        for part in [&self.top, &self.body] {
+            ui.clear_children(at(part));
+        }
+        show(ui, at(&self.top), Display::Block, false);
         ui.scroll_to(at(&self.body), 0.);
-        self.end(ui, None, 0);
+        ui.scroll_to_x(at(&self.body), 0.);
+        self.note(ui, None);
     }
 
-    /// Says which file it is.
     pub fn name(&self, ui: &mut Ui, name: &str, facts: &str) {
         ui.set_text(at(&self.name), name);
         ui.set_text(at(&self.facts), facts);
         show(ui, at(&self.open), Display::Flex, true);
     }
 
-    /// Shows which way the file is shown, and which ways there are.
     pub fn mark(&self, ui: &mut Ui, way: Way, source: bool, bytes: bool) {
         for (slot, is, there) in [
             (&self.source, Way::Source, source),
@@ -247,14 +272,12 @@ impl QuickView {
         }
     }
 
-    /// Says something in place of the file.
     pub fn say(&mut self, ui: &mut Ui, words: &str) {
         self.clear(ui);
         let words = text(words).text_center().text_color(self.kit.colors.muted);
         ui.append(at(&self.body), middle().child(words));
     }
 
-    /// Says that the file is not there any more, which leaves nothing to do with it.
     pub fn gone(&mut self, ui: &mut Ui, name: &str) {
         self.say(ui, &tr!("{name} is not here any more", name = name));
         for button in [&self.source, &self.bytes, &self.open] {
@@ -276,9 +299,7 @@ impl QuickView {
         symbol.show(ui, &Kind::Folder, None);
     }
 
-    /// Shows what is in a file of `size` bytes. A file that is read again stays
-    /// where it was scrolled to.
-    pub fn show(&mut self, ui: &mut Ui, contents: Contents, size: u64) {
+    pub fn show(&mut self, ui: &mut Ui, name: &str, contents: Contents, size: u64) {
         let body = at(&self.body);
         let offset = ui.scroll_y(body).unwrap_or(0.);
         self.clear(ui);
@@ -317,7 +338,6 @@ impl QuickView {
                     fit: Fit::Contain,
                 };
                 let whole = LengthPercentageAuto::Percent(1.);
-                // A pixel of the picture is one of the screen, so that it is sharp.
                 let [width, height] = [size.0, size.1].map(|side| side as f32 / ui.scale());
                 let picture = div()
                     .w(width)
@@ -328,21 +348,92 @@ impl QuickView {
                 ui.set_paint(at(&slot), |p| p.image = Some(fill));
                 self.shown = Shown::Picture { id, pixels, size };
             }
+            Contents::Paper { paragraphs, cut } => {
+                let has_words = |paragraph: &Paragraph| match paragraph {
+                    Paragraph::Title(_) => false,
+                    Paragraph::Text(words) => !words.trim().is_empty(),
+                };
+                if !paragraphs.iter().any(has_words) {
+                    return self.say(ui, tr!("There is no text in this document"));
+                }
+                let note = tr!("This is the beginning of the document");
+                self.note(ui, cut.then_some(note));
+                self.shown = Shown::Paper(Paper::new(ui, body, paragraphs));
+            }
+            Contents::Sheets(sheets) => {
+                if sheets.iter().all(|sheet| sheet.rows.is_empty()) {
+                    return self.say(ui, tr!("There is nothing in this document"));
+                }
+                let sheets = Sheets::new(ui, &self.kit, body, at(&self.top), sheets);
+                self.shown = Shown::Sheets(Box::new(sheets));
+                self.note_sheet(ui);
+            }
+            Contents::Pages(pages) => {
+                self.shown = Shown::Pages(Box::new(PageViews::new(ui, body, pages)));
+            }
+            Contents::Sound(sound) => {
+                let view = SoundView::new(ui, &self.kit, body, name, sound);
+                self.shown = Shown::Sound(Box::new(view));
+            }
+            Contents::Film(film) => {
+                self.shown = Shown::Film(show_film(ui, &self.kit, body, film));
+            }
         }
         ui.scroll_to(body, offset);
     }
 
-    /// Says under a file of `size` bytes that only its first bytes are shown, if so.
     fn end(&self, ui: &mut Ui, cut: Option<u64>, size: u64) {
-        show(ui, at(&self.foot), Display::Block, cut.is_some());
-        if let Some(cut) = cut {
+        let words = cut.map(|cut| {
             let (cut, size) = (format::size(cut), format::size(size));
-            let words = tr!(
+            tr!(
                 "This is the beginning: the first {some} of {all}",
                 some = cut,
                 all = size,
-            );
-            ui.set_text(at(&self.foot), &words);
+            )
+        });
+        self.note(ui, words.as_deref());
+    }
+
+    fn note(&self, ui: &mut Ui, words: Option<&str>) {
+        show(ui, at(&self.foot), Display::Block, words.is_some());
+        if let Some(words) = words {
+            ui.set_text(at(&self.foot), words);
+        }
+    }
+
+    fn note_sheet(&self, ui: &mut Ui) {
+        if let Shown::Sheets(sheets) = &self.shown {
+            let note = tr!("Only the first rows and columns of this sheet are shown");
+            self.note(ui, sheets.is_cut().then_some(note));
+        }
+    }
+
+    pub fn act(&mut self, ui: &mut Ui, act: Act) -> bool {
+        match (&mut self.shown, act) {
+            (Shown::Sheets(sheets), Act::Sheet(index)) if index != sheets.chosen() => {
+                sheets.choose(ui, &self.kit, index);
+                self.note_sheet(ui);
+            }
+            (Shown::Sound(sound), Act::Play) => sound.play(ui),
+            (Shown::Sound(sound), Act::Seek(to)) => sound.seek(ui, to),
+            (Shown::Sound(sound), Act::Skip { forward }) => sound.skip(ui, forward),
+            (Shown::Film(_), Act::Play) => return true,
+            _ => {}
+        }
+        false
+    }
+
+    pub fn next_page(&mut self, ui: &Ui) -> Option<(usize, u32, Arc<dyn Pages>)> {
+        let Shown::Pages(pages) = &mut self.shown else {
+            return None;
+        };
+        let (page, width) = pages.next(ui)?;
+        Some((page, width, pages.pages()))
+    }
+
+    pub fn page_drawn(&mut self, ui: &mut Ui, page: usize, width: u32, image: Option<Image>) {
+        if let Shown::Pages(pages) = &mut self.shown {
+            pages.took(ui, page, width, image);
         }
     }
 
@@ -361,13 +452,34 @@ impl QuickView {
         ui.scroll_to(body, to);
     }
 
-    /// Brings the lines in view in line with the scroll. It runs in every frame.
-    pub fn settle(&mut self, ui: &mut Ui) {
-        let Shown::Lines { list, lines, marks } = &mut self.shown else {
-            return;
-        };
+    pub fn settle(&mut self, ui: &mut Ui, now: Instant) {
         let (kit, style) = (&self.kit, &self.style);
-        list.update(ui, &mut |_, index| row(kit, style, &lines[index], *marks));
+        let place = match &mut self.shown {
+            Shown::Lines { list, lines, marks } => {
+                list.update(ui, &mut |_, index| row(kit, style, &lines[index], *marks));
+                None
+            }
+            Shown::Paper(paper) => {
+                paper.settle(ui, kit);
+                None
+            }
+            Shown::Sheets(sheets) => {
+                sheets.settle(ui, kit);
+                None
+            }
+            Shown::Sound(sound) => {
+                sound.settle(ui, now);
+                None
+            }
+            Shown::Pages(pages) => {
+                pages.settle(ui, kit.colors.line);
+                pages.place(ui)
+            }
+            _ => None,
+        };
+        if place.is_some() {
+            self.note(ui, place.as_deref());
+        }
     }
 }
 
@@ -379,6 +491,22 @@ fn middle() -> El {
         .justify_center()
         .px(PAD)
         .py(PAD - EDGE)
+}
+
+fn facts_row(kit: &Kit, facts: &[(String, String)]) -> El {
+    let fact = |(what, value): &(String, String)| {
+        div()
+            .flex_row()
+            .gap(6.)
+            .child(text(what.as_str()).text_color(kit.colors.dim))
+            .child(text(value.as_str()).text_color(kit.colors.muted))
+    };
+    div()
+        .flex_row()
+        .flex_wrap()
+        .justify_center()
+        .gap(18.)
+        .children(facts.iter().map(fact))
 }
 
 fn row(kit: &Kit, style: &MarkdownStyle, line: &Line, marks: f32) -> El {
@@ -424,14 +552,20 @@ fn closes(keys: &Keymap, key: &Key) -> Option<Message> {
 }
 
 fn for_key(key: &Key) -> Option<Message> {
-    if key.shift || key.option || key.control {
+    let name = key.name.as_str();
+    if key.option || key.control {
         return None;
     }
-    let name = key.name.as_str();
+    if key.shift {
+        return match name {
+            "left" if !key.command => Some(Message::Quick(Act::Skip { forward: false })),
+            "right" if !key.command => Some(Message::Quick(Act::Skip { forward: true })),
+            _ => None,
+        };
+    }
     if key.command {
         return match name {
             "o" | "down" => Some(Message::QuickOpen),
-            // Without Command a layout that is not Latin has another letter there.
             "r" => Some(Message::QuickWay(Way::Source)),
             _ => None,
         };
@@ -443,6 +577,7 @@ fn for_key(key: &Key) -> Option<Message> {
         "pagedown" => Some(Message::QuickScroll(Reach::PageDown)),
         "home" => Some(Message::QuickScroll(Reach::Start)),
         "end" => Some(Message::QuickScroll(Reach::End)),
+        "space" => Some(Message::Quick(Act::Play)),
         "tab" => Some(Message::QuickWay(Way::Bytes)),
         "r" => Some(Message::QuickWay(Way::Source)),
         _ => None,

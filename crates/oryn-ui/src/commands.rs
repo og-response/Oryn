@@ -357,7 +357,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     command(
         "OpenOwnCommands",
         later!("Your own commands"),
-        Glyph::Play,
+        Glyph::Run,
         &[],
         || Message::OpenOwnCommands,
     ),

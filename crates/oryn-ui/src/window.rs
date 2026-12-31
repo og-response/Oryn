@@ -994,6 +994,7 @@ impl Window {
             Message::QuickWay(way) => self.quick_way(ui, way),
             Message::QuickScroll(reach) => self.quick_scroll(ui, reach),
             Message::QuickOpen => self.quick_open(ui),
+            Message::Quick(act) => self.quick_act(ui, act),
             Message::SelectAll => {
                 self.pane.select_all();
                 self.show_selection(ui);

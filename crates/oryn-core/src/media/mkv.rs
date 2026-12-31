@@ -4,6 +4,8 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use matroska::{Matroska, Settings};
 
+use oryn_words::tr;
+
 use super::{AudioStream, MediaInfo, MediaProbe, Tags, VideoStream};
 
 pub struct MatroskaProbe;
@@ -15,7 +17,7 @@ impl MediaProbe for MatroskaProbe {
 
     fn probe(&self, path: &Path) -> Result<MediaInfo> {
         let file = File::open(path).with_context(|| format!("can't open {}", path.display()))?;
-        let mkv = Matroska::open(file).context("this Matroska file can't be read")?;
+        let mkv = Matroska::open(file).context(tr!("This file is damaged"))?;
         Ok(describe(&mkv))
     }
 }

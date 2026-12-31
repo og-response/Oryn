@@ -14,6 +14,7 @@ macro_rules! glyphs {
 
 const THIN: &str = r#"viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="1.7""#;
 const FIRM: &str = r#"viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2""#;
+const SOLID: &str = r#"viewBox="0 0 24 24" fill="black""#;
 const FOLDER: &str = r#"viewBox="0 0 24 20" fill="black""#;
 const SHEET: &str = r#"viewBox="0 0 24 30" fill="black""#;
 const SHEET_EDGE: &str = r#"viewBox="0 0 24 30" fill="none" stroke="black" stroke-width="0.8""#;
@@ -60,12 +61,15 @@ glyphs! {
     Star THIN r#"<path d="M12 3.5l2.6 5.300 5.9.9-4.200 4.1 1 5.800L12 16.9l-5.300 2.700 1-5.800L3.5 9.700l5.9-.9z"/>"#,
     Keyboard THIN r#"<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>"#,
     Command THIN r#"<path d="M5 6l6 6-6 6M13 18h6"/>"#,
-    Play THIN r#"<path d="M7 4.5l12 7.5-12 7.5z"/>"#,
+    Run THIN r#"<path d="M7 4.5l12 7.5-12 7.5z"/>"#,
     Stop THIN r#"<rect x="6" y="6" width="12" height="12" rx="2"/>"#,
     Minimize HAIR r#"<path d="M0 5.5h10"/>"#,
     Maximize HAIR r#"<rect x="0.5" y="0.5" width="9" height="9" rx="1"/>"#,
     Restore HAIR r#"<rect x="0.5" y="2.5" width="7" height="7" rx="1"/><path d="M2.5 0.5h5a2 2 0 0 1 2 2v5"/>"#,
     CloseWindow HAIR r#"<path d="M0.5 0.5l9 9M9.5 0.5l-9 9"/>"#,
+    Play SOLID r#"<path d="M7 4.5v15a1 1 0 0 0 1.5.87l12.5-7.5a1 1 0 0 0 0-1.74L8.5 3.63A1 1 0 0 0 7 4.5z"/>"#,
+    Pause SOLID r#"<path d="M7 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM14 4h3a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/>"#,
+    Music THIN r#"<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>"#,
     Mark MARK r#"<path d="M648 186H530C360 186 222 324 222 494C222 615 300 745 385 745H395L424 665Q428 656 419 651C367 616 336 558 336 494C336 391 414 308 510 308C523 308 535 310 546 312Q554 314 558 305L576 257Q580 246 592 246H623ZM375 803H493C663 803 801 665 801 495C801 374 723 244 638 244H628L599 324Q595 333 604 338C656 373 687 431 687 495C687 598 609 681 513 681C500 681 488 679 477 677Q469 675 465 684L447 732Q443 743 431 743H400Z"/>"#,
     Letters LETTERS r#"<path d="M2.25 4V15M2.25 9.6C2.25 6.6 4.2 5.1 7.2 5.3M9.6 4L14.3 14.4M18.9 4L13.9 15.6C13.1 17.6 12 18.5 9.9 18.4M22.75 4V15M22.75 9.4C22.75 6.6 24.4 5.2 26.7 5.2C29 5.2 30.45 6.6 30.45 9.2V15"/>"#,
     FolderBack FOLDER r#"<path d="M2 4a2 2 0 0 1 2-2h5l2 2.5h9a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/>"#,

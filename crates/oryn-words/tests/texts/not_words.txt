@@ -63,3 +63,4 @@ OpenShortcuts
 OpenOwnCommands
 ClearFolderHistory
 OpenPalette
+ · 

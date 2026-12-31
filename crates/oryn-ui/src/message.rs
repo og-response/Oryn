@@ -16,6 +16,7 @@ use crate::folder::Place;
 use crate::pack::{Format, Level};
 use crate::palette::InPalette;
 use crate::programs::ProgramEdit;
+use crate::quick::Act;
 use crate::rename::Letters;
 use crate::search::Flag;
 use crate::settings::{Comparer, ToolbarPlace};
@@ -124,6 +125,7 @@ pub(crate) enum Message {
     QuickScroll(Reach),
     /// Open the file in Quick View.
     QuickOpen,
+    Quick(Act),
     /// Compare the two selected files.
     CompareFiles,
     /// Ask for the name of a new folder, or for new names for the selected files.
