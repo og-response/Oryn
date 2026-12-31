@@ -3,6 +3,7 @@ use oryn_words::tr;
 
 use super::Window;
 use super::pane::Pane;
+use crate::compare::CompareDialog;
 use crate::dialog::Dialog;
 use crate::folder::{Open, Place, Travel};
 use crate::space::SpaceDialog;
@@ -53,6 +54,30 @@ impl Window {
             let (dialog, job) = SpaceDialog::open(ui, &self.parts.kit, folder);
             self.open_utility(Box::new(dialog), job);
         }
+    }
+
+    pub(super) fn open_compare(&mut self, ui: &mut Ui) {
+        if !self.is_in_folder(ui) {
+            return;
+        }
+        let Some(sides) = self.two_folders() else {
+            let words = tr!("Open a folder in each of the two panes to compare them");
+            self.jobs.tell(words.into());
+            return self.show_status(ui);
+        };
+        let (folders, now) = (sides.map(|open| open.path().into()), sides[0].now);
+        let (dialog, job) = CompareDialog::open(ui, &self.parts.kit, folders, now);
+        self.open_utility(Box::new(dialog), job);
+    }
+
+    pub(super) fn two_folders(&self) -> Option<[&Open; 2]> {
+        let here = self.pane.open();
+        let there = self.other.as_ref().filter(|other| other.shown)?.open();
+        let sides = match self.right {
+            true => [there, here],
+            false => [here, there],
+        };
+        sides.iter().all(|open| can_look(open)).then_some(sides)
     }
 
     pub(super) fn count_folders(&mut self, ui: &mut Ui) {

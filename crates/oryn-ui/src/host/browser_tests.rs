@@ -2463,6 +2463,10 @@ impl Utilities for Pretended {
         Ok(())
     }
 
+    fn is_as_seen(&self, _: &Path, _: Option<crate::Seen>) -> Result<(), String> {
+        Ok(())
+    }
+
     fn list(&self, _: &[crate::Sum]) -> Vec<u8> {
         Vec::new()
     }

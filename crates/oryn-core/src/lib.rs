@@ -16,6 +16,7 @@ pub mod favorites;
 pub mod file_clipboard;
 pub mod file_types;
 pub mod flat;
+pub mod folder_compare;
 pub mod folder_sizes;
 pub mod folder_views;
 pub mod format;

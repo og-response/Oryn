@@ -320,6 +320,7 @@ impl Window {
             Message::FindDuplicates => return self.open_spares(ui, What::Copies),
             Message::FindEmptyFolders => return self.open_spares(ui, What::Empty),
             Message::DiskSpace => return self.open_space(ui),
+            Message::CompareFolders => return self.open_compare(ui),
             Message::CountFolders => return self.count_folders(ui),
             Message::InUtility(press) => return self.press_utility(ui, press),
             Message::ShowTroubles => return self.list_troubles(ui),

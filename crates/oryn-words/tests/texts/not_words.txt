@@ -69,5 +69,7 @@ ShowChecksums
 ShowDuplicates
 ShowEmptyFolders
 ShowDiskSpace
+ShowCompare
 CalculateFolderSizes
 ToggleTerminal
+ ↔ 

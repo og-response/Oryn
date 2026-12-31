@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Folders can be compared and synced again. Compare folders…, in the menu of the open folder or with Ctrl+Shift+D (Cmd+Shift+D on macOS), compares the folders of the two panes with all folders below, by size and date or by contents. What differs can go to the right, to the left or both ways, and each file has its own tick. A newer file is not replaced unless you tick it, what is replaced goes to the Trash, and one Undo takes all of it back. (#496)
 - Disk space is back: Ctrl+Shift+S (Cmd+Shift+S on macOS), or Disk space… in the menu of the open folder, lists its folders and files by size, with the free room of the disk. A click goes into a folder, or shows a file in its folder. (#499)
 - Folders can have sizes in the list again. Count folder sizes, in the menu of the open folder, counts them once, and Always count folder sizes in Settings does it in every list. It goes on in the background, and stops when you leave the folder. (#499)
 - The list of all commands is back. Ctrl+P, or Cmd+P on a Mac, opens a field that finds each command that can be used now, with its keys. A path such as `~/Downloads` goes there, and folders that you open often are found too. Ctrl+J lists only those. (#500)

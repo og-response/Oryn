@@ -120,7 +120,7 @@ F3 or Ctrl+Y, or Quick View in the menu of a file, shows what is in the selected
 
 ## Comparing two files
 
-Compare files is in the menu when two files are selected in one pane, or one file in each of two panes that are on the screen. When two files are selected in the active pane, those are the ones, whatever is selected beside it. Folders cannot be compared.
+Compare files is in the menu when two files are selected in one pane, or one file in each of two panes that are on the screen. When two files are selected in the active pane, those are the ones, whatever is selected beside it. For two folders there is [Compare folders](#comparing-and-syncing-folders).
 
 Oryn first checks whether the files have the same content, whatever their names and dates. This runs in the background and changes nothing. It cannot be stopped, but ends when you quit Oryn. If they are the same, the row at the bottom says so and nothing opens. If they differ, both open in the program for that, the file of the left pane first, or the upper one of two in one pane. That program goes on when Oryn quits.
 
@@ -171,6 +171,18 @@ Both are in the menu of the open folder, and look in it and in all folders below
 - What you ticked goes to the Trash, and one Undo brings all of it back. Right before each file goes, Oryn looks again: a file that changed since stays, and so does one whose last copy changed or is gone.
 - Hard links to one file are no duplicates, as they take no room of their own. Links are not followed, other disks are left out, and files that are only in the cloud are not downloaded. How many items could not be read is shown.
 
+## Comparing and syncing folders
+
+With two panes open, Compare folders…, in the menu of the open folder or with Ctrl+Shift+D (Cmd+Shift+D on macOS), compares the folder of the left pane with the one of the right pane, and all folders below them. It lists what is only on one side, what is newer on one side and what is different. Nothing changes until you press Sync.
+
+- Size and date is quick: two files are the same when their sizes are equal and their dates are at most two seconds apart, as some disks keep dates no closer than that. Contents reads both files to the end.
+- To the right, To the left and Both ways choose where the files go. Each row then says what will happen to it, and has a tick. Both ways copies what one side does not have and puts the newer file over the older one. Files whose dates do not say which is newer stay as they are.
+- A file that would replace a newer one, or one where the dates do not say which is newer, is not ticked at first. Tick it yourself if you want it.
+- What is only on the right goes to the Trash, or on the left, makes the other folder exactly like the first. It is off at first, and it ticks all rows.
+- What is replaced goes to the Trash as well, and one Undo takes back the whole sync. Right before each file, Oryn looks at both sides again and leaves alone what has changed since.
+- Compare, beside a file that is on both sides, shows how the two differ, as in [Comparing two files](#comparing-two-files).
+- Hidden files count too, but `.DS_Store`, `Thumbs.db` and `desktop.ini` do not. Links are not followed. What cannot be read on one side is left out on both, and the dialog says how many items that were. A folder cannot be compared with itself or with a folder in it.
+
 ## Disk space and folder sizes
 
 Disk space…, in the menu of the open folder or with Ctrl+Shift+S (Cmd+Shift+S on macOS), lists the folders and files in it, the largest first, each with its share of the whole. Above them stand the size of the folder and the free room of the disk.
@@ -190,6 +202,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, some tools (find and replace, Git, comparing folders and the rest), all other settings, and making and changing tags. Quick View does not edit files yet.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, some tools (find and replace, Git and the rest), all other settings, and making and changing tags. Quick View does not edit files yet.
 
 Your settings, tags, favourites and saved servers stay on the disk.

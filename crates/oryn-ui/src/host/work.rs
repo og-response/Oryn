@@ -13,7 +13,7 @@ use super::{Archives, KeepTags, Permit, Tagged, Utilities};
 use crate::format::number;
 use crate::system::{folded, trash};
 use crate::{
-    Change, Choice, Clash, Clashes, Facts, Outcome, Packing, Selected, Spares, Sum, Trouble,
+    Bring, Change, Choice, Clash, Clashes, Facts, Outcome, Packing, Selected, Spares, Sum, Trouble,
     Troubles,
 };
 use organza_files::{FileId, Moved};
@@ -35,6 +35,8 @@ mod queue;
 mod reach;
 #[path = "spare.rs"]
 mod spare;
+#[path = "sync.rs"]
+mod sync;
 #[path = "unfinished.rs"]
 pub mod unfinished;
 #[path = "worker.rs"]
@@ -72,6 +74,7 @@ pub enum Task {
     },
     Trash(Vec<PathBuf>),
     TrashSpares(Vec<Spares>),
+    Sync(Vec<Bring>),
     KeepSums {
         folder: PathBuf,
         name: String,
@@ -224,6 +227,7 @@ impl Desk {
             } => self.compress(&files, &name, packing),
             Task::Trash(files) => self.throw(&files, |_| Ok(())),
             Task::TrashSpares(spares) => self.throw_spares(&spares),
+            Task::Sync(all) => self.sync(&all),
             Task::KeepSums { folder, name, sums } => self.keep_sums(&folder, &name, &sums),
             Task::Delete(files) => self.delete(&files),
             Task::Permit(files, change) => self.permit(&files, change),
@@ -361,6 +365,17 @@ impl Desk {
         progress: &mut Progress,
     ) -> io::Result<Put> {
         let name = file.file_name().ok_or(ErrorKind::InvalidInput)?;
+        self.put_as(file, (to, name), moves, choice, progress)
+    }
+
+    fn put_as(
+        &self,
+        file: &Path,
+        (to, name): (&Path, &OsStr),
+        moves: bool,
+        choice: Choice,
+        progress: &mut Progress,
+    ) -> io::Result<Put> {
         let folder = fs::symlink_metadata(file)?.is_dir();
         if folder && holds(file, to) {
             return Err(io::Error::other(tr!("a folder cannot go into itself")));
@@ -776,3 +791,7 @@ mod tests;
 #[cfg(test)]
 #[path = "spare_tests.rs"]
 mod spare_tests;
+
+#[cfg(test)]
+#[path = "sync_tests.rs"]
+mod sync_tests;

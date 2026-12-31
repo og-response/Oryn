@@ -63,7 +63,7 @@ fn space() -> Finding {
 }
 
 impl Stage {
-    fn says(&self, words: &str) -> bool {
+    pub fn says(&self, words: &str) -> bool {
         let mut nodes = self.ui.overlays();
         nodes.push(self.ui.root());
         while let Some(node) = nodes.pop() {
@@ -79,11 +79,11 @@ impl Stage {
         false
     }
 
-    fn work_for(&mut self) -> JobRequest {
+    pub fn work_for(&mut self) -> JobRequest {
         self.window.next_job().expect("something to count")
     }
 
-    fn bring(&mut self, job: &JobRequest, findings: impl IntoIterator<Item = Finding>) {
+    pub fn bring(&mut self, job: &JobRequest, findings: impl IntoIterator<Item = Finding>) {
         for finding in findings {
             self.window.finding(&mut self.ui, job.ticket, finding);
         }
@@ -105,7 +105,7 @@ impl Stage {
         self.frame();
     }
 
-    fn is_asked(&self) -> bool {
+    pub fn is_asked(&self) -> bool {
         let tree = self.ui.access_tree();
         tree.iter().any(|n| n.role == Role::Dialog)
     }
@@ -139,7 +139,7 @@ fn paths(job: &JobRequest) -> Vec<String> {
     }
 }
 
-fn slashes(path: &Path) -> String {
+pub fn slashes(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")
 }
 
@@ -209,7 +209,7 @@ fn disk_space_goes_into_a_folder_and_back() {
 }
 
 impl Stage {
-    fn press_named(&mut self, label: &str) {
+    pub fn press_named(&mut self, label: &str) {
         let at = self.button(label).bounds.center();
         self.click_at(at);
         self.frame();

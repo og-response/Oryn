@@ -1,5 +1,4 @@
 pub mod checksum;
-pub mod dircmp;
 pub mod filter;
 pub mod find;
 pub mod launch;
@@ -8,4 +7,4 @@ pub mod tag_defs;
 pub mod tags;
 pub mod textreplace;
 pub mod wildcard;
-mod work_queue;
+pub(crate) mod work_queue;

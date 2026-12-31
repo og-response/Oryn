@@ -60,6 +60,7 @@ impl Window {
                 open.is_here() && open.is_folder()
             }
             Message::DiskSpace | Message::CountFolders => utility::can_look(open),
+            Message::CompareFolders => self.two_folders().is_some(),
             Message::Run(_) => open.is_folder(),
             Message::OpenPalette { folders } => *folders,
             _ => true,

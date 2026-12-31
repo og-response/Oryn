@@ -11,7 +11,7 @@ use crate::rights::Change;
 use crate::search::Search;
 use crate::settings::Setting;
 use crate::shortcuts::ShortcutChange;
-use crate::utility::{Spares, Sum};
+use crate::utility::{Bring, Spares, Sum};
 
 /// Files and folders of one folder, by their names. Those of more than one have
 /// no `folder`, and their whole paths for names.
@@ -164,6 +164,7 @@ pub enum Work {
     },
     Trash(Selected),
     TrashSpares(Vec<Spares>),
+    Sync(Vec<Bring>),
     KeepSums {
         folder: String,
         name: String,
@@ -239,6 +240,10 @@ impl Work {
                 let mut paths = spares.iter().flat_map(Spares::paths);
                 paths.all(|path| path.is_absolute())
             }
+            Work::Sync(all) => all.iter().all(|sync| {
+                let from = sync.from.as_ref().map(|half| &half.path);
+                sync.to.is_absolute() && from.is_none_or(|from| from.is_absolute())
+            }),
             Work::KeepSums { folder, .. }
             | Work::Paste { folder, .. }
             | Work::NewFolder { folder, .. }

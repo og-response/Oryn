@@ -1,5 +1,4 @@
 use oryn_words::tr;
-use std::collections::HashMap;
 use std::fmt::Display;
 use std::fs;
 use std::io::Read;
@@ -8,87 +7,12 @@ use std::path::Path;
 pub const READ_CHUNK: usize = 1024 * 1024;
 pub const MAX_JS_DIFF: u64 = 8 * 1024 * 1024;
 
-#[derive(Clone, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DirEnt {
-    pub rel: String,
-    pub full: String,
-    pub is_dir: bool,
-    pub size: u64,
-    pub mtime: f64,
-    pub dev: u64,
-    pub ino: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub side: Option<String>,
-}
-
 pub fn filetime_ms(meta: &fs::Metadata) -> f64 {
     meta.modified()
         .ok()
         .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
         .map(|d| d.as_secs_f64() * 1000.0)
         .unwrap_or(0.0)
-}
-
-pub fn build_dir_map(root: &Path) -> Result<HashMap<String, DirEnt>, String> {
-    let root = fs::canonicalize(root).map_err(|e| e.to_string())?;
-    let mut map = HashMap::new();
-    for e in walkdir::WalkDir::new(&root)
-        .min_depth(1)
-        .into_iter()
-        .filter_map(|e| e.ok())
-    {
-        if !e.file_type().is_file() && !e.file_type().is_dir() {
-            continue;
-        }
-        let full = e.path().to_path_buf();
-        let rel_s = full
-            .strip_prefix(&root)
-            .map(|p| p.to_string_lossy().replace('\\', "/"))
-            .unwrap_or_else(|_| {
-                full.file_name()
-                    .map(|n| n.to_string_lossy().to_string())
-                    .unwrap_or_default()
-            });
-        if rel_s.is_empty() {
-            continue;
-        }
-        let meta = match fs::metadata(&full) {
-            Ok(m) => m,
-            Err(_) => continue,
-        };
-        let is_dir = meta.is_dir();
-        let (dev, ino) = file_ids(&meta);
-        map.insert(
-            rel_s.clone(),
-            DirEnt {
-                rel: rel_s,
-                full: full.to_string_lossy().to_string(),
-                is_dir,
-                size: if is_dir { 0 } else { meta.len() },
-                mtime: filetime_ms(&meta),
-                dev,
-                ino,
-                side: None,
-            },
-        );
-    }
-    Ok(map)
-}
-
-#[cfg(unix)]
-fn file_ids(meta: &fs::Metadata) -> (u64, String) {
-    use std::os::unix::fs::MetadataExt;
-    (meta.dev(), meta.ino().to_string())
-}
-
-#[cfg(not(unix))]
-fn file_ids(_meta: &fs::Metadata) -> (u64, String) {
-    (0, "0".into())
-}
-
-pub fn same_inode(a: &DirEnt, b: &DirEnt) -> bool {
-    a.dev == b.dev && a.ino != "0" && a.ino == b.ino
 }
 
 /// Whether two files have different bytes. It holds only a piece of each at a time.
@@ -142,24 +66,13 @@ mod tests {
     }
 
     #[test]
-    fn test_build_dir_map_and_binary_differ() {
+    fn files_differ_when_their_bytes_do() {
         let tmp = tempdir().unwrap();
-        let sub = tmp.path().join("nested");
-        std::fs::create_dir(&sub).unwrap();
-        let f1 = sub.join("one.txt");
-        let f2 = sub.join("two.txt");
-        std::fs::write(&f1, b"identical content").unwrap();
-        std::fs::write(&f2, b"identical content").unwrap();
-
-        let map = build_dir_map(tmp.path()).unwrap();
-        assert!(map.contains_key("nested"));
-        assert!(map.contains_key("nested/one.txt"));
-
-        let diff = binary_differ(&f1, &f2).unwrap();
-        assert!(!diff);
-
-        std::fs::write(&f2, b"modified content").unwrap();
-        let diff2 = binary_differ(&f1, &f2).unwrap();
-        assert!(diff2);
+        let [one, two] = ["one", "two"].map(|name| tmp.path().join(name));
+        std::fs::write(&one, b"identical content").unwrap();
+        std::fs::write(&two, b"identical content").unwrap();
+        assert!(!binary_differ(&one, &two).unwrap());
+        std::fs::write(&two, b"modified content").unwrap();
+        assert!(binary_differ(&one, &two).unwrap());
     }
 }
