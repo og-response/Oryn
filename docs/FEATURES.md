@@ -26,6 +26,34 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 - On Windows and on a Mac the header is the title bar: its empty places move the window. On Windows the buttons of the window are at the right end of it, and a right click on an empty place, or Alt+Space, opens the menu of the window. On Linux the title bar is the one of your desktop.
 - It is dark or light, as the system is when Oryn starts.
 
+## Commands and keys
+
+Ctrl+P, or All commands in the sidebar, opens a field with every command that can be used now, each with its keys. Type some letters of a name to find it, go through the list with the arrows, and press Enter. Escape closes it.
+
+- A command that cannot be used now is not in the list, such as Paste in the results of a search, or Rename with nothing selected.
+- While the terminal has the keyboard, Ctrl+P goes to the shell. All commands in the sidebar opens the list then.
+- English names find a command in every language of Oryn.
+- A path takes you there, such as `~/Downloads` or the path of a file.
+- The folders that you open often are found by a part of their name or path. Ctrl+J lists them alone, with the ones that you use most at the top. Forget the folders that you use often empties that list.
+
+Keyboard shortcuts in Settings lists the keys of every command. Press the keys of one and then the new ones. When another command has them, Oryn says which one and asks before it takes them. The cross leaves a command without keys, the arrow beside it brings back its first ones, and Reset all does so for every command. A letter needs Ctrl or Alt with it, and the keys that move the cursor or quit Oryn cannot be taken.
+
+Your own commands in Settings start a program with the selected files. Give each one a name and a line such as `zip -r files.zip %s`. They are in the list of Ctrl+P, and can have keys like the others.
+
+| In the line | Stands for |
+| --- | --- |
+| `%f` | the file with the cursor |
+| `%s` | all selected files, each on its own |
+| `%d` | the open folder |
+| `%o` | the folder in the other pane |
+| `%%` | a percent sign |
+
+- The program runs in the open folder of the active pane. Put quotes around what has spaces in it. The files need none: a name with spaces or quotes arrives whole.
+- No shell reads the line, so `~`, `$HOME`, `*` and `|` have no meaning there.
+- The row at the bottom says when it is done, or why it failed. While it runs, Ctrl+P has a command that stops it. A program that still runs when you quit Oryn goes on.
+
+The keys, the commands and the folders are saved in the same `keymap.json`, `commands.json` and `frecency.json` as before, so what you set in the old window counts again. If `commands.json` is damaged, Oryn says so and keeps it as `commands.json.bad`.
+
 ## Columns
 
 Ctrl+3, or Columns in the View panel, shows each folder on the way to the open one in a column of its own, from left to right. The folder that is selected in a column is open in the next one, where you can look into it without going there.
