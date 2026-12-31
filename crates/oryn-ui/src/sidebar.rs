@@ -1,4 +1,4 @@
-use organza::style::{AlignItems, Dimension, Display, LengthPercentage};
+use organza::style::{AlignItems, Dimension, Display, LengthPercentage, LengthPercentageAuto};
 use organza::{
     AccessValue, Color, El, FONT_SEMIBOLD, Point, PointerButton, Role, Slot, Ui, div, text,
 };
@@ -227,7 +227,8 @@ impl Sidebar {
             tr!("Hide sidebar"),
             Message::ToggleSidebar,
         );
-        div()
+        let gap = kit.layout.gap();
+        let bar = div()
             .slot(&self.root)
             .role(Role::Group)
             .access_label(tr!("Places"))
@@ -236,15 +237,17 @@ impl Sidebar {
             .flex_col()
             .px(PAD)
             .pb(10.)
-            .bg(kit.colors.side)
+            .style(|s| {
+                let gap = LengthPercentageAuto::Length(gap);
+                (s.margin.top, s.margin.bottom, s.margin.left) = (gap, gap, gap);
+            })
             .border_r(1.)
-            .border_color(kit.colors.line)
             .text_color(kit.colors.muted)
             .child(
                 kit.captions.moves_window(
                     div()
                         .slot(&self.top)
-                        .h(ROW)
+                        .h(ROW - 2. * gap)
                         .flex_shrink_0()
                         .flex_row()
                         .items_center()
@@ -259,7 +262,7 @@ impl Sidebar {
                     .min_h_0()
                     .overflow_y_scroll()
                     .flex_col()
-                    .pt(6.)
+                    .pt(6. + gap)
                     .child(
                         div()
                             .slot(&self.groups)
@@ -276,7 +279,8 @@ impl Sidebar {
                     .gap(1.)
                     .pt(8.)
                     .children(below),
-            )
+            );
+        kit.card(bar, kit.colors.side)
     }
     pub fn fill(&mut self, ui: &mut Ui, groups: &[PlaceGroup]) {
         let list = at(&self.groups);
@@ -381,7 +385,8 @@ impl Sidebar {
         }
     }
     pub fn leave_room(&self, ui: &mut Ui) {
-        let room = beside_buttons(ui, PAD) - PAD;
+        let edge = PAD + self.kit.layout.gap();
+        let room = beside_buttons(ui, edge) - edge;
         ui.set_style(at(&self.top), |s| {
             s.padding.left = LengthPercentage::Length(room);
         });

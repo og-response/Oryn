@@ -2,8 +2,8 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use organza::style::{Dimension, Display};
-use organza::{El, Key, NodeId, Role, Slot, Ui, div};
+use organza::style::{Dimension, Display, LengthPercentageAuto};
+use organza::{Color, El, Key, NodeId, Role, Slot, Ui, div};
 use oryn_words::tr;
 
 use crate::kit::{Kit, at, show};
@@ -43,9 +43,13 @@ pub struct Order<'a> {
 }
 
 fn colours(kit: &Kit) -> organza_widgets::Theme {
+    let ground = Color {
+        a: 1.,
+        ..kit.colors.card
+    };
     organza_widgets::Theme {
-        surface: kit.colors.window,
-        border: kit.colors.window,
+        surface: ground,
+        border: ground,
         radius: 0.,
         ..kit.widgets.clone()
     }
@@ -65,15 +69,21 @@ pub(crate) struct Drawer {
 impl Drawer {
     pub fn el(&mut self, kit: &Kit) -> El {
         self.slot = Slot::default();
-        div()
+        let gap = kit.layout.gap();
+        let drawer = div()
             .slot(&self.slot)
             .role(Role::Group)
             .access_label(tr!("Terminal"))
             .flex_shrink_0()
             .flex_col()
             .border_t(1.)
-            .border_color(kit.colors.line)
-            .hidden()
+            .style(|s| {
+                let gap = LengthPercentageAuto::Length(gap);
+                (s.margin.top, s.margin.left, s.margin.right) = (gap, gap, gap);
+            })
+            .overflow_hidden()
+            .hidden();
+        kit.card(drawer, kit.colors.card)
     }
 
     pub fn offer(&mut self, shells: Rc<dyn Shells>) {

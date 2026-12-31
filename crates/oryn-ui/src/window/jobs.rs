@@ -1,6 +1,3 @@
-//! What the user has done, mostly with the selected files. The window asks the
-//! host for it and shows how it goes.
-
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
@@ -31,7 +28,7 @@ use crate::seal::is_sealed;
 use crate::seal::{Locked, Solver};
 use crate::search::{Search, SearchDialog};
 use crate::send::SendDialog;
-use crate::settings::Removal;
+use crate::settings::{Removal, Setting};
 use crate::spares::What;
 use crate::status::Offers;
 use crate::troubles::TroublesDialog;
@@ -40,59 +37,43 @@ use crate::work::{Again, Clashes, FoundPath, Outcome, Running, Selected, Trouble
 use crate::works_dialog::WorksDialog;
 use crate::zip_dialog::LockDialog;
 
-/// The most files that open at once: each may bring a window.
 const OPEN: usize = 20;
 pub(super) const IN_ARCHIVE: &str =
     later!("This does not work in an archive. Copy the files out first");
 
-/// The work that the window asks for, and what there is to say about it.
 #[derive(Default)]
 pub(super) struct Jobs {
     asked: std::collections::VecDeque<Work>,
-    /// What the host is at.
     doing: Option<String>,
     paused: bool,
     works: Vec<Running>,
-    /// What there is to say besides, until the user goes on. It stands above
-    /// the work that goes on.
     said: Option<String>,
-    /// How the last thing went, until the user goes on.
     done: Option<Outcome>,
-    /// What the button Undo takes back.
     undo: Option<u64>,
     again: Option<Again>,
-    /// What the button Show all lists.
     troubles: Troubles,
-    /// The new files, to select once their folder is listed with them.
     made: Option<Selected>,
     pub dialog: Option<Dialog>,
-    /// The number of the last folder that the host was to look for, or of the
-    /// last search.
     pub ticket: u32,
     pub target: Option<u32>,
+    pub picture: Option<u32>,
     pub runs: Vec<Run>,
-    /// A question of the host that waits for the dialog to close.
     clashes: Option<Clashes>,
     locked: Option<(Locked, Solver)>,
-    /// The question whether to quit, which stands above any other dialog.
     quit: Option<NodeId>,
-    /// What the button for the update of Oryn says, while there is one.
     update: Option<String>,
-    /// What Properties asks the host.
     pub examine: Option<ExamineRequest>,
     pub job: Option<JobRequest>,
     pub counts: std::collections::VecDeque<JobRequest>,
 }
 
 impl Jobs {
-    /// The user has gone on. Returns whether there was something to say till now.
     pub fn go_on(&mut self) -> bool {
         self.made = None;
         let said = self.said.take().is_some();
         self.done.take().is_some() || said
     }
 
-    /// What the row at the bottom says about it, and the button for it.
     pub fn say(&self) -> Option<(Cow<'_, str>, Offers)> {
         let done = self.done.as_ref().map(|done| &done.words);
         let words = match (&self.said, done, &self.doing) {
@@ -102,10 +83,8 @@ impl Jobs {
         Some((words, self.offers(false)))
     }
 
-    /// The buttons in that row. Other words may stand there, so that these are `hidden`.
     pub fn offers(&self, hidden: bool) -> Offers {
         let done = self.done.as_ref().filter(|_| self.said.is_none());
-        // The words tell of a single one.
         let told = if hidden { 0 } else { 1 };
         Offers {
             stop: self.doing.is_some(),
@@ -135,13 +114,10 @@ pub enum Unfinished {
 }
 
 impl Window {
-    /// The next thing to do.
     pub fn next_work(&mut self) -> Option<Work> {
         self.jobs.asked.pop_front()
     }
 
-    /// Says what the host is at, such as "Copying 3 items to Work, 45%". It
-    /// stands until [`Window::worked`], with a button that stops it.
     pub fn working(&mut self, ui: &mut Ui, words: impl Into<String>) {
         self.jobs.doing = Some(words.into());
         self.jobs.paused = false;
@@ -171,9 +147,7 @@ impl Window {
         self.show_status(ui);
     }
 
-    /// Says how something went that the user asked for.
     pub fn worked(&mut self, ui: &mut Ui, mut outcome: Outcome) {
-        // What the user did so far came before it.
         self.hear(ui);
         if let Some(said) = self.jobs.said.take() {
             outcome.words = format!("{}. {said}", outcome.words);
@@ -190,15 +164,12 @@ impl Window {
         self.renew_utility(ui);
     }
 
-    /// Says something in the row at the bottom that is no end of any work.
     pub fn say(&mut self, ui: &mut Ui, words: impl Into<String>) {
         self.hear(ui);
         self.jobs.tell(words.into());
         self.show_status(ui);
     }
 
-    /// Asks the user what to do with files whose names are taken. The answer
-    /// is [`Work::Settle`].
     pub fn ask(&mut self, ui: &mut Ui, clashes: Clashes) {
         self.hear(ui);
         self.jobs.clashes = Some(clashes);
@@ -217,8 +188,6 @@ impl Window {
         self.jobs.dialog = None;
     }
 
-    /// Asks whether to quit although the host is at something. The answer is
-    /// [`Work::Quit`], or nothing. Returns false when the question is open already.
     pub fn ask_to_quit(&mut self, ui: &mut Ui, what: Unfinished) -> bool {
         self.hear(ui);
         if self.jobs.quit.is_some() {
@@ -233,8 +202,6 @@ impl Window {
         quit.inspect(|&quit| ui.close_overlay(quit)).is_some()
     }
 
-    /// Shows a button for the update of Oryn, such as "Update to 1.2.3", or
-    /// none. A press on it is [`Work::Update`].
     pub fn offer_update(&mut self, ui: &mut Ui, word: Option<String>) {
         self.jobs.update = word;
         self.show_update(ui);
@@ -245,7 +212,6 @@ impl Window {
         self.parts.status.offer_update(ui, word);
     }
 
-    /// Opens the question of the host unless another dialog is open.
     pub(super) fn ask_next(&mut self, ui: &mut Ui) {
         if self.has_dialog() || self.is_editing() {
             return;
@@ -269,7 +235,6 @@ impl Window {
         self.jobs.dialog.is_some() || self.jobs.quit.is_some()
     }
 
-    /// Closes all dialogs and does nothing of what they are for.
     pub(super) fn cancel_all(&mut self, ui: &mut Ui) {
         self.close_quit(ui);
         if let Some(dialog) = &mut self.jobs.dialog {
@@ -278,7 +243,6 @@ impl Window {
         self.cancel(ui);
     }
 
-    /// Closes the dialog in front and does nothing of what it is for.
     pub(super) fn cancel(&mut self, ui: &mut Ui) {
         if self.close_quit(ui) {
             return self.ask_next(ui);
@@ -318,7 +282,6 @@ impl Window {
         refuses
     }
 
-    /// Has the host do what a message says.
     pub(super) fn work(&mut self, ui: &mut Ui, message: Message) {
         let open = self.pane.open();
         let count = open.selection.count();
@@ -458,8 +421,6 @@ impl Window {
         self.show_status(ui);
     }
 
-    /// The two files to compare, the left one first: those that are selected in
-    /// the active pane, or the one there and the one in the pane beside it.
     pub(super) fn two_files(&self) -> Option<[Place; 2]> {
         let open = self.pane.open();
         let mut here = open.chosen().take(3);
@@ -477,14 +438,11 @@ impl Window {
         })
     }
 
-    /// The folder of the other pane, if it is on the screen and can be used. One
-    /// that is still opening is the folder that it was asked for.
     pub(super) fn beside_folder(&self) -> Option<&str> {
         let other = self.other.as_ref().filter(|other| other.shown)?;
         other.tab().target()
     }
 
-    /// Goes to the selected folder, or has the selected files opened.
     pub(super) fn open_selected(&mut self, ui: &mut Ui) {
         let open = self.pane.open();
         let single = open.selection.single();
@@ -514,7 +472,6 @@ impl Window {
         }
     }
 
-    /// Goes to the folder that the selected result is in, and selects it there.
     fn show_in_folder(&mut self, ui: &mut Ui) {
         let open = self.pane.open();
         if !open.is_results() {
@@ -533,10 +490,7 @@ impl Window {
         }
     }
 
-    /// Asks what to search for below the open folder. In results it is the search
-    /// that found them, to change it.
     fn ask_what(&mut self, ui: &mut Ui) {
-        // The path comes back, if one was typed.
         self.close_path(ui);
         let open = self.pane.open();
         if !open.is_here() {
@@ -561,8 +515,6 @@ impl Window {
         self.jobs.dialog = Some(Dialog::Search(dialog));
     }
 
-    /// Brings the answer to a [`Work::Search`]: the time now, in seconds since
-    /// 1970 in UTC, if the search has begun, or why it cannot be done.
     pub fn search_begins(&mut self, ui: &mut Ui, ticket: u32, begins: Result<i64, String>) {
         self.hear(ui);
         let Some(Dialog::Search(dialog)) = &mut self.jobs.dialog else {
@@ -657,6 +609,14 @@ impl Window {
                 self.jobs.tell(why.clone());
                 self.show_status(ui);
             }
+        }
+    }
+
+    fn found_backdrop(&mut self, ui: &mut Ui, ticket: u32, found: &Result<FoundPath, String>) {
+        let ours = self.jobs.picture.take_if(|own| *own == ticket).is_some();
+        if let Some(found) = found.as_ref().ok().filter(|_| ours) {
+            let file = found.folder.to_string_lossy().into_owned();
+            self.change(ui, Setting::Picture(file));
         }
     }
 
@@ -781,8 +741,6 @@ impl Window {
         self.jobs.dialog = Some(Dialog::Delete(dialog));
     }
 
-    /// Asks where the selected files go. The answer starts as the folder of the
-    /// other pane when there are two on the screen, or else as their own.
     fn ask_where(&mut self, ui: &mut Ui, moves: bool) {
         let open = self.pane.open();
         let own = (open.chosen().next()).map_or(open.path(), |entry| open.parent(entry));
@@ -791,15 +749,13 @@ impl Window {
         self.jobs.dialog = Some(Dialog::Send(dialog));
     }
 
-    /// Brings the answer to a [`Work::FindFolder`] or a [`Work::ChooseFolder`]:
-    /// the folder, or why there is none, which is empty if the user chose none.
     pub fn found(&mut self, ui: &mut Ui, ticket: u32, found: Result<FoundPath, String>) {
-        // The user may have cancelled it or typed something else before it.
         self.hear(ui);
         self.found_path(ui, ticket, &found);
         self.found_in_palette(ui, ticket, &found);
         self.found_in_utility(ui, ticket, &found);
         self.found_target(ui, ticket, &found);
+        self.found_backdrop(ui, ticket, &found);
         if let Some(Dialog::Send(dialog)) = &mut self.jobs.dialog
             && let Some(work) = dialog.found(ui, ticket, found)
         {
@@ -884,7 +840,6 @@ impl Window {
         }
     }
 
-    /// Does what the dialog is for, if what stands in it can be done.
     fn confirm(&mut self, ui: &mut Ui) {
         if self.close_quit(ui) {
             return self.jobs.asked.push_back(Work::Quit);
@@ -906,7 +861,6 @@ impl Window {
             Some(Dialog::Split(dialog)) => dialog.work(ui).map(Some),
             Some(Dialog::Clash(dialog)) => Ok(Some(dialog.work())),
             Some(Dialog::Delete(dialog)) => Ok(Some(dialog.work())),
-            // It stays open until the folder is found.
             Some(Dialog::Send(dialog)) => {
                 self.jobs.ticket += 1;
                 let work = dialog.check(ui, self.jobs.ticket);
@@ -934,7 +888,6 @@ impl Window {
                 Err(()) => return,
             },
             Some(Dialog::Troubles(_) | Dialog::Works(_)) => Ok(None),
-            // It stays open until the host says that it can be done.
             Some(Dialog::Search(dialog)) => {
                 self.jobs.ticket += 1;
                 let work = dialog.begin(ui, self.jobs.ticket);
@@ -949,8 +902,6 @@ impl Window {
         }
     }
 
-    /// Has the folder of the files that were just made listed again. One that has
-    /// only now come may have been read before they were there.
     pub(super) fn list_made(&mut self) {
         if let Some(made) = &self.jobs.made {
             let folder = made.folder.clone();
@@ -958,15 +909,12 @@ impl Window {
         }
     }
 
-    /// Selects the files that were just made, if they are listed by now.
     pub(super) fn select_made(&mut self, ui: &mut Ui) {
         if self.pane.select_made(ui, &mut self.jobs.made) {
             self.show_selection(ui);
         }
     }
 
-    /// Selects them in the other pane, unless they are in the active one too,
-    /// which does not count when it is about to leave.
     pub(super) fn select_made_beside(&mut self, ui: &mut Ui) {
         let here = self.pane.tab();
         if let Some(other) = &mut self.other
@@ -978,7 +926,6 @@ impl Window {
     }
 }
 
-/// Whether files can be put into the folder.
 pub(super) fn can_change(open: &Open) -> bool {
     open.is_here() && open.gone.is_none() && open.takes_files()
 }
@@ -1016,20 +963,16 @@ fn are_all(open: &Open, right: impl Fn(&str) -> bool) -> bool {
         })
 }
 
-/// Where the entry is, unless it is a folder.
 fn file(open: &Open, entry: u32) -> Option<Place> {
     let folder = open.entries.get(entry as usize).folder;
     (!folder).then(|| open.place_of(entry))
 }
 
-/// Whether the entry opens as a file does. An application is a folder that does.
 fn opens(open: &Open, entry: u32) -> bool {
     let entry = open.entries.get(entry as usize);
     !entry.folder || is_app(entry.name)
 }
 
-/// These entries by their folders, which are more than one only for results and
-/// for the files with a tag.
 fn by_folder(open: &Open, entries: &[u32]) -> impl Iterator<Item = Selected> + use<> {
     let mut files: Vec<Selected> = Vec::new();
     for &entry in entries {
@@ -1058,7 +1001,6 @@ mod tests {
     use crate::results::Results;
     use crate::search::Hit;
 
-    /// Each guard holds without the others: what may be done in results can change.
     #[test]
     fn results_are_taken_where_they_were_found_and_no_file_is_put_among_them() {
         let trail = ["/", "/home"].map(|path| Crumb {

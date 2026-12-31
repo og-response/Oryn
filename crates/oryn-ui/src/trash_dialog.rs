@@ -313,7 +313,7 @@ impl Utility for TrashDialog {
             let ticked = if *ticked { Ticked::Yes } else { Ticked::No };
             row.tick.show(ui, kit, ticked);
             row.symbol
-                .show(ui, &kind(&thrown.name, thrown.folder), None);
+                .show(ui, kit, &kind(&thrown.name, thrown.folder), None);
             ui.set_text(at(&row.name), &thrown.name);
             ui.set_text(at(&row.place), &place_of(thrown, now));
             let size = match thrown.folder {

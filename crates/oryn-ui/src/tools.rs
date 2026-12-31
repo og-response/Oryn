@@ -1,6 +1,3 @@
-//! The buttons of the toolbar: a new folder, the view, two panes and the
-//! details. They are in a row or, on the left or right, in a column.
-
 use organza::style::{AlignItems, Dimension, Display};
 use organza::{AccessValue, AnchorAlign, Color, El, NodeId, Role, Slot, Ui, div, text};
 use oryn_words::tr;
@@ -13,12 +10,9 @@ use crate::settings::ToolbarPlace;
 use crate::toolbar::HEIGHT;
 use crate::view::Mode;
 
-/// The width of the column, and of one with shortcuts.
 const COLUMN: [f32; 2] = [52., 68.];
-/// What the buttons that show a shortcut do.
 const WITH_KEYS: [Message; 2] = [Message::NewFolder, Message::TogglePanes];
 
-/// How much room the buttons take beside the files, with their shortcuts or without.
 pub(crate) fn column(place: ToolbarPlace, keys: bool) -> f32 {
     if is_side(place) {
         COLUMN[usize::from(keys)]
@@ -35,26 +29,20 @@ pub(crate) struct Tools {
     kit: Kit,
     look: Look,
     place: ToolbarPlace,
-    /// What the buttons stand in at each [`ToolbarPlace`].
     spots: [Slot; 4],
     new: Slot,
-    /// The button of the View panel, its icon and its word.
     view: Slot,
     view_icon: Slot,
     view_word: Slot,
-    /// Where the View panel opens beside a column.
     beside: Slot,
     panes: Slot,
-    /// The word on that button.
     panes_word: Slot,
     details: Slot,
-    /// The shortcuts.
     keys: [Slot; 2],
     column: Slot,
 }
 
 impl Tools {
-    /// The part without its buttons, which come with [`Tools::dress`].
     pub fn new(kit: Kit) -> Tools {
         Tools {
             kit,
@@ -74,7 +62,6 @@ impl Tools {
         }
     }
 
-    /// The room for the buttons at `place`. It is hidden while they are elsewhere.
     pub fn spot(&self, place: ToolbarPlace) -> El {
         div()
             .slot(&self.spots[place as usize])
@@ -87,7 +74,6 @@ impl Tools {
         self.place
     }
 
-    /// Builds the buttons at `place`, where they show nothing yet.
     pub fn dress(&mut self, ui: &mut Ui, look: Look, place: ToolbarPlace) {
         *self = Tools {
             look,
@@ -112,7 +98,10 @@ impl Tools {
             ToolbarPlace::Bottom => {
                 let row = div().flex_1().flex_row().items_center().child(self.group());
                 if plain {
-                    row.h(52.).px(12.).border_t(1.).border_color(colors.line)
+                    row.h(52.)
+                        .px(12.)
+                        .border_t(self.kit.rule())
+                        .border_color(colors.line)
                 } else {
                     row.h(48.).px(14.)
                 }
@@ -127,12 +116,11 @@ impl Tools {
                     .border_color(colors.line)
                     .child(self.group());
                 let column = match (plain, left) {
-                    (true, true) => column.px(8.).border_r(1.),
-                    (true, false) => column.px(8.).border_l(1.),
+                    (true, true) => column.px(8.).border_r(self.kit.rule()),
+                    (true, false) => column.px(8.).border_l(self.kit.rule()),
                     (false, true) => column.pl(14.),
                     (false, false) => column.pr(14.),
                 };
-                // The panel goes under this, and so beside the column.
                 let beside = div().slot(&self.beside).absolute().top(0.).size(0.);
                 let beside = if left {
                     beside.right(-8.)
@@ -206,14 +194,11 @@ impl Tools {
             )
     }
 
-    /// The shortcut on a button. In a column it is under the icon.
     fn key(&self, at: usize) -> El {
         let key = self.kit.shortcut(&WITH_KEYS[at]).slot(&self.keys[at]);
         key.when(is_side(self.place), |el| el.text_size(11.).line_height(14.))
     }
 
-    /// A button with an icon and a word, on a field of its own or in a capsule.
-    /// In a column it has the icon alone.
     fn button(&self, label: &str, message: Message) -> El {
         let (kit, plain) = (&self.kit, self.look == Look::Plain);
         let button = kit.control(label, message);
@@ -248,8 +233,6 @@ impl Tools {
             .rounded(self.look.round(7.))
     }
 
-    /// Leaves out what a narrow window has no room for. `word` is the one on
-    /// the button for two panes, and `keys` are the shortcuts.
     pub fn fit(&self, ui: &mut Ui, word: bool, keys: bool, panes: bool, details: bool) {
         for key in self.keys.iter().map(at) {
             show(ui, key, Display::Block, keys);
@@ -271,13 +254,10 @@ impl Tools {
         }
     }
 
-    /// Shows the button for a new folder, which has no place among files of many folders.
     pub fn offer_new(&self, ui: &mut Ui, on: bool) {
         show(ui, at(&self.new), Display::Flex, on);
     }
 
-    /// Shows the name and the icon of the view, and whether there are two panes
-    /// and the details are open.
     pub fn show_view(&self, ui: &mut Ui, mode: Mode, panes: bool, details: bool) {
         let (kit, label) = (&self.kit, mode.label());
         ui.set_access(at(&self.view), |a| {
@@ -306,7 +286,6 @@ impl Tools {
         }
     }
 
-    /// The node that the View panel opens at, and which of their edges are in line.
     pub fn view_anchor(&self) -> (NodeId, AnchorAlign) {
         match self.place {
             ToolbarPlace::Top => (at(&self.view), AnchorAlign::End),

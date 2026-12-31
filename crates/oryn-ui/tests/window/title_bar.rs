@@ -70,7 +70,7 @@ fn only_a_page_without_a_title_bar_of_the_system_has_the_buttons() {
 #[test]
 fn the_empty_places_at_the_top_move_the_window_however_many_tabs_there_are() {
     let mut stage = page();
-    assert!(moves(&mut stage, 90., 6.), "over the sidebar");
+    assert!(moves(&mut stage, 90., 12.), "over the sidebar");
     assert!(moves(&mut stage, 900., 24.), "beside the tabs");
     for _ in 0..20 {
         stage.key_with("t", COMMAND);

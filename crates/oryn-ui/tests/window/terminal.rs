@@ -120,7 +120,7 @@ fn keys_and_a_button_open_the_terminal_and_close_it() {
     assert_eq!(shell.started.take(), [Some(PathBuf::from("/home"))]);
     let terminal = stage.node(Role::Group, "Terminal").expect("it is open");
     assert!(stage.files().bounds.bottom() < below);
-    assert!(terminal.bounds.h >= 120. && terminal.bounds.bottom() <= 800. - 44.);
+    assert!(terminal.bounds.h >= 120. && terminal.bounds.bottom() <= 800. - 34.);
     let button = stage.button("Terminal");
     assert_eq!(button.value, AccessValue::Toggled(true));
 

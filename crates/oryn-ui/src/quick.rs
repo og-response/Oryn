@@ -386,7 +386,7 @@ impl QuickView {
         };
         let el = symbol.el(&self.kit, frame);
         ui.append(at(&self.body), middle().child(el));
-        symbol.show(ui, &Kind::Folder, None);
+        symbol.show(ui, &self.kit, &Kind::Folder, None);
     }
 
     pub fn show(&mut self, ui: &mut Ui, name: &str, contents: Contents, size: u64) {

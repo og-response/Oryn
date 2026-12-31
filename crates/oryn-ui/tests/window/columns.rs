@@ -264,7 +264,7 @@ fn the_details_of_a_file_are_the_last_column_when_the_side_panel_is_closed() {
     let mut stage = deep("/home/Work/2026/May");
     stage.click("plan.jpg");
     let side = stage.node(Role::Group, "Details").expect("the side panel");
-    assert!(side.bounds.right() > stage.ui.viewport().w - 2.);
+    assert!(side.bounds.right() > stage.ui.viewport().w - 10.);
     without_details(&mut stage);
     let facts = stage.node(Role::Group, "Details").expect("a column");
     assert!(facts.bounds.x >= column(&stage, "May").bounds.right());
@@ -533,6 +533,7 @@ fn hidden_files_and_the_order_are_the_same_in_every_column() {
 #[test]
 fn each_pane_has_its_own_columns() {
     let mut stage = deep("/home/Work/2026");
+    stage.ui.set_viewport(size(1240., 800.), 2.);
     without_details(&mut stage);
     stage.key_with("\\", COMMAND);
     stage.key_with("1", COMMAND);

@@ -2,18 +2,19 @@ use oryn_words::{Language, later, tr};
 
 use crate::sidebar::SideGroup;
 use crate::spring::Spring;
-use crate::theme::{Accent, Theme};
+use crate::theme::{Accent, Backdrop, Layout, Skin, Theme};
 use crate::view::FoldersFirst;
 
-/// The values that the Settings panel shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Settings {
-    /// The language that the user chose. None is that of the system.
     pub language: Option<Language>,
     pub system_language: Language,
     pub theme: Option<Theme>,
     pub system_theme: Theme,
     pub accent: Accent,
+    pub layout: Layout,
+    pub backdrop: Backdrop,
+    pub picture: String,
     pub scale: Scale,
     pub folders: FoldersFirst,
     pub removal: Removal,
@@ -21,31 +22,29 @@ pub struct Settings {
     pub check_copies: bool,
     pub limit: SpeedLimit,
     pub hidden_groups: Vec<SideGroup>,
-    /// Whether Oryn looks for updates. None when it cannot, whatever the user
-    /// would choose, as with the environment variable `ORYN_NO_UPDATE_CHECK`.
     pub updates: Option<bool>,
     pub compare: Comparer,
     pub editor: String,
     pub openers: Vec<String>,
-    /// The programs that can compare files, the one that
-    /// [`Comparer::Automatic`] takes first. None while the host looks for them.
     pub comparers: Option<Vec<String>>,
     pub toolbar: ToolbarPlace,
-    /// Whether the buttons of the toolbar show the keys that do the same.
     pub shortcuts: bool,
-    /// Whether each of two panes has a path of its own.
     pub pane_paths: bool,
     pub folder_sizes: bool,
 }
 
 impl Settings {
-    /// The language of the window.
     pub fn speaks(&self) -> Language {
         self.language.unwrap_or(self.system_language)
     }
 
-    pub fn look(&self) -> (Theme, Accent) {
-        (self.theme.unwrap_or(self.system_theme), self.accent)
+    pub fn skin(&self) -> Skin {
+        Skin {
+            theme: self.theme.unwrap_or(self.system_theme),
+            accent: self.accent,
+            layout: self.layout,
+            backdrop: self.backdrop,
+        }
     }
 
     pub fn shows(&self, group: SideGroup) -> bool {
@@ -57,6 +56,12 @@ impl Settings {
             Setting::Language(language) => self.language = *language,
             Setting::Theme(theme) => self.theme = *theme,
             Setting::Accent(accent) => self.accent = *accent,
+            Setting::Layout(layout) => self.layout = *layout,
+            Setting::Backdrop(backdrop) => self.backdrop = *backdrop,
+            Setting::Picture(file) => {
+                self.picture.clone_from(file);
+                self.backdrop = Backdrop::Picture;
+            }
             Setting::Scale(scale) => self.scale = *scale,
             Setting::Folders(folders) => self.folders = *folders,
             Setting::Removal(removal) => self.removal = *removal,
@@ -170,26 +175,19 @@ pub enum Removal {
     ForGood,
 }
 
-/// What opens two files that differ.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Comparer {
-    /// The first program that the host finds.
     #[default]
     Automatic,
-    /// The program with this name.
     Program(String),
-    /// A command that the user typed. The two files come at its end.
     Command(String),
 }
 
-/// Where the buttons of the toolbar are. The path and the search do not move with them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ToolbarPlace {
     #[default]
     Top,
-    /// In a row under the files.
     Bottom,
-    /// In a column beside the files.
     Left,
     Right,
 }
@@ -203,12 +201,14 @@ impl ToolbarPlace {
     ];
 }
 
-/// A value that the user has changed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Setting {
     Language(Option<Language>),
     Theme(Option<Theme>),
     Accent(Accent),
+    Layout(Layout),
+    Backdrop(Backdrop),
+    Picture(String),
     Scale(Scale),
     Folders(FoldersFirst),
     Removal(Removal),

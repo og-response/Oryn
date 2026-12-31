@@ -1,5 +1,3 @@
-//! Properties: what the selected files are, how large, where, and from when.
-
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -18,10 +16,6 @@ use crate::rights::{Change, Rights, RightsPart};
 use crate::symbol::{Frame, Symbol};
 use crate::work::{Selected, Work};
 
-/// Files that the host should look at for Properties. It answers with
-/// [`Window::examined`], again each time it knows more, until `stop` is set.
-///
-/// [`Window::examined`]: crate::Window::examined
 #[derive(Clone, Debug)]
 pub struct ExamineRequest {
     pub ticket: u32,
@@ -29,25 +23,16 @@ pub struct ExamineRequest {
     pub stop: Arc<AtomicBool>,
 }
 
-/// What the host knows about the files so far.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Traits {
-    /// The bytes in all of them, with all that is in the folders.
     pub size: u64,
-    /// How many files and folders are in the folders.
     pub files: u64,
     pub folders: u64,
-    /// Whether some of the folders are still to be counted.
     pub counting: bool,
-    /// Whether something in them could not be read.
     pub partial: bool,
-    /// Whether other disks are in them, which are not counted.
     pub elsewhere: bool,
-    /// When a single one was made, in seconds since 1970 in UTC.
     pub created: Option<i64>,
-    /// What a single link leads to.
     pub link: Option<String>,
-    /// What may be done with the files, but for the links among them.
     pub rights: Option<Rights>,
 }
 
@@ -60,7 +45,6 @@ const SYMBOL: Frame = Frame {
 };
 const COUNTING: &str = later!("Counting…");
 
-/// A line of facts, which is hidden while there is nothing to say.
 #[derive(Default)]
 struct Row {
     row: Slot,
@@ -89,7 +73,6 @@ impl Row {
     }
 }
 
-/// How many of the selected files are of each sort.
 struct Chosen {
     files: usize,
     folders: usize,
@@ -138,7 +121,6 @@ fn listed<const N: usize>(counts: [Counted; N]) -> String {
     there.join(", ")
 }
 
-/// A size as the window writes it, and in bytes.
 fn size_words(bytes: u64) -> String {
     let exact = tr!("{count} byte", "{count} bytes", count = bytes as usize);
     match bytes {
@@ -152,14 +134,12 @@ pub(crate) struct PropertiesDialog {
     pub node: NodeId,
     ticket: u32,
     stop: Arc<AtomicBool>,
-    /// The time on the clock of the user.
     now: i64,
     chosen: Chosen,
     size: Row,
     inside: Row,
     link: Row,
     created: Row,
-    /// The files that can be changed, which are all but the links.
     files: Selected,
     body: Slot,
     rights: Option<RightsPart>,
@@ -173,8 +153,6 @@ impl Drop for PropertiesDialog {
 }
 
 impl PropertiesDialog {
-    /// Shows what the listing knows of `files`, which are the ones that are
-    /// selected in `open`. The rest comes with the answer to the request.
     pub fn open(
         ui: &mut Ui,
         kit: &Kit,
@@ -229,7 +207,6 @@ impl PropertiesDialog {
             .access_label(&label)
             .focusable()
             .tab_index(-1)
-            // The Enter of Alt+Enter may still be held, so it is on no control.
             .on_key(move |ui, body, key| {
                 let plain = key.modifiers() == KeyModifiers::default();
                 let confirms = plain && key.name == "enter" && ui.focused() == Some(body);
@@ -249,7 +226,7 @@ impl PropertiesDialog {
         bar.offer_cancel(ui, false);
         ui.focus(at(&body));
         if let Some(kind) = &what {
-            symbol.show(ui, kind, None);
+            symbol.show(ui, kit, kind, None);
         }
         if chosen.folders > 0 {
             size.say(ui, translated(COUNTING));
@@ -296,7 +273,6 @@ impl PropertiesDialog {
         (dialog, request)
     }
 
-    /// Shows what the host has found, if it is about these files.
     pub fn show(&mut self, ui: &mut Ui, ticket: u32, found: Result<Traits, String>) {
         if ticket != self.ticket {
             return;
@@ -348,7 +324,6 @@ impl PropertiesDialog {
             (_, inside) => inside,
         };
         self.inside.say(ui, inside);
-        // What the user changes meanwhile must not go with the next answer.
         if let (None, Some(rights)) = (&self.rights, traits.rights) {
             let (folders, links) = (self.chosen.folders > 0, self.chosen.links > 0);
             let body = at(&self.body);
@@ -357,7 +332,6 @@ impl PropertiesDialog {
         }
     }
 
-    /// Changes something about the rights, and what the buttons do.
     pub fn change(&mut self, ui: &mut Ui, how: impl FnOnce(&mut RightsPart, &mut Ui)) {
         let Some(rights) = &mut self.rights else {
             return;
@@ -377,7 +351,6 @@ impl PropertiesDialog {
         self.bar.offer_cancel(ui, changes);
     }
 
-    /// What to do when the dialog closes, unless what is typed is no permissions.
     pub fn work(&self) -> Result<Option<Work>, ()> {
         let Some(rights) = &self.rights else {
             return Ok(None);

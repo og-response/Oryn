@@ -1,87 +1,123 @@
-//! What a file is, told from its name.
-
 use organza::{Color, rgb};
 use oryn_words::{later, tr, translated};
 
+use crate::icons::Glyph;
 use crate::system::MAC;
 
-/// The look and the words for a file.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Kind {
     Folder,
     Document {
-        /// The letters on its symbol.
         badge: String,
-        /// The colour behind them.
-        tone: Color,
+        sort: Sort,
         words: String,
     },
 }
 
-const RED: Color = rgb(0xC93636);
-const BLUE: Color = rgb(0x2C6FB8);
-const OCHRE: Color = rgb(0x8A6A12);
-const PINK: Color = rgb(0xA33A78);
-const GREY: Color = rgb(0x5B6072);
-const VIOLET: Color = rgb(0x7A4FC4);
-const GREEN: Color = rgb(0x1C7A3C);
-const RUST: Color = rgb(0xA34E1B);
-const COAL: Color = rgb(0x40444F);
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Sort {
+    Other,
+    Text,
+    Paper,
+    Table,
+    Slides,
+    Picture,
+    Sound,
+    Film,
+    Archive,
+    Code,
+    Page,
+    Letters,
+    Locked,
+    Program,
+}
 
-/// The endings that have words or a colour of their own.
-const KNOWN: &[(&str, Color, &str)] = &[
-    ("7z", OCHRE, later!("7-Zip archive")),
-    ("age", COAL, later!("Encrypted file")),
-    ("app", GREY, later!("Application")),
-    ("bmp", VIOLET, later!("BMP image")),
-    ("bz2", OCHRE, later!("Bzip2 archive")),
-    ("css", BLUE, later!("Style sheet")),
-    ("csv", GREEN, later!("CSV table")),
-    ("doc", BLUE, later!("Word document")),
-    ("docx", BLUE, later!("Word document")),
-    ("gif", VIOLET, later!("GIF image")),
-    ("gz", OCHRE, later!("Gzip archive")),
-    ("heic", VIOLET, later!("HEIC photo")),
-    ("heif", VIOLET, later!("HEIF photo")),
-    ("html", RUST, later!("HTML page")),
-    ("jpeg", VIOLET, later!("JPEG photo")),
-    ("jpg", VIOLET, later!("JPEG photo")),
-    ("js", OCHRE, later!("JavaScript source")),
-    ("json", OCHRE, later!("JSON text")),
-    ("key", GREY, later!("Keynote presentation")),
-    ("lock", GREY, later!("Lock file")),
-    ("m4a", PINK, later!("Audio")),
-    ("md", BLUE, later!("Markdown text")),
-    ("mov", PINK, later!("QuickTime movie")),
-    ("mp3", PINK, later!("MP3 audio")),
-    ("mp4", PINK, later!("MPEG-4 movie")),
-    ("otf", COAL, later!("Font")),
-    ("pdf", RED, later!("PDF document")),
-    ("png", VIOLET, later!("PNG image")),
-    ("ppt", RUST, later!("PowerPoint presentation")),
-    ("pptx", RUST, later!("PowerPoint presentation")),
-    ("rs", RUST, later!("Rust source")),
-    ("svg", VIOLET, later!("SVG image")),
-    ("swift", RUST, later!("Swift source")),
-    ("tar", OCHRE, later!("Tar archive")),
-    ("tbz", OCHRE, later!("Bzip2 archive")),
-    ("tbz2", OCHRE, later!("Bzip2 archive")),
-    ("tgz", OCHRE, later!("Gzip archive")),
-    ("tif", VIOLET, later!("TIFF image")),
-    ("tiff", VIOLET, later!("TIFF image")),
-    ("toml", GREY, later!("TOML text")),
-    ("ttc", COAL, later!("Font")),
-    ("ttf", COAL, later!("Font")),
-    ("txt", GREY, later!("Plain text")),
-    ("txz", OCHRE, later!("XZ archive")),
-    ("tzst", OCHRE, later!("Zstandard archive")),
-    ("wav", PINK, later!("Audio")),
-    ("webp", VIOLET, later!("WebP image")),
-    ("xls", GREEN, later!("Excel workbook")),
-    ("xlsx", GREEN, later!("Excel workbook")),
-    ("xz", OCHRE, later!("XZ archive")),
-    ("zip", OCHRE, later!("ZIP archive")),
-    ("zst", OCHRE, later!("Zstandard archive")),
+impl Sort {
+    pub fn glyph(self) -> Glyph {
+        match self {
+            Sort::Other | Sort::Text | Sort::Paper => Glyph::Lines,
+            Sort::Table => Glyph::Table,
+            Sort::Slides => Glyph::Slides,
+            Sort::Picture => Glyph::Pictures,
+            Sort::Sound => Glyph::Music,
+            Sort::Film => Glyph::Play,
+            Sort::Archive => Glyph::Archive,
+            Sort::Code | Sort::Page => Glyph::Code,
+            Sort::Letters => Glyph::Typeface,
+            Sort::Locked => Glyph::Lock,
+            Sort::Program => Glyph::Grid,
+        }
+    }
+
+    pub fn tones(self) -> (Color, Color) {
+        let (from, to) = match self {
+            Sort::Paper => (0xF57161, 0xC12731),
+            Sort::Text => (0x59A2F6, 0x1E5AC9),
+            Sort::Table => (0x3ABB72, 0x0F6A38),
+            Sort::Slides | Sort::Page => (0xEE8B5A, 0xA93810),
+            Sort::Picture => (0xB08CFF, 0x6D3BE0),
+            Sort::Sound | Sort::Film => (0xF377AB, 0xAF2776),
+            Sort::Archive => (0xDDA83E, 0x804A00),
+            Sort::Code => (0x47BCC9, 0x096272),
+            Sort::Other | Sort::Letters | Sort::Locked | Sort::Program => (0x9AA1B5, 0x565B6D),
+        };
+        (rgb(from), rgb(to))
+    }
+}
+
+const KNOWN: &[(&str, Sort, &str)] = &[
+    ("7z", Sort::Archive, later!("7-Zip archive")),
+    ("age", Sort::Locked, later!("Encrypted file")),
+    ("app", Sort::Program, later!("Application")),
+    ("bmp", Sort::Picture, later!("BMP image")),
+    ("bz2", Sort::Archive, later!("Bzip2 archive")),
+    ("css", Sort::Code, later!("Style sheet")),
+    ("csv", Sort::Table, later!("CSV table")),
+    ("doc", Sort::Text, later!("Word document")),
+    ("docx", Sort::Text, later!("Word document")),
+    ("gif", Sort::Picture, later!("GIF image")),
+    ("gz", Sort::Archive, later!("Gzip archive")),
+    ("heic", Sort::Picture, later!("HEIC photo")),
+    ("heif", Sort::Picture, later!("HEIF photo")),
+    ("html", Sort::Page, later!("HTML page")),
+    ("jpeg", Sort::Picture, later!("JPEG photo")),
+    ("jpg", Sort::Picture, later!("JPEG photo")),
+    ("js", Sort::Code, later!("JavaScript source")),
+    ("json", Sort::Code, later!("JSON text")),
+    ("key", Sort::Slides, later!("Keynote presentation")),
+    ("lock", Sort::Other, later!("Lock file")),
+    ("m4a", Sort::Sound, later!("Audio")),
+    ("md", Sort::Text, later!("Markdown text")),
+    ("mov", Sort::Film, later!("QuickTime movie")),
+    ("mp3", Sort::Sound, later!("MP3 audio")),
+    ("mp4", Sort::Film, later!("MPEG-4 movie")),
+    ("otf", Sort::Letters, later!("Font")),
+    ("pdf", Sort::Paper, later!("PDF document")),
+    ("png", Sort::Picture, later!("PNG image")),
+    ("ppt", Sort::Slides, later!("PowerPoint presentation")),
+    ("pptx", Sort::Slides, later!("PowerPoint presentation")),
+    ("rs", Sort::Code, later!("Rust source")),
+    ("svg", Sort::Picture, later!("SVG image")),
+    ("swift", Sort::Code, later!("Swift source")),
+    ("tar", Sort::Archive, later!("Tar archive")),
+    ("tbz", Sort::Archive, later!("Bzip2 archive")),
+    ("tbz2", Sort::Archive, later!("Bzip2 archive")),
+    ("tgz", Sort::Archive, later!("Gzip archive")),
+    ("tif", Sort::Picture, later!("TIFF image")),
+    ("tiff", Sort::Picture, later!("TIFF image")),
+    ("toml", Sort::Code, later!("TOML text")),
+    ("ttc", Sort::Letters, later!("Font")),
+    ("ttf", Sort::Letters, later!("Font")),
+    ("txt", Sort::Text, later!("Plain text")),
+    ("txz", Sort::Archive, later!("XZ archive")),
+    ("tzst", Sort::Archive, later!("Zstandard archive")),
+    ("wav", Sort::Sound, later!("Audio")),
+    ("webp", Sort::Picture, later!("WebP image")),
+    ("xls", Sort::Table, later!("Excel workbook")),
+    ("xlsx", Sort::Table, later!("Excel workbook")),
+    ("xz", Sort::Archive, later!("XZ archive")),
+    ("zip", Sort::Archive, later!("ZIP archive")),
+    ("zst", Sort::Archive, later!("Zstandard archive")),
 ];
 
 const PICTURES: &[&str] = &[
@@ -104,7 +140,6 @@ const ARCHIVES: [&str; 13] = [
     ".zip",
 ];
 
-/// The most letters a symbol has room for.
 const BADGE: usize = 4;
 
 pub(crate) fn kind(name: &str, folder: bool) -> Kind {
@@ -128,17 +163,15 @@ pub(crate) fn kind(name: &str, folder: bool) -> Kind {
         } else {
             String::new()
         },
-        tone: known.map_or(GREY, |(_, tone, _)| tone),
+        sort: known.map_or(Sort::Other, |(_, sort, _)| sort),
         words,
     }
 }
 
-/// Whether a folder of this name is an application, which opens as a file does.
 pub(crate) fn is_app(name: &str) -> bool {
     MAC && name.len() > 4 && name.to_lowercase().ends_with(".app")
 }
 
-/// Whether the host can make a picture of a file with this name.
 pub(crate) fn is_picture(name: &str) -> bool {
     ending(name).is_some_and(|ending| PICTURES.iter().any(|p| p.eq_ignore_ascii_case(ending)))
 }
@@ -151,7 +184,6 @@ pub fn archive_stem(name: &str) -> Option<&str> {
     ARCHIVES.iter().find_map(stem)
 }
 
-/// What follows the last dot. A name that starts with its only dot has none.
 fn ending(name: &str) -> Option<&str> {
     let (stem, ending) = name.rsplit_once('.')?;
     let plain = !ending.is_empty() && ending.chars().all(char::is_alphanumeric);
@@ -161,6 +193,7 @@ fn ending(name: &str) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tone::lightness;
 
     fn words(name: &str) -> (String, String) {
         match kind(name, false) {
@@ -195,5 +228,16 @@ mod tests {
         assert_eq!(words(".gitignore"), (String::new(), "File".into()));
         assert_eq!(kind("photos.jpg", true), Kind::Folder);
         assert!(is_picture("DSC_0412.JPG") && !is_picture("jpg") && !is_picture("a.jpg.txt"));
+    }
+
+    #[test]
+    fn the_letters_on_a_symbol_can_be_read() {
+        const WHERE_THE_LETTERS_BEGIN: f32 = 0.656;
+        for (ending, sort, _) in KNOWN {
+            let (from, to) = sort.tones();
+            let below = lightness(from.lerp(to, WHERE_THE_LETTERS_BEGIN));
+            let read = 1.05 / (below + 0.05);
+            assert!(read >= 4.5, "{ending} {read}");
+        }
     }
 }

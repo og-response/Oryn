@@ -9,6 +9,7 @@ use organza::{
 };
 use oryn_words::{Language, later, tr, translated};
 
+use crate::backdrop::file_name;
 use crate::dialog::{button, title, typed};
 use crate::icons::Glyph;
 use crate::kit::{Kit, SMALL, Switch, at, show};
@@ -19,7 +20,7 @@ use crate::settings::{
 use crate::sidebar::SideGroup;
 use crate::spring::Spring;
 use crate::system::trash;
-use crate::theme::{Accent, Theme};
+use crate::theme::{Accent, Backdrop, Layout, Theme};
 use crate::view::FoldersFirst;
 use choice::Choice;
 use compare::Compare;
@@ -30,6 +31,13 @@ const LANGUAGE_ABOUT: &str = later!("What Oryn is written in.");
 
 const THEME: &str = later!("Theme");
 const THEME_ABOUT: &str = later!("The colours of the window.");
+
+const LAYOUT: &str = later!("Look of the window");
+const LAYOUT_ABOUT: &str = later!("Islands are cards with gaps between them.");
+
+const CHOOSE_PICTURE: &str = later!("Choose a picture for the background");
+const BACKDROP: &str = later!("Background");
+const BACKDROP_ABOUT: &str = later!("What is behind the files and the sidebar.");
 
 const ACCENT: &str = later!("Colour");
 const ACCENT_ABOUT: &str = later!("Of folders, buttons and what is selected.");
@@ -141,6 +149,8 @@ impl Section {
 pub(crate) enum Held {
     Language,
     Theme,
+    Layout,
+    Backdrop,
     Accent,
 }
 
@@ -156,6 +166,11 @@ pub(crate) struct SettingsPanel {
     pages: [Page; Section::ALL.len()],
     language: Choice<Option<Language>>,
     theme: Choice<Option<Theme>>,
+    layout: Choice<Layout>,
+    backdrop: Choice<Backdrop>,
+    picture: Slot,
+    behind: Slot,
+    colours: Slot,
     swatches: [Slot; Accent::ALL.len()],
     accent: Accent,
     scale: Choice<Scale>,
@@ -191,6 +206,11 @@ impl SettingsPanel {
             pages: Default::default(),
             language: Choice::default(),
             theme: Choice::default(),
+            layout: Choice::default(),
+            backdrop: Choice::default(),
+            picture: Slot::default(),
+            behind: Slot::default(),
+            colours: Slot::default(),
             swatches: Default::default(),
             accent: settings.accent,
             scale: Choice::default(),
@@ -310,6 +330,8 @@ impl SettingsPanel {
                 option(kit, translated(LANGUAGE), translated(LANGUAGE_ABOUT))
                     .child(self.language.el()),
                 option(kit, translated(THEME), translated(THEME_ABOUT)).child(self.theme.el()),
+                option(kit, translated(LAYOUT), translated(LAYOUT_ABOUT)).child(self.layout.el()),
+                self.background(kit),
                 self.colours(kit),
                 option(kit, translated(SCALE), translated(SCALE_ABOUT)).child(self.scale.el()),
             ],
@@ -373,6 +395,20 @@ impl SettingsPanel {
         el
     }
 
+    fn background(&self, kit: &Kit) -> El {
+        let choose = opens(kit, CHOOSE_PICTURE, Message::ChooseBackdrop)
+            .slot(&self.picture)
+            .hidden();
+        words(
+            kit,
+            translated(BACKDROP),
+            translated(BACKDROP_ABOUT),
+            &self.behind,
+        )
+        .child(choose)
+        .child(self.backdrop.el())
+    }
+
     fn colours(&self, kit: &Kit) -> El {
         let swatches = Accent::ALL.into_iter().zip(&self.swatches);
         let swatches = swatches.map(|(accent, slot)| {
@@ -387,7 +423,9 @@ impl SettingsPanel {
             .flex_shrink_0()
             .gap(6.)
             .children(swatches);
-        option(kit, translated(ACCENT), translated(ACCENT_ABOUT)).child(swatches)
+        option(kit, translated(ACCENT), translated(ACCENT_ABOUT))
+            .slot(&self.colours)
+            .child(swatches)
     }
 
     pub fn turn_to(&self, ui: &mut Ui, section: Section) {
@@ -448,11 +486,8 @@ impl SettingsPanel {
     }
 
     fn show_look(&mut self, ui: &mut Ui, settings: &Settings) {
-        let themes = [
-            (tr!("As the system"), None),
-            (tr!("Light"), Some(Theme::Light)),
-            (tr!("Dark"), Some(Theme::Dark)),
-        ];
+        let mut themes = vec![(tr!("As the system"), None)];
+        themes.extend(Theme::ALL.map(|theme| (theme.label(), Some(theme))));
         self.theme.show(
             ui,
             &self.kit,
@@ -461,6 +496,35 @@ impl SettingsPanel {
             menu(THEME, THEME_ABOUT, MENU),
             |theme| Message::Set(Setting::Theme(theme)),
         );
+        self.layout.show(
+            ui,
+            &self.kit,
+            &Layout::ALL.map(|layout| (layout.label(), layout)),
+            settings.layout,
+            menu(LAYOUT, LAYOUT_ABOUT, MENU),
+            |layout| Message::Set(Setting::Layout(layout)),
+        );
+        let empty = settings.picture.is_empty();
+        self.backdrop.show(
+            ui,
+            &self.kit,
+            &Backdrop::ALL.map(|backdrop| (backdrop.label(), backdrop)),
+            settings.backdrop,
+            menu(BACKDROP, BACKDROP_ABOUT, MENU),
+            move |backdrop| match backdrop {
+                Backdrop::Picture if empty => Message::ChooseBackdrop,
+                _ => Message::Set(Setting::Backdrop(backdrop)),
+            },
+        );
+        let own = settings.backdrop == Backdrop::Picture;
+        let about = match own {
+            true => file_name(&settings.picture),
+            false => translated(BACKDROP_ABOUT).into(),
+        };
+        ui.set_text(at(&self.behind), &about);
+        show(ui, at(&self.picture), Display::Flex, own);
+        let colours = settings.skin().theme.takes_accent();
+        show(ui, at(&self.colours), Display::Flex, colours);
         self.accent = settings.accent;
         for (accent, slot) in Accent::ALL.into_iter().zip(&self.swatches) {
             (self.kit).choose_swatch(ui, at(slot), accent == settings.accent);
@@ -528,10 +592,17 @@ impl SettingsPanel {
         );
     }
 
+    pub fn show_backdrop_again(&mut self, ui: &mut Ui, settings: &Settings) {
+        self.backdrop.forget();
+        self.show_look(ui, settings);
+    }
+
     pub fn focus(&self, ui: &mut Ui, held: Held) {
         match held {
             Held::Language => self.language.focus(ui),
             Held::Theme => self.theme.focus(ui),
+            Held::Layout => self.layout.focus(ui),
+            Held::Backdrop => self.backdrop.focus(ui),
             Held::Accent => {
                 let mut swatches = Accent::ALL.into_iter().zip(&self.swatches);
                 let held = swatches.find(|(accent, _)| *accent == self.accent);

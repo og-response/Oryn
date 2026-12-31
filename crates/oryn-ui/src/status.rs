@@ -178,7 +178,7 @@ impl Status {
             .hidden();
         div()
             .slot(&self.root)
-            .h(44.)
+            .h(if kit.is_islands() { 34. } else { 44. })
             .flex_shrink_0()
             .flex_row()
             .items_center()
@@ -213,8 +213,8 @@ impl Status {
 
     pub fn dress(&self, ui: &mut Ui, look: Look) {
         let line = match look {
-            Look::Plain => self.kit.colors.line,
-            Look::Capsules => Color::TRANSPARENT,
+            Look::Plain if !self.kit.is_islands() => self.kit.colors.line,
+            _ => Color::TRANSPARENT,
         };
         ui.set_paint(at(&self.root), |p| p.border_color = line);
     }

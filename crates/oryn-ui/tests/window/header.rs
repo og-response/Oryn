@@ -5,7 +5,6 @@ use oryn_ui::{Mode, Settings, TitleBar};
 
 use crate::stage::{COMMAND, Stage};
 
-/// Where macOS has its buttons.
 const BUTTONS: Rect = Rect {
     x: 18.,
     y: 17.,
@@ -18,8 +17,6 @@ fn show_buttons(stage: &mut Stage, buttons: Option<Rect>) {
     stage.settle();
 }
 
-/// What can be pressed in the two rows at the top, from the left. A tab that
-/// is scrolled away is not there.
 fn controls(stage: &Stage) -> Vec<AccessNode> {
     let mut nodes = stage.ui.access_tree();
     let tabs = stage.node(Role::Group, "Tabs").expect("the tabs");
@@ -31,14 +28,12 @@ fn controls(stage: &Stage) -> Vec<AccessNode> {
     nodes
 }
 
-/// The left edge of what is first in the row of the tabs.
 fn first(stage: &Stage) -> f32 {
     let mut nodes = controls(stage);
     nodes.retain(|n| n.bounds.y < 48.);
     nodes[0].bounds.x
 }
 
-/// Whether the pointer moves the window from this place.
 fn moves(stage: &mut Stage, x: f32, y: f32) -> bool {
     stage.ui.take_window_commands();
     stage.press(point(x, y));
@@ -61,7 +56,6 @@ fn nothing_is_under_the_buttons_of_macos() {
         let tabs = stage.node(Role::Group, "Tabs").expect("the tabs");
         for node in controls(stage) {
             let b = node.bounds;
-            // A tab that is half scrolled away is cut off there.
             let left = if node.parent == Some(tabs.id) {
                 b.x.max(tabs.bounds.x)
             } else {
@@ -91,7 +85,6 @@ fn the_place_of_the_buttons_is_used_when_there_are_none() {
     assert!(without <= BUTTONS.x);
     show_buttons(&mut stage, Some(BUTTONS));
     assert!(first(&stage) > BUTTONS.right());
-    // As in full screen.
     show_buttons(&mut stage, None);
     assert_eq!(first(&stage), without);
 }
@@ -121,23 +114,23 @@ fn the_controls_are_in_the_window_whatever_its_width() {
 
 #[test]
 fn the_empty_places_at_the_top_move_the_window_where_the_system_has_no_title_bar() {
-    let own = TitleBar::HERE != TitleBar::System;
-    let mut stage = Stage::new(Mode::Grid);
-    show_buttons(&mut stage, Some(BUTTONS));
-    // Over the sidebar, and beside the tabs.
-    assert_eq!(moves(&mut stage, 90., 6.), own);
-    assert_eq!(moves(&mut stage, 900., 24.), own);
-    stage.click("Hide sidebar");
-    assert_eq!(moves(&mut stage, 900., 24.), own);
-    assert_eq!(moves(&mut stage, 6., 70.), own);
-    let button = stage.middle("New tab");
-    assert!(!moves(&mut stage, button.x, button.y), "from a button");
-    assert!(!moves(&mut stage, 600., 400.), "from the files");
-    // There it selects what is typed.
-    let nodes = stage.ui.access_tree();
-    let search = nodes.iter().find(|n| n.label == "Search");
-    let search = search.expect("the search").bounds.center();
-    assert!(!moves(&mut stage, search.x, search.y), "from the search");
+    for bar in [TitleBar::System, TitleBar::Mac, TitleBar::Page] {
+        let own = bar != TitleBar::System;
+        let mut stage = Stage::with_title_bar(bar, Mode::Grid);
+        show_buttons(&mut stage, Some(BUTTONS));
+        assert_eq!(moves(&mut stage, 90., 6.), own);
+        assert_eq!(moves(&mut stage, 900., 24.), own);
+        stage.click("Hide sidebar");
+        assert_eq!(moves(&mut stage, 900., 24.), own);
+        assert_eq!(moves(&mut stage, 6., 70.), own);
+        let button = stage.middle("New tab");
+        assert!(!moves(&mut stage, button.x, button.y), "from a button");
+        assert!(!moves(&mut stage, 600., 400.), "from the files");
+        let nodes = stage.ui.access_tree();
+        let search = nodes.iter().find(|n| n.label == "Search");
+        let search = search.expect("the search").bounds.center();
+        assert!(!moves(&mut stage, search.x, search.y), "from the search");
+    }
 }
 
 #[test]
