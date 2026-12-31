@@ -3,6 +3,8 @@ use std::sync::Arc;
 
 use anyhow::{bail, Result};
 
+use oryn_words::tr;
+
 use super::{IsoBmffProbe, MatroskaProbe, MediaInfo, SymphoniaProbe};
 use crate::preview::extension;
 
@@ -39,7 +41,7 @@ impl MediaProbe for ProbeRouter {
     fn probe(&self, path: &Path) -> Result<MediaInfo> {
         let ext = extension(path);
         let mut found: Option<MediaInfo> = None;
-        let mut last_error = None;
+        let mut trouble = None;
         for probe in self.probes.iter().filter(|p| p.accepts(&ext)) {
             match probe.probe(path) {
                 Ok(info) => {
@@ -48,13 +50,13 @@ impl MediaProbe for ProbeRouter {
                         None => info,
                     })
                 }
-                Err(e) => last_error = Some(e),
+                Err(e) => trouble = trouble.or(Some(e)),
             }
         }
-        match (found, last_error) {
+        match (found, trouble) {
             (Some(info), _) => Ok(info),
             (None, Some(e)) => Err(e),
-            (None, None) => bail!("Oryn can't read .{ext} files"),
+            (None, None) => bail!(tr!("Oryn cannot play this kind of file")),
         }
     }
 }

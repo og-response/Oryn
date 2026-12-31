@@ -8,8 +8,12 @@ mod sheets;
 mod word;
 pub mod xml;
 
+use std::fs::File;
+use std::io::Read;
 use std::path::Path;
 use std::sync::LazyLock;
+
+use oryn_words::tr;
 
 use crate::services::ServiceResult;
 
@@ -21,9 +25,11 @@ pub use rtf::RtfReader;
 pub use sheets::SpreadsheetReader;
 pub use word::WordReader;
 
-pub(crate) const MAX_PARAGRAPHS: usize = 4000;
+pub(crate) const MAX_PARAGRAPHS: usize = 20_000;
+const BEFORE: &str = "--- Slide ";
+const AFTER: &str = " ---";
 
-#[derive(Debug, Default, PartialEq, serde::Serialize)]
+#[derive(Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OfficeSheet {
     pub name: String,
@@ -31,7 +37,7 @@ pub struct OfficeSheet {
     pub truncated: bool,
 }
 
-#[derive(Debug, Default, PartialEq, serde::Serialize)]
+#[derive(Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OfficeDoc {
     pub kind: String,
@@ -109,11 +115,42 @@ impl OfficeReader for OfficeReaders {
 
     fn read(&self, path: &Path) -> ServiceResult<OfficeDoc> {
         let ext = extension_of(path);
-        match self.reader_for(&ext) {
-            Some(reader) => reader.read(path),
-            None => anyhow::bail!("no Office reader for .{ext}"),
+        let Some(reader) = self.reader_for(&ext) else {
+            return Err(damaged());
+        };
+        if is_locked(path) {
+            return Err(locked());
         }
+        reader.read(path)
     }
+}
+
+pub(crate) fn damaged() -> anyhow::Error {
+    anyhow::anyhow!(tr!(
+        "This document is damaged, or is not what its name says"
+    ))
+}
+
+pub(crate) fn locked() -> anyhow::Error {
+    anyhow::anyhow!(tr!("This document is locked with a password"))
+}
+
+fn is_locked(path: &Path) -> bool {
+    let head = compound::sniff(path);
+    if head.starts_with(&compound::MARK) {
+        let file = compound::Compound::open(path);
+        return file.is_ok_and(|file| file.has("EncryptedPackage") || file.has("EncryptedSummary"));
+    }
+    head.starts_with(b"PK") && has_locked_parts(path).unwrap_or(false)
+}
+
+fn has_locked_parts(path: &Path) -> Option<bool> {
+    const MANIFEST: u64 = 1 << 20;
+    let mut zip = zip::ZipArchive::new(File::open(path).ok()?).ok()?;
+    let part = zip.by_name("META-INF/manifest.xml").ok()?;
+    let mut manifest = Vec::new();
+    part.take(MANIFEST).read_to_end(&mut manifest).ok()?;
+    Some(String::from_utf8_lossy(&manifest).contains("encryption-data"))
 }
 
 pub fn is_office(ext: &str) -> bool {
@@ -144,7 +181,12 @@ pub(crate) fn slide_number(name: &str) -> u32 {
 }
 
 pub(crate) fn slide_heading(number: usize) -> String {
-    format!("--- Slide {number} ---")
+    format!("{BEFORE}{number}{AFTER}")
+}
+
+pub fn slide_of(paragraph: &str) -> Option<usize> {
+    let number = paragraph.strip_prefix(BEFORE)?.strip_suffix(AFTER)?;
+    number.parse().ok()
 }
 
 #[cfg(test)]
@@ -173,7 +215,7 @@ mod tests {
         assert_eq!(doc.kind, "fixed");
         assert!(!doc.truncated);
         let err = readers.read(Path::new("/x/file.zzz")).unwrap_err();
-        assert_eq!(err.to_string(), "no Office reader for .zzz");
+        assert_eq!(err.to_string(), damaged().to_string());
     }
 
     #[test]
@@ -204,5 +246,37 @@ mod tests {
         );
         assert_eq!(slide_number("none"), 0);
         assert_eq!(slide_heading(3), "--- Slide 3 ---");
+        assert_eq!(slide_of("--- Slide 3 ---"), Some(3));
+        for text in ["", "Slide 3", "--- Slide x ---"] {
+            assert_eq!(slide_of(text), None, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_locked_document_says_so() {
+        use std::io::Write;
+        let dir = tempfile::tempdir().unwrap();
+        for (name, stream) in [
+            ("a.docx", "EncryptedPackage"),
+            ("a.xlsx", "EncryptedPackage"),
+            ("a.ppt", "EncryptedSummary"),
+        ] {
+            let path = dir.path().join(name);
+            compound::tests::compound_file(&path, &[(stream, b"x")]);
+            assert_eq!(
+                read_office(&path).unwrap_err().to_string(),
+                locked().to_string()
+            );
+        }
+        for (manifest, right) in [("<manifest:encryption-data/>", locked()), ("", damaged())] {
+            let path = dir.path().join("a.odt");
+            let mut zip = zip::ZipWriter::new(File::create(&path).unwrap());
+            zip.start_file::<_, ()>("META-INF/manifest.xml", Default::default())
+                .unwrap();
+            zip.write_all(manifest.as_bytes()).unwrap();
+            zip.finish().unwrap();
+            let why = read_office(&path).unwrap_err();
+            assert_eq!(why.to_string(), right.to_string());
+        }
     }
 }

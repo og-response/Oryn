@@ -38,6 +38,8 @@
 | --- | --- | --- |
 | Arrows | the same | Go to the next file, or to the one before |
 | Page Up, Page Down, Home, End | the same | Scroll |
+| Space | Space | Play or stop a sound, or open a video |
+| Shift+Left, Shift+Right | the same | Go 5 seconds back or on in a sound |
 | Tab | Tab | Show the bytes of the file, or go back |
 | R, Ctrl+R | R, Cmd+R | Show the source of a Markdown page, or go back. With Ctrl it works in every keyboard layout |
 | Ctrl+O, Ctrl+Down | Cmd+O, Cmd+Down | Open the file |

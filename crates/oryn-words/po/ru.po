@@ -30,6 +30,42 @@ msgstr "Этот файл нельзя показать"
 msgid "This file is only in the cloud. Open it to download it."
 msgstr "Этот файл есть только в облаке. Откройте его, чтобы скачать."
 
+#: crates/oryn-app/src/read/media.rs
+msgid "Length"
+msgstr "Длительность"
+
+#: crates/oryn-app/src/read/media.rs
+msgid "Video"
+msgstr "Видео"
+
+#: crates/oryn-app/src/read/media.rs
+msgid "Sound"
+msgstr "Звук"
+
+#: crates/oryn-app/src/read/media.rs
+msgid "Sample rate"
+msgstr "Частота"
+
+#: crates/oryn-app/src/read/media.rs
+msgid "Channels"
+msgstr "Каналы"
+
+#: crates/oryn-app/src/read/media.rs
+msgid "{rate} kHz"
+msgstr "{rate} кГц"
+
+#: crates/oryn-app/src/read/media.rs
+msgid "Mono"
+msgstr "Моно"
+
+#: crates/oryn-app/src/read/media.rs
+msgid "Stereo"
+msgstr "Стерео"
+
+#: crates/oryn-app/src/read/papers.rs
+msgid "Slide {number}"
+msgstr "Слайд {number}"
+
 #: crates/oryn-app/src/start.rs
 msgid "There is no folder to keep it in"
 msgstr "Нет папки, где это хранить"
@@ -158,9 +194,85 @@ msgstr "Полный путь внутри архива недопустим: {p
 msgid "Entry path escapes the root via '..': {path}"
 msgstr "Путь выводит за пределы папки через «..»: {path}"
 
+#: crates/oryn-core/src/helper/client.rs
+msgid "This file takes too long to read"
+msgstr "Этот файл читается слишком долго"
+
+#: crates/oryn-core/src/helper/client.rs
+msgid "Oryn was updated. Restart it to see this file."
+msgstr "Oryn обновился. Перезапустите его, чтобы посмотреть этот файл."
+
+#: crates/oryn-core/src/helper/client.rs
+msgid "This file cannot be shown. It is damaged, or needs too much memory."
+msgstr "Этот файл нельзя показать. Он повреждён или требует слишком много памяти."
+
+#: crates/oryn-core/src/helper/pdf.rs
+msgid "This file is closed"
+msgstr "Этот файл закрыт"
+
+#: crates/oryn-core/src/helper/pdf.rs
+msgid "This page cannot be shown"
+msgstr "Эту страницу нельзя показать"
+
+#: crates/oryn-core/src/helper/sound.rs
+msgid "Oryn cannot play this kind of sound"
+msgstr "Oryn не умеет играть такой звук"
+
+#: crates/oryn-core/src/helper/sound.rs
+msgid "There is nothing to play sound with on this computer"
+msgstr "На этом компьютере нечем воспроизвести звук"
+
+#: crates/oryn-core/src/helper/sound.rs
+msgid "This sound can only be played from its beginning"
+msgstr "Этот звук можно слушать только с начала"
+
 #: crates/oryn-core/src/json_store.rs
 msgid "{file} is damaged: {why}"
 msgstr "Файл {file} повреждён: {why}"
+
+#: crates/oryn-core/src/media/isobmff.rs
+msgid "This file is damaged"
+msgstr "Этот файл повреждён"
+
+#: crates/oryn-core/src/media/probe.rs
+msgid "Oryn cannot play this kind of file"
+msgstr "Oryn не умеет играть такие файлы"
+
+#: crates/oryn-core/src/office/mod.rs
+msgid "This document is damaged, or is not what its name says"
+msgstr "Этот документ повреждён, или в нём не то, что говорит его имя"
+
+#: crates/oryn-core/src/office/mod.rs
+msgid "This document is locked with a password"
+msgstr "Этот документ закрыт паролем"
+
+#: crates/oryn-core/src/office/rtf.rs
+msgid "This document is too large to show"
+msgstr "Этот документ слишком большой, его нельзя показать"
+
+#: crates/oryn-core/src/pdf.rs
+msgid "This PDF is too large to show"
+msgstr "Этот PDF слишком большой, его нельзя показать"
+
+#: crates/oryn-core/src/pdf.rs
+msgid "This PDF is locked with a password"
+msgstr "Этот PDF закрыт паролем"
+
+#: crates/oryn-core/src/pdf.rs
+msgid "This PDF is damaged, or is not a PDF"
+msgstr "Этот PDF повреждён, или это не PDF"
+
+#: crates/oryn-core/src/pdf.rs
+msgid "This PDF has too many pages to show"
+msgstr "В этом PDF слишком много страниц, его нельзя показать"
+
+#: crates/oryn-core/src/pdf.rs
+msgid "This PDF has no pages"
+msgstr "В этом PDF нет страниц"
+
+#: crates/oryn-core/src/pdf.rs
+msgid "This page is not there any more"
+msgstr "Этой страницы больше нет"
 
 #: crates/oryn-core/src/permissions.rs
 msgid "the folders are nested too deeply"
@@ -590,6 +702,13 @@ msgstr "Новее"
 #: crates/oryn-ui/src/clash.rs
 msgid "What to do"
 msgstr "Что делать"
+
+#: crates/oryn-ui/src/contents.rs
+msgid "{count} page"
+msgid_plural "{count} pages"
+msgstr[0] "{count} страница"
+msgstr[1] "{count} страницы"
+msgstr[2] "{count} страниц"
 
 #: crates/oryn-ui/src/delete.rs
 msgid "This cannot be undone."
@@ -1849,8 +1968,52 @@ msgid "This file is empty"
 msgstr "Этот файл пуст"
 
 #: crates/oryn-ui/src/quick.rs
+msgid "There is no text in this document"
+msgstr "В этом документе нет текста"
+
+#: crates/oryn-ui/src/quick.rs
+msgid "This is the beginning of the document"
+msgstr "Это начало документа"
+
+#: crates/oryn-ui/src/quick.rs
+msgid "There is nothing in this document"
+msgstr "В этом документе ничего нет"
+
+#: crates/oryn-ui/src/quick.rs
 msgid "This is the beginning: the first {some} of {all}"
 msgstr "Это начало: первые {some} из {all}"
+
+#: crates/oryn-ui/src/quick.rs
+msgid "Only the first rows and columns of this sheet are shown"
+msgstr "Показаны только первые строки и столбцы этого листа"
+
+#: crates/oryn-ui/src/quick/film.rs
+msgid "There is no picture of this video"
+msgstr "Для этого видео нет картинки"
+
+#: crates/oryn-ui/src/quick/film.rs
+msgid "Play opens the video in its own program"
+msgstr "Кнопка откроет видео в его программе"
+
+#: crates/oryn-ui/src/quick/pages.rs
+msgid "Page {number} of {all}"
+msgstr "Страница {number} из {all}"
+
+#: crates/oryn-ui/src/quick/sheets.rs
+msgid "Sheets"
+msgstr "Листы"
+
+#: crates/oryn-ui/src/quick/sound.rs
+msgid "Position"
+msgstr "Положение"
+
+#: crates/oryn-ui/src/quick/sound.rs
+msgid "Pause"
+msgstr "Пауза"
+
+#: crates/oryn-ui/src/quick/sound.rs
+msgid "Play"
+msgstr "Играть"
 
 #: crates/oryn-ui/src/rename.rs
 msgid "As is"
@@ -2143,10 +2306,6 @@ msgstr "Oryn не нашёл программу. Можно ввести ком�
 #: crates/oryn-ui/src/settings.rs
 msgid "The two files come at its end."
 msgstr "Два файла добавятся в её конец."
-
-#: crates/oryn-ui/src/settings.rs
-msgid "Position"
-msgstr "Положение"
 
 #: crates/oryn-ui/src/settings.rs
 msgid "Where the buttons of the toolbar are. The path and the search do not move with them."

@@ -5,6 +5,10 @@ edition = "2021"
 license.workspace = true
 repository.workspace = true
 
+[[bin]]
+name = "oryn-helper"
+test = false
+
 [features]
 test-support = ["dep:async-trait", "dep:libunftp", "dep:rcgen", "dep:tokio", "dep:unftp-core", "dep:unftp-sbe-fs"]
 
@@ -51,6 +55,7 @@ age = { version = "0.13", features = ["armor", "ssh"] }
 sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
 symphonia = { version = "0.5", default-features = false, features = ["mp3", "flac", "wav", "pcm", "ogg", "vorbis", "isomp4", "aac"] }
 matroska = "0.30"
+rodio = { version = "0.23", default-features = false, features = ["playback", "flac", "mp3", "mp4", "vorbis", "wav"] }
 md-5 = "0.11"
 hayro = "0.9.0"
 calamine = { version = "0.38.0", features = ["dates"] }
@@ -70,7 +75,7 @@ trash = "5"
 xattr = "1"
 
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_NetworkManagement_WNet", "Win32_Storage_FileSystem", "Win32_Security", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_JobObjects", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_RestartManager", "Win32_UI_Shell"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_NetworkManagement_WNet", "Win32_Storage_FileSystem", "Win32_Security", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_JobObjects", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_RestartManager", "Win32_System_Threading", "Win32_UI_Shell"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 ssh2 = { version = "0.9", features = ["vendored-openssl"] }

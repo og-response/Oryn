@@ -3,7 +3,7 @@ use std::path::Path;
 
 use super::sheets::{Grid, MAX_COLS, MAX_ROWS, MAX_SHEETS};
 use super::xml::{attr, decode_entities, read_entry, scan, Node};
-use super::{OfficeDoc, OfficeReader, OfficeSheet};
+use super::{damaged, OfficeDoc, OfficeReader, OfficeSheet};
 use crate::services::ServiceResult;
 
 const MAX_SPACES: usize = 64;
@@ -17,10 +17,8 @@ impl OfficeReader for OdsReader {
 
     fn read(&self, path: &Path) -> ServiceResult<OfficeDoc> {
         let file = File::open(path)?;
-        let mut zip = zip::ZipArchive::new(file)
-            .map_err(|e| anyhow::anyhow!("this spreadsheet can't be read: {e}"))?;
-        let xml = read_entry(&mut zip, "content.xml")
-            .ok_or_else(|| anyhow::anyhow!("content.xml is missing or too large"))?;
+        let mut zip = zip::ZipArchive::new(file).map_err(|_| damaged())?;
+        let xml = read_entry(&mut zip, "content.xml").ok_or_else(damaged)?;
         let (sheets, truncated) = ods_sheets(&xml);
         Ok(OfficeDoc {
             kind: "sheet".into(),
@@ -278,12 +276,12 @@ mod tests {
         let path = dir.path().join("a.ods");
         std::fs::write(&path, b"nope").unwrap();
         let err = read_office(&path).unwrap_err().to_string();
-        assert!(err.contains("this spreadsheet can't be read"), "got: {err}");
+        assert_eq!(err, damaged().to_string());
         let mut zip = zip::ZipWriter::new(File::create(&path).unwrap());
         zip.start_file("mimetype", zip::write::SimpleFileOptions::default())
             .unwrap();
         zip.finish().unwrap();
         let err = read_office(&path).unwrap_err().to_string();
-        assert!(err.contains("content.xml"), "got: {err}");
+        assert!(err.contains("damaged"), "got: {err}");
     }
 }

@@ -5,6 +5,8 @@ use std::time::Duration;
 
 use anyhow::{bail, Context, Result};
 
+use oryn_words::tr;
+
 use super::{AudioStream, MediaInfo, MediaProbe, VideoStream};
 
 const EXTENSIONS: &[&str] = &["mp4", "m4v", "mov", "m4a", "3gp"];
@@ -42,12 +44,12 @@ fn find_moov(file: &mut File) -> Result<Vec<u8>> {
             size = len - pos;
         }
         if size < header || pos + size > len {
-            bail!("this video file is damaged");
+            bail!(tr!("This file is damaged"));
         }
         if &head[4..8] == b"moov" {
             let body = size - header;
             if body > MAX_MOOV {
-                bail!("this video's header is too large to read");
+                bail!(tr!("This file is damaged"));
             }
             let mut buf = vec![0u8; body as usize];
             file.read_exact(&mut buf)?;
@@ -55,7 +57,7 @@ fn find_moov(file: &mut File) -> Result<Vec<u8>> {
         }
         pos += size;
     }
-    bail!("this file has no movie header")
+    bail!(tr!("This file is damaged"))
 }
 
 struct Boxes<'a> {
