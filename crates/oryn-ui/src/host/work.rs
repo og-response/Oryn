@@ -34,6 +34,7 @@ mod deed;
 mod delete;
 #[path = "fresh.rs"]
 mod fresh;
+pub use fresh::Pasted;
 #[path = "link.rs"]
 mod link;
 #[path = "pace.rs"]
@@ -87,9 +88,9 @@ pub enum Task {
     },
     Link(Vec<PathBuf>),
     Date(Vec<PathBuf>, Moment),
-    NewText {
+    PasteAsFile {
         folder: PathBuf,
-        text: String,
+        pasted: Pasted,
     },
     NewFile {
         folder: PathBuf,
@@ -196,7 +197,7 @@ impl Task {
             | Task::NewFile { name, .. }
             | Task::Compress { name, .. }
             | Task::KeepSums { name, .. } => tr!("Making {name}", name = name),
-            Task::NewText { .. } => tr!("Making {name}", name = tr!("Pasted text")),
+            Task::PasteAsFile { pasted, .. } => tr!("Making {name}", name = pasted.name(1)),
             Task::Rename { names, .. } => tr!(
                 "Renaming {count} item",
                 "Renaming {count} items",
@@ -366,7 +367,7 @@ impl Desk {
             Task::NewFolder { folder, name } => self.new_folder(&folder, &name),
             Task::Link(files) => self.link(&files),
             Task::Date(files, at) => self.set_dates(&files, at),
-            Task::NewText { folder, text } => self.new_text(&folder, &text),
+            Task::PasteAsFile { folder, pasted } => self.paste_as_file(&folder, pasted),
             Task::NewFile { folder, name } => self.new_file(&folder, &name),
             Task::Gather { files, name } => self.gather(&files, &name),
             Task::Rename { folder, names } => self.rename(&folder, names),

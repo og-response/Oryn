@@ -6,7 +6,7 @@ use organza_files::FileId;
 
 use super::past::Step;
 use super::seal::Turn;
-use super::{Task, archives, aside_in, fresh, link};
+use super::{Task, archives, aside_in, link};
 use crate::Spares;
 use crate::parts::{joined, needed};
 use crate::remake::new_name;
@@ -90,8 +90,8 @@ impl Reach {
                 adds: Paths::of([folder.join(name).as_path()]),
                 ..Reach::default()
             },
-            Task::NewText { folder, .. } => Reach {
-                adds: Paths::of([fresh::pasted(folder, 1).as_path()]),
+            Task::PasteAsFile { folder, pasted } => Reach {
+                adds: Paths::of([folder.join(pasted.name(1)).as_path()]),
                 ..Reach::default()
             },
             Task::Link(files) => {

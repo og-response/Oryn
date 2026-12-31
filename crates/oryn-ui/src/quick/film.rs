@@ -48,6 +48,7 @@ pub(super) fn show(ui: &mut Ui, kit: &Kit, body: NodeId, film: Film) -> Option<I
     let fill = id.map(|id| ImageFill {
         id,
         fit: Fit::Contain,
+        hole: None,
     });
     ui.set_paint(at(&place), |p| p.image = fill);
     id

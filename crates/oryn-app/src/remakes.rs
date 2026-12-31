@@ -54,9 +54,16 @@ impl<M: OriginMark + Send + Sync> Remakes for DiskRemakes<M> {
             }
         });
     }
+
+    fn png(&self, picture: Vec<u8>) -> Result<Vec<u8>, String> {
+        match picture_batch::as_png(picture) {
+            Ok(png) => Ok(png.bytes),
+            Err(failure) => Err(words(failure).unwrap_or_default()),
+        }
+    }
 }
 
-fn words(failure: Failure) -> Option<String> {
+pub fn words(failure: Failure) -> Option<String> {
     let why = |error: &dyn ToString| plain_error(&error.to_string());
     Some(match failure {
         Failure::Stopped => return None,
@@ -147,6 +154,15 @@ mod tests {
             &AtomicBool::new(true),
             &mut |_, _| panic!("it is stopped"),
         );
+    }
+
+    #[test]
+    fn a_copied_picture_becomes_a_png_or_is_told() {
+        let remakes = DiskRemakes::new(Marks::default());
+        let png = remakes.png(picture(4, 2)).unwrap();
+        assert!(png.starts_with(b"\x89PNG"));
+        let why = remakes.png(b"words".into()).unwrap_err();
+        assert_eq!(why, "it is damaged or no picture that Oryn can read");
     }
 
     #[test]

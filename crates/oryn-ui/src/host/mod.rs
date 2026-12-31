@@ -82,7 +82,7 @@ pub struct Start {
     pub parts: Option<Arc<dyn Parts>>,
     pub remakes: Option<Arc<dyn Remakes>>,
     pub dates: Option<Arc<dyn Dates>>,
-    pub texts: Option<ReadTexts>,
+    pub held: Option<ReadHeld>,
     pub checks: Option<Arc<dyn CheckCopies>>,
     pub git: Option<Arc<dyn Repositories>>,
     pub find: Option<Find>,
@@ -106,12 +106,19 @@ pub type FindComparers = Arc<dyn Fn() -> Vec<String> + Send + Sync>;
 
 pub type Compare = Arc<dyn Fn(&[PathBuf; 2], &Comparer) -> String + Send + Sync>;
 
-pub type ReadTexts = Arc<dyn Fn(&[PathBuf]) -> Result<Texts, String> + Send + Sync>;
+pub type ReadHeld = Arc<dyn Fn(&[PathBuf]) -> Result<Held, String> + Send + Sync>;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Texts {
-    pub text: String,
-    pub lines: usize,
+pub enum Held {
+    Text {
+        text: String,
+        lines: usize,
+    },
+    Picture {
+        png: Vec<u8>,
+        width: u32,
+        height: u32,
+    },
 }
 
 pub type Read = Arc<dyn Fn(&Path, Way) -> Result<Found, String> + Send + Sync>;
@@ -181,6 +188,8 @@ pub trait Remakes: Send + Sync {
         stop: &AtomicBool,
         tell: &mut dyn FnMut(usize, Result<(), String>),
     );
+
+    fn png(&self, picture: Vec<u8>) -> Result<Vec<u8>, String>;
 }
 
 pub trait Repositories: Send + Sync {

@@ -1,4 +1,5 @@
 use super::super::Task;
+use super::super::remake::tests::{Paints, able};
 use super::super::tests::{Room, desk};
 use super::*;
 
@@ -36,9 +37,9 @@ fn a_pasted_text_gets_a_free_name_and_can_be_taken_back() {
     let room = Room::new(&["Pasted text.txt", "Pasted text 2.txt/"]);
     let before = room.all();
     let (desk, _) = desk(None);
-    let text = |folder: PathBuf| Task::NewText {
+    let text = |folder: PathBuf| Task::PasteAsFile {
         folder,
-        text: "héllo\nworld".into(),
+        pasted: Pasted::Text("héllo\nworld".into()),
     };
     let outcome = desk.work(text(room.0.clone()));
     assert_eq!(outcome.words, "Made the file Pasted text 3.txt");
@@ -51,6 +52,25 @@ fn a_pasted_text_gets_a_free_name_and_can_be_taken_back() {
     let outcome = desk.work(text(room.at("gone")));
     let words = "Cannot make Pasted text.txt: it is not there any more";
     assert_eq!((outcome.words.as_str(), outcome.undo), (words, None));
+}
+
+#[test]
+fn a_pasted_picture_becomes_a_png_and_one_that_cannot_be_read_is_told() {
+    let room = Room::new(&["Pasted picture.png"]);
+    let desk = able(Paints::default());
+    let picture = |bytes: &[u8]| Task::PasteAsFile {
+        folder: room.0.clone(),
+        pasted: Pasted::Picture(bytes.into()),
+    };
+    let outcome = desk.work(picture(b""));
+    let words = "Cannot make Pasted picture.png: it is damaged";
+    assert_eq!((outcome.words.as_str(), outcome.undo), (words, None));
+    let outcome = desk.work(picture(b"BM"));
+    assert_eq!(outcome.words, "Made the file Pasted picture 2.png");
+    let made = fs::read(room.at("Pasted picture 2.png"));
+    assert_eq!(made.expect("it is there"), b"PNG BM");
+    desk.work(Task::Undo(None));
+    assert_eq!(room.all(), ["Pasted picture.png"]);
 }
 
 #[test]

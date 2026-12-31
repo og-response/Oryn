@@ -103,7 +103,11 @@ impl PageViews {
             let node = at(slot);
             match self.drawn.get(index) {
                 Some(&Drawn::Image { id, .. }) => {
-                    let fill = ImageFill { id, fit: Fit::Fill };
+                    let fill = ImageFill {
+                        id,
+                        fit: Fit::Fill,
+                        hole: None,
+                    };
                     if ui.paint(node).is_some_and(|p| p.image != Some(fill)) {
                         ui.set_paint(node, |p| p.image = Some(fill));
                     }

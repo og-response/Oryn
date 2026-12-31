@@ -2074,16 +2074,16 @@ fn the_text_of_files_is_copied_and_a_copied_text_becomes_a_file() {
     let copy = || Work::CopyContents(files.clone());
     desk.browser.work(&mut desk.ui, copy());
     desk.frame();
-    assert!(desk.shows("This window reads no texts"));
+    assert!(desk.shows("This window reads no files"));
     desk.browser.work(&mut desk.ui, Work::PasteAsFile(home()));
     desk.frame();
-    assert!(desk.shows("No text was copied"));
-    desk.browser.texts = Some(Arc::new(|_| Err("a.txt is not a text".into())));
+    assert!(desk.shows("No text or picture was copied"));
+    desk.browser.held = Some(Arc::new(|_| Err("a.txt is not a text".into())));
     desk.browser.work(&mut desk.ui, copy());
     desk.wait_for("a.txt is not a text");
     assert_eq!(desk.ui.copied_text(), None);
-    desk.browser.texts = Some(Arc::new(|files| {
-        Ok(Texts {
+    desk.browser.held = Some(Arc::new(|files| {
+        Ok(Held::Text {
             text: "one\ntwo".into(),
             lines: files.len() + 1,
         })
@@ -2102,17 +2102,45 @@ fn the_text_of_files_is_copied_and_a_copied_text_becomes_a_file() {
 }
 
 #[test]
+fn a_picture_is_copied_out_of_a_file_and_pasted_as_one() {
+    let mut desk = Desk::new();
+    let picture = b"\x89PNG";
+    desk.browser.held = Some(Arc::new(|_| {
+        Ok(Held::Picture {
+            png: picture.into(),
+            width: 1920,
+            height: 1080,
+        })
+    }));
+    let copy = Work::CopyContents(vec![home().join("a.png")]);
+    desk.browser.work(&mut desk.ui, copy);
+    desk.wait_for("Copied a picture of 1920 × 1080");
+    assert_eq!(desk.ui.copied_picture().as_deref(), Some(&picture[..]));
+    let folder = std::env::temp_dir().join(format!("oryn-picture-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("a folder");
+    let paste = Work::Paste {
+        folder: folder.to_string_lossy().into(),
+        moves: false,
+    };
+    desk.browser.work(&mut desk.ui, paste);
+    desk.wait_for("Made the file Pasted picture.png");
+    let read = std::fs::read(folder.join("Pasted picture.png"));
+    std::fs::remove_dir_all(&folder).expect("it goes");
+    assert_eq!(read.expect("it is there"), picture);
+}
+
+#[test]
 fn a_text_that_comes_late_does_not_replace_what_was_copied_after() {
     let mut desk = Desk::new();
     let (go, gate) = channel::<()>();
     let gate = Mutex::new(gate);
-    desk.browser.texts = Some(Arc::new(move |files| {
+    desk.browser.held = Some(Arc::new(move |files| {
         let slow = files[0].ends_with("slow.txt");
         if slow {
             let _ = gate.lock().expect("the gate").recv();
         }
         let text = if slow { "slow" } else { "quick" }.into();
-        Ok(Texts {
+        Ok(Held::Text {
             text,
             lines: 1 + usize::from(slow),
         })

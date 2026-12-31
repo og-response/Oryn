@@ -355,9 +355,9 @@ fn every_work_has_words_for_the_list() {
         (Task::Join("/x/a".into()), "Joining a"),
         (Task::Link(files(1)), "Making 1 link"),
         (
-            Task::NewText {
+            Task::PasteAsFile {
                 folder: to.clone(),
-                text: "a".into(),
+                pasted: crate::host::work::Pasted::Text("a".into()),
             },
             "Making Pasted text",
         ),

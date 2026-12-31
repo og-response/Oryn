@@ -6,6 +6,25 @@ use oryn_words::tr;
 
 use super::{Choice, Count, Deed, Desk, Id, Outcome, Step, name_of, says, selected, why};
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Pasted {
+    Text(String),
+    Picture(Vec<u8>),
+}
+
+impl Pasted {
+    pub(super) fn name(&self, number: usize) -> String {
+        let (stem, ending) = match self {
+            Pasted::Text(_) => (tr!("Pasted text"), "txt"),
+            Pasted::Picture(_) => (tr!("Pasted picture"), "png"),
+        };
+        match number {
+            1 => format!("{stem}.{ending}"),
+            _ => format!("{stem} {number}.{ending}"),
+        }
+    }
+}
+
 impl Desk {
     pub(super) fn new_folder(&self, folder: &Path, name: &str) -> Outcome {
         let path = folder.join(name);
@@ -23,11 +42,25 @@ impl Desk {
         self.keep_new(folder, name, done, words)
     }
 
-    pub(super) fn new_text(&self, folder: &Path, text: &str) -> Outcome {
+    pub(super) fn paste_as_file(&self, folder: &Path, pasted: Pasted) -> Outcome {
+        let pasted = match (pasted, &self.remakes) {
+            (Pasted::Picture(picture), Some(remakes)) => match remakes.png(picture) {
+                Ok(png) => Pasted::Picture(png),
+                Err(why) => {
+                    let name = Pasted::Picture(Vec::new()).name(1);
+                    return cannot_make(&name, &io::Error::other(why));
+                }
+            },
+            (pasted, _) => pasted,
+        };
+        let holds = match &pasted {
+            Pasted::Text(text) => text.as_bytes(),
+            Pasted::Picture(png) => png,
+        };
         let mut number = 1;
         let (path, done) = loop {
-            let path = pasted(folder, number);
-            match written(&path, text) {
+            let path = folder.join(pasted.name(number));
+            match written(&path, holds) {
                 Err(error) if error.kind() == ErrorKind::AlreadyExists || path.is_dir() => {
                     number += 1;
                 }
@@ -104,17 +137,9 @@ impl Desk {
     }
 }
 
-pub(super) fn pasted(folder: &Path, number: usize) -> PathBuf {
-    let stem = tr!("Pasted text");
-    folder.join(match number {
-        1 => format!("{stem}.txt"),
-        _ => format!("{stem} {number}.txt"),
-    })
-}
-
-fn written(path: &Path, text: &str) -> io::Result<Id> {
+fn written(path: &Path, holds: &[u8]) -> io::Result<Id> {
     let mut file = File::create_new(path)?;
-    let done = file.write_all(text.as_bytes());
+    let done = file.write_all(holds);
     drop(file);
     done.and_then(|()| Id::of(path)).inspect_err(|_| {
         let _ = fs::remove_file(path);
