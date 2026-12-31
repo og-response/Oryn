@@ -167,6 +167,7 @@ impl RenameDialog {
         let widgets = organza_widgets::Theme {
             accent: kit.colors.fill,
             surface: Color::WHITE,
+            border: kit.colors.dim,
             ..kit.widgets.clone()
         };
         let number = widgets

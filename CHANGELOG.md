@@ -46,6 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Folders with many small files are copied faster on Windows and Linux, as several files go at a time. It is done where both disks are SSDs or on the network. On a disk that turns, or one that does not say what it is, files still go one by one.
 
 ### Fixed
+- The switch that numbers the files in Rename can be seen in the light theme again.
 - The question before Oryn quits is no longer below the window when another dialog is open.
 - Files of 4 GB and more can be put into a ZIP. (#492)
 - A large archive is no longer refused for unpacking to more than 5 GB or for one file over 2 GB. The limits now grow with the size of the archive. (#492)
