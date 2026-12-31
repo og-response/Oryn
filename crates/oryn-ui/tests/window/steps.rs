@@ -101,7 +101,7 @@ fn a_folder_far_back_that_is_gone_leaves_the_list_and_the_others_stay() {
     assert_eq!(list(&mut stage, "Forward"), ["Work"]);
     choose(&mut stage, 0);
     stage.disk.retain(|(path, _)| *path != "/many");
-    press(&mut stage, "alt-left");
+    press(&mut stage, "cmd-[");
     assert_eq!(list(&mut stage, "Back"), ["home"]);
     choose(&mut stage, 0);
     assert_eq!(list(&mut stage, "Forward"), ["Work"]);
