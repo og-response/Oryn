@@ -17,7 +17,7 @@ use crate::{
     Again, Contents, Crumb, Disk, EditRequest, EditTask, Edited, ExamineRequest, FileView, Finding,
     Folder, FoundHit, FoundPath, JobRequest, ListRequest, Locked, OwnCommand, PageRequest,
     PictureRequest, PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, SavedSearch, Search,
-    Searched, Secret, Selected, Setting, Settings, Shortcuts, SideGroup, SidebarPlace, Tag, Tags,
+    Searched, Selected, Setting, Settings, Shortcuts, SideGroup, SidebarPlace, Solver, Tag, Tags,
     Traits, Unfinished, View, Window, Work,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
@@ -70,7 +70,7 @@ pub(super) enum Answer {
     LookedAgain(u32, Vec<FoundHit>),
     Closed(String),
     Work(News),
-    Locked(Locked, Sender<Secret>),
+    Locked(Locked, Solver),
     Looked(Result<Option<Newer>, String>),
     Installed(Newer, Result<PathBuf, String>),
     Comparers(Vec<String>),

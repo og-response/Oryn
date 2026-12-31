@@ -2,18 +2,22 @@ use std::fs::{self, File};
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{Sender, channel};
-use std::sync::{Arc, Mutex};
+use std::sync::mpsc::RecvTimeoutError;
+use std::sync::{Arc, Mutex, TryLockError};
+use std::time::Duration;
 
 use super::packed::{Shelf, make_private};
 use super::work::{locked, why};
 use super::{Archives, Inside, Packed, Refusal, Step, Weight};
+use crate::seal::{Solver, Solving};
 use crate::{Locked, Packing, Secret, Troubles};
 
 const DEN: &str = "unlocked";
 const OPEN: &str = "open";
+const GATE: &str = "lock";
+const LOOK: Duration = Duration::from_millis(100);
 
-type Ask = dyn Fn(Locked, Sender<Secret>) + Send + Sync;
+type Ask = dyn Fn(Locked, Solver) + Send + Sync;
 
 pub struct Locks {
     archives: Arc<dyn Archives>,
@@ -66,7 +70,7 @@ impl Locks {
         archives: Arc<dyn Archives>,
         notes: Option<&Path>,
         wake: fn(),
-        ask: impl Fn(Locked, Sender<Secret>) + Send + Sync + 'static,
+        ask: impl Fn(Locked, Solver) + Send + Sync + 'static,
     ) -> Locks {
         let own = || std::env::temp_dir().join(format!("oryn-{}", std::process::id()));
         Locks {
@@ -91,8 +95,9 @@ impl Locks {
     }
 
     pub fn shelf(&self, archive: &Path, usual: Shelf) -> Result<Shelf, String> {
+        let is_locked = self.archives.is_locked(archive);
         let mut page = locked(&self.book.page);
-        if !page.unlocked.iter().any(|unlocked| unlocked == archive) {
+        if !is_locked && !page.unlocked.iter().any(|unlocked| unlocked == archive) {
             return Ok(usual);
         }
         if page.den.is_none() {
@@ -139,15 +144,22 @@ impl Locks {
         }
     }
 
-    fn unlock(&self, wanted: Locked, before: u64) -> bool {
-        let _turn = locked(&self.turn);
+    fn unlock(&self, wanted: Locked, before: u64, goes_on: &mut dyn FnMut() -> bool) -> bool {
+        let _turn = loop {
+            match self.turn.try_lock() {
+                Ok(turn) => break turn,
+                Err(TryLockError::Poisoned(turn)) => break turn.into_inner(),
+                Err(TryLockError::WouldBlock) if goes_on() => std::thread::sleep(LOOK),
+                Err(TryLockError::WouldBlock) => return false,
+            }
+        };
         if self.solved.load(Ordering::Acquire) != before {
             return true;
         }
         let archive = wanted.archive.clone();
-        let (sender, answer) = channel();
-        (self.ask)(wanted, sender);
-        let Ok(password) = answer.recv() else {
+        let (solver, solving) = Solver::new();
+        (self.ask)(wanted, solver);
+        let Some(password) = wait_for(&solving, goes_on) else {
             return false;
         };
         let mut page = locked(&self.book.page);
@@ -162,7 +174,8 @@ impl Locks {
     fn unlocked<T>(
         &self,
         archive: &Path,
-        mut work: impl FnMut() -> Result<T, Refusal>,
+        step: &mut Step,
+        mut work: impl FnMut(&mut Step) -> Result<T, Refusal>,
     ) -> Result<T, Refusal> {
         let _hold = self.hold(archive);
         loop {
@@ -173,10 +186,14 @@ impl Locks {
             };
             let done = match self.archives.is_locked(archive) {
                 true => Err(Refusal::Locked(whole())),
-                false => work(),
+                false => work(step),
             };
             match done {
-                Err(Refusal::Locked(wanted)) if self.unlock(wanted.clone(), before) => {}
+                Err(Refusal::Locked(wanted)) => {
+                    if !self.unlock(wanted.clone(), before, &mut || step(0)) {
+                        return Err(Refusal::Locked(wanted));
+                    }
+                }
                 done => return done,
             }
         }
@@ -185,7 +202,7 @@ impl Locks {
 
 impl Archives for Locks {
     fn extract(&self, archive: &Path, to: &Path, step: &mut Step) -> Result<Troubles, Refusal> {
-        self.unlocked(archive, || {
+        self.unlocked(archive, step, |step| {
             empty(to)?;
             self.archives.extract(archive, to, step)
         })
@@ -207,8 +224,8 @@ impl Archives for Locks {
     }
 
     fn list(&self, archive: &Path, folder: &str) -> Result<Vec<Packed>, String> {
-        let list = || Ok(self.archives.list(archive, folder)?);
-        Ok(self.unlocked(archive, list)?)
+        let list = |_: &mut Step| Ok(self.archives.list(archive, folder)?);
+        Ok(self.unlocked(archive, &mut |_| true, list)?)
     }
 
     fn weigh(&self, files: &Inside) -> Result<Weight, String> {
@@ -216,7 +233,7 @@ impl Archives for Locks {
     }
 
     fn take_out(&self, files: &Inside, to: &Path, step: &mut Step) -> Result<Troubles, Refusal> {
-        self.unlocked(&files.archive, || {
+        self.unlocked(&files.archive, step, |step| {
             empty(to)?;
             self.archives.take_out(files, to, step)
         })
@@ -239,6 +256,7 @@ impl Den {
     fn new(root: &Path) -> io::Result<Den> {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         fs::create_dir_all(root)?;
+        let _gate = gate(root)?;
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
         let folder = root.join(format!("{}-{number}", std::process::id()));
         if folder.symlink_metadata().is_ok() {
@@ -251,11 +269,32 @@ impl Den {
     }
 }
 
+fn gate(root: &Path) -> io::Result<File> {
+    let gate = File::create(root.with_extension(GATE))?;
+    gate.lock()?;
+    Ok(gate)
+}
+
+fn wait_for(solving: &Solving, goes_on: &mut dyn FnMut() -> bool) -> Option<Secret> {
+    loop {
+        match solving.secrets.recv_timeout(LOOK) {
+            Ok(password) => return Some(password),
+            Err(RecvTimeoutError::Timeout) if goes_on() => {}
+            Err(_) => return None,
+        }
+    }
+}
+
 pub fn clear(notes: &Path) {
-    for den in fs::read_dir(notes.join(DEN)).into_iter().flatten() {
-        let Ok(den) = den.map(|den| den.path()) else {
-            continue;
-        };
+    let root = notes.join(DEN);
+    if !root.is_dir() {
+        return;
+    }
+    let Ok(_gate) = gate(&root) else {
+        return;
+    };
+    for den in fs::read_dir(&root).into_iter().flatten().flatten() {
+        let den = den.path();
         let used = File::open(den.join(OPEN)).is_ok_and(|open| open.try_lock().is_err());
         if !used {
             is_gone(&den);

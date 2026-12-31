@@ -1,6 +1,7 @@
 use std::fmt;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Weak};
 
 use zeroize::Zeroizing;
 
@@ -20,6 +21,37 @@ impl Secret {
 impl fmt::Debug for Secret {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Secret")
+    }
+}
+
+pub struct Solver {
+    secrets: Sender<Secret>,
+    waits: Weak<()>,
+}
+
+pub struct Solving {
+    pub secrets: Receiver<Secret>,
+    _waits: Arc<()>,
+}
+
+impl Solver {
+    pub fn new() -> (Solver, Solving) {
+        let (sender, secrets) = channel();
+        let waits = Arc::new(());
+        let solver = Solver {
+            secrets: sender,
+            waits: Arc::downgrade(&waits),
+        };
+        let _waits = waits;
+        (solver, Solving { secrets, _waits })
+    }
+
+    pub fn is_awaited(&self) -> bool {
+        self.waits.strong_count() > 0
+    }
+
+    pub fn send(&self, secret: Secret) {
+        let _ = self.secrets.send(secret);
     }
 }
 

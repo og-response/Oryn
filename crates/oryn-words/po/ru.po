@@ -15,6 +15,10 @@ msgid "Wrong password. Try again."
 msgstr "Неверный пароль. Попробуйте ещё раз."
 
 #: crates/oryn-app/src/archives.rs
+msgid "The password is wrong, or the file is damaged."
+msgstr "Пароль неверный, или файл повреждён."
+
+#: crates/oryn-app/src/archives.rs
 msgid "The archive cannot be read: {why}"
 msgstr "Архив не читается: {why}"
 

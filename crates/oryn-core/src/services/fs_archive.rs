@@ -2115,7 +2115,10 @@ mod tests {
             assert_eq!(found, "the plan");
             assert!(zip_lock::needs_password(&zip_path));
             let whole = zip_lock::tests::whole(&zip_path);
-            assert!(!zip_lock::unlocks(&whole, &format!("{password}x")).unwrap());
+            assert_ne!(
+                zip_lock::unlocks(&whole, &format!("{password}x")).unwrap(),
+                zip_lock::Fit::Opens
+            );
 
             let shut = tmp.path().join(format!("{cipher:?}-shut"));
             let error = extract_archive(&zip_path, &shut).unwrap_err();

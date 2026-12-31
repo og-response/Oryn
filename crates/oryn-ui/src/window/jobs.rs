@@ -2,7 +2,6 @@
 //! host for it and shows how it goes.
 
 use std::borrow::Cow;
-use std::sync::mpsc::Sender;
 
 use organza::{NodeId, Ui};
 use oryn_words::{later, tr, translated};
@@ -24,7 +23,7 @@ use crate::rename::RenameDialog;
 use crate::rights::RightsPart;
 use crate::saved::KnownSearch;
 use crate::seal::is_sealed;
-use crate::seal::{Locked, Secret};
+use crate::seal::{Locked, Solver};
 use crate::search::{Search, SearchDialog};
 use crate::send::SendDialog;
 use crate::settings::Removal;
@@ -68,7 +67,7 @@ pub(super) struct Jobs {
     pub runs: Option<(u32, KnownSearch)>,
     /// A question of the host that waits for the dialog to close.
     clashes: Option<Clashes>,
-    locked: Option<(Locked, Sender<Secret>)>,
+    locked: Option<(Locked, Solver)>,
     /// The question whether to quit, which stands above any other dialog.
     quit: Option<NodeId>,
     /// What the button for the update of Oryn says, while there is one.
@@ -201,7 +200,7 @@ impl Window {
         self.ask_next(ui);
     }
 
-    pub fn ask_password(&mut self, ui: &mut Ui, locked: Locked, solved: Sender<Secret>) {
+    pub fn ask_password(&mut self, ui: &mut Ui, locked: Locked, solved: Solver) {
         self.hear(ui);
         self.jobs.locked = Some((locked, solved));
         self.ask_next(ui);
@@ -250,7 +249,9 @@ impl Window {
             let now = self.pane.open().now;
             let dialog = ClashDialog::open(ui, &self.parts.kit, clashes, now);
             self.jobs.dialog = Some(Dialog::Clash(dialog));
-        } else if let Some((locked, solved)) = self.jobs.locked.take() {
+        } else if let Some((locked, solved)) = self.jobs.locked.take()
+            && solved.is_awaited()
+        {
             if self.quick.is_none() {
                 self.close_overlays(ui);
             }

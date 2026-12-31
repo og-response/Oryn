@@ -1,8 +1,8 @@
 use std::sync::atomic::Ordering;
-use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::mpsc::TryRecvError;
 
 use organza::{NodeId, Role};
-use oryn_ui::{Finding, Job, Locked, Mode, Packing, Secret, Work};
+use oryn_ui::{Finding, Job, Locked, Mode, Packing, Secret, Solver, Solving, Work};
 
 use crate::stage::Stage;
 
@@ -34,8 +34,8 @@ fn locking() -> Stage {
     stage
 }
 
-fn asked(stage: &mut Stage, entry: Option<&str>) -> Receiver<Secret> {
-    let (solved, answer) = channel();
+fn asked(stage: &mut Stage, entry: Option<&str>) -> Solving {
+    let (solved, answer) = Solver::new();
     let locked = Locked {
         archive: "/home/a.zip".into(),
         entry: entry.map(String::from),
@@ -134,9 +134,9 @@ fn a_password_is_asked_again_until_it_opens_the_archive() {
     assert!(!stage.says(wrong));
     stage.key("enter");
     let job = stage.work_for();
-    assert_eq!(answer.try_recv(), Err(TryRecvError::Empty));
+    assert_eq!(answer.secrets.try_recv(), Err(TryRecvError::Empty));
     stage.bring(&job, [DONE]);
-    assert_eq!(answer.try_recv(), Ok(Secret::new("abc")));
+    assert_eq!(answer.secrets.try_recv(), Ok(Secret::new("abc")));
     assert!(!stage.is_asked());
 }
 
@@ -156,10 +156,10 @@ fn a_password_that_changes_is_not_taken_for_the_one_that_was_checked() {
     assert!(job.stop.load(Ordering::Relaxed));
     stage.bring(&job, [DONE]);
     assert!(stage.is_asked());
-    assert_eq!(answer.try_recv(), Err(TryRecvError::Empty));
+    assert_eq!(answer.secrets.try_recv(), Err(TryRecvError::Empty));
     stage.key("escape");
     assert!(!stage.is_asked());
-    assert_eq!(answer.try_recv(), Err(TryRecvError::Disconnected));
+    assert_eq!(answer.secrets.try_recv(), Err(TryRecvError::Disconnected));
 }
 
 #[test]
@@ -171,5 +171,14 @@ fn the_question_waits_for_another_dialog_and_goes_with_the_window() {
     stage.frame();
     assert!(stage.says("Enter the password"));
     stage.window.ask_no_password();
-    assert_eq!(answer.try_recv(), Err(TryRecvError::Disconnected));
+    assert_eq!(answer.secrets.try_recv(), Err(TryRecvError::Disconnected));
+}
+
+#[test]
+fn a_question_that_nobody_waits_for_any_more_is_not_shown() {
+    let mut stage = locking();
+    drop(asked(&mut stage, None));
+    stage.key("escape");
+    stage.frame();
+    assert!(!stage.is_asked() && !stage.says("Enter the password"));
 }

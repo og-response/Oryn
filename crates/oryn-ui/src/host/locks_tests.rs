@@ -1,9 +1,17 @@
-use std::sync::atomic::AtomicUsize;
+use std::sync::atomic::{AtomicBool, AtomicUsize};
 
 use super::*;
-use crate::host::shed::{Fake, pack, puts};
+use crate::host::shed::{Fake, made_up, pack, puts};
 
 const NEVER: fn(&Path) -> bool = |_| false;
+
+#[derive(Clone, Copy)]
+enum Answer {
+    Right,
+    Other,
+}
+
+use Answer::{Other, Right};
 
 struct Room(PathBuf);
 
@@ -30,15 +38,19 @@ impl Room {
         }
     }
 
-    fn locks(&self, answers: &[&'static str]) -> Rig {
+    fn locks(&self, answers: &[Answer]) -> Rig {
         let mut fake = puts(&["b.txt"]);
-        fake.password = Some("right");
+        let right = made_up();
+        fake.password = Some(right.clone());
         let (fake, asked) = (Arc::new(fake), Arc::new(Mutex::new(Vec::new())));
         let (answers, heard) = (answers.to_vec(), asked.clone());
-        let ask = move |wanted: Locked, solved: Sender<Secret>| {
+        let ask = move |wanted: Locked, solved: Solver| {
             let mut heard = locked(&heard);
             if let Some(answer) = answers.get(heard.len()) {
-                solved.send(Secret::new(answer)).expect("it waits");
+                solved.send(Secret::new(&match answer {
+                    Answer::Right => right.clone(),
+                    Answer::Other => made_up(),
+                }));
             }
             heard.push(wanted.entry);
         };
@@ -84,7 +96,7 @@ fn names(folder: &Path) -> Vec<String> {
 #[test]
 fn a_password_is_asked_once_and_forgotten_when_the_archive_is_left() {
     let room = Room::new("once");
-    let rig = room.locks(&["right"]);
+    let rig = room.locks(&[Right]);
     let zip = room.at("a.zip");
     assert_eq!(rig.locks.list(&zip, "").expect("its files").len(), 1);
     let step = &mut |_| true;
@@ -106,7 +118,7 @@ fn a_password_is_asked_once_and_forgotten_when_the_archive_is_left() {
 #[test]
 fn a_file_with_another_password_is_asked_for_and_starts_anew() {
     let room = Room::new("anew");
-    let rig = room.locks(&["first", "right"]);
+    let rig = room.locks(&[Other, Right]);
     let step = &mut |_| true;
     let done = rig.locks.extract(&room.at("a.zip"), &room.at("to"), step);
     assert_eq!(done, Ok(Troubles::default()));
@@ -132,11 +144,12 @@ fn many_that_wait_for_one_password_ask_once() {
     static ASKED: AtomicUsize = AtomicUsize::new(0);
     let room = Room::new("many");
     let mut fake = puts(&[]);
-    fake.password = Some("right");
-    let ask = |_, solved: Sender<Secret>| {
+    let right = made_up();
+    fake.password = Some(right.clone());
+    let ask = move |_, solved: Solver| {
         ASKED.fetch_add(1, Ordering::Relaxed);
         std::thread::sleep(std::time::Duration::from_millis(50));
-        solved.send(Secret::new("right")).expect("it waits");
+        solved.send(Secret::new(&right));
     };
     let locks = Locks::new(Arc::new(fake), None, || {}, ask);
     let zip = room.at("a.zip");
@@ -149,9 +162,37 @@ fn many_that_wait_for_one_password_ask_once() {
 }
 
 #[test]
+fn a_stop_ends_the_wait_for_a_password_and_for_the_turn() {
+    let room = Room::new("stopped");
+    let mut fake = puts(&[]);
+    fake.password = Some(made_up());
+    let (asks, asked) = std::sync::mpsc::channel();
+    let ask = move |_, solver: Solver| asks.send(solver).expect("it is heard");
+    let locks = Locks::new(Arc::new(fake), None, || {}, ask);
+    let stop = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let work = |to: &'static str| {
+            let step = &mut |_| !stop.load(Ordering::Relaxed);
+            let done = locks.extract(&room.at("a.zip"), &room.at(to), step);
+            assert!(matches!(done, Err(Refusal::Locked(_))));
+        };
+        scope.spawn(move || work("to"));
+        let solver = asked.recv().expect("a question");
+        scope.spawn(move || work("in"));
+        assert!(solver.is_awaited());
+        std::thread::sleep(LOOK * 2);
+        assert!(asked.try_recv().is_err(), "one question at a time");
+        stop.store(true, Ordering::Relaxed);
+        while solver.is_awaited() {
+            std::thread::sleep(LOOK / 10);
+        }
+    });
+}
+
+#[test]
 fn copies_of_a_locked_archive_go_when_it_is_left() {
     let room = Room::new("copies");
-    let rig = room.locks(&["right", "right"]);
+    let rig = room.locks(&[Right, Right]);
     let (zip, usual) = (room.at("a.zip"), || Shelf::at(room.at("usual")));
     let open = || {
         let shelf = rig.locks.shelf(&zip, usual()).expect("a shelf");
@@ -160,7 +201,10 @@ fn copies_of_a_locked_archive_go_when_it_is_left() {
         taken.keep().remove(0)
     };
     let first = open();
-    assert!(first.starts_with(room.at("usual")));
+    assert!(
+        first.starts_with(room.at("notes/unlocked")),
+        "already locked"
+    );
     let second = open();
     assert!(second.starts_with(room.at("notes/unlocked")));
     rig.locks.sweep(|_| true);
@@ -200,7 +244,7 @@ fn an_archive_without_a_password_is_never_asked_about() {
     );
     let zip = room.at("a.zip");
     let (files, new) = ([room.at("in/a.txt")], room.at("new.zip"));
-    let password = Secret::new("right");
+    let password = Secret::new(&made_up());
     let step = &mut |_| true;
     let made = locks.compress(&files, &new, Packing::default(), Some(&password), step);
     assert_eq!(made, Ok(()));
@@ -218,9 +262,10 @@ fn an_archive_without_a_password_is_never_asked_about() {
 #[test]
 fn a_den_that_cannot_be_made_is_told() {
     let room = Room::new("nowhere");
-    let mut rig = room.locks(&["right"]);
+    let mut rig = room.locks(&[Right]);
     fs::write(room.at("notes"), "").expect("a file");
-    rig.locks.remember(&room.at("a.zip"), &Secret::new("x"));
+    rig.locks
+        .remember(&room.at("a.zip"), &Secret::new(&made_up()));
     rig.locks.forget(&room.at("a.zip"));
     rig.locks.list(&room.at("a.zip"), "").expect("its files");
     rig.locks.root = room.at("notes/unlocked");

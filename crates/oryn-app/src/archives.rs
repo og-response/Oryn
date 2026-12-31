@@ -12,7 +12,7 @@ use oryn_core::services::fs_archive::{
     extract_stepwise,
 };
 use oryn_core::services::origin::{OriginMark, hand_down};
-use oryn_core::services::zip_lock::{self, Cipher, ZipLock};
+use oryn_core::services::zip_lock::{self, Cipher, Fit, ZipLock};
 use oryn_core::vfs::archive_at;
 use oryn_ui::host::{Archives, Inside, Packed, Refusal, Step, Weight};
 use oryn_ui::{Finding, Format, Locked, Packing, Secret, Trouble, Troubles};
@@ -156,8 +156,11 @@ pub fn try_password(locked: &Locked, password: &Secret) -> Finding {
         entry: locked.entry.clone(),
     };
     match zip_lock::unlocks(&locked, password.text()) {
-        Ok(true) => Finding::Done { left_out: 0 },
-        Ok(false) => Finding::Refused(tr!("Wrong password. Try again.").into()),
+        Ok(Fit::Opens) => Finding::Done { left_out: 0 },
+        Ok(Fit::Wrong) => Finding::Refused(tr!("Wrong password. Try again.").into()),
+        Ok(Fit::WrongOrDamaged) => {
+            Finding::Refused(tr!("The password is wrong, or the file is damaged.").into())
+        }
         Err(error) => {
             let why = plain_error(&format!("{error:#}"));
             Finding::Failed(tr!("The archive cannot be read: {why}", why = why))
@@ -207,6 +210,7 @@ fn saved(packing: Packing) -> archive_format::Packing {
 #[cfg(test)]
 mod tests {
     use std::fs::Metadata;
+    use std::hash::{BuildHasher, RandomState};
     use std::io;
     use std::sync::Mutex;
 
@@ -390,12 +394,16 @@ mod tests {
         assert!(why.unwrap_err().starts_with("Cannot find"));
     }
 
+    fn made_up() -> Secret {
+        Secret::new(&format!("{:x}", RandomState::new().hash_one(())))
+    }
+
     #[test]
     fn a_zip_with_a_password_opens_with_it_alone() {
         let (room, folder) = filled("archives-locked");
         let archives = DiskArchives::new(SystemMark);
         let (zip, out) = (room.0.join("a.zip"), room.0.join("out"));
-        let [right, wrong] = ["secret", "Secret"].map(Secret::new);
+        let [right, wrong] = [(); 2].map(|()| made_up());
         let files = [folder];
         let packing = Packing::default();
         let stopped = archives.compress(&files, &zip, packing, Some(&right), &mut |_| false);
@@ -455,7 +463,7 @@ mod tests {
         });
         let noise: Vec<u8> = noise.take(200_000).collect();
         fs::write(folder.join("in/a.txt"), noise).unwrap();
-        let password = Secret::new("secret");
+        let password = made_up();
         let packing = Packing::default();
         let files = [folder];
         let done = archives.compress(&files, &zip, packing, Some(&password), &mut |_| true);
@@ -466,13 +474,16 @@ mod tests {
         archives.remember(&zip, &password);
         let troubles = archives.extract(&zip, &out, &mut |_| true);
         archives.forget(&zip);
+        let locked = Locked {
+            archive: zip.clone(),
+            entry: None,
+        };
+        let refusal = "The password is wrong, or the file is damaged.";
+        let tried = try_password(&locked, &password);
+        assert_eq!(tried, Finding::Refused(refusal.into()));
         assert!(!out.join("Set/in/a.txt").exists(), "{troubles:?}");
         assert!(troubles.map_or(true, |troubles| troubles.count == 1));
         fs::write(&zip, "no zip").unwrap();
-        let locked = Locked {
-            archive: zip,
-            entry: None,
-        };
         let tried = try_password(&locked, &password);
         assert!(matches!(tried, Finding::Failed(_)));
     }

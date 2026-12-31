@@ -1,5 +1,3 @@
-use std::sync::mpsc::Sender;
-
 use organza::{NodeId, Slot, Ui, div};
 use oryn_words::tr;
 
@@ -7,7 +5,7 @@ use crate::dialog::{self, Bar, field, labelled, title, typed};
 use crate::kit::{Kit, at, line};
 use crate::names::Taken;
 use crate::pack::{Format, Packing, free_name, free_stem, name_row};
-use crate::seal::{Locked, Secret};
+use crate::seal::{Locked, Secret, Solver};
 use crate::seal_dialog::{Reveal, WIDTH, hint, select, show_trouble, trouble_line};
 use crate::utility::{Finding, Job, Press, Then, Utility};
 use crate::work::{Selected, Work};
@@ -163,7 +161,7 @@ pub(crate) struct UnlockDialog {
     kit: Kit,
     node: NodeId,
     locked: Locked,
-    solved: Sender<Secret>,
+    solved: Solver,
     tried: Option<Secret>,
     phase: Phase,
     password: Slot,
@@ -173,7 +171,7 @@ pub(crate) struct UnlockDialog {
 }
 
 impl UnlockDialog {
-    pub fn open(ui: &mut Ui, kit: &Kit, locked: Locked, solved: Sender<Secret>) -> UnlockDialog {
+    pub fn open(ui: &mut Ui, kit: &Kit, locked: Locked, solved: Solver) -> UnlockDialog {
         let [password, trouble] = <[Slot; 2]>::default();
         let (reveal, bar) = (Reveal::default(), Bar::default());
         let name = locked.archive.file_name().unwrap_or_default();
@@ -239,8 +237,9 @@ impl Utility for UnlockDialog {
         match (self.phase, finding) {
             (Phase::Checks, Finding::Done { .. }) => {
                 self.phase = Phase::Fits;
-                let password = self.tried.take();
-                password.map(|password| self.solved.send(password));
+                if let Some(password) = self.tried.take() {
+                    self.solved.send(password);
+                }
             }
             (Phase::Checks, Finding::Refused(why) | Finding::Failed(why)) => {
                 self.phase = Phase::Asks;

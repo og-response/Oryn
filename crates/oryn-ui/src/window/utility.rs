@@ -1,5 +1,4 @@
 use std::path::PathBuf;
-use std::sync::mpsc::Sender;
 
 use organza::Ui;
 use oryn_words::tr;
@@ -12,7 +11,7 @@ use crate::dialog::Dialog;
 use crate::folder::{Open, Place, Travel};
 use crate::history::HistoryDialog;
 use crate::replace::ReplaceDialog;
-use crate::seal::{Locked, Secret};
+use crate::seal::{Locked, Solver};
 use crate::seal_dialog::{SealDialog, UnsealDialog};
 use crate::space::SpaceDialog;
 use crate::spares::{SparesDialog, What};
@@ -50,7 +49,7 @@ impl Window {
         self.open_utility(Box::new(dialog), job);
     }
 
-    pub(super) fn open_unlock(&mut self, ui: &mut Ui, locked: Locked, solved: Sender<Secret>) {
+    pub(super) fn open_unlock(&mut self, ui: &mut Ui, locked: Locked, solved: Solver) {
         let dialog = UnlockDialog::open(ui, &self.parts.kit, locked, solved);
         self.open_utility(Box::new(dialog), None);
     }

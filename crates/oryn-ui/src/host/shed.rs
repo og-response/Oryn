@@ -1,4 +1,5 @@
 use std::fs;
+use std::hash::{BuildHasher, RandomState};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -13,7 +14,7 @@ pub struct Fake {
     pub fails: Option<&'static str>,
     pub stops: Arc<AtomicBool>,
     pub troubles: Troubles,
-    pub password: Option<&'static str>,
+    pub password: Option<String>,
     pub known: Mutex<Vec<(PathBuf, String)>>,
 }
 
@@ -41,6 +42,10 @@ pub fn fake(
     }
 }
 
+pub fn made_up() -> String {
+    format!("{:x}", RandomState::new().hash_one(()))
+}
+
 pub fn pack(archive: &Path, contents: &Path) {
     fs::write(archive, contents.to_str().expect("a path")).expect("an archive");
 }
@@ -55,12 +60,12 @@ fn contents(archive: &Path, folder: &str) -> Result<PathBuf, String> {
 impl Fake {
     fn opens(&self, archive: &Path) -> Result<(), Refusal> {
         let known = self.known.lock().expect("no panic");
-        let right = |password| {
+        let right = |password: &String| {
             known
                 .iter()
                 .any(|(path, one)| path == archive && one == password)
         };
-        match self.password.is_none_or(right) {
+        match self.password.as_ref().is_none_or(right) {
             true => Ok(()),
             false => Err(Refusal::Locked(Locked {
                 archive: archive.into(),
