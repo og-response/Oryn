@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
 use std::path::{Path, PathBuf};
 
 use organza_files::FileId;
@@ -8,22 +9,46 @@ use super::{Task, aside_in};
 use crate::system::folded;
 
 #[derive(Debug, Default)]
-struct Paths(HashSet<PathBuf>);
+struct Paths {
+    own: Vec<u64>,
+    above: Vec<u64>,
+}
 
 impl Paths {
     fn of<'a>(paths: impl IntoIterator<Item = &'a Path>) -> Paths {
-        let folded = |path: &Path| PathBuf::from(folded(&path.to_string_lossy()));
-        Paths(paths.into_iter().map(folded).collect())
+        let hasher = BuildHasherDefault::<DefaultHasher>::default();
+        let mut all = Paths::default();
+        let mut folder = PathBuf::new();
+        for path in paths {
+            let path = PathBuf::from(folded(&path.to_string_lossy()));
+            all.own.push(hasher.hash_one(&path));
+            let parent = path.parent().unwrap_or(Path::new(""));
+            if folder != parent {
+                let above = parent.ancestors().map(|above| hasher.hash_one(above));
+                all.above.extend(above);
+                folder = parent.into();
+            }
+        }
+        for hashes in [&mut all.own, &mut all.above] {
+            hashes.sort_unstable();
+            hashes.dedup();
+            hashes.shrink_to_fit();
+        }
+        all
     }
 
     fn is_within(&self, other: &Paths) -> bool {
-        let held = |path: &PathBuf| path.ancestors().any(|above| other.0.contains(above));
-        !other.0.is_empty() && self.0.iter().any(held)
+        share(&self.own, &other.own) || share(&self.above, &other.own)
     }
 
     fn meets(&self, other: &Paths) -> bool {
         self.is_within(other) || other.is_within(self)
     }
+}
+
+fn share(a: &[u64], b: &[u64]) -> bool {
+    let (few, many) = if a.len() < b.len() { (a, b) } else { (b, a) };
+    few.iter().any(|hash| many.binary_search(hash).is_ok())
 }
 
 #[derive(Debug, Default)]
@@ -46,13 +71,16 @@ impl Reach {
                     .iter()
                     .filter_map(|file| Some(to.join(file.file_name()?)));
                 let new: Vec<_> = new.collect();
-                let mut reach = writes(all(&new));
-                if *moves {
-                    reach.writes.0.extend(all(files).0);
-                } else {
-                    reach.reads = all(files);
+                let (moved, reads) = match moves {
+                    true => (&files[..], Paths::default()),
+                    false => (&[][..], all(files)),
+                };
+                let writes = new.iter().chain(moved).map(PathBuf::as_path);
+                Reach {
+                    reads,
+                    writes: Paths::of(writes),
+                    ..Reach::default()
                 }
-                reach
             }
             Task::NewFolder { folder, name } => Reach {
                 adds: Paths::of([folder.join(name).as_path()]),
