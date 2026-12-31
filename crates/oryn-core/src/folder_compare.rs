@@ -19,6 +19,18 @@ use crate::empty_folders::is_system_file;
 use crate::tools::checksum::not_downloaded;
 use crate::tools::work_queue::Queue;
 
+/// What a system keeps at the top of a disk, or its trash in the home folder.
+const OF_THE_DISK: [&str; 9] = [
+    "$RECYCLE.BIN",
+    "System Volume Information",
+    ".Trash",
+    ".Trashes",
+    ".Spotlight-V100",
+    ".fseventsd",
+    ".DocumentRevisions-V100",
+    ".TemporaryItems",
+    "lost+found",
+];
 const SAME_TIME: i128 = 2_000_000_000;
 const CHUNK: u64 = 256 << 10;
 const MOST_WORKERS: usize = 8;
@@ -221,9 +233,10 @@ impl Comparer<'_> {
         below: &mut Vec<Pair>,
     ) -> (Vec<Row>, usize) {
         let folders = (left.join(&pair.left), right.join(&pair.right));
+        let top = pair.left.as_os_str().is_empty();
         let lists = self
-            .names(&folders.0)
-            .and_then(|names| Ok((names, self.names(&folders.1)?)));
+            .names(&folders.0, top)
+            .and_then(|names| Ok((names, self.names(&folders.1, top)?)));
         let Ok((l, r)) = lists else {
             return (Vec::new(), 1);
         };
@@ -291,7 +304,7 @@ impl Comparer<'_> {
         (rows, left_out)
     }
 
-    fn names(&self, folder: &Path) -> io::Result<Names> {
+    fn names(&self, folder: &Path, top: bool) -> io::Result<Names> {
         let mut names = Vec::new();
         for entry in folder.read_dir()? {
             if self.stopped() {
@@ -299,7 +312,7 @@ impl Comparer<'_> {
             }
             let entry = entry?;
             let name = entry.file_name();
-            if is_system_file(&name) {
+            if is_system_file(&name) || top && is_of_the_disk(&name) {
                 continue;
             }
             let seen = entry.metadata().ok().and_then(|facts| Seen::of(&facts));
@@ -373,6 +386,12 @@ impl Comparer<'_> {
                 .fetch_add(a.len() as u64, Ordering::Relaxed);
         }
     }
+}
+
+fn is_of_the_disk(name: &OsStr) -> bool {
+    let name = name.to_string_lossy();
+    let is_one = |known: &&str| known.eq_ignore_ascii_case(&name);
+    name.starts_with(".Trash-") || OF_THE_DISK.iter().any(is_one)
 }
 
 fn is_alike(left: &Seen, right: &Seen) -> bool {
@@ -646,6 +665,25 @@ mod tests {
         }
         assert!(comparer.compare(&l, &room.path("gone")).is_err());
         assert!(comparer.compare(&l, &room.path("l/in/a")).is_err());
+    }
+
+    #[test]
+    fn the_trash_and_the_system_folders_of_a_disk_are_left_alone() {
+        let room = Room::new();
+        room.put("l/$RECYCLE.BIN/S-1/$R1", "text", 0);
+        room.put("l/System Volume Information/log", "", 0);
+        room.put("r/$Recycle.Bin/S-1/$R2", "text", 0);
+        room.put("r/.Trash-1000/files/a", "", 0);
+        room.put("r/.Trashes/501/a", "", 0);
+        room.put("l/deep/lost+found", "", 0);
+        room.put("r/deep/b", "", 0);
+        room.put("r/.Trashcan", "", 0);
+        let right = [
+            (".Trashcan", State::RightOnly),
+            ("deep/b", State::RightOnly),
+            ("deep/lost+found", State::LeftOnly),
+        ];
+        assert_eq!(told(&room.states(false)), right);
     }
 
     #[test]

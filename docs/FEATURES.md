@@ -182,7 +182,7 @@ With two panes open, Compare folders…, in the menu of the open folder or with 
 - Make it like the left, or like the right, makes one folder exactly like the other: extra files go to the Trash, and newer ones are replaced too. It is off at first, and it ticks all rows.
 - What is replaced goes to the Trash as well, and one Undo takes back the whole sync. Right before each file, Oryn looks at both sides again, and at all that is in a folder, and leaves alone what has changed since.
 - Compare, beside a file that is on both sides, shows how the two differ, as in [Comparing two files](#comparing-two-files).
-- Hidden files count too, but `.DS_Store`, `Thumbs.db` and `desktop.ini` do not. Links are not followed. What cannot be read on one side is left out on both, and the dialog says how many items that were. A folder cannot be compared with itself or with a folder in it.
+- Hidden files count too, but `.DS_Store`, `Thumbs.db` and `desktop.ini` do not. When you compare whole disks, their trash and the folders of the system on them are left out. Links are not followed. What cannot be read on one side is left out on both, and the dialog says how many items that were. A folder cannot be compared with itself or with a folder in it.
 
 ## Disk space and folder sizes
 
