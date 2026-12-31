@@ -271,6 +271,8 @@ fn the_details_of_a_file_are_the_last_column_when_the_side_panel_is_closed() {
     assert!(stage.node(Role::Heading, "plan.jpg").is_some());
     assert_eq!(stage.make_pictures().len(), 1);
     assert_eq!(stage.pictures(), 1);
+    stage.change("/home", |names| names.push("z.txt".into()));
+    assert_eq!(stage.pictures(), 1, "no other column has one");
     stage.click("Ideas");
     assert!(stage.node(Role::Group, "Details").is_none());
     assert_eq!(stage.pictures(), 0, "its memory is free");

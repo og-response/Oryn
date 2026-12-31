@@ -347,13 +347,14 @@ impl Pane {
         self.show_facts(ui);
         self.reach_columns(ui, now);
         let range = self.columns_in_view(ui);
+        let no_pictures = Pictures::default();
         for (index, column) in self.columns.before.iter_mut().enumerate() {
             if range.contains(&index) {
-                (column.tiles).settle(ui, &column.open, &self.view, &self.columns.picture, tags);
+                (column.tiles).settle(ui, &column.open, &self.view, &no_pictures, tags);
             }
         }
         if let Some(column) = &mut self.columns.after {
-            (column.tiles).settle(ui, &column.open, &self.view, &self.columns.picture, tags);
+            (column.tiles).settle(ui, &column.open, &self.view, &no_pictures, tags);
         }
     }
 
