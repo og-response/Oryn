@@ -1,0 +1,229 @@
+use std::cell::Cell;
+use std::ffi::OsString;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use organza::{NodeId, Ui};
+
+use crate::work::Work;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SumKind {
+    #[default]
+    Sha256,
+    Sha512,
+    Blake3,
+    Sha1,
+    Md5,
+}
+
+impl SumKind {
+    pub const SAFE: [SumKind; 3] = [SumKind::Sha256, SumKind::Sha512, SumKind::Blake3];
+    pub const WEAK: [SumKind; 2] = [SumKind::Sha1, SumKind::Md5];
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            SumKind::Sha256 => "SHA-256",
+            SumKind::Sha512 => "SHA-512",
+            SumKind::Blake3 => "BLAKE3",
+            SumKind::Sha1 => "SHA-1",
+            SumKind::Md5 => "MD5",
+        }
+    }
+
+    pub(crate) fn ending(self) -> &'static str {
+        match self {
+            SumKind::Sha256 => ".sha256",
+            SumKind::Sha512 => ".sha512",
+            SumKind::Blake3 => ".b3",
+            SumKind::Sha1 => ".sha1",
+            SumKind::Md5 => ".md5",
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sum {
+    pub name: OsString,
+    pub kind: SumKind,
+    pub value: Result<String, String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    Right,
+    Changed,
+    Missing,
+    Unread(String),
+    Invalid,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Checked {
+    pub name: String,
+    pub verdict: Verdict,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Stamp {
+    pub id: (u64, u64),
+    pub size: u64,
+    pub modified: i128,
+    pub changed: i128,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Twin {
+    pub path: PathBuf,
+    pub stamp: Stamp,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Spares {
+    Copies { goes: Vec<Twin>, stays: Vec<Twin> },
+    Empty(Vec<PathBuf>),
+}
+
+impl Spares {
+    pub fn paths(&self) -> Vec<PathBuf> {
+        match self {
+            Spares::Copies { goes, .. } => goes.iter().map(|twin| twin.path.clone()).collect(),
+            Spares::Empty(folders) => folders.clone(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Job {
+    Sum {
+        files: Vec<PathBuf>,
+        kinds: Vec<SumKind>,
+    },
+    CheckList(PathBuf),
+    FindCopies {
+        folder: PathBuf,
+        hidden: bool,
+    },
+    FindEmpty {
+        folder: PathBuf,
+        hidden: bool,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Finding {
+    Seen(usize),
+    Read { done: u64, whole: u64 },
+    Sums(Vec<Sum>),
+    Checked(Vec<Checked>),
+    Copies(Vec<Vec<Twin>>),
+    Empty(Vec<PathBuf>),
+    Done { left_out: usize },
+    Failed(String),
+}
+
+#[derive(Clone, Debug)]
+pub struct JobRequest {
+    pub ticket: u32,
+    pub job: Job,
+    pub stop: Arc<AtomicBool>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Choose {
+    None,
+    All,
+    ButOldest,
+    ButNewest,
+}
+
+pub(crate) type Row = Rc<Cell<usize>>;
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) enum Press {
+    Kind(SumKind),
+    Weak,
+    CopySum(Row),
+    KeepSums,
+    Tick(Row),
+    Open(Row),
+    Choose(Choose),
+    Retype,
+    Confirm,
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) enum Then {
+    Stay,
+    Run(Job),
+    Ask(Work),
+    Close(Option<Work>),
+}
+
+pub(crate) trait Utility {
+    fn node(&self) -> NodeId;
+
+    fn show(&mut self, ui: &mut Ui, finding: Finding);
+
+    fn press(&mut self, ui: &mut Ui, press: Press) -> Then;
+
+    fn settle(&mut self, ui: &mut Ui);
+}
+
+pub(crate) struct UtilityDialog {
+    utility: Box<dyn Utility>,
+    ticket: u32,
+    stop: Arc<AtomicBool>,
+}
+
+impl UtilityDialog {
+    pub fn new(utility: Box<dyn Utility>) -> UtilityDialog {
+        UtilityDialog {
+            utility,
+            ticket: 0,
+            stop: Arc::default(),
+        }
+    }
+
+    pub fn node(&self) -> NodeId {
+        self.utility.node()
+    }
+
+    pub fn run(&mut self, ticket: u32, job: Job) -> JobRequest {
+        self.stop.store(true, Ordering::Relaxed);
+        self.ticket = ticket;
+        self.stop = Arc::default();
+        JobRequest {
+            ticket,
+            job,
+            stop: self.stop.clone(),
+        }
+    }
+
+    pub fn show(&mut self, ui: &mut Ui, ticket: u32, finding: Finding) {
+        if ticket == self.ticket {
+            self.utility.show(ui, finding);
+        }
+    }
+
+    pub fn press(&mut self, ui: &mut Ui, press: Press) -> Then {
+        self.utility.press(ui, press)
+    }
+
+    pub fn settle(&mut self, ui: &mut Ui) {
+        self.utility.settle(ui);
+    }
+}
+
+impl Drop for UtilityDialog {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
+}
+
+pub(crate) fn percent(done: u64, whole: u64) -> u64 {
+    let whole = u128::from(whole.max(1));
+    (u128::from(done) * 100 / whole).min(99) as u64
+}

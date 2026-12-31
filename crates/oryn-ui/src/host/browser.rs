@@ -1,6 +1,7 @@
 use std::ffi::{OsStr, OsString};
 use std::fs::{DirEntry, Metadata};
 use std::io::{self, ErrorKind};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Component, Path, PathBuf, is_separator};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -12,9 +13,9 @@ use crate::folder::{tag_at, tag_path};
 use crate::kind::is_app;
 use crate::system::{MAC, WINDOWS};
 use crate::{
-    Contents, Crumb, ExamineRequest, FileView, Folder, FoundPath, ListRequest, PageRequest,
-    PictureRequest, PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, Search, Searched,
-    Selected, Setting, Settings, SidebarPlace, Tag, Tags, Traits, View, Window, Work,
+    Contents, Crumb, ExamineRequest, FileView, Finding, Folder, FoundPath, JobRequest, ListRequest,
+    PageRequest, PictureRequest, PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, Search,
+    Searched, Selected, Setting, Settings, SidebarPlace, Tag, Tags, Traits, View, Window, Work,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
@@ -29,7 +30,7 @@ use super::tagged::tagged;
 use super::work::{News, Task, Worker, why};
 use super::{
     Archives, Compare, Examine, Find, FindComparers, KeepPictures, KeepTags, Look, Newer, Permit,
-    Pin, Read, Set, Start, note,
+    Pin, Read, Set, Start, Utilities, note,
 };
 
 const READS: usize = 2;
@@ -52,6 +53,7 @@ enum Answer {
     Page(PageRequest, Option<Image>),
     Found(u32, Result<FoundPath, String>),
     Examined(u32, Result<Traits, String>),
+    Finding(u32, Finding),
     Searched(u32, Option<Searched>),
     Closed(String),
     Work(News),
@@ -146,6 +148,7 @@ pub struct Browser {
     pub tags: Option<Arc<dyn KeepTags>>,
     pub pictures: Option<Arc<dyn KeepPictures>>,
     pub archives: Option<Arc<dyn Archives>>,
+    pub utilities: Option<Arc<dyn Utilities>>,
     tags_asked: u32,
     tags_shown: u32,
     tags_used: Vec<Tag>,
@@ -199,6 +202,7 @@ impl Browser {
             tags: None,
             pictures: None,
             archives: None,
+            utilities: None,
             tags_asked: 0,
             tags_shown: 0,
             tags_used: Vec::new(),
@@ -235,6 +239,7 @@ impl Browser {
         self.tags = start.tags;
         self.pictures = start.pictures;
         self.archives = start.archives;
+        self.utilities = start.utilities;
         self.find = start.find;
         self.show_settings(ui, start.settings);
         if let Some(look) = start.updates {
@@ -464,6 +469,12 @@ impl Browser {
                 packing,
             },
             Work::Trash(files) => Task::Trash(files.paths()),
+            Work::TrashSpares(spares) => Task::TrashSpares(spares),
+            Work::KeepSums { folder, name, sums } => Task::KeepSums {
+                folder: folder.into(),
+                name,
+                sums,
+            },
             Work::Delete(files) => Task::Delete(files.paths()),
             Work::Permit { files, change } => Task::Permit(files.paths(), change),
             Work::Undo(number) => Task::Undo(number),
@@ -570,13 +581,22 @@ impl Browser {
 
     fn start(&mut self, task: Task) {
         let (outbox, notes) = (&self.outbox, &self.notes);
-        let (permit, tags, archives) = (&self.permit, &self.tags, &self.archives);
+        let (permit, tags) = (&self.permit, &self.tags);
+        let (archives, utilities) = (&self.archives, &self.utilities);
         let worker = self.worker.get_or_insert_with(|| {
             let outbox = outbox.clone();
-            let (permit, tags, archives) = (permit.clone(), tags.clone(), archives.clone());
-            Worker::start(notes.clone(), permit, tags, archives, move |news| {
-                outbox.send(Answer::Work(news));
-            })
+            let (permit, tags) = (permit.clone(), tags.clone());
+            let (archives, utilities) = (archives.clone(), utilities.clone());
+            Worker::start(
+                notes.clone(),
+                permit,
+                tags,
+                archives,
+                utilities,
+                move |news| {
+                    outbox.send(Answer::Work(news));
+                },
+            )
         });
         worker.ask(task);
     }
@@ -740,6 +760,22 @@ impl Browser {
         });
     }
 
+    fn run(&self, request: JobRequest) {
+        let (outbox, utilities) = (self.outbox.clone(), self.utilities.clone());
+        thread::spawn(move || {
+            let JobRequest { ticket, job, stop } = request;
+            let mut tell = |finding| outbox.send(Answer::Finding(ticket, finding));
+            let Some(utilities) = utilities else {
+                return tell(Finding::Failed(tr!("This window cannot do it").into()));
+            };
+            let work = || utilities.run(&job, &stop, &mut tell);
+            if catch_unwind(AssertUnwindSafe(work)).is_err() {
+                let words = tr!("Something in Oryn went wrong");
+                tell(Finding::Failed(words.into()));
+            }
+        });
+    }
+
     fn take(&mut self, ui: &mut Ui, answer: Answer) {
         match answer {
             Answer::Listed {
@@ -779,6 +815,7 @@ impl Browser {
             }
             Answer::Found(ticket, found) => self.window.found(ui, ticket, found),
             Answer::Examined(ticket, found) => self.window.examined(ui, ticket, found),
+            Answer::Finding(ticket, finding) => self.window.finding(ui, ticket, finding),
             Answer::Closed(words) | Answer::Compared(words) => self.window.say(ui, words),
             Answer::Comparers(found) => {
                 self.settings.comparers = Some(found.clone());
@@ -857,6 +894,9 @@ impl App for Browser {
         }
         while let Some(request) = self.window.next_examine() {
             self.examine(request);
+        }
+        while let Some(request) = self.window.next_job() {
+            self.run(request);
         }
         while self.making < self.making_most
             && let Some(request) = self.window.next_picture()

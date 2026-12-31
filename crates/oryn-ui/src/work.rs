@@ -9,6 +9,7 @@ use crate::pack::Packing;
 use crate::rights::Change;
 use crate::search::Search;
 use crate::settings::Setting;
+use crate::utility::{Spares, Sum};
 
 /// Files and folders of one folder, by their names. Those of more than one have
 /// no `folder`, and their whole paths for names.
@@ -128,6 +129,12 @@ pub enum Work {
         packing: Packing,
     },
     Trash(Selected),
+    TrashSpares(Vec<Spares>),
+    KeepSums {
+        folder: String,
+        name: String,
+        sums: Vec<Sum>,
+    },
     /// Delete the files for good. The user has been asked.
     Delete(Selected),
     /// Change what may be done with the files.
@@ -194,7 +201,12 @@ impl Work {
                 files.iter().all(|file| file.is_absolute()) && to.path().is_absolute()
             }
             Work::Compare(files) => files.iter().all(|file| file.path().is_absolute()),
-            Work::Paste { folder, .. }
+            Work::TrashSpares(spares) => {
+                let mut paths = spares.iter().flat_map(Spares::paths);
+                paths.all(|path| path.is_absolute())
+            }
+            Work::KeepSums { folder, .. }
+            | Work::Paste { folder, .. }
             | Work::NewFolder { folder, .. }
             | Work::Rename { folder, .. } => whole(folder),
             Work::FindFolder { .. }

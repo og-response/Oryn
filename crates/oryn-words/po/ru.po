@@ -110,6 +110,34 @@ msgstr "Здесь Oryn не может обновить себя."
 msgid "can't write {path}"
 msgstr "не удалось записать {path}"
 
+#: crates/oryn-app/src/utilities.rs
+msgid "it changed since"
+msgstr "с тех пор он изменился"
+
+#: crates/oryn-app/src/utilities.rs
+msgid "the file that was to stay changed or is gone"
+msgstr "файл, который должен был остаться, изменился или исчез"
+
+#: crates/oryn-app/src/utilities.rs
+msgid "there is something in it by now"
+msgstr "в ней уже что-то есть"
+
+#: crates/oryn-app/src/utilities.rs
+msgid "it is not there any more"
+msgstr "его там больше нет"
+
+#: crates/oryn-app/src/utilities.rs
+msgid "there is no permission for it"
+msgstr "нет прав доступа"
+
+#: crates/oryn-app/src/utilities.rs
+msgid "it is only in the cloud. Open it to download it"
+msgstr "он только в облаке. Откройте его, чтобы скачать"
+
+#: crates/oryn-app/src/utilities.rs
+msgid "it changed while it was read"
+msgstr "он изменился во время чтения"
+
 #: crates/oryn-core/src/compare/files.rs
 msgid "It is not a file"
 msgstr "Это не файл"
@@ -1027,6 +1055,14 @@ msgid "This window knows no more about files"
 msgstr "Это окно больше ничего не знает о файлах"
 
 #: crates/oryn-ui/src/host/browser.rs
+msgid "This window cannot do it"
+msgstr "Это окно не умеет этого"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Something in Oryn went wrong"
+msgstr "В Oryn произошла ошибка"
+
+#: crates/oryn-ui/src/host/browser.rs
 msgid "Oryn {version} is in place. Restart to use it"
 msgstr "Oryn {version} установлен. Перезапустите, чтобы начать им пользоваться"
 
@@ -1336,6 +1372,18 @@ msgstr[2] "Права доступа изменены у {done} из {count} о�
 msgid "This picture cannot be shown"
 msgstr "Это изображение нельзя показать"
 
+#: crates/oryn-ui/src/host/spare.rs
+msgid "Nothing was made"
+msgstr "Ничего не создано"
+
+#: crates/oryn-ui/src/host/spare.rs
+msgid "Made {name}"
+msgstr "Создан файл «{name}»"
+
+#: crates/oryn-ui/src/host/spare.rs
+msgid "Cannot make {name}: {why}"
+msgstr "Не удалось создать «{name}»: {why}"
+
 #: crates/oryn-ui/src/host/work.rs
 msgid "the original could not be removed. {why}"
 msgstr "не удалось удалить оригинал. {why}"
@@ -1365,10 +1413,6 @@ msgid "Made the folder {name}"
 msgstr "Создана папка «{name}»"
 
 #: crates/oryn-ui/src/host/work.rs
-msgid "Cannot make {name}: {why}"
-msgstr "Не удалось создать «{name}»: {why}"
-
-#: crates/oryn-ui/src/host/work.rs
 msgid "Renaming {count} item"
 msgid_plural "Renaming {count} items"
 msgstr[0] "Переименование {count} объекта"
@@ -1396,14 +1440,6 @@ msgid_plural "{count} items kept a new name"
 msgstr[0] "{count} объект остался с новым именем"
 msgstr[1] "{count} объекта остались с новыми именами"
 msgstr[2] "{count} объектов остались с новыми именами"
-
-#: crates/oryn-ui/src/host/work.rs
-msgid "it is not there any more"
-msgstr "его там больше нет"
-
-#: crates/oryn-ui/src/host/work.rs
-msgid "there is no permission for it"
-msgstr "нет прав доступа"
 
 #: crates/oryn-ui/src/host/work.rs
 msgid "the name is taken"
@@ -1694,12 +1730,24 @@ msgid "Search in all folders below…"
 msgstr "Искать во всех вложенных папках…"
 
 #: crates/oryn-ui/src/menus.rs
+msgid "Checksums…"
+msgstr "Контрольные суммы…"
+
+#: crates/oryn-ui/src/menus.rs
 msgid "New folder"
 msgstr "Новая папка"
 
 #: crates/oryn-ui/src/menus.rs
 msgid "Paste"
 msgstr "Вставить"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Find duplicates…"
+msgstr "Найти дубликаты…"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Find empty folders…"
+msgstr "Найти пустые папки…"
 
 #: crates/oryn-ui/src/menus.rs
 msgid "Hide hidden files"
@@ -2335,6 +2383,121 @@ msgstr "Скрыть боковую панель"
 msgid "Places"
 msgstr "Места"
 
+#: crates/oryn-ui/src/spares.rs
+msgid "Duplicates in {folder}"
+msgstr "Дубликаты в «{folder}»"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "Empty folders in {folder}"
+msgstr "Пустые папки в «{folder}»"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "Tick"
+msgstr "Отметить"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "Looking"
+msgstr "Поиск"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "There are no duplicates"
+msgstr "Дубликатов нет"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "There are no empty folders"
+msgstr "Пустых папок нет"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "{count} group of the same files. {size} can be freed"
+msgid_plural "{count} groups of the same files. {size} can be freed"
+msgstr[0] "{count} группа одинаковых файлов. Можно освободить {size}"
+msgstr[1] "{count} группы одинаковых файлов. Можно освободить {size}"
+msgstr[2] "{count} групп одинаковых файлов. Можно освободить {size}"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "{count} empty folder"
+msgid_plural "{count} empty folders"
+msgstr[0] "{count} пустая папка"
+msgstr[1] "{count} пустые папки"
+msgstr[2] "{count} пустых папок"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "{found}. {count} item could not be read"
+msgid_plural "{found}. {count} items could not be read"
+msgstr[0] "{found}. Не удалось прочитать {count} объект"
+msgstr[1] "{found}. Не удалось прочитать {count} объекта"
+msgstr[2] "{found}. Не удалось прочитать {count} объектов"
+
+#: crates/oryn-ui/src/spares.rs
+msgctxt "tick"
+msgid "None"
+msgstr "Ничего"
+
+#: crates/oryn-ui/src/spares.rs
+msgctxt "tick"
+msgid "All"
+msgstr "Все"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "All but the oldest"
+msgstr "Все, кроме самых старых"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "All but the newest"
+msgstr "Все, кроме самых новых"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "Move {count} item to the {trash}"
+msgid_plural "Move {count} items to the {trash}"
+msgstr[0] "Переместить {count} объект в Корзину"
+msgstr[1] "Переместить {count} объекта в Корзину"
+msgstr[2] "Переместить {count} объектов в Корзину"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "Tick what you do not need"
+msgstr "Отметьте то, что не нужно"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "It takes {size}"
+msgstr "Занимает {size}"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "Looking at {count} file"
+msgid_plural "Looking at {count} files"
+msgstr[0] "Просмотрен {count} файл"
+msgstr[1] "Просмотрено {count} файла"
+msgstr[2] "Просмотрено {count} файлов"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "Looking at {count} folder"
+msgid_plural "Looking at {count} folders"
+msgstr[0] "Просмотрена {count} папка"
+msgstr[1] "Просмотрено {count} папки"
+msgstr[2] "Просмотрено {count} папок"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "Comparing the files, {percent}%"
+msgstr "Сравнение файлов, {percent}%"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "One file of each group always stays"
+msgstr "Один файл из каждой группы всегда остаётся"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "{count} same file"
+msgid_plural "{count} same files"
+msgstr[0] "{count} одинаковый файл"
+msgstr[1] "{count} одинаковых файла"
+msgstr[2] "{count} одинаковых файлов"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "{size} each"
+msgstr "по {size}"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "In this folder"
+msgstr "В этой папке"
+
 #: crates/oryn-ui/src/status.rs
 msgid "Clear"
 msgstr "Очистить"
@@ -2374,6 +2537,131 @@ msgstr "Показать боковую панель"
 #: crates/oryn-ui/src/strip.rs
 msgid "Close {tab}"
 msgstr "Закрыть {tab}"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Checksums of {name}"
+msgstr "Контрольные суммы: {name}"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "SHA-1 and MD5, which are not secure"
+msgstr "SHA-1 и MD5 (ненадёжные)"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Kind of checksum"
+msgstr "Вид контрольной суммы"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Create checksum file"
+msgstr "Создать файл с суммами"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Compare with"
+msgstr "Сравнить с"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Paste a checksum to compare it"
+msgstr "Вставьте контрольную сумму для сравнения"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Reading"
+msgstr "Чтение"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "The same as {name}"
+msgstr "Совпадает с {name}"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Not the same so far"
+msgstr "Пока не совпадает"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Not all could be read, and none of the others is the same"
+msgstr "Прочитано не всё, а среди прочитанного совпадений нет"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "None of these is the same"
+msgstr "Ни с одной не совпадает"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Checksums"
+msgstr "Контрольные суммы"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Reading, {percent}%"
+msgstr "Чтение, {percent}%"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "There are no files in it"
+msgstr "Там нет файлов"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Copied"
+msgstr "Скопировано"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Copy the checksum of {name}"
+msgstr "Скопировать контрольную сумму {name}"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "The same"
+msgstr "Совпадает"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Files listed in {name}"
+msgstr "Файлы из списка «{name}»"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "{count} is right"
+msgid_plural "{count} are right"
+msgstr[0] "{count} в порядке"
+msgstr[1] "{count} в порядке"
+msgstr[2] "{count} в порядке"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "{count} changed"
+msgid_plural "{count} changed"
+msgstr[0] "{count} изменён"
+msgstr[1] "{count} изменены"
+msgstr[2] "{count} изменено"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "{count} is missing"
+msgid_plural "{count} are missing"
+msgstr[0] "{count} отсутствует"
+msgstr[1] "{count} отсутствуют"
+msgstr[2] "{count} отсутствует"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "{count} was not checked"
+msgid_plural "{count} were not checked"
+msgstr[0] "{count} не проверен"
+msgstr[1] "{count} не проверены"
+msgstr[2] "{count} не проверено"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "There are no checksums in it"
+msgstr "В нём нет контрольных сумм"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "All files are as they are listed"
+msgstr "Все файлы совпадают со списком"
+
+#: crates/oryn-ui/src/sums.rs
+msgctxt "checksum"
+msgid "Right"
+msgstr "В порядке"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Changed"
+msgstr "Изменён"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Missing"
+msgstr "Отсутствует"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Not a line for a file here"
+msgstr "Строка не о файле из этой папки"
 
 #: crates/oryn-ui/src/system.rs
 msgid "Recycle Bin"
@@ -2610,3 +2898,7 @@ msgstr "Вместе можно переименовать только файл
 #: crates/oryn-ui/src/window/quick.rs
 msgid "Reading…"
 msgstr "Чтение…"
+
+#: crates/oryn-ui/src/window/utility.rs
+msgid "Open a folder to look in it"
+msgstr "Откройте папку, в которой нужно искать"

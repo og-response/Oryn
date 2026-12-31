@@ -58,7 +58,7 @@ pub(crate) fn files(
     } else {
         menu
     };
-    let menu = menu.separator();
+    let menu = menu.item(sums_item(inbox)).separator();
     let menu = if archives {
         menu.item(item(tr!("Extract here"), "", Message::Extract))
     } else {
@@ -91,6 +91,7 @@ pub(crate) fn results(inbox: &Inbox, favourite: Option<bool>, single: bool) -> M
         true => menu.item(item(tr!("Show in Folder"), "", Message::ShowInFolder)),
         false => menu,
     };
+    let menu = menu.item(sums_item(inbox));
     match favourite {
         Some(on) => menu.separator().item(favourite_item(inbox, on, None)),
         None => menu,
@@ -135,6 +136,10 @@ fn search_item(inbox: &Inbox) -> MenuItem {
     )
 }
 
+fn sums_item(inbox: &Inbox) -> MenuItem {
+    item(inbox, tr!("Checksums…"), "cmd-shift-k", Message::Checksums)
+}
+
 /// The menu of the open folder. `favourite` says whether it is one of the
 /// Favourites, unless it is a list of files from many folders, and `hidden`
 /// whether it shows hidden files.
@@ -147,6 +152,17 @@ pub(crate) fn folder(inbox: &Inbox, favourite: Option<bool>, hidden: bool) -> Me
             .item(item(tr!("Paste"), "cmd-v", Message::Paste { moves: false }))
             .item(favourite_item(inbox, on, None))
             .item(search_item(inbox))
+            .separator()
+            .item(item(
+                tr!("Find duplicates…"),
+                "cmd-shift-u",
+                Message::FindDuplicates,
+            ))
+            .item(item(
+                tr!("Find empty folders…"),
+                "",
+                Message::FindEmptyFolders,
+            ))
             .separator(),
         None => menu,
     };
@@ -200,13 +216,13 @@ mod tests {
         };
         let (of_files, of_folder) = if MAC {
             (
-                "↩ F3 F5 F6 ⌘C F2 ⌘D F8 ⌥⌘⌫ ⌘I",
-                "F7 ⌘V ⌘D ⇧⌘F ⌘1 ⌘2 ⌘3 ⌘A ⇧⌘.",
+                "↩ F3 F5 F6 ⌘C F2 ⌘D ⇧⌘K F8 ⌥⌘⌫ ⌘I",
+                "F7 ⌘V ⌘D ⇧⌘F ⇧⌘U ⌘1 ⌘2 ⌘3 ⌘A ⇧⌘.",
             )
         } else {
             (
-                "Enter F3 F5 F6 Ctrl+C Ctrl+X F2 Ctrl+D F8 Shift+Delete Alt+Enter",
-                "F7 Ctrl+V Ctrl+D Ctrl+Shift+F Ctrl+1 Ctrl+2 Ctrl+3 Ctrl+A Ctrl+H",
+                "Enter F3 F5 F6 Ctrl+C Ctrl+X F2 Ctrl+D Ctrl+Shift+K F8 Shift+Delete Alt+Enter",
+                "F7 Ctrl+V Ctrl+D Ctrl+Shift+F Ctrl+Shift+U Ctrl+1 Ctrl+2 Ctrl+3 Ctrl+A Ctrl+H",
             )
         };
         let tags = Some(Point::default());
