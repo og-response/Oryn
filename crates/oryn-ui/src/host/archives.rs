@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::{Archives, Count, Desk, Id, Progress, Step, facts, name_of, says, selected};
-use crate::{Outcome, Packing, Troubles, archive_stem, items};
+use crate::host::Inside;
+use crate::{Choice, Outcome, Packing, Troubles, archive_stem, items};
 
 const NO_ARCHIVES: &str = "This window does not work with archives";
 const FIRST_NUMBER: u32 = 1 << 31;
@@ -117,6 +118,84 @@ impl Desk {
             }
             Err(error) => says(format!("Nothing compressed. {}", super::why(&error))),
         }
+    }
+}
+
+impl Desk {
+    pub(super) fn take_out(&self, files: &Inside, to: &Path) -> Outcome {
+        const NOTHING: &str = "Nothing copied";
+        let Some(archives) = self.archives.clone() else {
+            return says(NO_ARCHIVES.into());
+        };
+        let (all, label) = (files.names.len(), name_of(to));
+        let mut progress = self.progress(format!("Copying {} to {label}", items(all)), 0);
+        progress.whole = archives.weigh(files).map_or(0, |weight| weight.read);
+        let _mark = self.mark(&[to]);
+        let aside = Aside::new(to);
+        let mut read = 0;
+        let taken = fs::create_dir(&aside.0)
+            .map_err(|error| super::why(&error))
+            .and_then(|()| {
+                archives.take_out(files, &aside.0, &mut |bytes| {
+                    read += bytes;
+                    progress.at(read)
+                })
+            });
+        if !progress.goes_on() {
+            return says(NOTHING.into());
+        }
+        let mut count = Count::default();
+        match taken {
+            Ok(troubles) => count.troubles = troubles,
+            Err(why) => return says(format!("{NOTHING}. {why}")),
+        }
+        let place = |name: &String| aside.0.join(name);
+        let (found, gone): (Vec<_>, Vec<_>) =
+            (files.names.iter().map(place)).partition(|file| facts(file).is_ok());
+        if count.troubles.count == 0 {
+            let gone = gone.iter();
+            gone.for_each(|file| count.say(file, "it is not in the archive any more"));
+        }
+        let from = match files.folder.rsplit('/').next() {
+            Some("") | None => name_of(&files.archive),
+            Some(folder) => folder.into(),
+        };
+        let Some(mut choices) = self.choose(&found, from, to, false) else {
+            return says(NOTHING.into());
+        };
+        let (mut chosen, mut made, mut steps) = (all, Vec::new(), Vec::new());
+        for file in &found {
+            let choice = choices.remove(file).unwrap_or_default();
+            if choice == Choice::Skip {
+                chosen -= 1;
+                continue;
+            }
+            let put = self.put_one(file, to, true, choice, &mut progress);
+            let put = put.and_then(|put| Ok((Id::of(&put.path)?, put)));
+            match put {
+                Ok((id, put)) => {
+                    count.done += 1;
+                    made.push(name_of(&put.path));
+                    let thrown = put.steps.into_iter();
+                    steps.extend(thrown.filter(|step| matches!(step, Step::Thrown { .. })));
+                    let path = put.path;
+                    steps.push(Step::Copied { path, id });
+                }
+                Err(error) if error.kind() == ErrorKind::Interrupted => break,
+                Err(error) => count.fail(file, Some(to), &error),
+            }
+        }
+        count.troubles.list.truncate(super::LISTED);
+        let outcome = Outcome {
+            words: match chosen {
+                0 => NOTHING.into(),
+                _ => count.words("Copied", &format!(" to {label}"), chosen),
+            },
+            made: selected(to, made),
+            troubles: count.troubles,
+            ..Outcome::default()
+        };
+        self.keep(steps, false, outcome)
     }
 }
 

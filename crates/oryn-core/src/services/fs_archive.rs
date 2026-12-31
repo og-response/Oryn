@@ -1,10 +1,15 @@
 mod guard;
+mod header_times;
+mod index;
+mod picks;
 pub(crate) mod sevenz;
 mod tar_pack;
 mod zip_crew;
 
 pub use guard::Cancelled;
 pub(crate) use guard::{Exact, Guard, Metered, Step, Stoppable, MAX_LINK_BYTES};
+pub use index::{Index, Member};
+pub use picks::Picks;
 
 use crate::fs_safe::SafeRoot;
 use crate::services::archive_format::{kind_of, tar_stream, ArchiveKind, Level, Packing};
@@ -288,16 +293,38 @@ pub fn extract_stepwise(
     destination_dir: &Path,
     step: &dyn Fn(u64) -> bool,
 ) -> Result<()> {
+    extract_landing(archive_path, destination_dir, Landing::default(), step)
+}
+
+pub fn extract_picked(
+    archive_path: &Path,
+    picks: Picks,
+    destination_dir: &Path,
+    step: &dyn Fn(u64) -> bool,
+) -> Result<()> {
+    let out = Landing {
+        picks: Some(picks),
+        ..Landing::default()
+    };
+    extract_landing(archive_path, destination_dir, out, step)
+}
+
+fn known_kind(archive_path: &Path) -> Result<ArchiveKind> {
     if !archive_path.exists() {
         return Err(anyhow!("Archive not found: {:?}", archive_path));
     }
-    let name = archive_path
-        .file_name()
-        .unwrap_or_default()
-        .to_string_lossy();
-    let Some(kind) = kind_of(&name) else {
-        return Err(anyhow!("Unsupported archive format: {:?}", archive_path));
-    };
+    let name = archive_path.file_name().unwrap_or_default();
+    kind_of(&name.to_string_lossy())
+        .ok_or_else(|| anyhow!("Unsupported archive format: {:?}", archive_path))
+}
+
+fn extract_landing(
+    archive_path: &Path,
+    destination_dir: &Path,
+    mut out: Landing,
+    step: &dyn Fn(u64) -> bool,
+) -> Result<()> {
+    let kind = known_kind(archive_path)?;
 
     let archive_len = fs::metadata(archive_path)?.len();
     let fresh = destination_dir.symlink_metadata().is_err();
@@ -306,7 +333,6 @@ pub fn extract_stepwise(
     let guard = Guard::new(archive_len, &cancelled);
     let landed = SafeRoot::open(destination_dir)
         .and_then(|root| {
-            let mut out = Landing::default();
             let file = Stoppable::new(File::open(archive_path)?, step);
             match kind {
                 ArchiveKind::Zip => extract_zip(file, archive_path, &root, &mut out, &guard),
@@ -350,6 +376,9 @@ fn extract_zip(
     guard.expect(archive.len())?;
     for i in 0..archive.len() {
         guard.entry()?;
+        if !out.wants(&archive.by_index_data(i)?.name()?) {
+            continue;
+        }
         let mut file = zip_lock::entry(&mut archive, archive_path, i, &keys)?;
         let name = file.name()?.replace('\\', "/");
         let Some(rel) = out.plain(&name) else {
@@ -422,6 +451,7 @@ fn read_link_target(reader: &mut impl Read) -> Result<String> {
 
 #[derive(Default)]
 struct Landing {
+    picks: Option<Picks>,
     seen: HashMap<String, String>,
     missing: Vec<Missing>,
 }
@@ -454,12 +484,35 @@ fn is_disk_full(error: &anyhow::Error) -> bool {
     kinds.any(|kind| matches!(kind, StorageFull | QuotaExceeded))
 }
 
+fn parts_of(name: &str) -> Vec<&str> {
+    name.split('/')
+        .filter(|part| !part.is_empty() && *part != ".")
+        .collect()
+}
+
 impl Landing {
+    fn wants(&self, name: &str) -> bool {
+        let picks = self.picks.as_ref();
+        picks.is_none_or(|picks| {
+            picks
+                .depth_of(&parts_of(&name.replace('\\', "/")))
+                .is_some()
+        })
+    }
+
+    fn linked(&self, name: &str) -> Option<PathBuf> {
+        let Some(picks) = &self.picks else {
+            return Some(name.into());
+        };
+        let parts = parts_of(name);
+        Some(parts[picks.depth_of(&parts)?..].iter().collect())
+    }
+
     fn plain(&mut self, name: &str) -> Option<PathBuf> {
-        let parts: Vec<&str> = name
-            .split('/')
-            .filter(|part| !part.is_empty() && *part != ".")
-            .collect();
+        let mut parts = parts_of(name);
+        if let Some(picks) = &self.picks {
+            parts.drain(..picks.depth_of(&parts)?);
+        }
         if parts.is_empty() {
             return None;
         }
@@ -578,7 +631,10 @@ fn extract_tar_entries<R: Read>(
         } else if entry_type.is_symlink() {
             out.link(root, &name, &rel, Ok(link))?;
         } else if entry_type.is_hard_link() {
-            out.note(&name, root.hard_link(Path::new(&link), &rel))?;
+            match out.linked(&link) {
+                Some(first) => out.note(&name, root.hard_link(&first, &rel))?,
+                None => out.miss(&name, "a link to a file that was not taken along"),
+            }
         } else {
             out.miss(&name, "a special file");
         }
@@ -722,9 +778,12 @@ fn zip_modified<R: Read>(file: &ZipFile<'_, R>) -> Option<SystemTime> {
         ExtraField::ExtendedTimestamp(ts) => ts.mod_time(),
         _ => None,
     });
+    modified_from(exact, file.last_modified())
+}
+
+fn modified_from(exact: Option<u32>, date: Option<ZipDate>) -> Option<SystemTime> {
     exact.map(exact_time).or_else(|| {
-        file.last_modified()
-            .filter(|date| *date != ZipDate::default())
+        date.filter(|date| *date != ZipDate::default())
             .and_then(|date| dos_modified(date, &Local))
     })
 }

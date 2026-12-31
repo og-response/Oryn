@@ -244,6 +244,16 @@ impl Message {
         )
     }
 
+    pub fn works_in_archive(&self) -> bool {
+        match self {
+            Message::Copy { moves } | Message::Send { moves } => !moves,
+            Message::Undo | Message::UndoThis => true,
+            Message::OpenTags(_) | Message::ToggleTag(_) | Message::ToggleFavourite(None) => false,
+            Message::CompareFiles | Message::OpenSearch => false,
+            other => !other.changes_files(),
+        }
+    }
+
     /// The message for the pane with this list of files. What speaks of a node
     /// or an index of a pane needs it, as another one may be active by then.
     pub fn in_pane(self, list: NodeId) -> Message {

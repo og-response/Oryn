@@ -32,6 +32,7 @@ pub struct Folder {
     /// The time of the listing, in seconds since 1970 in UTC. The words
     /// "Today" and "Yesterday" go by it.
     pub now: i64,
+    pub archive: Option<String>,
 }
 
 impl Folder {
@@ -61,6 +62,7 @@ impl Folder {
             entries,
             parents,
             now,
+            archive: None,
         }
     }
 }
@@ -128,6 +130,7 @@ pub(crate) struct Open {
     pub now: i64,
     /// Why the folder can not be read any more, when it changed and cannot.
     pub gone: Option<String>,
+    pub archive: Option<String>,
     /// The entries shown, in their order.
     pub order: Vec<u32>,
     pub selection: Selection,
@@ -148,6 +151,7 @@ impl Open {
             parents: folder.parents,
             now: local_time(folder.now),
             gone: None,
+            archive: folder.archive,
             order,
             selection: Selection::default(),
             filter: String::new(),
@@ -180,6 +184,10 @@ impl Open {
     /// a tag.
     pub fn is_folder(&self) -> bool {
         !self.is_results() && tag_at(self.path()).is_none()
+    }
+
+    pub fn takes_files(&self) -> bool {
+        self.is_folder() && self.archive.is_none()
     }
 
     /// The path of the open folder. Results have none, so that nothing is done to
@@ -333,6 +341,7 @@ impl Open {
         let (entries, parents, now, gone) = match folder {
             Ok(folder) => {
                 let now = local_time(folder.now);
+                self.archive = folder.archive;
                 (folder.entries, folder.parents, now, None)
             }
             Err(why) => (Listing::default(), Vec::new(), self.now, Some(why)),
@@ -501,7 +510,7 @@ impl Tab {
         if self.leaves() {
             return Some(&self.asked[..]).filter(|path| tag_at(path).is_none());
         }
-        let there = self.open.is_here() && self.open.is_folder() && self.open.gone.is_none();
+        let there = self.open.is_here() && self.open.takes_files() && self.open.gone.is_none();
         there.then(|| self.open.path())
     }
 
@@ -649,6 +658,7 @@ pub(crate) mod tests {
             entries: listing(names),
             parents: Vec::new(),
             now: 0,
+            archive: None,
         }
     }
 

@@ -9,7 +9,7 @@ use organza::{
     AccessValue, Color, Corners, El, FONT_SEMIBOLD, GridCell, GridShape, Key, KeyModifiers, NodeId,
     Point, PointerButton, PressEvent, Role, Slot, Ui, VirtualGrid, div, text,
 };
-use organza_files::{SortKey, local_time};
+use organza_files::SortKey;
 
 use crate::carry::{Goal, Grip, takes_files};
 use crate::folder::Open;
@@ -764,8 +764,7 @@ fn fill(ui: &mut Ui, cell: &mut GridCell<Tile>, kit: &Kit, open: &Open, pictures
     tile.symbol.show(ui, &kind, pictures.get(entry));
     ui.set_text(at(&tile.name), file.name);
     if let Some([date, size]) = &tile.facts {
-        let modified = local_time(file.modified);
-        ui.set_text(at(date), &format::date(modified, open.now));
+        ui.set_text(at(date), &format::modified(file.modified, open.now));
         ui.set_text(at(size), &format::size(file.size));
     }
     if let Some(place) = &tile.place {

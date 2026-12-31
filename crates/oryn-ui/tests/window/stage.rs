@@ -86,7 +86,13 @@ pub fn folder(path: &str, names: &[String]) -> Folder {
         entries: found.build(),
         parents: Vec::new(),
         now: 0,
+        archive: archive_of(path),
     }
+}
+
+fn archive_of(path: &str) -> Option<String> {
+    let end = path.find(".zip")? + ".zip".len();
+    Some(path[..end].into())
 }
 
 /// A picture the host made.

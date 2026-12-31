@@ -28,6 +28,7 @@ use crate::work::{Clashes, FoundPath, Outcome, Selected, Troubles, Work};
 const OPEN: usize = 20;
 pub(super) const IN_FOLDERS: &str = "This works in a folder, not in the results of a search. \
     Show in Folder goes to the folder of a file";
+const IN_ARCHIVE: &str = "This does not work in an archive. Copy the files out first";
 
 /// The work that the window asks for, and what there is to say about it.
 #[derive(Default)]
@@ -218,6 +219,15 @@ impl Window {
         }
     }
 
+    pub(super) fn refuses(&mut self, ui: &mut Ui, message: &Message) -> bool {
+        let refuses = self.pane.open().archive.is_some() && !message.works_in_archive();
+        if refuses {
+            self.jobs.tell(IN_ARCHIVE.into());
+            self.show_status(ui);
+        }
+        refuses
+    }
+
     /// Has the host do what a message says.
     pub(super) fn work(&mut self, ui: &mut Ui, message: Message) {
         let open = self.pane.open();
@@ -309,7 +319,8 @@ impl Window {
     /// Goes to the selected folder, or has the selected files opened.
     pub(super) fn open_selected(&mut self, ui: &mut Ui) {
         let open = self.pane.open();
-        if let Some(place) = super::selected_folder(open) {
+        let single = open.selection.single();
+        if let Some(place) = single.and_then(|entry| super::entered(open, entry)) {
             return self.go_to(ui, place);
         }
         let files = open.chosen().filter(|&entry| opens(open, entry));
@@ -601,7 +612,7 @@ impl Window {
 
 /// Whether files can be put into the folder.
 pub(super) fn can_change(open: &Open) -> bool {
-    open.is_here() && open.gone.is_none() && open.is_folder()
+    open.is_here() && open.gone.is_none() && open.takes_files()
 }
 
 pub(super) fn are_archives(open: &Open) -> bool {

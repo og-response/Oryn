@@ -1,69 +1,11 @@
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
 
 use super::super::tests::{Room, desk};
 use super::super::{Task, unfinished};
 use super::*;
+use crate::host::shed::{Fake, fake, pack, puts};
 use crate::system::TRASH;
 use crate::{Selected, Trouble};
-
-type Extract = dyn Fn(&Path, &Path) -> Result<Troubles, String> + Send + Sync;
-
-struct Fake {
-    extract: Box<Extract>,
-    fails: Option<&'static str>,
-    stops: Arc<AtomicBool>,
-}
-
-impl Archives for Fake {
-    fn extract(
-        &self,
-        archive: &Path,
-        to: &Path,
-        step: &mut super::super::super::Step,
-    ) -> Result<Troubles, String> {
-        let done = (self.extract)(archive, to);
-        step(1);
-        done
-    }
-
-    fn compress(
-        &self,
-        files: &[PathBuf],
-        to: &Path,
-        packing: Packing,
-        step: &mut super::super::super::Step,
-    ) -> Result<(), String> {
-        let names: Vec<_> = files.iter().map(|file| name_of(file)).collect();
-        let text = format!("{} {:?}", names.join(" "), packing.level);
-        fs::write(to, text).map_err(|error| error.to_string())?;
-        if self.stops.load(Ordering::Relaxed) || !step(1) {
-            return Err("Cancelled".into());
-        }
-        self.fails.map_or(Ok(()), |why| Err(why.into()))
-    }
-}
-
-fn puts(names: &'static [&'static str]) -> Fake {
-    fake(move |_, to| {
-        for name in names {
-            let path = to.join(name);
-            fs::create_dir_all(path.parent().expect("a folder")).expect("a folder");
-            fs::write(path, *name).expect("a file");
-        }
-        Ok(Troubles::default())
-    })
-}
-
-fn fake(
-    extract: impl Fn(&Path, &Path) -> Result<Troubles, String> + Send + Sync + 'static,
-) -> Fake {
-    Fake {
-        extract: Box::new(extract),
-        fails: None,
-        stops: Arc::default(),
-    }
-}
 
 fn with(archives: Fake) -> Desk {
     Desk {
@@ -244,4 +186,103 @@ fn what_a_program_that_was_killed_left_is_cleared() {
     fs::write(notes.join("copying-4000000000"), format!("{work}\0")).expect("a note");
     unfinished::clear(&notes);
     assert_eq!(room.all(), ["Work/", "notes/"]);
+}
+
+fn packed(room: &Room, names: &[&str]) -> Vec<PathBuf> {
+    let contents = room.0.join("contents");
+    fs::create_dir_all(contents.join("docs/deep")).expect("a folder");
+    fs::write(contents.join("docs/deep/b.txt"), "bee").expect("a file");
+    fs::write(contents.join("docs/a.txt"), "alpha").expect("a file");
+    pack(&room.0.join("a.zip"), &contents);
+    fs::create_dir_all(room.0.join("out")).expect("a folder");
+    let inside = room.0.join("a.zip/docs");
+    names.iter().map(|name| inside.join(name)).collect()
+}
+
+fn put(files: Vec<PathBuf>, room: &Room, moves: bool) -> Task {
+    let to = room.0.join("out");
+    Task::Put { files, to, moves }
+}
+
+fn names_of(folder: &Path) -> Vec<String> {
+    let files = fs::read_dir(folder).expect("a folder");
+    let mut names: Vec<_> = files.map(|f| name_of(&f.expect("a file").path())).collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn files_are_copied_out_of_an_archive_and_taken_back() {
+    let room = Room::new(&[]);
+    let desk = with(puts(&[]));
+    let out = room.0.join("out");
+    for moves in [false, true] {
+        let files = packed(&room, &["a.txt", "deep"]);
+        let outcome = desk.work(put(files, &room, moves));
+        assert_eq!(outcome.words, "Copied 2 items to out");
+        assert_eq!(names_of(&out), ["a.txt", "deep"]);
+        assert_eq!(fs::read(out.join("deep/b.txt")).expect("a file"), b"bee");
+        assert_eq!(outcome.made.expect("they are new").names, ["a.txt", "deep"]);
+        assert!(room.0.join("contents/docs/a.txt").exists());
+        assert!(outcome.undo.is_some());
+        desk.work(Task::Undo(outcome.undo));
+        assert_eq!(names_of(&out), [""; 0]);
+    }
+}
+
+#[test]
+fn a_file_from_an_archive_asks_before_it_takes_a_name() {
+    let room = Room::new(&[]);
+    let answered = |choices| {
+        let files = packed(&room, &["a.txt", "deep"]);
+        fs::write(room.0.join("out/a.txt"), "mine").expect("a file");
+        let desk = Desk {
+            archives: Some(Arc::new(puts(&[]))),
+            ..desk(choices).0
+        };
+        desk.work(put(files, &room, false)).words
+    };
+    let out = room.0.join("out");
+    assert_eq!(answered(None), "Nothing copied");
+    assert_eq!(names_of(&out), ["a.txt"]);
+    assert_eq!(answered(Some(vec![Choice::Skip])), "Copied 1 item to out");
+    assert_eq!(fs::read(out.join("a.txt")).expect("a file"), b"mine");
+    fs::remove_dir_all(out.join("deep")).expect("it goes");
+    let both = answered(Some(vec![Choice::KeepBoth]));
+    assert_eq!(both, "Copied 2 items to out");
+    assert_eq!(names_of(&out).len(), 3);
+}
+
+#[test]
+fn nothing_stays_of_a_copy_out_that_fails_or_is_stopped() {
+    let room = Room::new(&[]);
+    let out = room.0.join("out");
+    let copied = |archives: Fake, names: &[&str]| {
+        let files = packed(&room, names);
+        with(archives).work(put(files, &room, false))
+    };
+    let mut full = puts(&[]);
+    full.fails = Some("The disk is full");
+    let words = copied(full, &["a.txt"]).words;
+    assert_eq!(words, "Nothing copied. The disk is full");
+    assert_eq!(names_of(&out), [""; 0]);
+    let stopped = puts(&[]);
+    stopped.stops.store(true, Ordering::Relaxed);
+    assert_eq!(copied(stopped, &["a.txt"]).words, "Nothing copied");
+    assert_eq!(names_of(&out), [""; 0]);
+
+    let some = copied(puts(&[]), &["a.txt", "gone.txt"]);
+    let right = "Copied 1 of 2 items to out. gone.txt: it is not in the archive any more";
+    assert_eq!(some.words, right);
+    assert_eq!(names_of(&out), ["a.txt"]);
+
+    let mut partly = puts(&[]);
+    partly.troubles.count = 1;
+    partly.troubles.list.push(Trouble {
+        path: "docs/deep/link".into(),
+        why: "a link that points outside this folder".into(),
+    });
+    let some = copied(partly, &["deep"]);
+    let right = "Copied 1 item to out. link: a link that points outside this folder";
+    assert_eq!(some.words, right);
 }

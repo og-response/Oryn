@@ -25,7 +25,7 @@ use crate::files::{Files, Stand};
 use crate::folder::{Arrival, Folder, Open, Place, Tab, Travel};
 use crate::header::{Header, Look};
 use crate::icons::Icons;
-use crate::kind::{is_app, is_picture};
+use crate::kind::{archive_stem, is_app, is_picture};
 use crate::kit::{Kit, at, page};
 use crate::menus;
 use crate::message::{Inbox, Message, Step, for_key};
@@ -766,6 +766,9 @@ impl Window {
     }
 
     fn update(&mut self, ui: &mut Ui, message: Message) {
+        if self.refuses(ui, &message) {
+            return;
+        }
         let view = self.pane.view;
         match message {
             Message::Visit(path) if self.pane.open().is_results() => {
@@ -1024,6 +1027,8 @@ impl Window {
             menus::results(&kit.inbox, folder.as_ref().map(favourite), count == 1)
         } else if open.is_results() {
             menus::beside_results(&kit.inbox)
+        } else if open.archive.is_some() && count > 0 {
+            menus::packed(&kit.inbox)
         } else if count > 0 {
             let two = self.two_files().is_some();
             let tags = (!self.tags.list().is_empty()).then_some(at);
@@ -1031,7 +1036,7 @@ impl Window {
             menus::files(&kit.inbox, folder, two, jobs::are_archives(open), tags)
         } else {
             let favourite = open
-                .is_folder()
+                .takes_files()
                 .then(|| favourite(&Place::At(open.path().into())));
             menus::folder(&kit.inbox, favourite, self.pane.view.hidden)
         };
@@ -1333,7 +1338,7 @@ impl Window {
         let open = self.pane.open();
         let Header { toolbar, tools, .. } = &self.parts.header;
         toolbar.show_search(ui, open);
-        tools.offer_new(ui, open.is_folder());
+        tools.offer_new(ui, open.takes_files());
         self.parts.sidebar.mark(ui, open.path());
         // Its entries are of the folder before.
         self.preview.clear(ui);
@@ -1360,7 +1365,7 @@ impl Window {
     fn show_view(&self, ui: &mut Ui) {
         let tools = &self.parts.header.tools;
         tools.show_view(ui, self.pane.view.mode, self.two, self.view.details);
-        tools.offer_new(ui, self.pane.open().is_folder());
+        tools.offer_new(ui, self.pane.open().takes_files());
     }
 
     fn show_hidden(&mut self, ui: &mut Ui, hidden: bool) {
@@ -1424,10 +1429,17 @@ fn folder_at(open: &Open, entry: u32) -> Option<Place> {
     (file.folder && !is_app(file.name)).then(|| open.place_of(entry))
 }
 
+fn entered(open: &Open, entry: u32) -> Option<Place> {
+    let file = open.entries.get(entry as usize);
+    let archive = !file.folder && open.archive.is_none() && archive_stem(file.name).is_some();
+    let folder = || folder_at(open, entry);
+    folder().or_else(|| archive.then(|| open.place_of(entry)))
+}
+
 /// Whether the host is asked for a picture of the entry.
 fn has_picture(open: &Open, entry: u32) -> bool {
     let file = open.entries.get(entry as usize);
-    !file.folder && is_picture(file.name)
+    !file.folder && open.archive.is_none() && is_picture(file.name)
 }
 
 /// Asks for the picture of an entry of `open`, in a size in pixels.

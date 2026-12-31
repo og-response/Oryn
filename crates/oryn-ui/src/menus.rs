@@ -87,6 +87,16 @@ pub(crate) fn results(inbox: &Inbox, favourite: Option<bool>, single: bool) -> M
     }
 }
 
+pub(crate) fn packed(inbox: &Inbox) -> Menu {
+    let item = |title, key, message| item(inbox, title, key, message);
+    Menu::new("Selected files")
+        .item(item("Open", "enter", Message::Open))
+        .item(item("Quick View", "f3", Message::QuickView))
+        .separator()
+        .item(item("Copy to…", "f5", Message::Send { moves: false }))
+        .item(item("Copy", "cmd-c", Message::Copy { moves: false }))
+}
+
 /// The menu beside the results of a search.
 pub(crate) fn beside_results(inbox: &Inbox) -> Menu {
     shown_as(inbox, Menu::new("Results"))

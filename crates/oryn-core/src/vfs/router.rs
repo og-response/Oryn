@@ -1,5 +1,5 @@
 use anyhow::{anyhow, Result};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::fs_safe::SafeRoot;
 use crate::vfs::types::{ArchiveEntry, MAX_VFS_EXTRACT_BYTES};
@@ -305,6 +305,12 @@ pub(crate) fn split_archive(path: &str) -> Option<(&str, String)> {
         }
     }
     None
+}
+
+pub fn archive_at(path: &Path) -> Option<(PathBuf, String)> {
+    let path = path.to_str()?;
+    let (archive, inner) = split_archive(path)?;
+    Some((archive.into(), inner.trim_matches('/').into()))
 }
 
 pub fn is_virtual(path: &std::path::Path) -> bool {
@@ -783,6 +789,10 @@ mod tests {
         let (host, rest) = super::split_archive(&inner).unwrap();
         assert_eq!(host, format!("{dir}/trip.zip"));
         assert_eq!(rest, "day 1/photo.jpg");
+        let at = |path: &str| super::archive_at(Path::new(path));
+        assert_eq!(at(&inner), Some((host.into(), rest)));
+        assert_eq!(at(host), Some((host.into(), String::new())));
+        assert_eq!(at(&dir), None);
     }
 
     #[test]
