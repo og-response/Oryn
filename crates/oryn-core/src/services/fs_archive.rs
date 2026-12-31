@@ -166,7 +166,7 @@ fn write_zip(
     step: Step<'_>,
 ) -> Result<()> {
     std::thread::scope(|scope| {
-        let mut crew = Crew::start(scope, file, step);
+        let mut crew = Crew::start(scope, file, step)?;
         each_item(sources, step, |name, item| match item {
             Item::Dir(path) => {
                 let dir_entry = format!("{name}/");
@@ -176,8 +176,11 @@ fn write_zip(
             Item::File(path) => {
                 let options = entry_options(path, FILE_MODE, level);
                 let size = fs::metadata(path).map_or(u64::MAX, |facts| facts.len());
-                if size <= SMALL_FILE && lock.is_none() {
-                    return crew.add_file(name, path, size, options);
+                if lock.is_none() {
+                    return match size <= SMALL_FILE {
+                        true => crew.add_file(name, path, size, options),
+                        false => crew.add_large(name, path, options, level),
+                    };
                 }
                 let options = locked(options, lock)?;
                 stream_file(crew.caught_up()?, name, path, options, step)
