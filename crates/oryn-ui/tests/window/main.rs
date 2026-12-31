@@ -1,4 +1,5 @@
 mod archives;
+mod columns;
 mod documents;
 mod drag;
 mod edit;

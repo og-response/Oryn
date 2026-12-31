@@ -2,6 +2,7 @@
 //! the parts that show what changed.
 
 mod carry;
+mod columns;
 mod edit;
 mod jobs;
 mod pane;
@@ -99,6 +100,16 @@ impl Lists {
             place,
             again: false,
         });
+    }
+
+    fn ask_beside(&mut self, place: Place, again: bool) -> u32 {
+        self.ticket += 1;
+        self.waiting.push_back(ListRequest {
+            ticket: self.ticket,
+            place,
+            again,
+        });
+        self.ticket
     }
 
     /// Asks for the folder of `tab` again if it changed.
@@ -497,6 +508,7 @@ impl Window {
         self.cancel_all(ui);
         self.close_path(ui);
         self.pane.leave_tab(ui);
+        self.pane.columns.clear(ui);
         if let Some(other) = &mut self.other {
             // It comes back on the new parts.
             other.stand(ui, Stand::Hidden);
@@ -541,10 +553,10 @@ impl Window {
     /// hidden pane, and none for the results of a search. Windows does not rename a folder while one in it is watched.
     pub fn folders(&self) -> impl Iterator<Item = &str> {
         let shown = self.panes().filter(|pane| pane.shown);
-        let open = shown.flat_map(|pane| &pane.tabs);
-        let open = open.map(|tab| &tab.open);
-        open.filter(|open| open.is_here() && !open.is_results())
-            .map(Open::path)
+        shown.flat_map(|pane| {
+            let tabs = pane.tabs.iter().filter_map(Tab::listed);
+            tabs.chain(pane.columns.paths())
+        })
     }
 
     fn panes(&self) -> impl Iterator<Item = &Pane> {
@@ -585,6 +597,11 @@ impl Window {
     pub fn listed(&mut self, ui: &mut Ui, ticket: u32, folder: Result<Folder, String>) {
         // What the user did so far is meant for the files on the screen.
         self.hear(ui);
+        let mut panes = self.panes_mut();
+        if let Some(pane) = panes.find(|pane| pane.columns.waits_for(ticket)) {
+            return pane.column_listed(ui, ticket, folder);
+        }
+        drop(panes);
         let Some((index, travel)) = self.pane.waiting(ticket) else {
             return self.listed_beside(ui, ticket, folder);
         };
@@ -689,7 +706,7 @@ impl Window {
     fn go_to(&mut self, ui: &mut Ui, place: Place) {
         if self.pane.open().is_results() {
             self.open_beside_results(ui, place, None);
-        } else {
+        } else if !self.enter_shown(ui, &place.path()) {
             self.ask_for(place, Travel::To);
         }
     }
@@ -734,6 +751,7 @@ impl Window {
         if self.focus_is_beside(ui) {
             self.switch_pane(ui);
         }
+        self.follow_focus(ui);
         // A dialog may give the keyboard back to what is gone. Without a focus the
         // page does not hear Shift+Tab, which would go to the pane beside.
         if ui.focused().is_none() && ui.overlays().is_empty() {
@@ -750,8 +768,11 @@ impl Window {
     /// Returns whether it is active now, which a hidden one does not get.
     fn activate(&mut self, ui: &mut Ui, list: NodeId) -> bool {
         let other = self.other.as_ref().filter(|other| other.shown);
-        if other.is_some_and(|other| other.files.list() == list) {
+        if other.is_some_and(|other| other.has_list(list)) {
             self.switch_pane(ui);
+        }
+        if self.pane.has_column(list) {
+            self.enter_column(ui, list);
         }
         self.pane.files.list() == list
     }
@@ -825,6 +846,7 @@ impl Window {
             Message::Visit(path) if self.pane.open().is_results() => {
                 self.go_to(ui, Place::At(path));
             }
+            Message::Visit(path) if self.enter_shown(ui, Path::new(&path)) => {}
             Message::Visit(path) => self.visit(path),
             Message::Back => self.travel(Travel::Back),
             Message::Forward => self.travel(Travel::Forward),
@@ -972,7 +994,7 @@ impl Window {
                 self.set_settings(ui, settings, None);
             }
             Message::Press { tile, press, held } => {
-                let index = self.pane.files.tile_at(tile, press.local);
+                let index = self.pane.files.tiles.tile_at(tile, press.local);
                 self.press(ui, index, press, held);
             }
             Message::Release => self.release(ui),
@@ -1058,6 +1080,11 @@ impl Window {
     }
 
     fn step(&mut self, ui: &mut Ui, step: Step, extend: bool) {
+        self.pane.columns.go_on();
+        let aside = matches!(step, Step::Left | Step::Right) && !extend;
+        if aside && self.pane.in_columns() {
+            return self.step_aside(ui, step);
+        }
         let Some(index) = self.pane.stepped(step) else {
             return;
         };
@@ -1260,10 +1287,16 @@ impl Window {
         if let Some(other) = &mut self.other {
             other.stand(ui, stand(!right, false, Stand::Hidden));
         }
-        let Beside { dates, paths, .. } = self.beside;
+        let Beside {
+            dates,
+            paths,
+            details,
+            ..
+        } = self.beside;
         let look = self.beside.look();
         for pane in self.panes_mut() {
             pane.files.fit(ui, dates);
+            pane.tell_facts(!details);
             pane.files.offer_path(ui, paths.is_some(), look);
         }
         self.parts.keyboard.set(Some(self.pane.files.list()));
@@ -1550,7 +1583,8 @@ impl App for Window {
         self.settle_terminal(ui, info.time);
         let panes = std::iter::once(&mut self.pane).chain(&mut self.other);
         for pane in panes.filter(|pane| pane.shown) {
-            pane.settle(ui, &self.tags);
+            pane.settle(ui, &self.tags, info.time);
+            pane.list_columns(ui, &mut self.lists, info.time);
         }
         // The tabs were laid out with the files just now.
         if std::mem::take(&mut self.tabs_moved) {

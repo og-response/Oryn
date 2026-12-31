@@ -447,6 +447,7 @@ fn on_every_system(key: &Key) -> Option<Message> {
             "w" => Some(Message::CloseThisTab),
             "1" => Some(Message::Show(Mode::List)),
             "2" => Some(Message::Show(Mode::Grid)),
+            "3" => Some(Message::Show(Mode::Columns)),
             "\\" => Some(Message::TogglePanes),
             "," => Some(Message::OpenSettings),
             "c" => Some(Message::Copy { moves: false }),
@@ -494,6 +495,7 @@ mod tests {
         );
         assert_eq!(message("cmd-up"), Some(Message::Up));
         assert_eq!(message("cmd-1"), Some(Message::Show(Mode::List)));
+        assert_eq!(message("cmd-3"), Some(Message::Show(Mode::Columns)));
         assert_eq!(message("cmd-d"), Some(Message::ToggleFavourite(None)));
         assert_eq!(message("cmd-\\"), Some(Message::TogglePanes));
         assert_eq!(message("cmd-,"), Some(Message::OpenSettings));

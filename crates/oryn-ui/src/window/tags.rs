@@ -14,7 +14,7 @@ impl Window {
         if tags != self.tags {
             self.tags = tags;
             for pane in self.panes().filter(|pane| pane.shown) {
-                pane.files.show_tags(ui, pane.open(), &self.tags);
+                pane.show_tags(ui, &self.tags);
             }
             self.renew_tags_panel(ui);
             self.panes_mut().for_each(Pane::tags_changed);
