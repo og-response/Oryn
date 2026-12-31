@@ -125,6 +125,7 @@ impl Stage {
             2.,
             div().size_full(),
         );
+        ui.set_drags_out(true);
         let home = SidebarPlace {
             kind: PlaceKind::Home,
             label: "Home".into(),

@@ -940,6 +940,7 @@ impl Window {
             }
             Message::Release => self.release(ui),
             Message::Carry(at) => self.carry(ui, at),
+            Message::CarryOut => self.carry_out(ui),
             Message::Over(goal) => self.carry_over(goal),
             Message::PutDown { goal, moves } => self.put_down(ui, &goal, moves),
             Message::TakeIn { goal, files } => self.take_in(ui, &goal, files),

@@ -85,6 +85,8 @@ pub(crate) enum Message {
     Release,
     /// The files that a press took hold of are dragged, and are here now.
     Carry(Point),
+    /// They left the window, and may go on as files for other applications.
+    CarryOut,
     /// Files are over this place now, or over none.
     Over(Option<Goal>),
     /// The files that a press took hold of were let go here.
@@ -265,7 +267,11 @@ impl Message {
     pub fn is_new(&self) -> bool {
         !matches!(
             self,
-            Message::Release | Message::Carry(_) | Message::Over(_) | Message::ShowTroubles
+            Message::Release
+                | Message::Carry(_)
+                | Message::CarryOut
+                | Message::Over(_)
+                | Message::ShowTroubles
         )
     }
 }
