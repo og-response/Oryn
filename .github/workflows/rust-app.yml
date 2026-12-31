@@ -30,8 +30,40 @@ env:
   CARGO_PROFILE_DEV_DEBUG: 0
 
 jobs:
+  # A squash of a pull request that was up to date gives main the very files that
+  # its checks had. Then main skips them, unless its caches need new dependencies.
+  checked:
+    name: Look for the same files in a pull request
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      same: ${{ steps.look.outputs.same }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - name: Look
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --name-only HEAD^ HEAD | grep -E '(^|/)Cargo\.(toml|lock)$|^\.cargo/|^\.github/workflows/'; then
+            exit
+          fi
+          name=rust-app-$(git rev-parse 'HEAD^{tree}')
+          found=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name" --jq '[.artifacts[] | select(.expired | not)] | length' || echo 0)
+          echo "$name: $found"
+          if [ "$found" -gt 0 ]; then echo same=true >> "$GITHUB_OUTPUT"; fi
+
   lint:
     name: Lint (${{ matrix.os }})
+    needs: checked
+    if: ${{ !cancelled() && needs.checked.outputs.same != 'true' }}
     runs-on: ${{ matrix.os }}
     env:
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
@@ -60,6 +92,8 @@ jobs:
 
   test:
     name: oryn-app (${{ matrix.os }})
+    needs: checked
+    if: ${{ !cancelled() && needs.checked.outputs.same != 'true' }}
     runs-on: ${{ matrix.os }}
     env:
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
@@ -91,6 +125,8 @@ jobs:
 
   window:
     name: oryn-ui (${{ matrix.os }})
+    needs: checked
+    if: ${{ !cancelled() && needs.checked.outputs.same != 'true' }}
     runs-on: ${{ matrix.os }}
     env:
       CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld
@@ -155,6 +191,8 @@ jobs:
 
   package:
     name: Package (${{ matrix.os }})
+    needs: checked
+    if: ${{ !cancelled() && needs.checked.outputs.same != 'true' }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -180,3 +218,24 @@ jobs:
         env:
           SKIP_BUILD: "1"
         run: scripts/package.sh
+
+  remember:
+    name: Remember the files that were checked
+    needs: [lint, test, window, package]
+    if: ${{ github.event_name == 'pull_request' && !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Name the files
+        id: files
+        run: git rev-parse 'HEAD^{tree}' | tee tree.txt | sed 's/^/tree=/' >> "$GITHUB_OUTPUT"
+
+      - name: Remember them
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-app-${{ steps.files.outputs.tree }}
+          path: tree.txt
+          retention-days: 14
+          overwrite: true
