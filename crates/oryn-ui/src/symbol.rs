@@ -127,6 +127,7 @@ impl Symbol {
         let fill = picture.map(|id| ImageFill {
             id,
             fit: Fit::Cover,
+            hole: None,
         });
         ui.set_paint(at(&self.picture), |p| p.image = fill);
         let folder = matches!(kind, Kind::Folder);

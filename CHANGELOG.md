@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The window has a new look. The sidebar, each pane and the details are islands with gaps between them, and the active pane has an edge in the colour that was chosen. The old look is in Settings, under Appearance, as Without gaps.
 - Files have new symbols: a card in the colour of their kind, with a sign for what they are, such as music, a table or an archive.
 - Four new themes: Space, which is black, Currant, Sand and Mint.
+- Copied pictures can be pasted as a PNG file again, such as a picture of the screen, and the picture in a file can be copied into another program. Paste (Ctrl+V, Cmd+V on macOS) makes a file out of a copied text or picture when no files were copied. (#511)
 - Redo (Ctrl+Shift+Z, Cmd+Shift+Z on macOS) does again what Undo took back, step by step. (#511)
 - Copied text can be pasted as a new file again, and the text of the selected files can be copied without opening them. Both are in the list of all commands. (#511)
 - The date of files can be changed again, with Change the date… in the list of all commands, and Undo brings the old one back. (#511)

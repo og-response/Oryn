@@ -184,6 +184,7 @@ impl Details {
         let fill = image.map(|id| ImageFill {
             id,
             fit: Fit::Cover,
+            hole: None,
         });
         ui.set_paint(at(&self.picture), |p| p.image = fill);
         show(ui, at(&self.picture), Display::Block, image.is_some());
