@@ -39,6 +39,7 @@ These are the keys that Oryn starts with. Keyboard shortcuts in Settings changes
 | Ctrl+Shift+U | Cmd+Shift+U | Find duplicates in this folder and below |
 | Ctrl+Shift+S | Cmd+Shift+S | Disk space: what takes up the room in this folder |
 | Ctrl+Shift+D | Cmd+Shift+D | Compare two folders |
+| Ctrl+Shift+H | Cmd+Shift+H | Replace a text in the files of this folder |
 | Ctrl+Z | Cmd+Z | Undo |
 | Ctrl+, | Cmd+, | Settings |
 | Ctrl+Q | Cmd+Q | Quit |

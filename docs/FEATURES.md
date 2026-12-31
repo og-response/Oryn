@@ -172,6 +172,18 @@ Both are in the menu of the open folder, and look in it and in all folders below
 - What you ticked goes to the Trash, and one Undo brings all of it back. Right before each file goes, Oryn looks again: a file that changed since stays, and so does one whose last copy changed or is gone.
 - Hard links to one file are no duplicates, as they take no room of their own. Links are not followed, other disks are left out, and files that are only in the cloud are not downloaded. How many items could not be read is shown.
 
+## Replacing text in files
+
+Replace text…, in the menu of the open folder or with Ctrl+Shift+H (Cmd+Shift+H on macOS), looks for a text in the files of the folder and of all below it, and puts another one in its place. Search lists every place with its line before and after. Nothing is written until you press Replace.
+
+- Each place and each file has a tick, and only what is ticked is replaced.
+- Names of the files takes names or patterns with spaces between them, such as `*.txt *.md`. Without any, all files are searched.
+- Match case tells `Oryn` from `oryn`. Regular expression reads the text as one, `^` and `$` stand for the ends of a line, and `$1` in the new text is what the first group found.
+- The encoding of each file, its mark and its line ends stay as they were, and so do its tags, its rights and its other names (hard links). A letter that the encoding of a file does not have is named, and that file is left alone.
+- A file that changed after the search is left alone too, and the row at the bottom says so. One Undo puts back the old text of all files, except of those that have changed again.
+- Files over 20 MB and those that are no text are left out, and so are links, folders such as `.git`, files that are only in the cloud, and hidden files while they are not shown. A file that is read-only is listed with the reason.
+- A search ends after about 10,000 places and says that there are more. Replace these, then search again.
+
 ## Comparing and syncing folders
 
 Compare folders…, in the menu of the open folder or with Ctrl+Shift+D (Cmd+Shift+D on macOS), compares two folders and all folders below them. It starts with the folders of the two panes, or with the open folder on the left when there is one pane. Each side has a field for its path and Choose…, which opens the folder dialog of the system. After a change, Oryn compares again. It lists what is only on one side, what is newer on one side and what is different. Nothing changes until you press Sync.
@@ -203,6 +215,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, some tools (find and replace, Git and the rest), all other settings, and making and changing tags.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, some tools (Git and the rest), all other settings, and making and changing tags.
 
 Your settings, tags, favourites and saved servers stay on the disk.

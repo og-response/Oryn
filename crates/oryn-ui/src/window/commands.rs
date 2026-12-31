@@ -59,9 +59,10 @@ impl Window {
             Message::FindDuplicates | Message::FindEmptyFolders => {
                 open.is_here() && open.is_folder()
             }
-            Message::DiskSpace | Message::CountFolders | Message::CompareFolders => {
-                utility::can_look(open)
-            }
+            Message::DiskSpace
+            | Message::CountFolders
+            | Message::CompareFolders
+            | Message::ReplaceText => utility::can_look(open),
             Message::Run(_) => open.is_folder(),
             Message::OpenPalette { folders } => *folders,
             _ => true,

@@ -187,6 +187,50 @@ pub struct Bring {
     pub missing: Option<PathBuf>,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Rule {
+    pub find: String,
+    pub replace: String,
+    pub names: String,
+    pub case_sensitive: bool,
+    pub regex: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Print {
+    pub len: u64,
+    pub hash: [u8; 32],
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Swap {
+    pub at: usize,
+    pub len: usize,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Rewrite {
+    pub path: PathBuf,
+    pub print: Print,
+    pub swaps: Vec<Swap>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Spot {
+    pub swap: Swap,
+    pub line: usize,
+    pub before: String,
+    pub old: String,
+    pub after: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Spotted {
+    pub path: PathBuf,
+    pub spots: Result<(Print, Vec<Spot>), String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Job {
     Sum {
@@ -208,6 +252,11 @@ pub enum Job {
         folders: [PathBuf; 2],
         contents: bool,
     },
+    FindText {
+        folder: PathBuf,
+        hidden: bool,
+        rule: Rule,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -221,6 +270,7 @@ pub enum Finding {
     Space(Space),
     Weighed(Vec<(usize, Option<Weight>)>),
     Compared(Vec<Couple>),
+    Spotted { files: Vec<Spotted>, more: bool },
     Done { left_out: usize },
     Failed(String),
 }
@@ -262,6 +312,9 @@ pub(crate) enum Press {
     Same,
     Go(Way),
     Mirror,
+    Case,
+    Regex,
+    Look,
     Browse(usize),
     Enter(Row),
     Leave,
@@ -272,6 +325,7 @@ pub(crate) enum Press {
 #[derive(Debug, PartialEq)]
 pub(crate) enum Then {
     Stay,
+    Halt,
     Run(Job),
     Ask(Work),
     Seek(usize, Seek),
@@ -350,7 +404,7 @@ impl UtilityDialog {
     }
 
     pub fn run(&mut self, ticket: u32, job: Job) -> JobRequest {
-        self.stop.store(true, Ordering::Relaxed);
+        self.halt();
         self.ticket = ticket;
         self.stop = Arc::default();
         JobRequest {
@@ -358,6 +412,10 @@ impl UtilityDialog {
             job,
             stop: self.stop.clone(),
         }
+    }
+
+    pub fn halt(&self) {
+        self.stop.store(true, Ordering::Relaxed);
     }
 
     pub fn is_for(&self, ticket: u32) -> bool {
@@ -393,7 +451,7 @@ impl UtilityDialog {
 
 impl Drop for UtilityDialog {
     fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
+        self.halt();
     }
 }
 

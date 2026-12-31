@@ -117,7 +117,7 @@ fn content_regex(q: &FindQuery) -> Result<Option<Regex>, String> {
     text.map(Some).map_err(|why| tr!("Text: {why}", why = why))
 }
 
-fn reason(error: &str) -> &str {
+pub(crate) fn reason(error: &str) -> &str {
     let last = error.lines().last().unwrap_or(error);
     last.strip_prefix("error: ").unwrap_or(last)
 }

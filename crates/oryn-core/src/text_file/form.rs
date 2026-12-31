@@ -39,13 +39,13 @@ impl Form {
         self.encode(&with_ends(&text, &before, self.end))
     }
 
-    fn read<'a>(&self, bytes: &'a [u8]) -> Option<Cow<'a, str>> {
+    pub fn read<'a>(&self, bytes: &'a [u8]) -> Option<Cow<'a, str>> {
         let bytes = bytes.strip_prefix(self.mark.as_slice())?;
         self.encoding
             .decode_without_bom_handling_and_without_replacement(bytes)
     }
 
-    fn encode(&self, text: &str) -> Result<Vec<u8>, char> {
+    pub fn encode(&self, text: &str) -> Result<Vec<u8>, char> {
         let mut bytes = Vec::with_capacity(self.mark.len() + text.len());
         bytes.extend(&self.mark);
         if self.encoding == UTF_8 {

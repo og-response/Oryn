@@ -50,6 +50,7 @@ pub mod pinned_tabs;
 pub mod plain_error;
 pub mod preview;
 pub mod recent;
+pub mod replace_text;
 pub mod saved_searches;
 pub mod sealed;
 pub mod services;

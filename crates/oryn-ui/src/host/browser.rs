@@ -525,6 +525,7 @@ impl Browser {
             Work::Trash(files) => Task::Trash(files.paths()),
             Work::TrashSpares(spares) => Task::TrashSpares(spares),
             Work::Sync(all) => Task::Sync(all),
+            Work::Rewrite(all) => Task::Rewrite(all),
             Work::KeepSums { folder, name, sums } => Task::KeepSums {
                 folder: folder.into(),
                 name,

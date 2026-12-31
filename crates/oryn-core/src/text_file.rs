@@ -30,27 +30,42 @@ pub struct TextFile {
     disk: Box<dyn Disk>,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct Print {
-    len: u64,
-    hash: blake3::Hash,
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Print {
+    pub len: u64,
+    pub hash: [u8; 32],
 }
 
 impl Print {
     fn of(bytes: &[u8]) -> Print {
         Print {
             len: bytes.len() as u64,
-            hash: blake3::hash(bytes),
+            hash: blake3::hash(bytes).into(),
         }
     }
 }
 
 impl TextFile {
     pub fn open(path: &Path, max: u64) -> Result<(TextFile, String), String> {
-        TextFile::open_on(Box::new(Here), path, max)
+        let (file, text, _) = TextFile::open_on(Box::new(Here), path, max)?;
+        Ok((file, text))
     }
 
-    fn open_on(disk: Box<dyn Disk>, path: &Path, max: u64) -> Result<(TextFile, String), String> {
+    pub fn open_exact(path: &Path, max: u64) -> Result<(TextFile, String), String> {
+        let (file, _, bytes) = TextFile::open_on(Box::new(Here), path, max)?;
+        let text = file.form.read(&bytes).ok_or(no_text())?.into_owned();
+        Ok((file, text))
+    }
+
+    pub fn print(&self) -> Print {
+        self.print
+    }
+
+    fn open_on(
+        disk: Box<dyn Disk>,
+        path: &Path,
+        max: u64,
+    ) -> Result<(TextFile, String, Vec<u8>), String> {
         let facts = path.metadata().map_err(|error| words(&error))?;
         if !facts.is_file() {
             return Err(tr!("This is not a file that can be changed here").into());
@@ -64,19 +79,29 @@ impl TextFile {
         let (form, text) = is_text(head)
             .then(|| Form::of(&bytes))
             .flatten()
-            .ok_or(tr!(
-                "This file has bytes that are no text, so it cannot be changed here"
-            ))?;
+            .ok_or(no_text())?;
         let file = TextFile {
             path: path.into(),
             form,
             print: Print::of(&bytes),
             disk,
         };
-        Ok((file, text))
+        Ok((file, text, bytes))
     }
 
     pub fn save(&mut self, text: &str, over: bool) -> Result<Saved, String> {
+        self.put(over, |form, now| form.write(text, now))
+    }
+
+    pub fn save_exact(&mut self, text: &str) -> Result<Saved, String> {
+        self.put(false, |form, _| form.encode(text))
+    }
+
+    fn put(
+        &mut self,
+        over: bool,
+        bytes: impl Fn(&Form, Option<&[u8]>) -> Result<Vec<u8>, char>,
+    ) -> Result<Saved, String> {
         let real = match self.path.canonicalize() {
             Ok(real) => Some(real),
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
@@ -89,7 +114,7 @@ impl TextFile {
         if now.is_none() && !over {
             return Ok(real.map_or(Saved::Gone, |_| Saved::Changed));
         }
-        let bytes = self.form.write(text, now.as_deref()).map_err(|letter| {
+        let bytes = bytes(&self.form, now.as_deref()).map_err(|letter| {
             tr!(
                 "“{letter}” cannot be written in {encoding}, the encoding of this file",
                 letter = letter,
@@ -131,6 +156,10 @@ fn read(path: &Path, max: u64) -> io::Result<Option<Vec<u8>>> {
     let mut bytes = Vec::new();
     File::open(path)?.take(max + 1).read_to_end(&mut bytes)?;
     Ok((bytes.len() as u64 <= max).then_some(bytes))
+}
+
+fn no_text() -> &'static str {
+    tr!("This file has bytes that are no text, so it cannot be changed here")
 }
 
 fn read_only() -> String {
