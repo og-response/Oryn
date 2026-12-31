@@ -1,7 +1,10 @@
 mod browser;
+mod packed;
 mod picture;
 mod read;
 mod search;
+#[cfg(test)]
+mod shed;
 mod state;
 mod tagged;
 mod work;
@@ -21,9 +24,10 @@ use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
 use crate::{
     Change, Comparer, Found, Hit, Mode, OtherPane, Packing, Search, Searched, Setting, Settings,
-    Tags, Theme, TitleBar, Traits, Troubles, Way,
+    Tags, Theme, TitleBar, Traits, Troubles, Way, archive_stem,
 };
 use browser::Leave;
+use packed::Shelf;
 use state::State;
 use work::unfinished;
 
@@ -92,6 +96,35 @@ pub trait Archives: Send + Sync {
         packing: Packing,
         step: &mut Step,
     ) -> Result<(), String>;
+
+    fn split(&self, path: &Path) -> Option<(PathBuf, String)>;
+
+    fn list(&self, archive: &Path, folder: &str) -> Result<Vec<Packed>, String>;
+
+    fn weigh(&self, files: &Inside) -> Result<Weight, String>;
+
+    fn take_out(&self, files: &Inside, to: &Path, step: &mut Step) -> Result<Troubles, String>;
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Packed {
+    pub name: String,
+    pub folder: bool,
+    pub size: u64,
+    pub modified: i64,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Inside {
+    pub archive: PathBuf,
+    pub folder: String,
+    pub names: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Weight {
+    pub read: u64,
+    pub written: u64,
 }
 
 pub type Step<'a> = dyn FnMut(u64) -> bool + 'a;
@@ -145,7 +178,10 @@ pub fn run(mut start: Start) -> ! {
         if let Some(other) = other {
             browser.window.open_other(ui, other);
         }
-        std::thread::spawn(move || unfinished::clear(&notes));
+        std::thread::spawn(move || {
+            unfinished::clear(&notes);
+            Shelf::new(Some(&notes)).clear();
+        });
         Box::new(Program { browser, file })
     })
 }
@@ -175,11 +211,19 @@ fn first_folder(wanted: [Option<PathBuf>; 3]) -> PathBuf {
         if folder.to_str().and_then(tag_at).is_some() {
             return Some(folder);
         }
-        let folder = organza_files::real_path(&folder).ok();
+        let folder = organza_files::real_path(outside(&folder)).ok();
         folder.filter(|folder| folder.is_dir())
     };
     let mut folders = wanted.into_iter().flatten().filter_map(there);
     folders.next().unwrap_or_else(home)
+}
+
+fn outside(folder: &Path) -> &Path {
+    let archive = folder.ancestors().find(|path| {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        archive_stem(&name).is_some() && path.is_file()
+    });
+    archive.and_then(Path::parent).unwrap_or(folder)
 }
 
 fn with_folder(other: OtherPane) -> OtherPane {
@@ -257,6 +301,12 @@ mod tests {
         assert_eq!(first_folder(wanted), there);
         assert_eq!(first_folder([file, None, Some(root.clone())]), root);
         assert_eq!(first_folder([gone(), None, None]), home());
+        let archive = there.join(format!("oryn-first-{}.zip", std::process::id()));
+        std::fs::write(&archive, "").expect("a file");
+        for inside in [archive.clone(), archive.join("docs/deep")] {
+            assert_eq!(first_folder([Some(inside), None, None]), there);
+        }
+        std::fs::remove_file(&archive).expect("the file goes");
         let tag = PathBuf::from("tag:Red");
         assert_eq!(first_folder([gone(), Some(tag.clone()), Some(root)]), tag);
         for (folder, right) in [(there.clone(), &there), (there.join("no"), &home())] {

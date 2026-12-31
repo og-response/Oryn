@@ -8,6 +8,7 @@ use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use super::packed::inside;
 use super::{Archives, KeepTags, Permit, Tagged};
 use crate::format::number;
 use crate::system::{TRASH, folded};
@@ -234,6 +235,10 @@ impl Desk {
     }
 
     fn put(&self, mut files: Vec<PathBuf>, to: &Path, moves: bool) -> Outcome {
+        let archives = self.archives.as_deref();
+        if let Some(packed) = archives.and_then(|archives| inside(archives, &files)) {
+            return self.take_out(&packed, to);
+        }
         let (doing, did) = if moves {
             ("Moving", "Moved")
         } else {
@@ -246,7 +251,8 @@ impl Desk {
         if all == 0 {
             return says(format!("Nothing {}", did.to_lowercase()));
         }
-        let Some(mut choices) = self.choose(&files, to, moves) else {
+        let from = files[0].parent().map(name_of).unwrap_or_default();
+        let Some(mut choices) = self.choose(&files, from, to, moves) else {
             return says(format!("Nothing {}", did.to_lowercase()));
         };
         files.retain(|file| choices.get(file) != Some(&Choice::Skip));
@@ -300,6 +306,7 @@ impl Desk {
     fn choose(
         &self,
         files: &[PathBuf],
+        from: String,
         to: &Path,
         moves: bool,
     ) -> Option<HashMap<PathBuf, Choice>> {
@@ -324,7 +331,7 @@ impl Desk {
         let answers = locked(&self.answers);
         (self.tell)(News::Ask(Clashes {
             moves,
-            from: files[0].parent().map(name_of).unwrap_or_default(),
+            from,
             to: name_of(to),
             count: files.len(),
             files: clashes,

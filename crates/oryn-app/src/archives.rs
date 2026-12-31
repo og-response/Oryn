@@ -1,24 +1,69 @@
 use std::cell::RefCell;
+use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::SystemTime;
 
 use anyhow::Error;
 use oryn_core::plain_error::plain_error;
 use oryn_core::services::archive_format::{self, Level};
-use oryn_core::services::fs_archive::{NotExtracted, compress_stepwise, extract_stepwise};
+use oryn_core::services::fs_archive::{
+    Index, NotExtracted, Picks, compress_stepwise, extract_picked, extract_stepwise,
+};
 use oryn_core::services::origin::{OriginMark, hand_down};
 use oryn_core::services::zip_lock::Locked;
-use oryn_ui::host::{Archives, Step};
+use oryn_core::vfs::archive_at;
+use oryn_ui::host::{Archives, Inside, Packed, Step, Weight};
 use oryn_ui::{Format, Packing, Trouble, Troubles};
 
 const LOCKED: &str = "it is locked with a password, which Oryn cannot take yet";
 
+const REMEMBERED: usize = 2;
+
+#[derive(PartialEq)]
+struct Version {
+    archive: PathBuf,
+    len: u64,
+    changed: Option<SystemTime>,
+}
+
+impl Version {
+    fn of(archive: &Path) -> Result<Version, String> {
+        let facts = fs::metadata(archive).map_err(|error| plain_error(&error.to_string()))?;
+        Ok(Version {
+            archive: archive.into(),
+            len: facts.len(),
+            changed: facts.modified().ok(),
+        })
+    }
+}
+
 pub struct DiskArchives<M> {
     marks: M,
+    indexes: Mutex<Vec<(Version, Arc<Index>)>>,
 }
 
 impl<M> DiskArchives<M> {
     pub fn new(marks: M) -> DiskArchives<M> {
-        DiskArchives { marks }
+        DiskArchives {
+            marks,
+            indexes: Mutex::default(),
+        }
+    }
+
+    fn index(&self, archive: &Path) -> Result<Arc<Index>, String> {
+        let version = Version::of(archive)?;
+        let known = || self.indexes.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((_, index)) = known().iter().find(|(known, _)| *known == version) {
+            return Ok(index.clone());
+        }
+        let index = Index::read(archive, &|_| true);
+        let index = Arc::new(index.map_err(|error| plain_error(&format!("{error:#}")))?);
+        let mut known = known();
+        known.retain(|(other, _)| other.archive != version.archive);
+        known.insert(0, (version, index.clone()));
+        known.truncate(REMEMBERED);
+        Ok(index)
     }
 }
 
@@ -44,6 +89,44 @@ impl<M: OriginMark + Send + Sync> Archives for DiskArchives<M> {
         });
         done.map_err(|error| plain_error(&format!("{error:#}")))
     }
+
+    fn split(&self, path: &Path) -> Option<(PathBuf, String)> {
+        archive_at(path)
+    }
+
+    fn list(&self, archive: &Path, folder: &str) -> Result<Vec<Packed>, String> {
+        let members = self.index(archive)?.folder(folder);
+        let members = members.ok_or("There is no such folder in the archive")?;
+        let packed = members.into_iter().map(|member| Packed {
+            name: member.name,
+            folder: member.folder,
+            size: member.size,
+            modified: member.modified.unwrap_or_default(),
+        });
+        Ok(packed.collect())
+    }
+
+    fn weigh(&self, files: &Inside) -> Result<Weight, String> {
+        let (index, picks) = (self.index(&files.archive)?, picks(files));
+        Ok(Weight {
+            read: index.read_for(&picks),
+            written: index.size_of(&picks),
+        })
+    }
+
+    fn take_out(&self, files: &Inside, to: &Path, step: &mut Step) -> Result<Troubles, String> {
+        let step = RefCell::new(step);
+        let done = extract_picked(&files.archive, picks(files), to, &|bytes| {
+            (step.borrow_mut())(bytes)
+        });
+        let troubles = done.map_or_else(troubles, |()| Ok(Troubles::default()))?;
+        hand_down(&self.marks, &files.archive, to);
+        Ok(troubles)
+    }
+}
+
+fn picks(files: &Inside) -> Picks {
+    Picks::new(&files.folder, files.names.iter().cloned())
 }
 
 fn troubles(error: Error) -> Result<Troubles, String> {
@@ -84,7 +167,6 @@ fn saved(packing: Packing) -> archive_format::Packing {
 
 #[cfg(test)]
 mod tests {
-    use std::fs;
     use std::fs::Metadata;
     use std::io;
     use std::sync::Mutex;
@@ -187,6 +269,75 @@ mod tests {
             let marked = archives.marks.0.into_inner().unwrap();
             assert!(marked.contains(&out.join("Set/in/a.txt")));
         }
+    }
+
+    #[test]
+    fn an_archive_lists_like_a_folder_and_gives_what_is_picked() {
+        let (room, folder) = filled("archives-inside");
+        fs::write(folder.join("top.txt"), "top").unwrap();
+        let zip = room.0.join("a.zip");
+        let archives = DiskArchives::new(Web::default());
+        let packing = Packing::default();
+        archives
+            .compress(&[folder], &zip, packing, &mut |_| true)
+            .unwrap();
+        assert_eq!(
+            archives.split(&zip.join("Set/in")),
+            Some((zip.clone(), "Set/in".into()))
+        );
+        assert_eq!(archives.split(&room.0), None);
+        let names = |folder: &str| -> Vec<(String, bool, u64)> {
+            let listed = archives.list(&zip, folder).unwrap().into_iter();
+            let mut listed: Vec<_> = listed.map(|m| (m.name, m.folder, m.size)).collect();
+            listed.sort();
+            listed
+        };
+        assert_eq!(names(""), [("Set".into(), true, 0)]);
+        let set = [("in".into(), true, 0), ("top.txt".into(), false, 3)];
+        assert_eq!(names("Set"), set);
+        assert!(archives.list(&zip, "Set").unwrap()[0].modified > 0);
+        assert!(archives.list(&zip, "gone").is_err());
+
+        let files = Inside {
+            archive: zip.clone(),
+            folder: "Set".into(),
+            names: vec!["in".into()],
+        };
+        let weight = archives.weigh(&files).unwrap();
+        assert_eq!(weight.written, 1000);
+        assert!(weight.read < 1000);
+        let out = room.0.join("out");
+        let troubles = archives.take_out(&files, &out, &mut |_| true).unwrap();
+        assert_eq!(troubles, Troubles::default());
+        assert_eq!(fs::read(out.join("in/a.txt")).unwrap().len(), 1000);
+        assert!(!out.join("top.txt").exists());
+        let marked = archives.marks.0.lock().unwrap().clone();
+        assert!(marked.contains(&out.join("in/a.txt")));
+    }
+
+    #[test]
+    fn an_archive_that_changes_is_read_again() {
+        let (room, folder) = filled("archives-again");
+        let archives = DiskArchives::new(SystemMark);
+        let paths: Vec<PathBuf> = (0..3).map(|n| room.0.join(format!("{n}.zip"))).collect();
+        let pack = |files: &[PathBuf], to: &Path| {
+            let done = archives.compress(files, to, Packing::default(), &mut |_| true);
+            done.unwrap();
+        };
+        for path in &paths {
+            pack(std::slice::from_ref(&folder), path);
+            assert_eq!(archives.list(path, "").unwrap().len(), 1);
+        }
+        assert_eq!(archives.indexes.lock().unwrap().len(), REMEMBERED);
+        let known = archives.index(&paths[2]).unwrap();
+        assert!(Arc::ptr_eq(&known, &archives.index(&paths[2]).unwrap()));
+        pack(&[folder.join("in"), folder.join("in/a.txt")], &paths[2]);
+        assert_eq!(archives.list(&paths[2], "").unwrap().len(), 2);
+        assert_eq!(archives.indexes.lock().unwrap().len(), REMEMBERED);
+        fs::remove_file(&paths[2]).unwrap();
+        assert!(archives.list(&paths[2], "").is_err());
+        fs::write(&paths[2], "no zip").unwrap();
+        assert!(archives.list(&paths[2], "").is_err());
     }
 
     #[test]

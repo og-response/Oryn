@@ -1,5 +1,7 @@
 //! Sizes and dates as the window writes them.
 
+use organza_files::local_time;
+
 /// A size in decimal units, as the Finder counts: `973 KB`, `4.6 MB`, `50 MB`.
 pub(crate) fn size(bytes: u64) -> String {
     let bytes = bytes as f64;
@@ -73,6 +75,13 @@ pub(crate) fn date(at: i64, now: i64) -> String {
     }
 }
 
+pub(crate) fn modified(at: i64, now: i64) -> String {
+    match at {
+        0 => "–".into(),
+        at => date(local_time(at), now),
+    }
+}
+
 /// The year, the month and the day of the month, `days` after 1 January 1970.
 /// The years are counted from 1 March, so a leap day is the last day of one.
 /// See "chrono-Compatible Low-Level Date Algorithms" by Howard Hinnant.
@@ -95,6 +104,12 @@ fn civil(days: i64) -> (i64, i64, i64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_date_that_nobody_knows_is_a_dash() {
+        assert_eq!(modified(0, 0), "–");
+        assert_eq!(modified(86_400 * 3, 0), date(local_time(86_400 * 3), 0));
+    }
 
     #[test]
     fn sizes_have_one_decimal_below_ten_and_never_four_digits() {

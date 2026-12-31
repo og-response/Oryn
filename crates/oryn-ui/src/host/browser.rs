@@ -19,6 +19,7 @@ use crate::{
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
 
+use super::packed::{self, Shelf, Taken};
 use super::picture::{at_once, bring};
 use super::read::contents;
 use super::search::Running;
@@ -374,8 +375,14 @@ impl Browser {
                 path,
                 opens,
             } => {
-                let at = if opens { shown_at } else { folder_at };
-                let find = move |_: &Outbox| Answer::Found(ticket, find(&path, at));
+                let archives = self.archives.clone().filter(|_| opens);
+                let find = move |_: &Outbox| {
+                    let at = |path: &str| match opens {
+                        true => shown_at(path, archives.as_deref()),
+                        false => folder_at(path),
+                    };
+                    Answer::Found(ticket, find(&path, at))
+                };
                 return self.outbox.start(find);
             }
             Work::ChooseFolder {
@@ -560,11 +567,23 @@ impl Browser {
     fn open(&self, files: &Selected) {
         let (outbox, paths) = (self.outbox.clone(), files.paths());
         let words = format!("Cannot open {}", files.words());
+        let (archives, shelf) = (self.archives.clone(), self.shelf());
         thread::spawn(move || {
-            if let Err(why) = organza_files::open(&paths) {
+            let packed = archives.and_then(|archives| {
+                let files = packed::inside(&*archives, &paths)?;
+                Some(shelf.take(&*archives, &files))
+            });
+            let paths = packed.map_or(Ok(paths), |taken| taken.map(Taken::keep));
+            let opened = paths
+                .and_then(|paths| organza_files::open(&paths).map_err(|error| error.to_string()));
+            if let Err(why) = opened {
                 outbox.send(Answer::Closed(format!("{words}: {why}")));
             }
         });
+    }
+
+    fn shelf(&self) -> Shelf {
+        Shelf::new(self.notes.as_deref())
     }
 
     fn find_comparers(&self) {
@@ -608,22 +627,28 @@ impl Browser {
         let rest = known.map_or(Duration::ZERO, |w| {
             (w.took * REST).saturating_sub(w.read.elapsed())
         });
-        let tags = self.tags.clone();
+        let (tags, archives) = (self.tags.clone(), self.archives.clone());
         self.outbox.start(move |outbox| {
             thread::sleep(rest);
             let tag = tag_at(&name);
+            let archive = archives.as_ref().filter(|_| tag.is_none());
+            let archive = archive.and_then(|archives| archives.split(&path));
+            let there = archive.as_ref().and_then(|(archive, _)| archive.parent());
             let watch = if watched || tag.is_some() {
                 None
             } else {
-                Watching::new(&path, outbox.wake)
+                Watching::new(there.unwrap_or(&path), outbox.wake)
             };
             let start = Instant::now();
-            let folder = match tag {
-                Some(tag) => {
+            let packed = archives.as_ref().filter(|_| archive.is_some());
+            let packed = packed.and_then(|archives| packed::list(&**archives, &path));
+            let folder = match (tag, packed) {
+                (Some(tag), _) => {
                     let tags = tags.map(|tags| tags.read()).unwrap_or_default();
                     Ok(tagged(&tags, tag, now()))
                 }
-                None => list(&path),
+                (None, Some(folder)) => folder,
+                (None, None) => list(&path),
             };
             Answer::Listed {
                 ticket: request.ticket,
@@ -649,12 +674,20 @@ impl Browser {
 
     fn read(&mut self, request: ReadRequest) {
         self.reading += 1;
-        let read = self.read.clone();
+        let (read, archives, shelf) = (self.read.clone(), self.archives.clone(), self.shelf());
         self.outbox.start(move |_| {
             let path = Path::new(&request.folder).join(&request.file);
-            let found = match read {
-                Some(read) => contents(&read, &path, request.way, request.room),
+            let look = |path: &Path| match &read {
+                Some(read) => contents(read, path, request.way, request.room),
                 None => Err("This window does not read files".into()),
+            };
+            let packed = archives.and_then(|archives| {
+                let file = packed::inside(&*archives, std::slice::from_ref(&path))?;
+                Some(shelf.take_to_look_at(&*archives, &file))
+            });
+            let found = match packed {
+                Some(taken) => taken.and_then(|taken| look(&taken.files[0])),
+                None => look(&path),
             };
             Answer::Read(request.ticket, found)
         });
@@ -836,15 +869,16 @@ pub fn list(path: &Path) -> Result<Folder, String> {
         entries,
         parents: Vec::new(),
         now: now(),
+        archive: None,
     })
 }
 
-fn now() -> i64 {
+pub fn now() -> i64 {
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
     now.map_or(0, |d| d.as_secs() as i64)
 }
 
-fn find(path: &str, at: fn(&str) -> Result<FoundPath, String>) -> Result<FoundPath, String> {
+fn find(path: &str, at: impl Fn(&str) -> Result<FoundPath, String>) -> Result<FoundPath, String> {
     let bare = path.trim();
     let inside = |quote| bare.strip_prefix(quote)?.strip_suffix(quote);
     let bare = inside('"').or_else(|| inside('\'')).unwrap_or(bare);
@@ -866,8 +900,11 @@ fn folder_at(path: &str) -> Result<FoundPath, String> {
     Ok(tidy(&path).map_err(cannot)?.into())
 }
 
-fn shown_at(path: &str) -> Result<FoundPath, String> {
+fn shown_at(path: &str, archives: Option<&dyn Archives>) -> Result<FoundPath, String> {
     let path = whole(path)?;
+    if let Some(found) = archives.and_then(|archives| packed::find(archives, &path)) {
+        return found;
+    }
     let cannot = |error| cannot_open(&error, "There is no such folder or file.");
     let facts = path.metadata().or_else(|_| path.symlink_metadata());
     let folder = facts.map_err(cannot)?.is_dir();
@@ -965,7 +1002,7 @@ fn is_same(_: &DirEntry, _: &Metadata) -> bool {
     false
 }
 
-fn trail(path: &Path) -> Vec<Crumb> {
+pub fn trail(path: &Path) -> Vec<Crumb> {
     let home = home();
     let mut trail: Vec<Crumb> = path
         .ancestors()

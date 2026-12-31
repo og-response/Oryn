@@ -186,7 +186,8 @@ impl Status {
             if loud { colors.text } else { colors.muted },
         );
         show(ui, at(&self.actions), Display::Flex, count > 0);
-        show(ui, at(&self.changes), Display::Flex, !results);
+        let changes = !results && open.archive.is_none();
+        show(ui, at(&self.changes), Display::Flex, changes);
         show(ui, at(&self.show), Display::Flex, results && count == 1);
         let searches = open.results.as_ref().is_some_and(Results::is_searching);
         show(ui, at(&self.stop_search), Display::Flex, searches);

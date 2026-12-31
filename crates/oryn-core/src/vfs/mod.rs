@@ -10,6 +10,6 @@ mod providers {
 }
 
 pub use providers::remote::CLOSED;
-pub use router::{is_archive_file, is_virtual, VfsRouter};
+pub use router::{archive_at, is_archive_file, is_virtual, VfsRouter};
 pub(crate) use router::{is_plain_name, split_archive};
 pub use types::{FileItem, VirtualFileSystem};

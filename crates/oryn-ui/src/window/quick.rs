@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 use organza::Ui;
 
 use super::pane::Pick;
-use super::{Window, folder_at};
+use super::{Window, entered};
 use crate::contents::{Contents, ReadRequest, Way};
 use crate::folder::{Moves, Open, Place};
 use crate::format;
@@ -170,7 +170,7 @@ impl Window {
         };
         let open = self.pane.open();
         let entry = open.order.get(quick.index);
-        if let Some(place) = entry.and_then(|&entry| folder_at(open, entry)) {
+        if let Some(place) = entry.and_then(|&entry| entered(open, entry)) {
             self.go_to(ui, place);
         } else {
             self.jobs.ask(Work::Open(Selected {

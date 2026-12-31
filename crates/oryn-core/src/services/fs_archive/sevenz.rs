@@ -17,7 +17,7 @@ pub(crate) fn open(path: &Path) -> Result<ArchiveReader<File>> {
     open_in(File::open(path)?)
 }
 
-fn open_in<R: Read + Seek>(file: R) -> Result<ArchiveReader<R>> {
+pub(super) fn open_in<R: Read + Seek>(file: R) -> Result<ArchiveReader<R>> {
     ArchiveReader::new_with_memory_limit(file, Password::empty(), MEMORY_LIMIT_KB)
         .map_err(plain_error)
 }

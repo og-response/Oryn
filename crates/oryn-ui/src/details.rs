@@ -2,7 +2,6 @@
 
 use organza::style::Display;
 use organza::{El, FONT_SEMIBOLD, Fit, ImageFill, Role, Slot, Ui, div, text};
-use organza_files::local_time;
 
 use crate::folder::Open;
 use crate::format;
@@ -167,7 +166,7 @@ impl Details {
         ui.set_text(at(&self.words), words);
         let facts = [
             format::size(file.size),
-            format::date(local_time(file.modified), open.now),
+            format::modified(file.modified, open.now),
             open.place(entry),
         ];
         for (slot, fact) in self.facts.iter().zip(facts) {

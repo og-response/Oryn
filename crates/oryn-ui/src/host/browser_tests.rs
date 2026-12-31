@@ -6,6 +6,7 @@ use organza::text::FakeText;
 use organza::{AccessNode, AccessValue, EditCommand, Event, Role, div, size};
 
 use super::super::Tagged;
+use super::super::shed;
 use super::super::state::State;
 use super::*;
 use crate::{Comparer, Hit, Mode, Place, Tag, ToolbarPlace};
@@ -895,7 +896,7 @@ fn a_path_is_taken_as_it_is_typed_and_else_without_what_is_around_it() {
 
 /// The folder that is shown for `path`, and the file that is selected in it.
 fn find_shown(path: &str) -> Result<(PathBuf, Option<String>), String> {
-    find(path, shown_at).map(|found| (found.folder, found.file))
+    find(path, |path| shown_at(path, None)).map(|found| (found.folder, found.file))
 }
 
 #[test]
@@ -1966,4 +1967,99 @@ fn a_press_on_stop_ends_the_work_that_the_row_shows() {
         desk.frame();
     }
     let _ = std::fs::remove_dir_all(root);
+}
+
+struct Packed(PathBuf);
+
+impl Packed {
+    fn new(name: &str) -> Packed {
+        let room = std::env::temp_dir().join(format!("oryn-browse-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&room);
+        std::fs::create_dir_all(room.join("in/docs")).expect("a folder");
+        std::fs::write(room.join("in/docs/a.txt"), "alpha").expect("a file");
+        let room = organza_files::real_path(&room).expect("a folder");
+        shed::pack(&room.join("a.zip"), &room.join("in"));
+        Packed(room)
+    }
+
+    fn desk(&self) -> Desk {
+        let mut desk = Desk::with(&self.0, FileView::default());
+        desk.browser.notes = Some(self.0.join("notes"));
+        desk.browser.archives = Some(Arc::new(shed::puts(&[])));
+        desk
+    }
+
+    fn at(&self, path: &str) -> String {
+        self.0.join(path).to_string_lossy().into()
+    }
+}
+
+impl Drop for Packed {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn listed(name: &'static str) -> impl Fn(&Desk) -> bool {
+    move |desk| {
+        let mut tree = desk.ui.access_tree().into_iter();
+        tree.any(|node| node.role == Role::ListItem && node.label == name)
+    }
+}
+
+#[test]
+fn a_typed_path_opens_an_archive_and_quick_view_reads_a_file_in_it() {
+    let room = Packed::new("read");
+    let mut desk = room.desk();
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let paths = seen.clone();
+    desk.browser.read = Some(Arc::new(move |path, _| {
+        let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
+        paths.lock().unwrap().push(path.to_path_buf());
+        Err(format!("It says {text}"))
+    }));
+    wait_until(&mut desk, "the folder", listed("a.zip"));
+    desk.press("cmd-l");
+    desk.ui.edit(EditCommand::SelectAll);
+    desk.ui
+        .edit(EditCommand::Insert(room.at("a.zip/docs/a.txt")));
+    desk.ui.edit(EditCommand::Enter);
+    wait_until(&mut desk, "the file", listed("a.txt"));
+    let folders = desk.browser.window.folders().map(Path::new);
+    let folders: Vec<_> = folders.collect();
+    assert_eq!(folders, [room.0.join("a.zip/docs")]);
+    desk.press("f3");
+    desk.wait_for("It says alpha");
+    let seen = seen.lock().unwrap();
+    assert!(!seen[0].exists(), "what was unpacked to look at it is gone");
+}
+
+#[test]
+fn an_archive_is_listed_again_when_it_changes() {
+    let room = Packed::new("again");
+    let mut desk = room.desk();
+    desk.browser.window.visit(room.at("a.zip"));
+    wait_until(&mut desk, "the archive", listed("docs"));
+    std::fs::write(room.0.join("in/new.txt"), "new").expect("a file");
+    shed::pack(&room.0.join("a.zip"), &room.0.join("in"));
+    wait_until(&mut desk, "the new file", listed("new.txt"));
+    std::fs::remove_file(room.0.join("a.zip")).expect("it goes");
+    desk.wait_for("Cannot open");
+}
+
+#[test]
+fn a_file_that_does_not_come_out_of_its_archive_does_not_open() {
+    let room = Packed::new("open");
+    let mut desk = room.desk();
+    let mut archives = shed::puts(&[]);
+    archives.fails = Some("it is locked");
+    desk.browser.archives = Some(Arc::new(archives));
+    let file = Selected {
+        folder: room.at("a.zip/docs"),
+        names: vec!["a.txt".into()],
+    };
+    desk.browser.open(&file);
+    desk.wait_for("Cannot open a.txt: it is locked");
+    let opened = std::fs::read_dir(room.0.join("notes/opened"));
+    assert_eq!(opened.expect("the folder").count(), 0);
 }

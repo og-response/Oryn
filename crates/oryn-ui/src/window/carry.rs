@@ -1,7 +1,7 @@
 //! Files that the user drags: what a press takes hold of, where it can go, and
 //! what is asked of the host when it is let go.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use organza::{NodeId, Point, PointerButton, PressEvent, Ui};
 
@@ -124,6 +124,7 @@ impl Window {
     /// The files of the last press were let go on `goal`.
     pub(super) fn put_down(&mut self, ui: &mut Ui, goal: &Goal, moves: bool) {
         self.refuse_drag(ui);
+        let moves = moves && self.pane.open().archive.is_none();
         let taker = self.taker(goal, true);
         if let (Some(to), Some(hold)) = (taker, self.carry.hold.take()) {
             self.jobs.ask(Work::Put {
@@ -150,11 +151,19 @@ impl Window {
         }
     }
 
+    fn is_packed(&self, path: &str) -> bool {
+        let archives = self.panes().filter_map(|pane| pane.open().archive.as_ref());
+        let mut archives = archives.map(Path::new);
+        archives.any(|archive| Path::new(path).starts_with(archive))
+    }
+
     /// The folder that takes files let go on `goal`, if there is one. The `own`
     /// files of this window do not go where they are.
     fn taker(&self, goal: &Goal, own: bool) -> Option<Taker> {
         let taker = match goal {
-            Goal::Folder { path, .. } if tag_at(path).is_some() => return None,
+            Goal::Folder { path, .. } if tag_at(path).is_some() || self.is_packed(path) => {
+                return None;
+            }
             Goal::Folder {
                 control,
                 label,
@@ -168,7 +177,7 @@ impl Window {
                 let mut panes = self.panes().filter(|pane| pane.shown);
                 let pane = panes.find(|pane| pane.files.list() == *list)?;
                 let open = pane.open();
-                if open.is_results() {
+                if open.is_results() || open.archive.is_some() {
                     return None;
                 }
                 let on = tile.and_then(|tile| {
@@ -218,7 +227,8 @@ impl Window {
         let hold = self.carry.hold.as_ref().filter(|_| own);
         let words = hold.map(|hold| {
             let what = hold.files.words();
-            let verb = if ui.modifiers().shift { "Move" } else { "Copy" };
+            let moves = ui.modifiers().shift && self.pane.open().archive.is_none();
+            let verb = if moves { "Move" } else { "Copy" };
             match &taker {
                 Some(to) => format!("{verb} {what} to {}", to.label),
                 None => what,

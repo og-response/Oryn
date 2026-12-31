@@ -1,5 +1,7 @@
 use organza::{AccessValue, EditCommand, PointerButton, Role};
-use oryn_ui::{Folder, Format, Level, Mode, Packing, Selected, Work};
+use oryn_ui::{Folder, Format, Level, Mode, Packing, Place, Selected, Work};
+
+use crate::drag::{asked, drag, label, let_go, put};
 
 use crate::stage::{COMMAND, Stage, folder};
 
@@ -177,5 +179,133 @@ fn files_of_several_folders_are_not_put_into_one_archive() {
     assert_eq!(
         (&files.folder[..], &files.names[..]),
         ("/home/Photos", &["b.txt".into()][..])
+    );
+}
+
+fn in_archive() -> Stage {
+    let mut stage = stage(&["Work/", "a.zip", "b.txt"]);
+    let inside = ["docs/", "photo.png", "x.txt", "y.zip"].map(String::from);
+    stage.disk.push(("/home/a.zip", inside.into()));
+    let docs = vec!["deep.txt".to_string()];
+    stage.disk.push(("/home/a.zip/docs", docs));
+    stage.double_click("a.zip");
+    stage
+}
+
+const REFUSED: &str = "This does not work in an archive. Copy the files out first";
+
+#[test]
+fn an_archive_opens_like_a_folder_and_up_leads_back_to_it() {
+    let mut stage = in_archive();
+    assert_eq!(stage.tiles(), ["docs", "photo.png", "x.txt", "y.zip"]);
+    assert_eq!(stage.window.next_work(), None);
+    stage.click("docs");
+    stage.key("enter");
+    assert_eq!(stage.tiles(), ["deep.txt"]);
+    stage.key_with("up", COMMAND);
+    assert_eq!(stage.selected(), ["docs"]);
+    stage.key_with("up", COMMAND);
+    assert_eq!(stage.selected(), ["a.zip"]);
+    stage.key("enter");
+    assert_eq!(stage.tiles().len(), 4);
+    assert!(stage.make_pictures().is_empty(), "none is unpacked for it");
+}
+
+#[test]
+fn files_in_an_archive_open_and_one_in_it_opens_as_a_file() {
+    let mut stage = in_archive();
+    for name in ["x.txt", "y.zip"] {
+        stage.click(name);
+        stage.key("enter");
+        let right = Work::Open(Selected {
+            folder: "/home/a.zip".into(),
+            names: vec![name.into()],
+        });
+        assert_eq!(stage.window.next_work(), Some(right));
+    }
+    stage.click("x.txt");
+    stage.key("f3");
+    let read = stage.window.next_read().expect("the file is read");
+    assert_eq!((&read.folder[..], &read.file[..]), ("/home/a.zip", "x.txt"));
+}
+
+#[test]
+fn quick_view_goes_into_an_archive() {
+    let mut stage = stage(&["a.zip"]);
+    stage.disk.push(("/home/a.zip", vec!["x.txt".into()]));
+    stage.click("a.zip");
+    stage.key("f3");
+    stage.click("Open");
+    assert_eq!(stage.tiles(), ["x.txt"]);
+}
+
+#[test]
+fn files_in_an_archive_can_be_copied_out_and_nothing_else() {
+    let mut stage = in_archive();
+    let items = stage.menu_of("x.txt");
+    assert_eq!(items, ["Open", "Quick View", "Copy to…", "Copy"]);
+    stage.key("escape");
+    let files = Selected {
+        folder: "/home/a.zip".into(),
+        names: vec!["x.txt".into()],
+    };
+    stage.click("x.txt");
+    assert!(stage.node(Role::Button, "Rename").is_none());
+    stage.key_with("c", COMMAND);
+    let copy = Work::Copy {
+        files,
+        moves: false,
+    };
+    assert_eq!(stage.window.next_work(), Some(copy));
+    stage.key("f5");
+    assert!(stage.node(Role::Dialog, "Copy 1 item").is_some() || stage.has_text("Copy"));
+    stage.key("escape");
+    for key in ["f2", "f6", "f7", "f8", "cmd-v", "cmd-d", "cmd-shift-f"] {
+        stage.click("photo.png");
+        assert!(!stage.has_text(REFUSED));
+        stage.send_key(key);
+        stage.settle();
+        assert_eq!(stage.window.next_work(), None, "{key}");
+        assert!(stage.has_text(REFUSED), "{key}");
+    }
+    stage.click("docs");
+    stage.key_with("up", COMMAND);
+    stage.click("b.txt");
+    stage.key("f8");
+    assert!(matches!(stage.window.next_work(), Some(Work::Trash(_))));
+}
+
+#[test]
+fn an_archive_takes_no_files_and_those_in_it_are_dragged_out_as_a_copy() {
+    let mut stage = in_archive();
+    let out = stage.middle("My work");
+    let shift = organza::KeyModifiers {
+        shift: true,
+        ..Default::default()
+    };
+    let (file, on_docs) = (stage.middle("x.txt"), stage.middle("docs"));
+    drag(&mut stage, file, on_docs);
+    let_go(&mut stage, on_docs);
+    assert_eq!(asked(&mut stage), None, "nothing goes into it");
+    drag(&mut stage, file, out);
+    stage.ui.set_modifiers(shift);
+    stage.frame();
+    assert_eq!(label(&stage).as_deref(), Some("Copy x.txt to My work"));
+    let_go(&mut stage, out);
+    let to = Place::At("/home/Work/".into());
+    assert_eq!(asked(&mut stage), put(&["/home/a.zip/x.txt"], to, false));
+    stage.ui.set_modifiers(Default::default());
+
+    stage.click("docs");
+    stage.key("enter");
+    stage.time += std::time::Duration::from_secs(2);
+    stage.frame();
+    let (file, crumb) = (stage.middle("deep.txt"), stage.middle("a.zip"));
+    drag(&mut stage, file, crumb);
+    let_go(&mut stage, crumb);
+    assert_eq!(
+        asked(&mut stage),
+        None,
+        "its folders in the path are it too"
     );
 }
