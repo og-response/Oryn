@@ -256,7 +256,7 @@ fn a_7z_names_items_it_could_not_write_and_keeps_the_rest() {
     let err = extract_archive(&path, &out).unwrap_err().to_string();
     assert_eq!(
         err,
-        "Not extracted: ../escape.txt (a name this disk cannot store), ./twin (the same name as twin on this disk)"
+        "Not extracted: ../escape.txt (a name that leads out of this folder), ./twin (the same name as twin on this disk)"
     );
     assert_eq!(fs::read(out.join("twin")).unwrap(), b"1");
     assert!(!tmp.path().join("escape.txt").exists());
@@ -434,7 +434,7 @@ fn a_tar_bz2_keeps_bad_names_and_outward_links_out() {
     let err = extract_archive(&path, &out).unwrap_err().to_string();
     assert_eq!(
         err,
-        "Not extracted: ../escape.txt (a name this disk cannot store), abs (a link that points outside this folder), sib (a link that points outside this folder)"
+        "Not extracted: ../escape.txt (a name that leads out of this folder), abs (a link that points outside this folder), sib (a link that points outside this folder)"
     );
     assert!(!tmp.path().join("escape.txt").exists());
     assert_eq!(fs::read(out.join("docs/a.txt")).unwrap(), b"a");

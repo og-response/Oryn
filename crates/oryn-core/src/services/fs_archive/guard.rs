@@ -1,10 +1,12 @@
 use anyhow::{anyhow, Result};
 use std::cell::{Cell, RefCell};
-use std::io::{self, Read};
+use std::io::{self, Read, Seek, SeekFrom};
 
 pub(crate) const MAX_EXTRACT_ENTRIES: usize = 50_000;
+const MOST_ENTRIES: u64 = 1_000_000;
+const BYTES_FOR_AN_ENTRY: u64 = 256;
 pub(crate) const MAX_TOTAL_EXTRACT_BYTES: u64 = 5 * 1024 * 1024 * 1024;
-pub(crate) const MAX_SINGLE_ENTRY_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+const LARGE_RATIO: u64 = 20;
 pub(crate) const MAX_LINK_BYTES: u64 = 4096;
 const MAX_RATIO: u64 = 1_000;
 const RATIO_FLOOR: u64 = 256 * 1024 * 1024;
@@ -15,7 +17,6 @@ thread_local! {
     static FLOOR: Cell<u64> = const { Cell::new(RATIO_FLOOR) };
 }
 
-/// Lowers the floor of the limit on this thread, so that a test needs only a small bomb.
 #[cfg(test)]
 pub(crate) fn set_floor(bytes: u64) {
     FLOOR.set(bytes);
@@ -49,6 +50,7 @@ enum Stop {
 
 pub(crate) struct Guard<'a> {
     limit: u64,
+    most_entries: usize,
     written: Cell<u64>,
     header_end: Cell<u64>,
     entries: Cell<usize>,
@@ -60,8 +62,13 @@ pub(crate) struct Guard<'a> {
 impl<'a> Guard<'a> {
     pub(crate) fn new(archive_len: u64, cancelled: &'a dyn Fn() -> bool) -> Self {
         let by_ratio = archive_len.saturating_mul(MAX_RATIO).max(ratio_floor());
+        let cap = archive_len
+            .saturating_mul(LARGE_RATIO)
+            .max(MAX_TOTAL_EXTRACT_BYTES);
+        let most_entries = (archive_len / BYTES_FOR_AN_ENTRY).min(MOST_ENTRIES) as usize;
         Self {
-            limit: by_ratio.min(MAX_TOTAL_EXTRACT_BYTES),
+            limit: by_ratio.min(cap),
+            most_entries: most_entries.max(MAX_EXTRACT_ENTRIES),
             written: Cell::new(0),
             header_end: Cell::new(u64::MAX),
             entries: Cell::new(0),
@@ -69,6 +76,10 @@ impl<'a> Guard<'a> {
             damage: RefCell::new(String::new()),
             cancelled,
         }
+    }
+
+    pub(crate) fn limit(&self) -> u64 {
+        self.limit
     }
 
     pub(crate) fn headers_only(&self, stored: u64) {
@@ -81,7 +92,7 @@ impl<'a> Guard<'a> {
     }
 
     pub(crate) fn expect(&self, entries: usize) -> Result<()> {
-        if entries > MAX_EXTRACT_ENTRIES {
+        if entries > self.most_entries {
             self.stop.set(Some(Stop::TooMany));
         }
         self.check()
@@ -93,7 +104,7 @@ impl<'a> Guard<'a> {
 
     pub(crate) fn entry(&self) -> Result<()> {
         self.entries.set(self.entries.get() + 1);
-        if self.entries.get() > MAX_EXTRACT_ENTRIES {
+        if self.entries.get() > self.most_entries {
             self.stop.set(Some(Stop::TooMany));
         }
         self.check()
@@ -107,7 +118,8 @@ impl<'a> Guard<'a> {
             None => Ok(()),
             Some(Stop::Cancelled) => Err(anyhow!(Cancelled)),
             Some(Stop::TooMany) => Err(anyhow!(
-                "Stopped: the archive holds more than {MAX_EXTRACT_ENTRIES} items"
+                "Stopped: the archive holds more than {} items",
+                self.most_entries
             )),
             Some(Stop::Damaged) => Err(anyhow!(
                 "Stopped: the archive is damaged ({})",
@@ -155,7 +167,7 @@ impl<R: Read> Read for Metered<'_, '_, R> {
                 guard.stop.set(Some(Stop::Damaged));
             }
         })?;
-        let total = guard.written.get() + n as u64;
+        let total = guard.written.get().saturating_add(n as u64);
         guard.written.set(total);
         if total > guard.header_end.get() && guard.stop.get().is_none() {
             *guard.damage.borrow_mut() = "an item header is too large".into();
@@ -170,23 +182,32 @@ impl<R: Read> Read for Metered<'_, '_, R> {
     }
 }
 
+pub(crate) type Step<'a> = &'a dyn Fn(u64) -> bool;
+
 pub(crate) struct Stoppable<'a, R> {
     inner: R,
-    cancelled: &'a dyn Fn() -> bool,
+    step: Step<'a>,
 }
 
 impl<'a, R> Stoppable<'a, R> {
-    pub(crate) fn new(inner: R, cancelled: &'a dyn Fn() -> bool) -> Self {
-        Self { inner, cancelled }
+    pub(crate) fn new(inner: R, step: Step<'a>) -> Self {
+        Self { inner, step }
     }
 }
 
 impl<R: Read> Read for Stoppable<'_, R> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
-        if (self.cancelled)() {
+        let n = self.inner.read(buf)?;
+        if !(self.step)(n as u64) {
             return Err(io::Error::other(Cancelled));
         }
-        self.inner.read(buf)
+        Ok(n)
+    }
+}
+
+impl<R: Seek> Seek for Stoppable<'_, R> {
+    fn seek(&mut self, to: SeekFrom) -> io::Result<u64> {
+        self.inner.seek(to)
     }
 }
 
@@ -224,7 +245,35 @@ mod tests {
         let never = || false;
         assert_eq!(Guard::new(1, &never).limit, RATIO_FLOOR);
         assert_eq!(Guard::new(1 << 20, &never).limit, 1000 << 20);
-        assert_eq!(Guard::new(u64::MAX, &never).limit, MAX_TOTAL_EXTRACT_BYTES);
+        assert_eq!(Guard::new(200 << 20, &never).limit, MAX_TOTAL_EXTRACT_BYTES);
+        assert_eq!(Guard::new(1 << 30, &never).limit, 20 << 30);
+        assert_eq!(Guard::new(u64::MAX, &never).limit, u64::MAX);
+    }
+
+    #[test]
+    fn a_large_archive_may_hold_more_items() {
+        let never = || false;
+        let most = |len| Guard::new(len, &never).most_entries;
+        assert_eq!(most(1 << 20), MAX_EXTRACT_ENTRIES);
+        assert_eq!(most(25_600_000), 100_000);
+        assert_eq!(most(u64::MAX), 1_000_000);
+        assert!(Guard::new(25_600_000, &never).expect(100_000).is_ok());
+        assert!(Guard::new(25_600_000, &never).expect(100_001).is_err());
+    }
+
+    #[test]
+    fn a_reader_tells_what_it_read_and_ends_when_it_is_told() {
+        let told = Cell::new(0);
+        let step = |bytes| {
+            told.set(told.get() + bytes);
+            told.get() < 5
+        };
+        let mut reader = Stoppable::new(io::Cursor::new(b"abcdef"), &step);
+        assert_eq!(reader.read(&mut [0; 3]).unwrap(), 3);
+        reader.seek(SeekFrom::Start(0)).unwrap();
+        let error = reader.read(&mut [0; 3]).unwrap_err();
+        assert!(error.get_ref().is_some_and(|inner| inner.is::<Cancelled>()));
+        assert_eq!(told.get(), 6);
     }
 
     #[test]

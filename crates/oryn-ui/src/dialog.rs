@@ -9,6 +9,7 @@ use crate::delete::DeleteDialog;
 use crate::kit::{Kit, SMALL, at, enable, line, show};
 use crate::message::Message;
 use crate::names::NameDialog;
+use crate::pack::PackDialog;
 use crate::properties::PropertiesDialog;
 use crate::rename::RenameDialog;
 use crate::search::SearchDialog;
@@ -20,6 +21,7 @@ use crate::troubles::TroublesDialog;
 pub(crate) enum Dialog {
     Name(NameDialog),
     Rename(RenameDialog),
+    Pack(PackDialog),
     Clash(ClashDialog),
     Delete(DeleteDialog),
     Send(SendDialog),
@@ -33,6 +35,7 @@ impl Dialog {
         match self {
             Dialog::Name(dialog) => dialog.node,
             Dialog::Rename(dialog) => dialog.node,
+            Dialog::Pack(dialog) => dialog.node,
             Dialog::Clash(dialog) => dialog.node,
             Dialog::Delete(dialog) => dialog.node,
             Dialog::Send(dialog) => dialog.node,
@@ -46,6 +49,7 @@ impl Dialog {
     pub fn settle(&mut self, ui: &mut Ui) {
         match self {
             Dialog::Name(_)
+            | Dialog::Pack(_)
             | Dialog::Delete(_)
             | Dialog::Send(_)
             | Dialog::Properties(_)

@@ -1,5 +1,5 @@
 use super::*;
-use crate::Change;
+use crate::{Change, Packing};
 
 fn paths(names: &[&str]) -> Vec<PathBuf> {
     names.iter().map(PathBuf::from).collect()
@@ -137,4 +137,46 @@ fn only_what_is_copied_keeps_disks_busy() {
         now: here.join("b"),
     };
     assert!(Disks::back(&[step]).is_empty(), "one disk needs no copy");
+}
+
+fn compress(files: &[&str], name: &str) -> Task {
+    Task::Compress {
+        files: paths(files),
+        name: name.into(),
+        packing: Packing::default(),
+    }
+}
+
+#[test]
+fn an_archive_and_what_comes_of_it_wait_for_each_other() {
+    let extract = |file| Task::Extract(paths(&[file]));
+    let pack = compress(&["/home/Set", "/home/a"], "Set.zip");
+    for other in [
+        Task::Trash(paths(&["/home/Set/x"])),
+        rename("/home", "a", "b"),
+        extract("/home/Set.zip"),
+        compress(&["/home/b"], "Set.zip"),
+    ] {
+        assert!(meet(&pack, &other), "{other:?}");
+    }
+    assert!(!meet(&pack, &extract("/home/b.zip")));
+    let open = extract("/home/b.tar.gz");
+    for other in [
+        put(&["/home/b/x"], "/disk", false),
+        Task::Delete(paths(&["/home/b.tar.gz"])),
+        new_folder("/home", "b"),
+        extract("/home/b.zip"),
+    ] {
+        assert!(meet(&open, &other), "{other:?}");
+    }
+    assert!(!meet(&open, &Task::Trash(paths(&["/home/c"]))));
+}
+
+#[test]
+fn archives_keep_the_disk_busy() {
+    let file = std::env::temp_dir().join("a.zip");
+    let file = file.to_string_lossy();
+    let extract = Disks::of(&Task::Extract(paths(&[&file])));
+    let pack = Disks::of(&compress(&[&file], "b.zip"));
+    assert!(!extract.is_empty() && extract.meets(&pack));
 }

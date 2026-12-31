@@ -38,7 +38,7 @@ pub fn set_timeout(timeout: Duration) {
     TIMEOUT.set(Some(timeout));
 }
 
-pub(super) fn timeout() -> Option<Duration> {
+pub(in crate::services::remote) fn timeout() -> Option<Duration> {
     TIMEOUT.get()
 }
 

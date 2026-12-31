@@ -24,6 +24,7 @@ pub(crate) fn files(
     inbox: &Inbox,
     favourite: Option<bool>,
     two: bool,
+    archives: bool,
     tags: Option<Point>,
 ) -> Menu {
     let item = |title, key, message| item(inbox, title, key, message);
@@ -54,7 +55,15 @@ pub(crate) fn files(
     } else {
         menu
     };
-    menu.separator()
+    let menu = menu.separator();
+    let menu = if archives {
+        menu.item(item("Extract here", "", Message::Extract))
+    } else {
+        menu
+    };
+    menu.item(item("Compress", "", Message::Compress))
+        .item(item("Compress as…", "", Message::CompressAs))
+        .separator()
         .item(item(&format!("Move to {TRASH}"), "f8", Message::Trash).danger())
         .item(item("Delete permanently…", DELETE, Message::Delete).danger())
         .separator()
@@ -172,7 +181,7 @@ mod tests {
             )
         };
         let tags = Some(Point::default());
-        let menu = files(&inbox, Some(false), true, tags);
+        let menu = files(&inbox, Some(false), true, true, tags);
         assert_eq!(keys(menu).join(" "), of_files);
         assert_eq!(keys(folder(&inbox, Some(true), false)).join(" "), of_folder);
     }

@@ -52,7 +52,7 @@ pub fn stem_of(name: &str) -> &str {
     ending(name).map_or(name, |(len, _)| &name[..name.len() - len])
 }
 
-pub fn tar_stream(codec: Codec, file: File) -> io::Result<Box<dyn Read>> {
+pub fn tar_stream<'a>(codec: Codec, file: impl Read + 'a) -> io::Result<Box<dyn Read + 'a>> {
     let file = BufReader::with_capacity(256 * 1024, file);
     Ok(match codec {
         Codec::Plain => Box::new(file),
@@ -184,10 +184,16 @@ impl<W: Write> Finish for zstd::stream::write::Encoder<'static, W> {
 }
 
 const XZ_READ_LIMIT_KB: u32 = 256 * 1024;
-const XZ_MEMORY: u64 = 1024 * 1024 * 1024;
+const XZ_MEMORY: u64 = 576 * 1024 * 1024;
+const XZ_DICTIONARIES_FOR_A_WORKER: u64 = 17;
 
 fn workers() -> u32 {
     std::thread::available_parallelism().map_or(1, |n| n.get() as u32)
+}
+
+fn xz_workers(dictionary: u64) -> u32 {
+    let per_worker = dictionary * XZ_DICTIONARIES_FOR_A_WORKER;
+    (XZ_MEMORY / per_worker).clamp(1, 8) as u32
 }
 
 pub(crate) fn tar_encoder(codec: Codec, level: Level, file: File) -> io::Result<Box<dyn Finish>> {
@@ -206,8 +212,7 @@ pub(crate) fn tar_encoder(codec: Codec, level: Level, file: File) -> io::Result<
             let mut options = lzma_rust2::XzOptions::with_preset(level.preset());
             let dict = u64::from(options.lzma_options.dict_size);
             options.set_block_size(std::num::NonZeroU64::new(dict * 3));
-            let per_worker = dict * 12;
-            let fit = (XZ_MEMORY / per_worker).clamp(1, 8) as u32;
+            let fit = xz_workers(dict);
             Box::new(lzma_rust2::XzWriterMt::new(
                 out,
                 options,
@@ -245,6 +250,16 @@ mod tests {
         assert_eq!(kind_of("a.gz"), None);
         assert_eq!(kind_of(".zip"), None);
         assert_eq!(kind_of("notes.txt"), None);
+    }
+
+    #[test]
+    fn xz_takes_fewer_threads_when_each_needs_more_memory() {
+        let dictionary = |level: Level| {
+            let options = lzma_rust2::XzOptions::with_preset(level.preset());
+            u64::from(options.lzma_options.dict_size)
+        };
+        let threads = Level::ALL.map(|level| xz_workers(dictionary(level)));
+        assert_eq!(threads, [8, 4, 1]);
     }
 
     #[test]
