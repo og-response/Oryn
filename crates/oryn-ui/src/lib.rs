@@ -4,6 +4,7 @@
 mod carry;
 mod clash;
 mod commands;
+mod compare;
 mod contents;
 mod delete;
 mod details;
@@ -83,8 +84,8 @@ pub use terminal::{Order, Shell, Shells};
 pub use theme::Theme;
 pub use title_bar::TitleBar;
 pub use utility::{
-    Checked, Disk, Finding, Job, JobRequest, Portion, Space, Spares, Stamp, Sum, SumKind, Twin,
-    Verdict, Weight,
+    Bring, Checked, Couple, Disk, Finding, Half, Job, JobRequest, Match, Portion, Seen, Shape,
+    Space, Spares, Stamp, Sum, SumKind, Twin, Verdict, Weight,
 };
 pub use view::{FileView, Mode, OtherPane, RowHeight, View};
 pub use window::{ListRequest, Unfinished, Window};

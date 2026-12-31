@@ -1,5 +1,6 @@
 mod archives;
 mod columns;
+mod compare;
 mod documents;
 mod drag;
 mod edit;

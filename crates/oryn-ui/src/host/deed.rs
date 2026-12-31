@@ -8,6 +8,7 @@ pub enum Deed<'a> {
     Move { to: &'a str },
     Extract { to: Option<&'a str> },
     Throw,
+    Sync,
     Undo,
 }
 
@@ -37,6 +38,11 @@ impl Deed<'_> {
                 count = count,
                 trash = trash(),
             ),
+            Deed::Sync => tr!(
+                "Syncing {count} item",
+                "Syncing {count} items",
+                count = count,
+            ),
             Deed::Undo => tr!("Undoing").into(),
         }
     }
@@ -54,6 +60,7 @@ impl Deed<'_> {
             Deed::Copy { .. } => tr!("Nothing copied"),
             Deed::Move { .. } | Deed::Throw => tr!("Nothing moved"),
             Deed::Extract { .. } => tr!("Nothing extracted"),
+            Deed::Sync => tr!("Nothing synced"),
             Deed::Undo => tr!("Nothing undone"),
         }
     }
@@ -89,6 +96,7 @@ impl Deed<'_> {
                 count = count,
                 trash = trash(),
             ),
+            Deed::Sync => tr!("Synced {count} item", "Synced {count} items", count = count),
             Deed::Undo => tr!("Undone {count} item", "Undone {count} items", count = count),
         }
     }
@@ -122,6 +130,12 @@ impl Deed<'_> {
                 count = all,
                 done = done,
                 trash = trash(),
+            ),
+            Deed::Sync => tr!(
+                "Synced {done} of {count} item",
+                "Synced {done} of {count} items",
+                count = all,
+                done = done,
             ),
             Deed::Undo => tr!(
                 "Undone {done} of {count} item",
@@ -161,6 +175,13 @@ mod tests {
                 "Nothing extracted",
                 "Extracted 1 of 3 items",
                 "Extracted 3 items",
+            ),
+            (
+                Deed::Sync,
+                "Syncing 3 items",
+                "Nothing synced",
+                "Synced 1 of 3 items",
+                "Synced 3 items",
             ),
             (
                 Deed::Undo,

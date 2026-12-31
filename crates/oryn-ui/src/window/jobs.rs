@@ -322,6 +322,7 @@ impl Window {
             Message::FindDuplicates => return self.open_spares(ui, What::Copies),
             Message::FindEmptyFolders => return self.open_spares(ui, What::Empty),
             Message::DiskSpace => return self.open_space(ui),
+            Message::CompareFolders => return self.open_compare(ui),
             Message::CountFolders => return self.count_folders(ui),
             Message::InUtility(press) => return self.press_utility(ui, press),
             Message::ShowTroubles => return self.list_troubles(ui),
@@ -545,6 +546,7 @@ impl Window {
         self.hear(ui);
         self.found_path(ui, ticket, &found);
         self.found_in_palette(ui, ticket, &found);
+        self.found_in_utility(ui, ticket, &found);
         if let Some(Dialog::Send(dialog)) = &mut self.jobs.dialog
             && let Some(work) = dialog.found(ui, ticket, found)
         {

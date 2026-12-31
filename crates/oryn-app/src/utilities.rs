@@ -11,6 +11,7 @@ use std::time::Duration;
 use oryn_core::disk_space::disk_space;
 use oryn_core::duplicates::{self, Progress, Refusal, may_go};
 use oryn_core::empty_folders;
+use oryn_core::folder_compare::{self, Comparer};
 use oryn_core::plain_error::plain_error;
 use oryn_core::services::fs_room::{self, Meter};
 use oryn_core::services::fs_size::DirSizeSummary;
@@ -18,7 +19,8 @@ use oryn_core::stamp;
 use oryn_core::tools::checksum::{self, Algo, Status};
 use oryn_ui::host::Utilities;
 use oryn_ui::{
-    Checked, Disk, Finding, Job, Portion, Space, Spares, Stamp, Sum, SumKind, Twin, Verdict, Weight,
+    Checked, Couple, Disk, Finding, Half, Job, Match, Portion, Seen, Shape, Space, Spares, Stamp,
+    Sum, SumKind, Twin, Verdict, Weight,
 };
 use oryn_words::tr;
 
@@ -40,6 +42,7 @@ impl Utilities for DiskUtilities {
                 weigh_each(folders, stop, tell);
                 Ok(0)
             }
+            Job::CompareFolders { folders, contents } => compare(folders, *contents, stop, tell),
         };
         match done {
             _ if stop.load(Ordering::Relaxed) => {}
@@ -66,6 +69,14 @@ impl Utilities for DiskUtilities {
                 Ok(false) => Err(tr!("there is something in it by now").into()),
                 Err(error) => Err(why(&error)),
             },
+        }
+    }
+
+    fn is_as_seen(&self, path: &Path, seen: Option<Seen>) -> Result<(), String> {
+        match folder_compare::is_as_seen(path, seen.map(known_seen)) {
+            Ok(true) => Ok(()),
+            Ok(false) => Err(tr!("it changed since").into()),
+            Err(error) => Err(why(&error)),
         }
     }
 
@@ -395,6 +406,79 @@ fn weigh_each(folders: &[PathBuf], stop: &AtomicBool, tell: &mut Tell) {
     );
 }
 
+fn compare(
+    [left, right]: &[PathBuf; 2],
+    contents: bool,
+    stop: &AtomicBool,
+    tell: &mut Tell,
+) -> io::Result<usize> {
+    let progress = &Progress::default();
+    let comparer = Comparer {
+        contents,
+        progress,
+        stop,
+    };
+    let found = meanwhile(
+        || comparer.compare(left, right),
+        || match progress.whole.load(Ordering::Relaxed) {
+            0 => tell(Finding::Seen(progress.files.load(Ordering::Relaxed))),
+            _ => tell_read(&progress.done, &progress.whole, tell),
+        },
+    )?;
+    let found = found.unwrap_or_default();
+    tell(Finding::Compared(
+        found.rows.into_iter().map(couple).collect(),
+    ));
+    Ok(found.left_out)
+}
+
+fn couple(row: folder_compare::Row) -> Couple {
+    use folder_compare::State;
+    let half = |side: folder_compare::Side| Half {
+        path: side.path,
+        seen: shown_seen(side.seen),
+    };
+    Couple {
+        left: row.left.map(half),
+        right: row.right.map(half),
+        beside: row.beside,
+        is: match row.state {
+            State::Same => Match::Same,
+            State::LeftNewer => Match::LeftNewer,
+            State::RightNewer => Match::RightNewer,
+            State::Differs => Match::Differs,
+            State::LeftOnly => Match::LeftOnly,
+            State::RightOnly => Match::RightOnly,
+        },
+    }
+}
+
+fn shown_seen(seen: folder_compare::Seen) -> Seen {
+    Seen {
+        shape: match seen.kind {
+            folder_compare::Kind::File => Shape::File,
+            folder_compare::Kind::Folder => Shape::Folder,
+            folder_compare::Kind::Link => Shape::Link,
+        },
+        size: seen.size,
+        modified: seen.modified,
+        inside: seen.inside,
+    }
+}
+
+fn known_seen(seen: Seen) -> folder_compare::Seen {
+    folder_compare::Seen {
+        kind: match seen.shape {
+            Shape::File => folder_compare::Kind::File,
+            Shape::Folder => folder_compare::Kind::Folder,
+            Shape::Link => folder_compare::Kind::Link,
+        },
+        size: seen.size,
+        modified: seen.modified,
+        inside: seen.inside,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -671,6 +755,41 @@ mod tests {
             .collect();
         assert_eq!(bytes, [Some(3), None, Some(4)]);
         assert_eq!(told.last(), Some(&Finding::Done { left_out: 0 }));
+    }
+
+    #[test]
+    fn two_folders_are_compared_and_what_was_seen_is_looked_at_again() {
+        let room = Room::new(&[("l/a", "one"), ("r/a", "two!"), ("l/in/b", ""), ("r/c", "")]);
+        let folders = ["l", "r"].map(|side| room.at(side));
+        let told = run(Job::CompareFolders {
+            folders: folders.clone(),
+            contents: true,
+        });
+        assert_eq!(told.last(), Some(&Finding::Done { left_out: 0 }));
+        let rows = told.iter().find_map(|finding| match finding {
+            Finding::Compared(rows) => Some(rows.clone()),
+            _ => None,
+        });
+        let rows = rows.expect("the rows");
+        let is: Vec<_> = rows.iter().map(|row| row.is).collect();
+        assert_eq!(is.len(), 3);
+        assert_eq!(is[1..], [Match::RightOnly, Match::LeftOnly]);
+        let utilities = DiskUtilities;
+        let half = rows[0].left.as_ref().expect("a file");
+        let (path, seen) = (folders[0].join(&half.path), Some(half.seen));
+        assert_eq!(utilities.is_as_seen(&path, seen), Ok(()));
+        assert_eq!(utilities.is_as_seen(&room.at("none"), None), Ok(()));
+        room.write("l/a", "longer");
+        let changed = Err("it changed since".to_string());
+        assert_eq!(utilities.is_as_seen(&path, seen), changed);
+        let folder = rows[2].left.as_ref().map(|half| half.seen);
+        assert_eq!(utilities.is_as_seen(&room.at("l/in"), folder), Ok(()));
+        let same = [folders[0].clone(), folders[0].clone()];
+        let told = run(Job::CompareFolders {
+            folders: same,
+            contents: false,
+        });
+        assert!(matches!(told.last(), Some(Finding::Failed(_))));
     }
 
     #[test]

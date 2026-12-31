@@ -125,6 +125,14 @@ impl Reach {
                     ..Reach::default()
                 }
             }
+            Task::Sync(all) => {
+                let from = all.iter().filter_map(|sync| sync.from.as_ref());
+                Reach {
+                    reads: Paths::of(from.map(|half| half.path.as_path())),
+                    writes: Paths::of(all.iter().map(|sync| sync.to.as_path())),
+                    ..Reach::default()
+                }
+            }
             Task::KeepSums { folder, name, .. } => Reach {
                 adds: Paths::of([folder.join(name).as_path()]),
                 ..Reach::default()
@@ -177,6 +185,13 @@ impl Disks {
             Task::Extract(files) | Task::Compress { files, .. } => {
                 let folders = files.iter().filter_map(|file| file.parent());
                 Disks::between(folders.map(|folder| (folder, folder)), true)
+            }
+            Task::Sync(all) => {
+                let ways = all.iter().filter_map(|sync| {
+                    let from = sync.from.as_ref()?;
+                    Some((from.path.parent()?, sync.to.parent()?))
+                });
+                Disks::between(ways, true)
             }
             _ => Disks::default(),
         }

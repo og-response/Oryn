@@ -28,7 +28,7 @@ use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
 use crate::{
     Change, Comparer, Draft, Finding, Found, Hit, Job, Mode, OtherPane, Packing, Search, Searched,
-    Setting, Settings, Shells, ShortcutChange, Shortcuts, Spares, Sum, Tags, Theme, TitleBar,
+    Seen, Setting, Settings, Shells, ShortcutChange, Shortcuts, Spares, Sum, Tags, Theme, TitleBar,
     Traits, Troubles, Way, archive_stem,
 };
 use browser::Leave;
@@ -98,6 +98,8 @@ pub trait Utilities: Send + Sync {
     fn run(&self, job: &Job, stop: &AtomicBool, tell: &mut dyn FnMut(Finding));
 
     fn may_go(&self, spares: &Spares, index: usize) -> Result<(), String>;
+
+    fn is_as_seen(&self, path: &Path, seen: Option<Seen>) -> Result<(), String>;
 
     fn list(&self, sums: &[Sum]) -> Vec<u8>;
 }

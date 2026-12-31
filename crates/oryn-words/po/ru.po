@@ -158,6 +158,14 @@ msgstr "Нет программы {name}"
 msgid "Cannot read {file}: {why}"
 msgstr "Не удалось прочитать {file}: {why}"
 
+#: crates/oryn-core/src/folder_compare.rs
+msgid "it is the same folder on both sides"
+msgstr "с обеих сторон одна и та же папка"
+
+#: crates/oryn-core/src/folder_compare.rs
+msgid "one folder is in the other"
+msgstr "одна папка лежит внутри другой"
+
 #: crates/oryn-core/src/format.rs
 msgid "{size} B"
 msgstr "{size} Б"
@@ -956,6 +964,10 @@ msgid "Disk space…"
 msgstr "Место на диске…"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Compare folders…"
+msgstr "Сравнить папки…"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "Count folder sizes, or stop"
 msgstr "Посчитать размеры папок или остановить подсчёт"
 
@@ -1039,6 +1051,206 @@ msgstr "Забыть частые папки"
 msgid "All commands"
 msgstr "Все команды"
 
+#: crates/oryn-ui/src/compare.rs
+msgid "{count} new"
+msgstr "новых: {count}"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "{count} replaced"
+msgstr "заменится: {count}"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "{count} to the {trash}"
+msgstr "в Корзину: {count}"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Compare folders"
+msgstr "Сравнение папок"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Choose…"
+msgstr "Выбрать…"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Left"
+msgstr "Слева"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Right"
+msgstr "Справа"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Compare by"
+msgstr "Сравнивать"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Show the same files"
+msgstr "Показать одинаковые"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Looking"
+msgstr "Поиск"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Folder on the left"
+msgstr "Папка слева"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Folder on the right"
+msgstr "Папка справа"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Choose"
+msgstr "Выбрать"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "The folders are the same"
+msgstr "Папки одинаковые"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "{count} difference, {same} the same"
+msgid_plural "{count} differences, {same} the same"
+msgstr[0] "{count} различие, одинаковых: {same}"
+msgstr[1] "{count} различия, одинаковых: {same}"
+msgstr[2] "{count} различий, одинаковых: {same}"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "{found}. {count} item could not be read"
+msgid_plural "{found}. {count} items could not be read"
+msgstr[0] "{found}. Не удалось прочитать {count} объект"
+msgstr[1] "{found}. Не удалось прочитать {count} объекта"
+msgstr[2] "{found}. Не удалось прочитать {count} объектов"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Size and date"
+msgstr "Размер и дата"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Contents"
+msgstr "Содержимое"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "To the right"
+msgstr "Направо"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "To the left"
+msgstr "Налево"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Both ways"
+msgstr "В обе стороны"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Make it like the left, extra files go to the {trash}"
+msgstr "Сделать как слева, лишнее в Корзину"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Make it like the right, extra files go to the {trash}"
+msgstr "Сделать как справа, лишнее в Корзину"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Looking for the folder…"
+msgstr "Поиск папки…"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Choose a folder on each side"
+msgstr "Выберите папку для каждой стороны"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Compare"
+msgstr "Сравнить"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Close"
+msgstr "Закрыть"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Choose where the files go"
+msgstr "Выберите, куда копировать"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Tick what should go there"
+msgstr "Отметьте, что скопировать"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Sync"
+msgstr "Синхронизировать"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Sync {count} item"
+msgid_plural "Sync {count} items"
+msgstr[0] "Синхронизировать {count} объект"
+msgstr[1] "Синхронизировать {count} объекта"
+msgstr[2] "Синхронизировать {count} объектов"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Looking at {count} item"
+msgid_plural "Looking at {count} items"
+msgstr[0] "Просмотрен {count} объект"
+msgstr[1] "Просмотрено {count} объекта"
+msgstr[2] "Просмотрено {count} объектов"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Comparing the files, {percent}%"
+msgstr "Сравнение файлов, {percent}%"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Stays as it is"
+msgstr "Останется как есть"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "The same"
+msgstr "Совпадает"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Newer on the left"
+msgstr "Слева новее"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Newer on the right"
+msgstr "Справа новее"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Different"
+msgstr "Различаются"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Only on the left"
+msgstr "Только слева"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Only on the right"
+msgstr "Только справа"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Goes to the right"
+msgstr "Скопируется направо"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Goes to the left"
+msgstr "Скопируется налево"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Replaces the one on the right"
+msgstr "Заменит то, что справа"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Replaces the one on the left"
+msgstr "Заменит то, что слева"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Goes to the {trash}"
+msgstr "Отправится в Корзину"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Folder"
+msgstr "Папка"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Link"
+msgstr "Ссылка"
+
 #: crates/oryn-ui/src/contents.rs
 msgid "{count} page"
 msgid_plural "{count} pages"
@@ -1100,10 +1312,6 @@ msgstr "Всего {size}"
 #: crates/oryn-ui/src/details.rs
 msgid "Select a file to see its preview, size and dates."
 msgstr "Выберите файл, чтобы увидеть его содержимое, размер и даты."
-
-#: crates/oryn-ui/src/details.rs
-msgid "Folder"
-msgstr "Папка"
 
 #: crates/oryn-ui/src/dialog.rs
 msgid "Cancel"
@@ -1467,6 +1675,13 @@ msgstr[1] "Перемещение {count} объектов в Корзину"
 msgstr[2] "Перемещение {count} объектов в Корзину"
 
 #: crates/oryn-ui/src/host/deed.rs
+msgid "Syncing {count} item"
+msgid_plural "Syncing {count} items"
+msgstr[0] "Синхронизируется {count} объект"
+msgstr[1] "Синхронизируются {count} объекта"
+msgstr[2] "Синхронизируется {count} объектов"
+
+#: crates/oryn-ui/src/host/deed.rs
 msgid "Undoing"
 msgstr "Отмена действия"
 
@@ -1481,6 +1696,10 @@ msgstr "Ничего не перемещено"
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Nothing extracted"
 msgstr "Ничего не распаковано"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Nothing synced"
+msgstr "Ничего не синхронизировано"
 
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Nothing undone"
@@ -1522,6 +1741,13 @@ msgstr[1] "Перемещено {count} объекта в Корзину"
 msgstr[2] "Перемещено {count} объектов в Корзину"
 
 #: crates/oryn-ui/src/host/deed.rs
+msgid "Synced {count} item"
+msgid_plural "Synced {count} items"
+msgstr[0] "Синхронизирован {count} объект"
+msgstr[1] "Синхронизировано {count} объекта"
+msgstr[2] "Синхронизировано {count} объектов"
+
+#: crates/oryn-ui/src/host/deed.rs
 msgid "Undone {count} item"
 msgid_plural "Undone {count} items"
 msgstr[0] "Отменено для {count} объекта"
@@ -1555,6 +1781,13 @@ msgid_plural "Moved {done} of {count} items to the {trash}"
 msgstr[0] "Перемещено {done} из {count} объекта в Корзину"
 msgstr[1] "Перемещено {done} из {count} объектов в Корзину"
 msgstr[2] "Перемещено {done} из {count} объектов в Корзину"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Synced {done} of {count} item"
+msgid_plural "Synced {done} of {count} items"
+msgstr[0] "Синхронизировано {done} из {count} объекта"
+msgstr[1] "Синхронизировано {done} из {count} объектов"
+msgstr[2] "Синхронизировано {done} из {count} объектов"
 
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Undone {done} of {count} item"
@@ -2014,20 +2247,20 @@ msgid "Columns"
 msgstr "Колонки"
 
 #: crates/oryn-ui/src/menus.rs
-msgid "Stop counting folder sizes"
-msgstr "Остановить подсчёт размеров"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "Count folder sizes"
-msgstr "Посчитать размеры папок"
-
-#: crates/oryn-ui/src/menus.rs
 msgid "Hide hidden files"
 msgstr "Не показывать скрытые файлы"
 
 #: crates/oryn-ui/src/menus.rs
 msgid "Show hidden files"
 msgstr "Показать скрытые файлы"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Stop counting folder sizes"
+msgstr "Остановить подсчёт размеров"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Count folder sizes"
+msgstr "Посчитать размеры папок"
 
 #: crates/oryn-ui/src/menus.rs
 msgid "Favourite"
@@ -2248,10 +2481,6 @@ msgstr[1] "{count} байта"
 msgstr[2] "{count} байт"
 
 #: crates/oryn-ui/src/properties.rs
-msgid "Link"
-msgstr "Ссылка"
-
-#: crates/oryn-ui/src/properties.rs
 msgid "Contains"
 msgstr "Содержит"
 
@@ -2266,10 +2495,6 @@ msgstr "Создано"
 #: crates/oryn-ui/src/properties.rs
 msgid "Properties of {name}"
 msgstr "Свойства: {name}"
-
-#: crates/oryn-ui/src/properties.rs
-msgid "Close"
-msgstr "Закрыть"
 
 #: crates/oryn-ui/src/properties.rs
 msgid "Several folders"
@@ -2582,14 +2807,6 @@ msgid "Search"
 msgstr "Найти"
 
 #: crates/oryn-ui/src/send.rs
-msgid "Choose…"
-msgstr "Выбрать…"
-
-#: crates/oryn-ui/src/send.rs
-msgid "Looking for the folder…"
-msgstr "Поиск папки…"
-
-#: crates/oryn-ui/src/send.rs
 msgid "It needs a folder."
 msgstr "Нужна папка."
 
@@ -2618,14 +2835,6 @@ msgstr "Сверху"
 #: crates/oryn-ui/src/settings.rs
 msgid "Bottom"
 msgstr "Снизу"
-
-#: crates/oryn-ui/src/settings.rs
-msgid "Left"
-msgstr "Слева"
-
-#: crates/oryn-ui/src/settings.rs
-msgid "Right"
-msgstr "Справа"
 
 #: crates/oryn-ui/src/settings.rs
 msgid "Language"
@@ -2808,10 +3017,6 @@ msgid "This folder is empty"
 msgstr "Эта папка пуста"
 
 #: crates/oryn-ui/src/space.rs
-msgid "Looking"
-msgstr "Поиск"
-
-#: crates/oryn-ui/src/space.rs
 msgid "Open this folder"
 msgstr "Открыть эту папку"
 
@@ -2884,13 +3089,6 @@ msgstr[1] "{count} пустые папки"
 msgstr[2] "{count} пустых папок"
 
 #: crates/oryn-ui/src/spares.rs
-msgid "{found}. {count} item could not be read"
-msgid_plural "{found}. {count} items could not be read"
-msgstr[0] "{found}. Не удалось прочитать {count} объект"
-msgstr[1] "{found}. Не удалось прочитать {count} объекта"
-msgstr[2] "{found}. Не удалось прочитать {count} объектов"
-
-#: crates/oryn-ui/src/spares.rs
 msgctxt "tick"
 msgid "None"
 msgstr "Ничего"
@@ -2929,10 +3127,6 @@ msgid_plural "Looking at {count} folders"
 msgstr[0] "Просмотрена {count} папка"
 msgstr[1] "Просмотрено {count} папки"
 msgstr[2] "Просмотрено {count} папок"
-
-#: crates/oryn-ui/src/spares.rs
-msgid "Comparing the files, {percent}%"
-msgstr "Сравнение файлов, {percent}%"
 
 #: crates/oryn-ui/src/spares.rs
 msgid "One file of each group always stays"
@@ -3052,10 +3246,6 @@ msgstr "Скопировано"
 #: crates/oryn-ui/src/sums.rs
 msgid "Copy the checksum of {name}"
 msgstr "Скопировать контрольную сумму {name}"
-
-#: crates/oryn-ui/src/sums.rs
-msgid "The same"
-msgstr "Совпадает"
 
 #: crates/oryn-ui/src/sums.rs
 msgid "Files listed in {name}"

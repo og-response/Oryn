@@ -1170,9 +1170,11 @@ impl Window {
                 .then(|| favourite(&Place::At(open.path().into())));
             menus::folder(
                 kit,
-                favourite,
-                self.pane.view.hidden,
-                open.sizes.is_counting(),
+                menus::FolderState {
+                    favourite,
+                    hidden: self.pane.view.hidden,
+                    counts: open.sizes.is_counting(),
+                },
             )
         };
         kit.menus.open_menu(ui, at, menu);

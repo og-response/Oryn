@@ -282,6 +282,13 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::DiskSpace,
     ),
     command(
+        "ShowCompare",
+        later!("Compare folders…"),
+        Glyph::Panes,
+        &["cmd-shift-d"],
+        || Message::CompareFolders,
+    ),
+    command(
         "CalculateFolderSizes",
         later!("Count folder sizes, or stop"),
         Glyph::Sort,

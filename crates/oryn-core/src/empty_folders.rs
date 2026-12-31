@@ -24,7 +24,7 @@ pub struct Trashed {
     pub failed: Vec<(PathBuf, String)>,
 }
 
-fn is_system_file(name: &std::ffi::OsStr) -> bool {
+pub(crate) fn is_system_file(name: &std::ffi::OsStr) -> bool {
     let name = name.to_string_lossy();
     SYSTEM_FILES.iter().any(|s| s.eq_ignore_ascii_case(&name))
 }
