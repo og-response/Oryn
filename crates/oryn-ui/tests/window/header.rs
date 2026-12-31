@@ -1,13 +1,11 @@
-//! The top of the window, which is the title bar on macOS.
-
 use organza::{AccessNode, Event, Rect, Role, WindowCommand, point, size};
-use oryn_ui::{Mode, Settings, TitleBar};
+use oryn_ui::{Layout, Mode, Settings, TitleBar};
 
 use crate::stage::{COMMAND, Stage};
 
 const BUTTONS: Rect = Rect {
     x: 18.,
-    y: 17.,
+    y: 16.,
     w: 60.,
     h: 14.,
 };
@@ -23,14 +21,14 @@ fn controls(stage: &Stage) -> Vec<AccessNode> {
     let away =
         |n: &AccessNode| n.bounds.right() <= tabs.bounds.x || n.bounds.x >= tabs.bounds.right();
     nodes.retain(|n| n.parent != Some(tabs.id) || !away(n));
-    nodes.retain(|n| n.bounds.y < 96. && !matches!(n.role, Role::Group | Role::Text | Role::Image));
+    nodes.retain(|n| n.bounds.y < 88. && !matches!(n.role, Role::Group | Role::Text | Role::Image));
     nodes.sort_by(|a, b| a.bounds.x.total_cmp(&b.bounds.x));
     nodes
 }
 
 fn first(stage: &Stage) -> f32 {
     let mut nodes = controls(stage);
-    nodes.retain(|n| n.bounds.y < 48.);
+    nodes.retain(|n| n.bounds.y < 46.);
     nodes[0].bounds.x
 }
 
@@ -198,13 +196,56 @@ fn the_buttons_with_an_icon_alone_keep_their_size() {
             } else {
                 "Show sidebar"
             };
-            for label in ["New tab", "Details", side] {
+            for label in ["New tab", side] {
                 assert_eq!(is(label), (32., 30.), "{label}");
             }
+            let details = if sidebar { (34., 34.) } else { (32., 30.) };
+            assert_eq!(is("Details"), details);
             for label in ["Back", "Forward"] {
                 let back = stage.node(Role::Button, label).expect(label).bounds;
                 assert_eq!(back.w == 32., !shortcuts, "{label}: {back:?}");
             }
         }
+    }
+}
+
+#[test]
+fn the_rows_are_as_far_from_each_other_as_the_buttons_in_them() {
+    for (layout, edges) in [(Layout::Islands, [8., 8.]), (Layout::Whole, [12., 14.])] {
+        let mut stage = Stage::new(Mode::Grid);
+        let settings = Settings {
+            layout,
+            ..Settings::default()
+        };
+        stage.window.set_settings(&mut stage.ui, settings, None);
+        stage.settle();
+        let new = stage.button("New folder").bounds;
+        let view = stage
+            .node(Role::PopUpButton, "View: Grid")
+            .expect("the view")
+            .bounds;
+        let details = stage.button("Details").bounds;
+        let tab = stage.button("home").bounds;
+        assert_eq!(view.x - new.right(), 8., "{layout:?}");
+        assert_eq!(tab.y, 8., "{layout:?}");
+        assert_eq!(new.y - tab.bottom(), 8., "{layout:?}");
+        assert_eq!(1200. - details.right(), edges[0], "{layout:?}");
+        for button in [view, details] {
+            assert_eq!((button.y, button.h), (new.y, new.h), "{layout:?}");
+        }
+
+        stage.click("Hide sidebar");
+        let around = |stage: &Stage, label: &str| {
+            let button = stage.button(label);
+            let nodes = stage.ui.access_tree();
+            let capsule = nodes.iter().find(|n| Some(n.id) == button.parent);
+            (button.bounds, capsule.map(|n| n.bounds))
+        };
+        let (show, _) = around(&stage, "Show sidebar");
+        let (_, tools) = around(&stage, "New folder");
+        let tools = tools.expect("the capsule of the buttons");
+        let capsule = show.bottom() + 3.;
+        assert_eq!(tools.y - capsule, 8., "{layout:?}");
+        assert_eq!(1200. - tools.right(), edges[1], "{layout:?}");
     }
 }

@@ -31,6 +31,7 @@ pub(crate) struct Kit {
 
 const SWATCH: f32 = 26.;
 const ISLAND: f32 = 14.;
+pub(crate) const CAPSULE: f32 = 36.;
 
 impl Kit {
     pub fn new(skin: Skin, icons: Icons, inbox: Inbox, keys: Keymap, captions: Captions) -> Kit {
@@ -176,12 +177,12 @@ impl Kit {
 
     pub fn capsule(&self) -> El {
         div()
-            .h(36.)
+            .h(CAPSULE)
             .flex_shrink_0()
             .flex_row()
             .items_center()
             .px(3.)
-            .rounded(18.)
+            .rounded(CAPSULE / 2.)
             .bg(self.colors.side)
             .border(1.)
             .border_color(self.colors.line)
@@ -193,6 +194,14 @@ impl Kit {
 
     pub fn rule(&self) -> f32 {
         if self.is_islands() { 0. } else { 1. }
+    }
+
+    pub fn edge(&self, own: f32) -> f32 {
+        if self.is_islands() {
+            self.layout.gap()
+        } else {
+            own
+        }
     }
 
     pub fn card(&self, el: El, color: Color) -> El {

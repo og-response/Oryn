@@ -47,7 +47,7 @@ fn the_buttons_of_the_window_are_in_its_corner_and_work() {
             stage.ui.set_viewport(size(width, 500.), 2.);
             stage.settle();
             let place = stage.node(Role::Group, WINDOW).expect("the buttons");
-            assert_eq!(place.bounds, Rect::new(width - 138., 0., 138., 48.));
+            assert_eq!(place.bounds, Rect::new(width - 138., 0., 138., 46.));
             check_buttons(&mut stage);
         }
         stage.ui.set_viewport(size(1440., 500.), 2.);
@@ -113,7 +113,7 @@ fn the_title_bar_stays_in_use_above_a_dialog() {
         stage.ui.set_viewport(size(width, height), 2.);
         stage.settle();
         let panel = open(&stage).expect("the settings").bounds;
-        assert!(panel.y >= 48. && panel.bottom() <= height, "{panel:?}");
+        assert!(panel.y >= 46. && panel.bottom() <= height, "{panel:?}");
         check_buttons(&mut stage);
         assert!(moves(&mut stage, 300., 20.));
         assert!(open(&stage).is_some(), "it closes nothing");

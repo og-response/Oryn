@@ -1,5 +1,3 @@
-//! The tabs.
-
 use std::borrow::Cow;
 use std::path::Path;
 
@@ -8,14 +6,13 @@ use organza::{AccessValue, Color, El, FONT_SEMIBOLD, NodeId, PointerButton, Role
 use oryn_words::tr;
 
 use crate::folder::Tab;
-use crate::header::{Look, ROW, beside_buttons};
+use crate::header::{GAP, Look, ROW, beside_buttons};
 use crate::icons::Glyph;
 use crate::kit::{Kit, at, line, show};
 use crate::message::Message;
-
-/// How far the row is from the left of the window.
 const EDGE: f32 = 14.;
 
+pub(crate) const TAB: f32 = 30.;
 const PINNED: f32 = 150.;
 
 pub(crate) struct Label<'a> {
@@ -55,8 +52,6 @@ impl Strip {
             show_sidebar: Slot::default(),
         }
     }
-
-    /// The row, with the way back at its start if it is here.
     pub fn el(&self, steps: Option<El>) -> El {
         let kit = &self.kit;
         let tabs = div()
@@ -73,9 +68,9 @@ impl Strip {
             .flex_shrink_0()
             .flex_row()
             .items_center()
-            .gap(8.);
+            .gap(GAP);
         let row = match self.look {
-            Look::Plain => row.px(12.).children(steps).child(tabs.gap(4.)),
+            Look::Plain => row.px(kit.edge(12.)).children(steps).child(tabs.gap(4.)),
             Look::Capsules => {
                 let sidebar = kit.icon_button(
                     Glyph::Sidebar,
@@ -83,7 +78,7 @@ impl Strip {
                     tr!("Show sidebar"),
                     Message::ToggleSidebar,
                 );
-                row.px(EDGE)
+                row.px(kit.edge(EDGE))
                     .children(steps)
                     .child(
                         kit.capsule()
@@ -100,26 +95,19 @@ impl Strip {
         };
         kit.captions.end_row(kit, row.child(new))
     }
-
-    /// Leaves the buttons of macOS free, which are over the sidebar when there is one.
     pub fn leave_room(&self, ui: &mut Ui) {
         if self.look == Look::Capsules {
-            let room = beside_buttons(ui, EDGE);
+            let room = beside_buttons(ui, self.kit.edge(EDGE));
             ui.set_style(at(&self.root), |s| {
                 s.padding.left = LengthPercentage::Length(room);
             });
         }
     }
-
-    /// Offers the sidebar when it is hidden and has room.
     pub fn offer_sidebar(&self, ui: &mut Ui, offer: bool) {
         if let Some(button) = self.show_sidebar.get() {
             show(ui, button, Display::Flex, offer);
         }
     }
-
-    /// Shows the tabs of the pane with this list of files, by their labels and
-    /// with the one at `current` in front. One tab alone cannot be closed.
     pub fn show(&self, ui: &mut Ui, list: NodeId, labels: &[Label], current: usize) {
         let strip = at(&self.tabs);
         ui.clear_children(strip);
@@ -128,8 +116,6 @@ impl Strip {
             ui.append(strip, self.tab(list, index, label, on, labels.len() > 1));
         }
     }
-
-    /// Whether the whole tab at `index` is in view.
     pub fn shows(&self, ui: &Ui, index: usize) -> bool {
         let strip = at(&self.tabs);
         let tab = ui
@@ -139,11 +125,8 @@ impl Strip {
         let (Some(tab), Some(view)) = (tab, ui.bounds(strip)) else {
             return false;
         };
-        // An edge may be rounded to a pixel.
         tab.x > view.x - 1. && tab.right() < view.right() + 1.
     }
-
-    /// Scrolls to the tab at `index`, once the tabs are laid out.
     pub fn reveal(&self, ui: &mut Ui, index: usize) {
         if let Some(&tab) = ui.children(at(&self.tabs)).get(index) {
             ui.reveal(tab);
@@ -154,7 +137,7 @@ impl Strip {
         let Label { text, pinned } = label;
         let (kit, colors) = (&self.kit, &self.kit.colors);
         let (width, height, radius, fill) = match self.look {
-            Look::Plain => (150., 30., 8., colors.field),
+            Look::Plain => (150., TAB, 8., colors.field),
             Look::Capsules => (146., 28., 14., colors.segment),
         };
         let closes = closes && !pinned;
@@ -188,7 +171,6 @@ impl Strip {
         div()
             .flex_row()
             .items_center()
-            // When there is no room for more of them, they scroll.
             .when(!pinned, |el| el.w(width).min_w(90.))
             .when(*pinned, |el| el.max_w(PINNED).flex_shrink_0())
             .h(height)

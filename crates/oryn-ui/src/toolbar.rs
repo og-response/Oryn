@@ -7,7 +7,7 @@ use oryn_words::{later, tr, translated};
 
 use crate::carry::leads_to;
 use crate::folder::{Crumb, Open, Travel};
-use crate::header::Look;
+use crate::header::{GAP, Look};
 use crate::icons::Glyph;
 use crate::kit::{Kit, at, enable, line, show};
 use crate::message::Message;
@@ -152,17 +152,18 @@ impl Toolbar {
             .flex_shrink_0()
             .flex_row()
             .items_center()
-            .gap(8.)
+            .gap(GAP)
+            .pt(self.look.above_toolbar())
+            .pb(GAP)
             .children(steps)
             .child(path)
             .child(tools);
         match self.look {
             Look::Plain => row
-                .h(52.)
-                .px(12.)
+                .px(kit.edge(12.))
                 .border_b(kit.rule())
                 .border_color(kit.colors.line),
-            Look::Capsules => row.h(48.).px(14.),
+            Look::Capsules => row.px(kit.edge(14.)),
         }
     }
 

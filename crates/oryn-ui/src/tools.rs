@@ -99,11 +99,11 @@ impl Tools {
                 let row = div().flex_1().flex_row().items_center().child(self.group());
                 if plain {
                     row.h(52.)
-                        .px(12.)
+                        .px(self.kit.edge(12.))
                         .border_t(self.kit.rule())
                         .border_color(colors.line)
                 } else {
-                    row.h(48.).px(14.)
+                    row.h(48.).px(self.kit.edge(14.))
                 }
             }
             ToolbarPlace::Left | ToolbarPlace::Right => {
@@ -228,9 +228,11 @@ impl Tools {
             let icon = self.kit.icon(glyph, 17.);
             return self.button(label, message).child(icon);
         }
-        self.kit
-            .icon_button(glyph, 17., label, message)
-            .rounded(self.look.round(7.))
+        let button = self.kit.icon_button(glyph, 17., label, message);
+        match self.look {
+            Look::Plain => button.size(HEIGHT).rounded(9.),
+            Look::Capsules => button.rounded(self.look.round(9.)),
+        }
     }
 
     pub fn fit(&self, ui: &mut Ui, word: bool, keys: bool, panes: bool, details: bool) {

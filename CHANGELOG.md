@@ -29,6 +29,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New file (Shift+F7), Duplicate (Shift+F5) and New folder with the selection are back. The new folder is named after what the names of the files have in common, and Undo takes back each of the three. (#511)
 - Files can be selected by a pattern such as `*.png`, by their extension, and one by one with Space again, and the selection can be inverted. Space marks a file and goes to the next one, and the arrows then move a frame without losing what is marked. (#510)
 
+### Changed
+- The rows at the top of the window are closer together. The space between the tabs and the path is now the same as between the buttons, the path begins where the files below it begin, and Details is as high as the buttons beside it.
+
 ## [0.2.0] - 2026-12-31
 
 ### Added
