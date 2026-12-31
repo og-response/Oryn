@@ -68,7 +68,12 @@ F3 or Ctrl+Y, or Quick View in the menu of a file, shows what is in the selected
 - Text and code have line numbers, and code has colours. Oryn finds out the encoding of a text by itself: UTF-8, UTF-16 or an older one such as Windows-1251.
 - Pictures are fitted to the window and never enlarged. Their width and height in pixels stand at the top.
 - Markdown is shown as a page. Ctrl+R or R shows its source, and the page again. HTML in it is shown as it is written.
-- Tab shows the bytes of any file, and goes back. A file that is neither a text nor a picture starts with its bytes.
+- A PDF is shown page by page, and only the pages near the view are drawn. The line at the bottom says which page it is.
+- Word, PowerPoint, OpenDocument and RTF documents show their text, without pictures and layout. Excel and OpenDocument sheets are shown as tables, with a button for each sheet: up to 24 sheets of 2,000 rows and 64 columns.
+- Sound plays in the panel: MP3, WAV, FLAC, OGG and M4A. The button or Space plays and stops it, and the slider or Shift+Left and Shift+Right go to another place. It never starts by itself, and ends when Quick View closes or goes to another file.
+- A video shows one picture of it, its length and its size in pixels. The button or Space opens it in its own app. On Linux the picture comes from `ffmpegthumbnailer` or `totem-video-thumbnailer`, or from those that the file manager of the desktop has kept.
+- PDFs, documents, sound and the facts of videos are read by a separate process that may use up to 2 GB of memory and has 20 seconds. A file that is damaged, or made to do harm, ends only this process, and Quick View says why the file is not shown.
+- Tab shows the bytes of any file, and goes back. A file that is none of these starts with its bytes.
 - Of a long file only the beginning is shown, and a line at the bottom says how much: 1 MB of a text, 131 KB of a Markdown page and 262 KB of bytes.
 - A file that changes while it is shown is read again. When it goes, Quick View says so.
 - In the results of a search it works as in a folder. A file that changes there is read again only when it is opened again or when the arrows come back to it.
@@ -116,6 +121,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, the tools (find and replace, Git, comparing folders, duplicates, checksums, disk space and the rest), the command palette, all other settings, your own commands and keys, and making and changing tags. Quick View does not show PDF and office documents yet, plays no sound or video, and does not edit files.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, the tools (find and replace, Git, comparing folders, duplicates, checksums, disk space and the rest), the command palette, all other settings, your own commands and keys, and making and changing tags. Quick View does not edit files yet.
 
 Your settings, tags, favourites and saved servers stay on the disk.

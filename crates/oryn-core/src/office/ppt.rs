@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use super::compound::{sniff, u16_at, u32_at, utf16, Compound};
-use super::{slide_heading, OfficeDoc, OfficeReader, OoxmlReader, MAX_PARAGRAPHS};
+use super::{damaged, slide_heading, OfficeDoc, OfficeReader, OoxmlReader, MAX_PARAGRAPHS};
 use crate::services::ServiceResult;
 
 const SLIDE: u16 = 0x03ee;
@@ -29,12 +29,8 @@ impl OfficeReader for PowerPointReader {
             return OoxmlReader.read(path);
         }
         let mut file = Compound::open(path)?;
-        let stream = file
-            .stream("PowerPoint Document")
-            .ok_or_else(|| anyhow::anyhow!("this file has no PowerPoint slides in it"))?;
-        let current = file
-            .stream("Current User")
-            .ok_or_else(|| anyhow::anyhow!("this presentation's slide index is missing"))?;
+        let stream = file.stream("PowerPoint Document").ok_or_else(damaged)?;
+        let current = file.stream("Current User").ok_or_else(damaged)?;
         Ok(OfficeDoc::text("ppt", slide_text(&stream, &current)?))
     }
 }
@@ -198,8 +194,7 @@ fn live_slides(stream: &[u8], current_user: &[u8]) -> Option<Slides> {
 }
 
 fn slide_text(stream: &[u8], current_user: &[u8]) -> ServiceResult<Vec<String>> {
-    let slides = live_slides(stream, current_user)
-        .ok_or_else(|| anyhow::anyhow!("this presentation's slide index is damaged"))?;
+    let slides = live_slides(stream, current_user).ok_or_else(damaged)?;
     Ok(slides.paragraphs())
 }
 
@@ -325,10 +320,10 @@ mod tests {
         assert_eq!(doc.paragraphs[1], "Beta");
         compound_file(&path, &[("PowerPoint Document", &deck())]);
         let err = read_office(&path).unwrap_err().to_string();
-        assert_eq!(err, "this presentation's slide index is missing");
+        assert_eq!(err, crate::office::damaged().to_string());
         compound_file(&path, &[("Pictures", b"x")]);
         let err = read_office(&path).unwrap_err().to_string();
-        assert!(err.contains("no PowerPoint slides"), "got: {err}");
+        assert!(err.contains("damaged"), "got: {err}");
         let zip = dir.path().join("x.pps");
         std::fs::write(&zip, b"PK\x03\x04").unwrap();
         assert!(read_office(&zip).is_err());
@@ -413,7 +408,7 @@ mod tests {
 
     fn damaged(stream: &[u8], current: &[u8]) {
         let err = slide_text(stream, current).unwrap_err().to_string();
-        assert_eq!(err, "this presentation's slide index is damaged");
+        assert_eq!(err, super::damaged().to_string());
     }
 
     #[test]

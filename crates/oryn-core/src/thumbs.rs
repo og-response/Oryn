@@ -104,6 +104,13 @@ impl Cache {
         self.dir.join(key.file_name())
     }
 
+    pub fn room(&self) -> io::Result<PathBuf> {
+        make_private(&self.dir)?;
+        let write = WRITES.fetch_add(1, Ordering::Relaxed);
+        let name = format!("new-{}-{write}.png", std::process::id());
+        Ok(self.dir.join(name))
+    }
+
     pub fn holds(&self, file: &Path) -> bool {
         file.parent().is_some_and(|folder| {
             folder == self.dir || same_file::is_same_file(folder, &self.dir).unwrap_or(false)

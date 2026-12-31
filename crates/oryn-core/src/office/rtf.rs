@@ -2,7 +2,9 @@ use std::path::Path;
 
 use encoding_rs::Encoding;
 
-use super::{OfficeDoc, OfficeReader, MAX_PARAGRAPHS};
+use oryn_words::tr;
+
+use super::{damaged, OfficeDoc, OfficeReader, MAX_PARAGRAPHS};
 use crate::services::ServiceResult;
 
 const MAX_BYTES: u64 = 32 * 1024 * 1024;
@@ -48,11 +50,11 @@ impl OfficeReader for RtfReader {
 
     fn read(&self, path: &Path) -> ServiceResult<OfficeDoc> {
         if std::fs::metadata(path)?.len() > MAX_BYTES {
-            anyhow::bail!("this RTF file is too large to preview");
+            anyhow::bail!(tr!("This document is too large to show"));
         }
         let data = std::fs::read(path)?;
         if !data.starts_with(b"{\\rtf") {
-            anyhow::bail!("this is not an RTF document");
+            return Err(damaged());
         }
         Ok(OfficeDoc::text("rtf", rtf_paragraphs(&data)))
     }
@@ -404,7 +406,7 @@ mod tests {
         assert_eq!(doc.paragraphs, vec!["Hi"]);
         std::fs::write(&path, b"plain").unwrap();
         let err = read_office(&path).unwrap_err().to_string();
-        assert!(err.contains("not an RTF document"), "got: {err}");
+        assert!(err.contains("damaged"), "got: {err}");
     }
 
     #[test]
