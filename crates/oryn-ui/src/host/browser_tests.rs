@@ -2032,14 +2032,14 @@ fn show_in_folder_goes_to_the_very_folder_or_says_that_it_is_gone() {
         send.send(hit).unwrap();
     }
     desk.wait_for("Searching… 2 items");
-    desk.press("home");
-    desk.click("Show in Folder");
     if !WINDOWS {
+        desk.press("home");
+        desk.click("Show in Folder");
         desk.wait_for("Cannot open");
         assert!(!desk.shows("b.txt"));
         assert_eq!(desk.browser.window.path(), Some(&gone[..]));
+        desk.press("cmd-w");
     }
-    desk.press("cmd-w");
     desk.press("end");
     desk.click("Show in Folder");
     wait_until(&mut desk, "the folder", |desk| {

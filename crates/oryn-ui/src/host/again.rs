@@ -19,14 +19,15 @@ pub fn look_again(asked: LookAgain) -> Vec<FoundHit> {
     let root = PathBuf::from(folded(&folder));
     let mut seen = HashSet::new();
     let look = |found: FoundHit| {
-        let mut now = ways.follow(found);
+        let was_there = found.there;
+        let (mut now, moved) = ways.follow(found);
         let parent = PathBuf::from(folded(&now.hit.parent));
         let is_below = if here {
             parent == root
         } else {
             parent.starts_with(&root)
         };
-        now.there = !now.thrown && is_below && read(&mut now.hit);
+        now.there = !now.thrown && (is_below || was_there && !moved) && read(&mut now.hit);
         now.there = now.there && seen.insert(parent.join(folded(&now.hit.name)));
         now
     };
@@ -53,9 +54,9 @@ impl<'a> Ways<'a> {
         next.min().copied()
     }
 
-    fn follow(&self, mut found: FoundHit) -> FoundHit {
+    fn follow(&self, mut found: FoundHit) -> (FoundHit, bool) {
         if self.went.is_empty() {
-            return found;
+            return (found, false);
         }
         let start = Path::new(&found.hit.parent).join(&found.hit.name);
         let (mut path, mut after) = (start.clone(), 0);
@@ -68,16 +69,15 @@ impl<'a> Ways<'a> {
             found.thrown = way.thrown;
             after = index + 1;
         }
-        if path != start
-            && let (Some(parent), Some(name)) = (path.parent(), path.file_name())
-        {
+        let moved = path != start;
+        if moved && let (Some(parent), Some(name)) = (path.parent(), path.file_name()) {
             let name = name.to_string_lossy().into_owned();
             found.hit.parent = parent.to_string_lossy().into();
             let was_dotted = found.hit.name.starts_with('.');
             found.hit.hidden = name.starts_with('.') || found.hit.hidden && !was_dotted;
             found.hit.name = name;
         }
-        found
+        (found, moved)
     }
 }
 

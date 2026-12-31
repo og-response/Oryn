@@ -143,10 +143,39 @@ fn a_file_is_listed_once_and_only_where_the_search_looked() {
     let twice = [&scene.found[..], &scene.found[..1]].concat();
     let found = look(&scene.room, &twice, Vec::new());
     assert_eq!(shown(&scene.room, &found), ["In/a", "In/x/a"]);
+}
+
+#[test]
+fn a_file_that_goes_into_a_folder_below_leaves_a_search_in_one_folder() {
+    let scene = Scene::new(&["In/a", "In/b", "In/x/"], &["In/a", "In/b"]);
+    let look = |found: Vec<FoundHit>, went| {
+        look_again(LookAgain {
+            ticket: 1,
+            folder: scene.room.at("In").to_string_lossy().into_owned(),
+            here: true,
+            found,
+            went,
+        })
+    };
+    let went = Went {
+        from: scene.room.at("In/a"),
+        to: scene.room.at("In/x/a"),
+        thrown: false,
+    };
+    fs::rename(&went.from, &went.to).expect("it goes");
+    let found = look(scene.found.clone(), vec![went]);
+    assert_eq!(shown(&scene.room, &found), ["In/b"]);
+    let found = look(found, Vec::new());
+    assert_eq!(shown(&scene.room, &found), ["In/b"], "it stays away");
+}
+
+#[test]
+fn a_file_that_stays_is_not_lost_when_its_folder_is_written_in_another_way() {
+    let scene = Scene::new(&["In/a"], &["In/a"]);
     let found = look_again(LookAgain {
         ticket: 1,
-        folder: scene.room.at("In").to_string_lossy().into_owned(),
-        here: true,
+        folder: "/another/name/of/it".into(),
+        here: false,
         found: scene.found.clone(),
         went: Vec::new(),
     });
