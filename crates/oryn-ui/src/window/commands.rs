@@ -10,6 +10,7 @@ use crate::message::Message;
 use crate::palette::{Entry, InPalette, Palette, Picked};
 use crate::parts::is_first_part;
 use crate::programs::{OwnCommand, ProgramsDialog, RunAt};
+use crate::settings::Removal;
 use crate::shortcuts::{ShortcutChange, Shortcuts};
 use crate::shortcuts_dialog::ShortcutsDialog;
 use crate::work::{FoundPath, Work};
@@ -30,11 +31,11 @@ impl Window {
             | Message::Rename
             | Message::Compress
             | Message::CompressAs
-            | Message::Trash
             | Message::Delete
             | Message::Properties
             | Message::Checksums
             | Message::ClearSelection => count > 0,
+            Message::Trash => count > 0 && self.settings.removal != Removal::ForGood,
             Message::ShowInFolder => results && count == 1,
             Message::Paste { .. } | Message::NewFolder => jobs::can_change(open),
             Message::Extract => jobs::are_archives(open),

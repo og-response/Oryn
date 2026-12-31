@@ -113,6 +113,7 @@ fn the_switch_gives_each_pane_its_path_at_once_and_takes_it_away() {
     set(&mut stage, false);
     let before = all(&stage);
     stage.show_settings(Settings::default());
+    stage.show_section("Sidebar and toolbar");
     for on in [true, false] {
         let switch = stage.node(Role::Switch, "Path bar in each pane");
         let switch = switch.expect("the switch");

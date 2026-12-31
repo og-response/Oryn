@@ -341,6 +341,23 @@ impl Stage {
         });
     }
 
+    pub fn show_programs(&mut self, settings: Settings) {
+        self.show_settings(settings);
+        self.show_section("Programs and keys");
+    }
+
+    pub fn show_bars(&mut self) {
+        self.key_with(",", COMMAND);
+        self.show_section("Sidebar and toolbar");
+    }
+
+    pub fn show_section(&mut self, label: &str) {
+        let tabs = self.node(Role::Group, "Sections").expect("the sections");
+        let mut tree = self.ui.access_tree().into_iter();
+        let tab = tree.find(|n| n.label == label && tabs.bounds.contains(n.bounds.center()));
+        self.click_at(tab.expect(label).bounds.center());
+    }
+
     /// Opens the Settings panel with these values.
     pub fn show_settings(&mut self, settings: Settings) {
         self.window.set_settings(&mut self.ui, settings, None);

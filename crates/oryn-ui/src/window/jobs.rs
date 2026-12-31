@@ -23,6 +23,7 @@ use crate::rights::RightsPart;
 use crate::saved::KnownSearch;
 use crate::search::{Search, SearchDialog};
 use crate::send::SendDialog;
+use crate::settings::Removal;
 use crate::spares::What;
 use crate::status::Offers;
 use crate::troubles::TroublesDialog;
@@ -316,7 +317,11 @@ impl Window {
             Message::CompressAs if some => return self.ask_how(ui),
             Message::SplitFile => return self.ask_size(ui),
             Message::JoinFiles => return self.join_parts(ui),
-            Message::Trash if some => Work::Trash(open.selected()),
+            Message::Trash if some => match self.settings.removal {
+                Removal::Trash => Work::Trash(open.selected()),
+                Removal::AskThenTrash => return self.ask_to_trash(ui),
+                Removal::ForGood => return self.ask_to_delete(ui),
+            },
             Message::Delete if some => return self.ask_to_delete(ui),
             Message::Properties if some => return self.open_properties(ui),
             Message::Checksums if some => return self.open_sums(ui),
@@ -515,6 +520,12 @@ impl Window {
         let taken = Taken::new(&open.entries, self.pane.view.hidden, elsewhere);
         let dialog = PackDialog::open(ui, &self.parts.kit, files, &stem, taken);
         self.jobs.dialog = Some(Dialog::Pack(dialog));
+    }
+
+    fn ask_to_trash(&mut self, ui: &mut Ui) {
+        let files = self.pane.open().selected();
+        let dialog = DeleteDialog::trash(ui, &self.parts.kit, files);
+        self.jobs.dialog = Some(Dialog::Delete(dialog));
     }
 
     fn ask_size(&mut self, ui: &mut Ui) {

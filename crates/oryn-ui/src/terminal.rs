@@ -28,6 +28,8 @@ pub trait Shell {
     fn go_to(&self, ui: &mut Ui, folder: &Path) -> bool;
 
     fn runs_program(&self) -> bool;
+
+    fn dress(&self, ui: &mut Ui, theme: &organza_widgets::Theme);
 }
 
 pub type Ended = Box<dyn Fn(&mut Ui, Option<String>)>;
@@ -38,6 +40,15 @@ pub struct Order<'a> {
     pub closes: Box<dyn Fn(&Key) -> bool>,
     pub close: Box<dyn Fn(&mut Ui)>,
     pub ended: Ended,
+}
+
+fn colours(kit: &Kit) -> organza_widgets::Theme {
+    organza_widgets::Theme {
+        surface: kit.colors.window,
+        border: kit.colors.window,
+        radius: 0.,
+        ..kit.widgets.clone()
+    }
 }
 
 #[derive(Default)]
@@ -95,12 +106,7 @@ impl Drawer {
             let keys = kit.keys.clone();
             let shell = shells.start(Order {
                 folder: folder.map(Path::new),
-                theme: organza_widgets::Theme {
-                    surface: kit.colors.window,
-                    border: kit.colors.window,
-                    radius: 0.,
-                    ..kit.widgets.clone()
-                },
+                theme: colours(kit),
                 closes: Box::new(move |key| keys.message(key) == Some(Message::ToggleTerminal)),
                 close: Box::new(move |ui| close.send(ui, Message::ToggleTerminal)),
                 ended: Box::new(move |ui, why| ended.send(ui, Message::TerminalEnded(why))),
@@ -125,8 +131,11 @@ impl Drawer {
         ui.clear_children(at(&self.slot));
     }
 
-    pub fn come_back(&self, ui: &mut Ui) {
+    pub fn come_back(&self, ui: &mut Ui, kit: &Kit) {
         self.furnish(ui);
+        if let Some(shell) = &self.shell {
+            shell.dress(ui, &colours(kit));
+        }
         show(ui, at(&self.slot), Display::Flex, self.shown);
     }
 

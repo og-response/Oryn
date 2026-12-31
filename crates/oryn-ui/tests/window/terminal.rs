@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use organza::{AccessValue, EditCommand, El, Key, Role, Ui, size};
 use organza_terminal::Terminal;
-use oryn_ui::{Mode, Order, Shell, Shells, Unfinished, Work};
+use oryn_ui::{Mode, Order, Settings, Shell, Shells, Theme, Unfinished, Work};
 
 use crate::stage::{COMMAND, Stage};
 
@@ -14,6 +14,7 @@ type Closes = Box<dyn Fn(&Key) -> bool>;
 
 #[derive(Default)]
 struct Pretended {
+    worn: RefCell<Vec<organza::Color>>,
     started: RefCell<Vec<Option<PathBuf>>>,
     went: RefCell<Vec<PathBuf>>,
     typed: RefCell<String>,
@@ -61,6 +62,10 @@ impl Shell for Shown {
 
     fn runs_program(&self) -> bool {
         self.1.runs.get()
+    }
+
+    fn dress(&self, _: &mut Ui, theme: &organza_widgets::Theme) {
+        self.1.worn.borrow_mut().push(theme.background);
     }
 }
 
@@ -304,4 +309,24 @@ fn the_terminal_is_a_command_whose_key_can_be_changed() {
     stage.send_key("f10");
     stage.settle();
     assert!(!is_open(&stage));
+}
+
+#[test]
+fn a_terminal_that_runs_takes_the_colours_that_are_chosen() {
+    let (mut stage, shell) = stage();
+    toggle(&mut stage);
+    types(&mut stage, "ls");
+    let mut worn = Vec::new();
+    for theme in [Theme::Light, Theme::Dark] {
+        let settings = Settings {
+            theme: Some(theme),
+            ..Settings::default()
+        };
+        stage.window.set_settings(&mut stage.ui, settings, None);
+        stage.settle();
+        assert!(is_open(&stage));
+        worn.push(shell.worn.take().pop().expect("its colours"));
+    }
+    assert_ne!(worn[0], worn[1]);
+    assert_eq!(shell.started.take().len(), 1, "it is the same shell");
 }

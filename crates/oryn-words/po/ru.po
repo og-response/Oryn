@@ -1518,6 +1518,18 @@ msgstr "Удалить {what} навсегда?"
 msgid "Delete"
 msgstr "Удалить"
 
+#: crates/oryn-ui/src/delete.rs
+msgid "Move to {trash}"
+msgstr "Переместить в Корзину"
+
+#: crates/oryn-ui/src/delete.rs
+msgid "Move to {trash}?"
+msgstr "Переместить в Корзину?"
+
+#: crates/oryn-ui/src/delete.rs
+msgid "Move {what} to {place}"
+msgstr "Переместить {what} в «{place}»"
+
 #: crates/oryn-ui/src/details.rs
 msgid "Size"
 msgstr "Размер"
@@ -1962,22 +1974,6 @@ msgstr "Файловая система"
 #: crates/oryn-ui/src/host/browser.rs
 msgid "Home"
 msgstr "Домашняя папка"
-
-#: crates/oryn-ui/src/host/browser.rs
-msgid "Favourites"
-msgstr "Избранное"
-
-#: crates/oryn-ui/src/host/browser.rs
-msgid "Disks and servers"
-msgstr "Диски и серверы"
-
-#: crates/oryn-ui/src/host/browser.rs
-msgid "Saved searches"
-msgstr "Сохранённые поиски"
-
-#: crates/oryn-ui/src/host/browser.rs
-msgid "Tags"
-msgstr "Теги"
 
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Copying {count} item to {place}"
@@ -2633,10 +2629,6 @@ msgstr "Есть только у части файлов"
 #: crates/oryn-ui/src/menus.rs
 msgid "Selected files"
 msgstr "Выбранные файлы"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "Move to {trash}"
-msgstr "Переместить в Корзину"
 
 #: crates/oryn-ui/src/menus.rs
 msgid "Results"
@@ -3394,113 +3386,209 @@ msgstr "Сверху"
 msgid "Bottom"
 msgstr "Снизу"
 
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel.rs
 msgid "Language"
 msgstr "Язык"
 
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel.rs
 msgid "What Oryn is written in."
 msgstr "На каком языке показан Oryn."
 
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Theme"
+msgstr "Тема"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "The colours of the window."
+msgstr "Цвета окна."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Colour"
+msgstr "Цвет"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Of folders, buttons and what is selected."
+msgstr "Папок, кнопок и того, что выбрано."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Makes all words and buttons larger or smaller."
+msgstr "Делает весь текст и кнопки крупнее или мельче."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Folders first"
+msgstr "Папки в начале"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Whether folders come before files, whatever the sort."
+msgstr "Идут ли папки перед файлами при любой сортировке."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Always"
+msgstr "Всегда"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Except by date"
+msgstr "Кроме как по дате"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Never"
+msgstr "Никогда"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "When you delete files"
+msgstr "При удалении файлов"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Before files are deleted for good, Oryn always asks."
+msgstr "Перед удалением навсегда Oryn всегда спрашивает."
+
+#: crates/oryn-ui/src/settings_panel.rs
 msgid "Look for updates"
 msgstr "Проверять обновления"
 
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel.rs
 msgid "When Oryn starts, and every four hours while it is open."
 msgstr "При запуске Oryn и каждые четыре часа, пока он открыт."
 
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel.rs
 msgid "This Oryn does not look for updates. It never does while the environment variable ORYN_NO_UPDATE_CHECK is set."
 msgstr "Этот Oryn не проверяет обновления. Так всегда, пока задана переменная среды ORYN_NO_UPDATE_CHECK."
 
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel.rs
 msgid "Compare files with"
 msgstr "Сравнение файлов"
 
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel.rs
 msgid "Opens two files that differ."
 msgstr "Открывает два файла, если они различаются."
 
-#: crates/oryn-ui/src/settings.rs
-msgid "Oryn is looking for programs."
-msgstr "Oryn ищет программы."
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Position of the toolbar"
+msgstr "Место панели инструментов"
 
-#: crates/oryn-ui/src/settings.rs
-msgid "Oryn found no program. You can enter a command."
-msgstr "Oryn не нашёл программу. Можно ввести команду."
-
-#: crates/oryn-ui/src/settings.rs
-msgid "The two files come at its end."
-msgstr "Два файла добавятся в её конец."
-
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel.rs
 msgid "Where the buttons of the toolbar are. The path and the search do not move with them."
 msgstr "Где находятся кнопки панели инструментов. Путь и поиск не перемещаются вместе с ними."
 
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel.rs
 msgid "Show shortcuts"
 msgstr "Показывать сочетания клавиш"
 
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel.rs
 msgid "On the buttons of the toolbar that have one."
 msgstr "На кнопках панели инструментов, у которых они есть."
 
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel.rs
 msgid "Path bar in each pane"
 msgstr "Строка пути в каждой панели"
 
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel.rs
 msgid "With two panes, each has its own path above its files. The search stays at the top."
 msgstr "Если панелей две, у каждой свой путь над файлами. Поиск остаётся сверху."
 
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel.rs
 msgid "Always count folder sizes"
 msgstr "Всегда считать размеры папок"
 
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel.rs
 msgid "The list shows how much is in each folder. In large folders it takes a while."
 msgstr "Список показывает, сколько занимает каждая папка. В больших папках это требует времени."
 
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel.rs
 msgid "Which key does what."
 msgstr "Какая клавиша что делает."
 
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel.rs
 msgid "Programs to start with the selected files."
 msgstr "Программы, которые запускаются с выбранными файлами."
 
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "In the sidebar."
+msgstr "На боковой панели."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Appearance"
+msgstr "Оформление"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Sidebar and toolbar"
+msgstr "Панели"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Programs and keys"
+msgstr "Программы и клавиши"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Updates"
+msgstr "Обновления"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Sections"
+msgstr "Разделы"
+
+#: crates/oryn-ui/src/settings_panel.rs
 msgid "As the system ({language})"
 msgstr "Как в системе ({language})"
 
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "As the system"
+msgstr "Как в системе"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Light"
+msgstr "Светлая"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Dark"
+msgstr "Тёмная"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Ask, then move to {trash}"
+msgstr "Спросить и переместить в Корзину"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Delete permanently"
+msgstr "Удалить навсегда"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Change…"
+msgstr "Изменить…"
+
+#: crates/oryn-ui/src/settings_panel/compare.rs
+msgid "Oryn is looking for programs."
+msgstr "Oryn ищет программы."
+
+#: crates/oryn-ui/src/settings_panel/compare.rs
+msgid "Oryn found no program. You can enter a command."
+msgstr "Oryn не нашёл программу. Можно ввести команду."
+
+#: crates/oryn-ui/src/settings_panel/compare.rs
+msgid "The two files come at its end."
+msgstr "Два файла добавятся в её конец."
+
+#: crates/oryn-ui/src/settings_panel/compare.rs
 msgid "Command"
 msgstr "Команда"
 
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel/compare.rs
 msgid "Automatic"
 msgstr "Автоматически"
 
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel/compare.rs
 msgid "None found"
 msgstr "Не найдено"
 
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel/compare.rs
 msgid "Automatic ({program})"
 msgstr "Автоматически ({program})"
 
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel/compare.rs
 msgid "{program} (not found)"
 msgstr "{program} (не найдена)"
 
-#: crates/oryn-ui/src/settings.rs
+#: crates/oryn-ui/src/settings_panel/compare.rs
 msgid "Own command"
 msgstr "Своя команда"
-
-#: crates/oryn-ui/src/settings.rs
-msgid "Change…"
-msgstr "Изменить…"
 
 #: crates/oryn-ui/src/shortcuts.rs
 msgid "This key quits Oryn"
@@ -3557,6 +3645,22 @@ msgstr "Убрать сочетание для «{name}»"
 #: crates/oryn-ui/src/shortcuts_dialog.rs
 msgid "Reset the shortcut of {name}"
 msgstr "Сбросить сочетание для «{name}»"
+
+#: crates/oryn-ui/src/sidebar.rs
+msgid "Favourites"
+msgstr "Избранное"
+
+#: crates/oryn-ui/src/sidebar.rs
+msgid "Disks and servers"
+msgstr "Диски и серверы"
+
+#: crates/oryn-ui/src/sidebar.rs
+msgid "Saved searches"
+msgstr "Сохранённые поиски"
+
+#: crates/oryn-ui/src/sidebar.rs
+msgid "Tags"
+msgstr "Теги"
 
 #: crates/oryn-ui/src/sidebar.rs
 msgid "{free} free of {total}"
@@ -3863,6 +3967,30 @@ msgstr "Корзина"
 msgid "Trash"
 msgstr "Корзина"
 
+#: crates/oryn-ui/src/theme.rs
+msgid "Blue"
+msgstr "Синий"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Ocean"
+msgstr "Морской"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Orange"
+msgstr "Оранжевый"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Green"
+msgstr "Зелёный"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Purple"
+msgstr "Фиолетовый"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Grey"
+msgstr "Серый"
+
 #: crates/oryn-ui/src/tiles.rs
 msgid "This folder cannot be read"
 msgstr "Эту папку нельзя прочитать"
@@ -4044,10 +4172,6 @@ msgstr "Повторите поиск, чтобы найти скрытые фа
 #: crates/oryn-ui/src/window/carry.rs
 msgid "Files cannot be put here"
 msgstr "Сюда нельзя поместить файлы"
-
-#: crates/oryn-ui/src/window/carry.rs
-msgid "Move {what} to {place}"
-msgstr "Переместить {what} в «{place}»"
 
 #: crates/oryn-ui/src/window/carry.rs
 msgid "Copy {what} to {place}"
