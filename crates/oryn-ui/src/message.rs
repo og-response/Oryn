@@ -15,6 +15,7 @@ use crate::contents::Way;
 use crate::folder::Place;
 use crate::pack::{Format, Level};
 use crate::palette::InPalette;
+use crate::path_form::PathForm;
 use crate::programs::ProgramEdit;
 use crate::quick::Act;
 use crate::remake::Reshape;
@@ -135,6 +136,7 @@ pub(crate) enum Message {
     /// Ask for the name of a new folder, or for new names for the selected files.
     NewFolder,
     NewFile,
+    CopyPath(PathForm),
     Gather,
     Duplicate,
     Rename,
@@ -317,7 +319,7 @@ impl Message {
             Message::Copy { moves } | Message::Send { moves } => !moves,
             Message::Undo | Message::UndoThis | Message::TryAgain => true,
             Message::OpenTags(_) | Message::ToggleTag(_) | Message::ToggleFavourite(None) => false,
-            Message::CompareFiles | Message::OpenSearch => false,
+            Message::CompareFiles | Message::OpenSearch | Message::CopyPath(_) => false,
             Message::Checksums | Message::FindDuplicates | Message::FindEmptyFolders => false,
             Message::DiskSpace | Message::CountFolders | Message::CompareFolders => false,
             Message::ReplaceText | Message::OpenGit | Message::OpenHistory => false,

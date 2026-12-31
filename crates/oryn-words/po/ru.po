@@ -1184,6 +1184,38 @@ msgid "Duplicate"
 msgstr "Дублировать"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Copy the path"
+msgstr "Скопировать путь"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the name"
+msgstr "Скопировать имя"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the name without its ending"
+msgstr "Скопировать имя без расширения"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the path of the folder it is in"
+msgstr "Скопировать путь к папке файла"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the path in quotes"
+msgstr "Скопировать путь в кавычках"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the path as a file URL"
+msgstr "Скопировать путь как ссылку file://"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the path with forward slashes"
+msgstr "Скопировать путь с прямыми косыми чертами"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the path from the folder of the other pane"
+msgstr "Скопировать путь от папки в другой панели"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "Move to Recycle Bin"
 msgstr "Переместить в Корзину"
 
@@ -3140,6 +3172,20 @@ msgstr[2] "{count} частей"
 #: crates/oryn-ui/src/parts.rs
 msgid "Split"
 msgstr "Разделить"
+
+#: crates/oryn-ui/src/path_form.rs
+msgid "{count} name copied"
+msgid_plural "{count} names copied"
+msgstr[0] "Скопировано {count} имя"
+msgstr[1] "Скопировано {count} имени"
+msgstr[2] "Скопировано {count} имён"
+
+#: crates/oryn-ui/src/path_form.rs
+msgid "{count} path copied"
+msgid_plural "{count} paths copied"
+msgstr[0] "Скопирован {count} путь"
+msgstr[1] "Скопировано {count} пути"
+msgstr[2] "Скопировано {count} путей"
 
 #: crates/oryn-ui/src/programs.rs
 msgid "A command starts a program with the selected files. It stands among all commands, and can have a shortcut."

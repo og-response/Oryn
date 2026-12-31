@@ -36,6 +36,7 @@ These are the keys that Oryn starts with. Keyboard shortcuts in Settings changes
 | F2 | F2 | Rename |
 | F7, Ctrl+Shift+N | F7, Cmd+Shift+N | New folder |
 | Shift+F7 | Shift+F7 | New file |
+| Ctrl+Shift+C | Cmd+Option+C | Copy the path of the selected files, or of the open folder |
 | Shift+F5 | Shift+F5 | Duplicate the selected files |
 | Ctrl+D | Cmd+D | Add the selected or open folder to the Favourites, or take it away |
 | Delete, F8 | Cmd+Backspace, F8 | Move to Trash or the Recycle Bin |

@@ -2,6 +2,7 @@
 //! host for it and shows how it goes.
 
 use std::borrow::Cow;
+use std::path::Path;
 
 use organza::{NodeId, Ui};
 use oryn_words::{later, tr, translated};
@@ -17,6 +18,7 @@ use crate::message::Message;
 use crate::names::{NameDialog, Taken, split};
 use crate::pack::{self, PackDialog, Packing};
 use crate::parts::{SplitDialog, is_first_part};
+use crate::path_form::PathForm;
 use crate::properties::ExamineRequest;
 use crate::remake::{RemakeDialog, can_remake};
 use crate::rename::RenameDialog;
@@ -309,6 +311,7 @@ impl Window {
             Message::ForgetFolders => Work::ForgetFolders,
             Message::NewFolder => return self.name_new(ui, NameDialog::new_folder),
             Message::NewFile => return self.name_new(ui, NameDialog::new_file),
+            Message::CopyPath(form) => return self.copy_path(ui, form),
             Message::Gather if some => return self.name_gathering(ui),
             Message::Duplicate if some => {
                 let files = open.selected();
@@ -432,7 +435,7 @@ impl Window {
 
     /// The folder of the other pane, if it is on the screen and can be used. One
     /// that is still opening is the folder that it was asked for.
-    fn beside_folder(&self) -> Option<&str> {
+    pub(super) fn beside_folder(&self) -> Option<&str> {
         let other = self.other.as_ref().filter(|other| other.shown)?;
         other.tab().target()
     }
@@ -540,6 +543,26 @@ impl Window {
             let dialog = ask(ui, &self.parts.kit, open.path(), taken);
             self.jobs.dialog = Some(Dialog::Name(dialog));
         }
+    }
+
+    fn copy_path(&mut self, ui: &mut Ui, form: PathForm) {
+        if !self.can(&Message::CopyPath(form)) {
+            return;
+        }
+        let open = self.pane.open();
+        let mut files: Vec<_> = open
+            .chosen()
+            .map(|entry| {
+                let folder = open.entries.get(entry as usize).folder;
+                (open.place_of(entry).path(), folder)
+            })
+            .collect();
+        if files.is_empty() {
+            files.push((open.path().into(), true));
+        }
+        ui.copy_text(&form.all(&files, self.beside_folder().map(Path::new)));
+        self.jobs.tell(form.words(files.len()));
+        self.show_status(ui);
     }
 
     fn name_gathering(&mut self, ui: &mut Ui) {

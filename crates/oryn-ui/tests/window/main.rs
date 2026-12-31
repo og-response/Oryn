@@ -17,6 +17,7 @@ mod palette;
 mod panes;
 mod parts;
 mod path;
+mod path_form;
 mod paths;
 mod pictures;
 mod properties;

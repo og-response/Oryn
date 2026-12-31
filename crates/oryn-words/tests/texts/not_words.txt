@@ -94,3 +94,11 @@ JoinFiles
 DuplicateItems
 GroupItems
 NewFile
+CopyFileUrl
+CopyFolderPath
+CopyName
+CopyPath
+CopyQuotedPath
+CopyRelativePath
+CopySlashPath
+CopyStem

@@ -4,6 +4,7 @@ use oryn_words::tr;
 use crate::folder::{Place, tag_at};
 use crate::kit::Kit;
 use crate::message::Message;
+use crate::path_form::PathForm;
 use crate::saved::SavedAct;
 use crate::system::{MAC, trash};
 use crate::tags_dialog::TagEdit;
@@ -45,6 +46,7 @@ pub(crate) fn files(kit: &Kit, state: FilesState) -> Menu {
         menu.item(item(tr!("Cut"), Message::Copy { moves: true }))
     };
     let menu = menu
+        .item(copy_path_item(kit))
         .item(item(tr!("Duplicate"), Message::Duplicate))
         .separator()
         .item(item(tr!("Rename"), Message::Rename));
@@ -148,6 +150,14 @@ fn search_item(kit: &Kit) -> MenuItem {
     )
 }
 
+fn copy_path_item(kit: &Kit) -> MenuItem {
+    item(
+        kit,
+        tr!("Copy the path"),
+        Message::CopyPath(PathForm::Whole),
+    )
+}
+
 fn sums_item(kit: &Kit) -> MenuItem {
     item(kit, tr!("Checksums…"), Message::Checksums)
 }
@@ -168,6 +178,7 @@ pub(crate) fn folder(kit: &Kit, state: FolderState) -> Menu {
             menu.item(item(tr!("New folder"), Message::NewFolder))
                 .item(item(tr!("New file"), Message::NewFile))
                 .item(item(tr!("Paste"), Message::Paste { moves: false }))
+                .item(copy_path_item(kit))
                 .item(favourite_item(kit, on, None))
                 .item(search_item(kit))
                 .separator(),
@@ -260,13 +271,13 @@ mod tests {
         };
         let (of_files, of_folder) = if MAC {
             (
-                "↩ F3 F5 F6 ⌘C ⇧F5 F2 ⌘D ⇧⌘K ⇧⌘L F8 ⌥⌘⌫ ⌘I",
-                "F7 ⇧F7 ⌘V ⌘D ⇧⌘F ⇧⌘U ⇧⌘H ⇧⌘S ⇧⌘D ⌘1 ⌘2 ⌘3 ⌘A ⌥⌘S ⇧⌘.",
+                "↩ F3 F5 F6 ⌘C ⌥⌘C ⇧F5 F2 ⌘D ⇧⌘K ⇧⌘L F8 ⌥⌘⌫ ⌘I",
+                "F7 ⇧F7 ⌘V ⌥⌘C ⌘D ⇧⌘F ⇧⌘U ⇧⌘H ⇧⌘S ⇧⌘D ⌘1 ⌘2 ⌘3 ⌘A ⌥⌘S ⇧⌘.",
             )
         } else {
             (
-                "Enter F3 F5 F6 Ctrl+C Ctrl+X Shift+F5 F2 Ctrl+D Ctrl+Shift+K Ctrl+Shift+L F8 Shift+Delete Alt+Enter",
-                "F7 Shift+F7 Ctrl+V Ctrl+D Ctrl+Shift+F Ctrl+Shift+U Ctrl+Shift+H Ctrl+Shift+S Ctrl+Shift+D Ctrl+1 Ctrl+2 Ctrl+3 Ctrl+A Alt+S Ctrl+H",
+                "Enter F3 F5 F6 Ctrl+C Ctrl+X Ctrl+Shift+C Shift+F5 F2 Ctrl+D Ctrl+Shift+K Ctrl+Shift+L F8 Shift+Delete Alt+Enter",
+                "F7 Shift+F7 Ctrl+V Ctrl+Shift+C Ctrl+D Ctrl+Shift+F Ctrl+Shift+U Ctrl+Shift+H Ctrl+Shift+S Ctrl+Shift+D Ctrl+1 Ctrl+2 Ctrl+3 Ctrl+A Alt+S Ctrl+H",
             )
         };
         let state = FilesState {

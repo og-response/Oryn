@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.2.0] - 2026-12-31
 
 ### Added
+- The path of files can be copied again, from their menu or with Ctrl+Shift+C (Cmd+Option+C on macOS). The list of all commands also copies the name, the path in quotes, a file URL and other forms. (#511)
 - New file (Shift+F7), Duplicate (Shift+F5) and New folder with the selection are back. The new folder is named after what the names of the files have in common, and Undo takes back each of the three. (#511)
 - Files can be selected by a pattern such as `*.png`, by their extension, and one by one with Space again, and the selection can be inverted. Space marks a file and goes to the next one, and the arrows then move a frame without losing what is marked. (#510)
 - Many pictures can be resized and converted at once again. Resize and convert…, in the menu of pictures, fits PNG, JPEG, WebP, GIF and BMP into a largest size, makes PNG, JPEG or WebP, and removes the place and the camera data. The originals stay, or go to the Trash when they are to be replaced. It works on several cores, can be stopped, and can be taken back with Undo. (#512)

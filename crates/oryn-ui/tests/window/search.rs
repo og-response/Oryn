@@ -1164,7 +1164,14 @@ fn the_buttons_and_the_menu_change_results() {
     assert!(has(&items, "Add to Favourites"));
     let file = stage.tile(".env").bounds.center();
     let items = menu(&mut stage, file);
-    let changes = ["Copy to…", "Move to…", "Copy", "Rename", "Properties"];
+    let changes = [
+        "Copy the path",
+        "Copy to…",
+        "Move to…",
+        "Copy",
+        "Rename",
+        "Properties",
+    ];
     for change in changes {
         assert!(has(&items, change), "{change}");
     }

@@ -42,7 +42,6 @@ pub mod no_replace;
 pub mod office;
 pub mod open_in;
 pub mod paste_file;
-pub mod path_format;
 pub mod paths;
 pub mod pdf;
 pub mod permissions;

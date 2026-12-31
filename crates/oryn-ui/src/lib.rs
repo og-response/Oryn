@@ -30,6 +30,7 @@ mod palette;
 mod panels;
 mod parts;
 mod path;
+mod path_form;
 mod pattern;
 mod pictures;
 mod programs;
