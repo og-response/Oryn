@@ -306,6 +306,27 @@ mod tests {
         assert!(!dir.path().join(".Oryn.app.update").exists());
     }
 
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn a_bundle_that_cannot_be_installed_says_why_and_the_old_app_stays() {
+        let dir = tempfile::tempdir().unwrap();
+        let app = dir.path().join("Oryn.app");
+        fs::create_dir_all(&app).unwrap();
+        let download = dir.path().join("Oryn.app.zip");
+        for (inside, right) in [
+            ("readme", "The download doesn't contain Oryn.app."),
+            ("Oryn.app/readme", "The downloaded Oryn.app is incomplete."),
+        ] {
+            let mut zip = zip::ZipWriter::new(File::create(&download).unwrap());
+            let opts = zip::write::SimpleFileOptions::default();
+            zip.start_file(inside, opts).unwrap();
+            zip.finish().unwrap();
+            let why = BundleInstaller::new(app.clone()).install(&download, dir.path());
+            assert_eq!(why.unwrap_err().to_string(), right);
+            assert!(app.is_dir());
+        }
+    }
+
     #[test]
     fn the_new_app_takes_the_place_of_the_old_one() {
         let dir = tempfile::tempdir().unwrap();

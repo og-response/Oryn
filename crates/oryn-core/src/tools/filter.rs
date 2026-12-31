@@ -251,6 +251,35 @@ mod tests {
     }
 
     #[test]
+    fn what_is_wrong_with_a_size_or_a_date_is_said() {
+        for (size, why) in [
+            ("5 MB..1 MB", "The first size is bigger than the second."),
+            ("<0 B", "Nothing is smaller than 0 B."),
+            (
+                "5 MB",
+                "Start the size with >, < or >=, or give a range like 1 MB..5 MB.",
+            ),
+            (">MB", "Size must be a number, like 10 MB."),
+            (">1.2.3 MB", "Size must be a number, like 10 MB."),
+            (">5", "Add a unit: B, kB, MB or GB."),
+            (">5 parsecs", "Unknown size unit. Use B, kB, MB or GB."),
+            (">99999999999999999999 GB", "Size is too big."),
+        ] {
+            assert_eq!(parse_size(size).unwrap_err(), why, "{size}");
+        }
+        for (date, why) in [
+            (
+                "2026-11-02..2026-11-01",
+                "The first date is after the second.",
+            ),
+            (">soon", "Dates look like 2026-11-01."),
+            ("soon", BAD_DATE),
+        ] {
+            assert_eq!(parse_modified(date).unwrap_err(), why, "{date}");
+        }
+    }
+
+    #[test]
     fn a_unit_may_be_written_in_russian() {
         for (russian, english) in [
             ("5 Б", "5 B"),

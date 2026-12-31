@@ -519,6 +519,26 @@ pub(crate) mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn a_program_that_does_not_start_says_why() {
+        use std::os::unix::fs::PermissionsExt;
+        let room = Room::new("broken-program");
+        let files = two_files(&room);
+        let file = room.0.join("code");
+        std::fs::write(&file, "#!/no/such/shell\n").expect("a script");
+        let mode = std::fs::Permissions::from_mode(0o755);
+        std::fs::set_permissions(&file, mode).expect("it may run");
+        let places = || Places {
+            os: Os::Linux,
+            apps: Vec::new(),
+            path: vec![room.0.clone()],
+        };
+        let said = compare(&files, &Comparer::Command("code".into()), places);
+        let right = "The files differ. Cannot start code: ";
+        assert!(said.starts_with(right), "{said}");
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn files_that_differ_open_in_the_program_that_is_chosen_the_left_one_first() {
         use std::os::unix::fs::PermissionsExt;
         use std::time::{Duration, Instant};

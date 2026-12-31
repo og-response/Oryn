@@ -150,7 +150,11 @@ mod tests {
     }
 
     #[test]
-    fn russian_has_three_forms_for_a_count() {
+    fn a_count_takes_the_form_of_its_language() {
+        assert_eq!(
+            [0, 1, 2].map(|count| Language::ENGLISH.form(count)),
+            [1, 0, 1]
+        );
         for (form, counts) in [
             (0, &[1, 21, 101, 1001][..]),
             (1, &[2, 3, 4, 22, 104]),
