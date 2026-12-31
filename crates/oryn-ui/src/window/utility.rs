@@ -16,6 +16,7 @@ use crate::seal_dialog::{SealDialog, UnsealDialog};
 use crate::space::SpaceDialog;
 use crate::spares::{SparesDialog, What};
 use crate::sums::{CheckDialog, SumsDialog, is_sum_list};
+use crate::trash_dialog::TrashDialog;
 use crate::utility::{Finding, Job, JobRequest, Press, Then, Utility, UtilityDialog};
 use crate::view::Mode;
 use crate::work::{FoundPath, Selected};
@@ -104,6 +105,12 @@ impl Window {
         }
         let folder = self.pane.open().path().into();
         let (dialog, job) = ChangesDialog::open(ui, &self.parts.kit, folder);
+        self.open_utility(Box::new(dialog), job);
+    }
+
+    pub(super) fn open_trash(&mut self, ui: &mut Ui) {
+        let now = self.pane.open().now;
+        let (dialog, job) = TrashDialog::open(ui, &self.parts.kit, now);
         self.open_utility(Box::new(dialog), job);
     }
 

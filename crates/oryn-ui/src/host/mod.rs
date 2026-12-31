@@ -37,8 +37,8 @@ use crate::system::{MAC, WINDOWS};
 use crate::{
     Change, Comparer, Draft, Finding, Found, GitState, Hit, Job, Locked, Mode, Moment, OtherPane,
     Packing, Rewrite, Seal, Search, Searched, Secret, Seen, Setting, Settings, Shells,
-    ShortcutChange, Shortcuts, Spares, Sum, Tag, Tags, Theme, TitleBar, Traits, Troubles, Unseal,
-    Way, archive_stem,
+    ShortcutChange, Shortcuts, Spares, Sum, Tag, Tags, Theme, Thrown, TitleBar, Traits, Troubles,
+    Unseal, Way, archive_stem,
 };
 use browser::Leave;
 use packed::Shelf;
@@ -82,6 +82,7 @@ pub struct Start {
     pub parts: Option<Arc<dyn Parts>>,
     pub remakes: Option<Arc<dyn Remakes>>,
     pub dates: Option<Arc<dyn Dates>>,
+    pub can: Option<Arc<dyn TrashCan>>,
     pub held: Option<ReadHeld>,
     pub checks: Option<Arc<dyn CheckCopies>>,
     pub git: Option<Arc<dyn Repositories>>,
@@ -177,6 +178,12 @@ pub trait Dates: Send + Sync {
     fn time_of(&self, at: Moment) -> Result<SystemTime, String>;
 
     fn set(&self, path: &Path, at: SystemTime) -> io::Result<SystemTime>;
+}
+
+pub trait TrashCan: Send + Sync {
+    fn note(&self, before: &Path, now: &Path);
+
+    fn is_as_listed(&self, item: &Thrown) -> Result<(), String>;
 }
 
 pub trait Remakes: Send + Sync {

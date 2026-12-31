@@ -34,6 +34,7 @@ pub struct Ident {
 pub struct TrashEntry {
     pub ident: Option<Ident>,
     pub id: OsString,
+    pub path: PathBuf,
     pub name: String,
     pub original: Option<PathBuf>,
     pub deleted: i64,
@@ -132,6 +133,10 @@ pub fn list() -> Result<Vec<TrashEntry>, String> {
     let mut entries: Vec<_> = sys::list()?.into_iter().filter(in_scope).collect();
     newest_first(&mut entries);
     Ok(entries)
+}
+
+pub fn is_whole() -> bool {
+    sys::unseen().is_none()
 }
 
 fn newest_first(entries: &mut [TrashEntry]) {

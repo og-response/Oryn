@@ -11,6 +11,7 @@ use crate::icons::Glyph;
 use crate::kit::{Kit, SMALL, at, line, show};
 use crate::message::Message;
 use crate::saved::SavedAct;
+use crate::system::WINDOWS;
 use crate::tags::dot;
 use crate::utility::Disk;
 
@@ -31,6 +32,7 @@ pub enum PlaceKind {
     Server,
     Search,
     Tag(u32),
+    Trash,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SidebarPlace {
@@ -60,14 +62,16 @@ pub enum SideGroup {
     Disks,
     Searches,
     Tags,
+    Trash,
 }
 
 impl SideGroup {
-    pub const ALL: [SideGroup; 4] = [
+    pub const ALL: [SideGroup; 5] = [
         SideGroup::Favourites,
         SideGroup::Disks,
         SideGroup::Searches,
         SideGroup::Tags,
+        SideGroup::Trash,
     ];
 
     pub(crate) fn name(self) -> &'static str {
@@ -76,6 +80,8 @@ impl SideGroup {
             SideGroup::Disks => later!("Disks and servers"),
             SideGroup::Searches => later!("Saved searches"),
             SideGroup::Tags => later!("Tags"),
+            SideGroup::Trash if WINDOWS => later!("Recycle Bin"),
+            SideGroup::Trash => later!("Trash"),
         }
     }
 }
@@ -92,6 +98,7 @@ impl PlaceKind {
             PlaceKind::Disk => Glyph::Disk,
             PlaceKind::Server => Glyph::Server,
             PlaceKind::Search => Glyph::Search,
+            PlaceKind::Trash => Glyph::Trash,
             PlaceKind::Tag(color) => {
                 let place = div().size(ICON).flex_shrink_0().flex_row();
                 return place.items_center().justify_center().child(dot(color));
@@ -318,6 +325,7 @@ impl Sidebar {
             let (label, note) = (&place.label, &place.note);
             let visit = match place.kind {
                 PlaceKind::Search => Message::Saved(SavedAct::Run(label.clone())),
+                PlaceKind::Trash => Message::OpenTrash,
                 _ => Message::Visit(place.path.clone()),
             };
             let icon = place.kind.icon(kit);
@@ -331,7 +339,9 @@ impl Sidebar {
                 _ => item(kit, icon, label, note, &Slot::default(), visit),
             };
             let item = match place.kind {
-                PlaceKind::Server | PlaceKind::Search | PlaceKind::Tag(_) => item,
+                PlaceKind::Server | PlaceKind::Search | PlaceKind::Tag(_) | PlaceKind::Trash => {
+                    item
+                }
                 _ => leads_to(item, &kit.inbox, &place.label, &place.path),
             };
             let (inbox, place) = (kit.inbox.clone(), place.clone());

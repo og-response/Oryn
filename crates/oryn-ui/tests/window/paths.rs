@@ -118,7 +118,8 @@ fn the_switch_gives_each_pane_its_path_at_once_and_takes_it_away() {
         let switch = stage.node(Role::Switch, "Path bar in each pane");
         let switch = switch.expect("the switch");
         assert_eq!(switch.value, AccessValue::Toggled(!on));
-        stage.click_at(switch.bounds.center());
+        stage.ui.focus(switch.id);
+        stage.key("space");
         let work = stage.window.next_work();
         assert_eq!(work, Some(Work::Set(Setting::PanePaths(on))));
         stage.key("escape");

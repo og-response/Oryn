@@ -2,26 +2,40 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::{Count, Desk, Progress, is_same_disk};
-use crate::Outcome;
 use crate::system::WINDOWS;
+use crate::{Outcome, Thrown};
 use oryn_words::{number, tr};
 
+pub(super) fn doing(count: usize) -> String {
+    tr!(
+        "Deleting {count} item",
+        "Deleting {count} items",
+        count = count
+    )
+}
+
 impl Desk {
-    pub(super) fn delete(&self, files: &[PathBuf]) -> Outcome {
+    pub(super) fn purge(&self, items: &[Thrown]) -> Outcome {
+        let files: Vec<PathBuf> = items.iter().map(|item| item.path.clone()).collect();
+        self.delete(&files, |index| self.is_as_listed(&items[index]))
+    }
+
+    pub(super) fn delete(
+        &self,
+        files: &[PathBuf],
+        may_go: impl Fn(usize) -> Result<(), String>,
+    ) -> Outcome {
         let all = files.len();
-        let mut progress = self.progress(
-            tr!(
-                "Deleting {count} item",
-                "Deleting {count} items",
-                count = all
-            ),
-            0,
-        );
+        let mut progress = self.progress(doing(all), 0);
         let whole = files.iter().map(|file| progress.count(file, true)).sum();
         progress.whole = whole;
         let (mut count, mut part) = (Count::default(), false);
-        for file in files {
+        for (index, file) in files.iter().enumerate() {
             let before = progress.done;
+            if let Err(why) = may_go(index) {
+                count.say(file, &why);
+                continue;
+            }
             if remove(file, &mut count, &mut progress) {
                 count.done += 1;
             } else {

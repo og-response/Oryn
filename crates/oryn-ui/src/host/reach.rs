@@ -187,6 +187,12 @@ impl Reach {
                     ..Reach::default()
                 }
             }
+            Task::Restore(items) => {
+                let places = items.iter().filter_map(|item| item.place.as_ref());
+                let paths = items.iter().map(|item| &item.path).chain(places);
+                writes(Paths::of(paths.map(PathBuf::as_path)))
+            }
+            Task::Purge(items) => writes(Paths::of(items.iter().map(|item| item.path.as_path()))),
             Task::Sync(all) => {
                 let from = all.iter().filter_map(|sync| sync.from.as_ref());
                 Reach {
@@ -275,6 +281,12 @@ impl Disks {
                 file.parent().map(|folder| (folder, folder)).into_iter(),
                 true,
             ),
+            Task::Restore(items) => {
+                let ways = items
+                    .iter()
+                    .filter_map(|item| Some((item.path.parent()?, item.place.as_ref()?.parent()?)));
+                Disks::between(ways, false)
+            }
             Task::Sync(all) => {
                 let ways = all.iter().filter_map(|sync| {
                     let from = sync.from.as_ref()?;

@@ -99,6 +99,18 @@ impl Spares {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Thrown {
+    pub path: PathBuf,
+    pub name: String,
+    pub place: Option<PathBuf>,
+    pub gone: i64,
+    pub folder: bool,
+    pub size: u64,
+    pub inside: Option<usize>,
+    pub stamp: Stamp,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Weight {
     pub bytes: u64,
@@ -255,6 +267,7 @@ pub enum Job {
         folder: PathBuf,
         hidden: bool,
     },
+    ListTrash,
     Weigh(PathBuf),
     WeighEach(Vec<PathBuf>),
     CompareFolders {
@@ -294,6 +307,7 @@ pub enum Finding {
     Checked(Vec<Checked>),
     Copies(Vec<Vec<Twin>>),
     Empty(Vec<PathBuf>),
+    Trash { items: Vec<Thrown>, whole: bool },
     Space(Space),
     Weighed(Vec<(usize, Option<Weight>)>),
     Compared(Vec<Couple>),
@@ -356,6 +370,8 @@ pub(crate) enum Press {
     Retype,
     Confirm,
     TickAll,
+    Purge,
+    Empty,
     Discard(Row),
     Line(Row),
     Branches,

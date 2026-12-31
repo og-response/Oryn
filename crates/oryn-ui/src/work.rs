@@ -16,7 +16,7 @@ use crate::search::Search;
 use crate::settings::Setting;
 use crate::shortcuts::ShortcutChange;
 use crate::tags::Tag;
-use crate::utility::{Bring, Rewrite, Spares, Sum};
+use crate::utility::{Bring, Rewrite, Spares, Sum, Thrown};
 
 /// Files and folders of one folder, by their names. Those of more than one have
 /// no `folder`, and their whole paths for names.
@@ -226,6 +226,8 @@ pub enum Work {
     },
     Trash(Selected),
     TrashSpares(Vec<Spares>),
+    Restore(Vec<Thrown>),
+    Purge(Vec<Thrown>),
     Sync(Vec<Bring>),
     Rewrite(Vec<Rewrite>),
     KeepSums {
@@ -319,6 +321,10 @@ impl Work {
             Work::Sync(all) => all.iter().all(|sync| {
                 let from = sync.from.as_ref().map(|half| &half.path);
                 sync.to.is_absolute() && from.is_none_or(|from| from.is_absolute())
+            }),
+            Work::Restore(items) | Work::Purge(items) => items.iter().all(|item| {
+                let place = item.place.as_ref();
+                item.path.is_absolute() && place.is_none_or(|place| place.is_absolute())
             }),
             Work::Rewrite(all) => all.iter().all(|file| file.path.is_absolute()),
             Work::KeepSums { folder, .. }

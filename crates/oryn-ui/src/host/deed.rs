@@ -10,6 +10,7 @@ pub enum Deed<'a> {
     Encrypt,
     Decrypt,
     Throw,
+    Restore,
     Sync,
     Rewrite,
     Remake,
@@ -55,6 +56,11 @@ impl Deed<'_> {
                 count = count,
                 trash = trash(),
             ),
+            Deed::Restore => tr!(
+                "Restoring {count} item",
+                "Restoring {count} items",
+                count = count,
+            ),
             Deed::Sync => tr!(
                 "Syncing {count} item",
                 "Syncing {count} items",
@@ -96,6 +102,7 @@ impl Deed<'_> {
             Deed::Extract { .. } => tr!("Nothing extracted"),
             Deed::Encrypt => tr!("Nothing encrypted"),
             Deed::Decrypt => tr!("Nothing decrypted"),
+            Deed::Restore => tr!("Nothing restored"),
             Deed::Sync => tr!("Nothing synced"),
             Deed::Rewrite => tr!("Nothing replaced"),
             Deed::Remake => tr!("No picture was made"),
@@ -146,6 +153,11 @@ impl Deed<'_> {
                 "Moved {count} items to the {trash}",
                 count = count,
                 trash = trash(),
+            ),
+            Deed::Restore => tr!(
+                "Restored {count} item",
+                "Restored {count} items",
+                count = count,
             ),
             Deed::Sync => tr!("Synced {count} item", "Synced {count} items", count = count),
             Deed::Rewrite => tr!(
@@ -210,6 +222,12 @@ impl Deed<'_> {
                 count = all,
                 done = done,
                 trash = trash(),
+            ),
+            Deed::Restore => tr!(
+                "Restored {done} of {count} item",
+                "Restored {done} of {count} items",
+                count = all,
+                done = done,
             ),
             Deed::Sync => tr!(
                 "Synced {done} of {count} item",
@@ -313,6 +331,13 @@ mod tests {
                 "Nothing decrypted",
                 "Decrypted 1 of 3 files",
                 "Decrypted 3 files",
+            ),
+            (
+                Deed::Restore,
+                "Restoring 3 items",
+                "Nothing restored",
+                "Restored 1 of 3 items",
+                "Restored 3 items",
             ),
             (
                 Deed::Sync,

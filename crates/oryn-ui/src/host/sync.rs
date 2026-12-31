@@ -55,7 +55,7 @@ impl Desk {
 
     fn sync_one(&self, sync: &Bring, progress: &mut Progress) -> io::Result<Vec<Step>> {
         let Some(from) = &sync.from else {
-            let now = (self.trash)(&sync.to)?;
+            let now = self.throw_away(&sync.to)?;
             let before = sync.to.clone();
             return Ok(vec![Step::Thrown { before, now }]);
         };
