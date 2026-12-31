@@ -9,12 +9,14 @@ mod search;
 mod shed;
 mod state;
 mod tagged;
+mod terminal;
 mod work;
 
 use std::fmt::Display;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::Instant;
@@ -26,8 +28,8 @@ use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
 use crate::{
     Change, Comparer, Finding, Found, Hit, Job, Mode, OtherPane, Packing, Search, Searched,
-    Setting, Settings, ShortcutChange, Shortcuts, Spares, Sum, Tags, Theme, TitleBar, Traits,
-    Troubles, Way, archive_stem,
+    Setting, Settings, Shells, ShortcutChange, Shortcuts, Spares, Sum, Tags, Theme, TitleBar,
+    Traits, Troubles, Way, archive_stem,
 };
 use browser::Leave;
 use packed::Shelf;
@@ -41,6 +43,7 @@ pub use browser::{Browser, home, list};
 pub use organza_macos::PageAlloc;
 pub use own::{KeepCommands, KeepFolders, Started};
 pub use picture::{Keep, KeepPictures};
+pub use terminal::SystemShells;
 
 #[derive(Default)]
 pub struct Start {
@@ -65,6 +68,7 @@ pub struct Start {
     pub keep_keys: Option<KeepKeys>,
     pub commands: Option<Arc<dyn KeepCommands>>,
     pub folders: Option<Arc<dyn KeepFolders>>,
+    pub shells: Option<Rc<dyn Shells>>,
     pub theme: Option<Theme>,
     pub mode: Option<Mode>,
 }

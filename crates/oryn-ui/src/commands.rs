@@ -341,6 +341,13 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::SwitchPane,
     ),
     command(
+        "ToggleTerminal",
+        later!("Open or close the terminal"),
+        Glyph::Terminal,
+        by_system(&["ctrl-`", "f9"], &["cmd-`", "f9"]),
+        || Message::ToggleTerminal,
+    ),
+    command(
         "ToggleSidebar",
         later!("Show or hide the sidebar"),
         Glyph::Sidebar,

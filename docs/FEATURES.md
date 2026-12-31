@@ -31,6 +31,7 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 Ctrl+P, or All commands in the sidebar, opens a field with every command that can be used now, each with its keys. Type some letters of a name to find it, go through the list with the arrows, and press Enter. Escape closes it.
 
 - A command that cannot be used now is not in the list, such as Paste in the results of a search, or Rename with nothing selected.
+- While the terminal has the keyboard, Ctrl+P goes to the shell. All commands in the sidebar opens the list then.
 - English names find a command in every language of Oryn.
 - A path takes you there, such as `~/Downloads` or the path of a file.
 - The folders that you open often are found by a part of their name or path. Ctrl+J lists them alone, with the ones that you use most at the top. Forget the folders that you use often empties that list.
@@ -74,6 +75,18 @@ The keys, the commands and the folders are saved in the same `keymap.json`, `com
 - On Windows and Linux the small files of a folder are copied several at a time where both disks are SSDs or on the network. A copy is done when the system has all of it, which may write it to the disk a little later, so let the system eject a USB stick before you pull it out. When files are moved to another disk, Oryn waits until they are on it before it removes the originals.
 - Small work does not wait for a large copy: folders are made, files are renamed, moved on the same disk, deleted and put in the Trash while the copy goes on. Only work on the same files and folders waits for it. Copies that share a disk go one after the other, and those between other disks go at the same time. The row at the bottom shows the oldest one and how many more there are, and Stop ends the one that it shows.
 - Ctrl+Z takes back the last thing that is done. While a copy that you started after it goes on, Oryn says so and changes nothing.
+
+## The terminal
+
+Ctrl+` or F9, or Terminal in the row at the bottom, opens a terminal under the files and closes it again. On a Mac the key is Ctrl+` too. Your own shell runs in it: the one that `$SHELL` names on macOS and Linux, and PowerShell on Windows.
+
+- It starts in the folder of the active pane, and goes along when you open another folder or go to the other pane. Oryn types the `cd` for that, but only while the shell waits for a command and you have not begun to type one. While a program runs, the shell stays where it is, also when the program has ended; it goes along with the next folder that you open.
+- bash, zsh, fish, ksh and PowerShell go along. Another shell works too, but stays in its folder. So does `dash`, and so does any shell for a folder whose name has a character that would press a key. For the results of a search, for tags and for what is in an archive the shell stays too.
+- All keys go to the shell while it has the keyboard, also F9 while a program runs in it. A click on the files takes the keyboard back, and so does X
+- Ctrl+Shift+C copies what is selected and Ctrl+Shift+V pastes; on a Mac Cmd+C and Cmd+V. A shell that knows it, such as bash, zsh or fish, does not run several pasted lines before you press Enter.
+- What runs goes on while the terminal is closed. When the shell ends, for example with `exit`, the terminal closes, and the next one starts anew. Ctrl+Q (Cmd+Q on a Mac) asks first while a program runs in it, and a restart for an update waits. The X of the window does not ask yet, and the program ends with the window.
+- On Windows it needs Windows 10 version 1809 or newer, as Oryn itself does now.
+- There is one terminal for the window, and none on a server.
 
 ## Quick View
 
@@ -155,6 +168,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, the terminal, servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, some tools (find and replace, Git, comparing folders, disk space and the rest), all other settings, and making and changing tags. Quick View does not edit files yet.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, some tools (find and replace, Git, comparing folders, disk space and the rest), all other settings, and making and changing tags. Quick View does not edit files yet.
 
 Your settings, tags, favourites and saved servers stay on the disk.

@@ -20,6 +20,7 @@ These are the keys that Oryn starts with. Keyboard shortcuts in Settings changes
 | Ctrl+B | Cmd+B | Show or hide the sidebar |
 | Ctrl+T, Ctrl+W | Cmd+T, Cmd+W | New tab, close tab |
 | Ctrl+\ | Cmd+\ | Two panes, one pane |
+| Ctrl+\`, F9 | Ctrl+\`, F9 | Open and close the terminal; F9 goes to a program that runs in it |
 | Tab | Tab | Go to the other pane, from the files of one of two panes; else to the next control, past the pane that is not active |
 | Shift+Tab | Shift+Tab | Go to the control before; the pane that is not active is passed |
 | F5, F6 | F5, F6 | Copy or move to a folder whose path you type or choose; with two panes it starts as the folder of the other one |

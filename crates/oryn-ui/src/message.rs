@@ -62,6 +62,8 @@ pub(crate) enum Message {
     /// The same, and then do this in it. In a pane that is hidden by now, nothing.
     InPane(NodeId, Box<Message>),
     SwitchPane,
+    ToggleTerminal,
+    TerminalEnded(Option<String>),
     ToggleViewPanel,
     ClosePanel,
     OpenSettings,
@@ -243,6 +245,7 @@ impl Message {
                 | Message::Show(_)
                 | Message::ToggleHidden
                 | Message::TogglePanes
+                | Message::ToggleTerminal
                 | Message::OpenSettings
                 | Message::OpenPalette { .. }
                 | Message::OpenSearch
@@ -301,6 +304,7 @@ impl Message {
                 | Message::CarryOut
                 | Message::Over(_)
                 | Message::ShowTroubles
+                | Message::TerminalEnded(_)
         )
     }
 }
@@ -425,6 +429,20 @@ mod tests {
         assert_eq!(message("cmd-shift-backspace"), None);
         assert_eq!(message("ctrl-down"), None);
         assert_eq!(message("cmd-i"), Some(Message::Properties));
+    }
+
+    #[test]
+    fn control_opens_the_terminal_on_every_system() {
+        let (own, other) = if MAC {
+            ("ctrl", "cmd")
+        } else {
+            ("cmd", "ctrl")
+        };
+        assert_eq!(message(&format!("{own}-`")), Some(Message::ToggleTerminal));
+        assert_eq!(message("f9"), Some(Message::ToggleTerminal));
+        for key in [&format!("{other}-`"), "cmd-ctrl-`", "`", "shift-f9"] {
+            assert_eq!(message(key), None, "{key}");
+        }
     }
 
     #[test]

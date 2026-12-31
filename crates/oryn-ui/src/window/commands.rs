@@ -52,6 +52,7 @@ impl Window {
             Message::CloseThisTab => self.pane.tabs.len() > 1,
             Message::TogglePanes => self.beside.two_fit,
             Message::SwitchPane => self.other.as_ref().is_some_and(|other| other.shown),
+            Message::ToggleTerminal => self.drawer.is_offered(),
             Message::ToggleSidebar => self.beside.sidebar_fit,
             Message::ToggleDetails => self.beside.details_fit,
             Message::ToggleFavourite(None) => open.is_folder() || selected_folder(open).is_some(),

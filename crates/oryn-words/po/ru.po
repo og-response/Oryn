@@ -964,6 +964,10 @@ msgid "Go to the other pane"
 msgstr "Перейти в другую панель"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Open or close the terminal"
+msgstr "Открыть или закрыть терминал"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "Show or hide the sidebar"
 msgstr "Показать или скрыть боковую панель"
 
@@ -1072,6 +1076,14 @@ msgstr "Выйти, пока Oryn ещё работает?"
 #: crates/oryn-ui/src/dialog.rs
 msgid "The work stops. What is done by then stays."
 msgstr "Работа остановится. Уже сделанное сохранится."
+
+#: crates/oryn-ui/src/dialog.rs
+msgid "Quit while a program runs in the terminal?"
+msgstr "Выйти, пока в терминале работает программа?"
+
+#: crates/oryn-ui/src/dialog.rs
+msgid "The program ends with Oryn."
+msgstr "Программа завершится вместе с Oryn."
 
 #: crates/oryn-ui/src/dialog.rs
 msgid "Quit"
@@ -1309,6 +1321,10 @@ msgstr "Скачивается Oryn {version}. Можно продолжать �
 #: crates/oryn-ui/src/host/browser.rs
 msgid "Oryn is still working. Restart it when that is done"
 msgstr "Oryn ещё работает. Перезапустите его, когда он закончит"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "A program runs in the terminal. Restart Oryn when it has ended"
+msgstr "В терминале работает программа. Перезапустите Oryn, когда она завершится"
 
 #: crates/oryn-ui/src/host/browser.rs
 msgid "Nothing was done, as the folder is not known"
@@ -1711,6 +1727,14 @@ msgstr "Создан файл «{name}»"
 #: crates/oryn-ui/src/host/spare.rs
 msgid "Cannot make {name}: {why}"
 msgstr "Не удалось создать «{name}»: {why}"
+
+#: crates/oryn-ui/src/host/terminal.rs
+msgid "The terminal did not start: {why}"
+msgstr "Терминал не запустился: {why}"
+
+#: crates/oryn-ui/src/host/terminal.rs
+msgid "The terminal closed right after its start ({status})"
+msgstr "Терминал закрылся сразу после запуска ({status})"
 
 #: crates/oryn-ui/src/host/work.rs
 msgid "the original could not be removed. {why}"
@@ -2865,6 +2889,10 @@ msgstr "В этой папке"
 #: crates/oryn-ui/src/status.rs
 msgid "Clear"
 msgstr "Очистить"
+
+#: crates/oryn-ui/src/status.rs
+msgid "Terminal"
+msgstr "Терминал"
 
 #: crates/oryn-ui/src/status.rs
 msgid "Show all"

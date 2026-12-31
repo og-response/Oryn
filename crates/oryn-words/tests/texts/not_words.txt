@@ -67,3 +67,4 @@ OpenPalette
 ShowChecksums
 ShowDuplicates
 ShowEmptyFolders
+ToggleTerminal
