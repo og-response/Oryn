@@ -69,7 +69,13 @@ fn run(stage: &mut Stage) -> u32 {
 fn choose(stage: &mut Stage, item: &str) {
     let at = stage.button("PDFs").bounds.center();
     stage.press_with(PointerButton::Secondary, at);
-    stage.click_at(stage.node(Role::MenuItem, item).expect(item).bounds.center());
+    stage.click_at(
+        stage
+            .node(Role::MenuItem, item)
+            .expect(item)
+            .bounds
+            .center(),
+    );
     stage.settle();
 }
 

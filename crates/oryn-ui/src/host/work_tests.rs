@@ -143,8 +143,8 @@ fn what_may_be_done_with_files_is_changed_and_each_that_refuses_is_counted() {
 
 #[test]
 fn each_file_that_refuses_is_listed_and_very_many_are_counted() {
-    let room = Room::new(&["Set/a"]);
-    let files = room.paths(&["gone", "Set", "Set/gone"]);
+    let room = Room::new(&["Set/a", "Other/a"]);
+    let files = room.paths(&["gone", "Set", "Other/gone"]);
     let (desk, _told) = desk(None);
     let outcome = desk.work(Task::Trash(files.clone()));
     let trouble = |path: &PathBuf| Trouble {
@@ -1020,4 +1020,89 @@ fn the_window_hears_of_work_that_takes_long() {
     progress.at(0);
     let said: Vec<_> = told.try_iter().collect();
     assert_eq!(said, [working("Undoing".into())]);
+}
+
+fn rename_whole(room: &Room, names: &[(&str, &str)]) -> Task {
+    let whole = |name: &str| room.at(name).to_string_lossy().into_owned();
+    let names = names.iter().map(|&(old, new)| (whole(old), whole(new)));
+    Task::Rename {
+        folder: PathBuf::new(),
+        names: names.collect(),
+    }
+}
+
+#[test]
+fn files_of_many_folders_get_names_together_and_undo_takes_them_back() {
+    let room = Room::new(&["x/a", "x/b", "y/a", "y/z/c"]);
+    let before = room.all();
+    let (desk, _) = desk(None);
+    let names = [
+        ("y", "w"),
+        ("x/a", "x/b"),
+        ("x/b", "x/a"),
+        ("y/a", "y/b"),
+        ("y/z", "y/v"),
+        ("y/z/c", "y/z/d"),
+    ];
+    let outcome = desk.work(rename_whole(&room, &names));
+    assert_eq!(outcome.words, "Renamed 6 items");
+    let after = [
+        "w/",
+        "w/b=y/a",
+        "w/v/",
+        "w/v/d=y/z/c",
+        "x/",
+        "x/a=x/b",
+        "x/b=x/a",
+    ];
+    assert_eq!(room.all(), after);
+    assert_eq!(desk.work(Task::Undo(None)).words, "Undone");
+    assert_eq!(room.all(), before);
+}
+
+#[test]
+fn a_name_that_is_taken_in_one_of_many_folders_leaves_all_as_they_were() {
+    let room = Room::new(&["x/a", "x/b", "y/a", "y/c"]);
+    let before = room.all();
+    let (desk, _) = desk(None);
+    let names = [("x/a", "x/b"), ("x/b", "x/a"), ("y/a", "y/c")];
+    let outcome = desk.work(rename_whole(&room, &names));
+    assert!(outcome.words.starts_with("Nothing renamed. a: "));
+    assert_eq!((outcome.undo, outcome.went), (None, Vec::new()));
+    assert_eq!(room.all(), before);
+}
+
+#[test]
+fn a_file_that_goes_with_its_folder_is_not_taken_by_itself() {
+    let files = ["In/x", "In/x/a", "In/b"];
+    let room = Room::new(&["In/x/a", "In/b", "Out/"]);
+    let before = room.all();
+    let (desk, told) = desk(None);
+    let outcome = desk.work(room.put(&files, "Out", true));
+    assert_eq!(outcome.words, "Moved 2 items to Out");
+    assert!(room.at("Out/x/a").exists() && !room.at("Out/a").exists());
+    assert_eq!(desk.work(Task::Undo(None)).words, "Undone");
+    assert_eq!(room.all(), before);
+    let outcome = desk.work(Task::Trash(room.paths(&files)));
+    assert_eq!(outcome.troubles.count, 0);
+    assert_eq!(room.trashed(), 2);
+    assert_eq!(desk.work(Task::Undo(None)).words, "Undone");
+    assert_eq!(room.all(), before);
+    let outcome = desk.work(Task::Delete(room.paths(&files)));
+    assert_eq!(outcome.words, "Deleted 2 items");
+    assert!(!asked(&told));
+}
+
+#[test]
+fn a_question_about_files_of_many_folders_names_no_single_one() {
+    let room = Room::new(&["x/a", "y/b", "Work/a"]);
+    let (desk, told) = desk(Some(vec![Choice::Skip]));
+    desk.work(room.put(&["x/a", "y/b"], "Work", false));
+    let clashes = told.try_iter().find_map(|said| match said {
+        News::Ask(clashes) => Some(clashes),
+        _ => None,
+    });
+    let clashes = clashes.expect("it asks");
+    assert_eq!((&clashes.from[..], clashes.count), ("different folders", 2));
+    assert!(room.at("Work/b").exists());
 }

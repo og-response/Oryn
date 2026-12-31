@@ -15,7 +15,7 @@ use crate::saved::search_path;
 use crate::system::{MAC, WINDOWS};
 use crate::{
     Contents, Crumb, Disk, EditRequest, EditTask, Edited, ExamineRequest, FileView, Finding,
-    Folder, FoundPath, JobRequest, ListRequest, OwnCommand, PageRequest, PictureRequest,
+    Folder, FoundHit, FoundPath, JobRequest, ListRequest, OwnCommand, PageRequest, PictureRequest,
     PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, SavedSearch, Search, Searched,
     Selected, Setting, Settings, Shortcuts, SidebarPlace, Tag, Tags, Traits, Unfinished, View,
     Window, Work,
@@ -24,6 +24,7 @@ use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
 use oryn_words::{Language, later, tr, translated};
 
+use super::again::look_again;
 use super::drives::{Board, Drive};
 use super::held::held;
 use super::own::Programs;
@@ -63,6 +64,7 @@ pub(super) enum Answer {
     Examined(u32, Result<Traits, String>),
     Finding(u32, Finding),
     Searched(u32, Option<Searched>),
+    LookedAgain(u32, Vec<FoundHit>),
     Closed(String),
     Work(News),
     Looked(Result<Option<Newer>, String>),
@@ -941,6 +943,7 @@ impl Browser {
                     self.window.searched(ui, ticket, how);
                 }
             }
+            Answer::LookedAgain(ticket, found) => self.window.looked_again(ui, ticket, found),
             Answer::Looked(found) => self.looked(ui, found),
             Answer::Installed(newer, Ok(app)) => {
                 self.offer(ui, Update::Ready(app));
@@ -1031,6 +1034,11 @@ impl App for Browser {
             .keep(|path| window.folders().any(|open| open == path));
         while let Some(work) = self.window.next_work() {
             self.work(ui, work);
+        }
+        while let Some(asked) = self.window.next_look() {
+            let ticket = asked.ticket;
+            self.outbox
+                .start(move |_| Answer::LookedAgain(ticket, look_again(asked)));
         }
         while let Some(request) = self.window.next_list() {
             self.list(request);

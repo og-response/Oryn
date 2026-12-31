@@ -1052,7 +1052,7 @@ impl Window {
             Message::Carry(at) => self.carry(ui, at),
             Message::CarryOut => self.carry_out(ui),
             Message::Over(goal) => self.carry_over(goal),
-            Message::PutDown { goal, moves } => self.put_down(ui, &goal, moves),
+            Message::PutDown { goal, moves } => self.put_down(&goal, moves),
             Message::TakeIn { goal, files } => self.take_in(ui, &goal, files),
             Message::Step { step, extend } => self.step(ui, step, extend),
             Message::QuickView => self.open_quick(ui),
@@ -1159,17 +1159,21 @@ impl Window {
         let folder = selected_folder(open);
         let favourite = |place: &Place| self.favourite(place).is_some();
         let count = open.selection.count();
-        let menu = if open.is_results() && count > 0 {
-            menus::results(kit, folder.as_ref().map(favourite), count == 1)
-        } else if open.is_results() {
+        let menu = if open.is_results() && count == 0 {
             menus::beside_results(kit)
         } else if open.archive.is_some() && count > 0 {
             menus::packed(kit)
         } else if count > 0 {
-            let two = self.two_files().is_some();
-            let tags = (!self.tags.list().is_empty()).then_some(at);
-            let folder = folder.as_ref().map(favourite);
-            menus::files(kit, folder, two, jobs::are_archives(open), tags)
+            menus::files(
+                kit,
+                menus::FileState {
+                    favourite: folder.as_ref().map(favourite),
+                    two: self.two_files().is_some(),
+                    archives: jobs::are_archives(open),
+                    tags: (!self.tags.list().is_empty()).then_some(at),
+                    found: open.is_results() && count == 1,
+                },
+            )
         } else {
             let favourite = open
                 .takes_files()
@@ -1452,6 +1456,9 @@ impl Window {
     /// Shows the tab in front as it was left.
     fn show_tab(&mut self, ui: &mut Ui) {
         self.close_path(ui);
+        if let Some(results) = &mut self.pane.open_mut().results {
+            results.look_again();
+        }
         let arrival = self.pane.come_back();
         self.show_folder(ui, arrival);
         self.list_again();
@@ -1548,10 +1555,6 @@ impl Window {
     fn show_status(&self, ui: &mut Ui) {
         let tab = self.pane.tab();
         let mut says = self.jobs.say();
-        if let Some((_, offers)) = &mut says {
-            // It changes files, which nothing does from here.
-            offers.undo &= !tab.open.is_results();
-        }
         let typed = self.typed.as_ref().and_then(TypedPath::says);
         if let Some(why) = typed.or(tab.trouble.as_deref()) {
             says = Some((why.into(), self.jobs.offers(true)));

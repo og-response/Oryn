@@ -1,3 +1,4 @@
+use std::cmp::Reverse;
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
 use std::fs;
@@ -228,12 +229,12 @@ impl Desk {
                 name,
                 packing,
             } => self.compress(&files, &name, packing),
-            Task::Trash(files) => self.throw(&files, |_| Ok(())),
+            Task::Trash(files) => self.throw(&outermost(files), |_| Ok(())),
             Task::TrashSpares(spares) => self.throw_spares(&spares),
             Task::Sync(all) => self.sync(&all),
             Task::Rewrite(all) => self.rewrite(&all),
             Task::KeepSums { folder, name, sums } => self.keep_sums(&folder, &name, &sums),
-            Task::Delete(files) => self.delete(&files),
+            Task::Delete(files) => self.delete(&outermost(files)),
             Task::Permit(files, change) => self.permit(&files, change),
             Task::Undo(number) => self.undo(number),
         }
@@ -267,13 +268,19 @@ impl Desk {
             Deed::Copy { to: &label }
         };
         if moves {
+            files = outermost(files);
             files.retain(|file| !is_in(file, to));
         }
         let all = files.len();
         if all == 0 {
             return says(deed.nothing().into());
         }
-        let from = files[0].parent().map(name_of).unwrap_or_default();
+        let from = files[0].parent();
+        let of_one = files.iter().all(|file| file.parent() == from);
+        let from = match of_one {
+            true => from.map(name_of).unwrap_or_default(),
+            false => tr!("different folders").into(),
+        };
         let Some(mut choices) = self.choose(&files, from, to, moves) else {
             return says(deed.nothing().into());
         };
@@ -488,11 +495,15 @@ impl Desk {
             all as u64,
         );
         let mut steps = Vec::new();
-        match rename_all(folder, &names, &mut steps, &mut progress) {
+        match rename_all(folder, &inner_first(&names), &mut steps, &mut progress) {
             Ok(()) => {
                 let outcome = Outcome {
                     words: match &names[..] {
-                        [(old, new)] => tr!("Renamed {old} to {new}", old = old, new = new),
+                        [(old, new)] => tr!(
+                            "Renamed {old} to {new}",
+                            old = name_of(Path::new(old)),
+                            new = name_of(Path::new(new)),
+                        ),
                         _ => tr!("Renamed {count} item", "Renamed {count} items", count = all),
                     },
                     made: selected(folder, names.into_iter().map(|(_, new)| new).collect()),
@@ -519,7 +530,7 @@ impl Desk {
                     );
                 }
                 if error.kind() != ErrorKind::Interrupted {
-                    words = format!("{words}. {name}: {}", why(&error));
+                    words = format!("{words}. {}: {}", name_of(Path::new(&name)), why(&error));
                 }
                 self.keep(left, true, says(words))
             }
@@ -571,18 +582,34 @@ struct Put {
     left: Option<String>,
 }
 
+fn outermost(mut files: Vec<PathBuf>) -> Vec<PathBuf> {
+    let parent = files.first().and_then(|file| file.parent());
+    if files.iter().all(|file| file.parent() == parent) {
+        return files;
+    }
+    let all: HashSet<PathBuf> = files.iter().cloned().collect();
+    files.retain(|file| !file.ancestors().skip(1).any(|above| all.contains(above)));
+    files
+}
+
+fn inner_first(names: &[(String, String)]) -> Vec<&(String, String)> {
+    let mut names: Vec<_> = names.iter().collect();
+    names.sort_by_cached_key(|(old, _)| Reverse(Path::new(old).components().count()));
+    names
+}
+
 fn aside_in(folder: &Path) -> PathBuf {
     folder.join(format!(".rename-{}.part", std::process::id()))
 }
 
 fn rename_all(
     folder: &Path,
-    names: &[(String, String)],
+    names: &[&(String, String)],
     steps: &mut Vec<Step>,
     progress: &mut Progress,
 ) -> Result<(), (String, io::Error)> {
     let owners = names.iter().enumerate();
-    let owners: HashMap<String, usize> = owners.map(|(i, (old, _))| (folded(old), i)).collect();
+    let owners: HashMap<String, usize> = owners.map(|(i, &(old, _))| (folded(old), i)).collect();
     let mut started = HashSet::new();
     for first in 0..names.len() {
         let (mut chain, mut next) = (Vec::new(), Some(first));
@@ -603,12 +630,12 @@ fn rename_all(
         };
         if circle {
             let (old, name) = (folder.join(&names[first].0), &names[first].0);
-            let away = aside_in(folder);
+            let away = aside_in(old.parent().unwrap_or(folder));
             give(&old, away.clone()).map_err(|error| (name.clone(), error))?;
             aside = Some(away);
         }
         for &i in chain.iter().rev() {
-            let (old, new) = &names[i];
+            let (old, new) = names[i];
             let fail = |error| (old.clone(), error);
             if !progress.at(0) {
                 return Err(fail(ErrorKind::Interrupted.into()));
@@ -803,3 +830,7 @@ mod rewrite_tests;
 #[cfg(test)]
 #[path = "sync_tests.rs"]
 mod sync_tests;
+
+#[cfg(test)]
+#[path = "again_tests.rs"]
+mod again_tests;

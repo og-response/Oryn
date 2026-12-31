@@ -17,9 +17,7 @@ impl Window {
     pub(super) fn can(&self, message: &Message) -> bool {
         let (tab, open) = (self.pane.tab(), self.pane.open());
         let results = open.is_results();
-        if open.archive.is_some() && !message.works_in_archive()
-            || results && message.changes_files()
-        {
+        if open.archive.is_some() && !message.works_in_archive() {
             return false;
         }
         let count = open.selection.count();
@@ -141,8 +139,6 @@ impl Window {
         }
     }
 
-    /// Brings the answer to a [`Work::FindOften`]: the paths of the folders, the
-    /// one that fits best first.
     pub fn found_often(&mut self, ui: &mut Ui, folders: Vec<String>) {
         self.hear(ui);
         if let Some(palette) = &mut self.palette {
@@ -222,7 +218,6 @@ impl Window {
         }
     }
 
-    /// Has the window use these shortcuts, and says why the last change was not kept.
     pub fn set_shortcuts(&mut self, ui: &mut Ui, saved: Shortcuts, trouble: Option<&str>) {
         self.hear(ui);
         if self.parts.kit.keys.set(saved) {
@@ -237,8 +232,6 @@ impl Window {
         }
     }
 
-    /// Has the window offer these commands of the user, and says why the last
-    /// change was not kept.
     pub fn set_own_commands(
         &mut self,
         ui: &mut Ui,
@@ -281,7 +274,6 @@ impl Window {
         self.jobs.ask(Work::Run { name, at });
     }
 
-    /// Shows the programs of the user that run now, each with its number.
     pub fn set_running(&mut self, running: Vec<(u64, String)>) {
         self.running = running;
     }

@@ -8,17 +8,25 @@ use crate::saved::SavedAct;
 use crate::system::{MAC, trash};
 use crate::view::Mode;
 
-pub(crate) fn files(
-    kit: &Kit,
-    favourite: Option<bool>,
-    two: bool,
-    archives: bool,
-    tags: Option<Point>,
-) -> Menu {
+#[derive(Default)]
+pub(crate) struct FileState {
+    pub favourite: Option<bool>,
+    pub two: bool,
+    pub archives: bool,
+    pub tags: Option<Point>,
+    pub found: bool,
+}
+
+pub(crate) fn files(kit: &Kit, state: FileState) -> Menu {
     let item = |title, message| item(kit, title, message);
     let menu = Menu::new(tr!("Selected files"))
         .item(item(tr!("Open"), Message::Open))
-        .item(item(tr!("Quick View"), Message::QuickView))
+        .item(item(tr!("Quick View"), Message::QuickView));
+    let menu = match state.found {
+        true => menu.item(item(tr!("Show in Folder"), Message::ShowInFolder)),
+        false => menu,
+    };
+    let menu = menu
         .separator()
         .item(item(tr!("Copy to…"), Message::Send { moves: false }))
         .item(item(tr!("Move to…"), Message::Send { moves: true }))
@@ -29,21 +37,21 @@ pub(crate) fn files(
         menu.item(item(tr!("Cut"), Message::Copy { moves: true }))
     };
     let menu = menu.separator().item(item(tr!("Rename"), Message::Rename));
-    let menu = match tags {
+    let menu = match state.tags {
         Some(at) => menu.item(item(tr!("Tags…"), Message::OpenTags(at))),
         None => menu,
     };
-    let menu = match favourite {
+    let menu = match state.favourite {
         Some(on) => menu.item(favourite_item(kit, on, None)),
         None => menu,
     };
-    let menu = if two {
+    let menu = if state.two {
         menu.item(item(tr!("Compare files"), Message::CompareFiles))
     } else {
         menu
     };
     let menu = menu.item(sums_item(kit)).separator();
-    let menu = if archives {
+    let menu = if state.archives {
         menu.item(item(tr!("Extract here"), Message::Extract))
     } else {
         menu
@@ -55,22 +63,6 @@ pub(crate) fn files(
         .item(item(tr!("Delete permanently…"), Message::Delete).danger())
         .separator()
         .item(item(tr!("Properties"), Message::Properties))
-}
-
-pub(crate) fn results(kit: &Kit, favourite: Option<bool>, single: bool) -> Menu {
-    let item = |title, message| item(kit, title, message);
-    let menu = Menu::new(tr!("Selected files"))
-        .item(item(tr!("Open"), Message::Open))
-        .item(item(tr!("Quick View"), Message::QuickView));
-    let menu = match single {
-        true => menu.item(item(tr!("Show in Folder"), Message::ShowInFolder)),
-        false => menu,
-    };
-    let menu = menu.item(sums_item(kit));
-    match favourite {
-        Some(on) => menu.separator().item(favourite_item(kit, on, None)),
-        None => menu,
-    }
 }
 
 pub(crate) fn packed(kit: &Kit) -> Menu {
@@ -223,8 +215,14 @@ mod tests {
                 "F7 Ctrl+V Ctrl+D Ctrl+Shift+F Ctrl+Shift+U Ctrl+Shift+H Ctrl+Shift+S Ctrl+Shift+D Ctrl+1 Ctrl+2 Ctrl+3 Ctrl+A Ctrl+H",
             )
         };
-        let tags = Some(Point::default());
-        let menu = files(&kit, Some(false), true, true, tags);
+        let state = FileState {
+            favourite: Some(false),
+            two: true,
+            archives: true,
+            tags: Some(Point::default()),
+            found: false,
+        };
+        let menu = files(&kit, state);
         assert_eq!(keys(menu).join(" "), of_files);
         let state = FolderState {
             favourite: Some(true),

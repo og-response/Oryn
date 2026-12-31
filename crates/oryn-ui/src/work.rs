@@ -255,8 +255,11 @@ impl Work {
             Work::Rewrite(all) => all.iter().all(|file| file.path.is_absolute()),
             Work::KeepSums { folder, .. }
             | Work::Paste { folder, .. }
-            | Work::NewFolder { folder, .. }
-            | Work::Rename { folder, .. } => whole(folder),
+            | Work::NewFolder { folder, .. } => whole(folder),
+            Work::Rename { folder, names } => {
+                let mut both = names.iter().flat_map(|(old, new)| [old, new]);
+                whole(folder) || folder.is_empty() && both.all(|path| whole(path))
+            }
             Work::FindFolder { .. }
             | Work::ChooseFolder { .. }
             | Work::Search { .. }
@@ -307,6 +310,14 @@ pub struct Outcome {
     pub made: Option<Selected>,
     /// What could not be done. The words name the first of it.
     pub troubles: Troubles,
+    pub went: Vec<Went>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Went {
+    pub from: PathBuf,
+    pub to: PathBuf,
+    pub thrown: bool,
 }
 
 /// Files that something could not be done with.

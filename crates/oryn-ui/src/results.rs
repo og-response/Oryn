@@ -5,6 +5,7 @@ use organza_files::{Entry, Listing, ListingBuilder};
 use oryn_words::tr;
 
 use crate::search::{Hit, Search, Searched};
+use crate::work::Went;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum State {
@@ -14,13 +15,43 @@ pub(crate) enum State {
     Done(Searched),
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FoundHit {
+    pub hit: Hit,
+    pub there: bool,
+    pub thrown: bool,
+}
+
+impl FoundHit {
+    pub fn new(hit: Hit) -> FoundHit {
+        FoundHit {
+            hit,
+            there: true,
+            thrown: false,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LookAgain {
+    pub ticket: u32,
+    pub folder: String,
+    pub here: bool,
+    pub found: Vec<FoundHit>,
+    pub went: Vec<Went>,
+}
+
 pub(crate) struct Results {
     pub ticket: u32,
     pub search: Search,
     pub label: String,
     pub state: State,
-    hits: Vec<Hit>,
+    found: Vec<FoundHit>,
     rows: Vec<u32>,
+    went: Vec<Went>,
+    wants: bool,
+    looks: bool,
+    again: bool,
 }
 
 impl Results {
@@ -30,8 +61,12 @@ impl Results {
             label: search.label(),
             search,
             state: State::Searching,
-            hits: Vec::new(),
+            found: Vec::new(),
             rows: Vec::new(),
+            went: Vec::new(),
+            wants: false,
+            looks: false,
+            again: false,
         }
     }
 
@@ -41,12 +76,19 @@ impl Results {
 
     pub fn stop(&mut self) {
         if self.is_searching() {
-            self.state = State::Stopped;
+            self.end(State::Stopped);
+        }
+    }
+
+    pub fn end(&mut self, state: State) {
+        self.state = state;
+        if std::mem::take(&mut self.again) {
+            self.look_again();
         }
     }
 
     pub fn parent(&self, entry: u32) -> &str {
-        &self.hits[self.rows[entry as usize] as usize].parent
+        &self.found[self.rows[entry as usize] as usize].hit.parent
     }
 
     pub fn place(&self, entry: u32, root: &str, label: &str) -> String {
@@ -59,11 +101,50 @@ impl Results {
     }
 
     pub fn add(&mut self, hits: Vec<Hit>) -> (Listing, Vec<Option<u32>>) {
-        self.hits.extend(hits);
-        let mut found = ListingBuilder::default();
+        self.found.extend(hits.into_iter().map(FoundHit::new));
+        self.build()
+    }
+
+    pub fn follow(&mut self, went: &[Went]) {
+        self.went.extend_from_slice(went);
+        self.look_again();
+    }
+
+    pub fn look_again(&mut self) {
+        self.wants |= !self.found.is_empty();
+    }
+
+    pub fn next_look(&mut self) -> Option<LookAgain> {
+        if self.looks || !std::mem::take(&mut self.wants) {
+            return None;
+        }
+        self.looks = true;
+        self.again |= self.is_searching() && !self.went.is_empty();
+        Some(LookAgain {
+            ticket: self.ticket,
+            folder: self.search.folder.clone(),
+            here: self.search.here,
+            found: self.found.clone(),
+            went: std::mem::take(&mut self.went),
+        })
+    }
+
+    pub fn looked(&mut self, now: Vec<FoundHit>) -> Option<(Listing, Vec<Option<u32>>)> {
+        self.looks = false;
+        let before = self.found.get_mut(..now.len())?;
+        if *before == now[..] {
+            return None;
+        }
+        before.clone_from_slice(&now);
+        Some(self.build())
+    }
+
+    fn build(&mut self) -> (Listing, Vec<Option<u32>>) {
+        let mut listed = ListingBuilder::default();
         let mut alike: HashMap<(bool, &str), VecDeque<u32>> = HashMap::new();
-        for (index, hit) in self.hits.iter().enumerate() {
-            found.push(Entry {
+        let there = self.found.iter().enumerate();
+        for (index, FoundHit { hit, .. }) in there.filter(|(_, found)| found.there) {
+            listed.push(Entry {
                 name: &hit.name,
                 folder: hit.folder,
                 link: hit.link,
@@ -74,19 +155,19 @@ impl Results {
             let alike = alike.entry((hit.folder, &hit.name)).or_default();
             alike.push_back(index as u32);
         }
-        let entries = found.build();
+        let entries = listed.build();
         let mut rows = Vec::with_capacity(entries.len());
         for entry in entries.iter() {
             let alike = alike.get_mut(&(entry.folder, entry.name));
             rows.extend(alike.and_then(VecDeque::pop_front));
         }
         assert_eq!(rows.len(), entries.len(), "every entry is a result");
-        let mut entry_of = vec![0; self.hits.len()];
+        let mut entry_of = vec![None; self.found.len()];
         for (entry, &hit) in rows.iter().enumerate() {
-            entry_of[hit as usize] = entry as u32;
+            entry_of[hit as usize] = Some(entry as u32);
         }
         let before = std::mem::replace(&mut self.rows, rows);
-        let moves = before.iter().map(|&hit| Some(entry_of[hit as usize]));
+        let moves = before.iter().map(|&hit| entry_of[hit as usize]);
         (entries, moves.collect())
     }
 
@@ -121,6 +202,7 @@ impl Results {
             State::Done(Searched { gone: true, .. }) => {
                 tr!("The folder of this search cannot be opened")
             }
+            State::Done(_) if !self.found.is_empty() => tr!("Nothing is left of what was found"),
             State::Done(_) => tr!("Nothing was found"),
         }
     }
@@ -172,8 +254,8 @@ mod tests {
             assert_eq!(shown, right);
             for (e, entry) in now.iter().enumerate().filter(|(_, e)| !e.folder) {
                 let parent = results.parent(e as u32);
-                let of = results.hits.iter().find(|h| h.parent == parent);
-                assert_eq!(of.map(|h| h.size), Some(entry.size));
+                let of = results.found.iter().find(|h| h.hit.parent == parent);
+                assert_eq!(of.map(|h| h.hit.size), Some(entry.size));
             }
             before = now;
         }

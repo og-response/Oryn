@@ -1,12 +1,13 @@
-//! Other names for many files at once: the rule that makes them, and the dialog.
+use std::collections::HashMap;
+use std::path::Path;
 
 use organza::{
     Color, El, FONT_SEMIBOLD, GridCell, GridShape, NodeId, Slot, Ui, VirtualGrid, div, span, text,
 };
-use organza_files::Listing;
 use oryn_words::{later, tr, translated};
 
 use crate::dialog::{self, Bar, field, labelled, note, title, typed};
+use crate::folder::Open;
 use crate::kind::{Kind, kind};
 use crate::kit::{Kit, Segments, at, line};
 use crate::message::Message;
@@ -14,7 +15,6 @@ use crate::names::{Taken, split};
 use crate::symbol::{Frame, Symbol};
 use crate::work::Work;
 
-/// What happens to the letters of a name.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Letters {
     #[default]
@@ -31,7 +31,6 @@ impl Letters {
     ];
 }
 
-/// How new names are made of old ones. The ending of a file stays.
 #[derive(Default)]
 struct Rule {
     find: String,
@@ -41,11 +40,9 @@ struct Rule {
     number: bool,
 }
 
-/// A new name in pieces, and whether each is new in it.
 type Pieces = Vec<(String, bool)>;
 
 impl Rule {
-    /// The new name of `name`, which is the one at `index` of `count`.
     fn apply(&self, name: &str, folder: bool, index: usize, count: usize) -> Pieces {
         let (stem, ending) = split(name, folder);
         let letters = |text: &str| match self.letters {
@@ -78,36 +75,42 @@ fn whole(pieces: &Pieces) -> String {
     pieces.iter().map(|(text, _)| text.as_str()).collect()
 }
 
-/// A file that gets another name.
 struct File {
+    parent: String,
     name: String,
     folder: bool,
 }
 
-/// What the new names come to.
 #[derive(Default)]
 struct Plan {
-    /// The files that get another name, each with it.
     names: Vec<(String, String)>,
-    /// How many would get a name that they cannot have.
     bad: usize,
 }
 
-fn plan(rule: &Rule, files: &[File], taken: &Taken) -> Plan {
-    let (mut plan, mut given) = (Plan::default(), Taken::default());
+type TakenIn = HashMap<String, Taken>;
+
+fn plan(rule: &Rule, files: &[File], taken: &TakenIn) -> Plan {
+    let mut plan = Plan::default();
+    let mut given: HashMap<&str, Taken> = HashMap::new();
+    let whole_path = |parent: &str, name: String| match taken.len() {
+        0 | 1 => name,
+        _ => Path::new(parent).join(name).to_string_lossy().into(),
+    };
     for (i, file) in files.iter().enumerate() {
         let new = whole(&rule.apply(&file.name, file.folder, i, files.len()));
-        if !given.take(&new) || taken.trouble(&new).is_some() {
+        let twice = !given.entry(&file.parent).or_default().take(&new);
+        let trouble = |taken: &Taken| taken.trouble(&new).is_some();
+        if twice || taken.get(&file.parent).is_some_and(trouble) {
             plan.bad += 1;
         }
         if new != file.name {
-            plan.names.push((file.name.clone(), new));
+            let old = whole_path(&file.parent, file.name.clone());
+            plan.names.push((old, whole_path(&file.parent, new)));
         }
     }
     plan
 }
 
-/// The nodes of a row: the symbol, the name now and the name after.
 #[derive(Default)]
 struct Row {
     symbol: Symbol,
@@ -125,9 +128,8 @@ const SIDE: Frame = Frame {
 pub(crate) struct RenameDialog {
     kit: Kit,
     pub node: NodeId,
-    folder: String,
     files: Vec<File>,
-    taken: Taken,
+    taken: TakenIn,
     rule: Rule,
     plan: Plan,
     fields: [Slot; 3],
@@ -141,24 +143,17 @@ fn rename_words(count: usize) -> String {
 }
 
 impl RenameDialog {
-    /// Asks for other names for `chosen`, entries of the folder at `folder`.
-    /// The names of its other files are `taken`.
-    pub fn open(
-        ui: &mut Ui,
-        kit: &Kit,
-        folder: &str,
-        entries: &Listing,
-        chosen: &[u32],
-        taken: Taken,
-    ) -> RenameDialog {
-        let files: Vec<File> = chosen
-            .iter()
-            .map(|&i| entries.get(i as usize))
-            .map(|entry| File {
-                name: entry.name.into(),
-                folder: entry.folder,
-            })
-            .collect();
+    pub fn open(ui: &mut Ui, kit: &Kit, open: &Open, hidden: bool) -> RenameDialog {
+        let file = |entry| {
+            let file = open.entries.get(entry as usize);
+            File {
+                parent: open.parent(entry).into(),
+                name: file.name.into(),
+                folder: file.folder,
+            }
+        };
+        let files: Vec<File> = open.chosen().map(file).collect();
+        let taken = Taken::beside_chosen(open, hidden);
         let (fields, letters, bar) = (<[Slot; 3]>::default(), Segments::new(3), Bar::default());
         let body = Slot::default();
         let words = rename_words(files.len());
@@ -169,7 +164,6 @@ impl RenameDialog {
             .map(|(label, slot)| labelled(kit, label, field(kit, label, "", slot)));
         let messages = Letters::ALL.map(|(_, letters)| Message::Letters(letters));
         let inbox = kit.inbox.clone();
-        // The surface of the widgets is the knob of a switch, here on a fill.
         let widgets = organza_widgets::Theme {
             accent: kit.colors.fill,
             surface: Color::WHITE,
@@ -215,7 +209,6 @@ impl RenameDialog {
                     .items_center()
                     .gap(28.)
                     .pl(22.)
-                    // The rows end before the scroll bar, which is 8 wide.
                     .pr(30.)
                     .child(head(tr!("Now")))
                     .child(head(tr!("After"))),
@@ -233,7 +226,6 @@ impl RenameDialog {
         let mut dialog = RenameDialog {
             kit: kit.clone(),
             node,
-            folder: folder.into(),
             files,
             taken,
             rule: Rule::default(),
@@ -247,7 +239,6 @@ impl RenameDialog {
         dialog
     }
 
-    /// Reads the fields and shows what they come to.
     pub fn show(&mut self, ui: &mut Ui) {
         let [find, replace, before] = &self.fields;
         self.rule.find = typed(ui, find);
@@ -290,13 +281,15 @@ impl RenameDialog {
         });
     }
 
-    /// The new names, or an error when they cannot all be given.
     pub fn work(&self) -> Result<Option<Work>, ()> {
         if self.plan.bad > 0 || self.plan.names.is_empty() {
             return Err(());
         }
         Ok(Some(Work::Rename {
-            folder: self.folder.clone(),
+            folder: match self.taken.len() {
+                1 => self.files[0].parent.clone(),
+                _ => String::new(),
+            },
             names: self.plan.names.clone(),
         }))
     }
@@ -356,6 +349,7 @@ mod tests {
         let files: Vec<File> = names
             .iter()
             .map(|name| File {
+                parent: "/a".into(),
                 name: name.trim_end_matches('/').into(),
                 folder: name.ends_with('/'),
             })
@@ -364,6 +358,7 @@ mod tests {
         let new = new.map(|(i, f)| whole(&rule.apply(&f.name, f.folder, i, files.len())));
         let mut taken = Taken::default();
         taken.take("Taken.png");
+        let taken = HashMap::from([("/a".to_string(), taken)]);
         (new.collect(), plan(rule, &files, &taken).bad)
     }
 
@@ -398,12 +393,10 @@ mod tests {
         };
         assert_eq!(renamed(&rule("1", ""), &["a1.png", "a.png"]).1, 1);
         assert_eq!(renamed(&rule("a1", "Taken"), &["a1.png"]).1, 1);
-        // On Linux it is another name.
         let same = usize::from(!cfg!(target_os = "linux"));
         assert_eq!(renamed(&rule("a1", "taken"), &["a1.png"]).1, same);
         assert_eq!(renamed(&rule("a1", ""), &["a1.png", "b.png"]).1, 1);
         assert_eq!(renamed(&rule("a", "a/b"), &["a.png"]).1, 1);
-        // `2` goes to `22` and `22` to `2222`: none is in the way of another.
         assert_eq!(renamed(&rule("2", "22"), &["2.png", "22.png"]).1, 0);
     }
 }

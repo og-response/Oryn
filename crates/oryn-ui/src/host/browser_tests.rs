@@ -2032,21 +2032,74 @@ fn show_in_folder_goes_to_the_very_folder_or_says_that_it_is_gone() {
         send.send(hit).unwrap();
     }
     desk.wait_for("Searching… 2 items");
+    desk.press("home");
+    desk.click("Show in Folder");
+    if !WINDOWS {
+        desk.wait_for("Cannot open");
+        assert!(!desk.shows("b.txt"));
+        assert_eq!(desk.browser.window.path(), Some(&gone[..]));
+    }
+    desk.press("cmd-w");
     desk.press("end");
     desk.click("Show in Folder");
     wait_until(&mut desk, "the folder", |desk| {
         desk.browser.window.path() == Some(&app)
     });
     desk.wait_for("1 of 1 selected");
-    desk.press("cmd-w");
-    desk.press("home");
-    desk.click("Show in Folder");
-    // Windows takes the two for one folder.
-    if !WINDOWS {
-        desk.wait_for("Cannot open");
-        assert!(!desk.shows("b.txt"));
-        assert_eq!(desk.browser.window.path(), Some(&gone[..]));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn results_get_names_and_leave_with_their_files_until_undo() {
+    let (root, [one, two]) = folders("found", ["one", "two"]);
+    for folder in [&one, &two] {
+        std::fs::write(Path::new(folder).join("report.txt"), "").expect("a file");
     }
+    let mut desk = Desk::with(&root, FileView::default());
+    let (send, _going) = searches(&mut desk);
+    search_for(&mut desk, "report");
+    for parent in [&one, &two] {
+        let hit = Hit {
+            parent: parent.clone(),
+            name: "report.txt".into(),
+            ..Hit::default()
+        };
+        send.send(hit).unwrap();
+    }
+    desk.wait_for("Searching… 2 items");
+    drop(send);
+    wait_until(&mut desk, "the end of the search", |desk| {
+        desk.browser.window.searching().is_none()
+    });
+    desk.press("home");
+    desk.press("f2");
+    desk.ui.edit(EditCommand::SelectAll);
+    desk.ui.edit(EditCommand::Insert("notes.txt".into()));
+    desk.ui.edit(EditCommand::Enter);
+    desk.frame();
+    let there = |folder: &str, name: &str| Path::new(folder).join(name).exists();
+    let is_listed = |desk: &Desk, name: &str| {
+        let mut tree = desk.ui.access_tree().into_iter();
+        tree.any(|n| n.role == Role::ListItem && n.label == name)
+    };
+    wait_until(&mut desk, "the new name", |desk| {
+        is_listed(desk, "notes.txt")
+    });
+    assert!(there(&one, "notes.txt") != there(&two, "notes.txt"));
+    desk.press("cmd-z");
+    wait_until(&mut desk, "the old name", |desk| {
+        !is_listed(desk, "notes.txt")
+    });
+    assert!(there(&one, "report.txt") && there(&two, "report.txt"));
+    std::fs::remove_dir_all(&two).expect("it goes");
+    desk.press("cmd-t");
+    desk.press("cmd-w");
+    wait_until(&mut desk, "one result", |desk| {
+        let tree = desk.ui.access_tree().into_iter();
+        tree.filter(|n| n.role == Role::ListItem && n.label == "report.txt")
+            .count()
+            == 1
+    });
     let _ = std::fs::remove_dir_all(root);
 }
 

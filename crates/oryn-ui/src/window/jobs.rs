@@ -29,10 +29,6 @@ use crate::work::{Clashes, FoundPath, Outcome, Selected, Troubles, Work};
 
 /// The most files that open at once: each may bring a window.
 const OPEN: usize = 20;
-pub(super) const IN_FOLDERS: &str = later!(
-    "This works in a folder, not in the results of a search. \
-    Show in Folder goes to the folder of a file"
-);
 pub(super) const IN_ARCHIVE: &str =
     later!("This does not work in an archive. Copy the files out first");
 
@@ -139,6 +135,7 @@ impl Window {
         self.jobs.doing = None;
         self.jobs.made = outcome.made.clone();
         self.jobs.undo = outcome.undo;
+        self.follow(&std::mem::take(&mut outcome.went));
         self.jobs.troubles = std::mem::take(&mut outcome.troubles);
         self.jobs.done = Some(outcome);
         self.list_made();
@@ -258,10 +255,6 @@ impl Window {
     /// Has the host do what a message says.
     pub(super) fn work(&mut self, ui: &mut Ui, message: Message) {
         let open = self.pane.open();
-        if open.is_results() && message.changes_files() {
-            self.jobs.tell(translated(IN_FOLDERS).into());
-            return self.show_status(ui);
-        }
         let count = open.selection.count();
         let some = count > 0;
         let work = match message {
@@ -474,28 +467,18 @@ impl Window {
 
     fn rename_selected(&mut self, ui: &mut Ui) {
         let (open, kit) = (self.pane.open(), &self.parts.kit);
-        let folder = open.selected().folder;
-        if folder.is_empty() {
-            return self
-                .say_one_folder(ui, tr!("Only files of one folder can be renamed together"));
-        }
-        // The names in other folders are free here.
-        let goes = |entry| open.selection.contains(entry) || open.parent(entry) != folder;
+        let hidden = self.pane.view.hidden;
         self.jobs.dialog = match open.selection.single() {
             Some(entry) => {
                 let old = open.entries.get(entry as usize);
-                // Its own name in other capitals is free for it.
-                let taken = Taken::new(&open.entries, self.pane.view.hidden, goes);
-                let (name, is_folder) = (old.name, old.folder);
-                let dialog = NameDialog::rename(ui, kit, &folder, name, is_folder, taken);
+                let folder = open.parent(entry);
+                let goes = |other| other == entry || open.parent(other) != folder;
+                let taken = Taken::new(&open.entries, hidden, goes);
+                let dialog = NameDialog::rename(ui, kit, folder, old.name, old.folder, taken);
                 Some(Dialog::Name(dialog))
             }
             None if open.selection.count() > 0 => {
-                let taken = Taken::new(&open.entries, self.pane.view.hidden, goes);
-                let chosen = open.chosen().collect::<Vec<_>>();
-                let entries = &open.entries;
-                let dialog = RenameDialog::open(ui, kit, &folder, entries, &chosen, taken);
-                Some(Dialog::Rename(dialog))
+                Some(Dialog::Rename(RenameDialog::open(ui, kit, open, hidden)))
             }
             None => None,
         };
@@ -761,26 +744,28 @@ mod tests {
 
     /// Each guard holds without the others: what may be done in results can change.
     #[test]
-    fn nothing_takes_results_for_files_of_one_folder() {
+    fn results_are_taken_where_they_were_found_and_no_file_is_put_among_them() {
         let trail = ["/", "/home"].map(|path| Crumb {
             label: path.into(),
             path: path.into(),
         });
         let mut open = Open::searched(trail.into(), Results::new(1, Search::default()), 0);
-        let hit = Hit {
-            parent: "/home/a".into(),
+        let hit = |parent: &str| Hit {
+            parent: parent.into(),
             name: "b.txt".into(),
             ..Hit::default()
         };
-        open.add(vec![hit]);
+        open.add(vec![hit("/home/a"), hit("/home/c")]);
         open.selection.only(&open.entries, 0);
-        assert_eq!(open.chosen().count(), 1);
-        assert_eq!(open.selected(), Selected::default());
+        let one = Selected {
+            folder: "/home/a".into(),
+            names: vec!["b.txt".into()],
+        };
+        assert_eq!(open.selected(), one);
+        open.selection.toggle(&open.entries, 1);
+        let both = ["/home/a/b.txt", "/home/c/b.txt"].map(std::path::PathBuf::from);
+        assert_eq!(open.selected().paths(), both);
         assert!(!can_change(&open));
         assert_eq!((open.path(), open.root()), ("", "/home"));
-        assert_eq!(open.parent(0), "/home/a");
-        open.results = None;
-        assert_eq!(open.selected().names, ["b.txt"]);
-        assert!(can_change(&open));
     }
 }

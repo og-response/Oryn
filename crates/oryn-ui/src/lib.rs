@@ -80,6 +80,7 @@ pub use pack::{Format, Level, Packing};
 pub use pictures::{PictureRequest, PictureTicket};
 pub use programs::{OwnCommand, RunAt};
 pub use properties::{ExamineRequest, Traits};
+pub use results::{FoundHit, LookAgain};
 pub use rights::{Change, HIDDEN, READ_ONLY, Rights, RightsKind};
 pub use saved::{KnownSearch, SavedSearch};
 pub use search::{Hit, Search, Searched};
@@ -99,5 +100,5 @@ pub use utility::{
 pub use view::{FileView, Mode, OtherPane, RowHeight, View};
 pub use window::{ListRequest, Unfinished, Window};
 pub use work::{
-    Choice, Clash, Clashes, Facts, FoundPath, Outcome, Selected, Trouble, Troubles, Work,
+    Choice, Clash, Clashes, Facts, FoundPath, Outcome, Selected, Trouble, Troubles, Went, Work,
 };
