@@ -25,6 +25,7 @@ pub(crate) struct FilesState {
     pub tags: Option<Point>,
     pub trashes: bool,
     pub found: bool,
+    pub files: bool,
 }
 
 pub(crate) fn files(kit: &Kit, state: FilesState) -> Menu {
@@ -32,6 +33,12 @@ pub(crate) fn files(kit: &Kit, state: FilesState) -> Menu {
     let menu = Menu::new(tr!("Selected files"))
         .item(item(tr!("Open"), Message::Open))
         .item(item(tr!("Quick View"), Message::QuickView));
+    let menu = match state.files {
+        true => menu
+            .item(item(tr!("Open with…"), Message::OpenWith))
+            .item(item(tr!("Open in the text editor"), Message::OpenInEditor)),
+        false => menu,
+    };
     let menu = match state.found {
         true => menu.item(item(tr!("Show in Folder"), Message::ShowInFolder)),
         false => menu,
@@ -283,12 +290,12 @@ mod tests {
         };
         let (of_files, of_folder) = if MAC {
             (
-                "↩ F3 F5 F6 ⌘C ⌥⌘C ⇧F5 F2 ⌘D ⇧⌘K ⇧⌘L F8 ⌥⌘⌫ ⌘I",
+                "↩ F3 F4 F5 F6 ⌘C ⌥⌘C ⇧F5 F2 ⌘D ⇧⌘K ⇧⌘L F8 ⌥⌘⌫ ⌘I",
                 "F7 ⇧F7 ⌘V ⌥⌘C ⌘D ⇧⌘F ⇧⌘U ⇧⌘H ⇧⌘S ⇧⌘D ⌘1 ⌘2 ⌘3 ⌘A ⌥⌘S ⇧⌘.",
             )
         } else {
             (
-                "Enter F3 F5 F6 Ctrl+C Ctrl+X Ctrl+Shift+C Shift+F5 F2 Ctrl+D Ctrl+Shift+K Ctrl+Shift+L F8 Shift+Delete Alt+Enter",
+                "Enter F3 F4 F5 F6 Ctrl+C Ctrl+X Ctrl+Shift+C Shift+F5 F2 Ctrl+D Ctrl+Shift+K Ctrl+Shift+L F8 Shift+Delete Alt+Enter",
                 "F7 Shift+F7 Ctrl+V Ctrl+Shift+C Ctrl+D Ctrl+Shift+F Ctrl+Shift+U Ctrl+Shift+H Ctrl+Shift+S Ctrl+Shift+D Ctrl+1 Ctrl+2 Ctrl+3 Ctrl+A Alt+S Ctrl+H",
             )
         };
@@ -306,6 +313,7 @@ mod tests {
             tags: Some(Point::default()),
             trashes: true,
             found: false,
+            files: true,
         };
         let menu = files(&kit, state);
         assert_eq!(keys(menu).join(" "), of_files);

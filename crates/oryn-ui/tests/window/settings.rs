@@ -578,6 +578,7 @@ fn tab_and_the_wheel_bring_every_option_into_view_in_the_smallest_window() {
         &[
             "Compare files with",
             "Command",
+            "Text editor",
             "Keyboard shortcuts",
             "Your own commands",
         ],

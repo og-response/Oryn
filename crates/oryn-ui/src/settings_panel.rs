@@ -1,5 +1,6 @@
 mod choice;
 mod compare;
+mod editor;
 
 use organza::style::{Dimension, Display, LengthPercentageAuto};
 use organza::{
@@ -22,6 +23,7 @@ use crate::theme::{Accent, Theme};
 use crate::view::FoldersFirst;
 use choice::Choice;
 use compare::Compare;
+use editor::Editor;
 
 const LANGUAGE: &str = later!("Language");
 const LANGUAGE_ABOUT: &str = later!("What Oryn is written in.");
@@ -162,6 +164,7 @@ pub(crate) struct SettingsPanel {
     spring: Choice<Spring>,
     limit: Choice<SpeedLimit>,
     compare: Compare,
+    editor: Editor,
     position: Choice<ToolbarPlace>,
     switches: Vec<(Turn, Switch)>,
     trouble: Slot,
@@ -196,6 +199,7 @@ impl SettingsPanel {
             spring: Choice::default(),
             limit: Choice::default(),
             compare: Compare::default(),
+            editor: Editor::default(),
             position: Choice::default(),
             switches: Vec::new(),
             trouble: Slot::default(),
@@ -334,6 +338,7 @@ impl SettingsPanel {
             }
             Section::Programs => vec![
                 self.compare.el(kit),
+                self.editor.el(kit),
                 option(kit, translated(KEYS), translated(KEYS_ABOUT)).child(opens(
                     kit,
                     KEYS,
@@ -406,6 +411,7 @@ impl SettingsPanel {
         self.show_language(ui, settings);
         self.show_look(ui, settings);
         self.show_files(ui, settings);
+        self.editor.show(ui, &settings.editor);
         self.show_compare(ui, settings);
         self.position.show(
             ui,
@@ -558,6 +564,14 @@ impl SettingsPanel {
 
     pub fn show_command(&self, ui: &mut Ui) {
         self.compare.show_field(ui);
+    }
+
+    pub fn show_editor(&self, ui: &mut Ui) {
+        self.editor.show_field(ui);
+    }
+
+    pub fn editor(&self, ui: &Ui) -> Option<String> {
+        self.editor.changed(ui)
     }
 
     pub fn command(&self, ui: &Ui) -> Option<Comparer> {

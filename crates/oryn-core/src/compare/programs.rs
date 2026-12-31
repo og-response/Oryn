@@ -1,10 +1,10 @@
 //! The programs that show how two files differ: where they are, and how they start.
 
 use std::env;
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 
 use oryn_words::{later, tr, translated};
 use serde::{Deserialize, Serialize};
@@ -217,10 +217,18 @@ impl Program {
     /// Opens the two files, whose paths are absolute, so that none is taken for an option. The
     /// program goes on when Oryn quits.
     pub fn start(&self, left: &Path, right: &Path) -> io::Result<()> {
+        let mut child = self.open(&[left, right])?;
+        // Unix keeps a program that has ended until somebody waits for it.
+        std::thread::spawn(move || child.wait());
+        Ok(())
+    }
+
+    /// The same for any number of files.
+    pub fn open(&self, files: &[impl AsRef<OsStr>]) -> io::Result<Child> {
         let mut command = Command::new(&self.path);
         command
             .args(&self.args)
-            .args([left, right])
+            .args(files)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null());
@@ -230,10 +238,7 @@ impl Program {
             // Ctrl+C in the terminal that started Oryn does not end it.
             command.process_group(0);
         }
-        let mut child = command.spawn()?;
-        // Unix keeps a program that has ended until somebody waits for it.
-        std::thread::spawn(move || child.wait());
-        Ok(())
+        command.spawn()
     }
 }
 

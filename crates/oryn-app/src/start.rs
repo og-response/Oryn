@@ -32,6 +32,7 @@ use crate::checks::DiskChecks;
 use crate::draft;
 use crate::drives::DiskDrives;
 use crate::git::DiskRepositories;
+use crate::openers::SystemOpeners;
 use crate::own::{SavedCommands, SavedFolders, keep_keys};
 use crate::parts::DiskParts;
 use crate::pictures::SavedPictures;
@@ -93,6 +94,8 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
             updates: can_look.then_some(settings.check_updates),
             compare: shown_comparer(settings.compare_with),
             comparers: None,
+            editor: settings.editor,
+            openers: settings.open_with,
             toolbar: shown_place(settings.toolbar_place),
             shortcuts: settings.toolbar_shortcuts,
             pane_paths: settings.path_bar_per_pane,
@@ -109,6 +112,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
         compare: Some(Arc::new(|files, with| {
             compare(files, &saved_comparer(with), Places::here)
         })),
+        openers: Some(Arc::new(SystemOpeners::here())),
         examine: Some(Arc::new(examine)),
         permit: Some(Arc::new(permit)),
         tags: Some(Arc::new(SavedTags::here())),
@@ -174,6 +178,12 @@ fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
                 check_command(line).map_err(io::Error::other)?;
             }
             Settings::save_compare_with(file, &saved_comparer(with))
+        }
+        Setting::Editor(line) => {
+            if !line.is_empty() {
+                check_command(line).map_err(io::Error::other)?;
+            }
+            Settings::save_editor(file, line)
         }
         Setting::Toolbar(place) => Settings::save_toolbar_place(file, saved_place(*place)),
         Setting::Shortcuts(on) => Settings::save_toolbar_shortcuts(file, *on),
@@ -568,6 +578,20 @@ pub(crate) mod tests {
                     && start.remakes.is_some()
                     && start.git.is_some()
             );
+        }
+    }
+
+    #[test]
+    fn an_editor_is_kept_and_none_is_that_of_the_system() {
+        let room = Room::new("editor");
+        let file = room.0.join("settings.json");
+        let change = |line: &str| change_setting(&file, &Setting::Editor(line.into()));
+        assert!(change("\"kate").is_err());
+        assert!(!file.exists());
+        for line in ["kate -n", ""] {
+            change(line).expect("it is kept");
+            let shown = start(Settings::load_from(&file), [], true).settings;
+            assert_eq!(shown.editor, line);
         }
     }
 

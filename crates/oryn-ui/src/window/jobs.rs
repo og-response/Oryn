@@ -16,6 +16,7 @@ use crate::folder::{Open, Place};
 use crate::kind::{archive_stem, is_app};
 use crate::message::Message;
 use crate::names::{NameDialog, Taken, split};
+use crate::open_with::OpenWithDialog;
 use crate::pack::{self, PackDialog, Packing};
 use crate::parts::{SplitDialog, is_first_part};
 use crate::path_form::PathForm;
@@ -336,6 +337,11 @@ impl Window {
             Message::CopyPath(form) => return self.copy_path(ui, form),
             Message::MakeLinks if some => Work::Link(open.selected()),
             Message::ShowTarget => return self.ask_target(ui),
+            Message::OpenWith => return self.ask_program(ui),
+            Message::OpenInEditor => match plain_files(open).collect::<Vec<_>>() {
+                files if files.is_empty() || !self.can(&message) => return,
+                files => Work::OpenInEditor(files),
+            },
             Message::Gather if some => return self.name_gathering(ui),
             Message::Duplicate if some => {
                 let files = open.selected();
@@ -591,6 +597,16 @@ impl Window {
         self.show_status(ui);
     }
 
+    fn ask_program(&mut self, ui: &mut Ui) {
+        if !self.can(&Message::OpenWith) {
+            return;
+        }
+        let files: Vec<_> = plain_files(self.pane.open()).collect();
+        let recent = self.settings.openers.clone();
+        let dialog = OpenWithDialog::open(ui, &self.parts.kit, files, recent);
+        self.jobs.dialog = Some(Dialog::OpenWith(dialog));
+    }
+
     fn ask_target(&mut self, ui: &mut Ui) {
         let Some(link) = single_link(self.pane.open()) else {
             return;
@@ -785,6 +801,8 @@ impl Window {
             (Some(Dialog::Pack(dialog)), Message::Retype) => dialog.show(ui),
             (Some(Dialog::Remake(dialog)), Message::Retype) => dialog.show(ui),
             (Some(Dialog::Remake(dialog)), Message::Reshape(change)) => dialog.reshape(ui, change),
+            (Some(Dialog::OpenWith(dialog)), Message::Retype) => dialog.show(ui),
+            (Some(Dialog::OpenWith(dialog)), Message::TakeProgram(line)) => dialog.take(ui, &line),
             (Some(Dialog::Mask(_)), Message::Retype) => self.count_mask(ui),
             (Some(Dialog::Split(dialog)), Message::Retype) => dialog.show(ui),
             (Some(Dialog::Split(dialog)), Message::PartSize(size)) => dialog.set_size(ui, size),
@@ -852,6 +870,7 @@ impl Window {
             Some(Dialog::Utility(_)) => return self.press_utility(ui, Press::Confirm),
             Some(Dialog::Mask(_)) => return self.use_mask(ui),
             Some(Dialog::Name(dialog)) => dialog.work(ui),
+            Some(Dialog::OpenWith(dialog)) => dialog.work(ui).map(Some),
             Some(Dialog::Rename(dialog)) => dialog.work(),
             Some(Dialog::Pack(dialog)) => dialog.work(ui).map(Some),
             Some(Dialog::Remake(dialog)) => dialog.work(ui).map(Some),
@@ -933,6 +952,12 @@ impl Window {
 /// Whether files can be put into the folder.
 pub(super) fn can_change(open: &Open) -> bool {
     open.is_here() && open.gone.is_none() && open.takes_files()
+}
+
+pub(super) fn plain_files(open: &Open) -> impl Iterator<Item = PathBuf> {
+    let files = open.chosen().filter(|_| open.archive.is_none());
+    let files = files.filter(|&entry| !open.entries.get(entry as usize).folder);
+    files.map(|entry| open.place_of(entry).path())
 }
 
 pub(super) fn single_link(open: &Open) -> Option<PathBuf> {

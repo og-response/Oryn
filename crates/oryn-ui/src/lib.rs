@@ -25,6 +25,7 @@ mod mask;
 mod menus;
 mod message;
 mod names;
+mod open_with;
 mod pack;
 mod palette;
 mod panels;

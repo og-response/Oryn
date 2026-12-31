@@ -238,6 +238,14 @@ impl Settings {
         json_store::set(path, "autoFolderSizes", &on)
     }
 
+    pub fn save_editor(path: &Path, line: &str) -> std::io::Result<()> {
+        json_store::set(path, "editor", &line)
+    }
+
+    pub fn save_open_with(path: &Path, programs: &[String]) -> std::io::Result<()> {
+        json_store::set(path, "openWith", &programs)
+    }
+
     pub fn save_theme(path: &Path, theme: ThemeChoice) -> std::io::Result<()> {
         json_store::set(path, "theme", &theme)
     }

@@ -13,6 +13,7 @@ mod header;
 mod history;
 mod look;
 mod marking;
+mod open_with;
 mod palette;
 mod panes;
 mod parts;

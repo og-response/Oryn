@@ -42,6 +42,18 @@ msgstr "Git не может прочитать этот репозиторий"
 msgid "There is no other repository to push to"
 msgstr "Нет другого репозитория, куда отправить коммиты"
 
+#: crates/oryn-app/src/openers.rs
+msgid "At most {most} files open in the text editor at once"
+msgstr "В текстовом редакторе открывается не больше {most} файлов сразу"
+
+#: crates/oryn-app/src/openers.rs
+msgid "{name} did not open. Is the name right?"
+msgstr "{name}: открыть не удалось. Верно ли название?"
+
+#: crates/oryn-app/src/openers.rs
+msgid "Cannot start {name}: {why}"
+msgstr "Не удалось запустить {name}: {why}"
+
 #: crates/oryn-app/src/own.rs
 msgid "There is no folder to keep them in"
 msgstr "Нет папки, где их хранить"
@@ -181,10 +193,6 @@ msgstr "Программа {name} не найдена. Выберите друг
 #: crates/oryn-app/src/start.rs
 msgid "Opening them in {name}"
 msgstr "Открываю их в {name}"
-
-#: crates/oryn-app/src/start.rs
-msgid "Cannot start {name}: {why}"
-msgstr "Не удалось запустить {name}: {why}"
 
 #: crates/oryn-app/src/start.rs
 msgid "The files differ. {then}"
@@ -381,6 +389,14 @@ msgstr "Этот документ закрыт паролем"
 #: crates/oryn-core/src/office/rtf.rs
 msgid "This document is too large to show"
 msgstr "Этот документ слишком большой, его нельзя показать"
+
+#: crates/oryn-core/src/open_with.rs
+msgid "Enter the name of a program"
+msgstr "Введите название программы"
+
+#: crates/oryn-core/src/open_with.rs
+msgid "the text editor"
+msgstr "текстовый редактор"
 
 #: crates/oryn-core/src/pdf.rs
 msgid "This PDF is too large to show"
@@ -700,10 +716,6 @@ msgstr "Нет закрывающей кавычки."
 #: crates/oryn-core/src/tools/launch.rs
 msgid "Enter a command."
 msgstr "Введите команду."
-
-#: crates/oryn-core/src/tools/launch.rs
-msgid "Enter an app name."
-msgstr "Введите название программы."
 
 #: crates/oryn-core/src/tools/tag_defs.rs
 msgid "You can have up to {count} tag."
@@ -1142,6 +1154,14 @@ msgstr "Открыть"
 #: crates/oryn-ui/src/commands.rs
 msgid "Quick View"
 msgstr "Быстрый просмотр"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Open with…"
+msgstr "Открыть в программе…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Open in the text editor"
+msgstr "Открыть в текстовом редакторе"
 
 #: crates/oryn-ui/src/commands.rs
 msgid "Show in Folder"
@@ -2509,6 +2529,10 @@ msgstr "Windows создаёт ссылки только в режиме раз�
 msgid "it is locked with a password"
 msgstr "архив защищён паролем"
 
+#: crates/oryn-ui/src/host/openers.rs
+msgid "This window opens no other programs"
+msgstr "Это окно не открывает другие программы"
+
 #: crates/oryn-ui/src/host/own.rs
 msgid "The shortcuts stay as they were. {why}"
 msgstr "Сочетания клавиш остались прежними. {why}"
@@ -3116,6 +3140,22 @@ msgstr "Это имя занято."
 #: crates/oryn-ui/src/names.rs
 msgid "Move there"
 msgstr "Переместить"
+
+#: crates/oryn-ui/src/open_with.rs
+msgid "Open {what} with"
+msgstr "Открыть {what} в программе"
+
+#: crates/oryn-ui/src/open_with.rs
+msgid "Name of the app"
+msgstr "Название приложения"
+
+#: crates/oryn-ui/src/open_with.rs
+msgid "Program, such as gimp or a path in quotes"
+msgstr "Программа, например gimp, или путь в кавычках"
+
+#: crates/oryn-ui/src/open_with.rs
+msgid "Used before"
+msgstr "Недавние"
 
 #: crates/oryn-ui/src/pack.rs
 msgctxt "compression"
@@ -4138,6 +4178,22 @@ msgstr "{program} (не найдена)"
 #: crates/oryn-ui/src/settings_panel/compare.rs
 msgid "Own command"
 msgstr "Своя команда"
+
+#: crates/oryn-ui/src/settings_panel/editor.rs
+msgid "Text editor"
+msgstr "Текстовый редактор"
+
+#: crates/oryn-ui/src/settings_panel/editor.rs
+msgid "Opens the selected files with F4. Leave it empty for the one of the system."
+msgstr "Открывает выбранные файлы по F4. Если оставить пустым, откроется системный."
+
+#: crates/oryn-ui/src/settings_panel/editor.rs
+msgid "Program"
+msgstr "Программа"
+
+#: crates/oryn-ui/src/settings_panel/editor.rs
+msgid "Save the text editor"
+msgstr "Сохранить текстовый редактор"
 
 #: crates/oryn-ui/src/shortcuts.rs
 msgid "This key quits Oryn"

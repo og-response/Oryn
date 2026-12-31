@@ -62,6 +62,16 @@ pub(crate) const COMMANDS: &[Command] = &[
         &["f3", "cmd-y"],
         || Message::QuickView,
     ),
+    command("OpenWith", later!("Open with…"), Glyph::Run, &[], || {
+        Message::OpenWith
+    }),
+    command(
+        "OpenInEditor",
+        later!("Open in the text editor"),
+        Glyph::Pencil,
+        &["f4"],
+        || Message::OpenInEditor,
+    ),
     command(
         "ShowInFolder",
         later!("Show in Folder"),
