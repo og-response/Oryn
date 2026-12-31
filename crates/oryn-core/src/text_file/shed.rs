@@ -48,3 +48,16 @@ impl Disk for Raced {
         Here.swap(from, to)
     }
 }
+
+pub struct Halfway;
+
+impl Disk for Halfway {
+    fn write(&self, file: &mut File, bytes: &[u8]) -> io::Result<()> {
+        Here.write(file, bytes)
+    }
+
+    fn swap(&self, _: &Path, to: &Path) -> io::Result<()> {
+        std::fs::remove_file(to)?;
+        Err(io::Error::other("only half of it is done"))
+    }
+}

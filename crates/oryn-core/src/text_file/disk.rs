@@ -90,8 +90,16 @@ fn beside(
     if !same() {
         return Err(WriteError::Changed);
     }
-    disk.swap(&temporary.0, path)?;
-    Ok(())
+    let Err(error) = disk.swap(&temporary.0, path) else {
+        return Ok(());
+    };
+    if path.try_exists().unwrap_or(true) {
+        return Err(error.into());
+    }
+    fs::rename(&temporary.0, path).map_err(|error| {
+        std::mem::forget(temporary);
+        WriteError::Damaged(error)
+    })
 }
 
 fn within(

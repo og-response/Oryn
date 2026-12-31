@@ -2,7 +2,7 @@ use std::cell::Cell;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::shed::{Full, Raced, Unmovable};
+use super::shed::{Full, Halfway, Raced, Unmovable};
 use super::*;
 
 const MAX: u64 = 1 << 20;
@@ -360,4 +360,14 @@ mod unix {
         assert_eq!(fs::read_to_string(&path).unwrap(), "two\n");
         assert_eq!(path.metadata().unwrap().ino() == was, is_bound);
     }
+}
+
+#[test]
+fn a_replacement_that_stops_halfway_leaves_the_new_text() {
+    let room = Room::new();
+    let path = room.file("a.txt", "old");
+    let (mut file, _) = TextFile::open_on(Box::new(Halfway), &path, MAX).unwrap();
+    assert_eq!(file.save("new", false), Ok(Saved::Kept));
+    assert_eq!(fs::read(&path).unwrap(), b"new");
+    assert_eq!(room.names(), ["a.txt"]);
 }
