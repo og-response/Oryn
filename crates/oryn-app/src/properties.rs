@@ -14,6 +14,7 @@ use oryn_ui::host::{Permitted, Tell};
 use oryn_ui::{Change, Rights, RightsKind, Traits};
 #[cfg(windows)]
 use oryn_ui::{HIDDEN, READ_ONLY};
+use oryn_words::tr;
 
 /// Tells what is known at once, and then again after each folder that is counted.
 pub fn examine(files: &[PathBuf], stop: &AtomicBool, tell: &mut Tell) {
@@ -53,8 +54,12 @@ pub fn examine(files: &[PathBuf], stop: &AtomicBool, tell: &mut Tell) {
         }
         traits.created = created(file).ok();
         traits.link = link_target(file).map(|(target, there)| {
-            let missing = if there { "" } else { " (missing)" };
-            format!("{}{missing}", target.display())
+            let target = target.display();
+            if there {
+                target.to_string()
+            } else {
+                tr!("{file} (missing)", file = target)
+            }
         });
     }
     let mut left = folders.len();
@@ -118,7 +123,7 @@ pub fn permit(file: &Path, change: Change, told: &mut Permitted) {
 pub fn permit(file: &Path, change: Change, told: &mut Permitted) {
     let changed = file.symlink_metadata().and_then(|facts| {
         if facts.is_symlink() {
-            return Err(io::Error::other("a link stays as it is"));
+            return Err(io::Error::other(tr!("a link stays as it is")));
         }
         let (old, new) = (bits(&facts), change.of(bits(&facts)));
         if old == new {

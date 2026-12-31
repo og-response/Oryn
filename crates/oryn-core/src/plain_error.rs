@@ -13,10 +13,11 @@ pub fn plain_error(text: &str) -> String {
 }
 
 fn quoted(text: &str) -> Option<(usize, usize)> {
-    let open = text.find(['\u{201c}', '"'])?;
-    let close = match text[open..].starts_with('"') {
-        true => '"',
-        false => '\u{201d}',
+    let open = text.find(['\u{201c}', '«', '"'])?;
+    let close = match text[open..].chars().next()? {
+        '"' => '"',
+        '«' => '»',
+        _ => '\u{201d}',
     };
     let body = open + text[open..].chars().next()?.len_utf8();
     let len = text[body..].find(close)?;
@@ -103,6 +104,14 @@ mod tests {
     #[test]
     fn every_number_in_a_text_goes() {
         assert_eq!(plain_error("one (os error 2) two (os error 3)"), "one two");
+    }
+
+    #[test]
+    fn a_name_in_russian_quotes_stays_whole() {
+        assert_eq!(
+            plain_error("«a (os error 2)» не найден (os error 2)"),
+            "«a (os error 2)» не найден"
+        );
     }
 
     #[test]

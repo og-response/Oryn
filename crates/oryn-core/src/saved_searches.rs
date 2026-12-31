@@ -1,5 +1,6 @@
 use crate::json_store;
 use chrono::{DateTime, Local};
+use oryn_words::{later, tr, translated};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -9,7 +10,7 @@ use crate::tools::find::FindQuery;
 
 const RESULT_LIMIT: usize = 5000;
 
-const BLANK: &str = "Type a name, some text, a size or a date to search for.";
+const BLANK: &str = later!("Type a name, some text, a size or a date to search for.");
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedSearch {
@@ -39,9 +40,9 @@ impl SavedSearch {
     }
 
     pub fn query_at(&self, now: DateTime<Local>) -> Result<FindQuery, String> {
-        let size = parse_size(&self.size).map_err(|e| format!("Size: {e}"))?;
+        let size = parse_size(&self.size).map_err(|e| tr!("Size: {why}", why = e))?;
         let modified =
-            parse_modified_at(&self.modified, now).map_err(|e| format!("Modified: {e}"))?;
+            parse_modified_at(&self.modified, now).map_err(|e| tr!("Modified: {why}", why = e))?;
         let query = FindQuery {
             root: self.root.clone(),
             name: self.name_query.trim().to_string(),
@@ -56,7 +57,7 @@ impl SavedSearch {
         };
         if query.name.is_empty() && query.content.is_empty() && size.is_none() && modified.is_none()
         {
-            return Err(BLANK.into());
+            return Err(translated(BLANK).into());
         }
         Ok(query)
     }

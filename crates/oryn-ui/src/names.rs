@@ -4,6 +4,7 @@ use std::collections::HashSet;
 
 use organza::{NodeId, Slot, Ui, div};
 use organza_files::Listing;
+use oryn_words::tr;
 
 use crate::dialog::{self, Bar, field, title, typed};
 use crate::kit::{Kit, at};
@@ -22,21 +23,21 @@ fn never(name: &str, windows: bool, hidden: bool) -> Option<&'static str> {
         name.len()
     };
     if name.trim().is_empty() {
-        Some("It needs a name.")
+        Some(tr!("It needs a name."))
     } else if windows && name.contains(|c: char| c < ' ' || r#"/\:*?"<>|"#.contains(c)) {
-        Some(r#"A name cannot have any of / \ : * ? " < > | in it."#)
+        Some(tr!(r#"A name cannot have any of / \ : * ? " < > | in it."#))
     } else if name.contains(['/', '\0']) {
-        Some("A name cannot have a / in it.")
+        Some(tr!("A name cannot have a / in it."))
     } else if matches!(name, "." | "..") {
-        Some("The system keeps this name for itself.")
+        Some(tr!("The system keeps this name for itself."))
     } else if name.starts_with('.') && !hidden {
-        Some("A name that starts with a dot would hide it.")
+        Some(tr!("A name that starts with a dot would hide it."))
     } else if windows && name.ends_with(['.', ' ']) {
-        Some("A name cannot end with a dot or a space.")
+        Some(tr!("A name cannot end with a dot or a space."))
     } else if windows && is_device(name) {
-        Some("Windows keeps this name for itself.")
+        Some(tr!("Windows keeps this name for itself."))
     } else if length > LONGEST {
-        Some("The name is too long.")
+        Some(tr!("The name is too long."))
     } else {
         None
     }
@@ -87,7 +88,7 @@ impl Taken {
     /// Why a file cannot get this name.
     pub fn trouble(&self, name: &str) -> Option<&'static str> {
         let taken = || self.names.contains(&folded(name));
-        never(name, WINDOWS, self.hidden).or_else(|| taken().then_some("This name is taken."))
+        never(name, WINDOWS, self.hidden).or_else(|| taken().then_some(tr!("This name is taken.")))
     }
 }
 
@@ -122,9 +123,9 @@ impl NameDialog {
         let free = |name: &String| taken.trouble(name).is_none();
         let mut names = (1..).map(|n| {
             if n == 1 {
-                "New folder".into()
+                tr!("New folder").into()
             } else {
-                format!("New folder {n}")
+                format!("{} {n}", tr!("New folder"))
             }
         });
         let name = names.find(free).unwrap_or_default();
@@ -142,16 +143,16 @@ impl NameDialog {
     ) -> NameDialog {
         let (name, bar) = (Slot::default(), Bar::default());
         let words = if old.is_some() {
-            "Rename"
+            tr!("Rename")
         } else {
-            "New folder"
+            tr!("New folder")
         };
         let content = div()
             .flex_col()
             .gap(14.)
             .p(22.)
             .child(title(words))
-            .child(field(kit, "Name", start.0, &name));
+            .child(field(kit, tr!("Name"), start.0, &name));
         let node = dialog::open(ui, kit, words, (440., None), content, &bar);
         ui.focus(at(&name));
         ui.set_input_selection(at(&name), 0..start.1);
@@ -172,9 +173,9 @@ impl NameDialog {
     pub fn show(&self, ui: &mut Ui) {
         let trouble = self.taken.trouble(&typed(ui, &self.name));
         let go = if self.old.is_some() {
-            "Rename"
+            tr!("Rename")
         } else {
-            "Create"
+            tr!("Create")
         };
         let (note, works) = (trouble.unwrap_or_default(), trouble.is_none());
         self.bar.show(ui, &self.kit, go, works, note, true);

@@ -1,0 +1,17 @@
+Accept
+AppData
+Library/Application Support/com.kaventro.Oryn.window
+Local
+Macintosh HD
+Oryn
+Oryn/
+Oryn/window
+Thumbs.db
+User-Agent
+Window
+ (os error
+<svg {attributes}>{body}</svg>
+while kill -0 "$0" 2>/dev/null; do sleep 0.1; done; open "$1"
+sidebar={}\ndetails={}\n
+{OTHER}shown={}\n{OTHER}right={}\n
+{of}mode={}\n{of}row={}\n{of}sort={}\n{of}descending={descending}\n{of}icon={}\n{of}hidden={}\n

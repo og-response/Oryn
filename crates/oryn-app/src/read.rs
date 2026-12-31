@@ -10,6 +10,7 @@ use oryn_core::preview::{
     Kind, Lang, Tok, hex_dump, highlight, kind_of, looks_text, picture_size, read_text,
 };
 use oryn_ui::{Contents, Found, Line, Tone, Way};
+use oryn_words::tr;
 
 /// The most bytes that are shown of a text, of a page and of any other file.
 const TEXT: usize = 1 << 20;
@@ -30,7 +31,7 @@ pub fn read(path: &Path, way: Way) -> Result<Found, String> {
     let facts = here(path, path.metadata())?;
     // A pipe or a device may never end.
     if !facts.is_file() {
-        return Err("This is not a file that can be shown".into());
+        return Err(tr!("This is not a file that can be shown").into());
     }
     let found = match way {
         Way::Whole => whole(path, facts.len()),
@@ -44,7 +45,7 @@ pub fn read(path: &Path, way: Way) -> Result<Found, String> {
 fn here(path: &Path, facts: io::Result<Metadata>) -> Result<Metadata, String> {
     let facts = facts.map_err(plain)?;
     if state_of(path, &facts) == CloudState::Placeholder {
-        return Err("This file is only in the cloud. Open it to download it.".into());
+        return Err(tr!("This file is only in the cloud. Open it to download it.").into());
     }
     Ok(facts)
 }

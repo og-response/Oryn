@@ -4,6 +4,7 @@ use std::io::{self, Read};
 use std::path::Path;
 
 use anyhow::{bail, Result};
+use oryn_words::tr;
 use sha2::{Digest, Sha256};
 
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -31,10 +32,13 @@ impl Checksums {
 
     pub fn verify(&self, name: &str, path: &Path) -> Result<()> {
         let Some(expected) = self.expected(name) else {
-            bail!("The release has no checksum for {name}.");
+            bail!(tr!("The release has no checksum for {file}.", file = name));
         };
         if sha256_file(path)? != expected {
-            bail!("The download of {name} is damaged. Its checksum doesn't match.");
+            bail!(tr!(
+                "The download of {file} is damaged. Its checksum doesn't match.",
+                file = name
+            ));
         }
         Ok(())
     }

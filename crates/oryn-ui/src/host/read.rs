@@ -4,6 +4,7 @@ use std::path::Path;
 
 use organza::MAX_IMAGE_SIDE;
 use organza_desktop::load_image_covering;
+use oryn_words::tr;
 
 use super::Read;
 use crate::contents::{Contents, Found, Way, within};
@@ -19,7 +20,7 @@ pub fn contents(read: &Read, path: &Path, way: Way, room: (u32, u32)) -> Result<
     }
     match read(path, Way::Source)? {
         Found::Contents(contents) => Ok(contents),
-        Found::Picture(_) => Err("This picture cannot be shown".into()),
+        Found::Picture(_) => Err(tr!("This picture cannot be shown").into()),
     }
 }
 

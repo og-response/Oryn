@@ -1,3 +1,4 @@
+use oryn_words::tr;
 use serde_json::{json, Value};
 use std::fs;
 use std::path::Path;
@@ -78,7 +79,7 @@ pub fn same_content(l: &Path, r: &Path) -> Result<bool, String> {
         if facts.is_file() {
             Ok(facts)
         } else {
-            Err(cannot_read(path, "It is not a file"))
+            Err(cannot_read(path, tr!("It is not a file")))
         }
     };
     let (ls, rs) = (facts(l)?, facts(r)?);

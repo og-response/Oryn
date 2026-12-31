@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use crate::fs_safe::SafeRoot;
 use crate::vfs::types::{ArchiveEntry, MAX_VFS_EXTRACT_BYTES};
+use oryn_words::tr;
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::Read;
@@ -108,7 +109,10 @@ struct OutCopy<'a> {
 impl OutCopy<'_> {
     fn visit(&mut self, name: &str, entry: ArchiveEntry<'_>) -> Result<()> {
         if !name.split('/').all(is_plain_name) {
-            return Err(anyhow!("Unsafe name inside the archive: {name}"));
+            return Err(anyhow!(tr!(
+                "Unsafe name inside the archive: {name}",
+                name = name
+            )));
         }
         let rel = self.top.join(name);
         let mut linked;
@@ -127,9 +131,10 @@ impl OutCopy<'_> {
                 return Ok(());
             }
             ArchiveEntry::HardLink(_) => {
-                return Err(anyhow!(
-                    "{name} is a hard link to a file outside this folder"
-                ));
+                return Err(anyhow!(tr!(
+                    "{name} is a hard link to a file outside this folder",
+                    name = name
+                )));
             }
         };
         self.place(name, &rel, |root, rel| {
@@ -152,9 +157,11 @@ impl OutCopy<'_> {
         write: impl FnOnce(&SafeRoot, &Path) -> Result<()>,
     ) -> Result<()> {
         if let Some(other) = self.landed.clash(&self.root, self.top, name)? {
-            return Err(anyhow!(
-                "{name} and {other} would be the same file here, because this disk ignores case"
-            ));
+            return Err(anyhow!(tr!(
+                "{name} and {other} would be the same file here, because this disk ignores case",
+                name = name,
+                other = other
+            )));
         }
         if !self.overwrite && self.occupied(rel)? {
             self.keep(name);

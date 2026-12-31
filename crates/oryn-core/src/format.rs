@@ -1,4 +1,5 @@
 use chrono::{DateTime, Datelike, Local};
+use oryn_words::{decimal, tr};
 
 pub fn fmt_size(bytes: Option<u64>) -> String {
     let Some(bytes) = bytes else {
@@ -8,13 +9,16 @@ pub fn fmt_size(bytes: Option<u64>) -> String {
     const MB: u64 = KB * 1024;
     const GB: u64 = MB * 1024;
     if bytes < KB {
-        format!("{bytes} B")
+        tr!("{size} B", size = bytes)
     } else if bytes < MB {
-        format!("{} kB", (bytes as f64 / KB as f64).round() as u64)
+        tr!("{size} kB", size = (bytes as f64 / KB as f64).round())
     } else if bytes < GB {
-        format!("{:.1} MB", bytes as f64 / MB as f64)
+        tr!("{size} MB", size = decimal(bytes as f64 / MB as f64))
     } else {
-        format!("{:.2} GB", bytes as f64 / GB as f64)
+        tr!(
+            "{size} GB",
+            size = format!("{:.2}", bytes as f64 / GB as f64)
+        )
     }
 }
 

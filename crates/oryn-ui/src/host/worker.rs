@@ -14,11 +14,12 @@ use super::unfinished::Notes;
 use super::{Answers, Desk, News, Task, locked, says, why};
 use crate::host::{Archives, KeepTags, Permit};
 use crate::{Choice, Outcome};
+use oryn_words::{later, number, tr, translated};
 
 const HANDS: usize = 64;
 const PARTING: Duration = Duration::from_secs(3);
-const BROKEN: &str = "It was not finished, as something in Oryn went wrong";
-const UNFINISHED: &str = "The last thing is still being done. Stop ends it";
+const BROKEN: &str = later!("It was not finished, as something in Oryn went wrong");
+const UNFINISHED: &str = later!("The last thing is still being done. Stop ends it");
 
 type Tell = dyn Fn(News) + Send + Sync;
 
@@ -142,14 +143,14 @@ impl Crew {
         drop(roster);
         for Job { number, stop, .. } in jobs {
             drop(self.queue.turn(number, stop));
-            let words = format!("Nothing was done: {}", why(error));
+            let words = tr!("Nothing was done: {why}", why = why(error));
             self.board.end(number, says(words), 0);
         }
     }
 
     fn take(self: &Arc<Self>, turn: &Turn, task: Task) {
         let done = catch_unwind(AssertUnwindSafe(|| self.work(turn, task)));
-        if let Some(outcome) = done.unwrap_or_else(|_| Some(says(BROKEN.into()))) {
+        if let Some(outcome) = done.unwrap_or_else(|_| Some(says(translated(BROKEN).into()))) {
             turn.end();
             self.board.end(turn.number, outcome, self.queue.waiting());
         }
@@ -172,7 +173,7 @@ impl Crew {
         let last = history.last().map(|past| (past.number, past.job));
         let job = last.map_or(0, |(_, job)| job);
         if wanted.is_none() && turn.follows_later_than(job) {
-            return Some(says(UNFINISHED.into()));
+            return Some(says(translated(UNFINISHED).into()));
         }
         let steps = history.last().map(|past| past.steps.clone());
         drop(history);
@@ -219,7 +220,11 @@ impl Works {
         let (&job, words) = self.words.first_key_value()?;
         let words = match self.words.len() - 1 + waiting {
             0 => words.clone(),
-            more => format!("{words}. {more} more to do"),
+            more => tr!(
+                "{words}. {more} more to do",
+                words = words,
+                more = number(more)
+            ),
         };
         let now = Some((job, words.clone()));
         if self.told == now {

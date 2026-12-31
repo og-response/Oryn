@@ -4,13 +4,13 @@
 use std::borrow::Cow;
 
 use organza::{NodeId, Ui};
+use oryn_words::{later, tr, translated};
 
 use super::Window;
 use crate::clash::ClashDialog;
 use crate::delete::DeleteDialog;
 use crate::dialog::{self, Dialog};
 use crate::folder::{Open, Place};
-use crate::format;
 use crate::kind::{archive_stem, is_app};
 use crate::message::Message;
 use crate::names::{NameDialog, Taken};
@@ -26,9 +26,12 @@ use crate::work::{Clashes, FoundPath, Outcome, Selected, Troubles, Work};
 
 /// The most files that open at once: each may bring a window.
 const OPEN: usize = 20;
-pub(super) const IN_FOLDERS: &str = "This works in a folder, not in the results of a search. \
-    Show in Folder goes to the folder of a file";
-pub(super) const IN_ARCHIVE: &str = "This does not work in an archive. Copy the files out first";
+pub(super) const IN_FOLDERS: &str = later!(
+    "This works in a folder, not in the results of a search. \
+    Show in Folder goes to the folder of a file"
+);
+pub(super) const IN_ARCHIVE: &str =
+    later!("This does not work in an archive. Copy the files out first");
 
 /// The work that the window asks for, and what there is to say about it.
 #[derive(Default)]
@@ -222,7 +225,7 @@ impl Window {
     pub(super) fn refuses(&mut self, ui: &mut Ui, message: &Message) -> bool {
         let refuses = self.pane.open().archive.is_some() && !message.works_in_archive();
         if refuses {
-            self.jobs.tell(IN_ARCHIVE.into());
+            self.jobs.tell(translated(IN_ARCHIVE).into());
             self.show_status(ui);
         }
         refuses
@@ -232,7 +235,7 @@ impl Window {
     pub(super) fn work(&mut self, ui: &mut Ui, message: Message) {
         let open = self.pane.open();
         if open.is_results() && message.changes_files() {
-            self.jobs.tell(IN_FOLDERS.into());
+            self.jobs.tell(translated(IN_FOLDERS).into());
             return self.show_status(ui);
         }
         let count = open.selection.count();
@@ -240,7 +243,7 @@ impl Window {
         let work = match message {
             Message::Open => return self.open_selected(ui),
             Message::NewFolder | Message::Paste { .. } if !open.is_folder() => {
-                self.jobs.tell("Files cannot be put here".into());
+                self.jobs.tell(tr!("Files cannot be put here").into());
                 return self.show_status(ui);
             }
             Message::ShowInFolder => return self.show_in_folder(ui),
@@ -248,9 +251,19 @@ impl Window {
             Message::NewFolder => return self.name_folder(ui),
             Message::Rename => return self.rename_selected(ui),
             Message::Copy { moves } if some => {
-                let words = if count == 1 { "is" } else { "are" };
-                let to = if moves { "move" } else { "paste" };
-                let words = format!("{} {words} ready to {to}", format::items(count));
+                let words = if moves {
+                    tr!(
+                        "{count} item is ready to move",
+                        "{count} items are ready to move",
+                        count = count,
+                    )
+                } else {
+                    tr!(
+                        "{count} item is ready to paste",
+                        "{count} items are ready to paste",
+                        count = count,
+                    )
+                };
                 self.jobs.tell(words);
                 let files = open.selected();
                 Work::Copy { files, moves }
@@ -271,7 +284,12 @@ impl Window {
                     name: pack::whole(&stem, Packing::default().format),
                     packing: Packing::default(),
                 },
-                None => return self.say_one_folder(ui, "compressed"),
+                None => {
+                    return self.say_one_folder(
+                        ui,
+                        tr!("Only files of one folder can be compressed together"),
+                    );
+                }
             },
             Message::CompressAs if some => return self.ask_how(ui),
             Message::Trash if some => Work::Trash(open.selected()),
@@ -327,7 +345,7 @@ impl Window {
         let files: Vec<u32> = files.collect();
         match files.len() {
             0 if open.selection.count() > 0 => {
-                self.jobs.tell("Folders open one at a time".into());
+                self.jobs.tell(tr!("Folders open one at a time").into());
                 self.show_status(ui);
             }
             0 => {}
@@ -336,7 +354,8 @@ impl Window {
                 .asked
                 .extend(by_folder(open, &files).map(Work::Open)),
             _ => {
-                self.jobs.tell(format!("At most {OPEN} files open at once"));
+                self.jobs
+                    .tell(tr!("At most {most} files open at once", most = OPEN));
                 self.show_status(ui);
             }
         }
@@ -355,7 +374,7 @@ impl Window {
             }
             None => {
                 self.jobs
-                    .tell("Select one file to show it in its folder".into());
+                    .tell(tr!("Select one file to show it in its folder").into());
                 self.show_status(ui);
             }
         }
@@ -371,7 +390,7 @@ impl Window {
             return;
         }
         if !open.is_folder() && !open.is_results() {
-            self.jobs.tell("Open a folder to search in it".into());
+            self.jobs.tell(tr!("Open a folder to search in it").into());
             return self.show_status(ui);
         }
         let search = match &open.results {
@@ -421,7 +440,8 @@ impl Window {
         let (open, kit) = (self.pane.open(), &self.parts.kit);
         let folder = open.selected().folder;
         if folder.is_empty() {
-            return self.say_one_folder(ui, "renamed");
+            return self
+                .say_one_folder(ui, tr!("Only files of one folder can be renamed together"));
         }
         // The names in other folders are free here.
         let goes = |entry| open.selection.contains(entry) || open.parent(entry) != folder;
@@ -445,9 +465,8 @@ impl Window {
         };
     }
 
-    fn say_one_folder(&mut self, ui: &mut Ui, done: &str) {
-        let words = format!("Only files of one folder can be {done} together");
-        self.jobs.tell(words);
+    fn say_one_folder(&mut self, ui: &mut Ui, words: &str) {
+        self.jobs.tell(words.into());
         self.show_status(ui);
     }
 
@@ -462,7 +481,10 @@ impl Window {
 
     fn ask_how(&mut self, ui: &mut Ui) {
         let Some((files, stem)) = self.packs() else {
-            return self.say_one_folder(ui, "compressed");
+            return self.say_one_folder(
+                ui,
+                tr!("Only files of one folder can be compressed together"),
+            );
         };
         let open = self.pane.open();
         let elsewhere = |entry| open.parent(entry) != files.folder;

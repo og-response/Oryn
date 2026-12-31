@@ -3,6 +3,7 @@
 
 use organza::style::{AlignItems, Dimension, Display};
 use organza::{AccessValue, AnchorAlign, Color, El, NodeId, Role, Slot, Ui, div, text};
+use oryn_words::tr;
 
 use crate::header::Look;
 use crate::icons::Glyph;
@@ -161,13 +162,13 @@ impl Tools {
                 .gap(2.),
         };
         let new = self
-            .button("New folder", Message::NewFolder)
+            .button(tr!("New folder"), Message::NewFolder)
             .slot(&self.new)
             .child(kit.icon(Glyph::Plus, 15.))
-            .when(!side, |el| el.child(text("New").whitespace_nowrap()))
+            .when(!side, |el| el.child(text(tr!("New")).whitespace_nowrap()))
             .child(self.key(NEW_KEY, 0));
         let view = self
-            .button("View", Message::ToggleViewPanel)
+            .button(tr!("View"), Message::ToggleViewPanel)
             .slot(&self.view)
             .role(Role::PopUpButton)
             .child(kit.icon(Mode::default().glyph(), 16.).slot(&self.view_icon))
@@ -177,12 +178,16 @@ impl Tools {
             });
         let panes_key = self.key(PANES_KEY, 1);
         let panes = if self.look == Look::Plain && !side {
-            self.button("Two panes", Message::TogglePanes)
+            self.button(tr!("Two panes"), Message::TogglePanes)
                 .child(kit.icon(Glyph::Panes, 17.))
-                .child(text("Two panes").slot(&self.panes_word).whitespace_nowrap())
+                .child(
+                    text(tr!("Two panes"))
+                        .slot(&self.panes_word)
+                        .whitespace_nowrap(),
+                )
                 .child(panes_key)
         } else {
-            let button = self.icon_button(Glyph::Panes, "Two panes", Message::TogglePanes);
+            let button = self.icon_button(Glyph::Panes, tr!("Two panes"), Message::TogglePanes);
             if side {
                 button.child(panes_key)
             } else {
@@ -191,13 +196,13 @@ impl Tools {
         };
         group
             .role(Role::Group)
-            .access_label("Toolbar")
+            .access_label(tr!("Toolbar"))
             .flex_shrink_0()
             .child(new)
             .child(view)
             .child(panes.slot(&self.panes))
             .child(
-                self.icon_button(Glyph::Details, "Details", Message::ToggleDetails)
+                self.icon_button(Glyph::Details, tr!("Details"), Message::ToggleDetails)
                     .slot(&self.details),
             )
     }
@@ -270,7 +275,9 @@ impl Tools {
     /// and the details are open.
     pub fn show_view(&self, ui: &mut Ui, mode: Mode, panes: bool, details: bool) {
         let (kit, label) = (&self.kit, mode.label());
-        ui.set_access(at(&self.view), |a| a.label = Some(format!("View: {label}")));
+        ui.set_access(at(&self.view), |a| {
+            a.label = Some(tr!("View: {name}", name = label))
+        });
         if let Some(word) = self.view_word.get() {
             ui.set_text(word, label);
         }

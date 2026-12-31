@@ -1,6 +1,7 @@
 //! What a user searches for, what is found, and the dialog that asks for it.
 
 use organza::{NodeId, Slot, Ui, div, text};
+use oryn_words::{later, tr, translated};
 
 use crate::dialog::{self, Bar, field, labelled, title, typed};
 use crate::folder::Crumb;
@@ -43,7 +44,7 @@ impl Search {
             .map(|text| text.trim())
             .filter(|t| !t.is_empty())
             .collect();
-        format!("Search: {}", given.join(", "))
+        tr!("Search: {words}", words = given.join(", "))
     }
 }
 
@@ -81,12 +82,12 @@ pub(crate) enum Flag {
 }
 
 const FLAGS: [(&str, Flag); 4] = [
-    ("Subfolders", Flag::Below),
-    ("Match case", Flag::Case),
-    ("Regular expressions", Flag::Regex),
-    ("Hidden files", Flag::Hidden),
+    (later!("Subfolders"), Flag::Below),
+    (later!("Match case"), Flag::Case),
+    (later!("Regular expressions"), Flag::Regex),
+    (later!("Hidden files"), Flag::Hidden),
 ];
-const EMPTY: &str = "Type a name, some text, a size or a date to search for.";
+const EMPTY: &str = later!("Type a name, some text, a size or a date to search for.");
 
 pub(crate) struct SearchDialog {
     kit: Kit,
@@ -108,18 +109,27 @@ impl SearchDialog {
     pub fn open(ui: &mut Ui, kit: &Kit, trail: Vec<Crumb>, search: Search) -> SearchDialog {
         let (fields, flags) = (<[Slot; 4]>::default(), <[Switch; 4]>::default());
         let (note, bar) = (Slot::default(), Bar::default());
-        let words = format!("Search in {}", trail.last().map_or("", |c| &c.label));
+        let words = tr!(
+            "Search in {folder}",
+            folder = trail.last().map_or("", |c| &c.label),
+        );
         let input = |i: usize, label, initial: &str, hint| {
             let field = field(kit, label, initial, &fields[i]).placeholder(hint);
             labelled(kit, label, field).flex_1().min_w_0()
         };
-        let name = input(0, "Name", &search.name, "Any of these words, or *.txt");
-        let inside = "In text files up to 20 MB";
-        let inside = input(1, "Text in the file", &search.text, inside);
-        let size = input(2, "Size", &search.size, ">10 MB, or 1 MB..5 MB");
-        let date = "7d for a week, or >2026-11-01";
-        let date = input(3, "Modified", &search.modified, date);
+        let name = input(
+            0,
+            tr!("Name"),
+            &search.name,
+            tr!("Any of these words, or *.txt"),
+        );
+        let inside = tr!("In text files up to 20 MB");
+        let inside = input(1, tr!("Text in the file"), &search.text, inside);
+        let size = input(2, tr!("Size"), &search.size, tr!(">10 MB, or 1 MB..5 MB"));
+        let date = tr!("7d for a week, or >2026-11-01");
+        let date = input(3, tr!("Modified"), &search.modified, date);
         let switches = FLAGS.iter().zip(&flags).map(|(&(label, flag), switch)| {
+            let label = translated(label);
             div()
                 .flex_row()
                 .items_center()
@@ -177,7 +187,9 @@ impl SearchDialog {
             switch.show(ui, &self.kit, on);
         }
         let empty = self.search.is_empty();
-        let words = trouble.or(empty.then_some(EMPTY)).unwrap_or_default();
+        let words = trouble
+            .or(empty.then(|| translated(EMPTY)))
+            .unwrap_or_default();
         let colors = &self.kit.colors;
         let color = match trouble {
             Some(_) => colors.danger,
@@ -185,7 +197,14 @@ impl SearchDialog {
         };
         ui.set_text(at(&self.note), words);
         ui.set_text_color(at(&self.note), color);
-        self.bar.show(ui, &self.kit, "Search", !empty, "", false);
+        self.bar.show(
+            ui,
+            &self.kit,
+            tr!("Search", context = "button"),
+            !empty,
+            "",
+            false,
+        );
     }
 
     pub fn flip(&mut self, ui: &mut Ui, flag: Flag) {

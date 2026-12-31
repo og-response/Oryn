@@ -14,6 +14,7 @@ organza-desktop = { git = "https://github.com/og-response/organza", rev = "50a1a
 organza-files = { git = "https://github.com/og-response/organza", rev = "50a1a4f4f9d7a0d29d262b1985256686acf98a27" }
 organza-markdown = { git = "https://github.com/og-response/organza", rev = "50a1a4f4f9d7a0d29d262b1985256686acf98a27" }
 organza-widgets = { git = "https://github.com/og-response/organza", rev = "50a1a4f4f9d7a0d29d262b1985256686acf98a27" }
+oryn-words = { path = "../oryn-words" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 organza-macos = { git = "https://github.com/og-response/organza", rev = "50a1a4f4f9d7a0d29d262b1985256686acf98a27" }

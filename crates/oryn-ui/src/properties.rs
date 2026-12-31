@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use organza::style::Display;
 use organza::{El, KeyModifiers, NodeId, Role, Slot, Ui, div, text};
 use organza_files::local_time;
+use oryn_words::{later, tr, translated};
 
 use crate::dialog::{self, Bar, title};
 use crate::folder::Open;
@@ -57,7 +58,7 @@ const SYMBOL: Frame = Frame {
     folder: 40.,
     radius: 6.,
 };
-const COUNTING: &str = "Counting…";
+const COUNTING: &str = later!("Counting…");
 
 /// A line of facts, which is hidden while there is nothing to say.
 #[derive(Default)]
@@ -114,29 +115,35 @@ impl Chosen {
     }
 
     fn words(&self) -> String {
-        count([
-            (self.files, "file"),
-            (self.folders, "folder"),
-            (self.links, "link"),
-        ])
+        listed([files(self.files), folders(self.folders), links(self.links)])
     }
 }
 
-/// Counts of things, such as "3 files, 1 folder", without those that are none.
-fn count<const N: usize>(things: [(usize, &str); N]) -> String {
-    let there = things.into_iter().filter(|(count, _)| *count > 0);
-    let words = there.map(|(count, thing)| {
-        let ending = if count == 1 { "" } else { "s" };
-        format!("{} {thing}{ending}", format::number(count))
-    });
-    words.collect::<Vec<_>>().join(", ")
+type Counted = Option<String>;
+
+fn files(count: usize) -> Counted {
+    (count > 0).then(|| tr!("{count} file", "{count} files", count = count))
+}
+
+fn folders(count: usize) -> Counted {
+    (count > 0).then(|| tr!("{count} folder", "{count} folders", count = count))
+}
+
+fn links(count: usize) -> Counted {
+    (count > 0).then(|| tr!("{count} link", "{count} links", count = count))
+}
+
+fn listed<const N: usize>(counts: [Counted; N]) -> String {
+    let there: Vec<String> = counts.into_iter().flatten().collect();
+    there.join(", ")
 }
 
 /// A size as the window writes it, and in bytes.
 fn size_words(bytes: u64) -> String {
-    match count([(bytes as usize, "byte")]) {
-        none if none.is_empty() => "0 bytes".into(),
-        bytes_too => format!("{} ({bytes_too})", format::size(bytes)),
+    let exact = tr!("{count} byte", "{count} bytes", count = bytes as usize);
+    match bytes {
+        0 => exact,
+        _ => format!("{} ({exact})", format::size(bytes)),
     }
 }
 
@@ -185,9 +192,9 @@ impl PropertiesDialog {
             None => None,
         };
         let words = match &what {
-            Some(Kind::Folder) => "Folder".into(),
+            Some(Kind::Folder) => tr!("Folder").into(),
             Some(Kind::Document { words, .. }) => words.clone(),
-            None if single.is_some() => "Link".into(),
+            None if single.is_some() => tr!("Link").into(),
             None => chosen.words(),
         };
         let [size, inside, place, link, created, modified] = <[Row; 6]>::default();
@@ -209,13 +216,13 @@ impl PropertiesDialog {
         let facts = div()
             .flex_col()
             .gap(7.)
-            .child(size.el(kit, "Size"))
-            .child(inside.el(kit, "Contains"))
-            .child(place.el(kit, "Where"))
-            .child(link.el(kit, "Leads to"))
-            .child(created.el(kit, "Created"))
-            .child(modified.el(kit, "Modified"));
-        let (label, inbox) = (format!("Properties of {name}"), kit.inbox.clone());
+            .child(size.el(kit, tr!("Size")))
+            .child(inside.el(kit, tr!("Contains")))
+            .child(place.el(kit, tr!("Where")))
+            .child(link.el(kit, tr!("Leads to")))
+            .child(created.el(kit, tr!("Created")))
+            .child(modified.el(kit, tr!("Modified")));
+        let (label, inbox) = (tr!("Properties of {name}", name = name), kit.inbox.clone());
         let content = div()
             .slot(&body)
             .role(Role::Group)
@@ -238,15 +245,15 @@ impl PropertiesDialog {
             .child(head)
             .child(facts);
         let node = dialog::open(ui, kit, &label, (WIDTH, None), content, &bar);
-        bar.show(ui, kit, "Close", true, "", false);
+        bar.show(ui, kit, tr!("Close"), true, "", false);
         bar.offer_cancel(ui, false);
         ui.focus(at(&body));
         if let Some(kind) = &what {
             symbol.show(ui, kind, None);
         }
         if chosen.folders > 0 {
-            size.say(ui, COUNTING);
-            inside.say(ui, COUNTING);
+            size.say(ui, translated(COUNTING));
+            inside.say(ui, translated(COUNTING));
         } else if chosen.files > 0 {
             size.say(ui, &size_words(open.selection.size()));
         }
@@ -254,7 +261,7 @@ impl PropertiesDialog {
         place.say(
             ui,
             if several {
-                "Several folders"
+                tr!("Several folders")
             } else {
                 &files.folder
             },
@@ -299,7 +306,7 @@ impl PropertiesDialog {
             Err(why) => {
                 self.size.say(ui, "");
                 self.inside.say(ui, "");
-                return self.bar.show(ui, &self.kit, "Close", true, &why, true);
+                return self.bar.show(ui, &self.kit, tr!("Close"), true, &why, true);
             }
         };
         let created = traits.created.map(local_time);
@@ -312,15 +319,15 @@ impl PropertiesDialog {
         }
         let size = size_words(traits.size);
         let size = match (traits.size, traits.partial) {
-            (0, _) if traits.counting => COUNTING.into(),
-            (_, _) if traits.counting => format!("{size} so far"),
+            (0, _) if traits.counting => translated(COUNTING).into(),
+            (_, _) if traits.counting => tr!("{size} so far", size = size),
             (0, true) => String::new(),
-            (_, true) => format!("At least {size}"),
+            (_, true) => tr!("At least {size}", size = size),
             (_, false) => size,
         };
         let left_out = [
-            (traits.partial, "Not all of it can be read"),
-            (traits.elsewhere, "Other disks in it are not counted"),
+            (traits.partial, tr!("Not all of it can be read")),
+            (traits.elsewhere, tr!("Other disks in it are not counted")),
         ];
         let left_out = left_out.iter().filter(|(is, _)| *is && !traits.counting);
         let words = left_out.map(|(_, words)| *words);
@@ -329,15 +336,15 @@ impl PropertiesDialog {
             .into_iter()
             .chain(words);
         self.size.say(ui, &words.collect::<Vec<_>>().join(". "));
-        let inside = count([
-            (traits.files as usize, "file"),
-            (traits.folders as usize, "folder"),
+        let inside = listed([
+            files(traits.files as usize),
+            folders(traits.folders as usize),
         ]);
         let inside = match (self.chosen.folders, &inside[..]) {
             (0, _) => "",
-            (_, _) if traits.counting => COUNTING,
+            (_, _) if traits.counting => translated(COUNTING),
             (_, "") if traits.partial || traits.elsewhere => "",
-            (_, "") => "Nothing",
+            (_, "") => tr!("Nothing"),
             (_, inside) => inside,
         };
         self.inside.say(ui, inside);
@@ -360,11 +367,11 @@ impl PropertiesDialog {
             None => (false, true),
             Some(change) => (true, change != Change::default()),
         };
-        let word = if changes { "Change" } else { "Close" };
+        let word = if changes { tr!("Change") } else { tr!("Close") };
         let note = if works {
             ""
         } else {
-            "Type three digits from 0 to 7"
+            tr!("Type three digits from 0 to 7")
         };
         self.bar.show(ui, &self.kit, word, works, note, !works);
         self.bar.offer_cancel(ui, changes);

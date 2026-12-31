@@ -1,4 +1,5 @@
 use anyhow::Result;
+use oryn_words::tr;
 use parking_lot::Mutex;
 use std::fs::File;
 use std::io::{self, Read, Seek};
@@ -18,8 +19,11 @@ pub struct Locked {
 impl std::fmt::Display for Locked {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match &self.entry {
-            None => f.write_str("This archive needs a password."),
-            Some(entry) => write!(f, "\u{201c}{entry}\u{201d} needs a password."),
+            None => f.write_str(tr!("This archive needs a password.")),
+            Some(entry) => f.write_str(&tr!(
+                "\u{201c}{file}\u{201d} needs a password.",
+                file = entry
+            )),
         }
     }
 }

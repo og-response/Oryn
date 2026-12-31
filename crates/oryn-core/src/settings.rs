@@ -79,6 +79,7 @@ pub struct WindowPlace {
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
     pub tray: usize,
+    pub language: Option<String>,
     #[serde(rename = "folderView")]
     pub view: ViewMode,
     pub show_hidden: bool,
@@ -120,6 +121,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             tray: 0,
+            language: None,
             view: ViewMode::default(),
             show_hidden: true,
             confirm_delete: true,
@@ -211,6 +213,11 @@ impl Settings {
     /// what it cannot read, so saving what it gives would lose that.
     pub fn save_check_updates(path: &Path, on: bool) -> std::io::Result<()> {
         json_store::set(path, "checkUpdates", &on)
+    }
+
+    /// The same for the language, by its code. None is that of the system.
+    pub fn save_language(path: &Path, code: Option<&str>) -> std::io::Result<()> {
+        json_store::set(path, "language", &code)
     }
 
     /// The same for what opens two files that differ.

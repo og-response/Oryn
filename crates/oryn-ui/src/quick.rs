@@ -6,6 +6,7 @@ use organza::{
     PointerButton, Role, Slot, Ui, VirtualList, div, rich_text, span, text,
 };
 use organza_markdown::{CodeColors, MarkdownStyle, markdown};
+use oryn_words::tr;
 
 use crate::contents::{Contents, Line, Tone, Way, within};
 use crate::format;
@@ -99,13 +100,13 @@ impl QuickView {
                     .text_color(kit.colors.muted),
             )
             .child(
-                button("Source", "cmd-r", Message::QuickWay(Way::Source))
+                button(tr!("Source"), "cmd-r", Message::QuickWay(Way::Source))
                     .slot(&source)
                     .hidden(),
             )
-            .child(button("Bytes", "tab", Message::QuickWay(Way::Bytes)).slot(&bytes))
-            .child(button("Open", "cmd-o", Message::QuickOpen).slot(&open))
-            .child(kit.icon_button(Glyph::Close, 14., "Close", Message::CloseQuickView));
+            .child(button(tr!("Bytes"), "tab", Message::QuickWay(Way::Bytes)).slot(&bytes))
+            .child(button(tr!("Open"), "cmd-o", Message::QuickOpen).slot(&open))
+            .child(kit.icon_button(Glyph::Close, 14., tr!("Close"), Message::CloseQuickView));
         let foot_el = line("")
             .slot(&foot)
             .flex_shrink_0()
@@ -117,7 +118,7 @@ impl QuickView {
             .hidden();
         let inbox = kit.inbox.clone();
         let el = kit
-            .panel("Quick View", 12.)
+            .panel(tr!("Quick View"), 12.)
             .slot(&panel)
             .role(Role::Dialog)
             .focusable()
@@ -254,7 +255,7 @@ impl QuickView {
 
     /// Says that the file is not there any more, which leaves nothing to do with it.
     pub fn gone(&mut self, ui: &mut Ui, name: &str) {
-        self.say(ui, &format!("{name} is not here any more"));
+        self.say(ui, &tr!("{name} is not here any more", name = name));
         for button in [&self.source, &self.bytes, &self.open] {
             show(ui, at(button), Display::Flex, false);
         }
@@ -282,7 +283,7 @@ impl QuickView {
         self.clear(ui);
         match contents {
             Contents::Lines { lines, .. } if lines.is_empty() => {
-                return self.say(ui, "This file is empty");
+                return self.say(ui, tr!("This file is empty"));
             }
             Contents::Lines { lines, cut, .. } => {
                 let marks = lines.iter().map(|line| line.mark.len()).max();
@@ -335,7 +336,11 @@ impl QuickView {
         show(ui, at(&self.foot), Display::Block, cut.is_some());
         if let Some(cut) = cut {
             let (cut, size) = (format::size(cut), format::size(size));
-            let words = format!("This is the beginning: the first {cut} of {size}");
+            let words = tr!(
+                "This is the beginning: the first {some} of {all}",
+                some = cut,
+                all = size,
+            );
             ui.set_text(at(&self.foot), &words);
         }
     }

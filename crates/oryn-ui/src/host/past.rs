@@ -3,11 +3,12 @@ use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
-use crate::system::{self, TRASH};
+use crate::system::{self, trash};
 use crate::{Outcome, Selected};
 use organza_files::{Moved, relocate, rename};
+use oryn_words::tr;
 
-use super::{Count, Desk, Id, Tagged, facts, locked, name_of, says, selected};
+use super::{Count, Deed, Desk, Id, Tagged, facts, locked, name_of, says, selected};
 
 pub const PAST: usize = 50;
 pub const PAST_FILES: usize = 200_000;
@@ -121,14 +122,15 @@ impl Desk {
         let last = history.last().map(|past| past.number);
         if number.is_some() && last != number {
             let key = system::key("cmd-z");
-            return says(format!(
-                "Something else was done after that. {key} takes it back first"
+            return says(tr!(
+                "Something else was done after that. {key} takes it back first",
+                key = key,
             ));
         }
         let past = history.past.pop();
         drop(history);
         match past {
-            None => says("There is nothing to undo".into()),
+            None => says(tr!("There is nothing to undo").into()),
             Some(past) if past.whole => self.undo_names(past),
             Some(past) => self.undo_steps(past),
         }
@@ -136,7 +138,7 @@ impl Desk {
 
     fn undo_names(&self, mut past: Past) -> Outcome {
         let all = past.steps.len();
-        let mut progress = self.progress("Undoing".into(), all as u64);
+        let mut progress = self.progress(Deed::Undo.doing(all), all as u64);
         let (mut undone, mut failed) = (Vec::new(), None);
         for (i, step) in past.steps.iter().enumerate().rev() {
             progress.at(0);
@@ -153,7 +155,7 @@ impl Desk {
         }
         let Some((now, before, error)) = failed else {
             let mut outcome = Outcome {
-                words: "Undone".into(),
+                words: tr!("Undone").into(),
                 made: back(&past.steps),
                 ..Outcome::default()
             };
@@ -173,7 +175,7 @@ impl Desk {
         let undone = undone.into_iter().rev();
         let undone: Vec<Step> = undone.map(|i| past.steps.remove(i)).collect();
         let mut outcome = Outcome {
-            words: count.words("Undone", "", all),
+            words: count.words(Deed::Undo, all),
             troubles: count.troubles,
             ..Outcome::default()
         };
@@ -185,7 +187,7 @@ impl Desk {
     fn undo_steps(&self, mut past: Past) -> Outcome {
         let steps = std::mem::take(&mut past.steps);
         let all = steps.len();
-        let mut progress = self.progress("Undoing".into(), 0);
+        let mut progress = self.progress(Deed::Undo.doing(all), 0);
         let mut to = Vec::new();
         let mut sizes = Vec::new();
         for step in &steps {
@@ -241,10 +243,10 @@ impl Desk {
         left.reverse();
         past.steps = left;
         let words = match copies {
-            _ if count.done < all || count.troubles.count > 0 => count.words("Undone", "", all),
-            0 => "Undone".into(),
-            1 => format!("Undone. The copy is in the {TRASH}"),
-            _ => format!("Undone. The copies are in the {TRASH}"),
+            _ if count.done < all || count.troubles.count > 0 => count.words(Deed::Undo, all),
+            0 => tr!("Undone").into(),
+            1 => tr!("Undone. The copy is in the {trash}", trash = trash()),
+            _ => tr!("Undone. The copies are in the {trash}", trash = trash()),
         };
         past.tried = past.tried && count.done == 0;
         let mut outcome = Outcome {
@@ -268,7 +270,7 @@ impl Desk {
 
     fn throw_copy(&self, path: &Path, id: &Id) -> io::Result<()> {
         if !Id::of(path)?.is_same(id) {
-            return Err(io::Error::other("it is another file by now"));
+            return Err(io::Error::other(tr!("it is another file by now")));
         }
         (self.trash)(path).map(drop)
     }
@@ -279,7 +281,7 @@ impl Desk {
                 for file in fs::read_dir(path)? {
                     let name = file?.file_name();
                     if !OF_THE_SYSTEM.iter().any(|own| name == *own) {
-                        return Err(io::Error::other("there are files in it by now"));
+                        return Err(io::Error::other(tr!("there are files in it by now")));
                     }
                 }
                 (self.trash)(path).map(drop)
@@ -290,7 +292,7 @@ impl Desk {
 }
 
 fn say_tags_stayed(outcome: &mut Outcome, why: &str) {
-    outcome.words += &format!(". The tags did not go along. {why}");
+    outcome.words += &format!(". {}", tr!("The tags did not go along. {why}", why = why));
 }
 
 fn back(went: &[Step]) -> Option<Selected> {

@@ -10,6 +10,7 @@ use organza::{
     Point, PointerButton, PressEvent, Role, Slot, Ui, VirtualGrid, div, text,
 };
 use organza_files::SortKey;
+use oryn_words::{later, tr, translated};
 
 use crate::carry::{Goal, Grip, takes_files};
 use crate::folder::Open;
@@ -23,7 +24,7 @@ use crate::symbol::{Frame, Symbol};
 use crate::system;
 use crate::tags::{Dots, Tag, Tags};
 use crate::theme::HIDDEN_OPACITY;
-use crate::toolbar::PathBar;
+use crate::toolbar::{PathBar, Side};
 use crate::view::{FileView, HIDDEN, Mode, sort_arrow};
 
 /// How the file area stands in the window.
@@ -49,9 +50,9 @@ const GAP: f32 = 14.;
 /// The most dots of tags in the grid, where they would take the room of the name.
 const DOTS: usize = 4;
 const COLUMNS: [(&str, SortKey); 3] = [
-    ("Name", SortKey::Name),
-    ("Modified", SortKey::Modified),
-    ("Size", SortKey::Size),
+    (later!("Name"), SortKey::Name),
+    (later!("Modified"), SortKey::Modified),
+    (later!("Size"), SortKey::Size),
 ];
 
 pub(crate) struct Files {
@@ -136,6 +137,7 @@ impl Files {
             .zip(&slots.titles)
             .enumerate()
             .map(|(i, (&(label, key), slot))| {
+                let label = translated(label);
                 let (inbox, list) = (kit.inbox.clone(), slots.body.clone());
                 let el = kit
                     .button(label, move |ui, _| {
@@ -161,7 +163,10 @@ impl Files {
                 }
             })
             .collect();
-        let place = text("Where").text_color(kit.colors.dim).flex_1().min_w_0();
+        let place = text(tr!("Where"))
+            .text_color(kit.colors.dim)
+            .flex_1()
+            .min_w_0();
         titles.insert(1, place.slot(&slots.place).hidden());
         let header = div()
             .slot(&slots.header)
@@ -216,7 +221,7 @@ impl Files {
             .slot(&slots.body)
             .relative()
             .role(Role::List)
-            .access_label("Files")
+            .access_label(tr!("Files"))
             .focusable()
             .child(empty)
             .on_key(move |ui, _, key| {
@@ -280,7 +285,7 @@ impl Files {
         });
         let beside = matches!(stand, Stand::Beside { .. });
         self.slots.beside.set(beside);
-        let side = beside.then_some(if right { "right" } else { "left" });
+        let side = beside.then_some(if right { Side::Right } else { Side::Left });
         self.path.stand(ui, side);
         self.date = DATE[usize::from(beside)];
         for date in self.dates() {
@@ -294,8 +299,13 @@ impl Files {
         };
         ui.set_access(root, |a| {
             a.role = side.map(|_| Role::Group);
-            let active = if active { ", active" } else { "" };
-            a.label = side.map(|side| format!("The {side} pane{active}"));
+            let label = side.map(|side| match (side, active) {
+                (Side::Left, false) => tr!("The left pane"),
+                (Side::Left, true) => tr!("The left pane, active"),
+                (Side::Right, false) => tr!("The right pane"),
+                (Side::Right, true) => tr!("The right pane, active"),
+            });
+            a.label = label.map(Into::into);
         });
     }
 
@@ -354,9 +364,10 @@ impl Files {
     /// `label`, which is empty before one has come.
     pub fn name(&self, ui: &mut Ui, label: &str) {
         let name = match self.path.side {
-            None => "Files".into(),
-            Some(side) if label.is_empty() => format!("Files on the {side}"),
-            Some(side) => format!("{label}, files on the {side}"),
+            None => tr!("Files").into(),
+            Some(side) if label.is_empty() => side.of(tr!("Files")),
+            Some(Side::Left) => tr!("{folder}, files on the left", folder = label),
+            Some(Side::Right) => tr!("{folder}, files on the right", folder = label),
         };
         ui.set_access(self.list(), |a| a.label = Some(name));
     }
@@ -369,25 +380,28 @@ impl Files {
         if empty {
             let hint;
             let (title, hint) = if let Some(why) = &open.gone {
-                ("This folder cannot be read any more".into(), why.as_str())
+                (
+                    tr!("This folder cannot be read any more").into(),
+                    why.as_str(),
+                )
             } else if let (Some(results), true) = (&open.results, open.entries.is_empty()) {
                 (results.says_empty().into(), "")
             } else if !open.filter.is_empty() {
                 (
-                    format!("Nothing here matches “{}”", open.filter),
-                    "Press Escape to clear the search.",
+                    tr!("Nothing here matches “{search}”", search = open.filter),
+                    tr!("Press Escape to clear the search."),
                 )
             } else if open.entries.is_empty() {
                 let title = match open.is_folder() {
-                    true => "This folder is empty",
-                    false => "No files have this tag",
+                    true => tr!("This folder is empty"),
+                    false => tr!("No files have this tag"),
                 };
                 (title.into(), "")
             } else {
-                hint = format!("Press {} to show them.", system::key(HIDDEN));
+                hint = tr!("Press {key} to show them.", key = system::key(HIDDEN));
                 let title = match open.is_folder() {
-                    true => "All files in this folder are hidden",
-                    false => "All files with this tag are hidden",
+                    true => tr!("All files in this folder are hidden"),
+                    false => tr!("All files with this tag are hidden"),
                 };
                 (title.into(), &hint[..])
             };
@@ -425,16 +439,16 @@ impl Files {
         for (&(label, key), slot) in COLUMNS.iter().zip(&self.slots.titles) {
             let on = view.sort.key == key;
             let label = if on {
-                format!("{label} {}", sort_arrow(view.sort))
+                format!("{} {}", translated(label), sort_arrow(view.sort))
             } else {
-                label.into()
+                translated(label).into()
             };
             ui.set_text(at(slot), &label);
             if let Some(button) = ui.parent(at(slot)) {
                 let order = if view.sort.descending {
-                    "Descending"
+                    tr!("Descending")
                 } else {
-                    "Ascending"
+                    tr!("Ascending")
                 };
                 ui.set_access(button, |a| {
                     a.value = AccessValue::Toggled(on);
@@ -797,9 +811,9 @@ fn show_tags(ui: &mut Ui, cell: &GridCell<Tile>, open: &Open, tags: &Tags) {
     let hidden = open.entries.get(entry as usize).hidden;
     let names: Vec<&str> = tags.iter().map(|tag: &&Tag| &tag.name[..]).collect();
     let help = [
-        hidden.then(|| "Hidden".into()),
-        (!names.is_empty()).then(|| format!("Tags: {}", names.join(", "))),
-        (!open.is_folder()).then(|| format!("In {}", open.place(entry))),
+        hidden.then(|| tr!("Hidden").into()),
+        (!names.is_empty()).then(|| tr!("Tags: {names}", names = names.join(", "))),
+        (!open.is_folder()).then(|| tr!("In {place}", place = open.place(entry))),
     ];
     let help: Vec<String> = help.into_iter().flatten().collect();
     ui.set_access(cell.node, |a| {

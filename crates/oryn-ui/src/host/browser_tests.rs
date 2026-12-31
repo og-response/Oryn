@@ -1521,6 +1521,28 @@ fn the_toolbar_stays_where_it_was_when_its_place_is_not_kept() {
 }
 
 #[test]
+fn a_language_is_chosen_when_the_host_keeps_it() {
+    let mut desk = Desk::new();
+    let english = Setting::Language(Some(Language::ENGLISH));
+    let value = |desk: &mut Desk| {
+        desk.switch();
+        let mut tree = desk.ui.access_tree().into_iter();
+        let menu = tree.find(|node| node.role == Role::PopUpButton && node.label == "Language");
+        let value = menu.expect("the menu").value;
+        desk.press("escape");
+        value
+    };
+    let shown = |name: &str| AccessValue::Text(name.into());
+    desk.browser.set = Some(Box::new(|_| Err("The disk is full".into())));
+    (desk.browser).work(&mut desk.ui, Work::Set(english.clone()));
+    assert!(desk.shows("The setting stays as it was. The disk is full"));
+    assert_eq!(value(&mut desk), shown("As the system (English)"));
+    desk.browser.set = Some(Box::new(|_| Ok(())));
+    desk.browser.work(&mut desk.ui, Work::Set(english));
+    assert_eq!(value(&mut desk), shown("English"));
+}
+
+#[test]
 fn another_change_leaves_the_other_switches_as_they_are() {
     for (setting, label) in [
         (Setting::Shortcuts(true), "Show shortcuts"),

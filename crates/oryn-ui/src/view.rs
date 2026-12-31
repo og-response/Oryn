@@ -1,6 +1,7 @@
 //! How the window and the files in it are shown.
 
 use organza_files::{Sort, SortKey};
+use oryn_words::tr;
 
 use crate::folder::Arrangement;
 use crate::icons::Glyph;
@@ -16,7 +17,6 @@ pub enum Mode {
 
 /// A view as the View panel lists it.
 pub(crate) struct ViewInfo {
-    pub label: &'static str,
     /// The key that shows it, as `Key` reads it.
     pub key: &'static str,
     /// Its picture: the quiet part and the part that stands out.
@@ -26,13 +26,11 @@ pub(crate) struct ViewInfo {
 
 pub(crate) const VIEWS: [ViewInfo; 2] = [
     ViewInfo {
-        label: "List",
         key: "cmd-1",
         picture: (Glyph::ListDim, Glyph::ListTone),
         mode: Mode::List,
     },
     ViewInfo {
-        label: "Grid",
         key: "cmd-2",
         picture: (Glyph::GridDim, Glyph::GridTone),
         mode: Mode::Grid,
@@ -42,8 +40,8 @@ pub(crate) const VIEWS: [ViewInfo; 2] = [
 impl Mode {
     pub(crate) fn label(self) -> &'static str {
         match self {
-            Mode::List => "List",
-            Mode::Grid => "Grid",
+            Mode::List => tr!("List"),
+            Mode::Grid => tr!("Grid"),
         }
     }
 
@@ -64,11 +62,16 @@ pub enum RowHeight {
 }
 
 impl RowHeight {
-    pub(crate) const ALL: [(&'static str, RowHeight); 3] = [
-        ("Compact", RowHeight::Compact),
-        ("Normal", RowHeight::Normal),
-        ("Roomy", RowHeight::Roomy),
-    ];
+    pub(crate) const ALL: [RowHeight; 3] =
+        [RowHeight::Compact, RowHeight::Normal, RowHeight::Roomy];
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            RowHeight::Compact => tr!("Compact", context = "rows"),
+            RowHeight::Normal => tr!("Normal", context = "rows"),
+            RowHeight::Roomy => tr!("Roomy", context = "rows"),
+        }
+    }
 
     /// The height of a row and of the symbol in it.
     pub(crate) fn sizes(self) -> (f32, f32) {

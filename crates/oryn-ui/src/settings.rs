@@ -4,6 +4,7 @@ use organza::style::{Display, LengthPercentageAuto};
 use organza::{
     AccessValue, El, FONT_SEMIBOLD, NodeId, Overlay, PointerButton, Role, Slot, Ui, div, text,
 };
+use oryn_words::{Language, later, tr, translated};
 
 use crate::dialog::{field, title, typed};
 use crate::icons::Glyph;
@@ -13,6 +14,9 @@ use crate::message::Message;
 /// The values that the Settings panel shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Settings {
+    /// The language that the user chose. None is that of the system.
+    pub language: Option<Language>,
+    pub system_language: Language,
     /// Whether Oryn looks for updates. None when it cannot, whatever the user
     /// would choose, as with the environment variable `ORYN_NO_UPDATE_CHECK`.
     pub updates: Option<bool>,
@@ -25,6 +29,13 @@ pub struct Settings {
     pub shortcuts: bool,
     /// Whether each of two panes has a path of its own.
     pub pane_paths: bool,
+}
+
+impl Settings {
+    /// The language of the window.
+    pub fn speaks(&self) -> Language {
+        self.language.unwrap_or(self.system_language)
+    }
 }
 
 /// What opens two files that differ.
@@ -53,16 +64,17 @@ pub enum ToolbarPlace {
 
 impl ToolbarPlace {
     const ALL: [(&'static str, ToolbarPlace); 4] = [
-        ("Top", ToolbarPlace::Top),
-        ("Bottom", ToolbarPlace::Bottom),
-        ("Left", ToolbarPlace::Left),
-        ("Right", ToolbarPlace::Right),
+        (later!("Top"), ToolbarPlace::Top),
+        (later!("Bottom"), ToolbarPlace::Bottom),
+        (later!("Left"), ToolbarPlace::Left),
+        (later!("Right"), ToolbarPlace::Right),
     ];
 }
 
 /// A value that the user has changed.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Setting {
+    Language(Option<Language>),
     Updates(bool),
     Compare(Comparer),
     Toolbar(ToolbarPlace),
@@ -70,35 +82,41 @@ pub enum Setting {
     PanePaths(bool),
 }
 
-const UPDATES: &str = "Look for updates";
-const UPDATES_ON: &str = "When Oryn starts, and every four hours while it is open.";
-const NO_UPDATES: &str = "This Oryn does not look for updates. It never does while the \
-    environment variable ORYN_NO_UPDATE_CHECK is set.";
+const LANGUAGE: &str = later!("Language");
+const LANGUAGE_ABOUT: &str = later!("What Oryn is written in.");
 
-const COMPARE: &str = "Compare files with";
-const COMPARE_ABOUT: &str = "Opens two files that differ.";
-const LOOKING: &str = "Oryn is looking for programs.";
-const NO_PROGRAM: &str = "Oryn found no program. You can enter a command.";
-const COMMAND: &str = "The two files come at its end.";
+const UPDATES: &str = later!("Look for updates");
+const UPDATES_ON: &str = later!("When Oryn starts, and every four hours while it is open.");
+const NO_UPDATES: &str = later!(
+    "This Oryn does not look for updates. It never does while the \
+    environment variable ORYN_NO_UPDATE_CHECK is set."
+);
 
-const POSITION: &str = "Position";
+const COMPARE: &str = later!("Compare files with");
+const COMPARE_ABOUT: &str = later!("Opens two files that differ.");
+const LOOKING: &str = later!("Oryn is looking for programs.");
+const NO_PROGRAM: &str = later!("Oryn found no program. You can enter a command.");
+const COMMAND: &str = later!("The two files come at its end.");
+
+const POSITION: &str = later!("Position");
 const POSITION_ABOUT: &str =
-    "Where the buttons of the toolbar are. The path and the search do not move with them.";
+    later!("Where the buttons of the toolbar are. The path and the search do not move with them.");
 
-const SHORTCUTS: &str = "Show shortcuts";
-const SHORTCUTS_ABOUT: &str = "On the buttons of the toolbar that have one.";
+const SHORTCUTS: &str = later!("Show shortcuts");
+const SHORTCUTS_ABOUT: &str = later!("On the buttons of the toolbar that have one.");
 
-const PANE_PATHS: &str = "Path bar in each pane";
+const PANE_PATHS: &str = later!("Path bar in each pane");
 const PANE_PATHS_ABOUT: &str =
-    "With two panes, each has its own path above its files. The search stays at the top.";
+    later!("With two panes, each has its own path above its files. The search stays at the top.");
 
 /// The Settings panel, in the middle of the window.
 pub(crate) struct SettingsPanel {
     kit: Kit,
     pub node: NodeId,
+    language: Choice<Option<Language>>,
     updates: Switch,
     compare: Compare,
-    position: Position,
+    position: Choice<ToolbarPlace>,
     shortcuts: Switch,
     pane_paths: Switch,
     /// Why the last change was not kept.
@@ -115,23 +133,28 @@ impl SettingsPanel {
         let panel = Slot::default();
         let (updates, trouble) = (Switch::default(), Slot::default());
         let compare = Compare::default();
-        let (position, shortcuts) = (Position::default(), Switch::default());
-        let pane_paths = Switch::default();
+        let (language, position) = (Choice::default(), Choice::default());
+        let (shortcuts, pane_paths) = (Switch::default(), Switch::default());
         let top = div()
             .flex_row()
             .items_center()
             .justify_between()
-            .child(title("Settings"))
-            .child(kit.icon_button(Glyph::Close, 14., "Close", Message::CloseSettings));
+            .child(title(tr!("Settings")))
+            .child(kit.icon_button(Glyph::Close, 14., tr!("Close"), Message::CloseSettings));
         let row = match settings.updates {
             Some(_) => {
-                let switch = updates.el(kit, UPDATES, UPDATES_ON, Message::ToggleUpdates);
-                option(kit, UPDATES, UPDATES_ON).child(switch)
+                let switch = updates.el(
+                    kit,
+                    translated(UPDATES),
+                    translated(UPDATES_ON),
+                    Message::ToggleUpdates,
+                );
+                option(kit, translated(UPDATES), translated(UPDATES_ON)).child(switch)
             }
-            None => option(kit, UPDATES, NO_UPDATES),
+            None => option(kit, translated(UPDATES), translated(NO_UPDATES)),
         };
         let el = kit
-            .panel("Settings", 14.)
+            .panel(tr!("Settings"), 14.)
             .slot(&panel)
             .role(Role::Dialog)
             .focusable()
@@ -148,22 +171,33 @@ impl SettingsPanel {
             .px(22.)
             .pb(20.)
             .child(top)
+            .child(
+                option(kit, translated(LANGUAGE), translated(LANGUAGE_ABOUT)).child(language.el()),
+            )
             .child(row)
             .child(compare.el(kit))
-            .child(option(kit, POSITION, POSITION_ABOUT).child(position.el()))
-            .child(option(kit, SHORTCUTS, SHORTCUTS_ABOUT).child(shortcuts.el(
-                kit,
-                SHORTCUTS,
-                SHORTCUTS_ABOUT,
-                Message::ToggleShortcuts,
-            )))
             .child(
-                option(kit, PANE_PATHS, PANE_PATHS_ABOUT).child(pane_paths.el(
-                    kit,
-                    PANE_PATHS,
-                    PANE_PATHS_ABOUT,
-                    Message::TogglePanePaths,
-                )),
+                option(kit, translated(POSITION), translated(POSITION_ABOUT)).child(position.el()),
+            )
+            .child(
+                option(kit, translated(SHORTCUTS), translated(SHORTCUTS_ABOUT)).child(
+                    shortcuts.el(
+                        kit,
+                        translated(SHORTCUTS),
+                        translated(SHORTCUTS_ABOUT),
+                        Message::ToggleShortcuts,
+                    ),
+                ),
+            )
+            .child(
+                option(kit, translated(PANE_PATHS), translated(PANE_PATHS_ABOUT)).child(
+                    pane_paths.el(
+                        kit,
+                        translated(PANE_PATHS),
+                        translated(PANE_PATHS_ABOUT),
+                        Message::TogglePanePaths,
+                    ),
+                ),
             )
             .child(
                 text("")
@@ -198,6 +232,7 @@ impl SettingsPanel {
         let mut panel = SettingsPanel {
             kit: kit.clone(),
             node,
+            language,
             updates,
             compare,
             position,
@@ -212,15 +247,53 @@ impl SettingsPanel {
 
     /// Shows the values as they are now, and why the last change was not kept.
     pub fn show(&mut self, ui: &mut Ui, settings: &Settings, trouble: Option<&str>) {
+        self.show_language(ui, settings);
         if let Some(on) = settings.updates {
             self.updates.show(ui, &self.kit, on);
         }
         self.show_compare(ui, settings);
-        self.position.show(ui, &self.kit, settings.toolbar);
+        self.position.show(
+            ui,
+            &self.kit,
+            &ToolbarPlace::ALL.map(|(name, place)| (translated(name), place)),
+            settings.toolbar,
+            |menu| {
+                menu.access_label(translated(POSITION))
+                    .access_help(translated(POSITION_ABOUT))
+                    .w(132.)
+            },
+            Message::PlaceToolbar,
+        );
         self.shortcuts.show(ui, &self.kit, settings.shortcuts);
         self.pane_paths.show(ui, &self.kit, settings.pane_paths);
         ui.set_text(at(&self.trouble), trouble.unwrap_or_default());
         show(ui, at(&self.trouble), Display::Block, trouble.is_some());
+    }
+
+    fn show_language(&mut self, ui: &mut Ui, settings: &Settings) {
+        let system = tr!(
+            "As the system ({language})",
+            language = settings.system_language.name()
+        );
+        let mut choices = vec![(&system[..], None)];
+        choices.extend(Language::all().map(|language| (language.name(), Some(language))));
+        self.language.show(
+            ui,
+            &self.kit,
+            &choices,
+            settings.language,
+            |menu| {
+                menu.access_label(translated(LANGUAGE))
+                    .access_help(translated(LANGUAGE_ABOUT))
+                    .w(228.)
+            },
+            Message::Speak,
+        );
+    }
+
+    /// Gives the keyboard to the menu of the languages.
+    pub fn focus_language(&self, ui: &mut Ui) {
+        self.language.focus(ui);
     }
 
     /// Shows the program that compares files, and which ones there are.
@@ -283,15 +356,15 @@ struct Compare {
 
 impl Compare {
     fn el(&self, kit: &Kit) -> El {
-        let field = field(kit, "Command", "", &self.field)
-            .placeholder("Command")
-            .access_help(COMMAND)
+        let field = field(kit, tr!("Command"), "", &self.field)
+            .placeholder(tr!("Command"))
+            .access_help(translated(COMMAND))
             .flex_1()
             .min_w_0()
             .on_change(kit.inbox.sends(Message::TypeCommand))
             .on_submit(kit.inbox.sends(Message::KeepCommand));
         let keep = kit
-            .text_button("Save", "", Message::KeepCommand)
+            .text_button(tr!("Save"), "", Message::KeepCommand)
             .slot(&self.keep)
             .h(32.)
             .text_color(kit.colors.accent)
@@ -306,7 +379,7 @@ impl Compare {
             .flex_col()
             .gap(8.)
             .child(
-                words(kit, COMPARE, "", &self.about)
+                words(kit, translated(COMPARE), "", &self.about)
                     .child(div().slot(&self.choice).flex_shrink_0()),
             )
             .child(
@@ -317,7 +390,7 @@ impl Compare {
                     .hidden()
                     .child(line)
                     .child(
-                        text(COMMAND)
+                        text(translated(COMMAND))
                             .text_size(SMALL)
                             .text_color(kit.colors.muted)
                             .access_hidden(),
@@ -340,9 +413,9 @@ impl Compare {
         ui.set_text(
             at(&self.about),
             match settings.comparers.as_deref() {
-                None => LOOKING,
-                Some([]) => NO_PROGRAM,
-                Some(_) => COMPARE_ABOUT,
+                None => translated(LOOKING),
+                Some([]) => translated(NO_PROGRAM),
+                Some(_) => translated(COMPARE_ABOUT),
             },
         );
         self.show_field(ui);
@@ -353,9 +426,9 @@ impl Compare {
     fn show_choice(&self, ui: &mut Ui, kit: &Kit, settings: &Settings) {
         let found = settings.comparers.as_deref();
         let automatic = match found {
-            None => "Automatic".into(),
-            Some([]) => "None found".into(),
-            Some([first, ..]) => format!("Automatic ({first})"),
+            None => tr!("Automatic").into(),
+            Some([]) => tr!("None found").into(),
+            Some([first, ..]) => tr!("Automatic ({program})", program = first),
         };
         let mut choices = vec![(automatic, Comparer::Automatic)];
         let programs = found.unwrap_or_default().iter();
@@ -363,13 +436,16 @@ impl Compare {
         if let Comparer::Program(name) = &self.with
             && !choices.iter().any(|(_, with)| *with == self.with)
         {
-            let gone = if found.is_some() { " (not found)" } else { "" };
-            choices.push((format!("{name}{gone}"), self.with.clone()));
+            let shown = match found {
+                Some(_) => tr!("{program} (not found)", program = name),
+                None => name.clone(),
+            };
+            choices.push((shown, self.with.clone()));
         }
         let chosen = choices.iter().position(|(_, with)| *with == self.with);
         let chosen = chosen.filter(|_| !self.own).unwrap_or(choices.len());
         let mut names: Vec<&str> = choices.iter().map(|(name, _)| &name[..]).collect();
-        names.push("Own command");
+        names.push(tr!("Own command"));
         let shown = AccessValue::Text(names[chosen].into());
         let (inbox, programs) = (kit.inbox.clone(), choices.clone());
         let menu = kit
@@ -379,7 +455,7 @@ impl Compare {
                 let message = program.map_or(Message::OwnCommand, Message::CompareWith);
                 inbox.send(ui, message);
             })
-            .access_label(COMPARE)
+            .access_label(translated(COMPARE))
             .access_value(shown)
             .w(228.)
             .h(32.)
@@ -412,49 +488,69 @@ impl Compare {
     }
 }
 
-/// The menu for the place of the toolbar.
-#[derive(Default)]
-struct Position {
+/// A menu for one of a few values.
+struct Choice<T> {
     /// What the menu stands in.
-    choice: Slot,
-    shown: Option<ToolbarPlace>,
+    place: Slot,
+    shown: Option<T>,
 }
 
-impl Position {
+impl<T> Default for Choice<T> {
+    fn default() -> Self {
+        Choice {
+            place: Slot::default(),
+            shown: None,
+        }
+    }
+}
+
+impl<T: Copy + PartialEq + 'static> Choice<T> {
     fn el(&self) -> El {
-        div().slot(&self.choice).flex_shrink_0()
+        div().slot(&self.place).flex_shrink_0()
     }
 
     /// Puts another menu in place of the one that is there, as what it says is
     /// chosen cannot change.
-    fn show(&mut self, ui: &mut Ui, kit: &Kit, place: ToolbarPlace) {
-        if self.shown.replace(place) == Some(place) {
+    fn show(
+        &mut self,
+        ui: &mut Ui,
+        kit: &Kit,
+        choices: &[(&str, T)],
+        chosen: T,
+        look: impl FnOnce(El) -> El,
+        message: impl Fn(T) -> Message + 'static,
+    ) {
+        if self.shown.replace(chosen) == Some(chosen) {
             return;
         }
-        let names = ToolbarPlace::ALL.map(|(name, _)| name);
-        let chosen = ToolbarPlace::ALL.iter().position(|&(_, p)| p == place);
+        let names: Vec<&str> = choices.iter().map(|&(name, _)| name).collect();
+        let values: Vec<T> = choices.iter().map(|&(_, value)| value).collect();
+        let chosen = values.iter().position(|&value| value == chosen);
         let chosen = chosen.unwrap_or_default();
         let inbox = kit.inbox.clone();
         let menu = kit
             .menus
             .select(&names, chosen, move |ui, index| {
-                if let Some(&(_, place)) = ToolbarPlace::ALL.get(index) {
-                    inbox.send(ui, Message::PlaceToolbar(place));
+                if let Some(&value) = values.get(index) {
+                    inbox.send(ui, message(value));
                 }
             })
-            .access_label(POSITION)
-            .access_help(POSITION_ABOUT)
             .access_value(AccessValue::Text(names[chosen].into()))
-            .w(132.)
             .h(32.)
             .min_h(32.);
-        let choice = at(&self.choice);
+        let place = at(&self.place);
         let focused = ui.focused().is_some();
-        ui.clear_children(choice);
-        let menu = ui.append(choice, menu);
+        ui.clear_children(place);
+        let menu = ui.append(place, look(menu));
         // It was on the menu that went.
         if focused && ui.focused().is_none() {
             menu.inspect(|&menu| ui.focus(menu));
+        }
+    }
+
+    fn focus(&self, ui: &mut Ui) {
+        if let Some(&menu) = ui.children(at(&self.place)).first() {
+            ui.focus(menu);
         }
     }
 }

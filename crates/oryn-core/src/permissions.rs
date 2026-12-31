@@ -28,6 +28,7 @@ mod unix {
     use std::path::Path;
 
     use cap_std::fs::{Dir, MetadataExt as _};
+    use oryn_words::tr;
 
     use super::{tree_mode, BITS, SPECIAL};
 
@@ -118,7 +119,7 @@ mod unix {
             if depth > MAX_DEPTH {
                 return self.tell(
                     path,
-                    Err(io::Error::other("the folders are nested too deeply")),
+                    Err(io::Error::other(tr!("the folders are nested too deeply"))),
                 );
             }
             let (dir, old) = match open_folder(parent, name) {
@@ -197,7 +198,7 @@ mod unix {
             .and_then(|meta| Ok((meta, c_name(path.as_os_str())?)));
         match top {
             Ok((meta, _)) if meta.is_symlink() => {
-                let why = io::Error::other("a link has no permissions of its own");
+                let why = io::Error::other(tr!("a link has no permissions of its own"));
                 walk.tell(path, Err(why));
             }
             Ok((meta, name)) => {

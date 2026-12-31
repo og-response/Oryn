@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use organza::{NodeId, Point, PointerButton, PressEvent, Rect, Ui};
+use oryn_words::{tr, translated};
 
 use super::jobs::{IN_ARCHIVE, IN_FOLDERS, can_change};
 use super::pane::Pick;
@@ -119,7 +120,7 @@ impl Window {
             return;
         };
         if hold.packed {
-            self.jobs.tell(IN_ARCHIVE.into());
+            self.jobs.tell(translated(IN_ARCHIVE).into());
             return self.show_status(ui);
         }
         ui.drag_files_out(hold.files.paths());
@@ -158,7 +159,7 @@ impl Window {
                 moves: false,
             }),
             None => {
-                self.jobs.tell("Files cannot be put here".into());
+                self.jobs.tell(tr!("Files cannot be put here").into());
                 self.show_status(ui);
             }
         }
@@ -244,9 +245,11 @@ impl Window {
         let words = hold.map(|hold| {
             let what = hold.files.words();
             let moves = ui.modifiers().shift && self.pane.open().archive.is_none();
-            let verb = if moves { "Move" } else { "Copy" };
             match &taker {
-                Some(to) => format!("{verb} {what} to {}", to.label),
+                Some(to) if moves => {
+                    tr!("Move {what} to {place}", what = what, place = to.label)
+                }
+                Some(to) => tr!("Copy {what} to {place}", what = what, place = to.label),
                 None => what,
             }
         });

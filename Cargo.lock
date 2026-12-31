@@ -2460,6 +2460,8 @@ dependencies = [
  "open",
  "oryn-core",
  "oryn-ui",
+ "oryn-words",
+ "sys-locale",
  "tempfile",
  "ureq",
  "winresource",
@@ -2497,6 +2499,7 @@ dependencies = [
  "notify",
  "objc2-foundation",
  "oryn-core",
+ "oryn-words",
  "parking_lot",
  "rcgen",
  "regex",
@@ -2539,7 +2542,12 @@ dependencies = [
  "organza-macos",
  "organza-markdown",
  "organza-widgets",
+ "oryn-words",
 ]
+
+[[package]]
+name = "oryn-words"
+version = "0.1.4"
 
 [[package]]
 name = "p256"
@@ -3759,6 +3767,15 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "sys-locale"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8eab9a99a024a169fe8a903cf9d4a3b3601109bcc13bd9e3c6fff259138626c4"
+dependencies = [
+ "libc",
 ]
 
 [[package]]

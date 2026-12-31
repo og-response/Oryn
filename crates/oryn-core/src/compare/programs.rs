@@ -6,6 +6,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use oryn_words::{later, tr, translated};
 use serde::{Deserialize, Serialize};
 
 use crate::tools::launch::{split_command, Os};
@@ -111,7 +112,7 @@ const LINUX: &[Known] = &[
     known("VS Code", &["--diff"], &[], &["code"]),
 ];
 
-const NO_SCRIPT: &str = "Oryn starts no .cmd or .bat file. Enter the .exe that it is for.";
+const NO_SCRIPT: &str = later!("Oryn starts no .cmd or .bat file. Enter the .exe that it is for.");
 
 /// Where to look for programs.
 pub struct Places {
@@ -195,8 +196,8 @@ impl Places {
         let script = || find(".cmd").or_else(|| find(".bat")).is_some();
         match find(if bare { ".exe" } else { "" }) {
             Some(path) => Ok(Program { name, path, args }),
-            None if bare && script() => Err(NO_SCRIPT.into()),
-            None => Err(format!("There is no program {name}")),
+            None if bare && script() => Err(translated(NO_SCRIPT).into()),
+            None => Err(tr!("There is no program {name}", name = name)),
         }
     }
 }
@@ -207,7 +208,7 @@ pub fn check_command(line: &str) -> Result<Vec<String>, String> {
     let program = words[0].trim_end_matches(['.', ' ']).to_lowercase();
     if program.ends_with(".cmd") || program.ends_with(".bat") {
         // Windows would read the names of the files as commands.
-        return Err(NO_SCRIPT.into());
+        return Err(translated(NO_SCRIPT).into());
     }
     Ok(words)
 }

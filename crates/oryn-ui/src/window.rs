@@ -18,6 +18,7 @@ use std::rc::Rc;
 use organza::{
     App, FrameInfo, Image, Key, NodeId, PointerButton, PressEvent, Rect, Size, Slot, Ui, div,
 };
+use oryn_words::{Language, tr};
 
 use crate::carry::Marks;
 use crate::details::{self, Details};
@@ -436,6 +437,9 @@ impl Window {
     /// kept.
     pub fn set_settings(&mut self, ui: &mut Ui, settings: Settings, trouble: Option<&str>) {
         self.settings = settings;
+        if self.settings.speaks() != Language::spoken() {
+            self.speak(ui);
+        }
         if self.fits_beside() != self.beside {
             self.show_beside(ui);
         }
@@ -444,6 +448,18 @@ impl Window {
             // It was closed in the frame of the press.
             (None, Some(why)) => self.say(ui, why),
             (None, None) => {}
+        }
+    }
+
+    /// Builds the window again in the language of the settings.
+    fn speak(&mut self, ui: &mut Ui) {
+        self.settings.speaks().speak();
+        let searches = self.settings_panel.as_ref().map(|panel| panel.searches);
+        self.set_view(ui, self.view);
+        if let Some(searches) = searches {
+            let panel = SettingsPanel::open(ui, &self.parts.kit, &self.settings, searches);
+            panel.focus_language(ui);
+            self.settings_panel = Some(panel);
         }
     }
 
@@ -567,7 +583,7 @@ impl Window {
             Some(arrival) if front => {
                 if let Some(name) = picks.filter(|_| arrival.cursor.is_none()) {
                     self.jobs
-                        .tell(format!("{name} is not in this folder any more"));
+                        .tell(tr!("{name} is not in this folder any more", name = name));
                 }
                 self.show_folder(ui, arrival);
                 self.list_made();
@@ -754,9 +770,9 @@ impl Window {
         let why = if self.two {
             None
         } else if !self.beside.two_fit {
-            Some("The window is too narrow for two panes")
+            Some(tr!("The window is too narrow for two panes"))
         } else if self.other.is_none() && path.is_empty() {
-            Some("Two panes need an open folder")
+            Some(tr!("Two panes need an open folder"))
         } else {
             None
         };
@@ -908,6 +924,7 @@ impl Window {
                     self.jobs.ask(Work::Set(Setting::Compare(with)));
                 }
             }
+            Message::Speak(language) => self.jobs.ask(Work::Set(Setting::Language(language))),
             Message::PlaceToolbar(toolbar) => {
                 self.jobs.ask(Work::Set(Setting::Toolbar(toolbar)));
                 let settings = Settings {
@@ -1077,7 +1094,7 @@ impl Window {
         let Some(folder) = folder.or_else(|| selected_folder(open)).or_else(here) else {
             if open.is_results() {
                 self.jobs
-                    .tell("Select one folder for the Favourites".into());
+                    .tell(tr!("Select one folder for the Favourites").into());
                 self.show_status(ui);
             }
             return;
@@ -1388,7 +1405,7 @@ impl Window {
 
     fn show_hidden(&mut self, ui: &mut Ui, hidden: bool) {
         if self.pane.open().is_results() {
-            let words = "Search again to find hidden files or to leave them out";
+            let words = tr!("Search again to find hidden files or to leave them out");
             self.jobs.tell(words.into());
             return self.show_status(ui);
         }

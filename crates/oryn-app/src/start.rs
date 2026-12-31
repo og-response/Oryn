@@ -13,6 +13,7 @@ use oryn_core::tools::find::{self, FindQuery, Finder};
 use oryn_core::update::{Plan, Release};
 use oryn_ui::host::{self, Hunt, KeepPictures, Look, Newer, Start};
 use oryn_ui::{Hit, Search, Searched, Setting};
+use oryn_words::{Language, tr};
 
 use crate::archives::DiskArchives;
 use crate::pictures::SavedPictures;
@@ -30,15 +31,17 @@ pub fn run() -> ! {
         pins: pins(),
         pin: Some(Box::new(pin)),
         find: Some(Box::new(find)),
-        ..start(Settings::load(), can_look)
+        ..start(Settings::load(), sys_locale::get_locales(), can_look)
     })
 }
 
-fn start(settings: Settings, can_look: bool) -> Start {
+fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look: bool) -> Start {
     Start {
         last: settings.left.map(PathBuf::from),
         updates: can_look.then(|| look_in(Arc::new(GitHubUpdates::default()))),
         settings: oryn_ui::Settings {
+            language: settings.language.as_deref().and_then(Language::of_code),
+            system_language: Language::first_of(system),
             updates: can_look.then_some(settings.check_updates),
             compare: shown_comparer(settings.compare_with),
             comparers: None,
@@ -62,12 +65,13 @@ fn start(settings: Settings, can_look: bool) -> Start {
 }
 
 fn set(setting: &Setting) -> Result<(), String> {
-    let file = Settings::path().ok_or("There is no folder to keep it in")?;
+    let file = Settings::path().ok_or(tr!("There is no folder to keep it in"))?;
     change_setting(&file, setting).map_err(|error| plain_error(&error.to_string()))
 }
 
 fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
     match setting {
+        Setting::Language(language) => Settings::save_language(file, language.map(Language::code)),
         Setting::Updates(on) => Settings::save_check_updates(file, *on),
         Setting::Compare(with) => {
             if let oryn_ui::Comparer::Command(line) = with {
@@ -125,25 +129,34 @@ fn names(programs: &[Program]) -> Vec<String> {
 fn compare([left, right]: &[PathBuf; 2], with: &Comparer, places: impl Fn() -> Places) -> String {
     match same_content(left, right) {
         Err(why) => return plain_error(&why),
-        Ok(true) => return "The two files are the same".into(),
+        Ok(true) => return tr!("The two files are the same").into(),
         Ok(false) => {}
     }
     let program = match with {
         Comparer::Command(line) => places().command(line),
         Comparer::Automatic => (places().programs().into_iter().next())
-            .ok_or_else(|| "Choose a program to open them with in Settings".into()),
+            .ok_or_else(|| tr!("Choose a program to open them with in Settings").into()),
         Comparer::Program(name) => (places().programs().into_iter())
             .find(|program| program.name == *name)
-            .ok_or_else(|| format!("{name} was not found. Choose a program in Settings")),
+            .ok_or_else(|| {
+                tr!(
+                    "{name} was not found. Choose a program in Settings",
+                    name = name
+                )
+            }),
     };
     let started = program.and_then(|program| match program.start(left, right) {
-        Ok(()) => Ok(format!("Opening them in {}", program.name)),
-        Err(why) => Err(plain_error(&format!(
-            "Cannot start {}: {why}",
-            program.name
+        Ok(()) => Ok(tr!("Opening them in {name}", name = program.name)),
+        Err(why) => Err(plain_error(&tr!(
+            "Cannot start {name}: {why}",
+            name = program.name,
+            why = why
         ))),
     });
-    format!("The files differ. {}", started.unwrap_or_else(|why| why))
+    tr!(
+        "The files differ. {then}",
+        then = started.unwrap_or_else(|why| why)
+    )
 }
 
 fn pins() -> Option<Vec<PathBuf>> {
@@ -152,7 +165,7 @@ fn pins() -> Option<Vec<PathBuf>> {
 }
 
 fn pin(folder: &Path, on: bool, shown: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
-    let file = Favorites::path().ok_or("There is no folder to keep them in")?;
+    let file = Favorites::path().ok_or(tr!("There is no folder to keep them in"))?;
     change_favourites(&file, folder, on, shown).map_err(|error| plain_error(&error.to_string()))
 }
 
@@ -366,6 +379,29 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn the_language_is_the_one_that_was_chosen_and_else_that_of_the_system() {
+        let room = Room::new("language");
+        let file = room.0.join("settings.json");
+        let shown = |system: &[&str]| {
+            let system = system.iter().map(|code| code.to_string());
+            start(Settings::load_from(&file), system, true).settings
+        };
+        assert_eq!(shown(&["ru-RU", "en-US"]).speaks(), Language::RUSSIAN);
+        assert_eq!(shown(&["xx"]).speaks(), Language::ENGLISH);
+        for (chosen, speaks) in [
+            (Some(Language::ENGLISH), Language::ENGLISH),
+            (Some(Language::RUSSIAN), Language::RUSSIAN),
+            (None, Language::RUSSIAN),
+        ] {
+            change_setting(&file, &Setting::Language(chosen)).expect("it is kept");
+            let shown = shown(&["ru"]);
+            assert_eq!((shown.language, shown.speaks()), (chosen, speaks));
+        }
+        std::fs::write(&file, r#"{"language": "xx"}"#).expect("a file");
+        assert_eq!(shown(&["ru"]).speaks(), Language::RUSSIAN);
+    }
+
+    #[test]
     fn a_change_of_the_settings_keeps_what_another_window_saved() {
         let room = Room::new("two-settings");
         let file = room.0.join("settings.json");
@@ -396,7 +432,7 @@ pub(crate) mod tests {
                 check_updates: on,
                 ..Settings::default()
             };
-            let start = start(saved, true);
+            let start = start(saved, [], true);
             assert_eq!(start.settings.updates, Some(on));
             assert!(start.updates.is_some() && start.set.is_some());
             assert!(start.read.is_some() && start.examine.is_some() && start.permit.is_some());
@@ -415,7 +451,7 @@ pub(crate) mod tests {
         assert_eq!(error.to_string(), "Missing closing quote.");
         assert!(!file.exists());
         change("mydiff -x").expect("it is kept");
-        let shown = start(Settings::load_from(&file), true).settings.compare;
+        let shown = start(Settings::load_from(&file), [], true).settings.compare;
         assert_eq!(shown, oryn_ui::Comparer::Command("mydiff -x".into()));
         for with in [
             oryn_ui::Comparer::Program("Meld".into()),
@@ -423,7 +459,7 @@ pub(crate) mod tests {
         ] {
             change_setting(&file, &Setting::Compare(with.clone())).expect("it is kept");
             assert_eq!(
-                start(Settings::load_from(&file), true).settings.compare,
+                start(Settings::load_from(&file), [], true).settings.compare,
                 with
             );
         }
@@ -483,6 +519,26 @@ pub(crate) mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn a_program_that_does_not_start_says_why() {
+        use std::os::unix::fs::PermissionsExt;
+        let room = Room::new("broken-program");
+        let files = two_files(&room);
+        let file = room.0.join("code");
+        std::fs::write(&file, "#!/no/such/shell\n").expect("a script");
+        let mode = std::fs::Permissions::from_mode(0o755);
+        std::fs::set_permissions(&file, mode).expect("it may run");
+        let places = || Places {
+            os: Os::Linux,
+            apps: Vec::new(),
+            path: vec![room.0.clone()],
+        };
+        let said = compare(&files, &Comparer::Command("code".into()), places);
+        let right = "The files differ. Cannot start code: ";
+        assert!(said.starts_with(right), "{said}");
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn files_that_differ_open_in_the_program_that_is_chosen_the_left_one_first() {
         use std::os::unix::fs::PermissionsExt;
         use std::time::{Duration, Instant};
@@ -537,7 +593,7 @@ pub(crate) mod tests {
     fn a_place_that_the_old_window_saved_is_shown_and_a_new_one_is_saved_the_same_way() {
         let room = Room::new("toolbar");
         let file = room.0.join("settings.json");
-        let shown = || start(Settings::load_from(&file), true).settings.toolbar;
+        let shown = || start(Settings::load_from(&file), [], true).settings.toolbar;
         assert_eq!(shown(), oryn_ui::ToolbarPlace::Top);
         for (name, place) in [
             ("bottom", oryn_ui::ToolbarPlace::Bottom),
@@ -558,7 +614,11 @@ pub(crate) mod tests {
     fn the_shortcuts_on_the_toolbar_are_saved_as_the_old_window_did() {
         let room = Room::new("shortcuts");
         let file = room.0.join("settings.json");
-        let shown = || start(Settings::load_from(&file), true).settings.shortcuts;
+        let shown = || {
+            start(Settings::load_from(&file), [], true)
+                .settings
+                .shortcuts
+        };
         assert!(!shown());
         for on in [true, false] {
             change_setting(&file, &Setting::Shortcuts(on)).expect("it is kept");
@@ -572,7 +632,11 @@ pub(crate) mod tests {
     fn the_path_bar_in_each_pane_is_saved_as_the_old_window_did() {
         let room = Room::new("pane-paths");
         let file = room.0.join("settings.json");
-        let shown = || start(Settings::load_from(&file), true).settings.pane_paths;
+        let shown = || {
+            start(Settings::load_from(&file), [], true)
+                .settings
+                .pane_paths
+        };
         assert!(!shown());
         for on in [true, false] {
             change_setting(&file, &Setting::PanePaths(on)).expect("it is kept");
@@ -584,7 +648,7 @@ pub(crate) mod tests {
 
     #[test]
     fn nothing_looks_for_updates_when_the_environment_says_no() {
-        let start = start(Settings::default(), false);
+        let start = start(Settings::default(), [], false);
         assert!(start.updates.is_none());
         assert_eq!(start.settings.updates, None);
     }

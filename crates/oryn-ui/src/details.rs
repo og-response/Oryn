@@ -2,6 +2,7 @@
 
 use organza::style::Display;
 use organza::{El, FONT_SEMIBOLD, Fit, ImageFill, Role, Slot, Ui, div, text};
+use oryn_words::{later, tr, translated};
 
 use crate::folder::Open;
 use crate::format;
@@ -17,7 +18,7 @@ const INNER: f32 = WIDTH - 2. * PAD - 1.;
 pub(crate) const PICTURE: (f32, f32) = (INNER, (INNER * 2. / 3.) as i32 as f32);
 /// The space around a symbol in the box.
 const MARGIN: f32 = 26.;
-const FACTS: [&str; 3] = ["Size", "Modified", "Where"];
+const FACTS: [&str; 3] = [later!("Size"), later!("Modified"), later!("Where")];
 
 pub(crate) struct Details {
     kit: Kit,
@@ -75,7 +76,12 @@ impl Details {
             div()
                 .flex_row()
                 .gap(10.)
-                .child(text(*label).w(76.).flex_shrink_0().text_color(colors.dim))
+                .child(
+                    text(translated(label))
+                        .w(76.)
+                        .flex_shrink_0()
+                        .text_color(colors.dim),
+                )
                 .child(text("").slot(slot).flex_1().min_w_0())
         });
         let one = div()
@@ -103,7 +109,7 @@ impl Details {
         div()
             .slot(&self.root)
             .role(Role::Group)
-            .access_label("Details")
+            .access_label(tr!("Details"))
             .w(WIDTH)
             .flex_shrink_0()
             .overflow_y_scroll()
@@ -144,12 +150,17 @@ impl Details {
             self.describe(ui, open, entry);
             self.show_picture(ui, pictures, entry);
         } else if count > 1 {
-            ui.set_text(at(title), &format!("{} selected", format::items(count)));
-            ui.set_text(at(note), &format!("{} in total", format::size(size)));
+            let selected = tr!(
+                "{count} item selected",
+                "{count} items selected",
+                count = count
+            );
+            ui.set_text(at(title), &selected);
+            ui.set_text(at(note), &tr!("{size} in total", size = format::size(size)));
         } else {
             ui.set_text(
                 at(note),
-                "Select a file to see its preview, size and dates.",
+                tr!("Select a file to see its preview, size and dates."),
             );
         }
     }
@@ -160,7 +171,7 @@ impl Details {
         self.symbol.show(ui, &kind, None);
         ui.set_text(at(&self.title), file.name);
         let words = match &kind {
-            Kind::Folder => "Folder",
+            Kind::Folder => tr!("Folder"),
             Kind::Document { words, .. } => words,
         };
         ui.set_text(at(&self.words), words);

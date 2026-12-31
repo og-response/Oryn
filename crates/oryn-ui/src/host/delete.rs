@@ -2,13 +2,21 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::{Count, Desk, Progress, is_same_disk};
+use crate::Outcome;
 use crate::system::WINDOWS;
-use crate::{Outcome, items};
+use oryn_words::{number, tr};
 
 impl Desk {
     pub(super) fn delete(&self, files: &[PathBuf]) -> Outcome {
         let all = files.len();
-        let mut progress = self.progress(format!("Deleting {}", items(all)), 0);
+        let mut progress = self.progress(
+            tr!(
+                "Deleting {count} item",
+                "Deleting {count} items",
+                count = all
+            ),
+            0,
+        );
         let whole = files.iter().map(|file| progress.count(file, true)).sum();
         progress.whole = whole;
         let (mut count, mut part) = (Count::default(), false);
@@ -21,11 +29,27 @@ impl Desk {
             }
         }
         let words = match (count.done, part) {
-            (done, _) if done == all => format!("Deleted {}", items(all)),
-            (0, false) => "Nothing deleted".into(),
-            (0, true) => format!("Deleted only a part of {}", items(all)),
-            (done, false) => format!("Deleted {done} of {}", items(all)),
-            (done, true) => format!("Deleted {done} of {} and a part of the rest", items(all)),
+            (done, _) if done == all => {
+                tr!("Deleted {count} item", "Deleted {count} items", count = all)
+            }
+            (0, false) => tr!("Nothing deleted").into(),
+            (0, true) => tr!(
+                "Deleted only a part of {count} item",
+                "Deleted only a part of {count} items",
+                count = all,
+            ),
+            (done, false) => tr!(
+                "Deleted {done} of {count} item",
+                "Deleted {done} of {count} items",
+                count = all,
+                done = number(done),
+            ),
+            (done, true) => tr!(
+                "Deleted {done} of {count} item and a part of the rest",
+                "Deleted {done} of {count} items and a part of the rest",
+                count = all,
+                done = number(done),
+            ),
         };
         Outcome {
             words: count.with_reason(words),

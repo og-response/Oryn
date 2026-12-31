@@ -1,3 +1,4 @@
+use oryn_words::tr;
 use std::path::{Path, PathBuf};
 
 use super::install::{BinaryInstaller, BundleInstaller, Installer, TarballInstaller};
@@ -84,7 +85,7 @@ pub enum Plan {
 
 pub fn plan(platform: Platform, exe: &Path, version: &str) -> Plan {
     let Some(arch) = platform.arch.name() else {
-        return Plan::Manual("Oryn can't update itself on this processor.");
+        return Plan::Manual(tr!("Oryn can't update itself on this processor."));
     };
     match platform.os {
         Os::MacOs => mac_plan(exe, arch, version),
@@ -96,17 +97,17 @@ pub fn plan(platform: Platform, exe: &Path, version: &str) -> Plan {
             },
         }),
         Os::Linux => linux_plan(exe, arch, version),
-        Os::Windows | Os::Other => Plan::Manual("Oryn can't update itself on this system."),
+        Os::Windows | Os::Other => Plan::Manual(tr!("Oryn can't update itself on this system.")),
     }
 }
 
 fn mac_plan(exe: &Path, arch: &str, version: &str) -> Plan {
     let Some(app) = bundle_of(exe) else {
-        return Plan::Manual("Oryn updates itself only when it runs from Oryn.app.");
+        return Plan::Manual(tr!("Oryn updates itself only when it runs from Oryn.app."));
     };
     if app.to_string_lossy().contains("/AppTranslocation/") {
         return Plan::Manual(
-            "macOS is running Oryn from a temporary copy. Move Oryn to Applications, open it from there and try again.",
+            tr!("macOS is running Oryn from a temporary copy. Move Oryn to Applications, open it from there and try again."),
         );
     }
     Plan::Automatic(Target {
@@ -119,7 +120,9 @@ fn mac_plan(exe: &Path, arch: &str, version: &str) -> Plan {
 fn linux_plan(exe: &Path, arch: &str, version: &str) -> Plan {
     let managed = ["/usr/", "/nix/", "/snap/", "/opt/"];
     if managed.iter().any(|root| exe.starts_with(root)) {
-        return Plan::Manual("Oryn was installed by your package manager. Update it from there.");
+        return Plan::Manual(tr!(
+            "Oryn was installed by your package manager. Update it from there."
+        ));
     }
     let folder = format!("Oryn_{version}_linux_{arch}");
     Plan::Automatic(Target {

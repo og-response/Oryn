@@ -1,6 +1,7 @@
 use anyhow::{anyhow, Context, Result};
 use cap_std::ambient_authority;
 use cap_std::fs::{Dir, File, OpenOptions};
+use oryn_words::tr;
 use std::io::{ErrorKind, Read};
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -25,8 +26,12 @@ pub struct SafeRoot {
 
 impl SafeRoot {
     pub fn open(root: &Path) -> Result<Self> {
-        let dir = Dir::open_ambient_dir(root, ambient_authority())
-            .with_context(|| format!("Failed to open sandbox root {}", root.display()))?;
+        let dir = Dir::open_ambient_dir(root, ambient_authority()).with_context(|| {
+            tr!(
+                "Failed to open sandbox root {folder}",
+                folder = root.display()
+            )
+        })?;
         Ok(Self {
             dir,
             root: root.to_path_buf(),
@@ -37,7 +42,10 @@ impl SafeRoot {
         let rel = sanitize_rel(rel)?;
         if !rel.as_os_str().is_empty() {
             self.dir.create_dir_all(&rel).with_context(|| {
-                format!("Failed to create directory {} in sandbox", rel.display())
+                tr!(
+                    "Failed to create directory {folder} in sandbox",
+                    folder = rel.display()
+                )
             })?;
         }
         Ok(self.root.join(&rel))
@@ -48,7 +56,7 @@ impl SafeRoot {
         let dir = self
             .dir
             .open_dir(Path::new(".").join(sanitize_rel(rel)?))
-            .context("Failed to open a folder in the sandbox")?;
+            .context(tr!("Failed to open a folder in the sandbox"))?;
         Ok(Self { dir, root })
     }
 
@@ -73,7 +81,7 @@ impl SafeRoot {
         let safe = sanitize_rel(rel)?;
         let name = safe
             .file_name()
-            .ok_or_else(|| anyhow!("Refusing to write an entry with an empty path"))?;
+            .ok_or_else(|| anyhow!(tr!("Refusing to write an entry with an empty path")))?;
         let part = self.free_part(&safe, name);
         let mut out = self.create_file(&part, unix_mode)?.into_std();
 
@@ -81,10 +89,10 @@ impl SafeRoot {
             let mut limited = (&mut *reader).take(max_bytes.saturating_add(1));
             let written = std::io::copy(&mut limited, &mut out)?;
             if written > max_bytes {
-                return Err(anyhow!(
-                    "Archive entry exceeds maximum extract size ({} bytes)",
-                    max_bytes
-                ));
+                return Err(anyhow!(tr!(
+                    "Archive entry exceeds maximum extract size ({size})",
+                    size = crate::format::fmt_size(Some(max_bytes))
+                )));
             }
             Ok(written)
         })();
@@ -96,7 +104,7 @@ impl SafeRoot {
         let result = result.and_then(|written| {
             self.dir
                 .rename(&part, &self.dir, &safe)
-                .with_context(|| format!("Failed to put {} in place", safe.display()))?;
+                .with_context(|| tr!("Failed to put {file} in place", file = safe.display()))?;
             Ok(written)
         });
         if result.is_err() {
@@ -109,14 +117,14 @@ impl SafeRoot {
         let safe = sanitize_rel(rel)?;
         let name = safe
             .file_name()
-            .ok_or_else(|| anyhow!("Refusing to write an entry with an empty path"))?;
+            .ok_or_else(|| anyhow!(tr!("Refusing to write an entry with an empty path")))?;
         let part = self.free_part(&safe, name);
         let result = link_at(&self.dir, target, &part)
-            .with_context(|| format!("Failed to create the link {}", safe.display()))
+            .with_context(|| tr!("Failed to create the link {file}", file = safe.display()))
             .and_then(|()| {
                 self.dir
                     .rename(&part, &self.dir, &safe)
-                    .with_context(|| format!("Failed to put {} in place", safe.display()))
+                    .with_context(|| tr!("Failed to put {file} in place", file = safe.display()))
             });
         if result.is_err() {
             let _ = self.dir.remove_file(&part);
@@ -146,13 +154,21 @@ impl SafeRoot {
         let (target, rel) = (sanitize_rel(target)?, sanitize_rel(rel)?);
         self.dir
             .hard_link(&target, &self.dir, &rel)
-            .with_context(|| format!("Failed to link {} to {}", rel.display(), target.display()))
+            .with_context(|| {
+                tr!(
+                    "Failed to link {file} to {target}",
+                    file = rel.display(),
+                    target = target.display()
+                )
+            })
     }
 
     pub fn create_file(&self, rel: &Path, unix_mode: Option<u32>) -> Result<File> {
         let rel = sanitize_rel(rel)?;
         if rel.as_os_str().is_empty() {
-            return Err(anyhow!("Refusing to write an entry with an empty path"));
+            return Err(anyhow!(tr!(
+                "Refusing to write an entry with an empty path"
+            )));
         }
         let mut opts = OpenOptions::new();
         opts.write(true).create_new(true);
@@ -168,7 +184,7 @@ impl SafeRoot {
                 open()
             }
         }
-        .with_context(|| format!("Failed to create {} in sandbox", rel.display()))?;
+        .with_context(|| tr!("Failed to create {file} in sandbox", file = rel.display()))?;
 
         #[cfg(unix)]
         if let Some(mode) = unix_mode {
@@ -192,10 +208,10 @@ impl SafeRoot {
         let file = self
             .dir
             .open_with(&safe, &modified_time_options())
-            .with_context(|| format!("Failed to open {} in sandbox", safe.display()))?;
+            .with_context(|| tr!("Failed to open {file} in sandbox", file = safe.display()))?;
         file.into_std()
             .set_times(std::fs::FileTimes::new().set_modified(modified))
-            .context("Failed to set the date of an entry in the sandbox")
+            .context(tr!("Failed to set the date of an entry in the sandbox"))
     }
 }
 
@@ -234,16 +250,16 @@ fn sanitize_rel(rel: &Path) -> Result<PathBuf> {
             Component::Normal(p) => out.push(p),
             Component::CurDir => {}
             Component::RootDir | Component::Prefix(_) => {
-                return Err(anyhow!(
-                    "Absolute entry path is not allowed: {}",
-                    rel.display()
-                ));
+                return Err(anyhow!(tr!(
+                    "Absolute entry path is not allowed: {path}",
+                    path = rel.display()
+                )));
             }
             Component::ParentDir => {
-                return Err(anyhow!(
-                    "Entry path escapes the root via '..': {}",
-                    rel.display()
-                ));
+                return Err(anyhow!(tr!(
+                    "Entry path escapes the root via '..': {path}",
+                    path = rel.display()
+                )));
             }
         }
     }

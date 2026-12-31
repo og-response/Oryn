@@ -4,6 +4,7 @@ use organza::style::{Dimension, Display};
 use organza::{
     Color, Corners, Cursor, El, FONT_SEMIBOLD, NodeId, Role, Slot, Ui, div, text, text_input,
 };
+use oryn_words::{later, tr, translated};
 
 use crate::carry::leads_to;
 use crate::folder::{Crumb, Open};
@@ -39,7 +40,22 @@ pub(crate) fn most(wide: bool) -> usize {
 }
 
 /// What stands before the folder that was searched, in the path of its results.
-const RESULTS: &str = "Results in";
+const RESULTS: &str = later!("Results in");
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Side {
+    Left,
+    Right,
+}
+
+impl Side {
+    pub fn of(self, what: &str) -> String {
+        match self {
+            Side::Left => tr!("{what} on the left", what = what),
+            Side::Right => tr!("{what} on the right", what = what),
+        }
+    }
+}
 
 /// How many of the last folders of a path have room in a pane that is `width`
 /// wide. The open folder and the one it is in always stay.
@@ -98,11 +114,11 @@ impl Toolbar {
             Look::Capsules => self.kit.capsule(),
         };
         steps
-            .child(step(0, Glyph::Back, "Back", Message::Back, &self.back))
+            .child(step(0, Glyph::Back, tr!("Back"), Message::Back, &self.back))
             .child(step(
                 1,
                 Glyph::Forward,
-                "Forward",
+                tr!("Forward"),
                 Message::Forward,
                 &self.forward,
             ))
@@ -112,7 +128,7 @@ impl Toolbar {
     pub fn el(&self, steps: Option<El>, tools: El) -> El {
         let kit = &self.kit;
         let (inbox, done) = (kit.inbox.clone(), kit.inbox.clone());
-        let field = input(kit, "Search", "", &self.field, self.look.round(7.))
+        let field = input(kit, tr!("Search"), "", &self.field, self.look.round(7.))
             .on_change(move |ui, id| {
                 let text = ui.input_text(id).unwrap_or_default().to_string();
                 inbox.send(ui, Message::Filter(text));
@@ -189,8 +205,8 @@ impl Toolbar {
     pub fn show_search(&self, ui: &mut Ui, open: &Open) {
         let field = at(&self.field);
         let words = match open.is_results() {
-            true => "Search the results".into(),
-            false => format!("Search {}", open.label()),
+            true => tr!("Search the results").into(),
+            false => tr!("Search {folder}", folder = open.label()),
         };
         ui.set_placeholder(field, &words);
         if ui.input_text(field) != Some(&open.filter) {
@@ -233,7 +249,7 @@ pub(crate) struct PathBar {
     /// The radius of the field.
     radius: f32,
     /// The side of the pane that it stands in, or none at the top of the window.
-    pub side: Option<&'static str>,
+    pub side: Option<Side>,
     root: Slot,
     /// The empty place after the path, which turns it into a field.
     empty: Slot,
@@ -254,7 +270,7 @@ impl PathBar {
         div()
             .slot(&self.root)
             .role(Role::Group)
-            .access_label("Path")
+            .access_label(tr!("Path"))
             .flex_1()
             .min_w_0()
             .overflow_hidden()
@@ -264,15 +280,15 @@ impl PathBar {
     }
 
     /// Says to a screen reader which of two panes it is the path of.
-    pub fn stand(&mut self, ui: &mut Ui, side: Option<&'static str>) {
+    pub fn stand(&mut self, ui: &mut Ui, side: Option<Side>) {
         self.side = side;
-        let name = self.named("Path");
+        let name = self.named(tr!("Path"));
         ui.set_access(self.root(), |a| a.label = Some(name));
     }
 
     fn named(&self, what: &str) -> String {
         match self.side {
-            Some(side) => format!("{what} on the {side}"),
+            Some(side) => side.of(what),
             None => what.into(),
         }
     }
@@ -303,9 +319,15 @@ impl PathBar {
     /// Shows a field with this text in place of the path, until [`PathBar::show_path`].
     pub fn type_path(&self, ui: &mut Ui, slot: &Slot, initial: &str) {
         let (path, inbox) = (self.root(), &self.kit.inbox);
-        let field = input(&self.kit, &self.named("Path"), initial, slot, self.radius)
-            .on_change(inbox.sends(Message::RetypePath))
-            .on_submit(inbox.sends(Message::GoToPath));
+        let field = input(
+            &self.kit,
+            &self.named(tr!("Path")),
+            initial,
+            slot,
+            self.radius,
+        )
+        .on_change(inbox.sends(Message::RetypePath))
+        .on_submit(inbox.sends(Message::GoToPath));
         ui.clear_children(path);
         ui.append(path, field);
     }
@@ -328,7 +350,7 @@ impl PathBar {
         let (path, trail) = (self.root(), &open.trail);
         ui.clear_children(path);
         if open.is_results() {
-            let words = line(RESULTS).flex_shrink_0().px(8.);
+            let words = line(translated(RESULTS)).flex_shrink_0().px(8.);
             ui.append(path, words.text_color(self.kit.colors.muted));
         }
         let hidden = trail.len().saturating_sub(most);
@@ -345,7 +367,10 @@ impl PathBar {
         // A click in the empty place is for the button. At the top a drag moves the window.
         let empty = self
             .kit
-            .control(&self.named("Type a path"), Message::TypePath.in_pane(list))
+            .control(
+                &self.named(tr!("Type a path")),
+                Message::TypePath.in_pane(list),
+            )
             .slot(&self.empty)
             .flex_1()
             .min_w(EMPTY)

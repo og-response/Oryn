@@ -6,6 +6,7 @@ use anyhow::{Context, Result};
 use oryn_core::update::{
     Fetch, LATEST_URL, Plan, Platform, RELEASE_KEY, Release, Updater, parse_latest, plan,
 };
+use oryn_words::tr;
 
 const USER_AGENT: &str = concat!("Oryn/", env!("CARGO_PKG_VERSION"));
 const MAX_DOWNLOAD: u64 = 512 * 1024 * 1024;
@@ -48,13 +49,13 @@ impl UpdateSource for GitHubUpdates {
     fn plan(&self, release: &Release) -> Plan {
         match &self.exe {
             Some(exe) => plan(self.platform, exe, &release.version),
-            None => Plan::Manual("Oryn can't find its own program file."),
+            None => Plan::Manual(tr!("Oryn can't find its own program file.")),
         }
     }
 
     fn install(&self, release: &Release) -> Result<PathBuf> {
         let Plan::Automatic(target) = self.plan(release) else {
-            anyhow::bail!("Oryn can't update itself here.");
+            anyhow::bail!(tr!("Oryn can't update itself here."));
         };
         Updater::new(GitHub::new(), self.work.clone(), self.key).install(release, &target)
     }
@@ -119,7 +120,7 @@ impl Fetch for GitHub {
             .limit(MAX_DOWNLOAD)
             .reader();
         let mut file =
-            File::create(dest).with_context(|| format!("can't write {}", dest.display()))?;
+            File::create(dest).with_context(|| tr!("can't write {path}", path = dest.display()))?;
         std::io::copy(&mut reader, &mut file)?;
         file.sync_all()?;
         Ok(())

@@ -709,7 +709,7 @@ fn a_zip_with_too_many_items_writes_nothing() {
     let out = tmp.path().join("out");
     fs::create_dir(&out).unwrap();
     let err = extract_archive(&path, &out).unwrap_err().to_string();
-    assert_eq!(err, "Stopped: the archive holds more than 50000 items");
+    assert_eq!(err, "Stopped: the archive holds more than 50,000 items");
     assert_eq!(fs::read_dir(&out).unwrap().count(), 0);
 }
 

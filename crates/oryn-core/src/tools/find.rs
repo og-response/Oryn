@@ -8,6 +8,7 @@ use std::sync::mpsc::{sync_channel, SyncSender};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use oryn_words::tr;
 use regex::{Regex, RegexBuilder};
 use unicode_normalization::{is_nfc_quick, IsNormalized, UnicodeNormalization};
 
@@ -86,7 +87,7 @@ fn name_regex(q: &FindQuery) -> Result<Option<Regex>, String> {
     } else {
         let words = q.name.split(' ').filter(|word| !word.is_empty());
         if words.clone().any(|word| word.len() > 4_000) {
-            return Err("Name: The word is too long".into());
+            return Err(tr!("Name: The word is too long").into());
         }
         let words: Vec<String> = words.map(|w| wildcard::regex(&composed(w))).collect();
         words.join("|")
@@ -97,9 +98,9 @@ fn name_regex(q: &FindQuery) -> Result<Option<Regex>, String> {
     let name = pattern(&words, q.case_sensitive);
     name.map(Some).map_err(|why| {
         if q.regex && q.name.starts_with(['*', '?']) {
-            return "Name: Turn off Regular expressions to use * and ? as in *.txt".into();
+            return tr!("Name: Turn off Regular expressions to use * and ? as in *.txt").into();
         }
-        format!("Name: {why}")
+        tr!("Name: {why}", why = why)
     })
 }
 
@@ -113,7 +114,7 @@ fn content_regex(q: &FindQuery) -> Result<Option<Regex>, String> {
         regex::escape(&composed(&q.content))
     };
     let text = pattern(&text, q.case_sensitive);
-    text.map(Some).map_err(|why| format!("Text: {why}"))
+    text.map(Some).map_err(|why| tr!("Text: {why}", why = why))
 }
 
 fn reason(error: &str) -> &str {

@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 use organza::style::{Display, LengthPercentageAuto};
 use organza::{El, NodeId, Overlay, Point, Role, Slot, Ui, div, rgb};
+use oryn_words::tr;
 
 use crate::folder::Place;
 use crate::kit::{Kit, Tick, Ticked, at, show};
@@ -170,7 +171,7 @@ impl TagsPanel {
     pub fn open(ui: &mut Ui, kit: &Kit, at: Point, tags: &Tags, ticked: &[Ticked]) -> TagsPanel {
         let room = ui.viewport();
         let el = kit
-            .panel("Tags", 12.)
+            .panel(tr!("Tags"), 12.)
             .role(Role::Dialog)
             .absolute()
             .min_w(200.)

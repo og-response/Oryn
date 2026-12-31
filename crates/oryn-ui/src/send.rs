@@ -1,9 +1,9 @@
 //! The dialog that asks for the folder that files are copied or moved to.
 
 use organza::{NodeId, Ui, div};
+use oryn_words::tr;
 
 use crate::dialog::{self, Bar, field, title};
-use crate::format;
 use crate::kit::{Kit, at};
 use crate::message::Message;
 use crate::path::PathField;
@@ -27,8 +27,8 @@ impl SendDialog {
     pub fn open(ui: &mut Ui, kit: &Kit, files: Selected, moves: bool, start: String) -> SendDialog {
         let (path, bar) = (PathField::new(start), Bar::default());
         let words = words(&files, moves);
-        let input = field(kit, "Folder", path.start(), &path.slot);
-        let choose = dialog::button(kit, "Choose…", Message::Browse).h(32.);
+        let input = field(kit, tr!("Folder"), path.start(), &path.slot);
+        let choose = dialog::button(kit, tr!("Choose…"), Message::Browse).h(32.);
         let row = div()
             .flex_row()
             .gap(10.)
@@ -60,8 +60,8 @@ impl SendDialog {
     fn show(&self, ui: &mut Ui, trouble: &str) {
         let empty = self.path.path(ui).trim().is_empty();
         let (note, bad) = match self.check {
-            Some(_) => ("Looking for the folder…", false),
-            None if empty => ("It needs a folder.", true),
+            Some(_) => (tr!("Looking for the folder…"), false),
+            None if empty => (tr!("It needs a folder."), true),
             None => (trouble, true),
         };
         let works = self.check.is_none() && !empty;
@@ -140,9 +140,22 @@ impl SendDialog {
 }
 
 fn verb(moves: bool) -> &'static str {
-    if moves { "Move" } else { "Copy" }
+    if moves { tr!("Move") } else { tr!("Copy") }
 }
 
 fn words(files: &Selected, moves: bool) -> String {
-    format!("{} {} to", verb(moves), format::items(files.names.len()))
+    let count = files.names.len();
+    if moves {
+        tr!(
+            "Move {count} item to",
+            "Move {count} items to",
+            count = count
+        )
+    } else {
+        tr!(
+            "Copy {count} item to",
+            "Copy {count} items to",
+            count = count
+        )
+    }
 }

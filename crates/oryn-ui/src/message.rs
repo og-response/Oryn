@@ -8,6 +8,7 @@ use std::rc::Rc;
 
 use organza::{Key, NodeId, Point, PressEvent, Ui};
 use organza_files::SortKey;
+use oryn_words::Language;
 
 use crate::carry::Goal;
 use crate::contents::Way;
@@ -69,6 +70,8 @@ pub(crate) enum Message {
     TypeCommand,
     KeepCommand,
     /// Put the buttons of the toolbar there.
+    /// Another language, or that of the system.
+    Speak(Option<Language>),
     PlaceToolbar(ToolbarPlace),
     /// Show the shortcuts on those buttons, or no longer.
     ToggleShortcuts,

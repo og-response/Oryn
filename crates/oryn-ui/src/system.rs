@@ -1,12 +1,19 @@
 //! What differs between macOS, Windows and Linux in the window.
 
 use organza::Key;
+use oryn_words::tr;
 
 pub(crate) const MAC: bool = cfg!(target_os = "macos");
 pub(crate) const WINDOWS: bool = cfg!(windows);
 
 /// Where the system keeps what is thrown away.
-pub(crate) const TRASH: &str = if WINDOWS { "Recycle Bin" } else { "Trash" };
+pub(crate) fn trash() -> &'static str {
+    if WINDOWS {
+        tr!("Recycle Bin")
+    } else {
+        tr!("Trash")
+    }
+}
 
 /// A key as the system writes it: `cmd-1` is `⌘1` on macOS and `Ctrl+1` elsewhere.
 pub(crate) fn key(name: &str) -> String {

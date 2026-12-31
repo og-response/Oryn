@@ -74,12 +74,14 @@ fn the_keyboard_goes_into_the_settings_stays_there_and_comes_back() {
     for label in [
         "Settings",
         "Close",
+        "Language",
         "Look for updates",
         "Compare files with",
         "Position",
         "Show shortcuts",
         "Path bar in each pane",
         "Close",
+        "Language",
     ] {
         assert_eq!(focused(&stage).as_deref(), Some(label));
         stage.key("tab");
@@ -485,19 +487,21 @@ fn a_program_that_is_not_kept_leaves_the_menu_as_it_was() {
 
 #[test]
 fn the_settings_fit_a_small_window() {
-    let mut stage = Stage::new(Mode::List);
-    stage.ui.set_viewport(size(400., 420.), 2.);
-    stage.settle();
-    stage.show_settings(comparing(Comparer::Command("a long command ".repeat(20))));
-    let panel = stage.node(Role::Dialog, "Settings").expect("the panel");
-    let save = stage.button("Save");
-    let field = command(&stage).expect("the field");
-    for node in [&menu(&stage), &save, &field] {
-        assert!(node.bounds.x >= panel.bounds.x);
-        assert!(node.bounds.right() <= panel.bounds.right());
-        assert!(node.bounds.bottom() <= panel.bounds.bottom());
+    for bar in [TitleBar::System, TitleBar::Mac, TitleBar::Page] {
+        let mut stage = Stage::with_title_bar(bar, Mode::List);
+        stage.ui.set_viewport(size(400., 480.), 2.);
+        stage.settle();
+        stage.show_settings(comparing(Comparer::Command("a long command ".repeat(20))));
+        let panel = stage.node(Role::Dialog, "Settings").expect("the panel");
+        let save = stage.button("Save");
+        let field = command(&stage).expect("the field");
+        for node in [&menu(&stage), &save, &field] {
+            assert!(node.bounds.x >= panel.bounds.x);
+            assert!(node.bounds.right() <= panel.bounds.right());
+            assert!(node.bounds.bottom() <= panel.bounds.bottom(), "{bar:?}");
+        }
+        assert!(field.bounds.right() <= save.bounds.x);
     }
-    assert!(field.bounds.right() <= save.bounds.x);
 }
 
 #[test]
@@ -536,6 +540,7 @@ fn tab_and_the_wheel_bring_every_option_into_view_in_the_smallest_window() {
     let inside = |b: Rect| b.y >= panel.y && b.bottom() <= panel.bottom();
     for label in [
         "Close",
+        "Language",
         "Look for updates",
         "Compare files with",
         "Command",

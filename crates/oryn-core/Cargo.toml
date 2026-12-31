@@ -9,6 +9,7 @@ repository.workspace = true
 test-support = ["dep:async-trait", "dep:libunftp", "dep:rcgen", "dep:tokio", "dep:unftp-core", "dep:unftp-sbe-fs"]
 
 [dependencies]
+oryn-words = { path = "../oryn-words" }
 anyhow.workspace = true
 base64 = "0.23"
 blake3 = "1"

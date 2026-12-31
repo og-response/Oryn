@@ -3,6 +3,7 @@
 
 use organza::style::{Display, LengthPercentage};
 use organza::{AccessValue, Color, El, FONT_SEMIBOLD, PointerButton, Role, Slot, Ui, div, text};
+use oryn_words::tr;
 
 use crate::carry::leads_to;
 use crate::header::{ROW, beside_buttons};
@@ -94,11 +95,16 @@ impl Sidebar {
     pub fn el(&mut self, groups: &[PlaceGroup]) -> El {
         let kit = self.kit.clone();
         let groups = self.groups(groups);
-        let hide = kit.icon_button(Glyph::Sidebar, 17., "Hide sidebar", Message::ToggleSidebar);
+        let hide = kit.icon_button(
+            Glyph::Sidebar,
+            17.,
+            tr!("Hide sidebar"),
+            Message::ToggleSidebar,
+        );
         div()
             .slot(&self.root)
             .role(Role::Group)
-            .access_label("Places")
+            .access_label(tr!("Places"))
             .w(WIDTH)
             .flex_shrink_0()
             .flex_col()
@@ -140,7 +146,7 @@ impl Sidebar {
             .child(div().flex_col().flex_shrink_0().pt(8.).child(item(
                 &kit,
                 kit.icon(Glyph::Settings, ICON),
-                "Settings",
+                tr!("Settings"),
                 &system::key("cmd-,"),
                 Message::OpenSettings,
             )))
