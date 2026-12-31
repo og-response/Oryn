@@ -19,6 +19,7 @@ use crate::programs::ProgramEdit;
 use crate::quick::Act;
 use crate::remake::Reshape;
 use crate::rename::Letters;
+use crate::saved::SavedAct;
 use crate::search::Flag;
 use crate::settings::{Comparer, ToolbarPlace};
 use crate::shortcuts::Keymap;
@@ -219,6 +220,7 @@ pub(crate) enum Message {
     StopSearch,
     /// Go to the folder that the selected result is in.
     ShowInFolder,
+    Saved(SavedAct),
     ChooseTags,
     OpenPalette {
         folders: bool,
@@ -266,11 +268,7 @@ impl Message {
         )
     }
 
-    /// Whether it changes files, or gets them ready for that. It does nothing in
-    /// the results of a search, as all of it takes the files of one folder. Where
-    /// files that are dragged come from and go to is not always the pane in front,
-    /// so [`Message::PutDown`] and [`Message::TakeIn`] look at that themselves.
-    pub fn changes_files(&self) -> bool {
+    fn changes_files(&self) -> bool {
         matches!(
             self,
             Message::NewFolder

@@ -1,22 +1,22 @@
 //! A search below a folder, and its results in a tab.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use organza::{
     AccessNode, AccessValue, EditCommand, Event, KeyModifiers, Point, PointerButton, Role, point,
     size,
 };
 use oryn_ui::{
-    FoundPath, Hit, Mode, Outcome, Place, Search, Searched, Selected, Settings, Theme, View, Work,
+    FoundHit, FoundPath, Hit, LookAgain, Mode, Outcome, Place, Search, Searched, Selected,
+    Settings, Theme, View, Went, Work,
 };
 
-use crate::drag::{OUTSIDE, asked, drag, framed, label, let_go, put};
+use crate::drag::{OUTSIDE, asked, drag, framed, inside, label, let_go, put};
 use crate::stage::{COMMAND, SHIFT, Stage};
 use crate::view::press_hidden_key;
 
 const EMPTY: &str = "Type a name, some text, a size or a date to search for.";
-const IN_FOLDERS: &str = "This works in a folder, not in the results of a search. \
-    Show in Folder goes to the folder of a file";
+const NOT_HERE: &str = "Files cannot be put here";
 const COMMAND_SHIFT: KeyModifiers = KeyModifiers {
     shift: true,
     ..COMMAND
@@ -35,23 +35,23 @@ pub fn hit(parent: &str, name: &str, size: u64) -> Hit {
     }
 }
 
-fn open_panel(stage: &mut Stage) {
+pub fn open_panel(stage: &mut Stage) {
     assert!(stage.key_with("f", COMMAND_SHIFT));
 }
 
-fn panel(stage: &Stage) -> Option<AccessNode> {
+pub fn panel(stage: &Stage) -> Option<AccessNode> {
     let mut tree = stage.ui.access_tree().into_iter();
     tree.find(|n| n.role == Role::Dialog && n.label.starts_with("Search in "))
 }
 
-fn text(stage: &Stage, field: &str) -> String {
+pub fn text(stage: &Stage, field: &str) -> String {
     match stage.node(Role::TextField, field).expect("a field").value {
         AccessValue::Text(text) => text,
         value => panic!("no text: {value:?}"),
     }
 }
 
-fn fill(stage: &mut Stage, field: &str, text: &str) {
+pub fn fill(stage: &mut Stage, field: &str, text: &str) {
     let field = stage.node(Role::TextField, field).expect("a field").id;
     stage.ui.focus(field);
     stage.ui.edit(EditCommand::SelectAll);
@@ -83,7 +83,11 @@ pub fn bring(stage: &mut Stage, ticket: u32, hits: Vec<Hit>) {
 }
 
 pub fn end(stage: &mut Stage, ticket: u32, more: bool, unread: usize) {
-    let how = Some(Searched { more, unread });
+    let how = Some(Searched {
+        more,
+        unread,
+        gone: false,
+    });
     stage.window.searched(&mut stage.ui, ticket, how);
     stage.settle();
 }
@@ -643,7 +647,11 @@ pub fn is_harmless(work: &Work) -> bool {
         ),
         Work::Search { .. } | Work::FindComparers | Work::Set(_) => true,
         Work::FindOften { .. } | Work::ForgetFolders | Work::SetKeys(_) => true,
-        Work::PutCommand { .. } | Work::DropCommand(_) | Work::StopRun(_) => true,
+        Work::PutCommand { .. }
+        | Work::DropCommand(_)
+        | Work::PutSearch { .. }
+        | Work::DropSearch(_)
+        | Work::StopRun(_) => true,
         Work::Update | Work::Quit | Work::Leave | Work::Stop => true,
         Work::Run { .. }
         | Work::Copy { .. }
@@ -739,47 +747,85 @@ fn work_of_keys(make: impl Fn() -> Stage) -> Vec<(String, Work)> {
     all
 }
 
+fn aims_at_results(work: &Work) -> bool {
+    let found = |path: &Path| {
+        let mut hits = hits().into_iter();
+        hits.any(|hit| Path::new(&hit.parent).join(hit.name) == path)
+    };
+    let all = |files: &Selected| {
+        let folder = Path::new(&files.folder);
+        !files.names.is_empty() && files.names.iter().all(|name| found(&folder.join(name)))
+    };
+    match work {
+        Work::Copy { files, .. }
+        | Work::Send { files, .. }
+        | Work::Permit { files, .. }
+        | Work::Tag { files, .. }
+        | Work::Extract(files)
+        | Work::Trash(files)
+        | Work::Delete(files) => all(files),
+        Work::Compress { files, .. } => all(files) && !files.folder.is_empty(),
+        Work::Rename { folder, names } => names.iter().all(|(old, new)| {
+            let [old, new] = [old, new].map(|name| Path::new(folder).join(name));
+            found(&old) && old.parent() == new.parent()
+        }),
+        Work::Undo(_) | Work::FindFolder { .. } => true,
+        work => is_harmless(work),
+    }
+}
+
 #[test]
-fn no_key_changes_a_file_from_results() {
-    // The keys of a folder do, so the test would see it.
-    let harmful = work_of_keys(|| {
-        let mut stage = Stage::new(Mode::List);
-        stage.click("b.txt");
-        stage
-    });
-    let harmful = harmful.iter().filter(|(_, work)| !is_harmless(work));
-    assert!(harmful.count() > 10);
+fn a_key_changes_results_only_where_they_were_found() {
     type Choose = fn(&mut Stage);
-    let choices: [(&str, Choose); 6] = [
-        ("nothing", |_| {}),
-        ("one file", |s| select(s, "b.txt", "home/Work")),
-        ("a folder", |s| s.click("Plans")),
-        ("all", |s| {
-            s.key_with("a", COMMAND);
-        }),
-        ("Quick View", |s| {
-            select(s, "b.txt", "home/Work");
-            s.key("f3");
-        }),
-        ("a search that goes on", |s| {
-            let ticket = begin(s, "z");
-            bring(s, ticket, hits());
-            select(s, "b.txt", "home/Photos");
-        }),
+    let choices: [(&str, Choose, bool); 6] = [
+        ("nothing", |_| {}, false),
+        ("one file", |s| select(s, "b.txt", "home/Work"), true),
+        ("a folder", |s| s.click("Plans"), true),
+        (
+            "all",
+            |s| {
+                s.key_with("a", COMMAND);
+            },
+            true,
+        ),
+        (
+            "Quick View",
+            |s| {
+                select(s, "b.txt", "home/Work");
+                s.key("f3");
+            },
+            false,
+        ),
+        (
+            "a search that goes on",
+            |s| {
+                let ticket = begin(s, "z");
+                bring(s, ticket, hits());
+                select(s, "b.txt", "home/Photos");
+            },
+            true,
+        ),
     ];
-    for (what, choose) in choices {
-        for (key, work) in work_of_keys(|| {
+    for (what, choose, changes) in choices {
+        let works = work_of_keys(|| {
             let mut stage = results(Mode::List);
             choose(&mut stage);
             stage
-        }) {
-            assert!(is_harmless(&work), "{key} with {what}: {work:?}");
+        });
+        for (key, work) in &works {
+            assert!(aims_at_results(work), "{key} with {what}: {work:?}");
+        }
+        if changes {
+            let trash = |work: &Work| matches!(work, Work::Trash(_));
+            let copy = |work: &Work| matches!(work, Work::Copy { moves: false, .. });
+            assert!(works.iter().any(|(_, work)| trash(work)), "{what}");
+            assert!(works.iter().any(|(_, work)| copy(work)), "{what}");
         }
     }
 }
 
 #[test]
-fn a_key_that_works_in_a_folder_only_says_so() {
+fn a_key_that_puts_files_somewhere_says_that_results_take_none() {
     let mut stage = results(Mode::List);
     select(&mut stage, "b.txt", "home/Work");
     let option = KeyModifiers {
@@ -788,66 +834,67 @@ fn a_key_that_works_in_a_folder_only_says_so() {
     };
     let plain = KeyModifiers::default();
     for (key, held) in [
-        ("f2", plain),
-        ("f5", plain),
-        ("f6", plain),
         ("f7", plain),
-        ("f8", plain),
-        ("f8", SHIFT),
-        ("c", COMMAND),
         ("v", COMMAND),
         ("v", option),
-        ("z", COMMAND),
         ("n", COMMAND_SHIFT),
-        ("backspace", COMMAND),
     ] {
         stage.key("down");
         stage.key("up");
-        assert!(!stage.has_text(IN_FOLDERS));
+        assert!(!stage.has_text(NOT_HERE));
         stage.key_with(key, held);
-        assert!(stage.has_text(IN_FOLDERS), "{key}");
+        assert!(stage.has_text(NOT_HERE), "{key}");
         assert!(stage.ui.overlays().is_empty(), "{key}");
+        assert_eq!(works(&mut stage), [], "{key}");
     }
 }
 
 #[test]
-fn nothing_is_picked_up_from_results() {
+fn results_are_dragged_to_the_folders_in_sight() {
     for mode in [Mode::List, Mode::Grid] {
-        for all in [false, true] {
+        for shift in [false, true] {
             let mut stage = results(mode);
-            // What a press in a folder took hold of is let go of.
-            stage.click("home");
-            stage.click("c.pdf");
-            stage.click("Search: x");
-            if all {
-                stage.key_with("a", COMMAND);
-            }
-            let from = tile(&stage, "b.txt", "home/Work").bounds.center();
+            let from = tile(&stage, "b.txt", "home/Photos").bounds.center();
+            let plans = inside("/home/Work/.old", "Plans");
             let goals = [
-                (stage.button("My work").bounds.center(), true),
-                (stage.tile("Plans").bounds.center(), true),
-                (stage.button("home").bounds.center(), false),
+                (stage.button("My work"), Place::At("/home/Work/".into())),
+                (stage.tile("Plans"), plans),
+                (crumb(&stage), Place::At("/home".into())),
             ];
-            let picked = places(&stage);
-            for (to, takes_files) in goals {
-                for held in [KeyModifiers::default(), SHIFT] {
-                    drag(&mut stage, from, to);
-                    stage.ui.set_modifiers(held);
+            for (goal, to) in goals {
+                let at = goal.bounds.center();
+                drag(&mut stage, from, at);
+                if shift {
+                    stage.ui.set_modifiers(SHIFT);
                     stage.settle();
-                    assert_eq!((label(&stage), framed(&stage)), (None, None));
-                    let_go(&mut stage, to);
-                    assert_eq!(stage.has_text(IN_FOLDERS), takes_files, "{to:?}");
-                    assert_eq!(asked(&mut stage), None, "{mode:?}");
-                    stage.ui.set_modifiers(KeyModifiers::default());
                 }
-            }
-            if all {
-                assert_eq!(places(&stage), picked, "they are dragged together");
-            } else {
-                assert_eq!(places(&stage), ["In home/Work"], "the press selects it");
+                assert!(framed(&stage).is_some(), "{to:?}");
+                assert!(label(&stage).is_some(), "{to:?}");
+                let_go(&mut stage, at);
+                stage.ui.set_modifiers(KeyModifiers::default());
+                assert_eq!(asked(&mut stage), put(&["/home/Photos/b.txt"], to, shift));
+                assert_eq!(places(&stage), ["In home/Photos"]);
             }
         }
     }
+}
+
+#[test]
+fn results_of_many_folders_are_dragged_together() {
+    let mut stage = results(Mode::List);
+    let from = tile(&stage, "b.txt", "home/Photos").bounds.center();
+    stage.click_at(from);
+    stage.ui.set_modifiers(COMMAND);
+    let other = tile(&stage, "a.jpg", "home/Work").bounds.center();
+    stage.click_at(other);
+    stage.ui.set_modifiers(KeyModifiers::default());
+    stage.settle();
+    let to = stage.tile("Plans").bounds.center();
+    drag(&mut stage, from, to);
+    let_go(&mut stage, to);
+    let both = ["/home/Work/a.jpg", "/home/Photos/b.txt"];
+    let plans = inside("/home/Work/.old", "Plans");
+    assert_eq!(asked(&mut stage), put(&both, plans, false));
 }
 
 #[test]
@@ -870,7 +917,6 @@ fn results_are_dragged_to_other_applications() {
         stage.settle();
         assert_eq!(places(&stage).len(), all.len(), "they stay selected");
         assert_eq!(asked(&mut stage), None);
-        assert!(!stage.has_text(IN_FOLDERS));
     }
 }
 
@@ -916,50 +962,49 @@ fn a_result_is_compared_where_it_was_found() {
 }
 
 #[test]
-fn results_go_to_no_folder_of_the_pane_beside() {
+fn results_go_to_the_folder_of_the_pane_beside() {
     let mut stage = results(Mode::List);
     stage.key_with("\\", COMMAND);
-    let from = tile(&stage, "b.txt", "home/Work").bounds.center();
+    let from = tile(&stage, "b.txt", "home/Photos").bounds.center();
     let right = stage.tiles_in(&stage.side("right"));
     let folder = right.iter().find(|n| n.label == "Work").expect("a folder");
     let list = stage.side("right").bounds;
-    for to in [
-        folder.bounds.center(),
-        point(list.x + 60., list.bottom() - 60.),
-    ] {
-        drag(&mut stage, from, to);
-        assert_eq!((label(&stage), framed(&stage)), (None, None));
-        let_go(&mut stage, to);
-        assert_eq!(asked(&mut stage), None);
+    let goals = [
+        (folder.bounds.center(), inside("/home", "Work")),
+        (
+            point(list.x + 60., list.bottom() - 60.),
+            Place::At("/home".into()),
+        ),
+    ];
+    for (at, to) in goals {
+        drag(&mut stage, from, at);
+        let_go(&mut stage, at);
+        assert_eq!(asked(&mut stage), put(&["/home/Photos/b.txt"], to, false));
     }
 }
 
-/// The places of a results tab that would take files if it were a folder: a
-/// folder, a file, the empty part and the last folder of the path, unless the
-/// results are `beside`.
-fn goals(stage: &Stage, files: &AccessNode, beside: bool) -> Vec<Point> {
+fn crumb(stage: &Stage) -> AccessNode {
+    let tree = stage.ui.access_tree().into_iter();
+    let crumbs = tree.filter(|n| n.role == Role::Button && n.label == "home");
+    let crumb = crumbs.max_by(|a, b| a.bounds.y.total_cmp(&b.bounds.y));
+    crumb.expect("the path")
+}
+
+fn beside(stage: &Stage, files: &AccessNode) -> [Point; 2] {
     let tiles = stage.tiles_in(files);
-    let tile = |name: &str| tiles.iter().find(|n| n.label == name).expect("it");
+    let file = tiles.iter().find(|n| n.label == "a.jpg").expect("it");
     let area = files.bounds;
-    let mut goals = vec![
-        tile("Plans").bounds.center(),
-        tile("a.jpg").bounds.center(),
+    [
+        file.bounds.center(),
         point(area.x + 60., area.bottom() - 60.),
-    ];
-    if !beside {
-        let tree = stage.ui.access_tree().into_iter();
-        let crumbs = tree.filter(|n| n.role == Role::Button && n.label == "home");
-        let crumb = crumbs.max_by(|a, b| a.bounds.y.total_cmp(&b.bounds.y));
-        goals.push(crumb.expect("the path").bounds.center());
-    }
-    goals
+    ]
 }
 
 #[test]
 fn files_of_other_applications_do_not_go_into_results() {
     let files = vec![PathBuf::from("/other/x.txt")];
     let mut stage = results(Mode::List);
-    for at in goals(&stage, &stage.files(), false) {
+    for at in beside(&stage, &stage.files()) {
         stage.ui.files_over(at, &files);
         stage.settle();
         assert_eq!(framed(&stage), None);
@@ -967,7 +1012,12 @@ fn files_of_other_applications_do_not_go_into_results() {
         stage.settle();
         assert_eq!(asked(&mut stage), None);
     }
-    // The places in the sidebar and the pane beside take them as ever.
+    let at = stage.tile("Plans").bounds.center();
+    stage.ui.files_over(at, &files);
+    stage.ui.files_drop(at, files.clone());
+    stage.settle();
+    let plans = inside("/home/Work/.old", "Plans");
+    assert_eq!(asked(&mut stage), put(&["/other/x.txt"], plans, false));
     let at = stage.button("My work").bounds.center();
     stage.ui.files_over(at, &files);
     stage.ui.files_drop(at, files.clone());
@@ -992,7 +1042,7 @@ fn files_of_a_folder_do_not_go_into_results_beside_it() {
     let right = stage.tiles_in(&stage.side("right"));
     let file = right.iter().find(|n| n.label == "c.pdf").expect("a file");
     let from = file.bounds.center();
-    for to in goals(&stage, &stage.side("left"), true) {
+    for to in beside(&stage, &stage.side("left")) {
         drag(&mut stage, from, to);
         assert_eq!(framed(&stage), None);
         assert_eq!(label(&stage), None);
@@ -1029,7 +1079,7 @@ fn a_drag_that_goes_on_over_results_leaves_them_alone() {
     let_go(&mut stage, from);
     assert!(stage.selected().is_empty() && asked(&mut stage).is_none());
     let (stage, _) = start(true);
-    for to in goals(&stage, &stage.files(), false) {
+    for to in beside(&stage, &stage.files()) {
         let (mut stage, _) = start(true);
         stage.ui.dispatch(Event::MouseMove { pos: to });
         stage.settle();
@@ -1062,7 +1112,7 @@ fn a_press_with_a_key_selects_the_result_under_it() {
 }
 
 #[test]
-fn no_button_and_no_menu_offers_to_change_results() {
+fn the_buttons_and_the_menu_change_results() {
     let trash = if cfg!(windows) {
         "Recycle Bin"
     } else {
@@ -1072,57 +1122,49 @@ fn no_button_and_no_menu_offers_to_change_results() {
         let tree = stage.ui.access_tree().into_iter();
         tree.filter(|n| n.role == role).map(|n| n.label).collect()
     };
-    let changes = ["New folder", "Rename", trash];
-    let mut stage = Stage::new(Mode::List);
-    stage.click("b.txt");
-    let there = labels(&stage, Role::Button);
-    assert!(changes.iter().all(|c| there.iter().any(|label| label == c)));
     let mut stage = results(Mode::List);
     for sidebar in [true, false] {
         if !sidebar {
             stage.click("Hide sidebar");
         }
         stage.click("Plans");
-        // What ended just now could be undone in a folder.
         let outcome = Outcome {
             words: "Moved 1 item".into(),
             undo: Some(1),
-            made: None,
             ..Outcome::default()
         };
         stage.window.worked(&mut stage.ui, outcome);
         stage.settle();
-        assert!(stage.has_text("Moved 1 item"));
         let buttons = labels(&stage, Role::Button);
-        assert!(buttons.contains(&"Show in Folder".into()));
-        for change in changes.into_iter().chain(["Undo"]) {
-            assert!(!buttons.contains(&change.into()), "{change}");
+        for offered in ["Show in Folder", "Rename", trash, "Undo"] {
+            assert!(buttons.contains(&offered.into()), "{offered}");
         }
+        assert!(!buttons.contains(&"New folder".into()));
     }
+    stage.click("Undo");
+    assert_eq!(works(&mut stage), [Work::Undo(Some(1))]);
     let menu = |stage: &mut Stage, at| {
         stage.press_with(PointerButton::Secondary, at);
         let items = labels(stage, Role::MenuItem);
         stage.key("escape");
         items
     };
+    let has = |items: &[String], label: &str| items.iter().any(|item| item == label);
     let folder = stage.tile("Plans").bounds.center();
-    assert_eq!(
-        menu(&mut stage, folder),
-        [
-            "Open",
-            "Quick View",
-            "Show in Folder",
-            "Checksums…",
-            "Add to Favourites"
-        ]
-    );
+    let items = menu(&mut stage, folder);
+    assert_eq!(items[..3], ["Open", "Quick View", "Show in Folder"]);
+    assert!(has(&items, "Add to Favourites"));
     let file = stage.tile(".env").bounds.center();
-    assert_eq!(
-        menu(&mut stage, file),
-        ["Open", "Quick View", "Show in Folder", "Checksums…"]
-    );
+    let items = menu(&mut stage, file);
+    let changes = ["Copy to…", "Move to…", "Copy", "Rename", "Properties"];
+    for change in changes {
+        assert!(has(&items, change), "{change}");
+    }
+    assert!(!has(&items, "Add to Favourites") && !has(&items, "Paste"));
     stage.key_with("a", COMMAND);
-    assert_eq!(menu(&mut stage, file), ["Open", "Quick View", "Checksums…"]);
+    let items = menu(&mut stage, file);
+    assert!(changes.iter().all(|change| has(&items, change)));
+    assert!(!has(&items, "Show in Folder"));
     let files = stage.files().bounds;
     let below = point(files.x + 50., files.bottom() - 20.);
     let beside = [
@@ -1131,8 +1173,145 @@ fn no_button_and_no_menu_offers_to_change_results() {
         "Columns",
         "Select all",
         "Search in all folders below…",
+        "Save the search…",
     ];
     assert_eq!(menu(&mut stage, below), beside);
+}
+
+fn way(from: &str, to: &str, thrown: bool) -> Went {
+    Went {
+        from: from.into(),
+        to: to.into(),
+        thrown,
+    }
+}
+
+fn after(stage: &mut Stage, went: Vec<Went>) -> LookAgain {
+    let outcome = Outcome {
+        words: "Done".into(),
+        undo: Some(1),
+        went,
+        ..Outcome::default()
+    };
+    stage.window.worked(&mut stage.ui, outcome);
+    stage.settle();
+    stage.window.next_look().expect("it looks again")
+}
+
+fn answer(stage: &mut Stage, asked: LookAgain, change: impl Fn(&mut FoundHit)) {
+    let mut found = asked.found;
+    found.iter_mut().for_each(change);
+    (stage.window).looked_again(&mut stage.ui, asked.ticket, found);
+    stage.settle();
+}
+
+#[test]
+fn results_follow_what_is_done_with_the_files() {
+    let mut stage = results(Mode::List);
+    assert_eq!(stage.window.next_look(), None);
+    select(&mut stage, "b.txt", "home/Work");
+    let went = vec![way("/home/Work/b.txt", "/home/Work/z.txt", false)];
+    let asked = after(&mut stage, went.clone());
+    assert_eq!((asked.went.clone(), asked.found.len()), (went, 6));
+    assert_eq!(stage.window.next_look(), None, "one look at a time");
+    answer(&mut stage, asked, |found| {
+        if found.hit.name == "b.txt" && found.hit.parent == "/home/Work" {
+            found.hit.name = "z.txt".into();
+        }
+    });
+    assert_eq!(stage.selected(), ["z.txt"], "it stays selected");
+    assert_eq!(places(&stage), ["In home/Work"]);
+    let went = vec![way("/home/Work/z.txt", "/trash/z.txt", true)];
+    let asked = after(&mut stage, went);
+    answer(&mut stage, asked, |found| {
+        found.there = found.hit.name != "z.txt";
+    });
+    assert_eq!(stage.tiles().len(), 5);
+    assert!(stage.selected().is_empty());
+    let asked = after(&mut stage, Vec::new());
+    assert_eq!(asked.found.len(), 6, "it is not forgotten");
+    answer(&mut stage, asked, |found| found.there = true);
+    assert_eq!(stage.tiles().len(), 6, "Undo brings it back");
+    let asked = after(&mut stage, Vec::new());
+    answer(&mut stage, asked, |found| found.there = false);
+    assert!(stage.tiles().is_empty());
+    assert!(stage.has_text("Nothing is left of what was found"));
+}
+
+#[test]
+fn results_look_again_when_their_tab_comes_to_the_front() {
+    let mut stage = results(Mode::List);
+    stage.click("home");
+    assert_eq!(stage.window.next_look(), None);
+    stage.click("Search: x");
+    let asked = stage.window.next_look().expect("it looks again");
+    answer(&mut stage, asked, |found| {
+        found.there = found.hit.name != ".env";
+    });
+    assert_eq!(stage.tiles().len(), 5);
+}
+
+#[test]
+fn results_in_the_pane_beside_follow_too() {
+    let mut stage = results(Mode::List);
+    stage.key_with("\\", COMMAND);
+    stage.key("tab");
+    let went = vec![way("/home/Work/.env", "/trash/.env", true)];
+    let asked = after(&mut stage, went);
+    answer(&mut stage, asked, |found| {
+        found.there = found.hit.name != ".env";
+    });
+    assert_eq!(stage.tiles_in(&stage.side("left")).len(), 5);
+    let asked = after(&mut stage, Vec::new());
+    stage.key("tab");
+    stage.key_with("w", COMMAND);
+    answer(&mut stage, asked, |found| found.there = false);
+    assert!(!stage.has_text("Nothing is left of what was found"));
+}
+
+#[test]
+fn a_search_that_goes_on_looks_once_more_at_its_end() {
+    let mut stage = Stage::new(Mode::List);
+    let ticket = begin(&mut stage, "x");
+    bring(&mut stage, ticket, hits());
+    let went = vec![way("/home/Work/b.txt", "/trash/b.txt", true)];
+    let asked = after(&mut stage, went);
+    let late = vec![hit("/home/Work", "late.txt", 1)];
+    bring(&mut stage, ticket, late);
+    answer(&mut stage, asked, |found| {
+        found.there = found.hit.size != 2000;
+    });
+    assert_eq!(stage.tiles().len(), 6, "what came meanwhile stays");
+    assert_eq!(stage.window.next_look(), None);
+    end(&mut stage, ticket, false, 0);
+    let asked = stage.window.next_look().expect("it looks again");
+    assert_eq!(asked.found.len(), 7);
+}
+
+#[test]
+fn results_of_many_folders_are_renamed_together() {
+    let mut stage = results(Mode::List);
+    select(&mut stage, "b.txt", "home/Work");
+    stage.ui.set_modifiers(COMMAND);
+    let other = tile(&stage, "b.txt", "home/Photos").bounds.center();
+    stage.click_at(other);
+    stage.ui.set_modifiers(KeyModifiers::default());
+    stage.settle();
+    stage.key("f2");
+    fill(&mut stage, "Find", "b");
+    fill(&mut stage, "Replace with", "c");
+    stage.key("enter");
+    let [Work::Rename { folder, names }] = &works(&mut stage)[..] else {
+        panic!("they get other names");
+    };
+    let mut names = names.clone();
+    names.sort();
+    let new = |folder: &str| {
+        let path = |name: &str| Path::new(folder).join(name).to_string_lossy().into_owned();
+        (path("b.txt"), path("c.txt"))
+    };
+    assert_eq!(folder, "");
+    assert_eq!(names, [new("/home/Photos"), new("/home/Work")]);
 }
 
 #[test]
@@ -1175,8 +1354,7 @@ fn results_beside_are_no_folder_to_copy_to() {
 }
 
 #[test]
-fn properties_do_not_open_for_results() {
-    // They can change permissions, and take the files of one folder.
+fn properties_open_for_the_result_where_it_was_found() {
     let mut stage = results(Mode::List);
     select(&mut stage, "b.txt", "home/Work");
     if cfg!(target_os = "macos") {
@@ -1188,9 +1366,9 @@ fn properties_do_not_open_for_results() {
         };
         stage.key_with("enter", held);
     }
-    assert!(stage.window.next_examine().is_none());
-    assert!(stage.node(Role::Dialog, "Properties").is_none());
-    assert!(stage.has_text(IN_FOLDERS));
+    let asked = stage.window.next_examine().expect("it looks at the file");
+    assert_eq!(asked.files.folder, "/home/Work");
+    assert_eq!(asked.files.names, ["b.txt"]);
 }
 
 #[test]

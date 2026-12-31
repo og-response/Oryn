@@ -2,9 +2,10 @@ use crate::json_store;
 use chrono::{DateTime, Local};
 use oryn_words::{later, tr, translated};
 use serde::{Deserialize, Serialize};
+use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::bookmarks::check_name;
+use crate::file_turn;
 use crate::tools::filter::{parse_modified_at, parse_size};
 use crate::tools::find::FindQuery;
 
@@ -13,6 +14,7 @@ const RESULT_LIMIT: usize = 5000;
 const BLANK: &str = later!("Type a name, some text, a size or a date to search for.");
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct SavedSearch {
     pub name: String,
     pub root: PathBuf,
@@ -23,6 +25,7 @@ pub struct SavedSearch {
     pub case: bool,
     pub regex: bool,
     pub hidden: bool,
+    pub here: bool,
 }
 
 impl SavedSearch {
@@ -50,7 +53,7 @@ impl SavedSearch {
             case_sensitive: self.case,
             regex: self.regex,
             hidden: self.hidden,
-            here: false,
+            here: self.here,
             limit: RESULT_LIMIT,
             size,
             modified,
@@ -95,32 +98,60 @@ impl SavedSearches {
         }
     }
 
-    pub fn add(&mut self, name: &str, search: &SavedSearch) -> Result<usize, String> {
-        let name = check_name(
-            "saved search",
-            name,
-            self.list.iter().map(|s| s.name.as_str()),
-        )?;
-        self.list.push(SavedSearch {
-            name,
-            ..search.clone()
-        });
-        Ok(self.list.len() - 1)
+    pub fn change<T>(
+        path: &Path,
+        change: impl FnOnce(&mut Self) -> Result<T, String>,
+    ) -> io::Result<Result<Self, String>> {
+        let _turn = file_turn::wait(path)?;
+        let mut searches = json_store::read::<Self>(path, |_| true)?.unwrap_or_default();
+        let before = searches.clone();
+        if let Err(why) = change(&mut searches) {
+            return Ok(Err(why));
+        }
+        if searches != before {
+            searches.save_to(path)?;
+        }
+        Ok(Ok(searches))
     }
 
-    pub fn rename(&mut self, index: usize, name: &str) -> Result<(), String> {
-        if index >= self.list.len() {
-            return Err("That saved search is gone.".into());
+    pub fn position(&self, name: &str) -> Option<usize> {
+        self.list.iter().position(|search| search.name == name)
+    }
+
+    pub fn add(&mut self, name: &str, search: &SavedSearch) -> Result<usize, String> {
+        self.put(None, name, search)
+    }
+
+    pub fn put(
+        &mut self,
+        index: Option<usize>,
+        name: &str,
+        search: &SavedSearch,
+    ) -> Result<usize, String> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(tr!("Enter a name for the search.").into());
         }
-        let others = self
-            .list
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| *i != index)
-            .map(|(_, s)| s.name.as_str());
-        let name = check_name("saved search", name, others)?;
-        self.list[index].name = name;
-        Ok(())
+        let key = name.to_lowercase();
+        let mut others = self.list.iter().enumerate();
+        if others.any(|(i, other)| Some(i) != index && other.name.to_lowercase() == key) {
+            return Err(tr!("A search named “{name}” already exists.", name = name));
+        }
+        let search = SavedSearch {
+            name: name.into(),
+            ..search.clone()
+        };
+        match index {
+            Some(index) => {
+                let old = self.list.get_mut(index);
+                *old.ok_or_else(|| tr!("That saved search is gone.").to_string())? = search;
+                Ok(index)
+            }
+            None => {
+                self.list.push(search);
+                Ok(self.list.len() - 1)
+            }
+        }
     }
 
     pub fn remove(&mut self, index: usize) {
@@ -165,7 +196,7 @@ mod tests {
         let mut saved = SavedSearches::default();
         assert_eq!(
             saved.add("  ", &pdfs()),
-            Err("Enter a saved search name.".into())
+            Err("Enter a name for the search.".into())
         );
         assert!(saved.list.is_empty());
     }
@@ -176,25 +207,61 @@ mod tests {
         saved.add("PDFs", &pdfs()).unwrap();
         assert_eq!(
             saved.add("pdfs", &pdfs()),
-            Err("A saved search named \u{201c}pdfs\u{201d} already exists.".into())
+            Err("A search named “pdfs” already exists.".into())
         );
         assert_eq!(saved.list.len(), 1);
     }
 
     #[test]
-    fn rename_may_change_the_case_of_its_own_name_but_not_take_another() {
+    fn a_changed_search_keeps_its_place_and_takes_no_other_name() {
         let mut saved = SavedSearches::default();
         saved.add("PDFs", &pdfs()).unwrap();
         saved.add("Videos", &pdfs()).unwrap();
-        assert_eq!(saved.rename(0, "pdfs"), Ok(()));
-        assert_eq!(saved.list[0].name, "pdfs");
-        assert!(saved.rename(1, "PDFS").is_err());
-        assert!(saved.rename(1, " ").is_err());
+        let here = SavedSearch {
+            here: true,
+            ..pdfs()
+        };
+        assert_eq!(saved.put(Some(0), "pdfs", &here), Ok(0));
+        assert_eq!(saved.position("pdfs"), Some(0));
+        assert!(saved.list[0].here && saved.list[0].query().unwrap().here);
+        assert!(saved.put(Some(1), "PDFS", &here).is_err());
+        assert!(saved.put(Some(1), " ", &here).is_err());
         assert_eq!(saved.list[1].name, "Videos");
         assert_eq!(
-            saved.rename(7, "Gone"),
+            saved.put(Some(7), "Gone", &here),
             Err("That saved search is gone.".into())
         );
+    }
+
+    #[test]
+    fn a_change_starts_from_what_another_window_has_saved() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("nested/saved_searches.json");
+        let add = |name: &'static str| {
+            SavedSearches::change(&file, move |saved| saved.add(name, &pdfs())).unwrap()
+        };
+        add("A").unwrap();
+        let mut other = SavedSearches::load_from(&file);
+        other.add("B", &pdfs()).unwrap();
+        other.save_to(&file).unwrap();
+        assert_eq!(add("C").unwrap().list.len(), 3);
+        assert!(add("b").is_err());
+        assert_eq!(SavedSearches::load_from(&file).list.len(), 3);
+    }
+
+    #[test]
+    fn a_file_of_the_old_window_is_read_whole() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("saved_searches.json");
+        let old = r#"{"list":[{"name":"PDFs","root":"/work/docs","name_query":".pdf","content":"",
+            "size":">1 MB","modified":"7d","case":false,"regex":false,"hidden":true}]}"#;
+        fs::write(&file, old).unwrap();
+        let right = SavedSearch {
+            name: "PDFs".into(),
+            hidden: true,
+            ..pdfs()
+        };
+        assert_eq!(SavedSearches::load_from(&file).list, [right]);
     }
 
     #[test]

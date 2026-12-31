@@ -9,6 +9,7 @@ use crate::pack::Packing;
 use crate::programs::{OwnCommand, RunAt};
 use crate::remake::Remake;
 use crate::rights::Change;
+use crate::saved::SavedSearch;
 use crate::search::Search;
 use crate::settings::Setting;
 use crate::shortcuts::ShortcutChange;
@@ -132,6 +133,11 @@ pub enum Work {
         command: OwnCommand,
     },
     DropCommand(String),
+    PutSearch {
+        before: Option<String>,
+        search: SavedSearch,
+    },
+    DropSearch(String),
     /// Run the command of the user with this name.
     Run {
         name: String,
@@ -260,8 +266,11 @@ impl Work {
             Work::Rewrite(all) => all.iter().all(|file| file.path.is_absolute()),
             Work::KeepSums { folder, .. }
             | Work::Paste { folder, .. }
-            | Work::NewFolder { folder, .. }
-            | Work::Rename { folder, .. } => whole(folder),
+            | Work::NewFolder { folder, .. } => whole(folder),
+            Work::Rename { folder, names } => {
+                let mut both = names.iter().flat_map(|(old, new)| [old, new]);
+                whole(folder) || folder.is_empty() && both.all(|path| whole(path))
+            }
             Work::FindFolder { .. }
             | Work::ChooseFolder { .. }
             | Work::Search { .. }
@@ -279,6 +288,8 @@ impl Work {
             | Work::SetKeys(_)
             | Work::PutCommand { .. }
             | Work::DropCommand(_)
+            | Work::PutSearch { .. }
+            | Work::DropSearch(_)
             | Work::StopRun(_) => true,
             Work::Run { at, .. } => at.folder.is_absolute(),
         }
@@ -310,6 +321,14 @@ pub struct Outcome {
     pub made: Option<Selected>,
     /// What could not be done. The words name the first of it.
     pub troubles: Troubles,
+    pub went: Vec<Went>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Went {
+    pub from: PathBuf,
+    pub to: PathBuf,
+    pub thrown: bool,
 }
 
 /// Files that something could not be done with.

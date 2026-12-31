@@ -3,8 +3,8 @@
 use std::path::PathBuf;
 
 use organza::{
-    AccessNode, AccessValue, Color, Event, KeyModifiers, NodeId, Point, PointerButton, Role,
-    WindowCommand, point, size,
+    AccessNode, AccessValue, Color, Event, NodeId, Point, PointerButton, Role, WindowCommand,
+    point, size,
 };
 use oryn_ui::{Hit, Mode, Place, Setting, Settings, Theme, ToolbarPlace, View, Work};
 
@@ -840,48 +840,42 @@ fn a_folder_in_the_path_of_results_opens_beside_them_in_their_pane() {
 }
 
 #[test]
-fn a_path_of_results_takes_no_files() {
+fn a_path_of_results_takes_files_to_its_folders() {
     let files = [PathBuf::from("/other/x.txt")];
     for side in SIDES {
         let mut stage = with_results(side);
         go_to(&mut stage, other(side));
-        for button in bar(&stage, side).1 {
-            let (at, what) = (button.bounds.center(), format!("{side}: {}", button.label));
-            stage.ui.files_over(at, &files);
+        for pane in SIDES {
+            let home = crumb(&stage, pane, "home").bounds.center();
+            assert!(stage.ui.files_over(home, &files));
             stage.settle();
-            assert_eq!(framed(&stage), None, "{what}");
-            stage.ui.files_drop(at, files.to_vec());
+            assert!(framed(&stage).is_some(), "{side}: {pane}");
+            assert!(stage.ui.files_drop(home, files.to_vec()));
             stage.settle();
-            assert_eq!(stage.window.next_work(), None, "{what}");
-            let from = stage.middle(file(other(side)));
-            drag(&mut stage, from, at);
-            assert_eq!(framed(&stage), None, "{what}");
-            stage.ui.dispatch(Event::MouseUp { pos: at });
-            stage.settle();
-            assert_eq!(stage.window.next_work(), None, "{what}");
+            let right = put(&["/other/x.txt"], Place::At("/home".into()), false);
+            assert_eq!(stage.window.next_work(), right, "{side}: {pane}");
         }
-        // The path of the folder beside them does.
-        let home = crumb(&stage, other(side), "home").bounds.center();
-        assert!(stage.ui.files_over(home, &files));
-        assert!(stage.ui.files_drop(home, files.to_vec()));
-        stage.settle();
-        let right = put(&["/other/x.txt"], Place::At("/home".into()), false);
-        assert_eq!(stage.window.next_work(), right, "{side}");
     }
 }
 
 #[test]
-fn a_result_is_not_dragged_to_a_path() {
+fn a_result_is_dragged_to_a_path() {
     for side in SIDES {
         let mut stage = with_results(side);
         for to in SIDES {
             let at = crumb(&stage, to, "home").bounds.center();
             let from = stage.middle("x.txt");
             drag(&mut stage, from, at);
-            assert_eq!(framed(&stage), None, "from the {side} to the {to}");
+            assert!(framed(&stage).is_some(), "from the {side} to the {to}");
             stage.ui.dispatch(Event::MouseUp { pos: at });
             stage.settle();
-            assert_eq!(stage.window.next_work(), None);
+            let Some(Work::Put { files, to, moves }) = stage.window.next_work() else {
+                panic!("it is copied");
+            };
+            assert_eq!((to, moves), (Place::At("/home".into()), false));
+            let found = found().into_iter().find(|hit| hit.name == "x.txt");
+            let parent = found.expect("the file").parent;
+            assert_eq!(files, [std::path::Path::new(&parent).join("x.txt")]);
         }
     }
 }
@@ -958,20 +952,7 @@ fn results_keep_their_rules_with_a_path_in_each_pane() {
     for side in SIDES {
         let mut stage = with_results(side);
         assert!(!new(&stage), "{side}");
-        // Properties take the files of one folder.
         stage.click("x.txt");
-        let (key, held) = if cfg!(target_os = "macos") {
-            ("i", COMMAND)
-        } else {
-            let option = KeyModifiers {
-                option: true,
-                ..KeyModifiers::default()
-            };
-            ("enter", option)
-        };
-        stage.key_with(key, held);
-        assert!(stage.window.next_examine().is_none());
-        assert!(stage.node(Role::Dialog, "Properties").is_none());
         go_to(&mut stage, other(side));
         assert!(new(&stage), "{side}: a folder is active");
         // A result is compared with a file of the folder beside.

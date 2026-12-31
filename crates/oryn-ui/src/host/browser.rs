@@ -11,17 +11,20 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::folder::{tag_at, tag_path};
 use crate::kind::is_app;
+use crate::saved::search_path;
 use crate::system::{MAC, WINDOWS};
 use crate::{
     Contents, Crumb, Disk, EditRequest, EditTask, Edited, ExamineRequest, FileView, Finding,
-    Folder, FoundPath, JobRequest, ListRequest, OwnCommand, PageRequest, PictureRequest,
-    PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, Search, Searched, Selected, Setting,
-    Settings, Shortcuts, SidebarPlace, Tag, Tags, Traits, Unfinished, View, Window, Work,
+    Folder, FoundHit, FoundPath, JobRequest, ListRequest, OwnCommand, PageRequest, PictureRequest,
+    PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, SavedSearch, Search, Searched,
+    Selected, Setting, Settings, Shortcuts, SidebarPlace, Tag, Tags, Traits, Unfinished, View,
+    Window, Work,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
 use oryn_words::{Language, later, tr, translated};
 
+use super::again::look_again;
 use super::drives::{Board, Drive};
 use super::held::held;
 use super::own::Programs;
@@ -34,8 +37,8 @@ use super::tagged::tagged;
 use super::work::{Means, News, Task, Worker, why};
 use super::{
     Archives, Compare, Edit, Examine, Find, FindComparers, KeepCommands, KeepFolders, KeepKeys,
-    KeepPictures, KeepTags, Look, Newer, Parts, Permit, Pin, Read, Remakes, Repositories, Set,
-    Start, Utilities, note,
+    KeepPictures, KeepSearches, KeepTags, Look, Newer, Parts, Permit, Pin, Read, Remakes,
+    Repositories, Set, Start, Utilities, note,
 };
 
 const READS: usize = 2;
@@ -61,6 +64,7 @@ pub(super) enum Answer {
     Examined(u32, Result<Traits, String>),
     Finding(u32, Finding),
     Searched(u32, Option<Searched>),
+    LookedAgain(u32, Vec<FoundHit>),
     Closed(String),
     Work(News),
     Looked(Result<Option<Newer>, String>),
@@ -72,6 +76,7 @@ pub(super) enum Answer {
     Tags(u32, Tags),
     Git(Seen),
     Commands(Result<Vec<OwnCommand>, String>),
+    Searches(Result<Vec<SavedSearch>, String>),
     Ran(u64, Option<String>),
     Often(Vec<String>),
 }
@@ -170,10 +175,12 @@ pub struct Browser {
     tags_used: Vec<Tag>,
     pub find: Option<Find>,
     pub commands: Option<Arc<dyn KeepCommands>>,
+    pub searches: Option<Arc<dyn KeepSearches>>,
     pub folders: Option<Arc<dyn KeepFolders>>,
     pub(super) keep_keys: Option<KeepKeys>,
     pub(super) shortcuts: Shortcuts,
     pub(super) own: Vec<OwnCommand>,
+    pub(super) saved: Vec<SavedSearch>,
     pub(super) programs: Programs,
     search: Option<Running>,
     settings: Settings,
@@ -206,7 +213,7 @@ impl Browser {
         let home = home();
         let root = home.ancestors().last().unwrap_or(&home);
         let drives = Board::new(root_name(root), root.to_path_buf());
-        let mut window = Window::new(ui, places(pins, &drives.known, &[]), view, files);
+        let mut window = Window::new(ui, places(pins, &drives.known, &[], &[]), view, files);
         window.visit(folder.to_string_lossy());
         let (sender, answers) = channel();
         Browser {
@@ -234,10 +241,12 @@ impl Browser {
             tags_used: Vec::new(),
             find: None,
             commands: None,
+            searches: None,
             folders: None,
             keep_keys: None,
             shortcuts: Shortcuts::new(),
             own: Vec::new(),
+            saved: Vec::new(),
             programs: Programs::default(),
             search: None,
             settings: Settings::default(),
@@ -278,11 +287,13 @@ impl Browser {
         self.git = start.git;
         self.find = start.find;
         self.commands = start.commands;
+        self.searches = start.searches;
         self.folders = start.folders;
         self.keep_keys = start.keep_keys;
         self.shortcuts = start.shortcuts;
         self.window.set_shortcuts(ui, self.shortcuts.clone(), None);
         self.read_commands();
+        self.read_searches();
         if let Some(shells) = start.shells {
             self.window.offer_terminal(ui, shells);
         }
@@ -486,6 +497,10 @@ impl Browser {
                 return self.put_command(ui, before.as_deref(), &command);
             }
             Work::DropCommand(name) => return self.drop_command(ui, &name),
+            Work::PutSearch { before, search } => {
+                return self.put_search(ui, before.as_deref(), &search);
+            }
+            Work::DropSearch(name) => return self.drop_search(ui, &name),
             Work::Run { name, at } => return self.run_own(ui, name, at),
             Work::StopRun(number) => return self.stop_run(number),
             Work::Search { ticket, search } => return self.search(ui, ticket, &search),
@@ -648,8 +663,13 @@ impl Browser {
         }
     }
 
-    fn show_places(&mut self, ui: &mut Ui) {
-        let places = places(self.pins.as_deref(), &self.drives.known, &self.tags_used);
+    pub(super) fn show_places(&mut self, ui: &mut Ui) {
+        let places = places(
+            self.pins.as_deref(),
+            &self.drives.known,
+            &self.saved,
+            &self.tags_used,
+        );
         self.window.set_places(ui, places);
     }
 
@@ -928,6 +948,7 @@ impl Browser {
                     self.window.searched(ui, ticket, how);
                 }
             }
+            Answer::LookedAgain(ticket, found) => self.window.looked_again(ui, ticket, found),
             Answer::Looked(found) => self.looked(ui, found),
             Answer::Installed(newer, Ok(app)) => {
                 self.offer(ui, Update::Ready(app));
@@ -960,6 +981,7 @@ impl Browser {
             Answer::Commands(commands) => {
                 self.show_commands(ui, commands);
             }
+            Answer::Searches(searches) => self.show_searches(ui, searches),
             Answer::Ran(number, words) => self.ran(ui, number, words),
             Answer::Often(folders) => self.window.found_often(ui, folders),
             Answer::Tags(number, tags) => self.show_tags(ui, number, tags),
@@ -1017,6 +1039,11 @@ impl App for Browser {
             .keep(|path| window.folders().any(|open| open == path));
         while let Some(work) = self.window.next_work() {
             self.work(ui, work);
+        }
+        while let Some(asked) = self.window.next_look() {
+            let ticket = asked.ticket;
+            self.outbox
+                .start(move |_| Answer::LookedAgain(ticket, look_again(asked)));
         }
         while let Some(request) = self.window.next_list() {
             self.list(request);
@@ -1270,7 +1297,12 @@ fn usual_folders() -> Vec<(PlaceKind, PathBuf)> {
         .collect()
 }
 
-fn places(pins: Option<&[PathBuf]>, drives: &[Drive], tags: &[Tag]) -> Vec<PlaceGroup> {
+fn places(
+    pins: Option<&[PathBuf]>,
+    drives: &[Drive],
+    searches: &[SavedSearch],
+    tags: &[Tag],
+) -> Vec<PlaceGroup> {
     let place = |kind, label: &str, path: &Path| SidebarPlace {
         kind,
         label: label.into(),
@@ -1286,6 +1318,10 @@ fn places(pins: Option<&[PathBuf]>, drives: &[Drive], tags: &[Tag]) -> Vec<Place
     let of_tag = |tag: &Tag| {
         let path = tag_path(&tag.name);
         place(PlaceKind::Tag(tag.color), &tag.name, Path::new(&path))
+    };
+    let of_search = |saved: &SavedSearch| {
+        let path = search_path(&saved.name);
+        place(PlaceKind::Search, &saved.name, Path::new(&path))
     };
     let home = home();
     let usual = usual_folders();
@@ -1318,6 +1354,10 @@ fn places(pins: Option<&[PathBuf]>, drives: &[Drive], tags: &[Tag]) -> Vec<Place
                     }
                 })
                 .collect(),
+        ),
+        group(
+            tr!("Saved searches"),
+            searches.iter().map(of_search).collect(),
         ),
         group(tr!("Tags"), tags.iter().map(of_tag).collect()),
     ];

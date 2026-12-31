@@ -44,6 +44,7 @@ GoToPath
 JumpToFolder
 FocusSearch
 ShowSearch
+SaveSearch
 StopSearch
 ViewList
 ViewGrid
