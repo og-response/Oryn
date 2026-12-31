@@ -8,12 +8,14 @@ mod search;
 mod shed;
 mod state;
 mod tagged;
+mod terminal;
 mod work;
 
 use std::fmt::Display;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
+use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 use std::time::Instant;
@@ -25,7 +27,8 @@ use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
 use crate::{
     Change, Comparer, Finding, Found, Hit, Job, Mode, OtherPane, Packing, Search, Searched,
-    Setting, Settings, Spares, Sum, Tags, Theme, TitleBar, Traits, Troubles, Way, archive_stem,
+    Setting, Settings, Shells, Spares, Sum, Tags, Theme, TitleBar, Traits, Troubles, Way,
+    archive_stem,
 };
 use browser::Leave;
 use packed::Shelf;
@@ -38,6 +41,7 @@ pub use browser::{Browser, home, list};
 #[cfg(target_os = "macos")]
 pub use organza_macos::PageAlloc;
 pub use picture::{Keep, KeepPictures};
+pub use terminal::SystemShells;
 
 #[derive(Default)]
 pub struct Start {
@@ -58,6 +62,7 @@ pub struct Start {
     pub archives: Option<Arc<dyn Archives>>,
     pub utilities: Option<Arc<dyn Utilities>>,
     pub find: Option<Find>,
+    pub shells: Option<Rc<dyn Shells>>,
     pub theme: Option<Theme>,
     pub mode: Option<Mode>,
 }

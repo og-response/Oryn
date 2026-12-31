@@ -583,7 +583,11 @@ fn an_answer_under_a_question_of_the_host_counts() {
         let mut stage = typing();
         let ticket = enter(&mut stage, "/home/Photos");
         if quit {
-            assert!(stage.window.ask_to_quit(&mut stage.ui));
+            assert!(
+                stage
+                    .window
+                    .ask_to_quit(&mut stage.ui, oryn_ui::Unfinished::Work)
+            );
         } else {
             stage.window.ask(&mut stage.ui, clashes());
         }
