@@ -7,7 +7,7 @@ use organza_files::FileId;
 use super::past::Step;
 use super::{Task, archives, aside_in};
 use crate::Spares;
-use crate::parts::joined;
+use crate::parts::{joined, needed};
 use crate::system::folded;
 
 #[derive(Debug, Default)]
@@ -128,7 +128,7 @@ impl Reach {
                 }
             }
             Task::Join(first) => Reach {
-                reads: Paths::of([first.as_path()]),
+                reads: all(&needed(first)),
                 adds: Paths::of(joined(first).as_deref()),
                 ..Reach::default()
             },

@@ -19,7 +19,7 @@ pub fn first_part(name: &str) -> Option<&str> {
     let first = digits.len() >= 3
         && digits.bytes().all(|b| b.is_ascii_digit())
         && digits.trim_start_matches('0') == "1";
-    (first && !stem.trim_start_matches('.').is_empty()).then_some(stem)
+    (first && !matches!(stem, "" | "." | "..")).then_some(stem)
 }
 
 pub(crate) fn is_first_part(name: &str) -> bool {
@@ -161,6 +161,21 @@ pub(crate) fn joined(first: &Path) -> Option<PathBuf> {
     Some(first.with_file_name(first_part(name)?))
 }
 
+pub(crate) fn needed(first: &Path) -> Vec<PathBuf> {
+    let Some(whole) = joined(first) else {
+        return Vec::new();
+    };
+    let width = first.extension().map_or(0, OsStr::len);
+    let beside = |ending: String| {
+        let mut path = whole.clone().into_os_string();
+        path.push(ending);
+        PathBuf::from(path)
+    };
+    let most = 10_u64.saturating_pow(width as u32).min(MOST + 1);
+    let parts = (1..most).map(|number| beside(format!(".{number:0width$}")));
+    parts.chain([beside(".sha256".into())]).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -195,10 +210,22 @@ mod tests {
     fn only_the_first_part_is_joined() {
         assert_eq!(first_part("film.mkv.001"), Some("film.mkv"));
         assert_eq!(first_part("film.0001"), Some("film"));
+        assert_eq!(first_part("....001"), Some("..."));
         for other in ["film.002", "film.01", "film", ".001", "..001", "film.0a1"] {
             assert_eq!(first_part(other), None, "{other}");
         }
         assert_eq!(joined(Path::new("/a/b.001")), Some("/a/b".into()));
+    }
+
+    #[test]
+    fn joining_needs_every_part_and_the_checksum() {
+        let all = needed(Path::new("/a/b.001"));
+        assert_eq!(all.len(), 1000);
+        for path in ["/a/b.001", "/a/b.002", "/a/b.999", "/a/b.sha256"] {
+            assert!(all.contains(&path.into()), "{path}");
+        }
+        assert_eq!(needed(Path::new("/a/b.00001")).len(), 10_000);
+        assert!(needed(Path::new("/a/b")).is_empty());
     }
 
     #[test]

@@ -80,7 +80,7 @@ impl Desk {
             let ending = whole.extension().map(|ending| ending.len() + 1);
             let (stem, ending) = name.split_at(name.len() - ending.unwrap_or(0));
             let path = to_free(&aside.0, folder, stem, ending);
-            let placed = path.and_then(|path| Ok((Id::of(&path)?, path)));
+            let placed = path.and_then(|path| Ok((id_or_back(&path, &aside.0)?, path)));
             Ok((joined, placed.map_err(|error| why(&error))?))
         });
         let (joined, (id, path)) = match placed {
@@ -109,12 +109,17 @@ impl Desk {
     }
 }
 
+fn id_or_back(path: &Path, from: &Path) -> io::Result<Id> {
+    Id::of(path).inspect_err(|_| drop(organza_files::rename(path, from)))
+}
+
 fn place(from: &Path, folder: &Path, names: &[PathBuf]) -> io::Result<Vec<Step>> {
     let mut steps = Vec::with_capacity(names.len());
     for (done, name) in names.iter().enumerate() {
         let path = folder.join(name);
-        let placed = organza_files::rename(&from.join(name), &path);
-        match placed.and_then(|()| Id::of(&path)) {
+        let made = from.join(name);
+        let placed = organza_files::rename(&made, &path);
+        match placed.and_then(|()| id_or_back(&path, &made)) {
             Ok(id) => steps.push(Step::Copied { path, id }),
             Err(error) => {
                 for name in &names[..done] {
