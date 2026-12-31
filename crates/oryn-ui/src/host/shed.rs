@@ -8,8 +8,6 @@ use crate::{Packing, Troubles};
 
 type Extract = dyn Fn(&Path, &Path) -> Result<Troubles, String> + Send + Sync;
 
-/// An archive that opens is a file here whose text is the path of a folder: what is in the folder
-/// stands for what is in the archive.
 pub struct Fake {
     pub extract: Box<Extract>,
     pub fails: Option<&'static str>,
