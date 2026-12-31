@@ -9,7 +9,7 @@ use super::super::Tagged;
 use super::super::shed;
 use super::super::state::State;
 use super::*;
-use crate::{Comparer, Hit, Mode, Place, Tag, ToolbarPlace};
+use crate::{Comparer, Found, Hit, Mode, Pages, Place, Tag, ToolbarPlace};
 
 struct Desk {
     ui: Ui,
@@ -2118,4 +2118,60 @@ fn a_file_that_does_not_come_out_of_its_archive_does_not_open() {
     desk.wait_for("Cannot open a.txt: it is locked");
     let opened = std::fs::read_dir(room.0.join("notes/opened"));
     assert_eq!(opened.expect("the folder").count(), 0);
+}
+
+struct Leaf {
+    file: PathBuf,
+    drawn: Mutex<Vec<usize>>,
+    closed: AtomicBool,
+}
+
+impl Pages for Leaf {
+    fn sizes(&self) -> &[(f32, f32)] {
+        &[(100., 100.), (100., 100.)]
+    }
+
+    fn draw(&self, page: usize, _: u32) -> Result<Image, String> {
+        assert!(self.file.exists(), "it is still unpacked");
+        self.drawn.lock().unwrap().push(page);
+        Ok(Image::new(1, 1, vec![255; 4]).expect("a picture"))
+    }
+
+    fn close(&self) {
+        self.closed.store(true, Ordering::SeqCst);
+    }
+}
+
+#[test]
+fn the_pages_of_a_file_in_an_archive_are_drawn_while_it_is_shown_and_then_it_goes() {
+    let room = Packed::new("pages");
+    let mut desk = room.desk();
+    let leaf = Arc::new(Mutex::new(None));
+    let made = leaf.clone();
+    desk.browser.read = Some(Arc::new(move |path, _| {
+        let leaf = Arc::new(Leaf {
+            file: path.into(),
+            drawn: Mutex::default(),
+            closed: AtomicBool::new(false),
+        });
+        *made.lock().unwrap() = Some(leaf.clone());
+        Ok(Found::Contents(Contents::Pages(leaf)))
+    }));
+    desk.browser.window.visit(room.at("a.zip/docs"));
+    wait_until(&mut desk, "the file", listed("a.txt"));
+    desk.press("down");
+    desk.press("f3");
+    let drawn = |leaf: &Leaf| leaf.drawn.lock().unwrap().clone();
+    wait_until(&mut desk, "both pages", |_| {
+        leaf.lock()
+            .unwrap()
+            .as_ref()
+            .is_some_and(|leaf| drawn(leaf).len() == 2)
+    });
+    let leaf = leaf.lock().unwrap().take().expect("the pages");
+    assert!(!leaf.closed.load(Ordering::SeqCst));
+    desk.press("escape");
+    assert!(leaf.closed.load(Ordering::SeqCst));
+    wait_until(&mut desk, "the end of the file", |_| !leaf.file.exists());
+    assert_eq!(drawn(&leaf), [0, 1]);
 }

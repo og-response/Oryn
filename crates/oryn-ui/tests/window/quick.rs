@@ -1,5 +1,3 @@
-//! Quick View, with the keyboard and the mouse.
-
 use std::time::Duration;
 
 use organza::{AccessNode, AccessValue, Image, Role, point, size};
@@ -40,8 +38,6 @@ fn page(source: &str) -> Contents {
         cut: None,
     }
 }
-
-/// A picture of this size in the file that fits the room as `width` by `height`.
 fn picture(size: (u32, u32), width: u32, height: u32) -> Contents {
     let pixels = vec![255; (width * height * 4) as usize];
     let image = Image::new(width, height, pixels).expect("a picture");
@@ -49,32 +45,28 @@ fn picture(size: (u32, u32), width: u32, height: u32) -> Contents {
 }
 
 impl Stage {
-    /// Quick View with the file, which the host has yet to read.
-    fn quick(&mut self, file: &str) -> ReadRequest {
+    pub fn quick(&mut self, file: &str) -> ReadRequest {
         self.click(file);
         self.key("f3");
         assert!(self.view().is_some(), "Quick View is not open");
         self.asked()
     }
 
-    fn view(&self) -> Option<AccessNode> {
+    pub fn view(&self) -> Option<AccessNode> {
         self.node(Role::Dialog, "Quick View")
     }
 
-    fn asked(&mut self) -> ReadRequest {
+    pub fn asked(&mut self) -> ReadRequest {
         self.window.next_read().expect("a file to read")
     }
 
-    fn answer(&mut self, ticket: u32, contents: Result<Contents, &str>) {
+    pub fn answer(&mut self, ticket: u32, contents: Result<Contents, &str>) {
         let contents = contents.map_err(String::from);
         self.window.read(&mut self.ui, ticket, contents);
-        // A line has its height after the first, and the rest fits in by the second.
         self.frame();
         self.frame();
     }
-
-    /// The name of the file in Quick View.
-    fn title(&self) -> String {
+    pub fn title(&self) -> String {
         let view = self.view().expect("Quick View").id;
         let tree = self.ui.access_tree().into_iter();
         let mut titles = tree.filter(|n| n.role == Role::Heading && self.is_in(n, view));
@@ -91,21 +83,17 @@ impl Stage {
         }
         false
     }
-
-    /// Whether the words are in what Quick View shows.
-    fn shows(&self, words: &str) -> bool {
+    pub fn shows(&self, words: &str) -> bool {
         let view = self.view().expect("Quick View").id;
         let mut tree = self.ui.access_tree().into_iter();
         tree.any(|n| n.label.contains(words) && self.is_in(&n, view))
     }
-
-    /// Whether a way of the file is chosen, if there is a button for it.
-    fn way(&self, label: &str) -> Option<bool> {
+    pub fn way(&self, label: &str) -> Option<bool> {
         let button = self.node(Role::Button, label)?;
         Some(button.value == AccessValue::Toggled(true))
     }
 
-    fn focused(&self) -> Option<String> {
+    pub fn focused(&self) -> Option<String> {
         let mut tree = self.ui.access_tree().into_iter();
         tree.find(|n| n.focused).map(|n| n.label)
     }
@@ -338,7 +326,6 @@ fn a_picture_says_its_size_and_its_pixels_go_with_it() {
     assert_eq!(stage.pictures(), before + 1);
     assert!(stage.shows("4000 × 40"));
     assert!(stage.window.next_read().is_none(), "it fits");
-    // A larger window has room for more of its pixels.
     stage.ui.set_viewport(size(1500., 900.), 2.);
     stage.settle();
     let request = stage.asked();
@@ -346,7 +333,6 @@ fn a_picture_says_its_size_and_its_pixels_go_with_it() {
     assert_eq!(stage.pictures(), before + 1, "it stays until then");
     stage.answer(request.ticket, Ok(picture((4000, 40), request.room.0, 27)));
     assert_eq!(stage.pictures(), before + 1);
-    // One that is whole is not read again.
     stage.key("right");
     let request = stage.asked();
     stage.answer(request.ticket, Ok(picture((40, 40), 40, 40)));
@@ -416,10 +402,8 @@ fn a_file_that_changes_is_read_again_and_stays_where_it_was_scrolled_to() {
         shown.map(|n| n.bounds.y).fold(f32::MAX, f32::min)
     };
     let before = top(&stage);
-    // Another file changes.
     stage.change("/home", |names| names.push("z.txt".into()));
     assert!(stage.window.next_read().is_none());
-    // The size of the file on the pretended disk goes by its place.
     stage.change("/home", |names| names.insert(0, "new.txt".into()));
     let request = stage.asked();
     assert_eq!(request.file, "b.txt");
@@ -474,7 +458,6 @@ fn it_stands_above_the_window_wherever_the_buttons_of_the_toolbar_are() {
         stage.settle();
         let asked = stage.quick("b.txt");
         stage.answer(asked.ticket, Ok(lines(&["one"])));
-        // In the smaller window the sidebar goes, and the buttons are built again.
         for (width, height) in [(1200., 800.), (640., 420.), (1200., 800.)] {
             stage.ui.set_viewport(size(width, height), 2.);
             stage.settle();
@@ -498,8 +481,6 @@ fn it_stands_above_the_window_wherever_the_buttons_of_the_toolbar_are() {
         assert_eq!(stage.ui.focused(), Some(stage.files().id), "{toolbar:?}");
     }
 }
-
-/// The path of the file that is to be read.
 fn path(request: &ReadRequest) -> String {
     format!("{}/{}", request.folder, request.file)
 }
@@ -514,7 +495,6 @@ fn each_result_is_read_from_its_own_folder() {
         stage.key("right");
         let request = stage.asked();
         paths.push(path(&request));
-        // The same result is selected behind it.
         stage.key("escape");
         assert_eq!(places(&stage), [format!("In {}", &request.folder[1..])]);
         stage.key("f3");
@@ -538,7 +518,6 @@ fn quick_view_stays_on_its_result_while_more_come() {
     bring(&mut stage, ticket, vec![hit("/home/Work", "b.txt", 2000)]);
     select(&mut stage, "b.txt", "home/Work");
     stage.key("f3");
-    // Some come before the file is read, and some while it is.
     let same = |folder| hit(folder, "b.txt", 9000);
     bring(&mut stage, ticket, vec![same("/home/A"), same("/home/Z")]);
     let request = stage.asked();
@@ -555,7 +534,6 @@ fn quick_view_stays_on_its_result_while_more_come() {
     stage.key("escape");
     assert_eq!(places(&stage), ["In home/Work"]);
     stage.key("f3");
-    // From there the arrows go through all that came.
     let mut paths = Vec::new();
     for key in ["left", "right", "right", "right", "right"] {
         stage.key(key);

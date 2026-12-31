@@ -13,6 +13,8 @@ mod shell;
 
 use std::path::{Path, PathBuf};
 
+use crate::thumbs::Pixels;
+
 pub use chain::FrameChain;
 pub use command::ThumbnailerCommand;
 pub use png::encode_rgba;
@@ -31,7 +33,7 @@ pub trait FrameSource: Send + Sync {
 }
 
 pub trait VideoFrames: Send + Sync {
-    fn frame(&self, video: &Path, size: u32) -> Option<PathBuf>;
+    fn frame(&self, video: &Path, side: u32) -> Option<Pixels>;
 }
 
 pub fn system_source() -> Box<dyn FrameSource> {
@@ -46,9 +48,9 @@ pub fn system_source() -> Box<dyn FrameSource> {
     };
     #[cfg(all(unix, not(target_os = "macos")))]
     let sources: Vec<Box<dyn FrameSource>> = vec![
-        Box::new(freedesktop::FreedesktopCache::for_user()),
         Box::new(ThumbnailerCommand::ffmpegthumbnailer(runner.clone())),
         Box::new(ThumbnailerCommand::totem(runner)),
+        Box::new(freedesktop::FreedesktopCache::for_user()),
     ];
     #[cfg(not(any(unix, windows)))]
     let sources: Vec<Box<dyn FrameSource>> = {

@@ -2,6 +2,7 @@ use std::fs::File;
 use std::io::Read;
 
 pub const MAX_ENTRY_BYTES: u64 = 12 * 1024 * 1024;
+const MAX_TEXT_BYTES: u64 = 32 * 1024 * 1024;
 
 #[derive(Debug, PartialEq)]
 pub enum Node<'a> {
@@ -166,6 +167,21 @@ pub fn read_entry(zip: &mut zip::ZipArchive<File>, name: &str) -> Option<String>
     decode_part(buf)
 }
 
+pub fn read_beginning(zip: &mut zip::ZipArchive<File>, name: &str) -> Option<(String, bool)> {
+    let mut buf = Vec::new();
+    let entry = zip.by_name(name).ok()?;
+    entry.take(MAX_TEXT_BYTES + 1).read_to_end(&mut buf).ok()?;
+    let cut = buf.len() as u64 > MAX_TEXT_BYTES;
+    if cut {
+        let last = buf.iter().rposition(|&byte| byte == b'>');
+        buf.truncate(last.map_or(0, |at| at + 1));
+        if buf.starts_with(&[0xff, 0xfe]) || buf.starts_with(b"<\0") {
+            buf.push(0);
+        }
+    }
+    Some((decode_part(buf)?, cut))
+}
+
 fn decode_part(bytes: Vec<u8>) -> Option<String> {
     let encoding = match encoding_rs::Encoding::for_bom(&bytes) {
         Some((encoding, _)) => encoding,
@@ -281,5 +297,36 @@ mod tests {
         let mut zip = zip::ZipArchive::new(File::open(&path).unwrap()).unwrap();
         assert!(read_entry(&mut zip, "big.xml").is_none());
         assert!(read_entry(&mut zip, "gone.xml").is_none());
+    }
+
+    #[test]
+    fn a_very_long_part_gives_its_beginning() {
+        use std::io::Write;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.zip");
+        let mut zip = zip::ZipWriter::new(File::create(&path).unwrap());
+        let utf16 = |text: &str| text.encode_utf16().flat_map(u16::to_le_bytes).collect();
+        let parts: [(&str, Vec<u8>); 3] = [
+            ("short", b"<a>one</a>".to_vec()),
+            ("long", "<a>\u{44f}</a>".into()),
+            ("wide", utf16("<a>\u{44f}</a>")),
+        ];
+        for (name, bytes) in &parts {
+            zip.start_file::<_, ()>(*name, Default::default()).unwrap();
+            let times = MAX_TEXT_BYTES as usize / bytes.len() + 1;
+            let times = if *name == "short" { 1 } else { times };
+            for _ in 0..times {
+                zip.write_all(bytes).unwrap();
+            }
+        }
+        zip.finish().unwrap();
+        let mut zip = zip::ZipArchive::new(File::open(&path).unwrap()).unwrap();
+        let short = read_beginning(&mut zip, "short").unwrap();
+        assert_eq!(short, ("<a>one</a>".into(), false));
+        for name in ["long", "wide"] {
+            let (text, cut) = read_beginning(&mut zip, name).unwrap();
+            assert!(cut && text.ends_with('>') && text.len() > 1000, "{name}");
+        }
+        assert!(read_beginning(&mut zip, "gone").is_none());
     }
 }

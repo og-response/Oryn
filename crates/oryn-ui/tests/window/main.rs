@@ -1,8 +1,6 @@
-//! Drives the window as a person does, with a mouse, a keyboard or a screen
-//! reader, and checks what a screen reader is told.
-
 mod archives;
 mod columns;
+mod documents;
 mod drag;
 mod files;
 mod folders;

@@ -18,7 +18,7 @@ impl ProcessRunner {
 
 impl Default for ProcessRunner {
     fn default() -> Self {
-        Self::new(Duration::from_secs(15))
+        Self::new(Duration::from_secs(5))
     }
 }
 

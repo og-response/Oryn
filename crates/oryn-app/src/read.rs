@@ -1,8 +1,19 @@
-//! What Quick View shows of a file.
+mod media;
+mod pages;
+mod papers;
+#[cfg(test)]
+mod shed;
 
+use std::fmt::Display;
 use std::fs::Metadata;
 use std::io;
 use std::path::Path;
+
+use oryn_core::helper::{AudioOutput, Helpers};
+use oryn_core::media::MediaProbe;
+use oryn_core::media::frames::VideoFrames;
+use oryn_core::office::OfficeReader;
+use oryn_core::pdf::PdfEngine;
 
 use oryn_core::cloud::{CloudState, state_of};
 use oryn_core::plain_error::plain_error;
@@ -12,36 +23,66 @@ use oryn_core::preview::{
 use oryn_ui::{Contents, Found, Line, Tone, Way};
 use oryn_words::tr;
 
-/// The most bytes that are shown of a text, of a page and of any other file.
 const TEXT: usize = 1 << 20;
 const PAGE: usize = 128 << 10;
 const BYTES: usize = 256 << 10;
-/// A picture is read whole, so a larger one is not shown as a picture.
 const PICTURE: u64 = 256 << 20;
-/// The most characters in a line. What is longer goes on in the next.
 const LONG: usize = 4096;
-/// The columns from one tab stop to the next.
 const TAB: usize = 4;
-/// The width of 16 bytes as numbers.
 const NUMBERS: usize = 48;
 
-pub fn read(path: &Path, way: Way) -> Result<Found, String> {
-    here(path, path.symlink_metadata())?;
-    // What a link leads to may be away too.
-    let facts = here(path, path.metadata())?;
-    // A pipe or a device may never end.
-    if !facts.is_file() {
-        return Err(tr!("This is not a file that can be shown").into());
-    }
-    let found = match way {
-        Way::Whole => whole(path, facts.len()),
-        Way::Source => source(path).map(Found::Contents),
-        Way::Bytes => bytes(path).map(Found::Contents),
-    };
-    found.map_err(plain)
+pub struct Reader {
+    pub pdf: Box<dyn PdfEngine>,
+    pub office: Box<dyn OfficeReader>,
+    pub media: Box<dyn MediaProbe>,
+    pub sound: Box<dyn AudioOutput>,
+    pub frames: Box<dyn VideoFrames>,
 }
 
-/// The facts of a file that is on this computer. A look at what is in any other would download it.
+impl Reader {
+    pub fn new(helpers: Helpers, frames: Box<dyn VideoFrames>) -> Reader {
+        Reader {
+            pdf: Box::new(helpers.clone()),
+            office: Box::new(helpers.clone()),
+            media: Box::new(helpers.clone()),
+            sound: Box::new(helpers),
+            frames,
+        }
+    }
+
+    pub fn read(&self, path: &Path, way: Way) -> Result<Found, String> {
+        here(path, path.symlink_metadata())?;
+        let facts = here(path, path.metadata())?;
+        if !facts.is_file() {
+            return Err(tr!("This is not a file that can be shown").into());
+        }
+        let found = match way {
+            Way::Whole => self.whole(path, facts.len()),
+            Way::Source => source(path).map(Found::Contents).map_err(Into::into),
+            Way::Bytes => bytes(path).map(Found::Contents).map_err(Into::into),
+        };
+        found.map_err(plain)
+    }
+
+    fn whole(&self, path: &Path, size: u64) -> anyhow::Result<Found> {
+        let contents = match kind_of(path) {
+            _ if size == 0 => source(path)?,
+            Kind::Image if size <= PICTURE => return Ok(Found::Picture(picture_size(path))),
+            Kind::Markdown if looks_text(path) => {
+                let (source, cut) = read_text(path, PAGE)?;
+                let cut = cut.then_some(PAGE as u64);
+                Contents::Page { source, cut }
+            }
+            Kind::Pdf => pages::pages(&*self.pdf, path)?,
+            Kind::Office => papers::paper(&*self.office, path)?,
+            Kind::Audio => media::sound(&*self.media, &*self.sound, path)?,
+            Kind::Video => media::film(&*self.media, &*self.frames, path)?,
+            _ => source(path)?,
+        };
+        Ok(Found::Contents(contents))
+    }
+}
+
 fn here(path: &Path, facts: io::Result<Metadata>) -> Result<Metadata, String> {
     let facts = facts.map_err(plain)?;
     if state_of(path, &facts) == CloudState::Placeholder {
@@ -50,23 +91,10 @@ fn here(path: &Path, facts: io::Result<Metadata>) -> Result<Metadata, String> {
     Ok(facts)
 }
 
-fn plain(error: io::Error) -> String {
+fn plain(error: impl Display) -> String {
     plain_error(&error.to_string())
 }
 
-fn whole(path: &Path, size: u64) -> io::Result<Found> {
-    match kind_of(path) {
-        Kind::Image if size <= PICTURE => Ok(Found::Picture(picture_size(path))),
-        Kind::Markdown if size > 0 && looks_text(path) => {
-            let (source, cut) = read_text(path, PAGE)?;
-            let cut = cut.then_some(PAGE as u64);
-            Ok(Found::Contents(Contents::Page { source, cut }))
-        }
-        _ => source(path).map(Found::Contents),
-    }
-}
-
-/// The lines of a text, and the bytes of a file that is none.
 fn source(path: &Path) -> io::Result<Contents> {
     if !looks_text(path) {
         return bytes(path);
@@ -85,7 +113,6 @@ fn source(path: &Path) -> io::Result<Contents> {
 }
 
 fn lines(text: &str, lang: Option<Lang>) -> Vec<Line> {
-    // Some old files have only this at the end of a line.
     let text = text.replace('\r', "\n");
     let mut in_comment = false;
     let mut lines = Vec::new();
@@ -101,7 +128,6 @@ fn lines(text: &str, lang: Option<Lang>) -> Vec<Line> {
     lines
 }
 
-/// The line with spaces in place of its tabs, and without what has no look.
 fn printed(line: &str) -> String {
     let mut out = String::with_capacity(line.len());
     let mut column = 0;
@@ -122,7 +148,6 @@ fn printed(line: &str) -> String {
     out
 }
 
-/// A line, and what is over [`LONG`] in lines after it.
 fn pieces(mark: String, parts: Vec<(Tok, String)>) -> Vec<Line> {
     let (mut lines, mut room) = (Vec::new(), LONG);
     let mut line = Line {
@@ -185,7 +210,15 @@ mod tests {
 
     use oryn_core::cloud::simulate;
 
+    use oryn_core::media::MediaInfo;
+    use oryn_core::office::OfficeDoc;
+
+    use super::shed::{DAMAGED, Office, Probe, reader};
     use super::*;
+
+    fn read(path: &Path, way: Way) -> Result<Found, String> {
+        reader().read(path, way)
+    }
 
     struct Room(tempfile::TempDir);
 
@@ -201,7 +234,6 @@ mod tests {
         }
     }
 
-    /// The lines of a file, how much of it they are, and whether they are its bytes.
     fn lines(path: &Path, way: Way) -> (Vec<Line>, Option<u64>, bool) {
         let found = read(path, way).expect("it can be read");
         let Found::Contents(Contents::Lines { lines, cut, bytes }) = found else {
@@ -210,7 +242,6 @@ mod tests {
         (lines, cut, bytes)
     }
 
-    /// The same with each line as text.
     fn shown(path: &Path, way: Way) -> (Vec<String>, Option<u64>, bool) {
         let (lines, cut, bytes) = lines(path, way);
         let words = |line: Line| {
@@ -361,5 +392,34 @@ mod tests {
         }
         simulate(&file, None);
         assert_eq!(shown(&file, Way::Whole).0, ["1|far away"]);
+    }
+
+    #[test]
+    fn documents_sounds_and_films_go_to_their_readers() {
+        let room = Room::new();
+        let mut reader = reader();
+        reader.office = Box::new(Office(Some(|| OfficeDoc::text("docx", Vec::new()))));
+        reader.media = Box::new(Probe(Some(MediaInfo::default())));
+        let found = |name: &str| {
+            let file = room.file(name, "words");
+            let Ok(Found::Contents(contents)) = reader.read(&file, Way::Whole) else {
+                panic!("{name} is not shown");
+            };
+            contents
+        };
+        assert!(matches!(found("a.pdf"), Contents::Pages(_)));
+        assert!(matches!(found("a.docx"), Contents::Paper { .. }));
+        assert!(matches!(found("a.mp3"), Contents::Sound(_)));
+        assert!(matches!(found("a.mp4"), Contents::Film(_)));
+    }
+
+    #[test]
+    fn a_broken_document_says_why_and_still_shows_its_bytes() {
+        let room = Room::new();
+        for name in ["broken.pdf", "a.docx", "a.mp3", "a.mp4"] {
+            let file = room.file(name, [0, 1, 2]);
+            assert_eq!(read(&file, Way::Whole).err().unwrap(), DAMAGED, "{name}");
+            assert!(shown(&file, Way::Bytes).2, "{name}");
+        }
     }
 }

@@ -27,6 +27,7 @@ graph TD
 - `tools/` holds the logic behind each power tool: `find`, `repo` (Git), `dircmp`, `checksum`, `tags` and `textreplace`.
 - `compare` says whether two files are the same (`same_content`), finds the programs that show how they differ (`Places`) and starts one, without a shell. `Comparer` is the choice of the user in the settings.
 - `preview` sorts files into kinds, highlights code, parses Markdown and builds hex dumps for Quick View.
+- `pdf`, `office` and `media` read PDFs, documents, sound and video for Quick View. `helper` runs them in a process of their own: the same program, started with `--oryn-helper`, which `helper::serve` answers before anything else in `main`. It has a limit on its memory and on its time, and ends when Quick View closes the file. `Helpers` implements the same traits as the readers (`PdfEngine`, `OfficeReader`, `MediaProbe`, `AudioOutput`), so nobody else has to know.
 - `settings` stores preferences. Its file has more in it than the window knows, so a change goes through `json_store::set`, which reads the file again and changes one value. `update` checks GitHub for a newer release, plans how to install it on this platform (`Plan`, `Target`), checks the signature of the release checksums and the download against them ([RELEASING.md](RELEASING.md)), and installs it through an `Installer`: the whole bundle on macOS, the portable `.exe` on Windows, and the binary from the `.tar.gz` on Linux.
 - `fs_safe` resolves every write inside a root directory, so archive entries and remote names cannot escape it.
 

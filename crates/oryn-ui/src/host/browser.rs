@@ -12,14 +12,15 @@ use crate::folder::{tag_at, tag_path};
 use crate::kind::is_app;
 use crate::system::{MAC, WINDOWS};
 use crate::{
-    Contents, Crumb, ExamineRequest, FileView, Folder, FoundPath, ListRequest, PictureRequest,
-    PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, Search, Searched, Selected, Setting,
-    Settings, SidebarPlace, Tag, Tags, Traits, View, Window, Work,
+    Contents, Crumb, ExamineRequest, FileView, Folder, FoundPath, ListRequest, PageRequest,
+    PictureRequest, PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, Search, Searched,
+    Selected, Setting, Settings, SidebarPlace, Tag, Tags, Traits, View, Window, Work,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
 use oryn_words::{Language, later, tr, translated};
 
+use super::held::held;
 use super::packed::{self, Shelf, Taken};
 use super::picture::{at_once, bring};
 use super::read::contents;
@@ -48,6 +49,7 @@ enum Answer {
     Pictured(PictureTicket, Option<Image>),
     Kept,
     Read(u32, Result<Contents, String>),
+    Page(PageRequest, Option<Image>),
     Found(u32, Result<FoundPath, String>),
     Examined(u32, Result<Traits, String>),
     Searched(u32, Option<Searched>),
@@ -164,6 +166,7 @@ pub struct Browser {
     making: usize,
     making_most: usize,
     reading: usize,
+    drawing: bool,
     watched: Vec<Watched>,
 }
 
@@ -216,6 +219,7 @@ impl Browser {
             making: 0,
             making_most: at_once(),
             reading: 0,
+            drawing: false,
             watched: Vec::new(),
         }
     }
@@ -705,10 +709,18 @@ impl Browser {
                 Some(shelf.take_to_look_at(&*archives, &file))
             });
             let found = match packed {
-                Some(taken) => taken.and_then(|taken| look(&taken.files[0])),
+                Some(taken) => taken.and_then(|taken| Ok(held(look(&taken.files[0])?, taken))),
                 None => look(&path),
             };
             Answer::Read(request.ticket, found)
+        });
+    }
+
+    fn draw(&mut self, request: PageRequest) {
+        self.drawing = true;
+        self.outbox.start(move |_| {
+            let image = request.pages.draw(request.page, request.width).ok();
+            Answer::Page(request, image)
         });
     }
 
@@ -760,6 +772,10 @@ impl Browser {
             Answer::Read(ticket, contents) => {
                 self.reading -= 1;
                 self.window.read(ui, ticket, contents);
+            }
+            Answer::Page(request, image) => {
+                self.drawing = false;
+                self.window.page_drawn(ui, &request, image);
             }
             Answer::Found(ticket, found) => self.window.found(ui, ticket, found),
             Answer::Examined(ticket, found) => self.window.examined(ui, ticket, found),
@@ -851,6 +867,11 @@ impl App for Browser {
             && let Some(request) = self.window.next_read()
         {
             self.read(request);
+        }
+        if !self.drawing
+            && let Some(request) = self.window.next_page(ui)
+        {
+            self.draw(request);
         }
     }
 
