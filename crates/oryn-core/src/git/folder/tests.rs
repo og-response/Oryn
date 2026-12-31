@@ -234,7 +234,9 @@ fn no_program_that_a_repository_names_is_run() {
     room.git(&["config", "filter.b=d.clean", &bad]);
     assert_eq!(room.look(""), None);
     assert!(!room.path("ran").exists());
-    room.git(&["status"]);
+    let mut careless = Command::new(program().unwrap());
+    let ended = careless.current_dir(room.path("")).arg("status").output();
+    assert!(ended.is_ok());
     assert!(room.path("ran").exists(), "without care they are run");
 }
 
