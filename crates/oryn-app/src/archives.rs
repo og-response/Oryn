@@ -15,8 +15,9 @@ use oryn_core::services::zip_lock::Locked;
 use oryn_core::vfs::archive_at;
 use oryn_ui::host::{Archives, Inside, Packed, Step, Weight};
 use oryn_ui::{Format, Packing, Trouble, Troubles};
+use oryn_words::{later, tr, translated};
 
-const LOCKED: &str = tr!("it is locked with a password, which Oryn cannot take yet");
+const LOCKED: &str = later!("it is locked with a password, which Oryn cannot take yet");
 
 const REMEMBERED: usize = 2;
 
@@ -131,7 +132,7 @@ fn picks(files: &Inside) -> Picks {
 
 fn troubles(error: Error) -> Result<Troubles, String> {
     if error.is::<Locked>() {
-        return Err(LOCKED.into());
+        return Err(translated(LOCKED).into());
     }
     match error.downcast::<NotExtracted>() {
         Ok(NotExtracted(missing)) => {

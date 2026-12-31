@@ -6,9 +6,757 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
+#: crates/oryn-app/src/archives.rs
+msgid "it is locked with a password, which Oryn cannot take yet"
+msgstr "архив защищён паролем, а Oryn пока не умеет его вводить"
+
+#: crates/oryn-app/src/archives.rs
+msgid "There is no such folder in the archive"
+msgstr "В архиве нет такой папки"
+
+#: crates/oryn-app/src/properties.rs
+msgid "{file} (missing)"
+msgstr "{file} (не существует)"
+
+#: crates/oryn-app/src/properties.rs
+msgid "a link stays as it is"
+msgstr "ссылка остаётся как есть"
+
+#: crates/oryn-app/src/read.rs
+msgid "This is not a file that can be shown"
+msgstr "Этот файл нельзя показать"
+
+#: crates/oryn-app/src/read.rs
+msgid "This file is only in the cloud. Open it to download it."
+msgstr "Этот файл есть только в облаке. Откройте его, чтобы скачать."
+
+#: crates/oryn-app/src/start.rs
+msgid "There is no folder to keep it in"
+msgstr "Нет папки, где это хранить"
+
+#: crates/oryn-app/src/start.rs
+msgid "The two files are the same"
+msgstr "Файлы одинаковые"
+
+#: crates/oryn-app/src/start.rs
+msgid "Choose a program to open them with in Settings"
+msgstr "Выберите в настройках программу для сравнения"
+
+#: crates/oryn-app/src/start.rs
+msgid "{name} was not found. Choose a program in Settings"
+msgstr "Программа {name} не найдена. Выберите другую в настройках"
+
+#: crates/oryn-app/src/start.rs
+msgid "Opening them in {name}"
+msgstr "Открываю их в {name}"
+
+#: crates/oryn-app/src/start.rs
+msgid "Cannot start {name}: {why}"
+msgstr "Не удалось запустить {name}: {why}"
+
+#: crates/oryn-app/src/start.rs
+msgid "The files differ. {then}"
+msgstr "Файлы различаются. {then}"
+
+#: crates/oryn-app/src/start.rs
+msgid "There is no folder to keep them in"
+msgstr "Нет папки, где их хранить"
+
+#: crates/oryn-app/src/update.rs
+msgid "Oryn can't find its own program file."
+msgstr "Oryn не может найти собственный файл программы."
+
+#: crates/oryn-app/src/update.rs
+msgid "Oryn can't update itself here."
+msgstr "Здесь Oryn не может обновить себя."
+
+#: crates/oryn-app/src/update.rs
+msgid "can't write {path}"
+msgstr "не удалось записать {path}"
+
+#: crates/oryn-core/src/compare/files.rs
+msgid "It is not a file"
+msgstr "Это не файл"
+
+#: crates/oryn-core/src/compare/programs.rs
+msgid "Oryn starts no .cmd or .bat file. Enter the .exe that it is for."
+msgstr "Oryn не запускает файлы .cmd и .bat. Укажите файл .exe, который они открывают."
+
+#: crates/oryn-core/src/compare/programs.rs
+msgid "There is no program {name}"
+msgstr "Нет программы {name}"
+
+#: crates/oryn-core/src/compare/shared.rs
+msgid "Cannot read {file}: {why}"
+msgstr "Не удалось прочитать {file}: {why}"
+
+#: crates/oryn-core/src/format.rs
+msgid "{size} B"
+msgstr "{size} Б"
+
+#: crates/oryn-core/src/format.rs
+msgid "{size} kB"
+msgstr "{size} КБ"
+
+#: crates/oryn-core/src/format.rs
+msgid "{size} MB"
+msgstr "{size} МБ"
+
+#: crates/oryn-core/src/format.rs
+msgid "{size} GB"
+msgstr "{size} ГБ"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Failed to open sandbox root {folder}"
+msgstr "Не удалось открыть папку {folder}"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Failed to create directory {folder} in sandbox"
+msgstr "Не удалось создать папку {folder}"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Failed to open a folder in the sandbox"
+msgstr "Не удалось открыть папку назначения"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Refusing to write an entry with an empty path"
+msgstr "Объект с пустым путём не записан"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Archive entry exceeds maximum extract size ({size})"
+msgstr "Файл в архиве больше допустимого размера ({size})"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Failed to put {file} in place"
+msgstr "Не удалось поместить {file} на место"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Failed to create the link {file}"
+msgstr "Не удалось создать ссылку {file}"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Failed to link {file} to {target}"
+msgstr "Не удалось связать {file} с {target}"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Failed to create {file} in sandbox"
+msgstr "Не удалось создать {file}"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Failed to open {file} in sandbox"
+msgstr "Не удалось открыть {file}"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Failed to set the date of an entry in the sandbox"
+msgstr "Не удалось задать дату файла"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Absolute entry path is not allowed: {path}"
+msgstr "Полный путь внутри архива недопустим: {path}"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Entry path escapes the root via '..': {path}"
+msgstr "Путь выводит за пределы папки через «..»: {path}"
+
+#: crates/oryn-core/src/json_store.rs
+msgid "{file} is damaged: {why}"
+msgstr "Файл {file} повреждён: {why}"
+
+#: crates/oryn-core/src/permissions.rs
+msgid "the folders are nested too deeply"
+msgstr "слишком много вложенных папок"
+
+#: crates/oryn-core/src/permissions.rs
+msgid "a link has no permissions of its own"
+msgstr "у ссылки нет собственных прав доступа"
+
+#: crates/oryn-core/src/saved_searches.rs
+msgid "Type a name, some text, a size or a date to search for."
+msgstr "Введите имя, текст, размер или дату для поиска."
+
+#: crates/oryn-core/src/saved_searches.rs
+msgid "Size: {why}"
+msgstr "Размер: {why}"
+
+#: crates/oryn-core/src/saved_searches.rs
+msgid "Modified: {why}"
+msgstr "Дата изменения: {why}"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "No files selected for compression"
+msgstr "Не выбраны файлы для сжатия"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "Cannot find {file}"
+msgstr "Не удалось найти {file}"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "Archive not found: {file}"
+msgstr "Архив не найден: {file}"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "Unsupported archive format: {file}"
+msgstr "Неподдерживаемый формат архива: {file}"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "Not extracted: {files}"
+msgstr "Не распаковано: {files}"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "a name that leads out of this folder"
+msgstr "имя ведёт за пределы этой папки"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "a name this disk cannot store"
+msgstr "такое имя нельзя сохранить на этом диске"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "the same name as {first} on this disk"
+msgstr "на этом диске имя совпадает с {first}"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "a link that points outside this folder"
+msgstr "ссылка ведёт за пределы этой папки"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "The disk is full"
+msgstr "Диск заполнен"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "a link to a file that was not taken along"
+msgstr "ссылка на файл, который не был взят"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "a special file"
+msgstr "особый файл"
+
+#: crates/oryn-core/src/services/fs_archive/guard.rs
+msgid "Stopped: the archive holds more than {count} item"
+msgid_plural "Stopped: the archive holds more than {count} items"
+msgstr[0] "Остановлено: в архиве больше {count} объекта"
+msgstr[1] "Остановлено: в архиве больше {count} объектов"
+msgstr[2] "Остановлено: в архиве больше {count} объектов"
+
+#: crates/oryn-core/src/services/fs_archive/guard.rs
+msgid "Stopped: the archive is damaged ({why})"
+msgstr "Остановлено: архив повреждён ({why})"
+
+#: crates/oryn-core/src/services/fs_archive/guard.rs
+msgid "Stopped: the archive unpacks to more than {size}, too much for its size"
+msgstr "Остановлено: в распакованном виде архив занимает больше {size}, что слишком много для его размера"
+
+#: crates/oryn-core/src/services/fs_archive/guard.rs
+msgid "an item header is too large"
+msgstr "слишком большой заголовок объекта"
+
+#: crates/oryn-core/src/services/fs_archive/guard.rs
+msgid "the archive unpacks to too much"
+msgstr "архив распаковывается в слишком большой объём"
+
+#: crates/oryn-core/src/services/fs_archive/guard.rs
+msgid "the archive ends inside this item"
+msgstr "архив обрывается на этом объекте"
+
+#: crates/oryn-core/src/services/fs_archive/index.rs
+msgid "it is damaged, or it is not a ZIP archive"
+msgstr "он повреждён или это не архив ZIP"
+
+#: crates/oryn-core/src/services/fs_archive/sevenz.rs
+msgid "This 7z archive is locked with a password. Oryn can't open locked 7z archives yet."
+msgstr "Этот архив 7z защищён паролем. Oryn пока не открывает такие архивы 7z."
+
+#: crates/oryn-core/src/services/fs_archive/sevenz.rs
+msgid "This file is not a 7z archive, or it is damaged."
+msgstr "Этот файл не архив 7z или повреждён."
+
+#: crates/oryn-core/src/services/fs_archive/sevenz.rs
+msgid "Can't read the 7z archive: {why}"
+msgstr "Не удалось прочитать архив 7z: {why}"
+
+#: crates/oryn-core/src/services/fs_archive/zip_crew.rs
+msgid "{file} grew while it was read"
+msgstr "Файл {file} увеличился во время чтения"
+
+#: crates/oryn-core/src/services/zip_lock.rs
+msgid "This archive needs a password."
+msgstr "Для этого архива нужен пароль."
+
+#: crates/oryn-core/src/services/zip_lock.rs
+msgid "“{file}” needs a password."
+msgstr "Для «{file}» нужен пароль."
+
+#: crates/oryn-core/src/tools/filter.rs
+msgid "The first size is bigger than the second."
+msgstr "Первый размер больше второго."
+
+#: crates/oryn-core/src/tools/filter.rs
+msgid "Nothing is smaller than 0 B."
+msgstr "Меньше 0 Б ничего не бывает."
+
+#: crates/oryn-core/src/tools/filter.rs
+msgid "Start the size with >, < or >=, or give a range like 1 MB..5 MB."
+msgstr "Начните размер с >, < или >= либо укажите диапазон, например 1 МБ..5 МБ."
+
+#: crates/oryn-core/src/tools/filter.rs
+msgid "Size must be a number, like 10 MB."
+msgstr "Размер должен быть числом, например 10 МБ."
+
+#: crates/oryn-core/src/tools/filter.rs
+msgid "Add a unit: B, kB, MB or GB."
+msgstr "Добавьте единицу: Б, КБ, МБ или ГБ."
+
+#: crates/oryn-core/src/tools/filter.rs
+msgid "Unknown size unit. Use B, kB, MB or GB."
+msgstr "Неизвестная единица размера. Используйте Б, КБ, МБ или ГБ."
+
+#: crates/oryn-core/src/tools/filter.rs
+msgid "Size is too big."
+msgstr "Размер слишком большой."
+
+#: crates/oryn-core/src/tools/filter.rs
+msgid "The first date is after the second."
+msgstr "Первая дата позже второй."
+
+#: crates/oryn-core/src/tools/filter.rs
+msgid "Use >2026-11-01, <2026-11-01, 2026-11-01..2026-11-30, or 7d, 24h, 2w."
+msgstr "Пишите >2026-11-01, <2026-11-01, 2026-11-01..2026-11-30 или 7d (дни), 24h (часы), 2w (недели)."
+
+#: crates/oryn-core/src/tools/filter.rs
+msgid "Dates look like 2026-11-01."
+msgstr "Дата пишется так: 2026-11-01."
+
+#: crates/oryn-core/src/tools/find.rs
+msgid "Name: The word is too long"
+msgstr "Имя: слово слишком длинное"
+
+#: crates/oryn-core/src/tools/find.rs
+msgid "Name: Turn off Regular expressions to use * and ? as in *.txt"
+msgstr "Имя: выключите регулярные выражения, чтобы писать * и ?, как в *.txt"
+
+#: crates/oryn-core/src/tools/find.rs
+msgid "Name: {why}"
+msgstr "Имя: {why}"
+
+#: crates/oryn-core/src/tools/find.rs
+msgid "Text: {why}"
+msgstr "Текст: {why}"
+
+#: crates/oryn-core/src/tools/launch.rs
+msgid "Missing closing quote."
+msgstr "Нет закрывающей кавычки."
+
+#: crates/oryn-core/src/tools/launch.rs
+msgid "Enter a command."
+msgstr "Введите команду."
+
+#: crates/oryn-core/src/tools/launch.rs
+msgid "Enter an app name."
+msgstr "Введите название программы."
+
+#: crates/oryn-core/src/tools/tag_defs.rs
+msgid "You can have up to {count} tag."
+msgid_plural "You can have up to {count} tags."
+msgstr[0] "Можно создать не больше {count} тега."
+msgstr[1] "Можно создать не больше {count} тегов."
+msgstr[2] "Можно создать не больше {count} тегов."
+
+#: crates/oryn-core/src/tools/tag_defs.rs
+msgid "No tag named “{name}”."
+msgstr "Нет тега «{name}»."
+
+#: crates/oryn-core/src/tools/tag_defs.rs
+msgid "Enter a tag name."
+msgstr "Введите название тега."
+
+#: crates/oryn-core/src/tools/tag_defs.rs
+msgid "A tag named “{name}” already exists."
+msgstr "Тег «{name}» уже есть."
+
+#: crates/oryn-core/src/update/checksums.rs
+msgid "The release has no checksum for {file}."
+msgstr "В выпуске нет контрольной суммы для {file}."
+
+#: crates/oryn-core/src/update/checksums.rs
+msgid "The download of {file} is damaged. Its checksum doesn't match."
+msgstr "Скачанный файл {file} повреждён. Контрольная сумма не совпадает."
+
+#: crates/oryn-core/src/update/install.rs
+msgid "The download doesn't contain {file}."
+msgstr "В скачанном файле нет {file}."
+
+#: crates/oryn-core/src/update/install.rs
+msgid "Oryn.app has no name."
+msgstr "У Oryn.app нет имени."
+
+#: crates/oryn-core/src/update/install.rs
+msgid "Oryn can't write to {folder}. Update it from the release page instead."
+msgstr "Oryn не может записать в {folder}. Обновите его со страницы выпуска."
+
+#: crates/oryn-core/src/update/install.rs
+msgid "The download doesn't contain Oryn.app."
+msgstr "В скачанном файле нет Oryn.app."
+
+#: crates/oryn-core/src/update/install.rs
+msgid "The downloaded Oryn.app is incomplete."
+msgstr "Скачанный Oryn.app неполный."
+
+#: crates/oryn-core/src/update/install.rs
+msgid "Oryn couldn't move the current version aside."
+msgstr "Oryn не смог убрать текущую версию."
+
+#: crates/oryn-core/src/update/install.rs
+msgid "Oryn couldn't put the new version in place."
+msgstr "Oryn не смог установить новую версию на место."
+
+#: crates/oryn-core/src/update/install.rs
+msgid "The downloaded Oryn.app failed its code signature check."
+msgstr "Скачанный Oryn.app не прошёл проверку подписи."
+
+#: crates/oryn-core/src/update/install.rs
+msgid "{program} failed with {status}"
+msgstr "Программа {program} завершилась с ошибкой ({status})"
+
+#: crates/oryn-core/src/update/install.rs
+msgid "Oryn couldn't replace its own program file."
+msgstr "Oryn не смог заменить собственный файл программы."
+
+#: crates/oryn-core/src/update/install.rs
+msgid "The program has no name."
+msgstr "У программы нет имени."
+
+#: crates/oryn-core/src/update/install.rs
+msgid "Oryn can't write to {folder}."
+msgstr "Oryn не может записать в {folder}."
+
+#: crates/oryn-core/src/update/release.rs
+msgid "The answer is not a release."
+msgstr "Ответ сервера не похож на выпуск."
+
+#: crates/oryn-core/src/update/signature.rs
+msgid "This copy of Oryn has no release key, so it can't check updates."
+msgstr "В этой копии Oryn нет ключа выпусков, поэтому она не может проверять обновления."
+
+#: crates/oryn-core/src/update/signature.rs
+msgid "The signature of this release is wrong, so Oryn won't install it."
+msgstr "Подпись этого выпуска неверна, поэтому Oryn его не установит."
+
+#: crates/oryn-core/src/update/target.rs
+msgid "Oryn can't update itself on this processor."
+msgstr "На этом процессоре Oryn не может обновить себя."
+
+#: crates/oryn-core/src/update/target.rs
+msgid "Oryn can't update itself on this system."
+msgstr "В этой системе Oryn не может обновить себя."
+
+#: crates/oryn-core/src/update/target.rs
+msgid "Oryn updates itself only when it runs from Oryn.app."
+msgstr "Oryn обновляет себя, только если запущен из Oryn.app."
+
+#: crates/oryn-core/src/update/target.rs
+msgid "macOS is running Oryn from a temporary copy. Move Oryn to Applications, open it from there and try again."
+msgstr "macOS запустила временную копию Oryn. Переместите Oryn в «Программы», откройте оттуда и попробуйте снова."
+
+#: crates/oryn-core/src/update/target.rs
+msgid "Oryn was installed by your package manager. Update it from there."
+msgstr "Oryn установлен менеджером пакетов. Обновите его там же."
+
+#: crates/oryn-core/src/update/updater.rs
+msgid "This release has no download for your system yet."
+msgstr "Для вашей системы файла в этом выпуске пока нет."
+
+#: crates/oryn-core/src/update/updater.rs
+msgid "This release has no checksums, so Oryn can't check the download."
+msgstr "В этом выпуске нет контрольных сумм, поэтому Oryn не может проверить скачанный файл."
+
+#: crates/oryn-core/src/update/updater.rs
+msgid "This release isn't signed, so Oryn won't install it."
+msgstr "Этот выпуск не подписан, поэтому Oryn его не установит."
+
+#: crates/oryn-core/src/update/updater.rs
+msgid "Oryn couldn't download the checksums."
+msgstr "Oryn не смог скачать контрольные суммы."
+
+#: crates/oryn-core/src/update/updater.rs
+msgid "Oryn couldn't download the signature."
+msgstr "Oryn не смог скачать подпись."
+
+#: crates/oryn-core/src/update/updater.rs
+msgid "Oryn couldn't download the update."
+msgstr "Oryn не смог скачать обновление."
+
+#: crates/oryn-core/src/vfs/router.rs
+msgid "Unsafe name inside the archive: {name}"
+msgstr "Небезопасное имя внутри архива: {name}"
+
+#: crates/oryn-core/src/vfs/router.rs
+msgid "{name} is a hard link to a file outside this folder"
+msgstr "{name} — жёсткая ссылка на файл за пределами этой папки"
+
+#: crates/oryn-core/src/vfs/router.rs
+msgid "{name} and {other} would be the same file here, because this disk ignores case"
+msgstr "{name} и {other} здесь стали бы одним файлом, так как диск не различает регистр"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Keep both"
+msgstr "Оставить оба"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Replace"
+msgstr "Заменить"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Skip"
+msgstr "Пропустить"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "1 item is already in {place}"
+msgstr "1 объект уже есть в «{place}»"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "{taken} of {count} item is already in {place}"
+msgid_plural "{taken} of {count} items are already in {place}"
+msgstr[0] "{taken} из {count} объекта уже есть в «{place}»"
+msgstr[1] "{taken} из {count} объектов уже есть в «{place}»"
+msgstr[2] "{taken} из {count} объектов уже есть в «{place}»"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Choose what happens to each one."
+msgstr "Выберите, что делать с каждым."
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Choose what happens to each one. The other one will move as usual."
+msgid_plural "Choose what happens to each one. The other {count} move as usual."
+msgstr[0] "Выберите, что делать с каждым. Ещё {count} объект переместится как обычно."
+msgstr[1] "Выберите, что делать с каждым. Ещё {count} объекта переместятся как обычно."
+msgstr[2] "Выберите, что делать с каждым. Ещё {count} объектов переместятся как обычно."
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Choose what happens to each one. The other one will copy as usual."
+msgid_plural "Choose what happens to each one. The other {count} copy as usual."
+msgstr[0] "Выберите, что делать с каждым. Ещё {count} объект скопируется как обычно."
+msgstr[1] "Выберите, что делать с каждым. Ещё {count} объекта скопируются как обычно."
+msgstr[2] "Выберите, что делать с каждым. Ещё {count} объектов скопируются как обычно."
+
+#: crates/oryn-ui/src/clash.rs
+msgid "For all"
+msgstr "Для всех"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "For all files"
+msgstr "Для всех файлов"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Coming from {place}"
+msgstr "Поступает из «{place}»"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Already in {place}"
+msgstr "Уже есть в «{place}»"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Files with the same name"
+msgstr "Файлы с одинаковыми именами"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Skip all"
+msgstr "Пропустить все"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Move {count} item"
+msgid_plural "Move {count} items"
+msgstr[0] "Переместить {count} объект"
+msgstr[1] "Переместить {count} объекта"
+msgstr[2] "Переместить {count} объектов"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Copy {count} item"
+msgid_plural "Copy {count} items"
+msgstr[0] "Копировать {count} объект"
+msgstr[1] "Копировать {count} объекта"
+msgstr[2] "Копировать {count} объектов"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "What is replaced goes to the {trash}."
+msgstr "Заменённое попадёт в Корзину."
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Keep both adds a number to the new name."
+msgstr "«Оставить оба» добавит номер к новому имени."
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Newer"
+msgstr "Новее"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "What to do"
+msgstr "Что делать"
+
+#: crates/oryn-ui/src/delete.rs
+msgid "This cannot be undone."
+msgstr "Это нельзя отменить."
+
+#: crates/oryn-ui/src/delete.rs
+msgid "Everything in it is deleted too. This cannot be undone."
+msgstr "Всё содержимое тоже будет удалено. Это нельзя отменить."
+
+#: crates/oryn-ui/src/delete.rs
+msgid "Everything in the folders is deleted too. This cannot be undone."
+msgstr "Всё содержимое папок тоже будет удалено. Это нельзя отменить."
+
+#: crates/oryn-ui/src/delete.rs
+msgid "Delete permanently?"
+msgstr "Удалить навсегда?"
+
+#: crates/oryn-ui/src/delete.rs
+msgid "Delete {what} permanently?"
+msgstr "Удалить {what} навсегда?"
+
+#: crates/oryn-ui/src/delete.rs
+msgid "Delete"
+msgstr "Удалить"
+
+#: crates/oryn-ui/src/details.rs
+msgid "Size"
+msgstr "Размер"
+
+#: crates/oryn-ui/src/details.rs
+msgid "Modified"
+msgstr "Изменено"
+
+#: crates/oryn-ui/src/details.rs
+msgid "Where"
+msgstr "Папка"
+
+#: crates/oryn-ui/src/details.rs
+msgid "Details"
+msgstr "Сведения"
+
+#: crates/oryn-ui/src/details.rs
+msgid "{count} item selected"
+msgid_plural "{count} items selected"
+msgstr[0] "Выбран {count} объект"
+msgstr[1] "Выбрано {count} объекта"
+msgstr[2] "Выбрано {count} объектов"
+
+#: crates/oryn-ui/src/details.rs
+msgid "{size} in total"
+msgstr "Всего {size}"
+
+#: crates/oryn-ui/src/details.rs
+msgid "Select a file to see its preview, size and dates."
+msgstr "Выберите файл, чтобы увидеть его содержимое, размер и даты."
+
+#: crates/oryn-ui/src/details.rs
+msgid "Folder"
+msgstr "Папка"
+
 #: crates/oryn-ui/src/dialog.rs
 msgid "Cancel"
 msgstr "Отмена"
+
+#: crates/oryn-ui/src/dialog.rs
+msgid "Quit while Oryn is still working?"
+msgstr "Выйти, пока Oryn ещё работает?"
+
+#: crates/oryn-ui/src/dialog.rs
+msgid "The work stops. What is done by then stays."
+msgstr "Работа остановится. Уже сделанное сохранится."
+
+#: crates/oryn-ui/src/dialog.rs
+msgid "Quit"
+msgstr "Выйти"
+
+#: crates/oryn-ui/src/files.rs
+msgid "Name"
+msgstr "Имя"
+
+#: crates/oryn-ui/src/files.rs
+msgid "Files"
+msgstr "Файлы"
+
+#: crates/oryn-ui/src/files.rs
+msgid "The left pane"
+msgstr "Левая панель"
+
+#: crates/oryn-ui/src/files.rs
+msgid "The left pane, active"
+msgstr "Левая панель, активна"
+
+#: crates/oryn-ui/src/files.rs
+msgid "The right pane"
+msgstr "Правая панель"
+
+#: crates/oryn-ui/src/files.rs
+msgid "The right pane, active"
+msgstr "Правая панель, активна"
+
+#: crates/oryn-ui/src/files.rs
+msgid "{folder}, files on the left"
+msgstr "{folder}, файлы слева"
+
+#: crates/oryn-ui/src/files.rs
+msgid "{folder}, files on the right"
+msgstr "{folder}, файлы справа"
+
+#: crates/oryn-ui/src/files.rs
+msgid "This folder cannot be read any more"
+msgstr "Эту папку больше нельзя прочитать"
+
+#: crates/oryn-ui/src/files.rs
+msgid "Nothing here matches “{search}”"
+msgstr "Здесь нет ничего по запросу «{search}»"
+
+#: crates/oryn-ui/src/files.rs
+msgid "Press Escape to clear the search."
+msgstr "Нажмите Escape, чтобы очистить поиск."
+
+#: crates/oryn-ui/src/files.rs
+msgid "This folder is empty"
+msgstr "Эта папка пуста"
+
+#: crates/oryn-ui/src/files.rs
+msgid "No files have this tag"
+msgstr "Нет файлов с этим тегом"
+
+#: crates/oryn-ui/src/files.rs
+msgid "Press {key} to show them."
+msgstr "Нажмите {key}, чтобы показать их."
+
+#: crates/oryn-ui/src/files.rs
+msgid "All files in this folder are hidden"
+msgstr "Все файлы в этой папке скрыты"
+
+#: crates/oryn-ui/src/files.rs
+msgid "All files with this tag are hidden"
+msgstr "Все файлы с этим тегом скрыты"
+
+#: crates/oryn-ui/src/files.rs
+msgid "Descending"
+msgstr "По убыванию"
+
+#: crates/oryn-ui/src/files.rs
+msgid "Ascending"
+msgstr "По возрастанию"
+
+#: crates/oryn-ui/src/files.rs
+msgid "Hidden"
+msgstr "Скрытый"
+
+#: crates/oryn-ui/src/files.rs
+msgid "Tags: {names}"
+msgstr "Теги: {names}"
+
+#: crates/oryn-ui/src/files.rs
+msgid "In {place}"
+msgstr "В «{place}»"
+
+#: crates/oryn-ui/src/format.rs
+msgid "{size} TB"
+msgstr "{size} ТБ"
+
+#: crates/oryn-ui/src/format.rs
+msgid "{size} KB"
+msgstr "{size} КБ"
 
 #: crates/oryn-ui/src/format.rs
 msgid "{count} item"
@@ -16,3 +764,1682 @@ msgid_plural "{count} items"
 msgstr[0] "{count} объект"
 msgstr[1] "{count} объекта"
 msgstr[2] "{count} объектов"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Jan"
+msgstr "янв"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Feb"
+msgstr "фев"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Mar"
+msgstr "мар"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Apr"
+msgstr "апр"
+
+#: crates/oryn-ui/src/format.rs
+msgid "May"
+msgstr "мая"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Jun"
+msgstr "июн"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Jul"
+msgstr "июл"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Aug"
+msgstr "авг"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Sep"
+msgstr "сен"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Oct"
+msgstr "окт"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Nov"
+msgstr "ноя"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Dec"
+msgstr "дек"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Today, {time}"
+msgstr "Сегодня, {time}"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Yesterday, {time}"
+msgstr "Вчера, {time}"
+
+#: crates/oryn-ui/src/format.rs
+msgid "{day} {month}, {time}"
+msgstr "{day} {month}, {time}"
+
+#: crates/oryn-ui/src/format.rs
+msgid "{day} {month} {year}, {time}"
+msgstr "{day} {month} {year}, {time}"
+
+#: crates/oryn-ui/src/host/archives.rs
+msgid "This window does not work with archives"
+msgstr "Это окно не работает с архивами"
+
+#: crates/oryn-ui/src/host/archives.rs
+msgid "Extracting {name}"
+msgstr "Распаковка «{name}»"
+
+#: crates/oryn-ui/src/host/archives.rs
+msgid "Nothing compressed"
+msgstr "Ничего не сжато"
+
+#: crates/oryn-ui/src/host/archives.rs
+msgid "Compressing {count} item to {name}"
+msgid_plural "Compressing {count} items to {name}"
+msgstr[0] "Сжатие {count} объекта в «{name}»"
+msgstr[1] "Сжатие {count} объектов в «{name}»"
+msgstr[2] "Сжатие {count} объектов в «{name}»"
+
+#: crates/oryn-ui/src/host/archives.rs
+msgid "Compressed {count} item to {name}"
+msgid_plural "Compressed {count} items to {name}"
+msgstr[0] "Сжат {count} объект в «{name}»"
+msgstr[1] "Сжато {count} объекта в «{name}»"
+msgstr[2] "Сжато {count} объектов в «{name}»"
+
+#: crates/oryn-ui/src/host/archives.rs
+msgid "Nothing compressed. {why}"
+msgstr "Ничего не сжато. {why}"
+
+#: crates/oryn-ui/src/host/archives.rs
+msgid "it is not in the archive any more"
+msgstr "его больше нет в архиве"
+
+#: crates/oryn-ui/src/host/archives.rs
+msgid "Archive"
+msgstr "Архив"
+
+#: crates/oryn-ui/src/host/archives.rs
+msgid "it is no archive"
+msgstr "это не архив"
+
+#: crates/oryn-ui/src/host/archives.rs
+msgid "{name} was not extracted, as {why}"
+msgstr "«{name}» не распакован: {why}"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "This window does not keep it"
+msgstr "Это окно не сохраняет настройку"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "The setting stays as it was. {why}"
+msgstr "Настройка осталась прежней. {why}"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Update to {version}"
+msgstr "Обновить до {version}"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Restart to update"
+msgstr "Перезапустить для обновления"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Getting Oryn {version}. You can go on working"
+msgstr "Скачивается Oryn {version}. Можно продолжать работу"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Oryn is still working. Restart it when that is done"
+msgstr "Oryn ещё работает. Перезапустите его, когда он закончит"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Nothing was done, as the folder is not known"
+msgstr "Ничего не сделано: папка неизвестна"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "There are no files to paste"
+msgstr "Нет файлов для вставки"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "This window does not search"
+msgstr "Это окно не умеет искать"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "This window does not keep them"
+msgstr "Это окно их не сохраняет"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Added {name} to Favourites"
+msgstr "«{name}» теперь в Избранном"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Removed {name} from Favourites"
+msgstr "«{name}» больше не в Избранном"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "The Favourites stay as they were. {why}"
+msgstr "Избранное осталось прежним. {why}"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "The tags stay as they were. {why}"
+msgstr "Теги остались прежними. {why}"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Cannot open {what}: {why}"
+msgstr "Не удалось открыть {what}: {why}"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "This window does not compare files"
+msgstr "Это окно не сравнивает файлы"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Comparing two files"
+msgstr "Сравнение двух файлов"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "This window does not read files"
+msgstr "Это окно не читает файлы"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "This window knows no more about files"
+msgstr "Это окно больше ничего не знает о файлах"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Oryn {version} is in place. Restart to use it"
+msgstr "Oryn {version} установлен. Перезапустите, чтобы начать им пользоваться"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Oryn is not updated. {why}"
+msgstr "Oryn не обновлён. {why}"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "There is no such folder."
+msgstr "Такой папки нет."
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "This is a file, not a folder."
+msgstr "Это файл, а не папка."
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "There is no such folder or file."
+msgstr "Такой папки или файла нет."
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Write the whole path, such as C:\\Work."
+msgstr "Напишите полный путь, например C:\\Work."
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Write the whole path, starting with / or ~."
+msgstr "Напишите полный путь, начиная с / или ~."
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Cannot open this folder: {why}"
+msgstr "Не удалось открыть эту папку: {why}"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "File System"
+msgstr "Файловая система"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Home"
+msgstr "Домашняя папка"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Favourites"
+msgstr "Избранное"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Disks and servers"
+msgstr "Диски и серверы"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Tags"
+msgstr "Теги"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Copying {count} item to {place}"
+msgid_plural "Copying {count} items to {place}"
+msgstr[0] "Копирование {count} объекта в «{place}»"
+msgstr[1] "Копирование {count} объектов в «{place}»"
+msgstr[2] "Копирование {count} объектов в «{place}»"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Moving {count} item to {place}"
+msgid_plural "Moving {count} items to {place}"
+msgstr[0] "Перемещение {count} объекта в «{place}»"
+msgstr[1] "Перемещение {count} объектов в «{place}»"
+msgstr[2] "Перемещение {count} объектов в «{place}»"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Extracting {count} item"
+msgid_plural "Extracting {count} items"
+msgstr[0] "Распаковка {count} объекта"
+msgstr[1] "Распаковка {count} объектов"
+msgstr[2] "Распаковка {count} объектов"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Moving {count} item to the {trash}"
+msgid_plural "Moving {count} items to the {trash}"
+msgstr[0] "Перемещение {count} объекта в Корзину"
+msgstr[1] "Перемещение {count} объектов в Корзину"
+msgstr[2] "Перемещение {count} объектов в Корзину"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Undoing"
+msgstr "Отмена действия"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Nothing copied"
+msgstr "Ничего не скопировано"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Nothing moved"
+msgstr "Ничего не перемещено"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Nothing extracted"
+msgstr "Ничего не распаковано"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Nothing undone"
+msgstr "Ничего не отменено"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Copied {count} item to {place}"
+msgid_plural "Copied {count} items to {place}"
+msgstr[0] "Скопирован {count} объект в «{place}»"
+msgstr[1] "Скопировано {count} объекта в «{place}»"
+msgstr[2] "Скопировано {count} объектов в «{place}»"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Moved {count} item to {place}"
+msgid_plural "Moved {count} items to {place}"
+msgstr[0] "Перемещён {count} объект в «{place}»"
+msgstr[1] "Перемещено {count} объекта в «{place}»"
+msgstr[2] "Перемещено {count} объектов в «{place}»"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Extracted {count} item to {place}"
+msgid_plural "Extracted {count} items to {place}"
+msgstr[0] "Распакован {count} объект в «{place}»"
+msgstr[1] "Распаковано {count} объекта в «{place}»"
+msgstr[2] "Распаковано {count} объектов в «{place}»"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Extracted {count} item"
+msgid_plural "Extracted {count} items"
+msgstr[0] "Распакован {count} объект"
+msgstr[1] "Распаковано {count} объекта"
+msgstr[2] "Распаковано {count} объектов"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Moved {count} item to the {trash}"
+msgid_plural "Moved {count} items to the {trash}"
+msgstr[0] "Перемещён {count} объект в Корзину"
+msgstr[1] "Перемещено {count} объекта в Корзину"
+msgstr[2] "Перемещено {count} объектов в Корзину"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Undone {count} item"
+msgid_plural "Undone {count} items"
+msgstr[0] "Отменено для {count} объекта"
+msgstr[1] "Отменено для {count} объектов"
+msgstr[2] "Отменено для {count} объектов"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Copied {done} of {count} item to {place}"
+msgid_plural "Copied {done} of {count} items to {place}"
+msgstr[0] "Скопировано {done} из {count} объекта в «{place}»"
+msgstr[1] "Скопировано {done} из {count} объектов в «{place}»"
+msgstr[2] "Скопировано {done} из {count} объектов в «{place}»"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Moved {done} of {count} item to {place}"
+msgid_plural "Moved {done} of {count} items to {place}"
+msgstr[0] "Перемещено {done} из {count} объекта в «{place}»"
+msgstr[1] "Перемещено {done} из {count} объектов в «{place}»"
+msgstr[2] "Перемещено {done} из {count} объектов в «{place}»"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Extracted {done} of {count} item"
+msgid_plural "Extracted {done} of {count} items"
+msgstr[0] "Распаковано {done} из {count} объекта"
+msgstr[1] "Распаковано {done} из {count} объектов"
+msgstr[2] "Распаковано {done} из {count} объектов"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Moved {done} of {count} item to the {trash}"
+msgid_plural "Moved {done} of {count} items to the {trash}"
+msgstr[0] "Перемещено {done} из {count} объекта в Корзину"
+msgstr[1] "Перемещено {done} из {count} объектов в Корзину"
+msgstr[2] "Перемещено {done} из {count} объектов в Корзину"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Undone {done} of {count} item"
+msgid_plural "Undone {done} of {count} items"
+msgstr[0] "Отменено для {done} из {count} объекта"
+msgstr[1] "Отменено для {done} из {count} объектов"
+msgstr[2] "Отменено для {done} из {count} объектов"
+
+#: crates/oryn-ui/src/host/delete.rs
+msgid "Deleting {count} item"
+msgid_plural "Deleting {count} items"
+msgstr[0] "Удаление {count} объекта"
+msgstr[1] "Удаление {count} объектов"
+msgstr[2] "Удаление {count} объектов"
+
+#: crates/oryn-ui/src/host/delete.rs
+msgid "Deleted {count} item"
+msgid_plural "Deleted {count} items"
+msgstr[0] "Удалён {count} объект"
+msgstr[1] "Удалено {count} объекта"
+msgstr[2] "Удалено {count} объектов"
+
+#: crates/oryn-ui/src/host/delete.rs
+msgid "Nothing deleted"
+msgstr "Ничего не удалено"
+
+#: crates/oryn-ui/src/host/delete.rs
+msgid "Deleted only a part of {count} item"
+msgid_plural "Deleted only a part of {count} items"
+msgstr[0] "Удалена только часть {count} объекта"
+msgstr[1] "Удалена только часть {count} объектов"
+msgstr[2] "Удалена только часть {count} объектов"
+
+#: crates/oryn-ui/src/host/delete.rs
+msgid "Deleted {done} of {count} item"
+msgid_plural "Deleted {done} of {count} items"
+msgstr[0] "Удалено {done} из {count} объекта"
+msgstr[1] "Удалено {done} из {count} объектов"
+msgstr[2] "Удалено {done} из {count} объектов"
+
+#: crates/oryn-ui/src/host/delete.rs
+msgid "Deleted {done} of {count} item and a part of the rest"
+msgid_plural "Deleted {done} of {count} items and a part of the rest"
+msgstr[0] "Удалено {done} из {count} объекта и часть остального"
+msgstr[1] "Удалено {done} из {count} объектов и часть остального"
+msgstr[2] "Удалено {done} из {count} объектов и часть остального"
+
+#: crates/oryn-ui/src/host/packed.rs
+msgid "This file has {size}, which is too much to show from an archive. Copy it out first."
+msgstr "Размер файла {size}, это слишком много для просмотра из архива. Сначала скопируйте его оттуда."
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "Something else was done after that. {key} takes it back first"
+msgstr "После этого было сделано ещё что-то. Сначала отмените это: {key}"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "There is nothing to undo"
+msgstr "Отменять нечего"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "Undone"
+msgstr "Отменено"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "Undone. The copy is in the {trash}"
+msgstr "Отменено. Копия в Корзине"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "Undone. The copies are in the {trash}"
+msgstr "Отменено. Копии в Корзине"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "it is another file by now"
+msgstr "теперь это другой файл"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "there are files in it by now"
+msgstr "теперь в ней есть файлы"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "The tags did not go along. {why}"
+msgstr "Теги не перенеслись. {why}"
+
+#: crates/oryn-ui/src/host/permit.rs
+msgid "This window does not change attributes"
+msgstr "Это окно не меняет атрибуты"
+
+#: crates/oryn-ui/src/host/permit.rs
+msgid "This window does not change permissions"
+msgstr "Это окно не меняет права доступа"
+
+#: crates/oryn-ui/src/host/permit.rs
+msgid "Nothing changed"
+msgstr "Ничего не изменено"
+
+#: crates/oryn-ui/src/host/permit.rs
+msgid "Changing the attributes of {count} item"
+msgid_plural "Changing the attributes of {count} items"
+msgstr[0] "Изменение атрибутов {count} объекта"
+msgstr[1] "Изменение атрибутов {count} объектов"
+msgstr[2] "Изменение атрибутов {count} объектов"
+
+#: crates/oryn-ui/src/host/permit.rs
+msgid "Changing the permissions of {count} item"
+msgid_plural "Changing the permissions of {count} items"
+msgstr[0] "Изменение прав доступа {count} объекта"
+msgstr[1] "Изменение прав доступа {count} объектов"
+msgstr[2] "Изменение прав доступа {count} объектов"
+
+#: crates/oryn-ui/src/host/permit.rs
+msgid "Changed the attributes of {count} item"
+msgid_plural "Changed the attributes of {count} items"
+msgstr[0] "Изменены атрибуты {count} объекта"
+msgstr[1] "Изменены атрибуты {count} объектов"
+msgstr[2] "Изменены атрибуты {count} объектов"
+
+#: crates/oryn-ui/src/host/permit.rs
+msgid "Changed the permissions of {count} item"
+msgid_plural "Changed the permissions of {count} items"
+msgstr[0] "Изменены права доступа {count} объекта"
+msgstr[1] "Изменены права доступа {count} объектов"
+msgstr[2] "Изменены права доступа {count} объектов"
+
+#: crates/oryn-ui/src/host/permit.rs
+msgid "Changed the attributes of {done} of {count} item"
+msgid_plural "Changed the attributes of {done} of {count} items"
+msgstr[0] "Атрибуты изменены у {done} из {count} объекта"
+msgstr[1] "Атрибуты изменены у {done} из {count} объектов"
+msgstr[2] "Атрибуты изменены у {done} из {count} объектов"
+
+#: crates/oryn-ui/src/host/permit.rs
+msgid "Changed the permissions of {done} of {count} item"
+msgid_plural "Changed the permissions of {done} of {count} items"
+msgstr[0] "Права доступа изменены у {done} из {count} объекта"
+msgstr[1] "Права доступа изменены у {done} из {count} объектов"
+msgstr[2] "Права доступа изменены у {done} из {count} объектов"
+
+#: crates/oryn-ui/src/host/read.rs
+msgid "This picture cannot be shown"
+msgstr "Это изображение нельзя показать"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "the original could not be removed. {why}"
+msgstr "не удалось удалить оригинал. {why}"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "{words}, and {more} more"
+msgstr "{words} и ещё {more}"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "a folder cannot go into itself"
+msgstr "папку нельзя поместить в неё саму"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "it is in the folder it would replace"
+msgstr "он лежит в папке, которую должен заменить"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "{why}. The file that it was to replace is in the {trash}"
+msgstr "{why}. Файл, который он должен был заменить, в Корзине"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "{why}. The file that was replaced is in the {trash}"
+msgstr "{why}. Заменённый файл в Корзине"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "Made the folder {name}"
+msgstr "Создана папка «{name}»"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "Cannot make {name}: {why}"
+msgstr "Не удалось создать «{name}»: {why}"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "Renaming {count} item"
+msgid_plural "Renaming {count} items"
+msgstr[0] "Переименование {count} объекта"
+msgstr[1] "Переименование {count} объектов"
+msgstr[2] "Переименование {count} объектов"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "Renamed {old} to {new}"
+msgstr "«{old}» переименован в «{new}»"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "Renamed {count} item"
+msgid_plural "Renamed {count} items"
+msgstr[0] "Переименован {count} объект"
+msgstr[1] "Переименовано {count} объекта"
+msgstr[2] "Переименовано {count} объектов"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "Nothing renamed"
+msgstr "Ничего не переименовано"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "{count} item kept a new name"
+msgid_plural "{count} items kept a new name"
+msgstr[0] "{count} объект остался с новым именем"
+msgstr[1] "{count} объекта остались с новыми именами"
+msgstr[2] "{count} объектов остались с новыми именами"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "it is not there any more"
+msgstr "его там больше нет"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "there is no permission for it"
+msgstr "нет прав доступа"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "the name is taken"
+msgstr "имя занято"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "the disk is full"
+msgstr "диск заполнен"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "there is something new in it"
+msgstr "в ней появилось что-то новое"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "the disk cannot be written to"
+msgstr "на этот диск нельзя записывать"
+
+#: crates/oryn-ui/src/host/worker.rs
+msgid "It was not finished, as something in Oryn went wrong"
+msgstr "Работа не закончена: в Oryn произошла ошибка"
+
+#: crates/oryn-ui/src/host/worker.rs
+msgid "The last thing is still being done. Stop ends it"
+msgstr "Последнее действие ещё выполняется. «Стоп» прервёт его"
+
+#: crates/oryn-ui/src/host/worker.rs
+msgid "Nothing was done: {why}"
+msgstr "Ничего не сделано: {why}"
+
+#: crates/oryn-ui/src/host/worker.rs
+msgid "{words}. {more} more to do"
+msgstr "{words}. В очереди ещё {more}"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "7-Zip archive"
+msgstr "Архив 7-Zip"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Application"
+msgstr "Программа"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "BMP image"
+msgstr "Изображение BMP"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Bzip2 archive"
+msgstr "Архив Bzip2"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Style sheet"
+msgstr "Таблица стилей"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "CSV table"
+msgstr "Таблица CSV"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Word document"
+msgstr "Документ Word"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "GIF image"
+msgstr "Изображение GIF"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Gzip archive"
+msgstr "Архив Gzip"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "HEIC photo"
+msgstr "Фото HEIC"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "HEIF photo"
+msgstr "Фото HEIF"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "HTML page"
+msgstr "Страница HTML"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "JPEG photo"
+msgstr "Фото JPEG"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "JavaScript source"
+msgstr "Код JavaScript"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "JSON text"
+msgstr "Текст JSON"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Keynote presentation"
+msgstr "Презентация Keynote"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Lock file"
+msgstr "Файл блокировки"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Audio"
+msgstr "Аудио"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Markdown text"
+msgstr "Текст Markdown"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "QuickTime movie"
+msgstr "Видео QuickTime"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "MP3 audio"
+msgstr "Аудио MP3"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "MPEG-4 movie"
+msgstr "Видео MPEG-4"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Font"
+msgstr "Шрифт"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "PDF document"
+msgstr "Документ PDF"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "PNG image"
+msgstr "Изображение PNG"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "PowerPoint presentation"
+msgstr "Презентация PowerPoint"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Rust source"
+msgstr "Код Rust"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "SVG image"
+msgstr "Изображение SVG"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Swift source"
+msgstr "Код Swift"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Tar archive"
+msgstr "Архив Tar"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "TIFF image"
+msgstr "Изображение TIFF"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "TOML text"
+msgstr "Текст TOML"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Plain text"
+msgstr "Простой текст"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "XZ archive"
+msgstr "Архив XZ"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Zstandard archive"
+msgstr "Архив Zstandard"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "WebP image"
+msgstr "Изображение WebP"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Excel workbook"
+msgstr "Книга Excel"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "ZIP archive"
+msgstr "Архив ZIP"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "File"
+msgstr "Файл"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "{kind} file"
+msgstr "Файл {kind}"
+
+#: crates/oryn-ui/src/kit.rs
+msgid "Only some of the files have it"
+msgstr "Есть только у части файлов"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Selected files"
+msgstr "Выбранные файлы"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Open"
+msgstr "Открыть"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Quick View"
+msgstr "Быстрый просмотр"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Copy to…"
+msgstr "Копировать в…"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Move to…"
+msgstr "Переместить в…"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Copy"
+msgstr "Копировать"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Cut"
+msgstr "Вырезать"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Rename"
+msgstr "Переименовать"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Tags…"
+msgstr "Теги…"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Compare files"
+msgstr "Сравнить файлы"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Extract here"
+msgstr "Распаковать сюда"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Compress"
+msgstr "Сжать"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Compress as…"
+msgstr "Сжать как…"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Move to {trash}"
+msgstr "Переместить в Корзину"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Delete permanently…"
+msgstr "Удалить навсегда…"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Properties"
+msgstr "Свойства"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Show in Folder"
+msgstr "Показать в папке"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Results"
+msgstr "Результаты"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "List"
+msgstr "Список"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Grid"
+msgstr "Сетка"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Select all"
+msgstr "Выбрать всё"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Search in all folders below…"
+msgstr "Искать во всех вложенных папках…"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "New folder"
+msgstr "Новая папка"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Paste"
+msgstr "Вставить"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Hide hidden files"
+msgstr "Не показывать скрытые файлы"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Show hidden files"
+msgstr "Показать скрытые файлы"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Favourite"
+msgstr "Избранная папка"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Remove from Favourites"
+msgstr "Убрать из Избранного"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Add to Favourites"
+msgstr "Добавить в Избранное"
+
+#: crates/oryn-ui/src/names.rs
+msgid "It needs a name."
+msgstr "Нужно имя."
+
+#: crates/oryn-ui/src/names.rs
+msgid "A name cannot have any of / \\ : * ? \" < > | in it."
+msgstr "В имени не может быть знаков / \\ : * ? \" < > |."
+
+#: crates/oryn-ui/src/names.rs
+msgid "A name cannot have a / in it."
+msgstr "В имени не может быть знака /."
+
+#: crates/oryn-ui/src/names.rs
+msgid "The system keeps this name for itself."
+msgstr "Это имя занято системой."
+
+#: crates/oryn-ui/src/names.rs
+msgid "A name that starts with a dot would hide it."
+msgstr "С точкой в начале имени объект станет скрытым."
+
+#: crates/oryn-ui/src/names.rs
+msgid "A name cannot end with a dot or a space."
+msgstr "Имя не может заканчиваться точкой или пробелом."
+
+#: crates/oryn-ui/src/names.rs
+msgid "Windows keeps this name for itself."
+msgstr "Это имя занято системой Windows."
+
+#: crates/oryn-ui/src/names.rs
+msgid "The name is too long."
+msgstr "Имя слишком длинное."
+
+#: crates/oryn-ui/src/names.rs
+msgid "This name is taken."
+msgstr "Это имя занято."
+
+#: crates/oryn-ui/src/names.rs
+msgid "Create"
+msgstr "Создать"
+
+#: crates/oryn-ui/src/pack.rs
+msgctxt "compression"
+msgid "Fast"
+msgstr "Быстрое"
+
+#: crates/oryn-ui/src/pack.rs
+msgctxt "compression"
+msgid "Normal"
+msgstr "Обычное"
+
+#: crates/oryn-ui/src/pack.rs
+msgctxt "compression"
+msgid "Smallest"
+msgstr "Сильное"
+
+#: crates/oryn-ui/src/pack.rs
+msgid "Compress {count} item"
+msgid_plural "Compress {count} items"
+msgstr[0] "Сжать {count} объект"
+msgstr[1] "Сжать {count} объекта"
+msgstr[2] "Сжать {count} объектов"
+
+#: crates/oryn-ui/src/pack.rs
+msgid "Format"
+msgstr "Формат"
+
+#: crates/oryn-ui/src/pack.rs
+msgid "Compression"
+msgstr "Сжатие"
+
+#: crates/oryn-ui/src/panels.rs
+msgid "Date"
+msgstr "Дата"
+
+#: crates/oryn-ui/src/panels.rs
+msgid "Hide"
+msgstr "Скрыть"
+
+#: crates/oryn-ui/src/panels.rs
+msgid "Show"
+msgstr "Показать"
+
+#: crates/oryn-ui/src/panels.rs
+msgid "Icon size"
+msgstr "Размер значков"
+
+#: crates/oryn-ui/src/panels.rs
+msgid "Row height"
+msgstr "Высота строк"
+
+#: crates/oryn-ui/src/panels.rs
+msgid "Sort by"
+msgstr "Сортировка"
+
+#: crates/oryn-ui/src/panels.rs
+msgid "Hidden files"
+msgstr "Скрытые файлы"
+
+#: crates/oryn-ui/src/panels.rs
+msgid "View"
+msgstr "Вид"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Counting…"
+msgstr "Подсчёт…"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "{count} file"
+msgid_plural "{count} files"
+msgstr[0] "{count} файл"
+msgstr[1] "{count} файла"
+msgstr[2] "{count} файлов"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "{count} folder"
+msgid_plural "{count} folders"
+msgstr[0] "{count} папка"
+msgstr[1] "{count} папки"
+msgstr[2] "{count} папок"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "{count} link"
+msgid_plural "{count} links"
+msgstr[0] "{count} ссылка"
+msgstr[1] "{count} ссылки"
+msgstr[2] "{count} ссылок"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "{count} byte"
+msgid_plural "{count} bytes"
+msgstr[0] "{count} байт"
+msgstr[1] "{count} байта"
+msgstr[2] "{count} байт"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Link"
+msgstr "Ссылка"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Contains"
+msgstr "Содержит"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Leads to"
+msgstr "Ведёт к"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Created"
+msgstr "Создано"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Properties of {name}"
+msgstr "Свойства: {name}"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Close"
+msgstr "Закрыть"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Several folders"
+msgstr "Несколько папок"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "{size} so far"
+msgstr "Пока {size}"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "At least {size}"
+msgstr "Не менее {size}"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Not all of it can be read"
+msgstr "Прочитать удалось не всё"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Other disks in it are not counted"
+msgstr "Другие диски внутри не учтены"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Nothing"
+msgstr "Ничего"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Change"
+msgstr "Изменить"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Type three digits from 0 to 7"
+msgstr "Введите три цифры от 0 до 7"
+
+#: crates/oryn-ui/src/quick.rs
+msgid "Source"
+msgstr "Исходник"
+
+#: crates/oryn-ui/src/quick.rs
+msgid "Bytes"
+msgstr "Байты"
+
+#: crates/oryn-ui/src/quick.rs
+msgid "{name} is not here any more"
+msgstr "«{name}» здесь больше нет"
+
+#: crates/oryn-ui/src/quick.rs
+msgid "This file is empty"
+msgstr "Этот файл пуст"
+
+#: crates/oryn-ui/src/quick.rs
+msgid "This is the beginning: the first {some} of {all}"
+msgstr "Это начало: первые {some} из {all}"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "As is"
+msgstr "Как есть"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "lower"
+msgstr "строчные"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "UPPER"
+msgstr "ПРОПИСНЫЕ"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "Rename {count} item"
+msgid_plural "Rename {count} items"
+msgstr[0] "Переименовать {count} объект"
+msgstr[1] "Переименовать {count} объекта"
+msgstr[2] "Переименовать {count} объектов"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "Find"
+msgstr "Найти"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "Replace with"
+msgstr "Заменить на"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "Add before the name"
+msgstr "Добавить перед именем"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "Number the files"
+msgstr "Пронумеровать файлы"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "Letters"
+msgstr "Буквы"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "Now"
+msgstr "Сейчас"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "After"
+msgstr "Станет"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "Nothing changes yet."
+msgstr "Пока ничего не меняется."
+
+#: crates/oryn-ui/src/rename.rs
+msgid "Undo brings the old names back."
+msgstr "«Отменить» вернёт старые имена."
+
+#: crates/oryn-ui/src/rename.rs
+msgid "{count} item would get a name that is taken or not allowed."
+msgid_plural "{count} items would get a name that is taken or not allowed."
+msgstr[0] "{count} объект получил бы занятое или недопустимое имя."
+msgstr[1] "{count} объекта получили бы занятые или недопустимые имена."
+msgstr[2] "{count} объектов получили бы занятые или недопустимые имена."
+
+#: crates/oryn-ui/src/results.rs
+msgid "Searching… {words}"
+msgstr "Поиск… {words}"
+
+#: crates/oryn-ui/src/results.rs
+msgid "Stopped early. {words}"
+msgstr "Остановлено раньше времени. {words}"
+
+#: crates/oryn-ui/src/results.rs
+msgid "The search failed. {words}"
+msgstr "Поиск не удался. {words}"
+
+#: crates/oryn-ui/src/results.rs
+msgid "Too many to show them all"
+msgstr "Слишком много, чтобы показать все"
+
+#: crates/oryn-ui/src/results.rs
+msgid "{count} item could not be read"
+msgid_plural "{count} items could not be read"
+msgstr[0] "Не удалось прочитать {count} объект"
+msgstr[1] "Не удалось прочитать {count} объекта"
+msgstr[2] "Не удалось прочитать {count} объектов"
+
+#: crates/oryn-ui/src/results.rs
+msgid "Searching…"
+msgstr "Поиск…"
+
+#: crates/oryn-ui/src/results.rs
+msgid "The search failed"
+msgstr "Поиск не удался"
+
+#: crates/oryn-ui/src/results.rs
+msgid "Stopped before anything was found"
+msgstr "Остановлено до первой находки"
+
+#: crates/oryn-ui/src/results.rs
+msgid "Nothing was found"
+msgstr "Ничего не найдено"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Also set, and kept: {names}"
+msgstr "Ещё заданы и сохранятся: {names}"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Read-only"
+msgstr "Только чтение"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Attributes"
+msgstr "Атрибуты"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Owner"
+msgstr "Владелец"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Group"
+msgstr "Группа"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Others"
+msgstr "Остальные"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Read"
+msgstr "Чтение"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Write"
+msgstr "Запись"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Execute"
+msgstr "Запуск"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Folders in it get the same permissions. Files in it never gain execute, and links in it stay as they are."
+msgstr "Вложенные папки получат те же права. Файлы внутри никогда не получат право запуска, а ссылки останутся как есть."
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Read-only does not protect what is in a folder."
+msgstr "«Только чтение» не защищает содержимое папки."
+
+#: crates/oryn-ui/src/rights.rs
+msgid "The selected links stay as they are."
+msgstr "Выбранные ссылки останутся как есть."
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Octal"
+msgstr "Восьмеричные"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Apply to the contents"
+msgstr "Применить к содержимому"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Mixed"
+msgstr "Разные"
+
+#: crates/oryn-ui/src/search.rs
+msgid "Search: {words}"
+msgstr "Поиск: {words}"
+
+#: crates/oryn-ui/src/search.rs
+msgid "Subfolders"
+msgstr "Вложенные папки"
+
+#: crates/oryn-ui/src/search.rs
+msgid "Match case"
+msgstr "Учитывать регистр"
+
+#: crates/oryn-ui/src/search.rs
+msgid "Regular expressions"
+msgstr "Регулярные выражения"
+
+#: crates/oryn-ui/src/search.rs
+msgid "Search in {folder}"
+msgstr "Поиск в «{folder}»"
+
+#: crates/oryn-ui/src/search.rs
+msgid "Any of these words, or *.txt"
+msgstr "Любое из этих слов или *.txt"
+
+#: crates/oryn-ui/src/search.rs
+msgid "In text files up to 20 MB"
+msgstr "В текстовых файлах до 20 МБ"
+
+#: crates/oryn-ui/src/search.rs
+msgid "Text in the file"
+msgstr "Текст в файле"
+
+#: crates/oryn-ui/src/search.rs
+msgid ">10 MB, or 1 MB..5 MB"
+msgstr ">10 МБ или 1 МБ..5 МБ"
+
+#: crates/oryn-ui/src/search.rs
+msgid "7d for a week, or >2026-11-01"
+msgstr "7d за неделю или >2026-11-01"
+
+#: crates/oryn-ui/src/search.rs
+msgctxt "button"
+msgid "Search"
+msgstr "Найти"
+
+#: crates/oryn-ui/src/send.rs
+msgid "Choose…"
+msgstr "Выбрать…"
+
+#: crates/oryn-ui/src/send.rs
+msgid "Looking for the folder…"
+msgstr "Поиск папки…"
+
+#: crates/oryn-ui/src/send.rs
+msgid "It needs a folder."
+msgstr "Нужна папка."
+
+#: crates/oryn-ui/src/send.rs
+msgid "Move"
+msgstr "Переместить"
+
+#: crates/oryn-ui/src/send.rs
+msgid "Move {count} item to"
+msgid_plural "Move {count} items to"
+msgstr[0] "Переместить {count} объект в"
+msgstr[1] "Переместить {count} объекта в"
+msgstr[2] "Переместить {count} объектов в"
+
+#: crates/oryn-ui/src/send.rs
+msgid "Copy {count} item to"
+msgid_plural "Copy {count} items to"
+msgstr[0] "Копировать {count} объект в"
+msgstr[1] "Копировать {count} объекта в"
+msgstr[2] "Копировать {count} объектов в"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Top"
+msgstr "Сверху"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Bottom"
+msgstr "Снизу"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Left"
+msgstr "Слева"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Right"
+msgstr "Справа"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Language"
+msgstr "Язык"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "What Oryn is written in."
+msgstr "На каком языке показан Oryn."
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Look for updates"
+msgstr "Проверять обновления"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "When Oryn starts, and every four hours while it is open."
+msgstr "При запуске Oryn и каждые четыре часа, пока он открыт."
+
+#: crates/oryn-ui/src/settings.rs
+msgid "This Oryn does not look for updates. It never does while the environment variable ORYN_NO_UPDATE_CHECK is set."
+msgstr "Этот Oryn не проверяет обновления. Так всегда, пока задана переменная среды ORYN_NO_UPDATE_CHECK."
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Compare files with"
+msgstr "Чем сравнивать файлы"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Opens two files that differ."
+msgstr "Открывает два файла, если они различаются."
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Oryn is looking for programs."
+msgstr "Oryn ищет программы."
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Oryn found no program. You can enter a command."
+msgstr "Oryn не нашёл программу. Можно ввести команду."
+
+#: crates/oryn-ui/src/settings.rs
+msgid "The two files come at its end."
+msgstr "Два файла добавятся в её конец."
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Position"
+msgstr "Положение"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Where the buttons of the toolbar are. The path and the search do not move with them."
+msgstr "Где находятся кнопки панели инструментов. Путь и поиск не перемещаются вместе с ними."
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Show shortcuts"
+msgstr "Показывать сочетания клавиш"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "On the buttons of the toolbar that have one."
+msgstr "На кнопках панели инструментов, у которых они есть."
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Path bar in each pane"
+msgstr "Строка пути в каждой панели"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "With two panes, each has its own path above its files. The search stays at the top."
+msgstr "Если панелей две, у каждой свой путь над файлами. Поиск остаётся сверху."
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Settings"
+msgstr "Настройки"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "As the system ({language})"
+msgstr "Как в системе ({language})"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Command"
+msgstr "Команда"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Save"
+msgstr "Сохранить"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Automatic"
+msgstr "Автоматически"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "None found"
+msgstr "Не найдено"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Automatic ({program})"
+msgstr "Автоматически ({program})"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "{program} (not found)"
+msgstr "{program} (не найдена)"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Own command"
+msgstr "Своя команда"
+
+#: crates/oryn-ui/src/sidebar.rs
+msgid "Hide sidebar"
+msgstr "Скрыть боковую панель"
+
+#: crates/oryn-ui/src/sidebar.rs
+msgid "Places"
+msgstr "Места"
+
+#: crates/oryn-ui/src/status.rs
+msgid "Clear"
+msgstr "Очистить"
+
+#: crates/oryn-ui/src/status.rs
+msgid "Show all"
+msgstr "Показать все"
+
+#: crates/oryn-ui/src/status.rs
+msgid "Undo"
+msgstr "Отменить"
+
+#: crates/oryn-ui/src/status.rs
+msgid "Stop"
+msgstr "Стоп"
+
+#: crates/oryn-ui/src/status.rs
+msgid "Stop search"
+msgstr "Остановить поиск"
+
+#: crates/oryn-ui/src/status.rs
+msgid "{some} of {all} selected"
+msgstr "Выбрано {some} из {all}"
+
+#: crates/oryn-ui/src/strip.rs
+msgid "Tabs"
+msgstr "Вкладки"
+
+#: crates/oryn-ui/src/strip.rs
+msgid "New tab"
+msgstr "Новая вкладка"
+
+#: crates/oryn-ui/src/strip.rs
+msgid "Show sidebar"
+msgstr "Показать боковую панель"
+
+#: crates/oryn-ui/src/strip.rs
+msgid "Close {tab}"
+msgstr "Закрыть {tab}"
+
+#: crates/oryn-ui/src/system.rs
+msgid "Recycle Bin"
+msgstr "Корзина"
+
+#: crates/oryn-ui/src/system.rs
+msgid "Trash"
+msgstr "Корзина"
+
+#: crates/oryn-ui/src/title_bar.rs
+msgid "Window"
+msgstr "Окно"
+
+#: crates/oryn-ui/src/title_bar.rs
+msgid "Minimize"
+msgstr "Свернуть"
+
+#: crates/oryn-ui/src/title_bar.rs
+msgid "Close window"
+msgstr "Закрыть окно"
+
+#: crates/oryn-ui/src/title_bar.rs
+msgid "Restore"
+msgstr "Восстановить"
+
+#: crates/oryn-ui/src/title_bar.rs
+msgid "Maximize"
+msgstr "Развернуть"
+
+#: crates/oryn-ui/src/toolbar.rs
+msgid "Results in"
+msgstr "Результаты в"
+
+#: crates/oryn-ui/src/toolbar.rs
+msgid "{what} on the left"
+msgstr "{what} слева"
+
+#: crates/oryn-ui/src/toolbar.rs
+msgid "{what} on the right"
+msgstr "{what} справа"
+
+#: crates/oryn-ui/src/toolbar.rs
+msgid "Back"
+msgstr "Назад"
+
+#: crates/oryn-ui/src/toolbar.rs
+msgid "Forward"
+msgstr "Вперёд"
+
+#: crates/oryn-ui/src/toolbar.rs
+msgid "Search"
+msgstr "Поиск"
+
+#: crates/oryn-ui/src/toolbar.rs
+msgid "Search the results"
+msgstr "Поиск в результатах"
+
+#: crates/oryn-ui/src/toolbar.rs
+msgid "Search {folder}"
+msgstr "Поиск: {folder}"
+
+#: crates/oryn-ui/src/toolbar.rs
+msgid "Path"
+msgstr "Путь"
+
+#: crates/oryn-ui/src/toolbar.rs
+msgid "Type a path"
+msgstr "Введите путь"
+
+#: crates/oryn-ui/src/tools.rs
+msgid "New"
+msgstr "Создать"
+
+#: crates/oryn-ui/src/tools.rs
+msgid "Two panes"
+msgstr "Две панели"
+
+#: crates/oryn-ui/src/tools.rs
+msgid "Toolbar"
+msgstr "Панель инструментов"
+
+#: crates/oryn-ui/src/tools.rs
+msgid "View: {name}"
+msgstr "Вид: {name}"
+
+#: crates/oryn-ui/src/troubles.rs
+msgid "{count} item had problems"
+msgid_plural "{count} items had problems"
+msgstr[0] "Проблемы с {count} объектом"
+msgstr[1] "Проблемы с {count} объектами"
+msgstr[2] "Проблемы с {count} объектами"
+
+#: crates/oryn-ui/src/troubles.rs
+msgid "The first {some} are listed"
+msgstr "Показаны первые {some}"
+
+#: crates/oryn-ui/src/view.rs
+msgctxt "rows"
+msgid "Compact"
+msgstr "Низкая"
+
+#: crates/oryn-ui/src/view.rs
+msgctxt "rows"
+msgid "Normal"
+msgstr "Обычная"
+
+#: crates/oryn-ui/src/view.rs
+msgctxt "rows"
+msgid "Roomy"
+msgstr "Высокая"
+
+#: crates/oryn-ui/src/window.rs
+msgid "{name} is not in this folder any more"
+msgstr "«{name}» больше нет в этой папке"
+
+#: crates/oryn-ui/src/window.rs
+msgid "The window is too narrow for two panes"
+msgstr "Окно слишком узкое для двух панелей"
+
+#: crates/oryn-ui/src/window.rs
+msgid "Two panes need an open folder"
+msgstr "Для двух панелей нужна открытая папка"
+
+#: crates/oryn-ui/src/window.rs
+msgid "Select one folder for the Favourites"
+msgstr "Выберите одну папку для Избранного"
+
+#: crates/oryn-ui/src/window.rs
+msgid "Search again to find hidden files or to leave them out"
+msgstr "Повторите поиск, чтобы найти скрытые файлы или исключить их"
+
+#: crates/oryn-ui/src/window/carry.rs
+msgid "Files cannot be put here"
+msgstr "Сюда нельзя поместить файлы"
+
+#: crates/oryn-ui/src/window/carry.rs
+msgid "Move {what} to {place}"
+msgstr "Переместить {what} в «{place}»"
+
+#: crates/oryn-ui/src/window/carry.rs
+msgid "Copy {what} to {place}"
+msgstr "Копировать {what} в «{place}»"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "This works in a folder, not in the results of a search. Show in Folder goes to the folder of a file"
+msgstr "Это работает в папке, а не в результатах поиска. «Показать в папке» открывает папку файла"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "This does not work in an archive. Copy the files out first"
+msgstr "В архиве это не работает. Сначала скопируйте файлы оттуда"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "{count} item is ready to move"
+msgid_plural "{count} items are ready to move"
+msgstr[0] "{count} объект готов к перемещению"
+msgstr[1] "{count} объекта готовы к перемещению"
+msgstr[2] "{count} объектов готовы к перемещению"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "{count} item is ready to paste"
+msgid_plural "{count} items are ready to paste"
+msgstr[0] "{count} объект готов к вставке"
+msgstr[1] "{count} объекта готовы к вставке"
+msgstr[2] "{count} объектов готовы к вставке"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "Only files of one folder can be compressed together"
+msgstr "Вместе можно сжать только файлы из одной папки"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "Folders open one at a time"
+msgstr "Папки открываются по одной"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "At most {most} files open at once"
+msgstr "Одновременно можно открыть не больше {most} файлов"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "Select one file to show it in its folder"
+msgstr "Выберите один файл, чтобы показать его в папке"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "Open a folder to search in it"
+msgstr "Откройте папку, чтобы искать в ней"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "Only files of one folder can be renamed together"
+msgstr "Вместе можно переименовать только файлы из одной папки"
+
+#: crates/oryn-ui/src/window/quick.rs
+msgid "Reading…"
+msgstr "Чтение…"

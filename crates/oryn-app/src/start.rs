@@ -13,6 +13,7 @@ use oryn_core::tools::find::{self, FindQuery, Finder};
 use oryn_core::update::{Plan, Release};
 use oryn_ui::host::{self, Hunt, KeepPictures, Look, Newer, Start};
 use oryn_ui::{Hit, Search, Searched, Setting};
+use oryn_words::{Language, tr};
 
 use crate::archives::DiskArchives;
 use crate::pictures::SavedPictures;
@@ -30,15 +31,17 @@ pub fn run() -> ! {
         pins: pins(),
         pin: Some(Box::new(pin)),
         find: Some(Box::new(find)),
-        ..start(Settings::load(), can_look)
+        ..start(Settings::load(), sys_locale::get_locales(), can_look)
     })
 }
 
-fn start(settings: Settings, can_look: bool) -> Start {
+fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look: bool) -> Start {
     Start {
         last: settings.left.map(PathBuf::from),
         updates: can_look.then(|| look_in(Arc::new(GitHubUpdates::default()))),
         settings: oryn_ui::Settings {
+            language: settings.language.as_deref().and_then(Language::of_code),
+            system_language: Language::first_of(system),
             updates: can_look.then_some(settings.check_updates),
             compare: shown_comparer(settings.compare_with),
             comparers: None,
@@ -68,6 +71,7 @@ fn set(setting: &Setting) -> Result<(), String> {
 
 fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
     match setting {
+        Setting::Language(language) => Settings::save_language(file, language.map(Language::code)),
         Setting::Updates(on) => Settings::save_check_updates(file, *on),
         Setting::Compare(with) => {
             if let oryn_ui::Comparer::Command(line) = with {
@@ -134,16 +138,25 @@ fn compare([left, right]: &[PathBuf; 2], with: &Comparer, places: impl Fn() -> P
             .ok_or_else(|| tr!("Choose a program to open them with in Settings").into()),
         Comparer::Program(name) => (places().programs().into_iter())
             .find(|program| program.name == *name)
-            .ok_or_else(|| format!("{name} was not found. Choose a program in Settings")),
+            .ok_or_else(|| {
+                tr!(
+                    "{name} was not found. Choose a program in Settings",
+                    name = name
+                )
+            }),
     };
     let started = program.and_then(|program| match program.start(left, right) {
-        Ok(()) => Ok(format!("Opening them in {}", program.name)),
-        Err(why) => Err(plain_error(&format!(
-            "Cannot start {}: {why}",
-            program.name
+        Ok(()) => Ok(tr!("Opening them in {name}", name = program.name)),
+        Err(why) => Err(plain_error(&tr!(
+            "Cannot start {name}: {why}",
+            name = program.name,
+            why = why
         ))),
     });
-    format!("The files differ. {}", started.unwrap_or_else(|why| why))
+    tr!(
+        "The files differ. {then}",
+        then = started.unwrap_or_else(|why| why)
+    )
 }
 
 fn pins() -> Option<Vec<PathBuf>> {
@@ -366,6 +379,29 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn the_language_is_the_one_that_was_chosen_and_else_that_of_the_system() {
+        let room = Room::new("language");
+        let file = room.0.join("settings.json");
+        let shown = |system: &[&str]| {
+            let system = system.iter().map(|code| code.to_string());
+            start(Settings::load_from(&file), system, true).settings
+        };
+        assert_eq!(shown(&["ru-RU", "en-US"]).speaks(), Language::RUSSIAN);
+        assert_eq!(shown(&["xx"]).speaks(), Language::ENGLISH);
+        for (chosen, speaks) in [
+            (Some(Language::ENGLISH), Language::ENGLISH),
+            (Some(Language::RUSSIAN), Language::RUSSIAN),
+            (None, Language::RUSSIAN),
+        ] {
+            change_setting(&file, &Setting::Language(chosen)).expect("it is kept");
+            let shown = shown(&["ru"]);
+            assert_eq!((shown.language, shown.speaks()), (chosen, speaks));
+        }
+        std::fs::write(&file, r#"{"language": "xx"}"#).expect("a file");
+        assert_eq!(shown(&["ru"]).speaks(), Language::RUSSIAN);
+    }
+
+    #[test]
     fn a_change_of_the_settings_keeps_what_another_window_saved() {
         let room = Room::new("two-settings");
         let file = room.0.join("settings.json");
@@ -396,7 +432,7 @@ pub(crate) mod tests {
                 check_updates: on,
                 ..Settings::default()
             };
-            let start = start(saved, true);
+            let start = start(saved, [], true);
             assert_eq!(start.settings.updates, Some(on));
             assert!(start.updates.is_some() && start.set.is_some());
             assert!(start.read.is_some() && start.examine.is_some() && start.permit.is_some());
@@ -415,7 +451,7 @@ pub(crate) mod tests {
         assert_eq!(error.to_string(), "Missing closing quote.");
         assert!(!file.exists());
         change("mydiff -x").expect("it is kept");
-        let shown = start(Settings::load_from(&file), true).settings.compare;
+        let shown = start(Settings::load_from(&file), [], true).settings.compare;
         assert_eq!(shown, oryn_ui::Comparer::Command("mydiff -x".into()));
         for with in [
             oryn_ui::Comparer::Program("Meld".into()),
@@ -423,7 +459,7 @@ pub(crate) mod tests {
         ] {
             change_setting(&file, &Setting::Compare(with.clone())).expect("it is kept");
             assert_eq!(
-                start(Settings::load_from(&file), true).settings.compare,
+                start(Settings::load_from(&file), [], true).settings.compare,
                 with
             );
         }
@@ -452,7 +488,7 @@ pub(crate) mod tests {
         let no_look = || -> Places { panic!("it needs no program") };
         let say = |files| compare(&files, &Comparer::Automatic, no_look);
         std::fs::write(&b, "a.txt").expect("a file");
-        assert_eq!(say([a.clone(), b]), tr!("The two files are the same"));
+        assert_eq!(say([a.clone(), b]), "The two files are the same");
         let gone = say([a, room.0.join("gone.txt")]);
         assert!(gone.starts_with("Cannot read gone.txt: "), "{gone}");
         assert!(!gone.contains("os error"), "{gone}");
@@ -465,7 +501,7 @@ pub(crate) mod tests {
         for (with, why) in [
             (
                 Comparer::Automatic,
-                tr!("Choose a program to open them with in Settings"),
+                "Choose a program to open them with in Settings",
             ),
             (
                 Comparer::Program("Meld".into()),
@@ -537,7 +573,7 @@ pub(crate) mod tests {
     fn a_place_that_the_old_window_saved_is_shown_and_a_new_one_is_saved_the_same_way() {
         let room = Room::new("toolbar");
         let file = room.0.join("settings.json");
-        let shown = || start(Settings::load_from(&file), true).settings.toolbar;
+        let shown = || start(Settings::load_from(&file), [], true).settings.toolbar;
         assert_eq!(shown(), oryn_ui::ToolbarPlace::Top);
         for (name, place) in [
             ("bottom", oryn_ui::ToolbarPlace::Bottom),
@@ -558,7 +594,11 @@ pub(crate) mod tests {
     fn the_shortcuts_on_the_toolbar_are_saved_as_the_old_window_did() {
         let room = Room::new("shortcuts");
         let file = room.0.join("settings.json");
-        let shown = || start(Settings::load_from(&file), true).settings.shortcuts;
+        let shown = || {
+            start(Settings::load_from(&file), [], true)
+                .settings
+                .shortcuts
+        };
         assert!(!shown());
         for on in [true, false] {
             change_setting(&file, &Setting::Shortcuts(on)).expect("it is kept");
@@ -572,7 +612,11 @@ pub(crate) mod tests {
     fn the_path_bar_in_each_pane_is_saved_as_the_old_window_did() {
         let room = Room::new("pane-paths");
         let file = room.0.join("settings.json");
-        let shown = || start(Settings::load_from(&file), true).settings.pane_paths;
+        let shown = || {
+            start(Settings::load_from(&file), [], true)
+                .settings
+                .pane_paths
+        };
         assert!(!shown());
         for on in [true, false] {
             change_setting(&file, &Setting::PanePaths(on)).expect("it is kept");
@@ -584,7 +628,7 @@ pub(crate) mod tests {
 
     #[test]
     fn nothing_looks_for_updates_when_the_environment_says_no() {
-        let start = start(Settings::default(), false);
+        let start = start(Settings::default(), [], false);
         assert!(start.updates.is_none());
         assert_eq!(start.settings.updates, None);
     }

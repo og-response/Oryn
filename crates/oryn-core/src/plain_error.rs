@@ -13,10 +13,11 @@ pub fn plain_error(text: &str) -> String {
 }
 
 fn quoted(text: &str) -> Option<(usize, usize)> {
-    let open = text.find(['\u{201c}', '"'])?;
-    let close = match text[open..].starts_with('"') {
-        true => '"',
-        false => '\u{201d}',
+    let open = text.find(['\u{201c}', '«', '"'])?;
+    let close = match text[open..].chars().next()? {
+        '"' => '"',
+        '«' => '»',
+        _ => '\u{201d}',
     };
     let body = open + text[open..].chars().next()?.len_utf8();
     let len = text[body..].find(close)?;

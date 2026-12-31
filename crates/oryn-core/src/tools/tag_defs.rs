@@ -1,4 +1,5 @@
 use crate::json_store;
+use oryn_words::tr;
 use std::path::{Path, PathBuf};
 
 pub const MAX_TAGS: usize = 30;
@@ -77,7 +78,11 @@ impl TagDefs {
     pub fn add(&mut self, name: &str, color: u32) -> Result<(), String> {
         let name = self.checked_name(name, None)?;
         if self.list.len() >= MAX_TAGS {
-            return Err(format!("You can have up to {MAX_TAGS} tags."));
+            return Err(tr!(
+                "You can have up to {count} tag.",
+                "You can have up to {count} tags.",
+                count = MAX_TAGS
+            ));
         }
         self.list.push(TagDef { name, color });
         Ok(())
@@ -106,13 +111,13 @@ impl TagDefs {
         self.list
             .iter()
             .position(|d| d.name == name)
-            .ok_or_else(|| format!("No tag named \u{201c}{name}\u{201d}."))
+            .ok_or_else(|| tr!("No tag named \u{201c}{name}\u{201d}.", name = name))
     }
 
     fn checked_name(&self, name: &str, except: Option<usize>) -> Result<String, String> {
         let name = name.trim();
         if name.is_empty() {
-            return Err("Enter a tag name.".into());
+            return Err(tr!("Enter a tag name.").into());
         }
         let folded = name.to_lowercase();
         let clash = self
@@ -121,8 +126,9 @@ impl TagDefs {
             .enumerate()
             .any(|(i, d)| Some(i) != except && d.name.to_lowercase() == folded);
         if clash {
-            return Err(format!(
-                "A tag named \u{201c}{name}\u{201d} already exists."
+            return Err(tr!(
+                "A tag named \u{201c}{name}\u{201d} already exists.",
+                name = name
             ));
         }
         Ok(name.to_string())

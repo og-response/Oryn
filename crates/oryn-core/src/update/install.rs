@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
 use flate2::read::GzDecoder;
+use oryn_words::tr;
 
 use crate::no_replace::exchange;
 
@@ -47,7 +48,10 @@ impl TarballInstaller {
                 return Ok(out);
             }
         }
-        bail!("The download doesn't contain {}.", self.member)
+        bail!(tr!(
+            "The download doesn't contain {file}.",
+            file = self.member
+        ))
     }
 }
 
@@ -72,7 +76,7 @@ impl BundleInstaller {
         let name = self
             .app
             .file_name()
-            .context("Oryn.app has no name.")?
+            .context(tr!("Oryn.app has no name."))?
             .to_string_lossy();
         Ok(self.app.with_file_name(format!(".{name}.{suffix}")))
     }
@@ -81,18 +85,18 @@ impl BundleInstaller {
         let stage = self.sibling("update")?;
         remove_if_present(&stage)?;
         fs::create_dir_all(&stage).with_context(|| {
-            format!(
-                "Oryn can't write to {}. Update it from the release page instead.",
-                stage.parent().unwrap_or(&stage).display()
+            tr!(
+                "Oryn can't write to {folder}. Update it from the release page instead.",
+                folder = stage.parent().unwrap_or(&stage).display()
             )
         })?;
         unzip(download, &stage)?;
         let app = fs::read_dir(&stage)?
             .filter_map(|e| e.ok().map(|e| e.path()))
             .find(|p| p.extension().is_some_and(|x| x == "app"))
-            .context("The download doesn't contain Oryn.app.")?;
+            .context(tr!("The download doesn't contain Oryn.app."))?;
         if !app.join("Contents").join("MacOS").is_dir() {
-            bail!("The downloaded Oryn.app is incomplete.");
+            bail!(tr!("The downloaded Oryn.app is incomplete."));
         }
         verify_bundle(&app)?;
         Ok(app)
@@ -104,10 +108,11 @@ impl BundleInstaller {
         }
         let old = self.sibling("old")?;
         remove_if_present(&old)?;
-        fs::rename(&self.app, &old).context("Oryn couldn't move the current version aside.")?;
+        fs::rename(&self.app, &old)
+            .context(tr!("Oryn couldn't move the current version aside."))?;
         if let Err(err) = fs::rename(fresh, &self.app) {
             fs::rename(&old, &self.app)?;
-            return Err(err).context("Oryn couldn't put the new version in place.");
+            return Err(err).context(tr!("Oryn couldn't put the new version in place."));
         }
         let _ = fs::remove_dir_all(&old);
         Ok(())
@@ -149,7 +154,9 @@ fn verify_bundle(app: &Path) -> Result<()> {
         &["--verify", "--deep", "--strict"],
         &[app],
     )
-    .context("The downloaded Oryn.app failed its code signature check.")?;
+    .context(tr!(
+        "The downloaded Oryn.app failed its code signature check."
+    ))?;
     let _ = run("/usr/bin/xattr", &["-dr", "com.apple.quarantine"], &[app]);
     Ok(())
 }
@@ -166,7 +173,11 @@ fn run(program: &str, flags: &[&str], paths: &[&Path]) -> Result<()> {
         .args(paths)
         .status()?;
     if !status.success() {
-        bail!("{program} failed with {status}");
+        bail!(tr!(
+            "{program} failed with {status}",
+            program = program,
+            status = status
+        ));
     }
     Ok(())
 }
@@ -175,11 +186,12 @@ fn replace_file(fresh: &Path, dest: &Path) -> Result<()> {
     make_executable(fresh)?;
     if is_running(dest) {
         return self_replace::self_replace(fresh)
-            .context("Oryn couldn't replace its own program file.");
+            .context(tr!("Oryn couldn't replace its own program file."));
     }
-    let name = dest.file_name().context("The program has no name.")?;
+    let name = dest.file_name().context(tr!("The program has no name."))?;
     let staged = dest.with_file_name(format!(".{}.update", name.to_string_lossy()));
-    fs::copy(fresh, &staged).with_context(|| format!("Oryn can't write to {}.", dest.display()))?;
+    fs::copy(fresh, &staged)
+        .with_context(|| tr!("Oryn can't write to {folder}.", folder = dest.display()))?;
     fs::rename(&staged, dest).inspect_err(|_| {
         let _ = fs::remove_file(&staged);
     })?;

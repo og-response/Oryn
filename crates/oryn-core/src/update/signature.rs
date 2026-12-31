@@ -1,5 +1,6 @@
 use anyhow::{bail, Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
+use oryn_words::tr;
 use ring::signature::{UnparsedPublicKey, ED25519};
 
 /// The public half of the key that signs the checksums of a release. The private half is
@@ -25,7 +26,9 @@ impl ReleaseKey {
             .decode(body)
             .ok()
             .and_then(|der| der.strip_prefix(&PEM_PREFIX)?.try_into().ok())
-            .context("This copy of Oryn has no release key, so it can't check updates.")?;
+            .context(tr!(
+                "This copy of Oryn has no release key, so it can't check updates."
+            ))?;
         Ok(Self(key))
     }
 
@@ -37,7 +40,9 @@ impl ReleaseKey {
                 .is_ok()
         });
         if !valid {
-            bail!("The signature of this release is wrong, so Oryn won't install it.");
+            bail!(tr!(
+                "The signature of this release is wrong, so Oryn won't install it."
+            ));
         }
         Ok(())
     }

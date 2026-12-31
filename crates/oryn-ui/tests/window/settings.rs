@@ -74,12 +74,14 @@ fn the_keyboard_goes_into_the_settings_stays_there_and_comes_back() {
     for label in [
         "Settings",
         "Close",
+        "Language",
         "Look for updates",
         "Compare files with",
         "Position",
         "Show shortcuts",
         "Path bar in each pane",
         "Close",
+        "Language",
     ] {
         assert_eq!(focused(&stage).as_deref(), Some(label));
         stage.key("tab");
@@ -536,6 +538,7 @@ fn tab_and_the_wheel_bring_every_option_into_view_in_the_smallest_window() {
     let inside = |b: Rect| b.y >= panel.y && b.bottom() <= panel.bottom();
     for label in [
         "Close",
+        "Language",
         "Look for updates",
         "Compare files with",
         "Command",

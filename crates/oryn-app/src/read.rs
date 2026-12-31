@@ -10,6 +10,7 @@ use oryn_core::preview::{
     Kind, Lang, Tok, hex_dump, highlight, kind_of, looks_text, picture_size, read_text,
 };
 use oryn_ui::{Contents, Found, Line, Tone, Way};
+use oryn_words::tr;
 
 /// The most bytes that are shown of a text, of a page and of any other file.
 const TEXT: usize = 1 << 20;

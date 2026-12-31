@@ -117,7 +117,7 @@ impl Captions {
         ];
         let row = div()
             .role(Role::Group)
-            .access_label("Window")
+            .access_label(tr!("Window"))
             .h(ROW)
             .flex_shrink_0()
             .flex_row()

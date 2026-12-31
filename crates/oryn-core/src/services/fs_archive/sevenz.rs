@@ -1,6 +1,7 @@
 use super::{apply_dates, is_finder_folder, plain, read_link_target, Guard, Landing, Places};
 use crate::fs_safe::SafeRoot;
 use anyhow::{anyhow, Result};
+use oryn_words::tr;
 use sevenz_rust2::{ArchiveEntry, ArchiveReader, EntryDecision, Error, Password};
 use std::collections::HashMap;
 use std::fs::File;
@@ -24,11 +25,11 @@ pub(super) fn open_in<R: Read + Seek>(file: R) -> Result<ArchiveReader<R>> {
 
 pub(crate) fn plain_error(error: Error) -> anyhow::Error {
     match error {
-        Error::PasswordRequired | Error::MaybeBadPassword(_) => anyhow!(
+        Error::PasswordRequired | Error::MaybeBadPassword(_) => anyhow!(tr!(
             "This 7z archive is locked with a password. Oryn can't open locked 7z archives yet."
-        ),
-        Error::BadSignature(_) => anyhow!("This file is not a 7z archive, or it is damaged."),
-        other => anyhow!("Can't read the 7z archive: {other}"),
+        )),
+        Error::BadSignature(_) => anyhow!(tr!("This file is not a 7z archive, or it is damaged.")),
+        other => anyhow!(tr!("Can't read the 7z archive: {why}", why = other)),
     }
 }
 

@@ -2,6 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
+use oryn_words::tr;
 
 use super::checksums::Checksums;
 use super::release::Release;
@@ -40,28 +41,28 @@ impl<F: Fetch> Updater<F> {
     fn run(&self, release: &Release, target: &Target) -> Result<PathBuf> {
         let asset = release
             .asset(&target.asset)
-            .context("This release has no download for your system yet.")?;
-        let sums = release
-            .asset(&target.checksums)
-            .context("This release has no checksums, so Oryn can't check the download.")?;
+            .context(tr!("This release has no download for your system yet."))?;
+        let sums = release.asset(&target.checksums).context(tr!(
+            "This release has no checksums, so Oryn can't check the download."
+        ))?;
         let signature = release
             .asset(&format!("{}.sig", target.checksums))
-            .context("This release isn't signed, so Oryn won't install it.")?;
+            .context(tr!("This release isn't signed, so Oryn won't install it."))?;
         let key = ReleaseKey::from_pem(&self.key)?;
         let sums = self
             .fetch
             .text(&sums.url)
-            .context("Oryn couldn't download the checksums.")?;
+            .context(tr!("Oryn couldn't download the checksums."))?;
         let signature = self
             .fetch
             .text(&signature.url)
-            .context("Oryn couldn't download the signature.")?;
+            .context(tr!("Oryn couldn't download the signature."))?;
         key.verify(&sums, &signature)?;
         let checksums = Checksums::parse(&sums);
         let file = self.work.join(&asset.name);
         self.fetch
             .save(&asset.url, &file)
-            .context("Oryn couldn't download the update.")?;
+            .context(tr!("Oryn couldn't download the update."))?;
         checksums.verify(&asset.name, &file)?;
         target.installer().install(&file, &self.work)
     }

@@ -1,8 +1,6 @@
 #![forbid(unsafe_code)]
 
 mod language;
-#[cfg(test)]
-mod po;
 mod table;
 
 use std::fmt::{Display, Write};

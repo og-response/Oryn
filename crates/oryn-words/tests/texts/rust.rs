@@ -58,10 +58,12 @@ pub fn texts(source: &str) -> Found {
             Token::Sign(')' | ']' | '}') => {
                 calls.pop();
             }
-            Token::Text(text) if !taken.contains(&at) && is_prose(text) => {
-                if !calls.iter().any(|call| NOT_SHOWN.contains(&&call[..])) {
-                    found.loose.push(text.clone());
-                }
+            Token::Text(text)
+                if !taken.contains(&at)
+                    && is_prose(text)
+                    && !calls.iter().any(|call| NOT_SHOWN.contains(&&call[..])) =>
+            {
+                found.loose.push(text.clone());
             }
             _ => {}
         }

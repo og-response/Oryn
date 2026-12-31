@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{anyhow, Result};
+use oryn_words::tr;
 use zip::result::ZipError;
 
 use super::{
@@ -66,7 +67,9 @@ impl Index {
         guard: &Guard<'_>,
     ) -> Result<()> {
         let archive = zip::ZipArchive::new(BufReader::new(file)).map_err(|error| match error {
-            ZipError::InvalidArchive(_) => anyhow!("it is damaged, or it is not a ZIP archive"),
+            ZipError::InvalidArchive(_) => {
+                anyhow!(tr!("it is damaged, or it is not a ZIP archive"))
+            }
             other => other.into(),
         })?;
         guard.expect(archive.len())?;

@@ -35,7 +35,10 @@ fn sources() -> Vec<(String, String)> {
         }
         let file = path.strip_prefix(root()).expect("a file of Oryn");
         let file = file.to_string_lossy().replace('\\', "/");
-        let test = file.ends_with("tests.rs") || file.contains("/test") || file.contains("/bin/");
+        let test = file.ends_with("tests.rs")
+            || file.ends_with("/shed.rs")
+            || file.contains("/test")
+            || file.contains("/bin/");
         if file.ends_with(".rs") && !test {
             files.push((file, fs::read_to_string(&path).expect("a source")));
         }

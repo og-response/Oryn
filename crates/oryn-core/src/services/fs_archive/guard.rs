@@ -1,4 +1,5 @@
 use anyhow::{anyhow, Result};
+use oryn_words::tr;
 use std::cell::{Cell, RefCell};
 use std::io::{self, Read, Seek, SeekFrom};
 
@@ -117,18 +118,19 @@ impl<'a> Guard<'a> {
         match self.stop.get() {
             None => Ok(()),
             Some(Stop::Cancelled) => Err(anyhow!(Cancelled)),
-            Some(Stop::TooMany) => Err(anyhow!(
-                "Stopped: the archive holds more than {} items",
-                self.most_entries
-            )),
-            Some(Stop::Damaged) => Err(anyhow!(
-                "Stopped: the archive is damaged ({})",
-                self.damage.borrow()
-            )),
-            Some(Stop::TooBig) => Err(anyhow!(
-                "Stopped: the archive unpacks to more than {}, too much for its size",
-                crate::format::fmt_size(Some(self.limit))
-            )),
+            Some(Stop::TooMany) => Err(anyhow!(tr!(
+                "Stopped: the archive holds more than {count} item",
+                "Stopped: the archive holds more than {count} items",
+                count = self.most_entries
+            ))),
+            Some(Stop::Damaged) => Err(anyhow!(tr!(
+                "Stopped: the archive is damaged ({why})",
+                why = self.damage.borrow()
+            ))),
+            Some(Stop::TooBig) => Err(anyhow!(tr!(
+                "Stopped: the archive unpacks to more than {size}, too much for its size",
+                size = crate::format::fmt_size(Some(self.limit))
+            ))),
         }
     }
 
@@ -170,13 +172,13 @@ impl<R: Read> Read for Metered<'_, '_, R> {
         let total = guard.written.get().saturating_add(n as u64);
         guard.written.set(total);
         if total > guard.header_end.get() && guard.stop.get().is_none() {
-            *guard.damage.borrow_mut() = "an item header is too large".into();
+            *guard.damage.borrow_mut() = tr!("an item header is too large").into();
             guard.stop.set(Some(Stop::Damaged));
-            return Err(io::Error::other("an item header is too large"));
+            return Err(io::Error::other(tr!("an item header is too large")));
         }
         if total > guard.limit {
             guard.stop.set(Some(Stop::TooBig));
-            return Err(io::Error::other("the archive unpacks to too much"));
+            return Err(io::Error::other(tr!("the archive unpacks to too much")));
         }
         Ok(n)
     }
@@ -228,7 +230,7 @@ impl<R: Read> Read for Exact<R> {
         if n == 0 && self.left > 0 && !buf.is_empty() {
             return Err(io::Error::new(
                 io::ErrorKind::UnexpectedEof,
-                "the archive ends inside this item",
+                tr!("the archive ends inside this item"),
             ));
         }
         self.left = self.left.saturating_sub(n as u64);
@@ -324,6 +326,6 @@ mod tests {
             guard.entry().unwrap();
         }
         let err = guard.entry().unwrap_err().to_string();
-        assert_eq!(err, "Stopped: the archive holds more than 50000 items");
+        assert_eq!(err, "Stopped: the archive holds more than 50,000 items");
     }
 }

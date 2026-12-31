@@ -1,3 +1,4 @@
+use oryn_words::tr;
 use std::collections::HashMap;
 use std::fmt::Display;
 use std::fs;
@@ -115,7 +116,11 @@ pub fn binary_differ(l: &Path, r: &Path) -> Result<bool, String> {
 
 pub fn cannot_read(path: &Path, why: impl Display) -> String {
     let name = path.file_name().unwrap_or(path.as_os_str());
-    format!("Cannot read {}: {why}", name.to_string_lossy())
+    tr!(
+        "Cannot read {file}: {why}",
+        file = name.to_string_lossy(),
+        why = why
+    )
 }
 
 pub fn buffer_looks_binary(buf: &[u8]) -> bool {

@@ -16,6 +16,7 @@ use crate::services::archive_format::{kind_of, tar_stream, ArchiveKind, Level, P
 use crate::services::zip_lock::{self, Cipher, ZipLock};
 use anyhow::{anyhow, Result};
 use chrono::{Datelike, Local, NaiveDate, NaiveDateTime, TimeZone, Timelike, Utc};
+use oryn_words::tr;
 use std::collections::HashMap;
 use std::fs::{self, File};
 use std::io::{Read, Seek, Write};
@@ -80,7 +81,7 @@ fn write_archive(
     write: impl FnOnce(File) -> Result<()>,
 ) -> Result<()> {
     if sources.is_empty() {
-        return Err(anyhow!("No files selected for compression"));
+        return Err(anyhow!(tr!("No files selected for compression")));
     }
 
     if let Some(parent) = destination.parent() {
@@ -118,7 +119,7 @@ fn each_item(
     };
     for src in sources {
         if !src.exists() {
-            return Err(anyhow!("Cannot find {}", src.display()));
+            return Err(anyhow!(tr!("Cannot find {file}", file = src.display())));
         }
 
         let base_name = src
@@ -252,7 +253,11 @@ fn is_system_file(path: &Path) -> Result<bool> {
 }
 
 fn unreadable(path: &Path, error: std::io::Error) -> anyhow::Error {
-    anyhow!("Cannot read {}: {error}", path.display())
+    anyhow!(tr!(
+        "Cannot read {file}: {why}",
+        file = path.display(),
+        why = error
+    ))
 }
 
 fn entry_options(path: &Path, fallback_mode: u32, level: Level) -> SimpleFileOptions {
@@ -311,11 +316,18 @@ pub fn extract_picked(
 
 fn known_kind(archive_path: &Path) -> Result<ArchiveKind> {
     if !archive_path.exists() {
-        return Err(anyhow!("Archive not found: {:?}", archive_path));
+        return Err(anyhow!(tr!(
+            "Archive not found: {file}",
+            file = archive_path.display()
+        )));
     }
     let name = archive_path.file_name().unwrap_or_default();
-    kind_of(&name.to_string_lossy())
-        .ok_or_else(|| anyhow!("Unsupported archive format: {:?}", archive_path))
+    kind_of(&name.to_string_lossy()).ok_or_else(|| {
+        anyhow!(tr!(
+            "Unsupported archive format: {file}",
+            file = archive_path.display()
+        ))
+    })
 }
 
 fn extract_landing(
@@ -467,11 +479,9 @@ pub struct NotExtracted(pub Vec<Missing>);
 
 impl std::fmt::Display for NotExtracted {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        for (i, Missing { name, why }) in self.0.iter().enumerate() {
-            let before = if i == 0 { "Not extracted: " } else { ", " };
-            write!(f, "{before}{name} ({why})")?;
-        }
-        Ok(())
+        let one = |Missing { name, why }: &Missing| format!("{name} ({why})");
+        let files: Vec<_> = self.0.iter().map(one).collect();
+        f.write_str(&tr!("Not extracted: {files}", files = files.join(", ")))
     }
 }
 
@@ -520,9 +530,9 @@ impl Landing {
             return Some(parts.iter().collect());
         }
         let why = if parts.contains(&"..") {
-            "a name that leads out of this folder"
+            tr!("a name that leads out of this folder")
         } else {
-            "a name this disk cannot store"
+            tr!("a name this disk cannot store")
         };
         self.miss(name, why);
         None
@@ -538,7 +548,10 @@ impl Landing {
             return false;
         }
         let first = first.clone();
-        self.miss(name, format!("the same name as {first} on this disk"));
+        self.miss(
+            name,
+            tr!("the same name as {first} on this disk", first = first),
+        );
         true
     }
 
@@ -557,7 +570,7 @@ impl Landing {
             {
                 return self.note(name, root.write_link(rel, Path::new(&target)));
             }
-            Ok(_) => self.miss(name, "a link that points outside this folder"),
+            Ok(_) => self.miss(name, tr!("a link that points outside this folder")),
             Err(error) => self.miss(name, error.to_string()),
         }
         Ok(())
@@ -572,7 +585,7 @@ impl Landing {
 
     fn note<T>(&mut self, name: &str, done: Result<T>) -> Result<()> {
         match done {
-            Err(error) if is_disk_full(&error) => return Err(anyhow!("The disk is full")),
+            Err(error) if is_disk_full(&error) => return Err(anyhow!(tr!("The disk is full"))),
             Err(error) => self.miss(name, error.to_string()),
             Ok(_) => {}
         }
@@ -633,10 +646,10 @@ fn extract_tar_entries<R: Read>(
         } else if entry_type.is_hard_link() {
             match out.linked(&link) {
                 Some(first) => out.note(&name, root.hard_link(&first, &rel))?,
-                None => out.miss(&name, "a link to a file that was not taken along"),
+                None => out.miss(&name, tr!("a link to a file that was not taken along")),
             }
         } else {
-            out.miss(&name, "a special file");
+            out.miss(&name, tr!("a special file"));
         }
         Ok(false)
     })?;

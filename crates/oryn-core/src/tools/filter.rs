@@ -1,6 +1,7 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use chrono::{DateTime, Local, NaiveDate, TimeZone};
+use oryn_words::{later, tr, translated};
 
 const KB: u64 = 1024;
 const MB: u64 = KB * 1024;
@@ -45,7 +46,7 @@ pub fn parse_size(text: &str) -> Result<Option<SizeRange>, String> {
     if let Some((from, to)) = text.split_once("..") {
         let (min, max) = (parse_amount(from)?, parse_amount(to)?);
         if min > max {
-            return Err("The first size is bigger than the second.".into());
+            return Err(tr!("The first size is bigger than the second.").into());
         }
         return Ok(Some(SizeRange { min, max }));
     }
@@ -66,11 +67,11 @@ pub fn parse_size(text: &str) -> Result<Option<SizeRange>, String> {
         }
     } else if let Some(rest) = text.strip_prefix('<') {
         match parse_amount(rest)? {
-            0 => return Err("Nothing is smaller than 0 B.".into()),
+            0 => return Err(tr!("Nothing is smaller than 0 B.").into()),
             n => SizeRange { min: 0, max: n - 1 },
         }
     } else {
-        return Err("Start the size with >, < or >=, or give a range like 1 MB..5 MB.".into());
+        return Err(tr!("Start the size with >, < or >=, or give a range like 1 MB..5 MB.").into());
     };
     Ok(Some(range))
 }
@@ -82,22 +83,22 @@ fn parse_amount(text: &str) -> Result<u64, String> {
         .unwrap_or(text.len());
     let (number, unit) = text.split_at(split);
     if number.is_empty() {
-        return Err("Size must be a number, like 10 MB.".into());
+        return Err(tr!("Size must be a number, like 10 MB.").into());
     }
     let value: f64 = number
         .parse()
-        .map_err(|_| "Size must be a number, like 10 MB.".to_string())?;
-    let multiplier = match unit.trim().to_ascii_lowercase().as_str() {
-        "b" => 1,
-        "kb" => KB,
-        "mb" => MB,
-        "gb" => GB,
-        "" => return Err("Add a unit: B, kB, MB or GB.".into()),
-        _ => return Err("Unknown size unit. Use B, kB, MB or GB.".into()),
+        .map_err(|_| tr!("Size must be a number, like 10 MB.").to_string())?;
+    let multiplier = match unit.trim().to_lowercase().as_str() {
+        "b" | "б" => 1,
+        "kb" | "кб" => KB,
+        "mb" | "мб" => MB,
+        "gb" | "гб" => GB,
+        "" => return Err(tr!("Add a unit: B, kB, MB or GB.").into()),
+        _ => return Err(tr!("Unknown size unit. Use B, kB, MB or GB.").into()),
     };
     let bytes = (value * multiplier as f64).round();
     if !bytes.is_finite() || bytes >= u64::MAX as f64 {
-        return Err("Size is too big.".into());
+        return Err(tr!("Size is too big.").into());
     }
     Ok(bytes as u64)
 }
@@ -128,9 +129,11 @@ pub fn parse_modified_at(text: &str, now: DateTime<Local>) -> Result<Option<Date
     if let Some((from, to)) = text.split_once("..") {
         let (first, last) = (parse_day(from)?, parse_day(to)?);
         if first > last {
-            return Err("The first date is after the second.".into());
+            return Err(tr!("The first date is after the second.").into());
         }
-        let next = last.succ_opt().ok_or_else(|| BAD_DATE.to_string())?;
+        let next = last
+            .succ_opt()
+            .ok_or_else(|| translated(BAD_DATE).to_string())?;
         return Ok(Some(DateRange {
             from: start_of_day(first)?,
             until: start_of_day(next)?,
@@ -139,10 +142,11 @@ pub fn parse_modified_at(text: &str, now: DateTime<Local>) -> Result<Option<Date
     if let Some(range) = relative(text, now.timestamp()) {
         return Ok(Some(range));
     }
-    Err(BAD_DATE.into())
+    Err(translated(BAD_DATE).into())
 }
 
-const BAD_DATE: &str = "Use >2026-11-01, <2026-11-01, 2026-11-01..2026-11-30, or 7d, 24h, 2w.";
+const BAD_DATE: &str =
+    later!("Use >2026-11-01, <2026-11-01, 2026-11-01..2026-11-30, or 7d, 24h, 2w.");
 
 fn relative(text: &str, now: i64) -> Option<DateRange> {
     let unit = text.chars().last()?.to_ascii_lowercase();
@@ -161,13 +165,13 @@ fn relative(text: &str, now: i64) -> Option<DateRange> {
 
 fn parse_day(text: &str) -> Result<NaiveDate, String> {
     NaiveDate::parse_from_str(text.trim(), "%Y-%m-%d")
-        .map_err(|_| "Dates look like 2026-11-01.".to_string())
+        .map_err(|_| tr!("Dates look like 2026-11-01.").to_string())
 }
 
 fn start_of_day(day: NaiveDate) -> Result<i64, String> {
     let midnight = day
         .and_hms_opt(0, 0, 0)
-        .ok_or_else(|| BAD_DATE.to_string())?;
+        .ok_or_else(|| translated(BAD_DATE).to_string())?;
     (0..3)
         .filter_map(|hours| {
             Local
@@ -176,7 +180,7 @@ fn start_of_day(day: NaiveDate) -> Result<i64, String> {
         })
         .map(|t| t.timestamp())
         .next()
-        .ok_or_else(|| BAD_DATE.to_string())
+        .ok_or_else(|| translated(BAD_DATE).to_string())
 }
 
 #[cfg(test)]
@@ -244,6 +248,19 @@ mod tests {
         assert!(r.contains(5 * MB));
         assert!(!r.contains(MB - 1));
         assert!(!r.contains(5 * MB + 1));
+    }
+
+    #[test]
+    fn a_unit_may_be_written_in_russian() {
+        for (russian, english) in [
+            ("5 Б", "5 B"),
+            ("5кб", "5kB"),
+            ("5 МБ", "5 MB"),
+            ("5 ГБ", "5 GB"),
+        ] {
+            let range = |amount| parse_size(&format!(">={amount}")).unwrap();
+            assert_eq!(range(russian), range(english), "{russian}");
+        }
     }
 
     #[test]

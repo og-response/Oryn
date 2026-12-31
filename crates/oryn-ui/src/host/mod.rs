@@ -143,6 +143,7 @@ pub struct Newer {
 }
 
 pub fn run(mut start: Start) -> ! {
+    start.settings.speaks().speak();
     let notes = notes();
     let file = notes.join("state");
     let State {

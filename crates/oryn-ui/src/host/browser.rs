@@ -18,7 +18,7 @@ use crate::{
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
-use oryn_words::tr;
+use oryn_words::{Language, tr};
 
 use super::packed::{self, Shelf, Taken};
 use super::picture::{at_once, bring};
@@ -243,6 +243,14 @@ impl Browser {
         self.window.set_settings(ui, settings, None);
     }
 
+    fn speak(&mut self, ui: &mut Ui, language: Option<Language>) {
+        self.settings.language = language;
+        self.window.set_settings(ui, self.settings.clone(), None);
+        self.show_places(ui);
+        let update = std::mem::take(&mut self.update);
+        self.offer(ui, update);
+    }
+
     fn set(&mut self, ui: &mut Ui, setting: Setting) {
         let kept = match &self.set {
             Some(set) => set(&setting),
@@ -251,6 +259,7 @@ impl Browser {
         let trouble = kept.err();
         if trouble.is_none() {
             match setting {
+                Setting::Language(language) => self.speak(ui, language),
                 Setting::Updates(on) => self.look_for_updates(ui, on),
                 Setting::Compare(with) => self.settings.compare = with,
                 Setting::Toolbar(place) => self.settings.toolbar = place,

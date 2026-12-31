@@ -1,3 +1,4 @@
+use oryn_words::tr;
 use std::path::Path;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -45,20 +46,20 @@ pub fn split_command(text: &str) -> Result<Vec<String>, String> {
         }
     }
     if quote.is_some() {
-        return Err("Missing closing quote.".into());
+        return Err(tr!("Missing closing quote.").into());
     }
     if in_word {
         words.push(word);
     }
     match words.first() {
         Some(first) if !first.is_empty() => Ok(words),
-        _ => Err("Enter a command.".into()),
+        _ => Err(tr!("Enter a command.").into()),
     }
 }
 
 pub fn open_with_command(app: &str, file: &Path, os: Os) -> Result<(String, Vec<String>), String> {
     if app.trim().is_empty() {
-        return Err("Enter an app name.".into());
+        return Err(tr!("Enter an app name.").into());
     }
     match os {
         Os::Mac => Ok((

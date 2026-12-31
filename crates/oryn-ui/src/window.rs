@@ -18,7 +18,7 @@ use std::rc::Rc;
 use organza::{
     App, FrameInfo, Image, Key, NodeId, PointerButton, PressEvent, Rect, Size, Slot, Ui, div,
 };
-use oryn_words::tr;
+use oryn_words::{Language, tr};
 
 use crate::carry::Marks;
 use crate::details::{self, Details};
@@ -437,6 +437,9 @@ impl Window {
     /// kept.
     pub fn set_settings(&mut self, ui: &mut Ui, settings: Settings, trouble: Option<&str>) {
         self.settings = settings;
+        if self.settings.speaks() != Language::spoken() {
+            self.speak(ui);
+        }
         if self.fits_beside() != self.beside {
             self.show_beside(ui);
         }
@@ -445,6 +448,18 @@ impl Window {
             // It was closed in the frame of the press.
             (None, Some(why)) => self.say(ui, why),
             (None, None) => {}
+        }
+    }
+
+    /// Builds the window again in the language of the settings.
+    fn speak(&mut self, ui: &mut Ui) {
+        self.settings.speaks().speak();
+        let searches = self.settings_panel.as_ref().map(|panel| panel.searches);
+        self.set_view(ui, self.view);
+        if let Some(searches) = searches {
+            let panel = SettingsPanel::open(ui, &self.parts.kit, &self.settings, searches);
+            panel.focus_language(ui);
+            self.settings_panel = Some(panel);
         }
     }
 
@@ -909,6 +924,7 @@ impl Window {
                     self.jobs.ask(Work::Set(Setting::Compare(with)));
                 }
             }
+            Message::Speak(language) => self.jobs.ask(Work::Set(Setting::Language(language))),
             Message::PlaceToolbar(toolbar) => {
                 self.jobs.ask(Work::Set(Setting::Toolbar(toolbar)));
                 let settings = Settings {

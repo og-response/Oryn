@@ -4,6 +4,7 @@ use std::io::{self, ErrorKind, Write};
 use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use oryn_words::tr;
 use serde::de::{DeserializeOwned, Deserializer, MapAccess, Visitor};
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::value::{to_raw_value, RawValue};
@@ -155,7 +156,11 @@ fn read_object(bytes: &[u8]) -> serde_json::Result<Object> {
 pub fn set<T: Serialize + ?Sized>(path: &Path, key: &str, value: &T) -> io::Result<()> {
     let mut object = match bytes(path)? {
         Some(bytes) => read_object(&bytes).map_err(|error| {
-            let words = format!("{} is damaged: {error}", path.display());
+            let words = tr!(
+                "{file} is damaged: {why}",
+                file = path.display(),
+                why = error
+            );
             io::Error::new(ErrorKind::InvalidData, words)
         })?,
         None => Object::default(),

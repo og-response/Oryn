@@ -51,6 +51,7 @@ pub use contents::{Contents, Found, Line, ReadRequest, Tone, Way};
 pub use folder::{Crumb, Folder, Place};
 pub use format::items;
 pub use kind::archive_stem;
+pub use oryn_words::Language;
 pub use pack::{Format, Level, Packing};
 pub use pictures::{PictureRequest, PictureTicket};
 pub use properties::{ExamineRequest, Traits};

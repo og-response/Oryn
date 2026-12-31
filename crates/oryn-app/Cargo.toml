@@ -14,6 +14,8 @@ anyhow.workspace = true
 open = "5"
 oryn-core = { path = "../oryn-core" }
 oryn-ui = { path = "../oryn-ui" }
+oryn-words = { path = "../oryn-words" }
+sys-locale = "0.3.2"
 ureq = "3"
 
 [build-dependencies]

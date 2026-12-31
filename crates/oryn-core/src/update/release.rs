@@ -1,4 +1,5 @@
 use anyhow::{Context, Result};
+use oryn_words::tr;
 use serde::Deserialize;
 
 /// The number of the repository, which stays the same when the account or the repository is
@@ -62,7 +63,7 @@ pub fn is_newer(candidate: &str, current: &str) -> bool {
 
 /// The release in GitHub's answer, or none when it is not newer than `current`.
 pub fn parse_latest(json: &str, current: &str) -> Result<Option<Release>> {
-    let raw: Raw = serde_json::from_str(json).context("The answer is not a release.")?;
+    let raw: Raw = serde_json::from_str(json).context(tr!("The answer is not a release."))?;
     if raw.draft || raw.prerelease || !is_newer(&raw.tag_name, current) {
         return Ok(None);
     }

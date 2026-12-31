@@ -2,6 +2,7 @@ use super::{unreadable, Cancelled, Step, Stoppable, LARGE_FILE};
 use crate::services::archive_format::Level;
 use crate::services::deflate::Blocks;
 use anyhow::{anyhow, Result};
+use oryn_words::tr;
 use std::collections::VecDeque;
 use std::fs::File;
 use std::io::{Read, Write};
@@ -112,7 +113,10 @@ impl<'a> Crew<'a> {
         }
         let (size, crc) = blocks.finish()?;
         if !zip64 && size > u64::from(u32::MAX) {
-            return Err(anyhow!("{} grew while it was read", path.display()));
+            return Err(anyhow!(tr!(
+                "{file} grew while it was read",
+                file = path.display()
+            )));
         }
         unsafe { self.zip.set_file_metadata(size, crc)? };
         Ok(())
@@ -223,7 +227,10 @@ fn pack(
     let mut builder = ZipFileBuilder::new(name, options)?;
     let read = std::io::copy(&mut file, &mut builder).map_err(|e| unreadable(path, e))?;
     if read == most {
-        return Err(anyhow!("{} grew while it was read", path.display()));
+        return Err(anyhow!(tr!(
+            "{file} grew while it was read",
+            file = path.display()
+        )));
     }
     Ok(builder.finish()?)
 }

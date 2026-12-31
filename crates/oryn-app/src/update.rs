@@ -6,6 +6,7 @@ use anyhow::{Context, Result};
 use oryn_core::update::{
     Fetch, LATEST_URL, Plan, Platform, RELEASE_KEY, Release, Updater, parse_latest, plan,
 };
+use oryn_words::tr;
 
 const USER_AGENT: &str = concat!("Oryn/", env!("CARGO_PKG_VERSION"));
 const MAX_DOWNLOAD: u64 = 512 * 1024 * 1024;
@@ -119,7 +120,7 @@ impl Fetch for GitHub {
             .limit(MAX_DOWNLOAD)
             .reader();
         let mut file =
-            File::create(dest).with_context(|| format!("can't write {}", dest.display()))?;
+            File::create(dest).with_context(|| tr!("can't write {path}", path = dest.display()))?;
         std::io::copy(&mut reader, &mut file)?;
         file.sync_all()?;
         Ok(())
