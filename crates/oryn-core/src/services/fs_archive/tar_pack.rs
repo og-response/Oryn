@@ -1,5 +1,6 @@
 use super::{each_item, unreadable, Item, Step, Stoppable};
 use crate::services::archive_format::{tar_encoder, Codec, Level};
+use crate::services::exactly::Exactly;
 use anyhow::Result;
 use std::fs::File;
 use std::path::PathBuf;
@@ -25,7 +26,11 @@ pub(super) fn write_tar(
                 let mut header = Header::new_gnu();
                 header.set_metadata_in_mode(&meta, HeaderMode::Complete);
                 builder
-                    .append_data(&mut header, name, Stoppable::new(file, step))
+                    .append_data(
+                        &mut header,
+                        name,
+                        Exactly::new(Stoppable::new(file, step), meta.len()),
+                    )
                     .map_err(|e| unreadable(path, e))?;
             }
             Item::Link(target) => {

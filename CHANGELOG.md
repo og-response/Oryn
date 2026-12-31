@@ -47,6 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - The question before Oryn quits is no longer below the window when another dialog is open.
 - Files of 4 GB and more can be put into a ZIP. (#492)
+- A TAR, TAR.GZ, TAR.XZ or TAR.ZST stays whole when a file in it, such as a log, gets longer while it is compressed. One that gets shorter ends the work with a message instead of a damaged archive.
 - A large archive is no longer refused for unpacking to more than 5 GB or for one file over 2 GB. The limits now grow with the size of the archive. (#492)
 - Extract stops at once when the disk is full, instead of trying every file that is left, and a program from an archive no longer keeps the right to run as its owner. (#492)
 

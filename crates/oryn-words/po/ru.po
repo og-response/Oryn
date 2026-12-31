@@ -430,6 +430,10 @@ msgstr "это не файл и не папка"
 msgid "it was stopped"
 msgstr "работа остановлена"
 
+#: crates/oryn-core/src/services/exactly.rs
+msgid "a file in it was cut while it was read"
+msgstr "файл в нём стал короче, пока его читали"
+
 #: crates/oryn-core/src/services/fs_archive.rs
 msgid "No files selected for compression"
 msgstr "Не выбраны файлы для сжатия"
@@ -3313,12 +3317,12 @@ msgid "Encrypted copies are put beside the files, which stay as they are."
 msgstr "Зашифрованные копии появятся рядом с файлами, а сами файлы останутся как есть."
 
 #: crates/oryn-ui/src/seal_dialog.rs
-msgid "Checking"
-msgstr "Проверка"
-
-#: crates/oryn-ui/src/seal_dialog.rs
 msgid "The two are not the same."
 msgstr "Фразы не совпадают."
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Checking"
+msgstr "Проверка"
 
 #: crates/oryn-ui/src/seal_dialog.rs
 msgid "Encrypt"

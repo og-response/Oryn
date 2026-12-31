@@ -275,3 +275,18 @@ fn the_menu_offers_what_fits_the_files() {
     assert!(stage.node(Role::MenuItem, "Encrypt…").is_some());
     assert!(stage.node(Role::MenuItem, "Decrypt…").is_none());
 }
+
+#[test]
+fn a_new_passphrase_ends_the_check_and_can_be_shown() {
+    let mut stage = decrypting(KeyKind::Passphrase);
+    stage.type_text("abc");
+    stage.key("enter");
+    let job = stage.work_for();
+    let tick = stage.node(Role::CheckBox, "Show the passphrase");
+    stage.click_at(tick.expect("a tick").bounds.center());
+    stage.frame();
+    assert!(stage.says("abc"));
+    write(&mut stage, "Passphrase", "d");
+    stage.bring(&job, [DONE]);
+    assert!(stage.is_asked() && stage.window.next_work().is_none());
+}

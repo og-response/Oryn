@@ -8,7 +8,10 @@ use age::armor::ArmoredReader;
 use age::secrecy::SecretString;
 use age::{DecryptError, Decryptor, Encryptor};
 use oryn_words::tr;
+use walkdir::WalkDir;
 use zeroize::Zeroizing;
+
+use super::exactly::Exactly;
 
 const KEY_FILE_LIMIT: u64 = 1024 * 1024;
 const CHUNK: usize = 64 * 1024;
@@ -90,7 +93,7 @@ fn is_damage(error: &io::Error) -> bool {
 }
 
 pub fn asks_passphrase(sealed: &Path) -> Result<bool, Refusal> {
-    Ok(decryptor(File::open(sealed)?)?.is_scrypt())
+    Ok(decryptor(open_sealed(sealed)?)?.is_scrypt())
 }
 
 fn decryptor<R: Read>(sealed: R) -> Result<Decryptor<impl io::BufRead>, Refusal> {
@@ -229,7 +232,7 @@ fn place(typed: &str, folder: &Path) -> PathBuf {
 }
 
 pub fn opens(sealed: &Path, unsealer: &Unsealer) -> Result<(), Refusal> {
-    let sealed = decryptor(File::open(sealed)?)?;
+    let sealed = decryptor(open_sealed(sealed)?)?;
     sealed.decrypt(unsealer.identities())?;
     Ok(())
 }
@@ -258,7 +261,7 @@ pub fn seal(source: &Path, to: &Path, sealer: &Sealer, step: &mut Step) -> Resul
         if facts.is_dir() {
             let mut tar = tar::Builder::new(&mut sealed);
             tar.follow_symlinks(false);
-            tar.append_dir_all(name_of(source), source)?;
+            pack(source, &mut tar)?;
             tar.finish()?;
         } else {
             pour(&mut File::open(source)?, &mut sealed, Refusal::Disk)?;
@@ -268,6 +271,49 @@ pub fn seal(source: &Path, to: &Path, sealer: &Sealer, step: &mut Step) -> Resul
     })
 }
 
+fn pack<W: Write>(folder: &Path, tar: &mut tar::Builder<W>) -> Result<(), Refusal> {
+    let root = PathBuf::from(folder.file_name().unwrap_or(folder.as_os_str()));
+    for entry in WalkDir::new(folder) {
+        let entry = entry.map_err(io::Error::from)?;
+        let path = entry.path();
+        let name = match path.strip_prefix(folder) {
+            Ok(inside) if !inside.as_os_str().is_empty() => root.join(inside),
+            _ => root.clone(),
+        };
+        let kind = entry.file_type();
+        if kind.is_symlink() && entry.depth() > 0 {
+            tar.append_path_with_name(path, name)?;
+        } else if kind.is_file() {
+            let open = || {
+                let file = File::open(path)?;
+                let facts = file.metadata()?;
+                Ok((file, facts))
+            };
+            let (file, facts) = open().map_err(|error: io::Error| {
+                bad(tr!(
+                    "Cannot read {file}: {why}",
+                    file = path.display(),
+                    why = error
+                ))
+            })?;
+            let mut header = tar::Header::new_gnu();
+            header.set_metadata_in_mode(&facts, tar::HeaderMode::Complete);
+            let file = Exactly::new(file, facts.len());
+            tar.append_data(&mut header, name, file)?;
+        } else if kind.is_dir() || entry.depth() == 0 {
+            tar.append_dir(name, path)?;
+        }
+    }
+    Ok(())
+}
+
+fn open_sealed(path: &Path) -> Result<File, Refusal> {
+    match fs::metadata(path)?.is_file() {
+        true => Ok(File::open(path)?),
+        false => Err(Refusal::NotSealed),
+    }
+}
+
 pub fn unseal(
     sealed: &Path,
     to: &Path,
@@ -275,7 +321,7 @@ pub fn unseal(
     step: &mut Step,
 ) -> Result<(), Refusal> {
     let sealed = Metered {
-        inner: File::open(sealed)?,
+        inner: open_sealed(sealed)?,
         step,
     };
     let mut plain = decryptor(sealed)?.decrypt(unsealer.identities())?;

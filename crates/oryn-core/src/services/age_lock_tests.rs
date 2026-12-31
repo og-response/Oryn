@@ -271,7 +271,8 @@ fn a_damaged_file_leaves_nothing() {
     let mac = whole.windows(4).position(|part| part == b"--- ").unwrap() + 4;
     let flip = |at: usize| move |bytes: &mut Vec<u8>| bytes[at] ^= 1;
     let chunk = 65_552;
-    let cuts: [(&str, Box<dyn FnOnce(&mut Vec<u8>)>); 5] = [
+    type Cut = Box<dyn FnOnce(&mut Vec<u8>)>;
+    let cuts: [(&str, Cut); 5] = [
         ("changed at the end", Box::new(flip(end))),
         ("cut", Box::new(move |bytes| bytes.truncate(end))),
         (
@@ -347,6 +348,27 @@ fn a_socket_is_no_file() {
     let room = Room::new();
     let _socket = std::os::unix::net::UnixListener::bind(room.at("socket")).unwrap();
     let (sealer, _) = with_word("pass");
+    let (_, unsealer) = with_word("pass");
+    let opened = room.unseal("socket", "new", &unsealer);
+    assert!(matches!(opened, Err(Refusal::NotSealed)));
     let done = room.seal("socket", "new", &sealer);
     assert_eq!(said(done), "it is neither a file nor a folder");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_folder_keeps_its_links_and_leaves_out_what_is_no_file() {
+    let room = Room::new();
+    let _socket = std::os::unix::net::UnixListener::bind(room.at("docs/socket")).unwrap();
+    std::os::unix::fs::symlink("deep/note.txt", room.at("docs/short")).unwrap();
+    std::os::unix::fs::symlink("docs", room.at("way")).unwrap();
+    let (sealer, unsealer) = with_word("pass");
+    room.seal("way", "way.age", &sealer).unwrap();
+    room.unseal("way.age", "way.tar", &unsealer).unwrap();
+    let mut tar = tar::Archive::new(File::open(room.at("way.tar")).unwrap());
+    tar.unpack(room.at("out")).unwrap();
+    let target = fs::read_link(room.at("out/way/short")).unwrap();
+    assert_eq!(target, Path::new("deep/note.txt"));
+    assert_eq!(room.text("out/way/short"), "deep note");
+    assert!(!room.at("out/way/socket").exists());
 }
