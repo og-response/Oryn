@@ -582,6 +582,20 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn an_editor_is_kept_and_none_is_that_of_the_system() {
+        let room = Room::new("editor");
+        let file = room.0.join("settings.json");
+        let change = |line: &str| change_setting(&file, &Setting::Editor(line.into()));
+        assert!(change("\"kate").is_err());
+        assert!(!file.exists());
+        for line in ["kate -n", ""] {
+            change(line).expect("it is kept");
+            let shown = start(Settings::load_from(&file), [], true).settings;
+            assert_eq!(shown.editor, line);
+        }
+    }
+
+    #[test]
     fn a_command_that_cannot_be_is_not_kept() {
         let room = Room::new("command");
         let file = room.0.join("settings.json");

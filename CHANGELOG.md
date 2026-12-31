@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Files can be opened in another program with Open with…, which remembers the last programs, and in a text editor with F4. The editor is chosen in Settings, under Programs and keys (#511).
+- ZIP files with a password are back. Compress with password…, in the menu of the files, locks them with AES-256. A ZIP with a password asks for it once when it is opened or extracted, also one from another program or with the older ZipCrypto. Oryn keeps the password in memory only while the archive is open, and deletes the copies that it unpacked when you leave the archive. A wrong password, a damaged file or a stop leaves nothing half made. (#493)
 - Make a link is back in the list of all commands, and the menu of a link shows what it leads to. (#511)
 - The path of files can be copied again, from their menu or with Ctrl+Shift+C (Cmd+Option+C on macOS). The list of all commands also copies the name, the path in quotes, a file URL and other forms. (#511)
 - New file (Shift+F7), Duplicate (Shift+F5) and New folder with the selection are back. The new folder is named after what the names of the files have in common, and Undo takes back each of the three. (#511)

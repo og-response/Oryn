@@ -77,6 +77,7 @@ mod view;
 mod window;
 mod work;
 mod works_dialog;
+mod zip_dialog;
 
 pub use contents::{
     Contents, Draft, EditRequest, EditTask, Edited, Film, Found, Heard, Line, PageRequest, Pages,
@@ -99,7 +100,7 @@ pub use remake::{PictureFormat, Remake};
 pub use results::{FoundHit, LookAgain};
 pub use rights::{Change, HIDDEN, READ_ONLY, Rights, RightsKind};
 pub use saved::{KnownSearch, SavedSearch};
-pub use seal::{KeyKind, Seal, Secret, Unseal};
+pub use seal::{KeyKind, Locked, Seal, Secret, Solver, Solving, Unseal};
 pub use search::{Hit, Search, Searched};
 pub use settings::{Comparer, Removal, Scale, Setting, Settings, SpeedLimit, ToolbarPlace};
 pub use shortcuts::{ShortcutChange, Shortcuts};

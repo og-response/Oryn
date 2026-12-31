@@ -1490,7 +1490,7 @@ mod tests {
             fs::read(dst.join("two").join("big.txt")).unwrap(),
             [b'y'; 4096]
         );
-        zip_lock::keep_only(&[]);
+        zip_lock::forget(&zip);
     }
 
     fn flat(names: &[&str]) -> (tempfile::TempDir, PathBuf, PathBuf) {

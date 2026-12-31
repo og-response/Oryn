@@ -11,24 +11,24 @@ use crate::seal::{KeyKind, Seal, Secret, Unseal};
 use crate::utility::{Finding, Job, Press, Seek, Then, Utility};
 use crate::work::{Selected, Work};
 
-const WIDTH: f32 = 520.;
+pub(crate) const WIDTH: f32 = 520.;
 
-fn send(press: Press) -> Message {
+pub(crate) fn send(press: Press) -> Message {
     Message::InUtility(press)
 }
 
-fn hint(kit: &Kit, words: &str) -> El {
+pub(crate) fn hint(kit: &Kit, words: &str) -> El {
     text(words).text_size(SMALL).text_color(kit.colors.muted)
 }
 
-fn trouble_line(kit: &Kit, slot: &Slot) -> El {
+pub(crate) fn trouble_line(kit: &Kit, slot: &Slot) -> El {
     hint(kit, "")
         .slot(slot)
         .text_color(kit.colors.danger)
         .hidden()
 }
 
-fn show_trouble(ui: &mut Ui, slot: &Slot, words: &str) {
+pub(crate) fn show_trouble(ui: &mut Ui, slot: &Slot, words: &str) {
     ui.set_text(at(slot), words);
     show(ui, at(slot), Display::Block, !words.is_empty());
 }
@@ -41,7 +41,7 @@ fn with_choice(kit: &Kit, input: El) -> El {
         .child(button(kit, tr!("Choose…"), send(Press::Browse(0))).h(32.))
 }
 
-fn select(ui: &mut Ui, field: &Slot) {
+pub(crate) fn select(ui: &mut Ui, field: &Slot) {
     let end = ui.input_text(at(field)).map_or(0, str::len);
     ui.focus(at(field));
     ui.set_input_selection(at(field), 0..end);
@@ -56,20 +56,18 @@ fn choose_file(title: &str, folder: &std::path::Path) -> Then {
 }
 
 #[derive(Default)]
-struct Reveal {
+pub(crate) struct Reveal {
     tick: Tick,
     shown: bool,
 }
 
 impl Reveal {
-    fn el(&self, kit: &Kit) -> El {
-        let tick = self
-            .tick
-            .el(kit, tr!("Show the passphrase"), send(Press::Reveal));
+    pub fn el(&self, kit: &Kit, words: &str) -> El {
+        let tick = self.tick.el(kit, words, send(Press::Reveal));
         div().flex_row().child(tick)
     }
 
-    fn turn(&mut self, ui: &mut Ui, kit: &Kit, fields: &[&Slot]) {
+    pub fn turn(&mut self, ui: &mut Ui, kit: &Kit, fields: &[&Slot]) {
         self.shown = !self.shown;
         for field in fields {
             ui.set_password_shown(at(field), self.shown);
@@ -77,7 +75,7 @@ impl Reveal {
         self.show(ui, kit);
     }
 
-    fn show(&self, ui: &mut Ui, kit: &Kit) {
+    pub fn show(&self, ui: &mut Ui, kit: &Kit) {
         let ticked = if self.shown { Ticked::Yes } else { Ticked::No };
         self.tick.show(ui, kit, ticked);
     }
@@ -130,7 +128,7 @@ impl SealDialog {
             .gap(12.)
             .child(secret(tr!("Passphrase"), &phrase))
             .child(secret(tr!("The same passphrase again"), &again))
-            .child(reveal.el(kit))
+            .child(reveal.el(kit, tr!("Show the passphrase")))
             .child(hint(
                 kit,
                 tr!("Several words are best. Oryn does not keep the passphrase, and without it nobody can open the files."),
@@ -361,7 +359,7 @@ impl UnsealDialog {
             .flex_col()
             .gap(12.)
             .child(labelled(kit, tr!("Passphrase"), input))
-            .child(reveal.el(kit));
+            .child(reveal.el(kit, tr!("Show the passphrase")));
         let input = field(kit, tr!("Private key"), "", &file).placeholder("~/.ssh/id_ed25519");
         let private = div()
             .slot(&file_part)

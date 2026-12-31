@@ -32,6 +32,7 @@ impl Window {
             | Message::Rename
             | Message::Compress
             | Message::CompressAs
+            | Message::CompressLocked
             | Message::Encrypt
             | Message::Delete
             | Message::Properties

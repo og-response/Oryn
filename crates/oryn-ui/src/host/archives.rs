@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 
 use super::{Archives, Count, Deed, Desk, Id, Progress, Step, facts, name_of, says, selected};
 use crate::host::Inside;
-use crate::{Choice, Outcome, Packing, Troubles, archive_stem};
+use crate::{Choice, Outcome, Packing, Secret, Troubles, archive_stem};
 
 const NO_ARCHIVES: &str = later!("This window does not work with archives");
 const FIRST_NUMBER: u32 = 1 << 31;
@@ -82,7 +82,12 @@ impl Desk {
         self.keep(steps, false, outcome)
     }
 
-    pub(super) fn compress(&self, files: &[PathBuf], name: &str, packing: Packing) -> Outcome {
+    pub(super) fn compress(
+        &self,
+        files: &[PathBuf],
+        name: &str,
+        how: (Packing, Option<&Secret>),
+    ) -> Outcome {
         let Some(archives) = self.archives.clone() else {
             return says(translated(NO_ARCHIVES).into());
         };
@@ -101,7 +106,7 @@ impl Desk {
         let _mark = self.mark(&[folder]);
         let aside = Aside::new(folder);
         let mut read = 0;
-        let done = archives.compress(files, &aside.0, packing, &mut |bytes| {
+        let done = archives.compress(files, &aside.0, how.0, how.1, &mut |bytes| {
             read += bytes;
             progress.at(read)
         });
@@ -148,10 +153,11 @@ impl Desk {
         let taken = fs::create_dir(&aside.0)
             .map_err(|error| super::why(&error))
             .and_then(|()| {
-                archives.take_out(files, &aside.0, &mut |bytes| {
+                let step = &mut |bytes| {
                     read += bytes;
                     progress.at(read)
-                })
+                };
+                Ok(archives.take_out(files, &aside.0, step)?)
             });
         if !progress.goes_on() {
             return says(deed.nothing().into());
@@ -240,7 +246,7 @@ fn extract_one(
     if !progress.goes_on() {
         return Err(ErrorKind::Interrupted.into());
     }
-    let troubles = done.map_err(io::Error::other)?;
+    let troubles = done.map_err(|refusal| io::Error::other(String::from(refusal)))?;
     let top = names_in(&aside.0)?;
     if let (true, Some(first)) = (top.is_empty(), troubles.list.first()) {
         let why = tr!(

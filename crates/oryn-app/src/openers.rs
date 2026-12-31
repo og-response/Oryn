@@ -1,4 +1,6 @@
+use std::io;
 use std::path::PathBuf;
+use std::process::ExitStatus;
 use std::slice::from_ref;
 use std::thread;
 
@@ -57,25 +59,24 @@ impl Openers for SystemOpeners {
 }
 
 fn start(program: &Program, files: &[PathBuf]) -> Result<(), String> {
-    let cannot = |why: std::io::Error| {
-        plain_error(&tr!(
-            "Cannot start {name}: {why}",
-            name = program.name,
-            why = why
-        ))
-    };
-    let mut child = program.open(files).map_err(cannot)?;
-    if !program.tells_how_it_went() {
-        thread::spawn(move || child.wait());
-        return Ok(());
+    let name = &program.name;
+    let mut child = program.open(files).map_err(|why| cannot(name, &why))?;
+    if program.tells_how_it_went() {
+        return went(name, child.wait());
     }
-    match child.wait().map_err(cannot)?.success() {
+    thread::spawn(move || child.wait());
+    Ok(())
+}
+
+fn went(name: &str, how: io::Result<ExitStatus>) -> Result<(), String> {
+    match how.map_err(|why| cannot(name, &why))?.success() {
         true => Ok(()),
-        false => Err(tr!(
-            "{name} did not open. Is the name right?",
-            name = program.name
-        )),
+        false => Err(tr!("{name} did not open. Is the name right?", name = name)),
     }
+}
+
+fn cannot(name: &str, why: &io::Error) -> String {
+    plain_error(&tr!("Cannot start {name}: {why}", name = name, why = why))
 }
 
 #[cfg(test)]
@@ -97,6 +98,19 @@ mod tests {
         assert!(!room.0.join("settings.json").exists());
         let many = vec![files[0].clone(); MOST + 1];
         assert!(openers.edit("", &many).unwrap_err().contains("20"));
+    }
+
+    #[test]
+    fn a_program_that_ends_badly_or_does_not_start_is_told() {
+        assert_eq!(went("Zed", Ok(ExitStatus::default())), Ok(()));
+        let lost = went("Zed", Err(io::Error::other("it is lost")));
+        assert_eq!(lost, Err("Cannot start Zed: it is lost".into()));
+        #[cfg(unix)]
+        {
+            let bad = std::os::unix::process::ExitStatusExt::from_raw(256);
+            let why = went("Zed", Ok(bad)).expect_err("it ended badly");
+            assert!(why.starts_with("Zed did not open"));
+        }
     }
 
     #[cfg(target_os = "linux")]

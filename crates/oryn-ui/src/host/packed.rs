@@ -99,6 +99,10 @@ impl Shelf {
         })
     }
 
+    pub fn at(folder: PathBuf) -> Shelf {
+        Shelf(folder)
+    }
+
     pub fn clear(&self) {
         let old = SystemTime::now() - KEPT;
         for folder in fs::read_dir(&self.0).into_iter().flatten().flatten() {
@@ -155,14 +159,14 @@ impl Shelf {
 }
 
 #[cfg(unix)]
-fn make_private(folder: &Path) -> io::Result<()> {
+pub fn make_private(folder: &Path) -> io::Result<()> {
     use std::os::unix::fs::DirBuilderExt;
 
     fs::DirBuilder::new().mode(0o700).create(folder)
 }
 
 #[cfg(not(unix))]
-fn make_private(folder: &Path) -> io::Result<()> {
+pub fn make_private(folder: &Path) -> io::Result<()> {
     fs::create_dir(folder)
 }
 
@@ -175,6 +179,10 @@ pub struct Taken {
 impl Taken {
     fn missing(&self) -> bool {
         self.files.iter().any(|file| !file.exists())
+    }
+
+    pub fn place(&self) -> &Path {
+        &self.place
     }
 
     pub fn keep(mut self) -> Vec<PathBuf> {

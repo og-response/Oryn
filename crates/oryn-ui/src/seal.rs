@@ -1,6 +1,7 @@
 use std::fmt;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Weak};
 
 use zeroize::Zeroizing;
 
@@ -23,6 +24,37 @@ impl fmt::Debug for Secret {
     }
 }
 
+pub struct Solver {
+    secrets: Sender<Secret>,
+    waits: Weak<()>,
+}
+
+pub struct Solving {
+    pub secrets: Receiver<Secret>,
+    _waits: Arc<()>,
+}
+
+impl Solver {
+    pub fn new() -> (Solver, Solving) {
+        let (sender, secrets) = channel();
+        let waits = Arc::new(());
+        let solver = Solver {
+            secrets: sender,
+            waits: Arc::downgrade(&waits),
+        };
+        let _waits = waits;
+        (solver, Solving { secrets, _waits })
+    }
+
+    pub fn is_awaited(&self) -> bool {
+        self.waits.strong_count() > 0
+    }
+
+    pub fn send(&self, secret: Secret) {
+        let _ = self.secrets.send(secret);
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Seal {
     Passphrase(Secret),
@@ -39,6 +71,12 @@ pub enum Unseal {
 pub enum KeyKind {
     Passphrase,
     KeyFile,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Locked {
+    pub archive: PathBuf,
+    pub entry: Option<String>,
 }
 
 pub(crate) fn is_sealed(name: &str) -> bool {

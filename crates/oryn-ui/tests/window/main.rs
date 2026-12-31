@@ -40,3 +40,4 @@ mod toolbar;
 mod utilities;
 mod view;
 mod work;
+mod zip;

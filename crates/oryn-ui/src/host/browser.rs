@@ -15,10 +15,10 @@ use crate::saved::search_path;
 use crate::system::{MAC, WINDOWS};
 use crate::{
     Again, Contents, Crumb, Disk, EditRequest, EditTask, Edited, ExamineRequest, FileView, Finding,
-    Folder, FoundHit, FoundPath, JobRequest, ListRequest, OwnCommand, PageRequest, PictureRequest,
-    PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, SavedSearch, Search, Searched,
-    Selected, Setting, Settings, Shortcuts, SideGroup, SidebarPlace, Tag, Tags, Traits, Unfinished,
-    View, Window, Work,
+    Folder, FoundHit, FoundPath, JobRequest, ListRequest, Locked, OwnCommand, PageRequest,
+    PictureRequest, PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, SavedSearch, Search,
+    Searched, Selected, Setting, Settings, Shortcuts, SideGroup, SidebarPlace, Solver, Tag, Tags,
+    Traits, Unfinished, View, Window, Work,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
@@ -27,8 +27,9 @@ use oryn_words::{later, tr, translated};
 use super::again::look_again;
 use super::drives::{Board, Drive};
 use super::held::held;
+use super::locks::{Hold, Locks};
 use super::own::Programs;
-use super::packed::{self, Shelf, Taken};
+use super::packed::{self, Shelf};
 use super::picture::{at_once, bring};
 use super::read::contents;
 use super::repositories::{Looks, Seen};
@@ -55,6 +56,7 @@ pub(super) enum Answer {
         path: String,
         watch: Option<Watching>,
         took: Duration,
+        hold: Option<Hold>,
     },
     Pictured(PictureTicket, Option<Image>),
     Kept,
@@ -68,6 +70,7 @@ pub(super) enum Answer {
     LookedAgain(u32, Vec<FoundHit>),
     Closed(String),
     Work(News),
+    Locked(Locked, Solver),
     Looked(Result<Option<Newer>, String>),
     Installed(Newer, Result<PathBuf, String>),
     Comparers(Vec<String>),
@@ -168,6 +171,7 @@ pub struct Browser {
     pub tags: Option<Arc<dyn KeepTags>>,
     pub pictures: Option<Arc<dyn KeepPictures>>,
     pub archives: Option<Arc<dyn Archives>>,
+    locks: Option<Arc<Locks>>,
     pub utilities: Option<Arc<dyn Utilities>>,
     pub seals: Option<Arc<dyn Seals>>,
     pub parts: Option<Arc<dyn Parts>>,
@@ -238,6 +242,7 @@ impl Browser {
             tags: None,
             pictures: None,
             archives: None,
+            locks: None,
             utilities: None,
             seals: None,
             parts: None,
@@ -602,10 +607,12 @@ impl Browser {
                 files,
                 name,
                 packing,
+                password,
             } => Task::Compress {
                 files: files.paths(),
                 name,
                 packing,
+                password,
             },
             Work::Encrypt { files, with } => Task::Encrypt {
                 files: files.paths(),
@@ -781,12 +788,13 @@ impl Browser {
     }
 
     fn start(&mut self, task: Task) {
+        let locks = self.locks();
         let (outbox, notes) = (&self.outbox, &self.notes);
         let worker = self.worker.get_or_insert_with(|| {
             let tools = Tools {
                 permit: self.permit.clone(),
                 tags: self.tags.clone(),
-                archives: self.archives.clone(),
+                archives: locks.map(|locks| locks as Arc<dyn Archives>),
                 utilities: self.utilities.clone(),
                 seals: self.seals.clone(),
                 parts: self.parts.clone(),
@@ -801,16 +809,13 @@ impl Browser {
         worker.ask(task);
     }
 
-    fn open(&self, files: &Selected) {
+    fn open(&mut self, files: &Selected) {
         let (outbox, paths) = (self.outbox.clone(), files.paths());
         let words = files.words();
-        let (archives, shelf) = (self.archives.clone(), self.shelf());
+        let (locks, shelf) = (self.locks(), self.shelf());
         thread::spawn(move || {
-            let packed = archives.and_then(|archives| {
-                let files = packed::inside(&*archives, &paths)?;
-                Some(shelf.take(&*archives, &files))
-            });
-            let paths = packed.map_or(Ok(paths), |taken| taken.map(Taken::keep));
+            let packed = locks.and_then(|locks| locks.copy(&paths, shelf));
+            let paths = packed.unwrap_or(Ok(paths));
             let opened =
                 paths.and_then(|paths| organza_files::open(&paths).map_err(|error| why(&error)));
             if let Err(why) = opened {
@@ -821,6 +826,27 @@ impl Browser {
                 )));
             }
         });
+    }
+
+    fn locks(&mut self) -> Option<Arc<Locks>> {
+        let archives = self.archives.as_ref()?;
+        let locks = self.locks.get_or_insert_with(|| {
+            let outbox = self.outbox.clone();
+            let ask = move |locked, solved| outbox.send(Answer::Locked(locked, solved));
+            let notes = self.notes.as_deref();
+            Arc::new(Locks::new(archives.clone(), notes, self.outbox.wake, ask))
+        });
+        Some(locks.clone())
+    }
+
+    fn lock_what_was_left(&self) {
+        if let Some(locks) = &self.locks {
+            let window = &self.window;
+            locks.sweep(|archive| {
+                let mut folders = window.folders();
+                folders.any(|folder| Path::new(folder).starts_with(archive))
+            });
+        }
     }
 
     fn shelf(&self) -> Shelf {
@@ -858,7 +884,8 @@ impl Browser {
         let rest = known.map_or(Duration::ZERO, |w| {
             (w.took * REST).saturating_sub(w.read.elapsed())
         });
-        let (tags, archives) = (self.tags.clone(), self.archives.clone());
+        let (tags, archives, locks) = (self.tags.clone(), self.archives.clone(), self.locks());
+        let asks = !request.again && !request.beside;
         self.outbox.start(move |outbox| {
             thread::sleep(rest);
             let tag = tag_at(&name);
@@ -871,8 +898,13 @@ impl Browser {
                 Watching::new(there.unwrap_or(&path), outbox.wake)
             };
             let start = Instant::now();
+            let locks = locks.zip(archive.as_ref());
+            let hold = locks.as_ref().map(|(locks, (file, _))| locks.hold(file));
             let packed = archives.as_ref().filter(|_| archive.is_some());
-            let packed = packed.and_then(|archives| packed::list(&**archives, &path));
+            let packed = packed.and_then(|archives| match locks {
+                Some((locks, _)) if asks => packed::list(&*locks, &path),
+                _ => packed::list(&**archives, &path),
+            });
             let folder = match (tag, packed) {
                 (Some(tag), _) => {
                     let tags = tags.map(|tags| tags.read()).unwrap_or_default();
@@ -881,14 +913,14 @@ impl Browser {
                 (None, Some(folder)) => folder,
                 (None, None) => list(&path),
             };
-            let goes_there = !request.again && !request.beside;
             Answer::Listed {
                 ticket: request.ticket,
-                visit: goes_there && tag.is_none() && archive.is_none() && folder.is_ok(),
+                visit: asks && tag.is_none() && archive.is_none() && folder.is_ok(),
                 folder,
                 path: name,
                 watch,
                 took: start.elapsed(),
+                hold,
             }
         });
     }
@@ -907,16 +939,18 @@ impl Browser {
 
     fn read(&mut self, request: ReadRequest) {
         self.reading += 1;
-        let (read, archives, shelf) = (self.read.clone(), self.archives.clone(), self.shelf());
+        let (read, locks, shelf) = (self.read.clone(), self.locks(), self.shelf());
         self.outbox.start(move |_| {
             let path = Path::new(&request.folder).join(&request.file);
             let look = |path: &Path| match &read {
                 Some(read) => contents(read, path, request.way, request.room),
                 None => Err(tr!("This window does not read files").into()),
             };
-            let packed = archives.and_then(|archives| {
-                let file = packed::inside(&*archives, std::slice::from_ref(&path))?;
-                Some(shelf.take_to_look_at(&*archives, &file))
+            let packed = locks.and_then(|locks| {
+                let file = packed::inside(&*locks, std::slice::from_ref(&path))?;
+                let _hold = locks.hold(&file.archive);
+                let shelf = locks.shelf(&file.archive, shelf);
+                Some(shelf.and_then(|shelf| shelf.take_to_look_at(&*locks, &file)))
             });
             let found = match packed {
                 Some(taken) => taken.and_then(|taken| Ok(held(look(&taken.files[0])?, taken))),
@@ -1006,6 +1040,7 @@ impl Browser {
                 path,
                 watch,
                 took,
+                hold: _hold,
             } => {
                 if visit {
                     self.went_to(Path::new(&path));
@@ -1110,6 +1145,7 @@ impl Browser {
                     false => self.window.working(ui, words),
                 }
             }
+            Answer::Locked(locked, solved) => self.window.ask_password(ui, locked, solved),
             Answer::Work(News::Works(works)) => self.window.set_works(ui, works),
             Answer::Work(News::Ask(clashes)) => self.window.ask(ui, clashes),
             Answer::Work(News::Done(outcome)) => {
@@ -1149,6 +1185,7 @@ impl App for Browser {
         }
         self.window.frame(ui, info);
         self.end_unwanted_search();
+        self.lock_what_was_left();
         let window = &self.window;
         self.watched
             .retain(|w| window.folders().any(|path| path == w.path));
@@ -1214,8 +1251,12 @@ impl App for Browser {
 
     fn closing(&mut self, _: &mut Ui) {
         self.search = None;
+        self.window.ask_no_password();
         if let Some(worker) = self.worker.take() {
             worker.close();
+        }
+        if let Some(locks) = self.locks.take() {
+            locks.close();
         }
     }
 }

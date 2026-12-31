@@ -128,6 +128,7 @@ fn work_that_is_stopped_leaves_nothing_half_made() {
         files: room.paths(&["a.zip"]),
         name: "c.zip".into(),
         packing: Packing::default(),
+        password: None,
     };
     assert_eq!(desk.work(compress()).words, "Nothing compressed");
     assert_eq!(
@@ -145,6 +146,7 @@ fn files_go_into_one_archive_with_a_free_name() {
         files: room.paths(&["a", "b"]),
         name: "c.tar.gz".into(),
         packing: Packing::default(),
+        password: None,
     };
     let outcome = desk.work(compress());
     assert_eq!(outcome.words, "Compressed 2 items to c 2.tar.gz");
@@ -167,6 +169,7 @@ fn a_window_without_archives_says_so() {
         files,
         name: "a.zip".into(),
         packing: Packing::default(),
+        password: None,
     };
     assert_eq!(desk.work(Task::Extract(Vec::new())).words, NO_ARCHIVES);
     assert_eq!(desk.work(compress(Vec::new())).words, NO_ARCHIVES);
