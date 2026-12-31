@@ -3,7 +3,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use organza::style::{Dimension, Display, LengthPercentageAuto};
-use organza::{El, Key, NodeId, Role, Slot, Ui, div};
+use organza::{Color, El, Key, NodeId, Role, Slot, Ui, div};
 use oryn_words::tr;
 
 use crate::kit::{Kit, at, show};
@@ -43,9 +43,13 @@ pub struct Order<'a> {
 }
 
 fn colours(kit: &Kit) -> organza_widgets::Theme {
+    let ground = Color {
+        a: 1.,
+        ..kit.colors.card
+    };
     organza_widgets::Theme {
-        surface: kit.colors.card,
-        border: kit.colors.card,
+        surface: ground,
+        border: ground,
         radius: 0.,
         ..kit.widgets.clone()
     }

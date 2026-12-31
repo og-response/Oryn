@@ -42,6 +42,15 @@ pub enum WindowLayout {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
+pub enum Background {
+    #[default]
+    None,
+    Glow,
+    Picture,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum RowHeight {
     Compact,
     #[default]
@@ -109,6 +118,8 @@ pub struct Settings {
     pub ui_scale: u16,
     pub theme: ThemeChoice,
     pub window_layout: WindowLayout,
+    pub background: Background,
+    pub background_picture: String,
     pub row_height: RowHeight,
     pub type_chips: bool,
     pub show_dimensions: bool,
@@ -152,6 +163,8 @@ impl Default for Settings {
             ui_scale: DEFAULT_UI_SCALE,
             theme: ThemeChoice::System,
             window_layout: WindowLayout::Islands,
+            background: Background::None,
+            background_picture: String::new(),
             row_height: RowHeight::Normal,
             type_chips: false,
             show_dimensions: false,
@@ -259,6 +272,15 @@ impl Settings {
 
     pub fn save_window_layout(path: &Path, layout: WindowLayout) -> std::io::Result<()> {
         json_store::set(path, "windowLayout", &layout)
+    }
+
+    pub fn save_background(path: &Path, background: Background) -> std::io::Result<()> {
+        json_store::set(path, "background", &background)
+    }
+
+    pub fn save_background_picture(path: &Path, picture: &str) -> std::io::Result<()> {
+        json_store::set(path, "backgroundPicture", &picture)?;
+        Self::save_background(path, Background::Picture)
     }
 
     pub fn save_tray(path: &Path, tray: usize) -> std::io::Result<()> {
@@ -846,6 +868,23 @@ mod tests {
             (layout(), Settings::load_from(&path).tray),
             (WindowLayout::Islands, 2)
         );
+    }
+
+    #[test]
+    fn the_background_is_one_colour_until_another_is_chosen_and_keeps_the_picture() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("settings.json");
+        let kept = || {
+            let settings = Settings::load_from(&path);
+            (settings.background, settings.background_picture)
+        };
+        assert_eq!(kept(), (Background::None, String::new()));
+        Settings::save_background_picture(&path, "/sea.jpg").unwrap();
+        assert_eq!(kept(), (Background::Picture, "/sea.jpg".into()));
+        Settings::save_background(&path, Background::Glow).unwrap();
+        assert_eq!(kept(), (Background::Glow, "/sea.jpg".into()));
+        fs::write(&path, r#"{"background": "snow"}"#).unwrap();
+        assert_eq!(kept(), (Background::None, String::new()));
     }
 
     #[test]

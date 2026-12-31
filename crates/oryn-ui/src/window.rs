@@ -25,6 +25,7 @@ use organza::{
 };
 use oryn_words::{Language, tr};
 
+use crate::backdrop::Scene;
 use crate::carry::Marks;
 use crate::details::{self, Details};
 use crate::files::{Files, Stand};
@@ -133,6 +134,7 @@ pub struct Window {
     typed: Option<TypedPath>,
     lists: Lists,
     preview: Pictures,
+    scene: Scene,
     panel: Option<ViewPanel>,
     tags_panel: Option<TagsPanel>,
     settings: Settings,
@@ -377,6 +379,7 @@ impl Window {
             typed: None,
             lists: Lists::default(),
             preview: Pictures::default(),
+            scene: Scene::default(),
             panel: None,
             tags_panel: None,
             settings,
@@ -396,6 +399,7 @@ impl Window {
             beside,
         };
         window.show_all(ui);
+        window.show_scene(ui);
         window
     }
 
@@ -447,6 +451,7 @@ impl Window {
         let before = std::mem::replace(&mut self.settings, settings);
         ui.set_zoom(self.settings.scale.zoom());
         self.look_again(ui, &before);
+        self.show_scene(ui);
         let folders = self.settings.folders;
         self.panes_mut()
             .for_each(|pane| pane.put_folders(ui, folders));
@@ -459,6 +464,14 @@ impl Window {
             (None, Some(why)) => self.say(ui, why),
             (None, None) => {}
         }
+    }
+
+    fn tell_of_setting(&mut self, ui: &mut Ui, words: String) {
+        if let Some(panel) = &mut self.settings_panel {
+            return panel.show(ui, &self.settings, Some(&words));
+        }
+        self.jobs.tell(words);
+        self.show_status(ui);
     }
 
     fn change(&mut self, ui: &mut Ui, setting: Setting) {
@@ -482,6 +495,8 @@ impl Window {
             Held::Accent
         } else if view.layout != self.view.layout {
             Held::Layout
+        } else if view.backdrop != self.view.backdrop {
+            Held::Backdrop
         } else if view != self.view {
             Held::Theme
         } else {
@@ -493,6 +508,27 @@ impl Window {
         if let Some(searches) = searches {
             self.show_settings(ui, searches).focus(ui, held);
         }
+    }
+
+    fn show_scene(&mut self, ui: &mut Ui) {
+        let (page, picture) = (self.parts.root, &self.settings.picture);
+        self.scene.set(ui, page, self.view.skin(), picture);
+    }
+
+    fn choose_backdrop(&mut self, ui: &mut Ui) {
+        if let Some(panel) = &mut self.settings_panel {
+            panel.show_backdrop_again(ui, &self.settings);
+        }
+        self.jobs.ticket += 1;
+        self.jobs.picture = Some(self.jobs.ticket);
+        let folder = Path::new(&self.settings.picture).parent();
+        let start = folder.map(|folder| folder.to_string_lossy().into_owned());
+        let start = start.or_else(|| self.path().map(String::from));
+        self.jobs.ask(Work::ChooseFile {
+            ticket: self.jobs.ticket,
+            title: tr!("A picture for the window").into(),
+            start: start.unwrap_or_default(),
+        });
     }
 
     fn show_settings(&mut self, ui: &mut Ui, searches: bool) -> &SettingsPanel {
@@ -545,6 +581,7 @@ impl Window {
             other.files = self.parts.mount_files(ui, usize::from(!self.right));
         }
         self.show_all(ui);
+        self.show_scene(ui);
     }
 
     pub fn visit(&mut self, path: impl Into<String>) {
@@ -595,8 +632,10 @@ impl Window {
 
     pub fn next_picture(&mut self) -> Option<PictureRequest> {
         let ticket = PictureTicket(self.lists.ticket + 1);
+        let pixels = (self.size.w * self.scale, self.size.h * self.scale);
         let preview = self.preview.next(ticket);
         let preview = preview.map(|next| picture_request(ticket, self.pane.open(), next));
+        let preview = preview.or_else(|| self.scene.next(pixels, ticket));
         let mut panes = std::iter::once(&mut self.pane).chain(&mut self.other);
         let request = preview.or_else(|| panes.find_map(|pane| pane.next_picture(ticket)))?;
         self.lists.ticket += 1;
@@ -686,6 +725,15 @@ impl Window {
 
     pub fn pictured(&mut self, ui: &mut Ui, ticket: PictureTicket, picture: Option<Image>) {
         let picture = picture.as_ref();
+        let page = self.parts.root;
+        if let Some(made) = self.scene.arrived(ui, page, ticket, picture) {
+            if !made {
+                let name = self.scene.name();
+                let words = tr!("{name} cannot be shown behind the files", name = name);
+                self.tell_of_setting(ui, words);
+            }
+            return;
+        }
         if self
             .panes_mut()
             .any(|pane| pane.pictured(ui, ticket, picture))
@@ -924,6 +972,7 @@ impl Window {
                 }
             }
             Message::Set(setting) => self.change(ui, setting),
+            Message::ChooseBackdrop => self.choose_backdrop(ui),
             Message::Turn(turn) => {
                 if let Some(setting) = self.settings.turned(turn) {
                     self.change(ui, setting);

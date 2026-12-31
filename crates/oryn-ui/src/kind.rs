@@ -51,14 +51,14 @@ impl Sort {
 
     pub fn tones(self) -> (Color, Color) {
         let (from, to) = match self {
-            Sort::Paper => (0xFF7565, 0xD32B36),
-            Sort::Text => (0x5CA8FF, 0x2162DA),
-            Sort::Table => (0x3FCB7B, 0x128043),
-            Sort::Slides | Sort::Page => (0xFF9560, 0xC64213),
+            Sort::Paper => (0xF57161, 0xC12731),
+            Sort::Text => (0x59A2F6, 0x1E5AC9),
+            Sort::Table => (0x3ABB72, 0x0F6A38),
+            Sort::Slides | Sort::Page => (0xEE8B5A, 0xA93810),
             Sort::Picture => (0xB08CFF, 0x6D3BE0),
-            Sort::Sound | Sort::Film => (0xFF7DB4, 0xC42C84),
-            Sort::Archive => (0xF8BC45, 0xA86200),
-            Sort::Code => (0x4CC9D6, 0x0B7285),
+            Sort::Sound | Sort::Film => (0xF377AB, 0xAF2776),
+            Sort::Archive => (0xDDA83E, 0x804A00),
+            Sort::Code => (0x47BCC9, 0x096272),
             Sort::Other | Sort::Letters | Sort::Locked | Sort::Program => (0x9AA1B5, 0x565B6D),
         };
         (rgb(from), rgb(to))
@@ -193,6 +193,7 @@ fn ending(name: &str) -> Option<&str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tone::lightness;
 
     fn words(name: &str) -> (String, String) {
         match kind(name, false) {
@@ -231,15 +232,11 @@ mod tests {
 
     #[test]
     fn the_letters_on_a_symbol_can_be_read() {
-        let light = |color: Color| {
-            let part = |c: f32| match c <= 0.04045 {
-                true => c / 12.92,
-                false => ((c + 0.055) / 1.055).powf(2.4),
-            };
-            0.2126 * part(color.r) + 0.7152 * part(color.g) + 0.0722 * part(color.b)
-        };
+        const WHERE_THE_LETTERS_BEGIN: f32 = 0.656;
         for (ending, sort, _) in KNOWN {
-            let read = 1.05 / (light(sort.tones().1) + 0.05);
+            let (from, to) = sort.tones();
+            let below = lightness(from.lerp(to, WHERE_THE_LETTERS_BEGIN));
+            let read = 1.05 / (below + 0.05);
             assert!(read >= 4.5, "{ending} {read}");
         }
     }

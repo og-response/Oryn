@@ -2,7 +2,7 @@ use oryn_words::{Language, later, tr};
 
 use crate::sidebar::SideGroup;
 use crate::spring::Spring;
-use crate::theme::{Accent, Layout, Skin, Theme};
+use crate::theme::{Accent, Backdrop, Layout, Skin, Theme};
 use crate::view::FoldersFirst;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -13,6 +13,8 @@ pub struct Settings {
     pub system_theme: Theme,
     pub accent: Accent,
     pub layout: Layout,
+    pub backdrop: Backdrop,
+    pub picture: String,
     pub scale: Scale,
     pub folders: FoldersFirst,
     pub removal: Removal,
@@ -41,6 +43,7 @@ impl Settings {
             theme: self.theme.unwrap_or(self.system_theme),
             accent: self.accent,
             layout: self.layout,
+            backdrop: self.backdrop,
         }
     }
 
@@ -54,6 +57,11 @@ impl Settings {
             Setting::Theme(theme) => self.theme = *theme,
             Setting::Accent(accent) => self.accent = *accent,
             Setting::Layout(layout) => self.layout = *layout,
+            Setting::Backdrop(backdrop) => self.backdrop = *backdrop,
+            Setting::Picture(file) => {
+                self.picture.clone_from(file);
+                self.backdrop = Backdrop::Picture;
+            }
             Setting::Scale(scale) => self.scale = *scale,
             Setting::Folders(folders) => self.folders = *folders,
             Setting::Removal(removal) => self.removal = *removal,
@@ -199,6 +207,8 @@ pub enum Setting {
     Theme(Option<Theme>),
     Accent(Accent),
     Layout(Layout),
+    Backdrop(Backdrop),
+    Picture(String),
     Scale(Scale),
     Folders(FoldersFirst),
     Removal(Removal),

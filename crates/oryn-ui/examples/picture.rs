@@ -4,13 +4,13 @@ use std::time::Duration;
 use organza::{Event, Role, WindowOptions, point};
 use organza_desktop::Headless;
 use oryn_ui::host::Browser;
-use oryn_ui::{FileView, Layout, Mode, Theme, View};
+use oryn_ui::{Backdrop, FileView, Layout, Mode, Settings, Theme, View};
 
 const SIZE: (u32, u32) = (1280, 800);
 const SCALE: u32 = 2;
 const FRAMES: usize = 60;
 const USAGE: &str = "usage: picture <folder> <file> [--list] [--columns] [--whole] [--select=NAME] \
-    [--light] [--space] [--currant] [--sand] [--mint] [--russian]";
+    [--glow] [--picture=FILE] [--light] [--space] [--currant] [--sand] [--mint] [--russian]";
 
 fn main() -> std::io::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -20,7 +20,7 @@ fn main() -> std::io::Result<()> {
         std::process::exit(2);
     };
     let (mut view, mut files_view) = (View::default(), FileView::default());
-    let mut select = None;
+    let (mut select, mut picture) = (None, None);
     for option in options {
         match option.as_str() {
             "--light" => view.theme = Theme::Light,
@@ -29,12 +29,14 @@ fn main() -> std::io::Result<()> {
             "--sand" => view.theme = Theme::Sand,
             "--mint" => view.theme = Theme::Mint,
             "--whole" => view.layout = Layout::Whole,
+            "--glow" => view.backdrop = Backdrop::Glow,
             "--list" => files_view.mode = Mode::List,
             "--columns" => files_view.mode = Mode::Columns,
             "--russian" => oryn_words::Language::RUSSIAN.speak(),
-            other => match other.strip_prefix("--select=") {
-                Some(name) => select = Some(name),
-                None => eprintln!("{other} is no option"),
+            other => match other.split_once('=') {
+                Some(("--select", name)) => select = Some(name),
+                Some(("--picture", file)) => picture = Some(file.to_string()),
+                _ => eprintln!("{other} is no option"),
             },
         }
     }
@@ -45,7 +47,19 @@ fn main() -> std::io::Result<()> {
         ..Default::default()
     };
     let mut app = Headless::new(&options, SCALE.into(), |ui| {
-        Box::new(Browser::new(ui, &folder, None, view, files_view, || {}))
+        let mut browser = Browser::new(ui, &folder, None, view, files_view, || {});
+        if let Some(picture) = picture {
+            let settings = Settings {
+                theme: Some(view.theme),
+                layout: view.layout,
+                backdrop: Backdrop::Picture,
+                picture,
+                language: Some(oryn_words::Language::spoken()),
+                ..Settings::default()
+            };
+            browser.window.set_settings(ui, settings, None);
+        }
+        Box::new(browser)
     })?;
     settle(&mut app);
     if let Some(name) = select {

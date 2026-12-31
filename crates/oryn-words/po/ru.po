@@ -4282,6 +4282,38 @@ msgid "As the system"
 msgstr "Как в системе"
 
 #: crates/oryn-ui/src/theme.rs
+msgid "One colour"
+msgstr "Один цвет"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Glow"
+msgstr "Сияние"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Your picture"
+msgstr "Своя картинка"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Background"
+msgstr "Фон"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "What is behind the files and the sidebar."
+msgstr "Что видно за файлами и боковой панелью."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Choose a picture for the background"
+msgstr "Выбрать картинку для фона"
+
+#: crates/oryn-ui/src/window.rs
+msgid "A picture for the window"
+msgstr "Картинка для окна"
+
+#: crates/oryn-ui/src/window.rs
+msgid "{name} cannot be shown behind the files"
+msgstr "{name}: не получается показать за файлами"
+
+#: crates/oryn-ui/src/theme.rs
 msgid "Islands"
 msgstr "Острова"
 

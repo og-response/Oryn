@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::print_stderr)]
 
+mod backdrop;
 mod carry;
 mod changes;
 mod clash;
@@ -69,6 +70,7 @@ mod terminal;
 mod theme;
 mod tiles;
 mod title_bar;
+mod tone;
 mod toolbar;
 mod tools;
 mod troubles;
@@ -111,7 +113,7 @@ pub use spring::Spring;
 pub use sums::is_sum_list;
 pub use tags::{Tag, Tags};
 pub use terminal::{Order, Shell, Shells};
-pub use theme::{Accent, Layout, Skin, Theme};
+pub use theme::{Accent, Backdrop, Layout, Skin, Theme};
 pub use title_bar::TitleBar;
 pub use utility::{
     Bring, Checked, Couple, Disk, Finding, Half, Job, JobRequest, Match, Portion, Print, Rewrite,

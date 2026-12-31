@@ -1,7 +1,9 @@
+use std::path::PathBuf;
+
 use organza::{AccessValue, Role, size};
 use oryn_ui::{
-    Accent, FoldersFirst, Layout, Mode, Removal, Scale, Setting, Settings, SideGroup, SpeedLimit,
-    Theme, View, Work,
+    Accent, Backdrop, FoldersFirst, Layout, Mode, PictureRequest, Removal, Scale, Setting,
+    Settings, SideGroup, SpeedLimit, Theme, View, Work,
 };
 
 use crate::stage::{COMMAND, Stage};
@@ -83,6 +85,75 @@ fn the_window_can_be_whole_and_a_theme_with_its_own_colour_offers_no_other() {
         assert_eq!(look(&stage).0, theme);
         assert_eq!(stage.node(Role::Button, "Blue").is_some(), offers);
     }
+}
+
+fn asked_to_choose(stage: &mut Stage) -> (u32, String) {
+    match stage.window.next_work() {
+        Some(Work::ChooseFile { ticket, start, .. }) => (ticket, start),
+        other => panic!("{other:?}"),
+    }
+}
+
+fn wait_for_picture(stage: &mut Stage) -> Option<PictureRequest> {
+    std::iter::from_fn(|| stage.window.next_picture()).find(|r| r.file.starts_with("sea"))
+}
+
+#[test]
+fn a_glow_or_a_picture_of_the_user_is_behind_the_files() {
+    let mut stage = open("Appearance");
+    let menu = "Background";
+    for (item, backdrop) in [("Glow", Backdrop::Glow), ("One colour", Backdrop::None)] {
+        pick(&mut stage, menu, item);
+        assert_eq!(stage.window.next_work(), set(Setting::Backdrop(backdrop)));
+        assert_eq!(stage.window.view().backdrop, backdrop);
+        assert_eq!(focused(&stage), menu);
+    }
+    pick(&mut stage, menu, "Your picture");
+    let (ticket, start) = asked_to_choose(&mut stage);
+    assert_eq!(start, stage.window.path().expect("a folder"));
+    assert_eq!(stage.window.view().backdrop, Backdrop::None);
+    let found = |stage: &mut Stage, ticket, found: Result<&str, &str>| {
+        let found = found.map(|path| PathBuf::from(path).into());
+        stage
+            .window
+            .found(&mut stage.ui, ticket, found.map_err(String::from));
+        stage.settle();
+    };
+    found(&mut stage, ticket, Err(""));
+    assert_eq!(stage.window.next_work(), None);
+    pick(&mut stage, menu, "Your picture");
+    let (ticket, _) = asked_to_choose(&mut stage);
+    found(&mut stage, ticket + 1, Ok("/pictures/other.jpg"));
+    assert_eq!(stage.window.next_work(), None);
+    found(&mut stage, ticket, Ok("/pictures/sea.jpg"));
+    let picture = |path: &str| set(Setting::Picture(path.into()));
+    assert_eq!(stage.window.next_work(), picture("/pictures/sea.jpg"));
+    assert_eq!(stage.window.view().backdrop, Backdrop::Picture);
+    assert!(stage.has_text("sea.jpg"));
+    let asked = wait_for_picture(&mut stage).expect("the picture is made");
+    assert_eq!(asked.folder, "/pictures");
+    stage.window.pictured(&mut stage.ui, asked.ticket, None);
+    stage.settle();
+    assert!(stage.has_text("sea.jpg cannot be shown behind the files"));
+
+    stage.click("Choose a picture for the background");
+    let (ticket, start) = asked_to_choose(&mut stage);
+    assert_eq!(start, "/pictures");
+    found(&mut stage, ticket, Ok("/pictures/sea 2.jpg"));
+    assert_eq!(stage.window.next_work(), picture("/pictures/sea 2.jpg"));
+    let asked = wait_for_picture(&mut stage).expect("the other picture");
+    assert_eq!(asked.file, "sea 2.jpg");
+    pick(&mut stage, menu, "Glow");
+    pick(&mut stage, menu, "Your picture");
+    let glow = set(Setting::Backdrop(Backdrop::Glow));
+    assert_eq!(stage.window.next_work(), glow);
+    let again = set(Setting::Backdrop(Backdrop::Picture));
+    assert_eq!(stage.window.next_work(), again);
+    let asked = wait_for_picture(&mut stage).expect("the picture once more");
+    stage.key("escape");
+    stage.window.pictured(&mut stage.ui, asked.ticket, None);
+    stage.settle();
+    assert!(stage.has_text("sea 2.jpg cannot be shown behind the files"));
 }
 
 #[test]

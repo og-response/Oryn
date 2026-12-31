@@ -38,10 +38,31 @@ impl Layout {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Backdrop {
+    #[default]
+    None,
+    Glow,
+    Picture,
+}
+
+impl Backdrop {
+    pub const ALL: [Backdrop; 3] = [Backdrop::None, Backdrop::Glow, Backdrop::Picture];
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Backdrop::None => tr!("One colour"),
+            Backdrop::Glow => tr!("Glow"),
+            Backdrop::Picture => tr!("Your picture"),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Skin {
     pub theme: Theme,
     pub accent: Accent,
     pub layout: Layout,
+    pub backdrop: Backdrop,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -177,6 +198,14 @@ impl Skin {
     }
 
     pub(crate) fn palette(self) -> Palette {
+        let colors = self.solid();
+        match self.backdrop {
+            Backdrop::None => colors,
+            Backdrop::Glow | Backdrop::Picture => colors.over_a_picture(self.theme.is_dark()),
+        }
+    }
+
+    fn solid(self) -> Palette {
         let colors = match self.theme {
             Theme::Dark => dark(self.accent),
             Theme::Light => light(self.accent),
@@ -207,6 +236,31 @@ impl Skin {
                 side: colors.window,
                 ..colors
             },
+        }
+    }
+}
+
+impl Palette {
+    fn over_a_picture(self, dark: bool) -> Palette {
+        let (cover, line, field, resting) = if dark {
+            let white = |share| Color::WHITE.opacity(share);
+            (0.50, white(0.12), white(0.08), white(0.11))
+        } else {
+            let ink = |share| self.text.opacity(share);
+            (0.66, Color::WHITE.opacity(0.7), ink(0.07), ink(0.09))
+        };
+        let clearer = |color: Color, share| color.lerp(self.text, share);
+        Palette {
+            side: self.side.opacity(cover),
+            card: self.card.opacity(cover),
+            muted: clearer(self.muted, 0.6),
+            dim: clearer(self.dim, 0.6),
+            accent: clearer(self.accent, 0.35),
+            danger: clearer(self.danger, 0.35),
+            line,
+            field,
+            resting,
+            ..self
         }
     }
 }
@@ -245,7 +299,7 @@ fn light(accent: Accent) -> Palette {
         line: rgba(0x1418281A),
         text: rgb(0x17181D),
         muted: rgb(0x525666),
-        dim: rgb(0x5F6373),
+        dim: rgb(0x5A5E6E),
         hover: rgba(0x1418280F),
         field: rgb(0xDCDFE8),
         panel: rgb(0xFFFFFF),
@@ -327,7 +381,7 @@ fn mint() -> Palette {
         line: rgba(0x0F3D2A12),
         text: rgb(0x10261D),
         muted: rgb(0x3E5C4F),
-        dim: rgb(0x4B6A5C),
+        dim: rgb(0x446355),
         hover: rgba(0x0F3D2A0F),
         field: rgb(0xCBE0D6),
         panel: rgb(0xFFFFFF),
@@ -346,6 +400,7 @@ fn mint() -> Palette {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tone::{Tone, lightness};
 
     fn skins() -> impl Iterator<Item = Skin> {
         let themes = Theme::ALL.into_iter().flat_map(|theme| {
@@ -355,50 +410,61 @@ mod tests {
                 .map(move |accent| (theme, accent))
         });
         themes.flat_map(|(theme, accent)| {
-            Layout::ALL.map(|layout| Skin {
+            let looks = Layout::ALL.into_iter().flat_map(|layout| {
+                let backdrops = [Backdrop::None, Backdrop::Picture];
+                backdrops.map(|backdrop| (layout, backdrop))
+            });
+            looks.map(move |(layout, backdrop)| Skin {
                 theme,
                 accent,
                 layout,
+                backdrop,
             })
         })
     }
 
-    fn ratio(a: Color, b: Color, window: Color) -> f32 {
-        let (a, b) = (lightness(a, window), lightness(b, window));
-        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    fn grounds(skin: Skin) -> Vec<Color> {
+        let colors = skin.palette();
+        let mut grounds = vec![colors.window];
+        if skin.backdrop != Backdrop::None {
+            grounds.extend(Tone::under(&colors, skin.theme.is_dark()).edges());
+        }
+        grounds
     }
 
-    fn lightness(color: Color, window: Color) -> f32 {
-        let part = |c: f32, below: f32| {
-            let c = c * color.a + below * (1. - color.a);
-            if c <= 0.04045 {
-                c / 12.92
-            } else {
-                ((c + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * part(color.r, window.r)
-            + 0.7152 * part(color.g, window.g)
-            + 0.0722 * part(color.b, window.b)
+    fn on(color: Color, below: Color) -> Color {
+        Color {
+            a: 1.,
+            ..below.lerp(Color { a: 1., ..color }, color.a)
+        }
+    }
+
+    fn ratio(a: Color, b: Color, below: Color) -> f32 {
+        let (a, b) = (lightness(on(a, below)), lightness(on(b, below)));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
     }
 
     #[test]
     fn what_is_selected_beside_stands_out_less_than_here_and_more_than_under_the_mouse() {
         for skin in skins() {
             let colors = skin.palette();
-            let ratio = |a, b| ratio(a, b, colors.card);
-            let resting = ratio(colors.resting, colors.card);
-            let hover = ratio(colors.hover, colors.card);
-            assert!(
-                resting - 1. > 1.2 * (hover - 1.),
-                "{skin:?} {resting} {hover}"
-            );
-            let selected = ratio(colors.selected, colors.card);
-            assert!(selected > resting, "{skin:?} {selected} {resting}");
-            for text in [colors.text, colors.muted] {
-                assert!(ratio(text, colors.resting) >= 4.5, "{skin:?}");
+            for ground in grounds(skin) {
+                let card = on(colors.card, ground);
+                let ratio = |a, b| ratio(a, b, card);
+                let resting = ratio(colors.resting, card);
+                let hover = ratio(colors.hover, card);
+                assert!(
+                    resting - 1. > 1.2 * (hover - 1.),
+                    "{skin:?} {resting} {hover}"
+                );
+                let selected = ratio(colors.selected, card);
+                assert!(selected > resting, "{skin:?} {selected} {resting}");
+                for text in [colors.text, colors.muted] {
+                    let read = ratio(text, colors.resting);
+                    assert!(read >= 4.5, "{skin:?} {read}");
+                }
+                assert!(ratio(colors.text, colors.selected) >= 4.5, "{skin:?}");
             }
-            assert!(ratio(colors.text, colors.selected) >= 4.5, "{skin:?}");
         }
     }
 
@@ -406,20 +472,27 @@ mod tests {
     fn words_can_be_read_wherever_they_are() {
         for skin in skins() {
             let colors = skin.palette();
-            for below in [colors.window, colors.panel, colors.side, colors.card] {
-                for words in [
-                    colors.text,
-                    colors.muted,
-                    colors.dim,
-                    colors.accent,
-                    colors.danger,
-                ] {
-                    let read = ratio(words, below, below);
-                    assert!(read >= 4.5, "{skin:?} {words:?} on {below:?} {read}");
+            for ground in grounds(skin) {
+                let card = on(colors.card, ground);
+                for below in [ground, colors.panel, on(colors.side, ground), card] {
+                    for words in [
+                        colors.text,
+                        colors.muted,
+                        colors.dim,
+                        colors.accent,
+                        colors.danger,
+                    ] {
+                        let read = ratio(words, below, below);
+                        assert!(read >= 4.5, "{skin:?} {words:?} on {below:?} {read}");
+                    }
+                }
+                let read = ratio(Color::WHITE, colors.fill, card);
+                assert!(read >= 4.5, "{skin:?} {read}");
+                for words in [colors.text, colors.muted, colors.dim] {
+                    let read = ratio(words, colors.field, ground);
+                    assert!(read >= 4.5, "{skin:?} {words:?} in a field {read}");
                 }
             }
-            let read = ratio(Color::WHITE, colors.fill, colors.card);
-            assert!(read >= 4.5, "{skin:?} {read}");
         }
     }
 
@@ -427,12 +500,10 @@ mod tests {
     fn islands_stand_out_from_the_window_and_a_whole_window_has_none() {
         for skin in skins() {
             let colors = skin.palette();
-            assert_eq!(colors.card == colors.window, skin.layout == Layout::Whole);
+            let whole = skin.layout == Layout::Whole && skin.backdrop == Backdrop::None;
+            assert_eq!(colors.card == colors.window, whole);
             assert_eq!(skin.window_color(), colors.window);
-            assert_eq!(
-                lightness(colors.card, colors.card) < 0.2,
-                skin.theme.is_dark()
-            );
+            assert_eq!(lightness(colors.card) < 0.2, skin.theme.is_dark());
         }
     }
 }

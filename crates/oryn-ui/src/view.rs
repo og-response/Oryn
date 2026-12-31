@@ -3,7 +3,7 @@ use oryn_words::tr;
 
 use crate::folder::Arrangement;
 use crate::icons::Glyph;
-use crate::theme::{Accent, Layout, Skin, Theme};
+use crate::theme::{Accent, Backdrop, Layout, Skin, Theme};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Mode {
@@ -116,6 +116,7 @@ pub struct View {
     pub theme: Theme,
     pub accent: Accent,
     pub layout: Layout,
+    pub backdrop: Backdrop,
     pub sidebar: bool,
     pub details: bool,
 }
@@ -126,6 +127,7 @@ impl Default for View {
             theme: Theme::default(),
             accent: Accent::default(),
             layout: Layout::default(),
+            backdrop: Backdrop::default(),
             sidebar: true,
             details: true,
         }
@@ -138,6 +140,7 @@ impl View {
             theme: self.theme,
             accent: self.accent,
             layout: self.layout,
+            backdrop: self.backdrop,
         }
     }
 
@@ -146,6 +149,7 @@ impl View {
             theme: skin.theme,
             accent: skin.accent,
             layout: skin.layout,
+            backdrop: skin.backdrop,
             ..self
         }
     }

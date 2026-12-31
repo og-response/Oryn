@@ -12,7 +12,7 @@ use oryn_core::keymap;
 use oryn_core::media::frames::{FrameStore, system_source};
 use oryn_core::plain_error::plain_error;
 use oryn_core::services::origin::SystemMark;
-use oryn_core::settings::{Settings, ThemeChoice, ToolbarPlace, WindowLayout};
+use oryn_core::settings::{Background, Settings, ThemeChoice, ToolbarPlace, WindowLayout};
 use oryn_core::spring::Delay;
 use oryn_core::thumbs::{CAP_BYTES, Cache};
 use oryn_core::tools::find::{self, FindQuery, Finder};
@@ -22,8 +22,8 @@ use oryn_ui::host::{
     self, Hunt, KeepFolders, KeepPictures, Look, Newer, Read, Start, SystemShells,
 };
 use oryn_ui::{
-    Accent, FoldersFirst, Hit, Layout, Removal, Scale, Search, Searched, Setting, SideGroup,
-    SpeedLimit, Spring, Theme,
+    Accent, Backdrop, FoldersFirst, Hit, Layout, Removal, Scale, Search, Searched, Setting,
+    SideGroup, SpeedLimit, Spring, Theme,
 };
 use oryn_words::{Language, tr};
 
@@ -71,6 +71,8 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
             theme: shown_theme(settings.theme),
             system_theme: Theme::default(),
             layout: shown_layout(settings.window_layout),
+            backdrop: shown_backdrop(settings.background),
+            picture: settings.background_picture,
             accent: *Accent::ALL.get(settings.tray).unwrap_or(&Accent::Blue),
             scale: Scale::of(settings.ui_scale),
             folders: shown_folders(settings.folders_on_top),
@@ -153,6 +155,8 @@ fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
         Setting::Language(language) => Settings::save_language(file, language.map(Language::code)),
         Setting::Theme(theme) => Settings::save_theme(file, saved_theme(*theme)),
         Setting::Layout(layout) => Settings::save_window_layout(file, saved_layout(*layout)),
+        Setting::Backdrop(backdrop) => Settings::save_background(file, saved_backdrop(*backdrop)),
+        Setting::Picture(picture) => Settings::save_background_picture(file, picture),
         Setting::Accent(accent) => {
             let tray = Accent::ALL.iter().position(|other| other == accent);
             Settings::save_tray(file, tray.unwrap_or_default())
@@ -228,6 +232,22 @@ fn saved_theme(theme: Option<Theme>) -> ThemeChoice {
         Some(Theme::Sand) => ThemeChoice::Sand,
         Some(Theme::Mint) => ThemeChoice::Mint,
         None => ThemeChoice::System,
+    }
+}
+
+fn shown_backdrop(background: Background) -> Backdrop {
+    match background {
+        Background::None => Backdrop::None,
+        Background::Glow => Backdrop::Glow,
+        Background::Picture => Backdrop::Picture,
+    }
+}
+
+fn saved_backdrop(backdrop: Backdrop) -> Background {
+    match backdrop {
+        Backdrop::None => Background::None,
+        Backdrop::Glow => Background::Glow,
+        Backdrop::Picture => Background::Picture,
     }
 }
 
@@ -876,6 +896,22 @@ pub(crate) mod tests {
             (
                 Setting::Layout(Layout::Islands),
                 r#"{"windowLayout":"islands"}"#,
+            ),
+            (
+                Setting::Backdrop(Backdrop::Glow),
+                r#"{"background":"glow"}"#,
+            ),
+            (
+                Setting::Backdrop(Backdrop::None),
+                r#"{"background":"none"}"#,
+            ),
+            (
+                Setting::Backdrop(Backdrop::Picture),
+                r#"{"background":"picture"}"#,
+            ),
+            (
+                Setting::Picture("/sea.jpg".into()),
+                r#"{"backgroundPicture":"/sea.jpg","background":"picture"}"#,
             ),
             (Setting::Theme(None), r#"{"theme":"system"}"#),
             (Setting::Accent(Accent::Ember), r#"{"tray":2}"#),
