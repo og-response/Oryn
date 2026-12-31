@@ -1,6 +1,6 @@
 use std::borrow::Cow;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, BufWriter};
+use std::io::{self, BufRead, BufWriter, Cursor, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::channel;
@@ -11,7 +11,9 @@ use image::codecs::png::PngEncoder;
 use image::codecs::webp::WebPEncoder;
 use image::imageops::FilterType;
 use image::metadata::Orientation;
-use image::{DynamicImage, ImageDecoder, ImageEncoder, ImageError, ImageReader, Limits};
+use image::{
+    DynamicImage, ImageDecoder, ImageEncoder, ImageError, ImageFormat, ImageReader, Limits,
+};
 use parking_lot::{Condvar, Mutex};
 
 pub const LONGEST_SIDE: u32 = 32_768;
@@ -54,6 +56,47 @@ pub struct Order {
     pub from: PathBuf,
     pub to: PathBuf,
     pub format: Format,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Png {
+    pub bytes: Vec<u8>,
+    pub width: u32,
+    pub height: u32,
+}
+
+pub fn read_as_png(from: &Path) -> Result<Png, Failure> {
+    let facts = fs::metadata(from)?;
+    if !facts.is_file() {
+        return Err(io::Error::from(io::ErrorKind::InvalidInput).into());
+    }
+    if facts.len() > MOST_PIXEL_BYTES {
+        return Err(Failure::TooLarge);
+    }
+    as_png(fs::read(from)?)
+}
+
+pub fn as_png(picture: Vec<u8>) -> Result<Png, Failure> {
+    let reader = ImageReader::new(Cursor::new(&picture)).with_guessed_format()?;
+    if reader.format() == Some(ImageFormat::Png) {
+        let (width, height) = reader.into_dimensions().map_err(unreadable)?;
+        return Ok(Png {
+            bytes: picture,
+            width,
+            height,
+        });
+    }
+    let budget = Budget::new(MEMORY);
+    let decoded = decode(reader, true, &budget)?;
+    drop(picture);
+    let pixels = &decoded.pixels;
+    let mut bytes = Vec::new();
+    encode(&mut bytes, pixels, Format::Png, 100, decoded.icc, None)?;
+    Ok(Png {
+        width: pixels.width(),
+        height: pixels.height(),
+        bytes,
+    })
 }
 
 pub fn run(
@@ -100,7 +143,7 @@ fn remake(
         true => Err(Failure::Stopped),
         false => Ok(()),
     };
-    let picture = decode(&order.from, options.strip, budget)?;
+    let picture = decode(open(&order.from)?, options.strip, budget)?;
     goes_on()?;
     let pixels = fitted(picture.pixels, options.fit);
     goes_on()?;
@@ -177,11 +220,18 @@ fn limits() -> Limits {
     limits
 }
 
-fn decode<'a>(from: &Path, strip: bool, budget: &'a Budget) -> Result<Decoded<'a>, Failure> {
+fn open(from: &Path) -> io::Result<ImageReader<io::BufReader<File>>> {
     if !fs::metadata(from)?.is_file() {
-        return Err(io::Error::from(io::ErrorKind::InvalidInput).into());
+        return Err(io::ErrorKind::InvalidInput.into());
     }
-    let mut reader = ImageReader::open(from)?.with_guessed_format()?;
+    ImageReader::open(from)?.with_guessed_format()
+}
+
+fn decode<R: BufRead + Seek>(
+    mut reader: ImageReader<R>,
+    strip: bool,
+    budget: &Budget,
+) -> Result<Decoded<'_>, Failure> {
     reader.limits(limits());
     let mut decoder = reader.into_decoder().map_err(unreadable)?;
     if decoder.total_bytes() > MOST_PIXEL_BYTES {
@@ -207,7 +257,9 @@ fn decode<'a>(from: &Path, strip: bool, budget: &'a Budget) -> Result<Decoded<'a
 fn unreadable(error: ImageError) -> Failure {
     match error {
         ImageError::Limits(_) => Failure::TooLarge,
-        ImageError::IoError(error) => Failure::Io(error),
+        ImageError::IoError(error) if error.kind() != io::ErrorKind::UnexpectedEof => {
+            Failure::Io(error)
+        }
         error => Failure::Unreadable(error),
     }
 }
@@ -228,14 +280,14 @@ fn fitted(pixels: DynamicImage, fit: Option<(u32, u32)>) -> DynamicImage {
 }
 
 fn encode(
-    file: File,
+    out: impl Write,
     pixels: &DynamicImage,
     format: Format,
     quality: u8,
     icc: Option<Vec<u8>>,
     exif: Option<Vec<u8>>,
 ) -> Result<(), Failure> {
-    let mut out = BufWriter::new(file);
+    let mut out = BufWriter::new(out);
     let written = match format {
         Format::Png => with_metadata(PngEncoder::new(&mut out), pixels, icc, exif),
         Format::Jpeg => with_metadata(
@@ -456,6 +508,42 @@ mod tests {
         let mut out = io::Cursor::new(Vec::new());
         pixels.into().write_to(&mut out, ImageFormat::Png).unwrap();
         out.into_inner()
+    }
+
+    #[test]
+    fn a_picture_of_any_format_becomes_a_png() {
+        let dir = tempfile::tempdir().unwrap();
+        let pixels =
+            DynamicImage::ImageRgb8(image::RgbImage::from_pixel(3, 2, image::Rgb([9, 8, 7])));
+        for format in [ImageFormat::Bmp, ImageFormat::Tiff, ImageFormat::Gif] {
+            let mut bytes = Cursor::new(Vec::new());
+            pixels.write_to(&mut bytes, format).unwrap();
+            let png = as_png(bytes.into_inner()).unwrap();
+            assert_eq!((png.width, png.height), (3, 2));
+            assert!(png.bytes.starts_with(b"\x89PNG"));
+            assert_eq!(as_png(png.bytes.clone()).unwrap(), png);
+            let seen = image::load_from_memory(&png.bytes).unwrap().to_rgb8();
+            assert_eq!(&seen, pixels.as_rgb8().unwrap());
+        }
+        let path = dir.path().join("a.jpg");
+        fs::write(&path, photo(40, 20, 6)).unwrap();
+        let png = read_as_png(&path).unwrap();
+        assert_eq!((png.width, png.height), (20, 40));
+        assert!(!has_location_or_camera(&png.bytes));
+    }
+
+    #[test]
+    fn what_is_no_picture_becomes_no_png() {
+        let dir = tempfile::tempdir().unwrap();
+        for bytes in [&b"words"[..], b"\x89PNG\r\n\x1a\n", b""] {
+            let made = as_png(bytes.into());
+            assert!(matches!(made, Err(Failure::Unreadable(_))), "{made:?}");
+        }
+        assert!(matches!(read_as_png(dir.path()), Err(Failure::Io(_))));
+        let large = dir.path().join("large.png");
+        let file = File::create(&large).unwrap();
+        file.set_len(MOST_PIXEL_BYTES + 1).unwrap();
+        assert!(matches!(read_as_png(&large), Err(Failure::TooLarge)));
     }
 
     #[test]

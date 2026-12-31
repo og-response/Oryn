@@ -24,7 +24,7 @@ dirs = "7"
 filetime = "0.2"
 flate2 = "1.1.9"
 hex = "0.4"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff"] }
 libc = "0.2"
 notify = "8"
 parking_lot = "0.12"

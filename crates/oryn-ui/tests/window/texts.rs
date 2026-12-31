@@ -12,11 +12,11 @@ fn run(stage: &mut Stage, command: &str) -> Option<Work> {
 }
 
 #[test]
-fn texts_go_out_of_files_and_into_a_new_one() {
+fn contents_go_out_of_files_and_into_a_new_one() {
     let mut stage = Stage::new(Mode::List);
     let paste = Work::PasteAsFile("/home".into());
-    assert_eq!(run(&mut stage, "paste the text"), Some(paste));
+    assert_eq!(run(&mut stage, "paste as a file"), Some(paste));
     stage.click("b.txt");
     let copy = Work::CopyContents(vec!["/home/b.txt".into()]);
-    assert_eq!(run(&mut stage, "copy the text"), Some(copy));
+    assert_eq!(run(&mut stage, "copy the contents"), Some(copy));
 }

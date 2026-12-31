@@ -426,6 +426,7 @@ impl QuickView {
                 let fill = ImageFill {
                     id,
                     fit: Fit::Contain,
+                    hole: None,
                 };
                 let whole = LengthPercentageAuto::Percent(1.);
                 let [width, height] = [size.0, size.1].map(|side| side as f32 / ui.scale());

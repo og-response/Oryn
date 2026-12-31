@@ -21,9 +21,9 @@ fn what_was_undone_is_done_again_and_undone_again() {
         |room| room.put(&["a", "Set"], "Work", true),
         |room| rename_all(room, &[("a", "b"), ("b", "a")]),
         |room| Task::Trash(room.paths(&["a", "Set"])),
-        |room| Task::NewText {
+        |room| Task::PasteAsFile {
             folder: room.0.clone(),
-            text: "x".into(),
+            pasted: super::super::Pasted::Text("x".into()),
         },
         |room| Task::NewFolder {
             folder: room.0.clone(),

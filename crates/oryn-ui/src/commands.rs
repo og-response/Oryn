@@ -98,14 +98,14 @@ pub(crate) const COMMANDS: &[Command] = &[
     ),
     command(
         "PasteAsFile",
-        later!("Paste the text as a file"),
+        later!("Paste as a file"),
         Glyph::Paste,
         &[],
         || Message::PasteAsFile,
     ),
     command(
         "CopyContents",
-        later!("Copy the text of the files"),
+        later!("Copy the contents of the files"),
         Glyph::Copy,
         &[],
         || Message::CopyContents,

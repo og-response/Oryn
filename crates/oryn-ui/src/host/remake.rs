@@ -88,4 +88,4 @@ impl Desk {
 
 #[cfg(test)]
 #[path = "remake_tests.rs"]
-mod tests;
+pub mod tests;

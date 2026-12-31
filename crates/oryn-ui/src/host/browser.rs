@@ -36,11 +36,11 @@ use super::repositories::{Looks, Seen};
 use super::search::Running;
 use super::tagged::tagged;
 use super::work::pace::Ways;
-use super::work::{News, Task, Tools, Worker, why};
+use super::work::{News, Pasted, Task, Tools, Worker, why};
 use super::{
-    Archives, CheckCopies, Compare, Dates, Edit, Examine, Find, FindComparers, KeepCommands,
+    Archives, CheckCopies, Compare, Dates, Edit, Examine, Find, FindComparers, Held, KeepCommands,
     KeepFolders, KeepKeys, KeepPictures, KeepSearches, KeepTags, Look, Newer, Openers, Parts,
-    Permit, Pin, Read, ReadTexts, Remakes, Repositories, Seals, Set, Start, Texts, Utilities, note,
+    Permit, Pin, Read, ReadHeld, Remakes, Repositories, Seals, Set, Start, Utilities, note,
 };
 
 const READS: usize = 2;
@@ -75,7 +75,7 @@ pub(super) enum Answer {
     Installed(Newer, Result<PathBuf, String>),
     Comparers(Vec<String>),
     Compared(String),
-    Texts(u64, Result<Texts, String>),
+    Held(u64, Result<Held, String>),
     Opened(Result<Option<Vec<String>>, String>),
     Drives(Vec<(String, PathBuf)>),
     Room(PathBuf, Option<Disk>),
@@ -178,7 +178,7 @@ pub struct Browser {
     pub parts: Option<Arc<dyn Parts>>,
     pub remakes: Option<Arc<dyn Remakes>>,
     pub dates: Option<Arc<dyn Dates>>,
-    pub texts: Option<ReadTexts>,
+    pub held: Option<ReadHeld>,
     copies: u64,
     pub checks: Option<Arc<dyn CheckCopies>>,
     ways: Arc<Ways>,
@@ -213,6 +213,12 @@ pub struct Browser {
     reading: usize,
     drawing: bool,
     watched: Vec<Watched>,
+}
+
+fn pasted(ui: &mut Ui) -> Option<Pasted> {
+    let text = ui.copied_text().filter(|text| !text.is_empty());
+    text.map(Pasted::Text)
+        .or_else(|| ui.copied_picture().map(Pasted::Picture))
 }
 
 impl Browser {
@@ -252,7 +258,7 @@ impl Browser {
             parts: None,
             remakes: None,
             dates: None,
-            texts: None,
+            held: None,
             copies: 0,
             checks: None,
             ways: Arc::default(),
@@ -309,7 +315,7 @@ impl Browser {
         self.parts = start.parts;
         self.remakes = start.remakes;
         self.dates = start.dates;
-        self.texts = start.texts;
+        self.held = start.held;
         self.checks = start.checks;
         self.git = start.git;
         self.find = start.find;
@@ -490,10 +496,10 @@ impl Browser {
             Work::OpenWith { files, program } => return self.open_with(ui, files, program),
             Work::OpenInEditor(files) => return self.open_in_editor(ui, files),
             Work::FindComparers => return self.find_comparers(),
-            Work::CopyContents(files) => return self.read_texts(ui, files),
-            Work::PasteAsFile(folder) => match ui.copied_text().filter(|text| !text.is_empty()) {
-                Some(text) => Task::NewText { folder, text },
-                None => return self.window.say(ui, tr!("No text was copied")),
+            Work::CopyContents(files) => return self.read_contents(ui, files),
+            Work::PasteAsFile(folder) => match pasted(ui) {
+                Some(pasted) => Task::PasteAsFile { folder, pasted },
+                None => return self.window.say(ui, tr!("No text or picture was copied")),
             },
             Work::Copy { files, moves } => {
                 let files = files.paths();
@@ -585,14 +591,23 @@ impl Browser {
             }
             Work::Paste { folder, moves } => {
                 let files = ui.copied_files();
-                if files.is_empty() {
-                    return self.window.say(ui, tr!("There are no files to paste"));
-                }
-                let cut = std::mem::take(&mut self.cut) == files;
-                Task::Put {
-                    files,
-                    to: folder.into(),
-                    moves: moves || cut,
+                let pasted = if files.is_empty() { pasted(ui) } else { None };
+                match pasted {
+                    Some(pasted) => Task::PasteAsFile {
+                        folder: folder.into(),
+                        pasted,
+                    },
+                    None if files.is_empty() => {
+                        return self.window.say(ui, tr!("There is nothing to paste"));
+                    }
+                    None => {
+                        let cut = std::mem::take(&mut self.cut) == files;
+                        Task::Put {
+                            files,
+                            to: folder.into(),
+                            moves: moves || cut,
+                        }
+                    }
                 }
             }
             Work::Put { files, to, moves } => Task::Put {
@@ -890,24 +905,31 @@ impl Browser {
             .start(move |_| Answer::Compared(compare(&files, &with)));
     }
 
-    fn read_texts(&mut self, ui: &mut Ui, files: Vec<PathBuf>) {
-        let Some(read) = self.texts.clone() else {
-            return self.window.say(ui, tr!("This window reads no texts"));
+    fn read_contents(&mut self, ui: &mut Ui, files: Vec<PathBuf>) {
+        let Some(read) = self.held.clone() else {
+            return self.window.say(ui, tr!("This window reads no files"));
         };
         self.copies += 1;
         let copy = self.copies;
-        self.outbox
-            .start(move |_| Answer::Texts(copy, read(&files)));
+        self.outbox.start(move |_| Answer::Held(copy, read(&files)));
     }
 
-    fn copy_texts(&mut self, ui: &mut Ui, read: Result<Texts, String>) {
+    fn copy_contents(&mut self, ui: &mut Ui, read: Result<Held, String>) {
         let words = match read {
-            Ok(read) => {
-                ui.copy_text(&read.text);
+            Ok(Held::Text { text, lines }) => {
+                ui.copy_text(&text);
                 tr!(
                     "Copied {count} line of text",
                     "Copied {count} lines of text",
-                    count = read.lines
+                    count = lines
+                )
+            }
+            Ok(Held::Picture { png, width, height }) => {
+                ui.copy_picture(&png);
+                tr!(
+                    "Copied a picture of {width} × {height}",
+                    width = width,
+                    height = height
                 )
             }
             Err(why) => why,
@@ -1126,8 +1148,8 @@ impl Browser {
             Answer::Examined(ticket, found) => self.window.examined(ui, ticket, found),
             Answer::Finding(ticket, finding) => self.window.finding(ui, ticket, finding),
             Answer::Closed(words) | Answer::Compared(words) => self.window.say(ui, words),
-            Answer::Texts(copy, read) if copy == self.copies => self.copy_texts(ui, read),
-            Answer::Texts(..) => {}
+            Answer::Held(copy, read) if copy == self.copies => self.copy_contents(ui, read),
+            Answer::Held(..) => {}
             Answer::Opened(done) => self.opened(ui, done),
             Answer::Comparers(found) => {
                 self.settings.comparers = Some(found.clone());

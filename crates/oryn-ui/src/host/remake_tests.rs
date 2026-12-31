@@ -9,7 +9,7 @@ use crate::host::Remakes;
 use crate::{PictureFormat, Remake};
 
 #[derive(Default)]
-struct Paints {
+pub struct Paints {
     stop_after: Option<usize>,
 }
 
@@ -35,9 +35,16 @@ impl Remakes for Paints {
             }
         }
     }
+
+    fn png(&self, picture: Vec<u8>) -> Result<Vec<u8>, String> {
+        match picture.is_empty() {
+            true => Err("it is damaged".into()),
+            false => Ok([b"PNG ", &picture[..]].concat()),
+        }
+    }
 }
 
-fn able(paints: Paints) -> Desk {
+pub fn able(paints: Paints) -> Desk {
     Desk {
         remakes: Some(Arc::new(paints)),
         ..desk(None).0
