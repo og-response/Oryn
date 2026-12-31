@@ -67,16 +67,41 @@ impl Serialize for Object {
     }
 }
 
+/// What is in the file, or none without one. A link to a file that is away is an error.
+fn bytes(path: &Path) -> io::Result<Option<Vec<u8>>> {
+    match fs::read(path) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(error)
+            if error.kind() == ErrorKind::NotFound && fs::symlink_metadata(path).is_err() =>
+        {
+            Ok(None)
+        }
+        Err(error) => Err(error),
+    }
+}
+
 pub fn load<T: DeserializeOwned>(path: &Path, accept: impl FnOnce(&T) -> bool) -> Option<T> {
-    let bytes = fs::read(path).ok()?;
+    read(path, accept).ok().flatten()
+}
+
+/// Reads the value in the file, if there is one, before a change of it is saved there. A file that
+/// is damaged is put aside. It is an error when that fails or the file cannot be read, as a save
+/// would then take the place of what is in it.
+pub fn read<T: DeserializeOwned>(
+    path: &Path,
+    accept: impl FnOnce(&T) -> bool,
+) -> io::Result<Option<T>> {
+    let Some(bytes) = bytes(path)? else {
+        return Ok(None);
+    };
     let value = std::str::from_utf8(&bytes)
         .ok()
         .and_then(|text| serde_json::from_str::<T>(text).ok())
         .filter(accept);
     if value.is_none() {
-        let _ = fs::rename(path, path.with_extension("json.bad"));
+        fs::rename(path, path.with_extension("json.bad"))?;
     }
-    value
+    Ok(value)
 }
 
 /// Writes a file of its own beside the old one and puts it in its place, so that the file is whole
@@ -128,17 +153,12 @@ fn read_object(bytes: &[u8]) -> serde_json::Result<Object> {
 /// Without a file it makes one. A file that cannot be read, or holds no object, stays as it is, and
 /// so does a link to a file that is away.
 pub fn set<T: Serialize + ?Sized>(path: &Path, key: &str, value: &T) -> io::Result<()> {
-    let mut object = match fs::read(path) {
-        Ok(bytes) => read_object(&bytes).map_err(|error| {
+    let mut object = match bytes(path)? {
+        Some(bytes) => read_object(&bytes).map_err(|error| {
             let words = format!("{} is damaged: {error}", path.display());
             io::Error::new(ErrorKind::InvalidData, words)
         })?,
-        Err(error)
-            if error.kind() == ErrorKind::NotFound && fs::symlink_metadata(path).is_err() =>
-        {
-            Object::default()
-        }
-        Err(error) => return Err(error),
+        None => Object::default(),
     };
     object.set(key, to_raw_value(value)?);
     save(path, &object)
@@ -214,6 +234,32 @@ mod tests {
         assert_eq!(load::<Sample>(&file, |_| true), None);
         assert!(file.is_dir());
         assert!(!tmp.path().join("sample.json.bad").exists());
+    }
+
+    #[test]
+    fn read_tells_a_file_that_is_missing_from_one_that_cannot_be_read() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("sample.json");
+        assert_eq!(read::<Sample>(&file, |_| true).unwrap(), None);
+        fs::write(&file, r#"{"n": 7}"#).unwrap();
+        assert_eq!(
+            read::<Sample>(&file, |_| true).unwrap(),
+            Some(Sample { n: 7 })
+        );
+        fs::remove_file(&file).unwrap();
+        fs::create_dir(&file).unwrap();
+        assert!(read::<Sample>(&file, |_| true).is_err());
+        assert!(file.is_dir());
+    }
+
+    #[test]
+    fn read_says_when_a_damaged_file_cannot_be_put_aside() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("sample.json");
+        fs::write(&file, "{ not json").unwrap();
+        fs::create_dir(tmp.path().join("sample.json.bad")).unwrap();
+        assert!(read::<Sample>(&file, |_| true).is_err());
+        assert_eq!(fs::read_to_string(&file).unwrap(), "{ not json");
     }
 
     #[test]

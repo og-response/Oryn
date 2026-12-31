@@ -5,13 +5,12 @@ use std::path::PathBuf;
 
 use organza::{NodeId, Point, PointerButton, PressEvent, Ui};
 
-use super::jobs::{can_change, selected};
+use super::jobs::{IN_FOLDERS, can_change};
 use super::pane::Pick;
 use super::{Window, folder_at};
 use crate::carry::{Goal, Hold};
-use crate::folder::Place;
-use crate::format;
-use crate::work::{Selected, Work};
+use crate::folder::{Place, tag_at};
+use crate::work::Work;
 
 /// What the pointer does with files at this moment.
 #[derive(Default)]
@@ -46,6 +45,8 @@ impl Window {
         let Some(&entry) = open.order.get(index) else {
             return;
         };
+        // Nothing takes hold of results, as they are not in one folder.
+        let held = held && !open.is_results();
         let keys = press.modifiers;
         let pick = match (keys.shift, keys.command) {
             (true, keep) => Pick::Range { keep },
@@ -57,19 +58,15 @@ impl Window {
         self.carry.clicked = plain && !twice;
         let among = open.selection.contains(entry);
         let waits = held && !twice && (!plain || among && open.selection.count() > 1);
-        let pressed = open.entries.get(entry as usize).name;
         let files = if among && !twice {
-            selected(open)
+            open.selected()
         } else {
-            Selected {
-                folder: open.path().into(),
-                names: vec![pressed.into()],
-            }
+            open.files(std::iter::once(entry))
         };
-        self.carry.hold = Some(Hold {
+        self.carry.hold = (!open.is_results()).then(|| Hold {
             files,
             list: self.pane.files.list(),
-            pressed: pressed.into(),
+            pressed: open.place_of(entry),
             among,
         });
         self.carry.waits = waits.then_some(pick);
@@ -92,9 +89,9 @@ impl Window {
     fn pick_pressed(&mut self, ui: &mut Ui, pick: Pick) {
         let (open, list) = (self.pane.open(), self.pane.files.list());
         let hold = self.carry.hold.as_ref();
-        let hold = hold.filter(|hold| hold.list == list && hold.files.folder == open.path());
-        let entry = hold.and_then(|hold| open.entries.position(&hold.pressed));
-        if let Some(index) = entry.and_then(|entry| open.index_of(entry as u32)) {
+        let hold = hold.filter(|hold| hold.list == list);
+        let entry = hold.and_then(|hold| open.find(&hold.pressed));
+        if let Some(index) = entry.and_then(|entry| open.index_of(entry)) {
             self.pick(ui, index, pick);
         }
     }
@@ -103,10 +100,19 @@ impl Window {
     pub(super) fn carry(&mut self, ui: &mut Ui, at: Point) {
         self.carry.at = at;
         self.carry.clicked = false;
+        self.refuse_drag(ui);
         let waited = self.carry.waits.take().is_some();
         // What is dragged is selected, and the keys of the press mean the drag.
         if waited && self.carry.hold.as_ref().is_some_and(|hold| !hold.among) {
             self.pick_pressed(ui, Pick::Only);
+        }
+    }
+
+    /// Says why nothing is dragged, if the last press was on a result.
+    fn refuse_drag(&mut self, ui: &mut Ui) {
+        if self.carry.hold.is_none() && self.pane.open().is_results() {
+            self.jobs.tell(IN_FOLDERS.into());
+            self.show_status(ui);
         }
     }
 
@@ -116,7 +122,8 @@ impl Window {
     }
 
     /// The files of the last press were let go on `goal`.
-    pub(super) fn put_down(&mut self, goal: &Goal, moves: bool) {
+    pub(super) fn put_down(&mut self, ui: &mut Ui, goal: &Goal, moves: bool) {
+        self.refuse_drag(ui);
         let taker = self.taker(goal, true);
         if let (Some(to), Some(hold)) = (taker, self.carry.hold.take()) {
             self.jobs.ask(Work::Put {
@@ -147,6 +154,7 @@ impl Window {
     /// files of this window do not go where they are.
     fn taker(&self, goal: &Goal, own: bool) -> Option<Taker> {
         let taker = match goal {
+            Goal::Folder { path, .. } if tag_at(path).is_some() => return None,
             Goal::Folder {
                 control,
                 label,
@@ -160,7 +168,7 @@ impl Window {
                 let mut panes = self.panes().filter(|pane| pane.shown);
                 let pane = panes.find(|pane| pane.files.list() == *list)?;
                 let open = pane.open();
-                if !can_change(open) {
+                if open.is_results() {
                     return None;
                 }
                 let on = tile.and_then(|tile| {
@@ -176,6 +184,7 @@ impl Window {
                 });
                 match on {
                     Some(folder) => folder,
+                    None if !can_change(open) => return None,
                     None => Taker {
                         node: pane.files.root(),
                         place: Place::At(open.path().into()),
@@ -208,10 +217,7 @@ impl Window {
         self.parts.marks.frame(ui, node);
         let hold = self.carry.hold.as_ref().filter(|_| own);
         let words = hold.map(|hold| {
-            let what = match &hold.files.names[..] {
-                [name] => name.clone(),
-                names => format::items(names.len()),
-            };
+            let what = hold.files.words();
             let verb = if ui.modifiers().shift { "Move" } else { "Copy" };
             match &taker {
                 Some(to) => format!("{verb} {what} to {}", to.label),

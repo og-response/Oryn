@@ -1,6 +1,8 @@
 use crate::json_store;
 use std::collections::BTreeMap;
+use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Tags {
@@ -27,6 +29,21 @@ impl Tags {
         json_store::save(path, self)
     }
 
+    /// Changes the tags in `file` as they are there now, so that it keeps what another Oryn has
+    /// changed since. A file that cannot be read stays as it is, and one that is damaged is put
+    /// aside.
+    pub fn change<T>(file: &Path, change: impl FnOnce(&mut Self) -> T) -> io::Result<(Self, T)> {
+        static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+        let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut tags = json_store::read::<Self>(file, |_| true)?.unwrap_or_default();
+        let before = tags.clone();
+        let done = change(&mut tags);
+        if tags != before {
+            tags.save_to(file)?;
+        }
+        Ok((tags, done))
+    }
+
     pub fn load() -> Self {
         Self::path()
             .map(|p| Self::load_from(&p))
@@ -49,7 +66,16 @@ impl Tags {
 
     pub fn toggle(&mut self, paths: &[PathBuf], color: &str) -> bool {
         let on = !paths.iter().all(|p| self.has(p, color));
+        self.set(paths, color, on);
+        on
+    }
+
+    /// Gives the files this tag, or takes it away.
+    pub fn set(&mut self, paths: &[PathBuf], color: &str, on: bool) {
         for p in paths {
+            if self.has(p, color) == on {
+                continue;
+            }
             let k = key(p);
             let list = self.map.entry(k.clone()).or_default();
             list.retain(|c| c != color);
@@ -60,7 +86,11 @@ impl Tags {
                 self.map.remove(&k);
             }
         }
-        on
+    }
+
+    /// Every file that has tags, by its path, with their names.
+    pub fn files(&self) -> impl Iterator<Item = (&str, &[String])> {
+        self.map.iter().map(|(path, tags)| (&path[..], &tags[..]))
     }
 
     pub fn tagged(&self, color: &str) -> Vec<PathBuf> {
@@ -94,8 +124,10 @@ impl Tags {
         self.map.retain(|_, v| !v.is_empty());
     }
 
-    pub fn moved(&mut self, pairs: &[(PathBuf, PathBuf)]) {
-        let mut carried = Vec::new();
+    /// Carries the tags of files that moved, all at the same time, and of what is in them. Returns
+    /// those of the files that they took the place of.
+    pub fn moved(&mut self, pairs: &[(PathBuf, PathBuf)]) -> Vec<(PathBuf, Vec<String>)> {
+        let (mut carried, mut replaced) = (Vec::new(), Vec::new());
         for (from, to) in pairs {
             let prefix = key(from);
             for k in self.within(&prefix) {
@@ -105,10 +137,20 @@ impl Tags {
         }
         for (_, to) in pairs {
             for k in self.within(&key(to)) {
-                self.map.remove(&k);
+                replaced.extend(self.map.remove(&k).map(|v| (PathBuf::from(k), v)));
             }
         }
         self.map.extend(carried);
+        replaced
+    }
+
+    /// Gives files that came back the tags that [`Tags::moved`] took from them.
+    pub fn give_back(&mut self, replaced: &[(PathBuf, Vec<String>)]) {
+        for (path, tags) in replaced {
+            for tag in tags {
+                self.set(std::slice::from_ref(path), tag, true);
+            }
+        }
     }
 
     fn within(&self, prefix: &str) -> Vec<String> {
@@ -154,6 +196,92 @@ mod tests {
     }
 
     #[test]
+    fn a_tag_is_given_to_the_files_without_it_and_taken_from_those_with_it() {
+        let (a, b) = (PathBuf::from("/a"), PathBuf::from("/b"));
+        let both = [a.clone(), b.clone()];
+        let mut t = Tags::default();
+        t.set(std::slice::from_ref(&a), "Red", true);
+        t.set(&both, "Blue", true);
+        t.set(&both, "Red", true);
+        assert_eq!(t.of(&a), ["Red", "Blue"], "it stays where it was");
+        assert_eq!(t.of(&b), ["Blue", "Red"]);
+        t.set(&both, "Red", false);
+        t.set(&both, "Red", false);
+        t.set(std::slice::from_ref(&b), "Blue", false);
+        let kept: Vec<_> = t.files().collect();
+        let blue = ["Blue".to_string()];
+        assert_eq!(kept, [("/a", &blue[..])], "one without a tag is not kept");
+    }
+
+    #[test]
+    fn a_change_keeps_the_tags_that_another_window_gave_meanwhile() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("cfg/tags.json");
+        let (a, b) = (PathBuf::from("/a"), PathBuf::from("/b"));
+        let give = |path: &PathBuf, tag| {
+            let paths = std::slice::from_ref(path);
+            Tags::change(&file, |t| t.set(paths, tag, true)).unwrap().0
+        };
+        give(&a, "Red");
+        let now = give(&b, "Blue");
+        assert_eq!(
+            (now.of(&a), now.of(&b)),
+            (&["Red".into()][..], &["Blue".into()][..])
+        );
+        assert_eq!(Tags::load_from(&file), now);
+    }
+
+    #[test]
+    fn changes_at_the_same_time_are_all_kept() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("tags.json");
+        std::thread::scope(|scope| {
+            for i in 0..16 {
+                let (file, path) = (&file, [PathBuf::from(format!("/{i}"))]);
+                scope.spawn(move || Tags::change(file, |t| t.set(&path, "Red", true)).unwrap());
+            }
+        });
+        assert_eq!(Tags::load_from(&file).map.len(), 16);
+    }
+
+    #[test]
+    fn a_change_of_nothing_writes_no_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("tags.json");
+        Tags::change(&file, |t| t.set(&["/a".into()], "Red", false)).unwrap();
+        assert!(!file.exists());
+    }
+
+    #[test]
+    fn tags_that_cannot_be_read_or_written_are_told_and_stay() {
+        let tmp = tempfile::tempdir().unwrap();
+        let give = |file: &Path| Tags::change(file, |t| t.set(&["/a".into()], "Red", true));
+        fs::write(tmp.path().join("file"), "").unwrap();
+        assert!(give(&tmp.path().join("file").join("tags.json")).is_err());
+        let folder = tmp.path().join("tags.json");
+        fs::create_dir(&folder).unwrap();
+        assert!(give(&folder).is_err());
+        assert!(folder.is_dir(), "what is there is not put aside");
+    }
+
+    #[test]
+    fn a_change_takes_the_place_of_a_damaged_file_only_when_that_is_put_aside() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (file, bad) = (
+            tmp.path().join("tags.json"),
+            tmp.path().join("tags.json.bad"),
+        );
+        let give = || Tags::change(&file, |t| t.set(&["/a".into()], "Red", true));
+        fs::write(&file, r#"{"/b": ["Blue"]"#).unwrap();
+        fs::create_dir(&bad).unwrap();
+        assert!(give().is_err());
+        assert_eq!(fs::read_to_string(&file).unwrap(), r#"{"/b": ["Blue"]"#);
+        fs::remove_dir(&bad).unwrap();
+        assert_eq!(give().unwrap().0.files().count(), 1);
+        assert_eq!(fs::read_to_string(&bad).unwrap(), r#"{"/b": ["Blue"]"#);
+    }
+
+    #[test]
     fn a_swap_trades_the_tags_of_the_two_names() {
         let tmp = tempfile::tempdir().unwrap();
         let a = tmp.path().join("a");
@@ -181,6 +309,24 @@ mod tests {
         t.toggle(std::slice::from_ref(&old_file), "Blue");
         t.moved(&[(tmp.path().join("gone.txt"), old_file.clone())]);
         assert!(t.of(&old_file).is_empty());
+    }
+
+    #[test]
+    fn what_a_moved_file_took_the_place_of_gets_its_tags_back() {
+        let at = |path: &str| [PathBuf::from(path)];
+        let mut t = Tags::default();
+        t.set(&at("/a/x"), "Red", true);
+        t.set(&at("/b/x"), "Blue", true);
+        t.set(&at("/b/x/in"), "Green", true);
+        let before = t.clone();
+        let there = (PathBuf::from("/a/x"), PathBuf::from("/b/x"));
+        let back = (there.1.clone(), there.0.clone());
+        let replaced = t.moved(&[there]);
+        assert_eq!(t.of(Path::new("/b/x")), ["Red"]);
+        assert_eq!(replaced.len(), 2);
+        assert!(t.moved(&[back]).is_empty());
+        t.give_back(&replaced);
+        assert_eq!(t, before);
     }
 
     #[test]

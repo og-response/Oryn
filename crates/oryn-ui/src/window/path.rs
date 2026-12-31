@@ -6,7 +6,7 @@ use organza::{NodeId, Ui};
 
 use super::Window;
 use crate::dialog;
-use crate::folder::{Place, Travel};
+use crate::folder::{Place, Travel, tag_at};
 use crate::kit::at;
 use crate::message::Message;
 use crate::path::PathField;
@@ -68,16 +68,18 @@ impl Window {
             return typed.field.select(ui);
         }
         let before = ui.focused();
-        let start = self.pane.tab().path().unwrap_or_default();
+        let path = self.pane.tab().path();
+        let start = path.filter(|path| tag_at(path).is_none());
+        let start = start.unwrap_or_default();
         let field = PathField::new(start.into());
-        let toolbar = &self.parts.header.toolbar;
-        toolbar.type_path(ui, &field.slot, field.start());
+        let bar = self.path_bar();
+        bar.type_path(ui, &field.slot, field.start());
         field.select(ui);
         self.typed = Some(TypedPath {
             field,
             state: State::Typing,
             before,
-            from_button: before.is_some() && before == toolbar.path_button(),
+            from_button: before.is_some() && before == bar.path_button(),
             overtaken: false,
         });
     }
@@ -102,7 +104,7 @@ impl Window {
         let before = typed.and_then(|typed| typed.before);
         self.close_path(ui);
         if from_button {
-            let button = self.parts.header.toolbar.path_button();
+            let button = self.path_bar().path_button();
             button.inspect(|&button| ui.focus_visible(button));
         } else {
             before.inspect(|&before| ui.focus(before));
@@ -115,8 +117,10 @@ impl Window {
     pub(super) fn settle_path(&mut self, ui: &mut Ui, next: Option<&Message>) {
         // The files have the keyboard by then.
         let escape = next == Some(&Message::Escape);
+        // A press in the field is one in its pane too.
+        let own = next == Some(&Message::Activate(self.pane.files.list()));
         // Files from another application may only pass over the window.
-        let ends = next.is_some_and(|next| next.is_new() && !next.works_beside_path());
+        let ends = next.is_some_and(|next| next.is_new() && !next.works_beside_path()) && !own;
         let left = |typed: &TypedPath| {
             let moved = ends || !(escape || typed.has_focus(ui));
             typed.overtaken || (moved && ui.overlays().is_empty())
@@ -126,11 +130,15 @@ impl Window {
         }
     }
 
-    /// Puts the field into a toolbar that was just built, as it was in the one before.
+    /// Puts the field into the bar that has the path now, as it was in the one before.
     pub(super) fn keep_typing(&self, ui: &mut Ui, text: &str, selected: Range<usize>) {
-        if let Some(typed) = &self.typed {
-            let toolbar = &self.parts.header.toolbar;
-            toolbar.type_path(ui, &typed.field.slot, text);
+        let bar = self.path_bar();
+        let stays = |typed: &&TypedPath| {
+            let field = typed.field.slot.get();
+            field.and_then(|field| ui.parent(field)) == Some(bar.root())
+        };
+        if let Some(typed) = self.typed.as_ref().filter(|typed| !stays(typed)) {
+            bar.type_path(ui, &typed.field.slot, text);
             typed.field.focus(ui);
             ui.set_input_selection(at(&typed.field.slot), selected);
             self.mark_path(ui);
@@ -156,8 +164,7 @@ impl Window {
     fn mark_path(&self, ui: &mut Ui) {
         if let Some(typed) = &self.typed {
             let bad = matches!(typed.state, State::Failed(_));
-            let toolbar = &self.parts.header.toolbar;
-            toolbar.mark_path(ui, &typed.field.slot, bad);
+            self.path_bar().mark_path(ui, &typed.field.slot, bad);
         }
     }
 
@@ -168,7 +175,7 @@ impl Window {
             return;
         }
         let path = typed.field.path(ui);
-        if path == self.pane.open().path() {
+        if !path.is_empty() && path == self.pane.open().path() {
             // It is open, and stays so.
             self.close_path(ui);
             if self.pane.tab().leaves() {
@@ -203,6 +210,9 @@ impl Window {
         };
         self.close_path(ui);
         let folder = found.folder.to_string_lossy().into_owned();
+        if self.pane.open().is_results() {
+            return self.open_beside_results(ui, Place::At(folder), found.file.clone());
+        }
         if found.file.is_none() {
             return self.visit(folder);
         }

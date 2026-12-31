@@ -1,6 +1,8 @@
 mod browser;
 mod read;
+mod search;
 mod state;
+mod tagged;
 mod work;
 
 use std::fmt::Display;
@@ -13,9 +15,13 @@ use std::time::Instant;
 
 use organza::{App, FrameInfo, Key, Ui, WindowIcon, WindowOptions};
 
+use crate::folder::tag_at;
 use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
-use crate::{Change, Comparer, Found, Mode, OtherPane, Setting, Settings, Theme, Traits, Way};
+use crate::{
+    Change, Comparer, Found, Hit, Mode, OtherPane, Search, Searched, Setting, Settings, Tags,
+    Theme, Traits, Way,
+};
 use browser::Leave;
 use state::State;
 use work::unfinished;
@@ -39,6 +45,8 @@ pub struct Start {
     pub compare: Option<Compare>,
     pub examine: Option<Examine>,
     pub permit: Option<Permit>,
+    pub tags: Option<Arc<dyn KeepTags>>,
+    pub find: Option<Find>,
     pub theme: Option<Theme>,
     pub mode: Option<Mode>,
 }
@@ -73,6 +81,36 @@ pub type Tell<'a> = dyn FnMut(Result<Traits, String>) + 'a;
 /// read, is told of twice in a row.
 pub type Permit = Arc<dyn Fn(&Path, Change, &mut Permitted) + Send + Sync>;
 pub type Permitted<'a> = dyn FnMut(&Path, Option<io::Result<()>>) -> bool + 'a;
+
+/// Keeps the tags of files.
+pub trait KeepTags: Send + Sync {
+    /// Reads them as they are now. It may take a while.
+    fn read(&self) -> Tags;
+
+    /// Gives the files the tag with this name, or takes it away, and returns all
+    /// as they are then. The window waits for it.
+    fn set(&self, files: &[PathBuf], tag: &str, on: bool) -> Result<Tags, String>;
+
+    /// Has the tags go along with files that went from the first path of each
+    /// pair to the second, one after the other, with all that is in them. What
+    /// had been at a second path loses its tags, which are returned.
+    fn go_along(&self, moves: &[(PathBuf, PathBuf)]) -> Result<Vec<Tagged>, String>;
+
+    /// Has the tags go back with the files in the same way, and gives what came
+    /// back to a place that they had taken the tags that it had `lost`.
+    fn go_back(&self, moves: &[(PathBuf, PathBuf)], lost: &[Tagged]) -> Result<(), String>;
+}
+
+/// The path of a file and the names of its tags.
+pub type Tagged = (PathBuf, Vec<String>);
+
+/// Reads what the user searches for, and says why when it cannot be searched for.
+/// The window waits for it, so the search itself comes back to be done later.
+pub type Find = Box<dyn Fn(&Search) -> Result<Hunt, String>>;
+
+/// Searches until the end or until it is told to stop, on a thread of its own, and
+/// passes on what it finds.
+pub type Hunt = Box<dyn FnOnce(&AtomicBool, &mut dyn FnMut(Hit)) -> Searched + Send>;
 
 /// Looks for an Oryn that is newer than this one. It may take a while.
 pub type Look = Arc<dyn Fn() -> Result<Option<Newer>, String> + Send + Sync>;
@@ -143,12 +181,16 @@ fn notes() -> PathBuf {
     }
 }
 
+/// The first of them that is there. The files of a tag can always be listed.
 fn first_folder(wanted: [Option<PathBuf>; 3]) -> PathBuf {
-    let there = wanted
-        .into_iter()
-        .flatten()
-        .filter_map(|folder| organza_files::real_path(&folder).ok());
-    let mut folders = there.filter(|folder| folder.is_dir());
+    let there = |folder: PathBuf| {
+        if folder.to_str().and_then(tag_at).is_some() {
+            return Some(folder);
+        }
+        let folder = organza_files::real_path(&folder).ok();
+        folder.filter(|folder| folder.is_dir())
+    };
+    let mut folders = wanted.into_iter().flatten().filter_map(there);
     folders.next().unwrap_or_else(home)
 }
 
@@ -230,6 +272,8 @@ mod tests {
         assert_eq!(first_folder(wanted), there);
         assert_eq!(first_folder([file, None, Some(root.clone())]), root);
         assert_eq!(first_folder([gone(), None, None]), home());
+        let tag = PathBuf::from("tag:Red");
+        assert_eq!(first_folder([gone(), Some(tag.clone()), Some(root)]), tag);
         for (folder, right) in [(there.clone(), &there), (there.join("no"), &home())] {
             let other = OtherPane {
                 folder: folder.to_str().map(String::from),

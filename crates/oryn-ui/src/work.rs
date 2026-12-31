@@ -4,10 +4,13 @@
 use std::path::{Path, PathBuf};
 
 use crate::folder::Place;
+use crate::format::items;
 use crate::rights::Change;
+use crate::search::Search;
 use crate::settings::Setting;
 
-/// Files and folders of one folder, by their names.
+/// Files and folders of one folder, by their names. Those of more than one have
+/// no `folder`, and their whole paths for names.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Selected {
     pub folder: String,
@@ -18,6 +21,21 @@ impl Selected {
     pub(crate) fn paths(&self) -> Vec<PathBuf> {
         let folder = Path::new(&self.folder);
         self.names.iter().map(|name| folder.join(name)).collect()
+    }
+
+    /// Whether the paths of all are whole.
+    fn is_whole(&self) -> bool {
+        let whole = |path: &String| Path::new(path).is_absolute();
+        let of_many = self.folder.is_empty() && !self.names.is_empty();
+        whole(&self.folder) || of_many && self.names.iter().all(whole)
+    }
+
+    /// The name of a single one, or how many there are.
+    pub(crate) fn words(&self) -> String {
+        match &self.names[..] {
+            [name] => name.clone(),
+            names => items(names.len()),
+        }
     }
 }
 
@@ -73,6 +91,19 @@ pub enum Work {
         button: String,
         start: String,
     },
+    /// Search in a folder and in all below it. The host says at once with
+    /// [`Window::search_begins`] whether it does. What it finds goes to
+    /// [`Window::hits`], a batch at a time, and then comes [`Window::searched`].
+    /// It goes on only while [`Window::searching`] gives its ticket.
+    ///
+    /// [`Window::search_begins`]: crate::Window::search_begins
+    /// [`Window::hits`]: crate::Window::hits
+    /// [`Window::searched`]: crate::Window::searched
+    /// [`Window::searching`]: crate::Window::searching
+    Search {
+        ticket: u32,
+        search: Search,
+    },
     /// Copy or move the files to this folder.
     Send {
         files: Selected,
@@ -105,6 +136,15 @@ pub enum Work {
         folder: Place,
         on: bool,
     },
+    /// Give the files the tag with this name, or take it away. The host answers
+    /// with [`Window::set_tags`].
+    ///
+    /// [`Window::set_tags`]: crate::Window::set_tags
+    Tag {
+        files: Selected,
+        tag: String,
+        on: bool,
+    },
     /// Keep a value that the user changed in the Settings panel. The host answers
     /// with [`Window::set_settings`].
     ///
@@ -130,6 +170,38 @@ pub enum Work {
     ///
     /// [`Window::ask_to_quit`]: crate::Window::ask_to_quit
     Quit,
+}
+
+impl Work {
+    /// Whether the paths of all files and folders in it are whole. The others
+    /// would start in the folder that Oryn runs in.
+    pub(crate) fn is_whole(&self) -> bool {
+        let whole = |folder: &str| Path::new(folder).is_absolute();
+        match self {
+            Work::Open(files) | Work::Trash(files) | Work::Delete(files) => files.is_whole(),
+            Work::Permit { files, .. } => files.is_whole(),
+            Work::Copy { files, .. } | Work::Tag { files, .. } => files.is_whole(),
+            Work::Send { files, to, .. } => files.is_whole() && to.is_absolute(),
+            Work::Put { files, to, .. } => {
+                files.iter().all(|file| file.is_absolute()) && to.path().is_absolute()
+            }
+            Work::Compare(files) => files.iter().all(|file| file.path().is_absolute()),
+            Work::Paste { folder, .. }
+            | Work::NewFolder { folder, .. }
+            | Work::Rename { folder, .. } => whole(folder),
+            Work::FindFolder { .. }
+            | Work::ChooseFolder { .. }
+            | Work::Search { .. }
+            | Work::FindComparers
+            | Work::Undo(_)
+            | Work::Pin { .. }
+            | Work::Set(_)
+            | Work::Stop
+            | Work::Settle(_)
+            | Work::Update
+            | Work::Quit => true,
+        }
+    }
 }
 
 /// The folder that a path leads to.
@@ -212,4 +284,24 @@ pub enum Choice {
     Replace,
     /// It stays where it is.
     Skip,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn files_of_many_folders_are_whole_when_each_path_is() {
+        let root = if cfg!(windows) { "C:\\" } else { "/" };
+        let whole = |folder: &str, names: &[&str]| {
+            let files = Selected {
+                folder: folder.into(),
+                names: names.iter().map(|name| name.to_string()).collect(),
+            };
+            Work::Trash(files).is_whole()
+        };
+        let [a, b] = ["a", "b"].map(|name| format!("{root}{name}"));
+        assert!(whole(root, &["a"]) && whole("", &[&a, &b]));
+        assert!(!whole("", &[&a, "b"]) && !whole("", &[]) && !whole("x", &["a"]));
+    }
 }

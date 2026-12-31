@@ -1,6 +1,5 @@
 //! Properties: what the selected files are, how large, where, and from when.
 
-use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -177,10 +176,7 @@ impl PropertiesDialog {
         ticket: u32,
     ) -> (PropertiesDialog, ExamineRequest) {
         let chosen = Chosen::new(open);
-        let name = match &files.names[..] {
-            [name] => name.clone(),
-            names => format::items(names.len()),
-        };
+        let name = files.words();
         let single = open.selection.single();
         let single = single.map(|entry| open.entries.get(entry as usize));
         let what = match single {
@@ -254,17 +250,20 @@ impl PropertiesDialog {
         } else if chosen.files > 0 {
             size.say(ui, &size_words(open.selection.size()));
         }
-        place.say(ui, open.path());
+        let several = files.folder.is_empty();
+        place.say(
+            ui,
+            if several {
+                "Several folders"
+            } else {
+                &files.folder
+            },
+        );
         if let Some(file) = single {
             modified.say(ui, &format::date(local_time(file.modified), open.now));
         }
-        let mut plain = files.clone();
-        if chosen.links > 0 {
-            let all = open.selection.iter();
-            let all = all.map(|entry| open.entries.get(entry as usize));
-            let links: HashSet<_> = all.filter(|e| e.link).map(|e| e.name).collect();
-            plain.names.retain(|name| !links.contains(&name[..]));
-        }
+        let plain = |&entry: &u32| !open.entries.get(entry as usize).link;
+        let plain = open.files(open.chosen().filter(plain));
         let stop = Arc::<AtomicBool>::default();
         let request = ExamineRequest {
             ticket,

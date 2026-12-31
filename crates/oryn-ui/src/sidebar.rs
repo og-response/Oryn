@@ -1,5 +1,5 @@
-//! The places on the left: home, favourites, disks and servers. Below them is
-//! the button for the settings.
+//! The places on the left: home, favourites, disks, servers and tags. Below them
+//! is the button for the settings.
 
 use organza::style::{Display, LengthPercentage};
 use organza::{AccessValue, Color, El, FONT_SEMIBOLD, PointerButton, Role, Slot, Ui, div, text};
@@ -10,9 +10,11 @@ use crate::icons::Glyph;
 use crate::kit::{Kit, SMALL, at, line, show};
 use crate::message::Message;
 use crate::system;
+use crate::tags::dot;
 
 pub(crate) const WIDTH: f32 = 224.;
 const PAD: f32 = 10.;
+const ICON: f32 = 17.;
 
 /// What a place is, for its icon.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,6 +27,8 @@ pub enum PlaceKind {
     Folder,
     Disk,
     Server,
+    /// All files with a tag, which has this colour.
+    Tag(u32),
 }
 
 /// A place in the sidebar.
@@ -47,8 +51,8 @@ pub struct PlaceGroup {
 }
 
 impl PlaceKind {
-    fn glyph(self) -> Glyph {
-        match self {
+    fn icon(self, kit: &Kit) -> El {
+        let glyph = match self {
             PlaceKind::Home => Glyph::Home,
             PlaceKind::Desktop => Glyph::Desktop,
             PlaceKind::Documents => Glyph::Documents,
@@ -57,7 +61,12 @@ impl PlaceKind {
             PlaceKind::Folder => Glyph::Folder,
             PlaceKind::Disk => Glyph::Disk,
             PlaceKind::Server => Glyph::Server,
-        }
+            PlaceKind::Tag(color) => {
+                let place = div().size(ICON).flex_shrink_0().flex_row();
+                return place.items_center().justify_center().child(dot(color));
+            }
+        };
+        kit.icon(glyph, ICON)
     }
 }
 
@@ -128,7 +137,7 @@ impl Sidebar {
             )
             .child(div().flex_col().flex_shrink_0().pt(8.).child(item(
                 &kit,
-                Glyph::Settings,
+                kit.icon(Glyph::Settings, ICON),
                 "Settings",
                 &system::key("cmd-,"),
                 Message::OpenSettings,
@@ -155,11 +164,10 @@ impl Sidebar {
             let slot = Slot::default();
             self.places.push((place.path.clone(), slot.clone()));
             let visit = Message::Visit(place.path.clone());
-            let item = item(kit, place.kind.glyph(), &place.label, &place.note, visit);
-            let item = if place.kind == PlaceKind::Server {
-                item
-            } else {
-                leads_to(item, &kit.inbox, &place.label, &place.path)
+            let item = item(kit, place.kind.icon(kit), &place.label, &place.note, visit);
+            let item = match place.kind {
+                PlaceKind::Server | PlaceKind::Tag(_) => item,
+                _ => leads_to(item, &kit.inbox, &place.label, &place.path),
             };
             let (inbox, path) = (kit.inbox.clone(), place.path.clone());
             item.slot(&slot).when(place.pinned, |el| {
@@ -242,13 +250,13 @@ fn title(kit: &Kit, label: &str) -> El {
         .text_color(kit.colors.dim)
 }
 
-fn item(kit: &Kit, glyph: Glyph, label: &str, note: &str, message: Message) -> El {
+fn item(kit: &Kit, icon: El, label: &str, note: &str, message: Message) -> El {
     kit.control(label, message)
         .h(30.)
         .px(10.)
         .gap(10.)
         .hover_text_color(kit.colors.text)
-        .child(kit.icon(glyph, 17.))
+        .child(icon)
         .child(line(label).flex_1())
         .child(
             text(note)

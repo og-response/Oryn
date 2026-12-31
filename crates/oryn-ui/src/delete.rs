@@ -4,7 +4,6 @@ use organza::{NodeId, Ui, div, text};
 
 use crate::dialog::{self, Bar, title};
 use crate::folder::Open;
-use crate::format;
 use crate::kit::Kit;
 use crate::work::{Selected, Work};
 
@@ -16,10 +15,7 @@ pub(crate) struct DeleteDialog {
 impl DeleteDialog {
     /// Asks about `files`, which are the ones that are selected in `open`.
     pub fn ask(ui: &mut Ui, kit: &Kit, open: &Open, files: Selected) -> DeleteDialog {
-        let what = match &files.names[..] {
-            [name] => name.clone(),
-            names => format::items(names.len()),
-        };
+        let what = files.words();
         // What a link leads to stays.
         let mut chosen = open.selection.iter();
         let folders = chosen.any(|entry| {

@@ -228,6 +228,11 @@ impl Settings {
         json_store::set(path, "toolbarShortcuts", &on)
     }
 
+    /// The same for a path bar in each pane.
+    pub fn save_path_bar_per_pane(path: &Path, on: bool) -> std::io::Result<()> {
+        json_store::set(path, "pathBarPerPane", &on)
+    }
+
     pub fn save(&self) {
         if let Some(p) = Self::path() {
             let _ = self.save_to(&p);
@@ -348,6 +353,22 @@ mod tests {
         }
         Settings::save_toolbar_shortcuts(&path, true).unwrap();
         assert!(Settings::load_from(&path).toolbar_shortcuts);
+        let new = old.replace("false", "true");
+        assert_eq!(fs::read_to_string(&path).unwrap(), new);
+    }
+
+    #[test]
+    fn a_path_bar_in_each_pane_is_saved_without_a_change_to_the_rest() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("settings.json");
+        let old = r#"{
+  "theme": "purple",
+  "pathBarPerPane": false,
+  "fromAnotherVersion": 7
+}"#;
+        fs::write(&path, old).unwrap();
+        Settings::save_path_bar_per_pane(&path, true).unwrap();
+        assert!(Settings::load_from(&path).path_bar_per_pane);
         let new = old.replace("false", "true");
         assert_eq!(fs::read_to_string(&path).unwrap(), new);
     }

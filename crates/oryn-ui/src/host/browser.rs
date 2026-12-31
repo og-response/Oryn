@@ -8,19 +8,25 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use crate::folder::{tag_at, tag_path};
 use crate::kind::is_app;
 use crate::system::{MAC, WINDOWS};
 use crate::{
     Contents, Crumb, ExamineRequest, FileView, Folder, FoundPath, ListRequest, PictureRequest,
-    PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, Selected, Setting, Settings,
-    SidebarPlace, Traits, View, Window, Work, items,
+    PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, Search, Searched, Selected, Setting,
+    Settings, SidebarPlace, Tag, Tags, Traits, View, Window, Work,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
 
 use super::read::contents;
+use super::search::Running;
+use super::tagged::tagged;
 use super::work::{News, Task, Worker, why};
-use super::{Compare, Examine, FindComparers, Look, Newer, Permit, Pin, Read, Set, Start, note};
+use super::{
+    Compare, Examine, Find, FindComparers, KeepTags, Look, Newer, Permit, Pin, Read, Set, Start,
+    note,
+};
 
 const PICTURES: usize = 2;
 /// The most files that are read for Quick View at once. One on a slow disk keeps none waiting.
@@ -44,6 +50,7 @@ enum Answer {
     Read(u32, Result<Contents, String>),
     Found(u32, Result<FoundPath, String>),
     Examined(u32, Result<Traits, String>),
+    Searched(u32, Option<Searched>),
     Closed(String),
     Work(News),
     Looked(Result<Option<Newer>, String>),
@@ -51,6 +58,8 @@ enum Answer {
     Comparers(Vec<String>),
     Compared(String),
     Disks(Vec<(String, PathBuf)>),
+    /// The tags, and the number of the question for them.
+    Tags(u32, Tags),
 }
 
 #[derive(Default)]
@@ -134,6 +143,16 @@ pub struct Browser {
     pub compare: Option<Compare>,
     pub examine: Option<Examine>,
     pub permit: Option<Permit>,
+    pub tags: Option<Arc<dyn KeepTags>>,
+    /// The number of the last question for the tags, and of the last one whose
+    /// answer is shown: an answer from before that is old.
+    tags_asked: u32,
+    tags_shown: u32,
+    /// The tags in the sidebar.
+    tags_used: Vec<Tag>,
+    pub find: Option<Find>,
+    /// The search that goes on.
+    search: Option<Running>,
     settings: Settings,
     pins: Option<Vec<PathBuf>>,
     disks: Vec<(String, PathBuf)>,
@@ -142,6 +161,8 @@ pub struct Browser {
     update: Update,
     lookout: Option<Lookout>,
     worker: Option<Worker>,
+    working: Option<u64>,
+    shown: Option<u64>,
     outbox: Outbox,
     answers: Receiver<Answer>,
     making: usize,
@@ -161,7 +182,7 @@ impl Browser {
         let home = home();
         let root = home.ancestors().last().unwrap_or(&home);
         let disks = vec![(root_name(root), root.to_path_buf())];
-        let mut window = Window::new(ui, places(pins, &disks), view, files);
+        let mut window = Window::new(ui, places(pins, &disks, &[]), view, files);
         window.visit(folder.to_string_lossy());
         let (sender, answers) = channel();
         Browser {
@@ -175,6 +196,12 @@ impl Browser {
             compare: None,
             examine: None,
             permit: None,
+            tags: None,
+            tags_asked: 0,
+            tags_shown: 0,
+            tags_used: Vec::new(),
+            find: None,
+            search: None,
             settings: Settings::default(),
             pins: pins.map(<[_]>::to_vec),
             disks,
@@ -183,6 +210,8 @@ impl Browser {
             update: Update::None,
             lookout: None,
             worker: None,
+            working: None,
+            shown: None,
             outbox: Outbox { sender, wake },
             answers,
             making: 0,
@@ -200,6 +229,8 @@ impl Browser {
         self.compare = start.compare;
         self.examine = start.examine;
         self.permit = start.permit;
+        self.tags = start.tags;
+        self.find = start.find;
         self.show_settings(ui, start.settings);
         if let Some(look) = start.updates {
             self.look_for_newer(look);
@@ -224,6 +255,7 @@ impl Browser {
                 Setting::Compare(with) => self.settings.compare = with,
                 Setting::Toolbar(place) => self.settings.toolbar = place,
                 Setting::Shortcuts(on) => self.settings.shortcuts = on,
+                Setting::PanePaths(on) => self.settings.pane_paths = on,
             }
         }
         let trouble = trouble.map(|why| format!("The setting stays as it was. {why}"));
@@ -329,6 +361,11 @@ impl Browser {
     }
 
     fn work(&mut self, ui: &mut Ui, work: Work) {
+        if !work.is_whole() {
+            return self
+                .window
+                .say(ui, "Nothing was done, as the folder is not known");
+        }
         let task = match work {
             Work::Open(files) => return self.open(&files),
             Work::Compare(files) => return self.compare(ui, &files),
@@ -361,12 +398,16 @@ impl Browser {
                     outbox.send(Answer::Found(ticket, to.ok_or_else(String::new)));
                 });
             }
+            Work::Search { ticket, search } => return self.search(ui, ticket, &search),
             Work::Send { files, moves, to } => Task::Put {
                 files: files.paths(),
                 to,
                 moves,
             },
-            Work::Stop => return self.worker.iter().for_each(Worker::stop),
+            Work::Stop => {
+                let shown = self.worker.as_ref().zip(self.shown);
+                return shown.into_iter().for_each(|(worker, job)| worker.stop(job));
+            }
             Work::Settle(choices) => {
                 return self.worker.iter().for_each(|w| w.settle(choices.clone()));
             }
@@ -400,11 +441,47 @@ impl Browser {
             Work::Permit { files, change } => Task::Permit(files.paths(), change),
             Work::Undo(number) => Task::Undo(number),
             Work::Pin { folder, on } => return self.pin(ui, &folder.path(), on),
+            Work::Tag { files, tag, on } => return self.tag(ui, &files, &tag, on),
             Work::Set(setting) => return self.set(ui, setting),
             Work::Update => return self.go_on_with_update(ui),
             Work::Quit => return self.leaves = Some(Leave::Quit),
         };
         self.start(task);
+    }
+
+    /// Begins a search, which ends the one before.
+    fn search(&mut self, ui: &mut Ui, ticket: u32, search: &Search) {
+        let hunt = match &self.find {
+            Some(find) => find(search),
+            None => Err("This window does not search".into()),
+        };
+        let hunt = match hunt {
+            Ok(hunt) => hunt,
+            Err(why) => return self.window.search_begins(ui, ticket, Err(why)),
+        };
+        self.window.search_begins(ui, ticket, Ok(now()));
+        // The user may have closed the panel by now.
+        if self.window.searching() == Some(ticket) {
+            let (running, work) = Running::new(ticket, hunt, self.outbox.wake);
+            self.search = Some(running);
+            self.outbox.start(move |_| Answer::Searched(ticket, work()));
+        }
+    }
+
+    /// Stops the search if the user has stopped it or closed its tab.
+    fn end_unwanted_search(&mut self) {
+        let wanted = self.window.searching();
+        self.search.take_if(|search| Some(search.ticket) != wanted);
+    }
+
+    /// Brings the window what the search has found since the last time.
+    fn bring_hits(&mut self, ui: &mut Ui) {
+        if let Some(search) = &mut self.search {
+            let hits = search.take_when_due(ui, Instant::now());
+            if !hits.is_empty() {
+                self.window.hits(ui, search.ticket, hits);
+            }
+        }
     }
 
     fn pin(&mut self, ui: &mut Ui, folder: &Path, on: bool) {
@@ -431,16 +508,50 @@ impl Browser {
         self.window.say(ui, words);
     }
 
+    fn tag(&mut self, ui: &mut Ui, files: &Selected, tag: &str, on: bool) {
+        let tagged = match &self.tags {
+            Some(tags) => tags.set(&files.paths(), tag, on),
+            None => Err("This window does not keep them".into()),
+        };
+        match tagged {
+            Ok(tags) => {
+                self.tags_asked += 1;
+                self.show_tags(ui, self.tags_asked, tags);
+            }
+            Err(why) => (self.window).say(ui, format!("The tags stay as they were. {why}")),
+        }
+    }
+
+    /// Reads the tags again, which another Oryn may have changed.
+    fn read_tags(&mut self) {
+        if let Some(tags) = self.tags.clone() {
+            self.tags_asked += 1;
+            let number = self.tags_asked;
+            self.outbox
+                .start(move |_| Answer::Tags(number, tags.read()));
+        }
+    }
+
+    fn show_tags(&mut self, ui: &mut Ui, number: u32, tags: Tags) {
+        if number > self.tags_shown {
+            self.tags_shown = number;
+            self.tags_used = tags.used();
+            self.show_places(ui);
+            self.window.set_tags(ui, tags);
+        }
+    }
+
     fn show_places(&mut self, ui: &mut Ui) {
-        let places = places(self.pins.as_deref(), &self.disks);
+        let places = places(self.pins.as_deref(), &self.disks, &self.tags_used);
         self.window.set_places(ui, places);
     }
 
     fn start(&mut self, task: Task) {
-        let (outbox, notes, permit) = (&self.outbox, &self.notes, &self.permit);
+        let (outbox, notes) = (&self.outbox, &self.notes);
+        let (permit, tags) = (&self.permit, &self.tags);
         let worker = self.worker.get_or_insert_with(|| {
             let outbox = outbox.clone();
-            Worker::start(notes.clone(), permit.clone(), move |news| {
+            Worker::start(notes.clone(), permit.clone(), tags.clone(), move |news| {
                 outbox.send(Answer::Work(news));
             })
         });
@@ -449,10 +560,7 @@ impl Browser {
 
     fn open(&self, files: &Selected) {
         let (outbox, paths) = (self.outbox.clone(), files.paths());
-        let words = match &files.names[..] {
-            [name] => format!("Cannot open {name}"),
-            names => format!("Cannot open {}", items(names.len())),
-        };
+        let words = format!("Cannot open {}", files.words());
         thread::spawn(move || {
             if let Err(why) = organza_files::open(&paths) {
                 outbox.send(Answer::Closed(format!("{words}: {why}")));
@@ -492,6 +600,7 @@ impl Browser {
     fn list(&mut self, request: ListRequest) {
         if !request.again {
             self.look_for_disks();
+            self.read_tags();
         }
         let path = request.place.path();
         let name = path.to_string_lossy().to_string();
@@ -502,17 +611,26 @@ impl Browser {
         let rest = known.map_or(Duration::ZERO, |w| {
             (w.took * REST).saturating_sub(w.read.elapsed())
         });
+        let tags = self.tags.clone();
         self.outbox.start(move |outbox| {
             thread::sleep(rest);
-            let watch = if watched {
+            let tag = tag_at(&name);
+            let watch = if watched || tag.is_some() {
                 None
             } else {
                 Watching::new(&path, outbox.wake)
             };
             let start = Instant::now();
+            let folder = match tag {
+                Some(tag) => {
+                    let tags = tags.map(|tags| tags.read()).unwrap_or_default();
+                    Ok(tagged(&tags, tag, now()))
+                }
+                None => list(&path),
+            };
             Answer::Listed {
                 ticket: request.ticket,
-                folder: list(&path),
+                folder,
                 path: name,
                 watch,
                 took: start.elapsed(),
@@ -600,6 +718,12 @@ impl Browser {
                 self.settings.comparers = Some(found.clone());
                 self.window.set_comparers(ui, found);
             }
+            Answer::Searched(ticket, how) => {
+                if let Some(search) = self.search.take_if(|search| search.ticket == ticket) {
+                    self.window.hits(ui, ticket, search.take());
+                    self.window.searched(ui, ticket, how);
+                }
+            }
             Answer::Looked(found) => self.looked(ui, found),
             Answer::Installed(newer, Ok(app)) => {
                 self.offer(ui, Update::Ready(app));
@@ -620,10 +744,16 @@ impl Browser {
                 self.disks = disks;
                 self.show_places(ui);
             }
-            Answer::Work(News::Working(words)) => self.window.working(ui, words),
+            Answer::Tags(number, tags) => self.show_tags(ui, number, tags),
+            Answer::Work(News::Working { job, words }) => {
+                self.working = Some(job);
+                self.window.working(ui, words);
+            }
             Answer::Work(News::Ask(clashes)) => self.window.ask(ui, clashes),
             Answer::Work(News::Done(outcome)) => {
+                self.working = None;
                 self.window.worked(ui, outcome);
+                self.read_tags();
                 for folder in self.watched.iter().filter(|w| w.watch.is_none()) {
                     self.window.changed(&folder.path);
                 }
@@ -634,9 +764,11 @@ impl Browser {
 
 impl App for Browser {
     fn frame(&mut self, ui: &mut Ui, info: &FrameInfo) {
+        self.shown = self.working;
         while let Ok(answer) = self.answers.try_recv() {
             self.take(ui, answer);
         }
+        self.bring_hits(ui);
         self.look_when_due(ui, info.time);
         for folder in &self.watched {
             if folder.watch.as_ref().is_some_and(Watching::take) {
@@ -644,6 +776,7 @@ impl App for Browser {
             }
         }
         self.window.frame(ui, info);
+        self.end_unwanted_search();
         let window = &self.window;
         self.watched
             .retain(|w| window.folders().any(|path| path == w.path));
@@ -683,6 +816,7 @@ impl App for Browser {
     }
 
     fn closing(&mut self, _: &mut Ui) {
+        self.search = None;
         if let Some(worker) = self.worker.take() {
             worker.close();
         }
@@ -700,12 +834,18 @@ pub fn home() -> PathBuf {
 pub fn list(path: &Path) -> Result<Folder, String> {
     let entries = organza_files::list(path, |_| true)
         .map_err(|e| format!("Cannot open {}: {e}", path.display()))?;
-    let now = SystemTime::now().duration_since(UNIX_EPOCH);
     Ok(Folder {
         trail: trail(path),
         entries,
-        now: now.map_or(0, |d| d.as_secs() as i64),
+        parents: Vec::new(),
+        now: now(),
     })
+}
+
+/// The time in seconds since 1970 in UTC.
+fn now() -> i64 {
+    let now = SystemTime::now().duration_since(UNIX_EPOCH);
+    now.map_or(0, |d| d.as_secs() as i64)
 }
 
 /// What a user means with `path`, as `at` finds it, or why it is nothing. A name
@@ -888,7 +1028,7 @@ fn usual_folders() -> Vec<(PlaceKind, PathBuf)> {
         .collect()
 }
 
-fn places(pins: Option<&[PathBuf]>, disks: &[(String, PathBuf)]) -> Vec<PlaceGroup> {
+fn places(pins: Option<&[PathBuf]>, disks: &[(String, PathBuf)], tags: &[Tag]) -> Vec<PlaceGroup> {
     let place = |kind, label: &str, path: &Path| SidebarPlace {
         kind,
         label: label.into(),
@@ -899,6 +1039,10 @@ fn places(pins: Option<&[PathBuf]>, disks: &[(String, PathBuf)]) -> Vec<PlaceGro
     let group = |title: &str, places| PlaceGroup {
         title: title.into(),
         places,
+    };
+    let of_tag = |tag: &Tag| {
+        let path = tag_path(&tag.name);
+        place(PlaceKind::Tag(tag.color), &tag.name, Path::new(&path))
     };
     let home = home();
     let usual = usual_folders();
@@ -925,6 +1069,7 @@ fn places(pins: Option<&[PathBuf]>, disks: &[(String, PathBuf)]) -> Vec<PlaceGro
                 .map(|(name, path)| place(PlaceKind::Disk, name, path))
                 .collect(),
         ),
+        group("Tags", tags.iter().map(of_tag).collect()),
     ];
     groups.retain(|group| !group.places.is_empty());
     groups

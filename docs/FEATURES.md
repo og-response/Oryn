@@ -5,18 +5,23 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 ## The window
 
 - Tabs, a list and a grid, sorting, and a search by name in the open folder.
+- Ctrl+F finds the files with a text in their names, without regard to letter case and accents. With `*` for any letters or `?` for one letter the text is a pattern for the whole name, such as `*.txt`. A name that has a real `*` or `?` is found by it too.
 - Ctrl+L, or a click on the empty part of the path, turns the path into a field. Type the path of a folder and press Enter to go there. `~` stands for your home folder, and a path in quotes works too. The path of a file, or of an application on a Mac, opens its folder and selects it; for a hidden file, hidden files are shown. If a path does not open, the field stays and the row at the bottom says why. Esc, or a click elsewhere, brings the path back.
-- Two panes side by side, with the Two panes button or Ctrl+\. Each has its own tabs, history, selection, sorting and view. The tabs, the path, the search, the side panel and the row at the bottom are those of the active pane, which has a blue line above it. Tab in the files, or a click, goes to the other pane; Tab and Shift+Tab anywhere else go through the controls and pass the pane that is not active. With one pane again, the active one stays and the other keeps its tabs until it comes back.
+- Ctrl+Shift+F searches the open folder and all folders below it, by name, text in the files, size and date of the last change. All that you fill in has to fit. The name can be a part of it, or several words of which any may fit. A word with `*` or `?` is a pattern for the whole name, such as `*.txt`; `[ab]` in it stands for one of the letters, and `{jpg,png}` for one of the words. A word with brackets alone, such as `[01]`, also finds them as they are written. An accent is the same whether the disk keeps it with its letter or after it. Unlike in Ctrl+F, a letter with an accent is another one than the letter without it. Match case, Regular expressions and Hidden files are options. With Subfolders off, only the open folder is searched. What cannot be searched for is told before the search begins.
+- The results come into a new tab while the search goes on, and Stop search ends it. They look like a folder with one more column, Where, and can be sorted, searched by name and previewed. Enter opens a file, and Show in Folder opens its folder in a new tab and selects it. Oryn shows up to 10,000 results and says when there are more, or when something could not be read. Ctrl+Shift+F in the results changes the search.
+- Files cannot be changed from the results: Copy, Paste, Rename, Trash, Properties and the like work in a folder. Results cannot be dragged, and no files can be dropped on them. There is one search at a time, so a new one stops the one before. Links to folders are found but not followed, and text is searched in text files up to 20 MB, in every encoding that Quick View reads. A file that is only in the cloud is not downloaded for that, and counts as one that could not be read. The next start opens the folder that was searched, not the results.
+- Two panes side by side, with the Two panes button or Ctrl+\. Each has its own tabs, history, selection, sorting and view. The tabs, the path, the search, the side panel and the row at the bottom are those of the active pane, which has a blue line above it. With Path bar in each pane in Settings, each has its own path too. Tab in the files, or a click, goes to the other pane; Tab and Shift+Tab anywhere else go through the controls and pass the pane that is not active. With one pane again, the active one stays and the other keeps its tabs until it comes back.
 - When a window has too little room for two panes, the side panel gives way first and then the sidebar. In one that is narrower still, only the active pane is shown until there is room. Two panes can be turned off there, but not on.
 - Beside another pane the column with the dates is narrower, so that names have more room. A screen reader hears the folder and the side of each list, such as "Photos, files on the right".
 - The grid shows pictures, and a side panel shows a picture, size and dates of the selected file.
-- The sidebar shows your home folder, the folders from your Favourites (or Desktop, Documents, Downloads and Pictures when you have none), and the disks.
+- The sidebar shows your home folder, the folders from your Favourites (or Desktop, Documents, Downloads and Pictures when you have none), the disks, and the [tags](#tags) that some file has.
 - Ctrl+D adds the selected folder to your Favourites, or the open one when none is selected, and takes it away again. The menu of a folder does the same, and so does a right click on a favourite in the sidebar.
 - Oryn opens the folder you had open last, or the one you start it with, and the other pane as it was, without its other tabs. A folder refreshes on its own when files change on the disk.
 - Hidden files stay out of sight until you press Ctrl+H, or choose Show in the View panel. They are fainter than the others then, and Oryn remembers the choice. Each of two panes has its own.
-- Settings opens with its button in the sidebar or with Ctrl+,. It has Look for updates, Compare files with, and Position and Show shortcuts for the toolbar. Each one works at once, without a restart. They are saved in the same `settings.json` as before, so what you chose in the old window still counts.
-- Position puts the buttons of the toolbar at the top, in a row under the files, or in a column on the left or right of them. These are New, the view, Two panes and the side panel. The path and the search stay at the top, and so do Back and Forward. In a column the buttons have an icon and no word, and the View panel opens beside it. The column needs some room, so the side panel, the second pane and the sidebar give way a little earlier.
+- Settings opens with its button in the sidebar or with Ctrl+,. It has Look for updates, Compare files with, Position and Show shortcuts for the toolbar, and Path bar in each pane. Each one works at once, without a restart. They are saved in the same `settings.json` as before, so what you chose in the old window still counts.
+- Position puts the buttons of the toolbar at the top, in a row under the files, or in a column on the left or right of them. These are New, the view, Two panes and the side panel. The path and the search do not move with them, and nor do Back and Forward. In a column the buttons have an icon and no word, and the View panel opens beside it. The column needs some room, so the side panel, the second pane and the sidebar give way a little earlier.
 - Show shortcuts writes the keys of a command on its button: New, Two panes, Back and Forward. The view and the side panel have none. While all buttons are at the top, a narrow window has no room for the keys and leaves them out. It is off at first.
+- Path bar in each pane puts the path of each of two panes above its files, and the search takes the whole row at the top. A click on a folder opens it in the pane of that path, which gets active. So does a click on the empty part, which opens the field for a path there. Files can be dropped on the folders of both paths, but not on the path of results. A narrow pane leaves out the first folders of a path; the open one and the one it is in always stay. Tab passes the path of the pane that is not active, as it passes its files: go to that pane with Tab in the files, and then to its path with Shift+Tab. A screen reader hears "Path on the left" and "Path on the right". On a Mac these paths do not move the window; the row of the tabs does. With one pane, or in a window that is too narrow for two, the path is at the top as before. It is off at first.
 - It is dark or light, as the system is when Oryn starts.
 
 ## Files
@@ -32,6 +37,8 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 - A name that is taken is never replaced without asking, and a replaced file goes to the Trash.
 - When something cannot be done with some of the files, the row at the bottom names the first of them and why. Show all lists each one with its reason.
 - Work on files runs in the background and can be stopped. Oryn asks first when you quit while it still works on files.
+- Small work does not wait for a large copy: folders are made, files are renamed, moved on the same disk, deleted and put in the Trash while the copy goes on. Only work on the same files and folders waits for it. Copies that share a disk go one after the other, and those between other disks go at the same time. The row at the bottom shows the oldest one and how many more there are, and Stop ends the one that it shows.
+- Ctrl+Z takes back the last thing that is done. While a copy that you started after it goes on, Oryn says so and changes nothing.
 
 ## Quick View
 
@@ -44,6 +51,7 @@ F3 or Ctrl+Y, or Quick View in the menu of a file, shows what is in the selected
 - Tab shows the bytes of any file, and goes back. A file that is neither a text nor a picture starts with its bytes.
 - Of a long file only the beginning is shown, and a line at the bottom says how much: 1 MB of a text, 131 KB of a Markdown page and 262 KB of bytes.
 - A file that changes while it is shown is read again. When it goes, Quick View says so.
+- In the results of a search it works as in a folder. A file that changes there is read again only when it is opened again or when the arrows come back to it.
 - A file that is only in the cloud is not downloaded for this. Ctrl+O opens a file in its default app, which downloads it.
 
 ## Comparing two files
@@ -69,6 +77,17 @@ Alt+Enter, or Properties at the end of the menu of the files, shows the kind, si
 - With several files, a box with a dash stands for what only some of them have. It stays so for each file until you press it.
 - The change is made in the background and can be stopped. Ctrl+Z does not take it back. Access control lists, the owner and the group cannot be changed here.
 
+## Tags
+
+Tags… in the menu of the files opens a small panel with every tag and its colour. A tick stands at a tag that all selected files have, and a dash at one that only some of them have. A click gives the tag to all of them, or takes it away when all have it. The panel stays open for the next tag; Escape or a click beside it closes it.
+
+- A file shows the colours of its tags after its name. The grid has room for four of them.
+- Tags in the sidebar has the tags that some file has. A click on one lists all files with it, from every folder, and says of each where it is, in a column Where as for the results of a search. Files that are gone are left out, and hidden ones follow the same rule as in a folder.
+- In such a list a file can do what it can in its own folder. Nothing can be pasted or dropped into the list itself, and only files of one folder can be renamed together.
+- A file keeps its tags when Oryn renames or moves it, and so does all that is in a folder. Ctrl+Z brings them back with it, and also those of a file that was replaced. A copy starts without tags, and one that replaces a file has the tags of that file. When another program moves a file, its tags stay behind.
+- Tags are saved in the same `tags.json` and `tag_defs.json` as before, so those that you gave in the old window are still there. Each change reads the file again first, so two open windows keep the changes of both. If the tags cannot be saved, Oryn says so.
+- There are no tags on servers yet, and tags cannot be made, renamed or removed here yet. The tags of Finder are others.
+
 ## Updates
 
 Oryn looks for a newer release on GitHub when it starts, and every four hours while it is open. If GitHub can't be reached, it tries again after five minutes. When there is one, Update to its version stands at the bottom of the window. Click it and go on working: Oryn downloads the build for your system, checks the signature of the release and its SHA-256 checksums, and puts it in place. Then click Restart to update. On macOS it replaces the whole Oryn.app and checks its code signature first. Copies installed by a package manager, such as the `.deb`, are updated from the package manager instead, and the button opens the release page.
@@ -77,6 +96,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, the terminal, servers (SFTP, FTPS and FTP), archives, encryption, the tools (search in contents, find and replace, Git, comparing folders, duplicates, checksums, disk space and the rest), the command palette, all other settings, your own commands and keys, tags, and dragging files out to other apps. Quick View does not show PDF and office documents yet, plays no sound or video, and does not edit files.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, the terminal, servers (SFTP, FTPS and FTP), archives, encryption, changing files from the results of a search, saved searches, the tools (find and replace, Git, comparing folders, duplicates, checksums, disk space and the rest), the command palette, all other settings, your own commands and keys, making and changing tags, and dragging files out to other apps. Quick View does not show PDF and office documents yet, plays no sound or video, and does not edit files.
 
 Your settings, tags, favourites and saved servers stay on the disk.

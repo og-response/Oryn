@@ -3,13 +3,12 @@ use std::ffi::OsStr;
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::mpsc::{Receiver, Sender, channel};
-use std::thread;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::Receiver;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use super::Permit;
+use super::{KeepTags, Permit, Tagged};
 use crate::format::number;
 use crate::system::{TRASH, folded};
 use crate::{Change, Choice, Clash, Clashes, Facts, Outcome, Selected, Trouble, Troubles, items};
@@ -21,16 +20,21 @@ mod delete;
 mod past;
 #[path = "permit.rs"]
 mod permit;
+#[path = "queue.rs"]
+mod queue;
+#[path = "reach.rs"]
+mod reach;
 #[path = "unfinished.rs"]
 pub mod unfinished;
+#[path = "worker.rs"]
+mod worker;
 
-use past::{Past, Step};
-use unfinished::Mark;
+use past::{History, Step};
+use unfinished::{Mark, Notes};
+pub use worker::Worker;
 
 const QUIET: Duration = Duration::from_millis(250);
 const PACE: Duration = Duration::from_millis(100);
-const PARTING: Duration = Duration::from_secs(3);
-/// The most files that are listed when something cannot be done with them.
 const LISTED: usize = 1000;
 
 #[derive(Debug)]
@@ -54,113 +58,31 @@ pub enum Task {
     Undo(Option<u64>),
 }
 
+impl Task {
+    fn can_be_undone(&self) -> bool {
+        !matches!(self, Task::Delete(_) | Task::Permit(..))
+    }
+}
+
 #[derive(Debug, PartialEq)]
 pub enum News {
-    Working(String),
+    Working { job: u64, words: String },
     Ask(Clashes),
     Done(Outcome),
 }
 
-pub struct Worker {
-    unfinished: Arc<AtomicUsize>,
-    closed: Arc<AtomicBool>,
-    tasks: Sender<Task>,
-    answers: Sender<Option<Vec<Choice>>>,
-    stop: Arc<AtomicBool>,
-    ended: Receiver<()>,
-}
-
-impl Worker {
-    pub fn start(
-        notes: Option<PathBuf>,
-        permit: Option<Permit>,
-        tell: impl Fn(News) + Send + 'static,
-    ) -> Worker {
-        let ((tasks, next), (answers, heard)) = (channel(), channel());
-        let (end, ended) = channel();
-        let stop = Arc::new(AtomicBool::new(false));
-        let mut desk = Desk {
-            tell: Box::new(tell),
-            answers: heard,
-            stop: stop.clone(),
-            trash: organza_files::trash,
-            past: Vec::new(),
-            count: 0,
-            notes,
-            permit,
-        };
-        let (unfinished, closed) = (Arc::<AtomicUsize>::default(), Arc::<AtomicBool>::default());
-        let (left, shut) = (unfinished.clone(), closed.clone());
-        thread::spawn(move || {
-            let _end: Sender<()> = end;
-            for task in next {
-                desk.stop.store(false, Ordering::SeqCst);
-                if shut.load(Ordering::SeqCst) {
-                    return;
-                }
-                let outcome = desk.work(task);
-                left.fetch_sub(1, Ordering::SeqCst);
-                (desk.tell)(News::Done(outcome));
-            }
-        });
-        Worker {
-            unfinished,
-            closed,
-            tasks,
-            answers,
-            stop,
-            ended,
-        }
-    }
-
-    pub fn ask(&self, task: Task) {
-        self.unfinished.fetch_add(1, Ordering::SeqCst);
-        let _ = self.tasks.send(task);
-    }
-
-    pub fn is_busy(&self) -> bool {
-        self.unfinished.load(Ordering::SeqCst) > 0
-    }
-
-    pub fn settle(&self, choices: Option<Vec<Choice>>) {
-        let _ = self.answers.send(choices);
-    }
-
-    pub fn stop(&self) {
-        self.stop.store(true, Ordering::Release);
-    }
-
-    pub fn close(self) {
-        let Worker {
-            closed,
-            tasks,
-            answers,
-            stop,
-            ended,
-            ..
-        } = self;
-        closed.store(true, Ordering::SeqCst);
-        drop((tasks, answers));
-        let end = Instant::now() + PARTING;
-        while Instant::now() < end {
-            stop.store(true, Ordering::SeqCst);
-            match ended.recv_timeout(Duration::from_millis(10)) {
-                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
-                _ => return,
-            }
-        }
-    }
-}
+type Answers = Mutex<Receiver<Option<Vec<Choice>>>>;
 
 struct Desk {
+    job: u64,
     tell: Box<dyn Fn(News) + Send>,
-    answers: Receiver<Option<Vec<Choice>>>,
+    answers: Arc<Answers>,
     stop: Arc<AtomicBool>,
     trash: fn(&Path) -> io::Result<PathBuf>,
-    past: Vec<Past>,
-    count: u64,
-    notes: Option<PathBuf>,
+    past: Arc<Mutex<History>>,
+    notes: Option<Arc<Notes>>,
     permit: Option<Permit>,
+    tags: Option<Arc<dyn KeepTags>>,
 }
 
 struct Progress<'a> {
@@ -183,7 +105,10 @@ impl Progress<'_> {
                 0 => self.words.clone(),
                 _ => format!("{}, {percent}%", self.words),
             };
-            (self.desk.tell)(News::Working(words));
+            (self.desk.tell)(News::Working {
+                job: self.desk.job,
+                words,
+            });
         }
         self.goes_on()
     }
@@ -251,7 +176,6 @@ impl Count {
         self.with_reason(words)
     }
 
-    /// Adds why something was not done.
     fn with_reason(&self, mut words: String) -> String {
         if let Some(Trouble { path, why }) = self.troubles.list.first() {
             words = format!("{words}. {}: {why}", name_of(Path::new(path)));
@@ -264,7 +188,7 @@ impl Count {
 }
 
 impl Desk {
-    fn work(&mut self, task: Task) -> Outcome {
+    fn work(&self, task: Task) -> Outcome {
         match task {
             Task::Put { files, to, moves } => self.put(files, &to, moves),
             Task::NewFolder { folder, name } => self.new_folder(&folder, &name),
@@ -288,11 +212,11 @@ impl Desk {
     }
 
     fn mark(&self, to: &[&Path]) -> Option<Mark> {
-        let notes = self.notes.as_deref().filter(|_| !to.is_empty());
-        notes.and_then(|notes| Mark::new(notes, to))
+        let notes = self.notes.as_ref().filter(|_| !to.is_empty());
+        notes.and_then(|notes| notes.mark(to))
     }
 
-    fn put(&mut self, mut files: Vec<PathBuf>, to: &Path, moves: bool) -> Outcome {
+    fn put(&self, mut files: Vec<PathBuf>, to: &Path, moves: bool) -> Outcome {
         let (doing, did) = if moves {
             ("Moving", "Moved")
         } else {
@@ -347,12 +271,13 @@ impl Desk {
             }
             progress.done += size;
         }
-        Outcome {
+        let outcome = Outcome {
             words: count.words(did, &format!(" to {label}"), chosen),
-            undo: self.keep(steps, false),
             made: selected(to, made),
             troubles: count.troubles,
-        }
+            ..Outcome::default()
+        };
+        self.keep(steps, false, outcome)
     }
 
     fn choose(
@@ -379,6 +304,7 @@ impl Desk {
         if clashes.is_empty() {
             return Some(HashMap::new());
         }
+        let answers = locked(&self.answers);
         (self.tell)(News::Ask(Clashes {
             moves,
             from: files[0].parent().map(name_of).unwrap_or_default(),
@@ -386,7 +312,7 @@ impl Desk {
             count: files.len(),
             files: clashes,
         }));
-        let choices = self.answers.recv().ok().flatten()?;
+        let choices = answers.recv().ok().flatten()?;
         Some(asked.into_iter().zip(choices).collect())
     }
 
@@ -450,7 +376,7 @@ impl Desk {
                 left: Some(left),
             });
         }
-        let old = old.map(|(before, now)| Step::Moved { before, now });
+        let old = old.map(|(before, now)| Step::Thrown { before, now });
         let new = if moves {
             Step::Moved {
                 before: file.into(),
@@ -470,37 +396,41 @@ impl Desk {
         })
     }
 
-    fn new_folder(&mut self, folder: &Path, name: &str) -> Outcome {
+    fn new_folder(&self, folder: &Path, name: &str) -> Outcome {
         let path = folder.join(name);
         match fs::create_dir(&path) {
-            Ok(()) => Outcome {
-                words: format!("Made the folder {name}"),
-                undo: self.keep(vec![Step::Folder(path)], false),
-                made: selected(folder, vec![name.into()]),
-                ..Outcome::default()
-            },
+            Ok(()) => {
+                let outcome = Outcome {
+                    words: format!("Made the folder {name}"),
+                    made: selected(folder, vec![name.into()]),
+                    ..Outcome::default()
+                };
+                self.keep(vec![Step::Folder(path)], false, outcome)
+            }
             Err(error) => says(format!("Cannot make {name}: {}", why(&error))),
         }
     }
 
-    fn rename(&mut self, folder: &Path, names: Vec<(String, String)>) -> Outcome {
+    fn rename(&self, folder: &Path, names: Vec<(String, String)>) -> Outcome {
         let all = names.len();
         let mut progress = self.progress(format!("Renaming {}", items(all)), all as u64);
         let mut steps = Vec::new();
         match rename_all(folder, &names, &mut steps, &mut progress) {
-            Ok(()) => Outcome {
-                words: match &names[..] {
-                    [(old, new)] => format!("Renamed {old} to {new}"),
-                    _ => format!("Renamed {}", items(all)),
-                },
-                undo: self.keep(steps, true),
-                made: selected(folder, names.into_iter().map(|(_, new)| new).collect()),
-                ..Outcome::default()
-            },
+            Ok(()) => {
+                let outcome = Outcome {
+                    words: match &names[..] {
+                        [(old, new)] => format!("Renamed {old} to {new}"),
+                        _ => format!("Renamed {}", items(all)),
+                    },
+                    made: selected(folder, names.into_iter().map(|(_, new)| new).collect()),
+                    ..Outcome::default()
+                };
+                self.keep(steps, true, outcome)
+            }
             Err((name, error)) => {
                 let mut left = Vec::new();
                 while let Some(step) = steps.pop() {
-                    if let Step::Moved { before, now } = &step
+                    if let Some((before, now)) = step.went()
                         && organza_files::rename(now, before).is_err()
                     {
                         left.push(step);
@@ -514,16 +444,12 @@ impl Desk {
                 if error.kind() != ErrorKind::Interrupted {
                     words = format!("{words}. {name}: {}", why(&error));
                 }
-                Outcome {
-                    words,
-                    undo: self.keep(left, true),
-                    ..Outcome::default()
-                }
+                self.keep(left, true, says(words))
             }
         }
     }
 
-    fn throw(&mut self, files: &[PathBuf]) -> Outcome {
+    fn throw(&self, files: &[PathBuf]) -> Outcome {
         let words = format!("Moving {} to the {TRASH}", items(files.len()));
         let mut progress = self.progress(words, files.len() as u64);
         let (mut count, mut steps) = (Count::default(), Vec::new());
@@ -534,7 +460,7 @@ impl Desk {
             match (self.trash)(file) {
                 Ok(now) => {
                     count.done += 1;
-                    steps.push(Step::Moved {
+                    steps.push(Step::Thrown {
                         before: file.clone(),
                         now,
                     });
@@ -543,19 +469,27 @@ impl Desk {
             }
             progress.done += 1;
         }
-        Outcome {
+        let outcome = Outcome {
             words: count.words("Moved", &format!(" to the {TRASH}"), files.len()),
-            undo: self.keep(steps, false),
-            made: None,
             troubles: count.troubles,
-        }
+            ..Outcome::default()
+        };
+        self.keep(steps, false, outcome)
     }
+}
+
+fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 struct Put {
     path: PathBuf,
     steps: Vec<Step>,
     left: Option<String>,
+}
+
+fn aside_in(folder: &Path) -> PathBuf {
+    folder.join(format!(".rename-{}.part", std::process::id()))
 }
 
 fn rename_all(
@@ -586,7 +520,7 @@ fn rename_all(
         };
         if circle {
             let (old, name) = (folder.join(&names[first].0), &names[first].0);
-            let away = folder.join(format!(".rename-{}.part", std::process::id()));
+            let away = aside_in(folder);
             give(&old, away.clone()).map_err(|error| (name.clone(), error))?;
             aside = Some(away);
         }

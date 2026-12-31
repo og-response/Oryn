@@ -801,3 +801,23 @@ fn the_menu_compares_two_files_in_the_order_on_the_screen() {
     stage.click_with("Work", COMMAND);
     assert!(!compares(&mut stage, "a.jpg"), "a folder");
 }
+
+#[test]
+fn what_is_done_beside_a_copy_is_told_with_it_and_can_be_undone() {
+    let mut stage = Stage::new(Mode::List);
+    let outcome = Outcome {
+        words: "Made the folder New".into(),
+        undo: Some(7),
+        ..Outcome::default()
+    };
+    stage.window.working(&mut stage.ui, "Copying 2 items, 45%");
+    stage.window.worked(&mut stage.ui, outcome);
+    stage.window.working(&mut stage.ui, "Copying 2 items, 46%");
+    stage.frame();
+    assert!(stage.has_text("Made the folder New. Copying 2 items, 46%"));
+    assert!(stage.node(Role::Button, "Stop").is_some());
+    stage.click("Undo");
+    assert_eq!(stage.window.next_work(), Some(Work::Undo(Some(7))));
+    assert!(stage.has_text("Copying 2 items, 46%"), "it is read by now");
+    assert!(stage.node(Role::Button, "Undo").is_none());
+}

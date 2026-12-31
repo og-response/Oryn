@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Coloured tags are back. Tags… in the menu of the files gives them to the selected files and takes them away. A file shows the colours of its tags after its name, and a click on a tag in the sidebar lists all files that have it, from every folder. Tags go along when Oryn renames or moves a file, and come back with Undo. Those from 0.0.22 are still there. (#475)
+
+### Changed
+- A large copy does not hold up other work any more. A folder is made, and files are renamed, deleted or put in the Trash, while it goes on. Only work on the same files waits. Copies between different disks run at the same time, and those that share a disk one after the other. The row at the bottom says how many more there are to do. (#507)
+
+## [0.1.4] - 2026-12-30
+
+### Added
 - Hidden files. Ctrl+H, or Cmd+Shift+. on a Mac, shows and hides them, and so do the View panel and the menu of the folder. Oryn remembers the choice. A folder that has only hidden files says so instead of "This folder is empty", and a new name can start with a dot while they are shown.
 - Files can be deleted for good. Shift+Delete, or Cmd+Option+Backspace on a Mac, and Delete permanently… in the menu of the files ask first and then delete them without the Trash. It runs in the background and can be stopped. A link is deleted without what it leads to, and what cannot be deleted is named.
 - The Favourites in the sidebar can be changed again. Ctrl+D, or Cmd+D on a Mac, adds the selected or open folder and takes it away again, and so do the menu of a folder and a right click on a favourite. They are saved in the same list as before. The first change keeps the folders that are shown.
@@ -23,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Properties of the selected files, with Alt+Enter (Cmd+I on macOS) or at the end of their menu: kind, size, place, dates, and what a link leads to. The size of a folder and the number of files in it are counted while the dialog is open.
 - Permissions can be changed in Properties again, on macOS and Linux: tick read, write and execute for the owner, the group and others, or type the octal value. It works for one file, for many, and with Apply to the contents for all that is in a folder, where files never gain execute. On Windows the same place has Read-only and Hidden. It runs in the background and can be stopped.
 - Show all, in the row at the bottom, lists every file that could not be copied, moved, deleted or changed, with the reason. Before, only the first one was named.
+- The search field at the top (Ctrl+F, or Cmd+F on a Mac) takes patterns for the whole name, such as `*.txt` or `photo ?.jpg`, in a folder and in the results of a search. (#470)
+- Search in a folder and all folders below it. Ctrl+Shift+F, or Cmd+Shift+F on a Mac, asks for a name, text in the files, a size or a date, with options for subfolders, case, regular expressions and hidden files. The results come into a new tab while the search goes on, and it can be stopped. They have a column that says where each file is. Enter opens a file, and Show in Folder goes to its folder. Files cannot be changed from the results yet. (#470)
+- Path bar in each pane is back in Settings, off by default. With two panes, each one has its own path above its files. A click on a folder of it opens that folder in its pane, and files can be dropped on the folders of both paths. Ctrl+L, or a click on the empty part of a path, opens the field in that path. The search stays at the top and is for the active pane. It works at once, and what you chose in the old window counts again. (#442)
 
 ### Changed
 - F5 and F6, and Copy to… and Move to… in the menu, ask for the folder in a small dialog of Oryn, with its path in a field. Enter takes it, or type another one, also with `~` for the home folder. Choose… opens the folder dialog of the system as before. A path that is no folder is told, and nothing is copied. (#465)

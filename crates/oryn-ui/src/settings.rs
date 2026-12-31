@@ -24,6 +24,8 @@ pub struct Settings {
     pub toolbar: ToolbarPlace,
     /// Whether the buttons of the toolbar show the keys that do the same.
     pub shortcuts: bool,
+    /// Whether each of two panes has a path of its own.
+    pub pane_paths: bool,
 }
 
 /// What opens two files that differ.
@@ -38,7 +40,7 @@ pub enum Comparer {
     Command(String),
 }
 
-/// Where the buttons of the toolbar are. The path and the search stay at the top.
+/// Where the buttons of the toolbar are. The path and the search do not move with them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ToolbarPlace {
     #[default]
@@ -66,6 +68,7 @@ pub enum Setting {
     Compare(Comparer),
     Toolbar(ToolbarPlace),
     Shortcuts(bool),
+    PanePaths(bool),
 }
 
 const UPDATES: &str = "Look for updates";
@@ -81,10 +84,14 @@ const COMMAND: &str = "The two files come at its end.";
 
 const POSITION: &str = "Position";
 const POSITION_ABOUT: &str =
-    "Where the buttons of the toolbar are. The path and the search stay at the top.";
+    "Where the buttons of the toolbar are. The path and the search do not move with them.";
 
 const SHORTCUTS: &str = "Show shortcuts";
 const SHORTCUTS_ABOUT: &str = "On the buttons of the toolbar that have one.";
+
+const PANE_PATHS: &str = "Path bar in each pane";
+const PANE_PATHS_ABOUT: &str =
+    "With two panes, each has its own path above its files. The search stays at the top.";
 
 /// The Settings panel, in the middle of the window.
 pub(crate) struct SettingsPanel {
@@ -94,6 +101,7 @@ pub(crate) struct SettingsPanel {
     compare: Compare,
     position: Position,
     shortcuts: Switch,
+    pane_paths: Switch,
     /// Why the last change was not kept.
     trouble: Slot,
     /// Whether the search had the keyboard before.
@@ -109,6 +117,7 @@ impl SettingsPanel {
         let (updates, trouble) = (Switch::default(), Slot::default());
         let compare = Compare::default();
         let (position, shortcuts) = (Position::default(), Switch::default());
+        let pane_paths = Switch::default();
         let top = div()
             .flex_row()
             .items_center()
@@ -150,6 +159,14 @@ impl SettingsPanel {
                 Message::ToggleShortcuts,
             )))
             .child(
+                option(kit, PANE_PATHS, PANE_PATHS_ABOUT).child(pane_paths.el(
+                    kit,
+                    PANE_PATHS,
+                    PANE_PATHS_ABOUT,
+                    Message::TogglePanePaths,
+                )),
+            )
+            .child(
                 text("")
                     .slot(&trouble)
                     .text_color(kit.colors.danger)
@@ -188,6 +205,7 @@ impl SettingsPanel {
             compare,
             position,
             shortcuts,
+            pane_paths,
             trouble,
             searches,
         };
@@ -203,6 +221,7 @@ impl SettingsPanel {
         self.show_compare(ui, settings);
         self.position.show(ui, &self.kit, settings.toolbar);
         self.shortcuts.show(ui, &self.kit, settings.shortcuts);
+        self.pane_paths.show(ui, &self.kit, settings.pane_paths);
         ui.set_text(at(&self.trouble), trouble.unwrap_or_default());
         show(ui, at(&self.trouble), Display::Block, trouble.is_some());
     }

@@ -49,6 +49,7 @@ impl SavedSearch {
             case_sensitive: self.case,
             regex: self.regex,
             hidden: self.hidden,
+            here: false,
             limit: RESULT_LIMIT,
             size,
             modified,
