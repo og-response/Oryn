@@ -108,8 +108,8 @@ fn only_the_buttons_move_and_they_cover_nothing() {
                 assert_eq!((now.x, now.y), (path.x, path.y), "{what}");
                 assert!(now.w >= path.w, "{what}: {now:?}");
             }
-            assert!(now.y < 96., "{what}: {now:?}");
-            assert!((search(stage).y - find.y).abs() < 4., "{what}");
+            assert!(now.y < 88., "{what}: {now:?}");
+            assert!((search(stage).y - find.y).abs() < 5., "{what}");
             for button in &shown {
                 let b = button.bounds;
                 assert!(b.x >= 0. && b.right() <= all.w, "{what}: {button:?}");

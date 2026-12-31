@@ -1,5 +1,3 @@
-//! A search below a folder, and its results in a tab.
-
 use std::path::{Path, PathBuf};
 
 use organza::{
@@ -22,7 +20,6 @@ const COMMAND_SHIFT: KeyModifiers = KeyModifiers {
     ..COMMAND
 };
 
-/// A file, or a folder if its name ends in "/". The size tells it from others.
 pub fn hit(parent: &str, name: &str, size: u64) -> Hit {
     Hit {
         parent: parent.into(),
@@ -58,7 +55,6 @@ pub fn fill(stage: &mut Stage, field: &str, text: &str) {
     stage.type_text(text);
 }
 
-/// Presses Enter in the panel. Returns the ticket and what to search for.
 fn ask(stage: &mut Stage) -> (u32, Search) {
     stage.key("enter");
     match stage.window.next_work() {
@@ -67,7 +63,6 @@ fn ask(stage: &mut Stage) -> (u32, Search) {
     }
 }
 
-/// Searches for `name` in the folder that is open. The search goes on.
 pub fn begin(stage: &mut Stage, name: &str) -> u32 {
     open_panel(stage);
     fill(stage, "Name", name);
@@ -92,8 +87,6 @@ pub fn end(stage: &mut Stage, ticket: u32, more: bool, unread: usize) {
     stage.settle();
 }
 
-/// Two files of one name in two folders, a picture in each, a folder and a
-/// hidden file, all below "/home".
 fn hits() -> Vec<Hit> {
     vec![
         hit("/home/Work", "b.txt", 2000),
@@ -105,7 +98,6 @@ fn hits() -> Vec<Hit> {
     ]
 }
 
-/// The window with these results in front, and "/home" in the tab before.
 pub fn results(mode: Mode) -> Stage {
     let mut stage = Stage::new(mode);
     let ticket = begin(&mut stage, "x");
@@ -114,7 +106,6 @@ pub fn results(mode: Mode) -> Stage {
     stage
 }
 
-/// The tile of the file with this name in this place.
 fn tile(stage: &Stage, name: &str, place: &str) -> AccessNode {
     let mut tiles = stage.tile_nodes().into_iter();
     let help = format!("In {}", place.replace('/', std::path::MAIN_SEPARATOR_STR));
@@ -130,7 +121,6 @@ pub fn select(stage: &mut Stage, name: &str, place: &str) {
     stage.click_at(at);
 }
 
-/// The places of the selected files.
 pub fn places(stage: &Stage) -> Vec<String> {
     let mut tiles = stage.tile_nodes();
     tiles.retain(|n| n.selected);
@@ -144,7 +134,7 @@ pub fn tabs(stage: &Stage) -> Vec<String> {
     let mut picks: Vec<_> = (tree.iter())
         .filter(|n| n.role == Role::Button && matches!(n.value, AccessValue::Toggled(_)))
         .collect();
-    picks.retain(|n| n.parent == Some(strip) || n.bounds.y < 48.);
+    picks.retain(|n| n.parent == Some(strip) || n.bounds.y < 46.);
     picks.iter().map(|n| n.label.clone()).collect()
 }
 
@@ -152,13 +142,11 @@ pub fn works(stage: &mut Stage) -> Vec<Work> {
     std::iter::from_fn(|| stage.window.next_work()).collect()
 }
 
-/// The path of the folder in front, which may have the separators of Windows.
 fn went_to(stage: &Stage) -> String {
     let path = stage.window.path().expect("a folder");
     path.replace('\\', "/")
 }
 
-/// Answers the host's look for a folder. Returns the path that was asked for.
 fn find(stage: &mut Stage, found: Result<(&str, Option<&str>), &str>) -> String {
     let work = stage.window.next_work();
     let Some(Work::FindFolder {
@@ -232,7 +220,6 @@ fn the_folders_below_are_searched_until_that_is_turned_off() {
     assert!(search.here);
     stage.window.search_begins(&mut stage.ui, ticket, Ok(0));
     stage.settle();
-    // The next search from the results starts with it, and one from a folder does not.
     open_panel(&mut stage);
     assert_eq!(below(&stage).value, AccessValue::Toggled(false));
     stage.key("escape");
@@ -253,7 +240,6 @@ fn a_search_for_nothing_is_refused_with_a_reason() {
         assert!(stage.has_text(EMPTY) && panel(&stage).is_some());
     }
     assert_eq!(stage.window.next_work(), None);
-    // Two spaces can be looked for in a text.
     fill(&mut stage, "Text in the file", "  ");
     assert!(!stage.has_text(EMPTY) && stage.button("Search").can_press);
 }
@@ -291,7 +277,6 @@ fn a_panel_that_was_closed_begins_nothing() {
     stage.window.search_begins(&mut stage.ui, ticket, Ok(0));
     stage.settle();
     assert_eq!(stage.window.searching(), None);
-    // Nor does the answer to another one.
     open_panel(&mut stage);
     stage.window.search_begins(&mut stage.ui, ticket, Ok(0));
     stage.settle();
@@ -469,7 +454,6 @@ fn what_is_selected_stays_on_the_same_file_while_more_come() {
         bring(&mut stage, ticket, vec![hit]);
         assert_eq!(places(&stage), ["In home/Photos"]);
     }
-    // In the order of another column too.
     stage.click("Size");
     let sizes = ["b.txt", "a", "c", "b.txt", "b.txt"];
     assert_eq!(stage.tiles(), sizes);
@@ -543,7 +527,6 @@ fn the_file_with_the_cursor_is_in_view_after_results_came_out_of_sight() {
         bring(&mut stage, ticket, many("a"));
         show(&mut stage);
         assert_eq!(stage.selected(), was, "{way}");
-        // Without more the view is as it was left.
         stage.scroll(-9000.);
         if way == "tab" {
             hide(&mut stage);
@@ -629,7 +612,6 @@ fn pictures_are_of_the_file_in_its_own_folder() {
     }
 }
 
-/// Whether the host may do this for a results tab: nothing of it changes a file.
 pub fn is_harmless(work: &Work) -> bool {
     match work {
         Work::Open(files) => files.folder.starts_with("/home/"),
@@ -641,7 +623,6 @@ pub fn is_harmless(work: &Work) -> bool {
             *folder == plans
         }
         Work::FindFolder { opens, .. } => *opens,
-        // It only reads the files, and each one where it was found.
         Work::Compare(files) => files.iter().all(
             |file| matches!(file, Place::Inside { parent, .. } if parent.starts_with("/home/")),
         ),
@@ -701,7 +682,6 @@ pub fn is_harmless(work: &Work) -> bool {
     }
 }
 
-/// Every key that a user may press, with everything that may be held.
 fn keys() -> Vec<String> {
     let mut keys: Vec<String> = (1..=12).map(|i| format!("f{i}")).collect();
     keys.extend(('a'..='z').chain('0'..='9').map(String::from));
@@ -740,11 +720,8 @@ fn keys() -> Vec<String> {
     all
 }
 
-/// All work that any key asks for in a window as `make` makes it, also after Enter
-/// in a dialog that the key opens.
 fn work_of_keys(make: impl Fn() -> Stage) -> Vec<(String, Work)> {
     let state = |stage: &Stage| {
-        // A dialog hides the files.
         stage.ui.overlays().is_empty().then(|| {
             let tiles = stage.tile_nodes().into_iter();
             let tiles: Vec<_> = tiles.map(|n| (n.label, n.help, n.selected)).collect();
@@ -1080,8 +1057,6 @@ fn files_of_a_folder_do_not_go_into_results_beside_it() {
 
 #[test]
 fn a_drag_that_goes_on_over_results_leaves_them_alone() {
-    // The results come to the front while the button is down on a file of the
-    // folder, which has a file of the same name.
     let start = |far: bool| {
         let mut stage = results(Mode::List);
         stage.click("home");
@@ -1422,7 +1397,6 @@ fn new_files_are_not_selected_among_results_of_the_same_name() {
 #[test]
 fn show_in_folder_selects_the_file_where_it_is_and_the_results_stay() {
     let mut stage = results(Mode::List);
-    // The disk changed by now.
     stage.disk[2].1.push("a.jpg".into());
     select(&mut stage, "a.jpg", "home/Photos");
     stage.click("Show in Folder");
@@ -1453,7 +1427,6 @@ fn a_result_that_has_gone_is_told() {
     assert!(stage.has_text("b.txt is not in this folder any more"));
     assert!(stage.selected().is_empty());
     stage.key_with("w", COMMAND);
-    // And its folder, which the tab says.
     stage.click("Plans");
     stage.click("Show in Folder");
     assert_eq!(stage.window.path(), Some("/home/Work/.old"));
@@ -1545,7 +1518,6 @@ fn results_are_searched_by_name_and_are_not_read_again() {
         stage.frame();
         assert_eq!(stage.window.next_list(), None, "{path}");
     }
-    // A pane that comes back reads its folders again, but no results.
     stage.key_with("\\", COMMAND);
     stage.key("tab");
     stage.key_with("\\", COMMAND);
@@ -1590,7 +1562,6 @@ fn another_look_and_two_panes_keep_the_results() {
     stage.key_with("\\", COMMAND);
     stage.key("tab");
     assert_eq!(stage.window.path(), Some("/home"));
-    // It goes on in the pane beside.
     bring(&mut stage, ticket, vec![hit("/home", "last", 1)]);
     let beside = stage.tiles_in(&stage.side("left"));
     assert_eq!(beside.len(), 7);
@@ -1605,7 +1576,6 @@ fn another_look_and_two_panes_keep_the_results() {
     assert_eq!(places(&stage), ["In home/Work"]);
 }
 
-/// The titles over the files, from the left.
 fn titles(stage: &Stage) -> Vec<String> {
     let mut tree = stage.ui.access_tree();
     tree.retain(|n| {

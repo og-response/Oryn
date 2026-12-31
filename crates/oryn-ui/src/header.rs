@@ -1,38 +1,37 @@
-//! The top of the window: the tabs, the path and the buttons. Where the
-//! window has no title bar of the system, it is moved from here.
-
 use organza::{El, Slot, Ui, div};
 
-use crate::kit::{Kit, at};
+use crate::kit::{CAPSULE, Kit, at};
 use crate::settings::ToolbarPlace;
-use crate::strip::Strip;
+use crate::strip::{Strip, TAB};
 use crate::toolbar::Toolbar;
 use crate::tools::Tools;
-
-/// The height of the first row, over the sidebar too.
-pub(crate) const ROW: f32 = 48.;
-/// Where the first button of macOS goes. They are 14 high, so they are in the
-/// middle of the first row.
-pub(crate) const WINDOW_BUTTONS: (f64, f64) = (18., 17.);
-/// The space after the buttons of macOS.
+pub(crate) const ROW: f32 = 46.;
+pub(crate) const GAP: f32 = 8.;
+pub(crate) const WINDOW_BUTTONS: (f64, f64) = (18., 16.);
 const AFTER: f32 = 12.;
-
-/// How the top of the window looks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Look {
-    /// Beside the sidebar.
     Plain,
-    /// Over the whole window, without a sidebar: what belongs together is in a capsule.
     Capsules,
 }
 
 impl Look {
-    /// The radius of a control: its own, or that of a capsule it is in.
     pub fn round(self, own: f32) -> f32 {
         match self {
             Look::Plain => own,
             Look::Capsules => 15.,
         }
+    }
+
+    fn tallest_tab(self) -> f32 {
+        match self {
+            Look::Plain => TAB,
+            Look::Capsules => CAPSULE,
+        }
+    }
+
+    pub fn above_toolbar(self) -> f32 {
+        GAP - (ROW - self.tallest_tab()) / 2.
     }
 }
 
@@ -66,7 +65,6 @@ impl Header {
     }
 
     fn rows(&self) -> [El; 2] {
-        // Beside the sidebar the way back is before the tabs, else before the path.
         let steps = self.toolbar.steps_el();
         let (first, second) = match self.look {
             Look::Plain => (Some(steps), None),
@@ -83,8 +81,6 @@ impl Header {
     pub fn look(&self) -> Look {
         self.look
     }
-
-    /// Takes on a look, with new rows that show nothing yet. [`Tools::dress`] has to follow.
     pub fn dress(&mut self, ui: &mut Ui, look: Look) {
         let root = at(&self.root);
         ui.clear_children(root);
@@ -96,8 +92,6 @@ impl Header {
         }
     }
 }
-
-/// Where a row that is `edge` from the left of the window begins, after the buttons of macOS.
 pub(crate) fn beside_buttons(ui: &Ui, edge: f32) -> f32 {
     ui.window_buttons()
         .map_or(edge, |buttons| buttons.right() + AFTER)
