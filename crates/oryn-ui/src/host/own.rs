@@ -157,7 +157,7 @@ impl Browser {
         self.window.set_shortcuts(ui, shortcuts, trouble.as_deref());
     }
 
-    pub(super) fn run(&mut self, ui: &mut Ui, name: String, at: RunAt) {
+    pub(super) fn run_own(&mut self, ui: &mut Ui, name: String, at: RunAt) {
         let Some(commands) = self.commands.clone() else {
             return;
         };

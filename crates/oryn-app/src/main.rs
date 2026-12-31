@@ -9,6 +9,7 @@ mod read;
 mod start;
 mod tags;
 mod update;
+mod utilities;
 
 #[cfg(target_os = "macos")]
 #[global_allocator]

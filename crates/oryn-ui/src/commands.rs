@@ -167,6 +167,13 @@ pub(crate) const COMMANDS: &[Command] = &[
         &[],
         || Message::CompareFiles,
     ),
+    command(
+        "ShowChecksums",
+        later!("Checksums…"),
+        Glyph::Check,
+        &["cmd-shift-k"],
+        || Message::Checksums,
+    ),
     command("ShowTags", later!("Tags…"), Glyph::Tag, &[], || {
         Message::ChooseTags
     }),
@@ -252,6 +259,20 @@ pub(crate) const COMMANDS: &[Command] = &[
         Glyph::Stop,
         &[],
         || Message::StopSearch,
+    ),
+    command(
+        "ShowDuplicates",
+        later!("Find duplicates…"),
+        Glyph::Copy,
+        &["cmd-shift-u"],
+        || Message::FindDuplicates,
+    ),
+    command(
+        "ShowEmptyFolders",
+        later!("Find empty folders…"),
+        Glyph::Folder,
+        &[],
+        || Message::FindEmptyFolders,
     ),
     command(
         "ViewList",

@@ -64,3 +64,6 @@ OpenOwnCommands
 ClearFolderHistory
 OpenPalette
  · 
+ShowChecksums
+ShowDuplicates
+ShowEmptyFolders

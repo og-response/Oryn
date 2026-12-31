@@ -27,6 +27,7 @@ use crate::properties::{examine, permit};
 use crate::read::Reader;
 use crate::tags::SavedTags;
 use crate::update::{GitHubUpdates, UpdateSource};
+use crate::utilities::DiskUtilities;
 
 const MOST: usize = 10_000;
 
@@ -70,6 +71,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
         tags: Some(Arc::new(SavedTags::here())),
         pictures: SavedPictures::here().map(|kept| Arc::new(kept) as Arc<dyn KeepPictures>),
         archives: Some(Arc::new(DiskArchives::new(SystemMark))),
+        utilities: Some(Arc::new(DiskUtilities)),
         ..Start::default()
     }
 }
@@ -454,6 +456,7 @@ pub(crate) mod tests {
             assert_eq!(start.settings.updates, Some(on));
             assert!(start.updates.is_some() && start.set.is_some());
             assert!(start.read.is_some() && start.examine.is_some() && start.permit.is_some());
+            assert!(start.utilities.is_some());
         }
     }
 

@@ -34,6 +34,7 @@ impl Window {
             | Message::Trash
             | Message::Delete
             | Message::Properties
+            | Message::Checksums
             | Message::ClearSelection => count > 0,
             Message::ShowInFolder => results && count == 1,
             Message::Paste { .. } | Message::NewFolder => jobs::can_change(open),
@@ -54,6 +55,9 @@ impl Window {
             Message::ToggleSidebar => self.beside.sidebar_fit,
             Message::ToggleDetails => self.beside.details_fit,
             Message::ToggleFavourite(None) => open.is_folder() || selected_folder(open).is_some(),
+            Message::FindDuplicates | Message::FindEmptyFolders => {
+                open.is_here() && open.is_folder()
+            }
             Message::Run(_) => open.is_folder(),
             Message::OpenPalette { folders } => *folders,
             _ => true,

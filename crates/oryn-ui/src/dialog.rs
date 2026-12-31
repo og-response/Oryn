@@ -19,6 +19,7 @@ use crate::send::SendDialog;
 use crate::shortcuts_dialog::ShortcutsDialog;
 use crate::theme::DELETE;
 use crate::troubles::TroublesDialog;
+use crate::utility::UtilityDialog;
 
 /// The dialog that is open.
 pub(crate) enum Dialog {
@@ -33,6 +34,7 @@ pub(crate) enum Dialog {
     Search(SearchDialog),
     Shortcuts(ShortcutsDialog),
     Programs(ProgramsDialog),
+    Utility(UtilityDialog),
 }
 
 impl Dialog {
@@ -47,6 +49,7 @@ impl Dialog {
             Dialog::Properties(dialog) => dialog.node,
             Dialog::Troubles(dialog) => dialog.node,
             Dialog::Search(dialog) => dialog.node,
+            Dialog::Utility(dialog) => dialog.node(),
             Dialog::Shortcuts(dialog) => dialog.node,
             Dialog::Programs(dialog) => dialog.node,
         }
@@ -75,6 +78,7 @@ impl Dialog {
             Dialog::Rename(dialog) => dialog.settle(ui),
             Dialog::Clash(dialog) => dialog.settle(ui),
             Dialog::Troubles(dialog) => dialog.settle(ui),
+            Dialog::Utility(dialog) => dialog.settle(ui),
         }
     }
 }

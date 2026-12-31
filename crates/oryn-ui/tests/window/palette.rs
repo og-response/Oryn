@@ -569,3 +569,14 @@ fn an_own_command_is_added_changed_and_removed() {
     (stage.window).set_own_commands(&mut stage.ui, Vec::new(), Some(why));
     stage.settle();
 }
+
+#[test]
+fn the_tools_are_offered_where_they_have_something_to_look_at() {
+    let tools = ["Checksums…", "Find duplicates…", "Find empty folders…"];
+    let mut stage = Stage::new(Mode::List);
+    assert_eq!(lists(&offers(&mut stage), &tools), [false, true, true]);
+    stage.click("b.txt");
+    assert_eq!(lists(&offers(&mut stage), &tools), [true, true, true]);
+    let mut stage = results(Mode::List);
+    assert_eq!(lists(&offers(&mut stage), &tools), [false, false, false]);
+}
