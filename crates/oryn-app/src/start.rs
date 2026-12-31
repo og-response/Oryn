@@ -1,6 +1,7 @@
 use std::fs::File;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use oryn_core::compare::{Comparer, Places, Program, check_command, same_content};
@@ -11,7 +12,7 @@ use oryn_core::services::origin::SystemMark;
 use oryn_core::settings::{Settings, ToolbarPlace};
 use oryn_core::tools::find::{self, FindQuery, Finder};
 use oryn_core::update::{Plan, Release};
-use oryn_ui::host::{self, Hunt, KeepPictures, Look, Newer, Start};
+use oryn_ui::host::{self, Hunt, KeepPictures, Look, Newer, Start, SystemShells};
 use oryn_ui::{Hit, Search, Searched, Setting};
 use oryn_words::{Language, tr};
 
@@ -59,6 +60,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
         permit: Some(Arc::new(permit)),
         tags: Some(Arc::new(SavedTags::here())),
         pictures: SavedPictures::here().map(|kept| Arc::new(kept) as Arc<dyn KeepPictures>),
+        shells: Some(Rc::new(SystemShells)),
         archives: Some(Arc::new(DiskArchives::new(SystemMark))),
         ..Start::default()
     }

@@ -14,7 +14,7 @@ use crate::system::{MAC, WINDOWS};
 use crate::{
     Contents, Crumb, ExamineRequest, FileView, Folder, FoundPath, ListRequest, PictureRequest,
     PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, Search, Searched, Selected, Setting,
-    Settings, SidebarPlace, Tag, Tags, Traits, View, Window, Work,
+    Settings, SidebarPlace, Tag, Tags, Traits, Unfinished, View, Window, Work,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
@@ -232,6 +232,9 @@ impl Browser {
         self.pictures = start.pictures;
         self.archives = start.archives;
         self.find = start.find;
+        if let Some(shells) = start.shells {
+            self.window.offer_terminal(ui, shells);
+        }
         self.show_settings(ui, start.settings);
         if let Some(look) = start.updates {
             self.look_for_newer(look);
@@ -333,6 +336,14 @@ impl Browser {
         matches!(self.update, Update::Getting) || self.worker.as_ref().is_some_and(Worker::is_busy)
     }
 
+    fn unfinished(&self) -> Option<Unfinished> {
+        if self.is_busy() {
+            return Some(Unfinished::Work);
+        }
+        let program = self.window.runs_in_terminal();
+        program.then_some(Unfinished::Program)
+    }
+
     fn offer(&mut self, ui: &mut Ui, update: Update) {
         let word = match &update {
             Update::Newer(newer) => Some(tr!("Update to {version}", version = newer.version)),
@@ -360,6 +371,11 @@ impl Browser {
             Update::Ready(app) if self.is_busy() => {
                 self.update = Update::Ready(app);
                 let words = tr!("Oryn is still working. Restart it when that is done");
+                self.window.say(ui, words);
+            }
+            Update::Ready(app) if self.window.runs_in_terminal() => {
+                self.update = Update::Ready(app);
+                let words = tr!("A program runs in the terminal. Restart Oryn when it has ended");
                 self.window.say(ui, words);
             }
             Update::Ready(app) => self.leaves = Some(Leave::Restart(app)),
@@ -856,7 +872,9 @@ impl App for Browser {
 
     fn key(&mut self, ui: &mut Ui, key: &Key) -> bool {
         if is_quit(key) {
-            if self.is_busy() && self.window.ask_to_quit(ui) {
+            if let Some(what) = self.unfinished()
+                && self.window.ask_to_quit(ui, what)
+            {
                 return true;
             }
             if !MAC {

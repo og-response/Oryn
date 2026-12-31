@@ -57,6 +57,8 @@ pub(crate) enum Message {
     /// The same, and then do this in it. In a pane that is hidden by now, nothing.
     InPane(NodeId, Box<Message>),
     SwitchPane,
+    ToggleTerminal,
+    TerminalEnded(Option<String>),
     ToggleViewPanel,
     ClosePanel,
     OpenSettings,
@@ -221,6 +223,7 @@ impl Message {
                 | Message::Show(_)
                 | Message::ToggleHidden
                 | Message::TogglePanes
+                | Message::ToggleTerminal
                 | Message::OpenSettings
                 | Message::OpenSearch
         )
@@ -275,6 +278,7 @@ impl Message {
                 | Message::CarryOut
                 | Message::Over(_)
                 | Message::ShowTroubles
+                | Message::TerminalEnded(_)
         )
     }
 }
@@ -330,12 +334,24 @@ pub(crate) fn for_key(key: &Key) -> Option<Message> {
         name: key.name.to_lowercase(),
         ..key.clone()
     };
+    if is_control(key) && key.name == "`" {
+        return Some(Message::ToggleTerminal);
+    }
     let own = if MAC {
         on_the_mac(key)
     } else {
         off_the_mac(key)
     };
     own.or_else(|| on_every_system(key))
+}
+
+fn is_control(key: &Key) -> bool {
+    let (control, other) = if MAC {
+        (key.control, key.command)
+    } else {
+        (key.command, key.control)
+    };
+    control && !other && !key.shift && !key.option
 }
 
 /// What people press on macOS only.
@@ -398,6 +414,7 @@ fn on_every_system(key: &Key) -> Option<Message> {
             "f7" => Some(Message::NewFolder),
             "f8" if key.shift => Some(Message::Delete),
             "f8" => Some(Message::Trash),
+            "f9" if !key.shift => Some(Message::ToggleTerminal),
             _ => None,
         },
         (true, false) if !key.shift => match name {
@@ -477,6 +494,20 @@ mod tests {
         assert_eq!(message("cmd-shift-backspace"), None);
         assert_eq!(message("ctrl-down"), None);
         assert_eq!(message("cmd-i"), Some(Message::Properties));
+    }
+
+    #[test]
+    fn control_opens_the_terminal_on_every_system() {
+        let (own, other) = if MAC {
+            ("ctrl", "cmd")
+        } else {
+            ("cmd", "ctrl")
+        };
+        assert_eq!(message(&format!("{own}-`")), Some(Message::ToggleTerminal));
+        assert_eq!(message("f9"), Some(Message::ToggleTerminal));
+        for key in [&format!("{other}-`"), "cmd-ctrl-`", "`", "shift-f9"] {
+            assert_eq!(message(key), None, "{key}");
+        }
     }
 
     #[test]

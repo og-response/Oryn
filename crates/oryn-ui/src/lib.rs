@@ -38,6 +38,7 @@ mod strip;
 mod symbol;
 mod system;
 mod tags;
+mod terminal;
 mod theme;
 mod title_bar;
 mod toolbar;
@@ -60,10 +61,11 @@ pub use search::{Hit, Search, Searched};
 pub use settings::{Comparer, Setting, Settings, ToolbarPlace};
 pub use sidebar::{PlaceGroup, PlaceKind, SidebarPlace};
 pub use tags::{Tag, Tags};
+pub use terminal::{Order, Shell, Shells};
 pub use theme::Theme;
 pub use title_bar::TitleBar;
 pub use view::{FileView, Mode, OtherPane, RowHeight, View};
-pub use window::{ListRequest, Window};
+pub use window::{ListRequest, Unfinished, Window};
 pub use work::{
     Choice, Clash, Clashes, Facts, FoundPath, Outcome, Selected, Trouble, Troubles, Work,
 };
