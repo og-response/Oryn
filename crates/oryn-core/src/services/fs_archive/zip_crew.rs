@@ -2,6 +2,7 @@ use super::{unreadable, Cancelled, Step, Stoppable};
 use anyhow::{anyhow, Result};
 use std::collections::VecDeque;
 use std::fs::File;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
@@ -14,6 +15,8 @@ use zip::ZipWriter;
 pub(super) const SMALL_FILE: u64 = 8 * 1024 * 1024;
 const MOST_THREADS: usize = 8;
 const AHEAD: usize = 4;
+const MOST_BYTES: u64 = 64 * 1024 * 1024;
+const MOST_GROWTH: u64 = 4;
 const PATIENCE: Duration = Duration::from_millis(50);
 
 struct Job {
@@ -32,7 +35,7 @@ struct Signals {
 type Ready = Box<dyn FnOnce(&mut ZipWriter<File>) -> Result<()>>;
 
 enum Next {
-    File(Receiver<Result<PreparedZipFile>>),
+    File(u64, Receiver<Result<PreparedZipFile>>),
     Other(Ready),
 }
 
@@ -43,6 +46,7 @@ pub(super) struct Crew<'a> {
     signals: Halt,
     line: VecDeque<Next>,
     files: usize,
+    bytes: u64,
     most: usize,
 }
 
@@ -70,6 +74,7 @@ impl<'a> Crew<'a> {
             signals: Halt(signals),
             line: VecDeque::new(),
             files: 0,
+            bytes: 0,
             most: threads * AHEAD,
         }
     }
@@ -78,8 +83,12 @@ impl<'a> Crew<'a> {
         &mut self,
         name: &str,
         path: &Path,
+        size: u64,
         options: SimpleFileOptions,
     ) -> Result<()> {
+        while !self.has_room(size) {
+            self.write_next()?;
+        }
         let (done, result) = channel();
         let job = Job {
             name: name.into(),
@@ -89,11 +98,13 @@ impl<'a> Crew<'a> {
         };
         self.jobs.send(job)?;
         self.files += 1;
-        self.line.push_back(Next::File(result));
-        while self.files > self.most {
-            self.write_next()?;
-        }
+        self.bytes += size;
+        self.line.push_back(Next::File(size, result));
         Ok(())
+    }
+
+    fn has_room(&self, size: u64) -> bool {
+        self.files == 0 || (self.files < self.most && self.bytes + size <= MOST_BYTES)
     }
 
     pub(super) fn add(
@@ -122,8 +133,9 @@ impl<'a> Crew<'a> {
 
     fn write_next(&mut self) -> Result<()> {
         match self.line.pop_front() {
-            Some(Next::File(result)) => {
+            Some(Next::File(size, result)) => {
                 self.files -= 1;
+                self.bytes -= size;
                 let file = self.wait_for(&result)?;
                 self.zip.add_prepared_file(file)?;
             }
@@ -166,10 +178,14 @@ fn pack(
         signals.read.fetch_add(bytes, Ordering::Relaxed);
         !signals.stop.load(Ordering::Relaxed)
     };
+    let most = SMALL_FILE * MOST_GROWTH;
     let file = File::open(path).map_err(|e| unreadable(path, e))?;
+    let mut file = Stoppable::new(file.take(most), &step);
     let mut builder = ZipFileBuilder::new(name, options)?;
-    std::io::copy(&mut Stoppable::new(file, &step), &mut builder)
-        .map_err(|e| unreadable(path, e))?;
+    let read = std::io::copy(&mut file, &mut builder).map_err(|e| unreadable(path, e))?;
+    if read == most {
+        return Err(anyhow!("{} grew while it was read", path.display()));
+    }
     Ok(builder.finish()?)
 }
 
@@ -228,6 +244,34 @@ mod tests {
         for (file, name) in files.iter().zip(names) {
             assert!(fs::read(file.path()).unwrap() == fs::read(out.join(name)).unwrap());
         }
+    }
+
+    #[test]
+    fn what_waits_in_memory_is_limited_by_files_and_by_bytes() {
+        let tmp = tempfile::tempdir().unwrap();
+        let zip = File::create(tmp.path().join("a.zip")).unwrap();
+        thread::scope(|scope| {
+            let mut crew = Crew::start(scope, zip, &|_| true);
+            assert!(crew.has_room(u64::MAX), "one file always goes");
+            (crew.files, crew.bytes) = (1, MOST_BYTES - 1);
+            assert!(crew.has_room(1) && !crew.has_room(2));
+            (crew.files, crew.bytes) = (crew.most, 0);
+            assert!(!crew.has_room(0));
+        });
+    }
+
+    #[test]
+    fn a_file_that_grows_without_end_is_given_up() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("a.log");
+        let file = File::create(&path).unwrap();
+        file.set_len(SMALL_FILE * MOST_GROWTH + 1).unwrap();
+        let options = SimpleFileOptions::default().compression_level(Some(1));
+        let error = pack("a.log", &path, options, &Signals::default()).err();
+        assert!(error
+            .unwrap()
+            .to_string()
+            .ends_with("grew while it was read"));
     }
 
     #[test]
