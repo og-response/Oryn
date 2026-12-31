@@ -20,8 +20,10 @@ use crate::rename::RenameDialog;
 use crate::rights::RightsPart;
 use crate::search::{Search, SearchDialog};
 use crate::send::SendDialog;
+use crate::spares::What;
 use crate::status::Offers;
 use crate::troubles::TroublesDialog;
+use crate::utility::{JobRequest, Press};
 use crate::work::{Clashes, FoundPath, Outcome, Selected, Troubles, Work};
 
 /// The most files that open at once: each may bring a window.
@@ -62,6 +64,7 @@ pub(super) struct Jobs {
     update: Option<String>,
     /// What Properties asks the host.
     pub examine: Option<ExamineRequest>,
+    pub job: Option<JobRequest>,
 }
 
 impl Jobs {
@@ -297,6 +300,10 @@ impl Window {
             Message::Trash if some => Work::Trash(open.selected()),
             Message::Delete if some => return self.ask_to_delete(ui),
             Message::Properties if some => return self.open_properties(ui),
+            Message::Checksums if some => return self.open_sums(ui),
+            Message::FindDuplicates => return self.open_spares(ui, What::Copies),
+            Message::FindEmptyFolders => return self.open_spares(ui, What::Empty),
+            Message::InUtility(press) => return self.press_utility(ui, press),
             Message::ShowTroubles => return self.list_troubles(ui),
             Message::Undo => Work::Undo(None),
             Message::UndoThis => Work::Undo(self.jobs.undo),
@@ -534,6 +541,7 @@ impl Window {
 
     fn change_dialog(&mut self, ui: &mut Ui, message: Message) {
         match (&mut self.jobs.dialog, message) {
+            (Some(Dialog::Utility(_)), Message::Retype) => self.press_utility(ui, Press::Retype),
             (Some(Dialog::Name(dialog)), Message::Retype) => dialog.show(ui),
             (Some(Dialog::Rename(dialog)), Message::Retype) => dialog.show(ui),
             (Some(Dialog::Pack(dialog)), Message::Retype) => dialog.show(ui),
@@ -582,6 +590,7 @@ impl Window {
                 self.close_dialog(ui);
                 return self.answer_unsaved(ui, question);
             }
+            Some(Dialog::Utility(_)) => return self.press_utility(ui, Press::Confirm),
             Some(Dialog::Name(dialog)) => dialog.work(ui),
             Some(Dialog::Rename(dialog)) => dialog.work(),
             Some(Dialog::Pack(dialog)) => dialog.work(ui).map(Some),

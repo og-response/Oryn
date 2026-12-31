@@ -6,6 +6,7 @@ use organza_files::FileId;
 
 use super::past::Step;
 use super::{Task, archives, aside_in};
+use crate::Spares;
 use crate::system::folded;
 
 #[derive(Debug, Default)]
@@ -112,6 +113,22 @@ impl Reach {
                     ..Reach::default()
                 }
             }
+            Task::TrashSpares(spares) => {
+                let goes: Vec<_> = spares.iter().flat_map(Spares::paths).collect();
+                let stays = spares.iter().flat_map(|spares| match spares {
+                    Spares::Copies { stays, .. } => &stays[..],
+                    Spares::Empty(_) => &[],
+                });
+                Reach {
+                    reads: Paths::of(stays.map(|twin| twin.path.as_path())),
+                    writes: all(&goes),
+                    ..Reach::default()
+                }
+            }
+            Task::KeepSums { folder, name, .. } => Reach {
+                adds: Paths::of([folder.join(name).as_path()]),
+                ..Reach::default()
+            },
             Task::Trash(files) | Task::Delete(files) | Task::Permit(files, _) => writes(all(files)),
             Task::Undo(_) => Reach::default(),
         }

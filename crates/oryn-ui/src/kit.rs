@@ -302,6 +302,7 @@ pub(crate) enum Ticked {
 #[derive(Default)]
 pub(crate) struct Tick {
     row: Slot,
+    words: Slot,
     square: Slot,
     whole: Slot,
     part: Slot,
@@ -331,7 +332,12 @@ impl Tick {
             .hover_bg(Color::TRANSPARENT)
             .focus_ring(kit.colors.accent, 2., 2.)
             .child(square)
-            .child(text(label).whitespace_nowrap().access_hidden())
+            .child(line(label).slot(&self.words).access_hidden())
+    }
+
+    pub fn name(&self, ui: &mut Ui, label: &str) {
+        ui.set_text(at(&self.words), label);
+        ui.set_access(at(&self.row), |a| a.label = Some(label.into()));
     }
 
     pub fn show(&self, ui: &mut Ui, kit: &Kit, ticked: Ticked) {

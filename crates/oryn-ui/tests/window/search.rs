@@ -653,6 +653,8 @@ pub fn is_harmless(work: &Work) -> bool {
         | Work::Extract(_)
         | Work::Compress { .. }
         | Work::Trash(_)
+        | Work::TrashSpares(_)
+        | Work::KeepSums { .. }
         | Work::Delete(_)
         | Work::Permit { .. }
         | Work::Tag { .. }
@@ -1098,15 +1100,21 @@ fn no_button_and_no_menu_offers_to_change_results() {
     let folder = stage.tile("Plans").bounds.center();
     assert_eq!(
         menu(&mut stage, folder),
-        ["Open", "Quick View", "Show in Folder", "Add to Favourites"]
+        [
+            "Open",
+            "Quick View",
+            "Show in Folder",
+            "Checksums…",
+            "Add to Favourites"
+        ]
     );
     let file = stage.tile(".env").bounds.center();
     assert_eq!(
         menu(&mut stage, file),
-        ["Open", "Quick View", "Show in Folder"]
+        ["Open", "Quick View", "Show in Folder", "Checksums…"]
     );
     stage.key_with("a", COMMAND);
-    assert_eq!(menu(&mut stage, file), ["Open", "Quick View"]);
+    assert_eq!(menu(&mut stage, file), ["Open", "Quick View", "Checksums…"]);
     let files = stage.files().bounds;
     let below = point(files.x + 50., files.bottom() - 20.);
     let beside = ["List", "Grid", "Select all", "Search in all folders below…"];
