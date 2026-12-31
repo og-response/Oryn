@@ -391,6 +391,7 @@ fn both_panes_have_sizes_of_their_own() {
 fn the_switch_asks_the_host_to_keep_it() {
     let mut stage = Stage::new(Mode::List);
     stage.open_settings(Some(true));
+    stage.show_section("Files");
     while stage.window.next_work().is_some() {}
     let switch = stage.node(Role::Switch, "Always count folder sizes");
     stage.click_at(switch.expect("a switch").bounds.center());

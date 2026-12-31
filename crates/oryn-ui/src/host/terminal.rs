@@ -4,8 +4,9 @@ use std::process::ExitStatus;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use organza::{El, Ui};
+use organza::{El, Ui, View, div};
 use organza_terminal::{Terminal, TerminalOptions, shell};
+use organza_widgets::Theme;
 use oryn_words::tr;
 
 use super::work::why;
@@ -24,12 +25,8 @@ impl Shells for SystemShells {
         }
         let (key_closes, close) = (order.closes, order.close);
         let (ended, start) = (order.ended, Instant::now());
-        let options = TerminalOptions {
-            text_size: TEXT,
-            ..TerminalOptions::default()
-        };
         let terminal = Terminal::run(&order.theme, command)
-            .options(options)
+            .options(options())
             .on_key(move |ui, terminal, key| {
                 let closes = key_closes(key) && !terminal.runs_program();
                 if closes {
@@ -38,25 +35,46 @@ impl Shells for SystemShells {
                 closes
             })
             .on_exit(move |ui, end| ended(ui, trouble(end, start.elapsed())));
-        Rc::new(terminal)
+        let shown = terminal.clone();
+        let view = View::new(None, move |theme: &Option<Theme>, _| match theme {
+            Some(theme) => Terminal::run(theme, shell()).options(options()).el().flex_1(),
+            None => shown.el().flex_1(),
+        });
+        Rc::new(Dressed { terminal, view })
     }
 }
 
-impl Shell for Terminal {
+struct Dressed {
+    terminal: Terminal,
+    view: View<Option<Theme>>,
+}
+
+fn options() -> TerminalOptions {
+    TerminalOptions {
+        text_size: TEXT,
+        ..TerminalOptions::default()
+    }
+}
+
+impl Shell for Dressed {
     fn el(&self) -> El {
-        self.el()
+        div().flex_col().min_h_0().child(self.view.el())
     }
 
     fn focus(&self, ui: &mut Ui) {
-        self.focus(ui);
+        self.terminal.focus(ui);
     }
 
     fn go_to(&self, ui: &mut Ui, folder: &Path) -> bool {
-        self.go_to_folder(ui, folder)
+        self.terminal.go_to_folder(ui, folder)
     }
 
     fn runs_program(&self) -> bool {
-        self.runs_program()
+        self.terminal.runs_program()
+    }
+
+    fn dress(&self, ui: &mut Ui, theme: &Theme) {
+        self.view.update(ui, |worn| *worn = Some(theme.clone()));
     }
 }
 
@@ -78,8 +96,9 @@ mod tests {
     use std::thread;
 
     use organza::text::FakeText;
-    use organza::{EditCommand, Key, div, size};
+    use organza::{EditCommand, Key, size};
     use organza_shell::queue;
+    use organza_terminal::TerminalColors;
 
     use super::*;
 
@@ -151,6 +170,19 @@ mod tests {
         desk.until("nothing is made", |_| other.join("made").is_dir());
         desk.until("it does not end", |desk| !desk.shell.runs_program());
         assert!(!folder.join("made").exists());
+
+        for theme in [Theme::light(), Theme::dark()] {
+            desk.shell.dress(&mut desk.ui, &theme);
+            desk.ui.prepare();
+            let mut nodes = vec![desk.ui.root()];
+            let mut painted = false;
+            while let Some(node) = nodes.pop() {
+                let paint = desk.ui.paint(node).expect("a node");
+                painted |= paint.bg == TerminalColors::of(&theme).background;
+                nodes.extend(desk.ui.children(node));
+            }
+            assert!(painted, "it has the colours of before");
+        }
 
         assert!(desk.press("f9"));
         assert_eq!(*desk.closed.borrow(), 1);

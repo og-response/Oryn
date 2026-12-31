@@ -525,6 +525,7 @@ fn a_shortcut_of_one_letter_does_not_stop_typing() {
 fn commands(stage: &mut Stage) {
     stage.key_with(",", COMMAND);
     works(stage);
+    stage.show_section("Programs and keys");
     stage.ui.access_press(stage.button("Your own commands").id);
     stage.settle();
     assert!(stage.node(Role::Dialog, "Your own commands").is_some());

@@ -18,6 +18,7 @@ pub(crate) fn files(
     two: bool,
     archives: bool,
     tags: Option<Point>,
+    trashes: bool,
 ) -> Menu {
     let item = |title, message| item(kit, title, message);
     let menu = Menu::new(tr!("Selected files"))
@@ -53,11 +54,16 @@ pub(crate) fn files(
     } else {
         menu
     };
-    menu.item(item(tr!("Compress"), Message::Compress))
+    let menu = menu
+        .item(item(tr!("Compress"), Message::Compress))
         .item(item(tr!("Compress as…"), Message::CompressAs))
-        .separator()
-        .item(item(&tr!("Move to {trash}", trash = trash()), Message::Trash).danger())
-        .item(item(tr!("Delete permanently…"), Message::Delete).danger())
+        .separator();
+    let trashing = tr!("Move to {trash}", trash = trash());
+    let menu = match trashes {
+        true => menu.item(item(&trashing, Message::Trash).danger()),
+        false => menu,
+    };
+    menu.item(item(tr!("Delete permanently…"), Message::Delete).danger())
         .separator()
         .item(item(tr!("Properties"), Message::Properties))
 }
@@ -218,7 +224,7 @@ mod tests {
             )
         };
         let tags = Some(Point::default());
-        let menu = files(&kit, Some(false), true, true, tags);
+        let menu = files(&kit, Some(false), true, true, tags, true);
         assert_eq!(keys(menu).join(" "), of_files);
         let state = FolderState {
             favourite: Some(true),

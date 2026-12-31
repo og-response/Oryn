@@ -8,22 +8,14 @@ use serde_json::{Map, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-pub const TEXT_SIZES: [u16; 3] = [12, 14, 16];
-pub const DEFAULT_TEXT_SIZE: u16 = 14;
+pub const UI_SCALES: [u16; 6] = [80, 90, 100, 110, 125, 150];
+pub const DEFAULT_UI_SCALE: u16 = 100;
 
-pub fn step_text_size(current: u16, steps: i32) -> u16 {
-    let at = TEXT_SIZES
-        .iter()
-        .position(|&s| s >= current)
-        .unwrap_or(TEXT_SIZES.len() - 1) as i32;
-    TEXT_SIZES[(at + steps).clamp(0, TEXT_SIZES.len() as i32 - 1) as usize]
-}
-
-fn text_size_of_scale(percent: u64) -> u16 {
-    match percent {
-        80..=90 => 12,
-        125..=150 => 16,
-        _ => DEFAULT_TEXT_SIZE,
+fn scale_of_text_size(size: u64) -> u16 {
+    match size {
+        12 => 90,
+        16 => 110,
+        _ => DEFAULT_UI_SCALE,
     }
 }
 
@@ -31,8 +23,8 @@ fn text_size_of_scale(percent: u64) -> u16 {
 #[serde(rename_all = "lowercase")]
 pub enum ThemeChoice {
     Light,
-    #[default]
     Dark,
+    #[default]
     System,
 }
 
@@ -102,7 +94,7 @@ pub struct Settings {
     pub editor: String,
     pub compare_with: Comparer,
     pub open_with: Vec<String>,
-    pub text_size: u16,
+    pub ui_scale: u16,
     pub theme: ThemeChoice,
     pub row_height: RowHeight,
     pub type_chips: bool,
@@ -111,6 +103,7 @@ pub struct Settings {
     pub preview_panel: bool,
     pub selection_bar: bool,
     pub sidebar_sections: Shown<SidebarSection>,
+    pub sidebar_hidden: Vec<String>,
     pub toolbar_buttons: Shown<ToolbarButton>,
     pub toolbar_place: ToolbarPlace,
     pub toolbar_shortcuts: bool,
@@ -124,7 +117,7 @@ impl Default for Settings {
             language: None,
             view: ViewMode::default(),
             show_hidden: true,
-            confirm_delete: true,
+            confirm_delete: false,
             use_trash: true,
             verify_copies: false,
             speed_limit: 0,
@@ -143,8 +136,8 @@ impl Default for Settings {
             editor: String::new(),
             compare_with: Comparer::default(),
             open_with: Vec::new(),
-            text_size: DEFAULT_TEXT_SIZE,
-            theme: ThemeChoice::Dark,
+            ui_scale: DEFAULT_UI_SCALE,
+            theme: ThemeChoice::System,
             row_height: RowHeight::Normal,
             type_chips: false,
             show_dimensions: false,
@@ -152,6 +145,7 @@ impl Default for Settings {
             preview_panel: false,
             selection_bar: true,
             sidebar_sections: Shown::default(),
+            sidebar_hidden: Vec::new(),
             toolbar_buttons: Shown::default(),
             toolbar_place: ToolbarPlace::Top,
             toolbar_shortcuts: false,
@@ -178,16 +172,16 @@ impl Settings {
                 Self::default()
             }
         };
-        if !TEXT_SIZES.contains(&loaded.text_size) {
-            loaded.text_size = DEFAULT_TEXT_SIZE;
+        if !UI_SCALES.contains(&loaded.ui_scale) {
+            loaded.ui_scale = DEFAULT_UI_SCALE;
         }
         loaded
     }
 
     fn from_map(mut map: Map<String, Value>) -> Self {
-        if let Some(percent) = map.remove("uiScale").and_then(|v| v.as_u64()) {
-            map.entry("textSize")
-                .or_insert_with(|| text_size_of_scale(percent).into());
+        if let Some(size) = map.remove("textSize").and_then(|v| v.as_u64()) {
+            map.entry("uiScale")
+                .or_insert_with(|| scale_of_text_size(size).into());
         }
         let mut good = Map::new();
         for (key, value) in map {
@@ -242,6 +236,39 @@ impl Settings {
 
     pub fn save_auto_folder_sizes(path: &Path, on: bool) -> std::io::Result<()> {
         json_store::set(path, "autoFolderSizes", &on)
+    }
+
+    pub fn save_theme(path: &Path, theme: ThemeChoice) -> std::io::Result<()> {
+        json_store::set(path, "theme", &theme)
+    }
+
+    pub fn save_tray(path: &Path, tray: usize) -> std::io::Result<()> {
+        json_store::set(path, "tray", &tray)
+    }
+
+    pub fn save_ui_scale(path: &Path, percent: u16) -> std::io::Result<()> {
+        json_store::set(path, "uiScale", &percent)
+    }
+
+    pub fn save_folders_on_top(path: &Path, folders: FoldersOnTop) -> std::io::Result<()> {
+        json_store::set(path, "foldersOnTop", &folders)
+    }
+
+    pub fn save_use_trash(path: &Path, on: bool) -> std::io::Result<()> {
+        json_store::set(path, "useTrash", &on)
+    }
+
+    pub fn save_confirm_delete(path: &Path, on: bool) -> std::io::Result<()> {
+        json_store::set(path, "confirmDelete", &on)
+    }
+
+    pub fn save_sidebar_hidden(path: &Path, group: &str, hidden: bool) -> std::io::Result<()> {
+        let mut groups = Self::load_from(path).sidebar_hidden;
+        groups.retain(|known| known != group);
+        if hidden {
+            groups.push(group.into());
+        }
+        json_store::set(path, "sidebarHidden", &groups)
     }
 
     pub fn save(&self) {
@@ -517,56 +544,60 @@ mod tests {
     }
 
     #[test]
-    fn the_text_size_steps_through_12_14_and_16_and_stops_at_both_ends() {
-        assert_eq!(step_text_size(14, 1), 16);
-        assert_eq!(step_text_size(16, 1), 16);
-        assert_eq!(step_text_size(14, -1), 12);
-        assert_eq!(step_text_size(12, -1), 12);
-    }
-
-    #[test]
-    fn the_text_size_is_14_until_chosen_and_only_known_values_load() {
+    fn only_known_scales_load_and_an_old_text_size_becomes_the_nearest_one() {
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("settings.json");
-        assert_eq!(Settings::default().text_size, 14);
-        fs::write(&path, r#"{"tray": 1}"#).unwrap();
-        assert_eq!(Settings::load_from(&path).text_size, 14);
-        for size in TEXT_SIZES {
-            let s = Settings {
-                text_size: size,
-                ..Default::default()
-            };
-            s.save_to(&path).unwrap();
-            assert_eq!(Settings::load_from(&path).text_size, size);
-        }
-        assert!(fs::read_to_string(&path)
-            .unwrap()
-            .contains(r#""textSize": 16"#));
-        for bad in ["0", "13", "300", "65535"] {
-            fs::write(&path, format!(r#"{{"textSize": {bad}, "tray": 2}}"#)).unwrap();
+        assert_eq!(Settings::load_from(&path).ui_scale, 100);
+        for scale in UI_SCALES {
+            fs::write(&path, r#"{"textSize": 12, "tray": 2}"#).unwrap();
+            Settings::save_ui_scale(&path, scale).unwrap();
             let loaded = Settings::load_from(&path);
-            assert_eq!(loaded.text_size, 14, "{bad}");
-            assert_eq!(loaded.tray, 2);
+            assert_eq!((loaded.ui_scale, loaded.tray), (scale, 2));
+        }
+        for (text, scale) in [
+            (r#"{"textSize": 12}"#, 90),
+            (r#"{"textSize": 14}"#, 100),
+            (r#"{"textSize": 16}"#, 110),
+            (r#"{"textSize": 300}"#, 100),
+            (r#"{"uiScale": 0}"#, 100),
+            (r#"{"uiScale": 65536}"#, 100),
+        ] {
+            fs::write(&path, text).unwrap();
+            assert_eq!(Settings::load_from(&path).ui_scale, scale, "{text}");
         }
     }
 
     #[test]
-    fn an_old_interface_scale_becomes_the_nearest_text_size() {
+    fn the_look_and_the_ways_with_files_are_saved_without_a_change_to_the_rest() {
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("settings.json");
-        for (scale, size) in [
-            (80, 12),
-            (90, 12),
-            (100, 14),
-            (110, 14),
-            (125, 16),
-            (150, 16),
+        fs::write(&path, r#"{"fromAnotherVersion": 7}"#).unwrap();
+        Settings::save_theme(&path, ThemeChoice::Light).unwrap();
+        Settings::save_tray(&path, 4).unwrap();
+        Settings::save_folders_on_top(&path, FoldersOnTop::ExceptDate).unwrap();
+        Settings::save_use_trash(&path, false).unwrap();
+        Settings::save_confirm_delete(&path, true).unwrap();
+        for (group, hidden, left) in [
+            ("disks", true, vec!["disks"]),
+            ("tags", true, vec!["disks", "tags"]),
+            ("tags", true, vec!["disks", "tags"]),
+            ("disks", false, vec!["tags"]),
         ] {
-            fs::write(&path, format!(r#"{{"uiScale": {scale}}}"#)).unwrap();
-            assert_eq!(Settings::load_from(&path).text_size, size, "{scale}");
+            Settings::save_sidebar_hidden(&path, group, hidden).unwrap();
+            assert_eq!(Settings::load_from(&path).sidebar_hidden, left);
         }
-        fs::write(&path, r#"{"textSize": 12, "uiScale": 150}"#).unwrap();
-        assert_eq!(Settings::load_from(&path).text_size, 12);
+        let right = Settings {
+            theme: ThemeChoice::Light,
+            tray: 4,
+            folders_on_top: FoldersOnTop::ExceptDate,
+            use_trash: false,
+            confirm_delete: true,
+            sidebar_hidden: vec!["tags".into()],
+            ..Default::default()
+        };
+        assert_eq!(Settings::load_from(&path), right);
+        let kept = fs::read_to_string(&path).unwrap();
+        assert!(kept.contains(r#""fromAnotherVersion": 7"#), "{kept}");
     }
 
     #[test]
@@ -730,13 +761,13 @@ mod tests {
     }
 
     #[test]
-    fn the_theme_is_dark_until_chosen_and_each_choice_survives_a_save() {
+    fn the_theme_is_that_of_the_system_until_chosen_and_each_choice_survives_a_save() {
         let tmp = tempfile::tempdir().unwrap();
         let path = tmp.path().join("settings.json");
-        assert_eq!(Settings::default().theme, ThemeChoice::Dark);
+        assert_eq!(Settings::default().theme, ThemeChoice::System);
         fs::write(&path, r#"{"tray": 1}"#).unwrap();
-        assert_eq!(Settings::load_from(&path).theme, ThemeChoice::Dark);
-        for choice in [ThemeChoice::Light, ThemeChoice::Dark, ThemeChoice::System] {
+        assert_eq!(Settings::load_from(&path).theme, ThemeChoice::System);
+        for choice in [ThemeChoice::System, ThemeChoice::Dark, ThemeChoice::Light] {
             let s = Settings {
                 theme: choice,
                 ..Default::default()
@@ -745,7 +776,7 @@ mod tests {
             assert_eq!(Settings::load_from(&path).theme, choice);
         }
         let text = fs::read_to_string(&path).unwrap();
-        assert!(text.contains(r#""theme": "system""#));
+        assert!(text.contains(r#""theme": "light""#));
     }
 
     #[test]
@@ -754,7 +785,7 @@ mod tests {
         let path = tmp.path().join("settings.json");
         fs::write(&path, r#"{"theme": "purple", "showLength": true}"#).unwrap();
         let loaded = Settings::load_from(&path);
-        assert_eq!(loaded.theme, ThemeChoice::Dark);
+        assert_eq!(loaded.theme, ThemeChoice::System);
         assert!(loaded.show_length);
     }
 

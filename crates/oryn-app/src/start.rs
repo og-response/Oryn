@@ -13,14 +13,17 @@ use oryn_core::media::frames::{FrameStore, system_source};
 use oryn_core::plain_error::plain_error;
 use oryn_core::saved_searches::SavedSearch;
 use oryn_core::services::origin::SystemMark;
-use oryn_core::settings::{Settings, ToolbarPlace};
+use oryn_core::settings::{Settings, ThemeChoice, ToolbarPlace};
 use oryn_core::thumbs::{CAP_BYTES, Cache};
 use oryn_core::tools::find::{self, FindQuery, Finder};
+use oryn_core::ui::arrange::FoldersOnTop;
 use oryn_core::update::{Plan, Release};
 use oryn_ui::host::{
     self, Hunt, KeepFolders, KeepPictures, Look, Newer, Read, Start, SystemShells,
 };
-use oryn_ui::{Hit, Search, Searched, Setting};
+use oryn_ui::{
+    Accent, FoldersFirst, Hit, Removal, Scale, Search, Searched, Setting, SideGroup, Theme,
+};
 use oryn_words::{Language, tr};
 
 use crate::archives::DiskArchives;
@@ -56,6 +59,23 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
         settings: oryn_ui::Settings {
             language: settings.language.as_deref().and_then(Language::of_code),
             system_language: Language::first_of(system),
+            theme: shown_theme(settings.theme),
+            system_theme: Theme::default(),
+            accent: *Accent::ALL.get(settings.tray).unwrap_or(&Accent::Blue),
+            scale: Scale::of(settings.ui_scale),
+            folders: shown_folders(settings.folders_on_top),
+            removal: match (settings.use_trash, settings.confirm_delete) {
+                (false, _) => Removal::ForGood,
+                (true, true) => Removal::AskThenTrash,
+                (true, false) => Removal::Trash,
+            },
+            hidden_groups: SideGroup::ALL
+                .into_iter()
+                .filter(|group| {
+                    let mut hidden = settings.sidebar_hidden.iter();
+                    hidden.any(|hidden| hidden == group_key(*group))
+                })
+                .collect(),
             updates: can_look.then_some(settings.check_updates),
             compare: shown_comparer(settings.compare_with),
             comparers: None,
@@ -103,6 +123,21 @@ fn set(setting: &Setting) -> Result<(), String> {
 fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
     match setting {
         Setting::Language(language) => Settings::save_language(file, language.map(Language::code)),
+        Setting::Theme(theme) => Settings::save_theme(file, saved_theme(*theme)),
+        Setting::Accent(accent) => {
+            let tray = Accent::ALL.iter().position(|other| other == accent);
+            Settings::save_tray(file, tray.unwrap_or_default())
+        }
+        Setting::Scale(scale) => Settings::save_ui_scale(file, scale.percent()),
+        Setting::Folders(folders) => Settings::save_folders_on_top(file, saved_folders(*folders)),
+        Setting::Removal(Removal::ForGood) => Settings::save_use_trash(file, false),
+        Setting::Removal(removal) => {
+            Settings::save_confirm_delete(file, *removal == Removal::AskThenTrash)?;
+            Settings::save_use_trash(file, true)
+        }
+        Setting::Group(group, shown) => {
+            Settings::save_sidebar_hidden(file, group_key(*group), !shown)
+        }
         Setting::Updates(on) => Settings::save_check_updates(file, *on),
         Setting::Compare(with) => {
             if let oryn_ui::Comparer::Command(line) = with {
@@ -114,6 +149,46 @@ fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
         Setting::Shortcuts(on) => Settings::save_toolbar_shortcuts(file, *on),
         Setting::PanePaths(on) => Settings::save_path_bar_per_pane(file, *on),
         Setting::FolderSizes(on) => Settings::save_auto_folder_sizes(file, *on),
+    }
+}
+
+fn group_key(group: SideGroup) -> &'static str {
+    match group {
+        SideGroup::Favourites => "favourites",
+        SideGroup::Disks => "disks",
+        SideGroup::Tags => "tags",
+    }
+}
+
+fn shown_theme(theme: ThemeChoice) -> Option<Theme> {
+    match theme {
+        ThemeChoice::Light => Some(Theme::Light),
+        ThemeChoice::Dark => Some(Theme::Dark),
+        ThemeChoice::System => None,
+    }
+}
+
+fn saved_theme(theme: Option<Theme>) -> ThemeChoice {
+    match theme {
+        Some(Theme::Light) => ThemeChoice::Light,
+        Some(Theme::Dark) => ThemeChoice::Dark,
+        None => ThemeChoice::System,
+    }
+}
+
+fn shown_folders(folders: FoldersOnTop) -> FoldersFirst {
+    match folders {
+        FoldersOnTop::Always => FoldersFirst::Always,
+        FoldersOnTop::ExceptDate => FoldersFirst::ExceptByDate,
+        FoldersOnTop::Never => FoldersFirst::Never,
+    }
+}
+
+fn saved_folders(folders: FoldersFirst) -> FoldersOnTop {
+    match folders {
+        FoldersFirst::Always => FoldersOnTop::Always,
+        FoldersFirst::ExceptByDate => FoldersOnTop::ExceptDate,
+        FoldersFirst::Never => FoldersOnTop::Never,
     }
 }
 

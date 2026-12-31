@@ -15,7 +15,7 @@ use crate::pictures::{PictureRequest, PictureTicket, Pictures};
 use crate::search::Hit;
 use crate::tags::Tags;
 use crate::tiles;
-use crate::view::{FileView, ICON, Mode, sort_clicked};
+use crate::view::{FileView, FoldersFirst, ICON, Mode, sort_clicked};
 use crate::work::Selected;
 
 pub(super) struct Pane {
@@ -299,6 +299,18 @@ impl Pane {
         self.files.show_titles(ui, &self.view);
         self.files.tiles.refill(ui, open);
         self.reveal(ui, self.single());
+    }
+
+    pub fn put_folders(&mut self, ui: &mut Ui, folders: FoldersFirst) {
+        if self.view.folders == folders {
+            return;
+        }
+        self.view.folders = folders;
+        let open = &mut self.tabs[self.current].open;
+        if open.arrange(self.view.arrangement()) {
+            self.files.tiles.refill(ui, open);
+            self.reveal(ui, self.single());
+        }
     }
 
     /// Shows the files that the system hides, or leaves them out.

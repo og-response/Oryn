@@ -1,6 +1,6 @@
 use organza::style::{AlignItems, Dimension, Display, LengthPercentage};
 use organza::{AccessValue, Color, El, FONT_SEMIBOLD, PointerButton, Role, Slot, Ui, div, text};
-use oryn_words::tr;
+use oryn_words::{later, tr};
 
 use crate::carry::leads_to;
 use crate::format;
@@ -41,6 +41,25 @@ pub struct SidebarPlace {
 pub struct PlaceGroup {
     pub title: String,
     pub places: Vec<SidebarPlace>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SideGroup {
+    Favourites,
+    Disks,
+    Tags,
+}
+
+impl SideGroup {
+    pub const ALL: [SideGroup; 3] = [SideGroup::Favourites, SideGroup::Disks, SideGroup::Tags];
+
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            SideGroup::Favourites => later!("Favourites"),
+            SideGroup::Disks => later!("Disks and servers"),
+            SideGroup::Tags => later!("Tags"),
+        }
+    }
 }
 
 impl PlaceKind {

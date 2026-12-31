@@ -14,6 +14,7 @@ type Closes = Box<dyn Fn(&Key) -> bool>;
 
 #[derive(Default)]
 struct Pretended {
+    worn: RefCell<Vec<organza::Color>>,
     started: RefCell<Vec<Option<PathBuf>>>,
     went: RefCell<Vec<PathBuf>>,
     typed: RefCell<String>,
@@ -61,6 +62,10 @@ impl Shell for Shown {
 
     fn runs_program(&self) -> bool {
         self.1.runs.get()
+    }
+
+    fn dress(&self, _: &mut Ui, theme: &organza_widgets::Theme) {
+        self.1.worn.borrow_mut().push(theme.background);
     }
 }
 
