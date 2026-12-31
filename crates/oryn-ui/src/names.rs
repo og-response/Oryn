@@ -8,7 +8,7 @@ use crate::dialog::{self, Bar, field, title, typed};
 use crate::folder::Open;
 use crate::kit::{Kit, at};
 use crate::system::{WINDOWS, folded};
-use crate::work::Work;
+use crate::work::{Selected, Work};
 
 const LONGEST: usize = 255;
 
@@ -94,17 +94,71 @@ impl Taken {
         self.names.insert(folded(name))
     }
 
+    fn free(&self, stem: &str, ending: &str) -> String {
+        let mut names = (1..).map(|n| match n {
+            1 => format!("{stem}{ending}"),
+            _ => format!("{stem} {n}{ending}"),
+        });
+        let free = |name: &String| !self.names.contains(&folded(name));
+        names.find(free).unwrap_or_default()
+    }
+
     pub fn trouble(&self, name: &str) -> Option<&'static str> {
         let taken = || self.names.contains(&folded(name));
         never(name, WINDOWS, self.hidden).or_else(|| taken().then_some(tr!("This name is taken.")))
     }
 }
 
+enum Naming {
+    Rename(String),
+    File,
+    Folder,
+    Gather(Vec<String>),
+}
+
+impl Naming {
+    fn title(&self) -> &'static str {
+        match self {
+            Naming::Rename(_) => tr!("Rename"),
+            Naming::File => tr!("New file"),
+            Naming::Folder => tr!("New folder"),
+            Naming::Gather(_) => tr!("New folder with the selection"),
+        }
+    }
+
+    fn button(&self) -> &'static str {
+        match self {
+            Naming::Rename(_) => tr!("Rename"),
+            Naming::File | Naming::Folder => tr!("Create"),
+            Naming::Gather(_) => tr!("Move there"),
+        }
+    }
+}
+
+const SHARED: usize = 3;
+
+fn shared_start(stems: &[&str]) -> Option<String> {
+    let (first, others) = stems.split_first()?;
+    let end = others.iter().fold(first.len(), |end, other| {
+        let both = first[..end].chars().zip(other.chars());
+        let same = both.take_while(|(a, b)| a == b);
+        same.map(|(letter, _)| letter.len_utf8()).sum()
+    });
+    let digit = |stem: &&str| stem[end..].starts_with(|c: char| c.is_ascii_digit());
+    let mut start = &first[..end];
+    if stems.iter().any(digit) {
+        start = start.trim_end_matches(|c: char| c.is_ascii_digit());
+    }
+    let start = start.trim_start_matches('.');
+    let start = start.trim_end_matches(['_', '-', ' ', '.']);
+    (start.chars().count() >= SHARED).then(|| start.into())
+}
+
 pub(crate) struct NameDialog {
     kit: Kit,
     pub node: NodeId,
     folder: String,
-    old: Option<String>,
+    naming: Naming,
     taken: Taken,
     name: Slot,
     bar: Bar,
@@ -120,36 +174,52 @@ impl NameDialog {
         taken: Taken,
     ) -> NameDialog {
         let stem = split(old, is_folder).0.len();
-        NameDialog::open(ui, kit, folder, Some(old), (old, stem), taken)
+        NameDialog::open(
+            ui,
+            kit,
+            folder,
+            Naming::Rename(old.into()),
+            (old, stem),
+            taken,
+        )
     }
 
     pub fn new_folder(ui: &mut Ui, kit: &Kit, folder: &str, taken: Taken) -> NameDialog {
-        let free = |name: &String| taken.trouble(name).is_none();
-        let mut names = (1..).map(|n| {
-            if n == 1 {
-                tr!("New folder").into()
-            } else {
-                format!("{} {n}", tr!("New folder"))
-            }
-        });
-        let name = names.find(free).unwrap_or_default();
-        NameDialog::open(ui, kit, folder, None, (&name, name.len()), taken)
+        let name = taken.free(tr!("New folder"), "");
+        let start = (&name[..], name.len());
+        NameDialog::open(ui, kit, folder, Naming::Folder, start, taken)
+    }
+
+    pub fn new_file(ui: &mut Ui, kit: &Kit, folder: &str, taken: Taken) -> NameDialog {
+        let name = taken.free(tr!("New file"), ".txt");
+        let start = (&name[..], split(&name, false).0.len());
+        NameDialog::open(ui, kit, folder, Naming::File, start, taken)
+    }
+
+    pub fn gather(
+        ui: &mut Ui,
+        kit: &Kit,
+        files: Selected,
+        stems: &[&str],
+        taken: Taken,
+    ) -> NameDialog {
+        let shared = shared_start(stems);
+        let name = taken.free(shared.as_deref().unwrap_or(tr!("New folder")), "");
+        let start = (&name[..], name.len());
+        let naming = Naming::Gather(files.names);
+        NameDialog::open(ui, kit, &files.folder, naming, start, taken)
     }
 
     fn open(
         ui: &mut Ui,
         kit: &Kit,
         folder: &str,
-        old: Option<&str>,
+        naming: Naming,
         start: (&str, usize),
         taken: Taken,
     ) -> NameDialog {
         let (name, bar) = (Slot::default(), Bar::default());
-        let words = if old.is_some() {
-            tr!("Rename")
-        } else {
-            tr!("New folder")
-        };
+        let words = naming.title();
         let content = div()
             .flex_col()
             .gap(14.)
@@ -163,7 +233,7 @@ impl NameDialog {
             kit: kit.clone(),
             node,
             folder: folder.into(),
-            old: old.map(Into::into),
+            naming,
             taken,
             name,
             bar,
@@ -174,11 +244,7 @@ impl NameDialog {
 
     pub fn show(&self, ui: &mut Ui) {
         let trouble = self.taken.trouble(&typed(ui, &self.name));
-        let go = if self.old.is_some() {
-            tr!("Rename")
-        } else {
-            tr!("Create")
-        };
+        let go = self.naming.button();
         let (note, works) = (trouble.unwrap_or_default(), trouble.is_none());
         self.bar.show(ui, &self.kit, go, works, note, true);
     }
@@ -189,10 +255,18 @@ impl NameDialog {
             return Err(());
         }
         let folder = self.folder.clone();
-        Ok(match &self.old {
-            None => Some(Work::NewFolder { folder, name }),
-            Some(old) if *old == name => None,
-            Some(old) => Some(Work::Rename {
+        Ok(match &self.naming {
+            Naming::File => Some(Work::NewFile { folder, name }),
+            Naming::Folder => Some(Work::NewFolder { folder, name }),
+            Naming::Gather(names) => Some(Work::Gather {
+                files: Selected {
+                    folder,
+                    names: names.clone(),
+                },
+                name,
+            }),
+            Naming::Rename(old) if *old == name => None,
+            Naming::Rename(old) => Some(Work::Rename {
                 folder,
                 names: vec![(old.clone(), name)],
             }),
@@ -214,6 +288,27 @@ mod tests {
             ("v1.2", true, ("v1.2", "")),
         ] {
             assert_eq!(split(name, folder), parts);
+        }
+    }
+
+    #[test]
+    fn the_start_that_all_names_share_is_found() {
+        for (stems, start) in [
+            (&["IMG_2024_01", "IMG_2024_02"][..], Some("IMG_2024")),
+            (&["report1", "report2", "report30"], Some("report")),
+            (&["Trip - day one", "Trip - day two"], Some("Trip - day")),
+            (&["IMG_2024", "IMG_2024_edit"], Some("IMG_2024")),
+            (&["Отчёт май", "Отчёт март"], Some("Отчёт ма")),
+            (&["Отчёт", "Отчёт 2"], Some("Отчёт")),
+            (&["Отчёт 2", "Отчёт"], Some("Отчёт")),
+            (&["Set"], Some("Set")),
+            (&[".profile", ".profile_old"], Some("profile")),
+            (&["alpha", "beta"], None),
+            (&["ab_1", "ab_2"], None),
+            (&["2024", "2025"], None),
+            (&[], None),
+        ] {
+            assert_eq!(shared_start(stems).as_deref(), start, "{stems:?}");
         }
     }
 

@@ -9,6 +9,7 @@ use crate::icons::Glyph;
 use crate::message::Message;
 use crate::palette::{Entry, InPalette, Palette, Picked};
 use crate::parts::is_first_part;
+use crate::path_form::PathForm;
 use crate::programs::{OwnCommand, ProgramsDialog, RunAt};
 use crate::settings::Removal;
 use crate::shortcuts::{ShortcutChange, Shortcuts};
@@ -38,12 +39,27 @@ impl Window {
             | Message::ClearSelection => count > 0,
             Message::Trash => count > 0 && self.settings.removal != Removal::ForGood,
             Message::ShowInFolder => results && count == 1,
-            Message::Paste { .. } | Message::NewFolder => jobs::can_change(open),
+            Message::Paste { .. } | Message::NewFolder | Message::NewFile => jobs::can_change(open),
+            Message::CopyPath(form) => {
+                let relative = *form == PathForm::FromOther;
+                form.is_offered()
+                    && open.archive.is_none()
+                    && (count > 0 || open.is_folder())
+                    && (!relative || self.beside_folder().is_some())
+            }
+            Message::MakeLinks => count > 0,
+            Message::ShowTarget => jobs::single_link(open).is_some(),
+            Message::Duplicate | Message::Gather => count > 0 && !open.selected().folder.is_empty(),
             Message::Extract => jobs::are_archives(open),
             Message::Decrypt => jobs::are_sealed(open),
             Message::CompareFiles => self.two_files().is_some(),
             Message::ChooseTags => count > 0 && !self.tags.list().is_empty(),
-            Message::SelectAll => !open.order.is_empty(),
+            Message::AskMask { selects: false } => count > 0,
+            Message::SelectExtension => !open.same_extension().is_empty(),
+            Message::SelectAll
+            | Message::InvertSelection
+            | Message::MarkFile
+            | Message::AskMask { selects: true } => !open.order.is_empty(),
             Message::Back => tab.next(Travel::Back).is_some(),
             Message::Forward => tab.next(Travel::Forward).is_some(),
             Message::Up => open.trail.len() > if results { 0 } else { 1 },

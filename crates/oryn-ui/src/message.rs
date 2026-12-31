@@ -15,6 +15,7 @@ use crate::contents::Way;
 use crate::folder::Place;
 use crate::pack::{Format, Level};
 use crate::palette::InPalette;
+use crate::path_form::PathForm;
 use crate::programs::ProgramEdit;
 use crate::quick::Act;
 use crate::remake::Reshape;
@@ -134,6 +135,12 @@ pub(crate) enum Message {
     CompareFiles,
     /// Ask for the name of a new folder, or for new names for the selected files.
     NewFolder,
+    NewFile,
+    CopyPath(PathForm),
+    Gather,
+    Duplicate,
+    MakeLinks,
+    ShowTarget,
     Rename,
     /// Hold the selected files for Paste, which moves them if `moves`.
     Copy {
@@ -203,6 +210,12 @@ pub(crate) enum Message {
     Cancel,
     SelectAll,
     ClearSelection,
+    InvertSelection,
+    SelectExtension,
+    AskMask {
+        selects: bool,
+    },
+    MarkFile,
     /// Leave the search, or else clear the selection.
     Escape,
     /// The text of the search field changed.
@@ -277,6 +290,10 @@ impl Message {
         matches!(
             self,
             Message::NewFolder
+                | Message::NewFile
+                | Message::Gather
+                | Message::Duplicate
+                | Message::MakeLinks
                 | Message::Rename
                 | Message::Copy { .. }
                 | Message::Paste { .. }
@@ -305,9 +322,10 @@ impl Message {
             Message::Copy { moves } | Message::Send { moves } => !moves,
             Message::Undo | Message::UndoThis | Message::TryAgain => true,
             Message::OpenTags(_) | Message::ToggleTag(_) | Message::ToggleFavourite(None) => false,
-            Message::CompareFiles | Message::OpenSearch => false,
+            Message::CompareFiles | Message::OpenSearch | Message::CopyPath(_) => false,
             Message::Checksums | Message::FindDuplicates | Message::FindEmptyFolders => false,
             Message::DiskSpace | Message::CountFolders | Message::CompareFolders => false,
+            Message::ShowTarget => false,
             Message::ReplaceText | Message::OpenGit | Message::OpenHistory => false,
             other => !other.changes_files(),
         }

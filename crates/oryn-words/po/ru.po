@@ -1172,6 +1172,58 @@ msgid "New folder"
 msgstr "Новая папка"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "New file"
+msgstr "Новый файл"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "New folder with the selection"
+msgstr "Новая папка с выбранным"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Duplicate"
+msgstr "Дублировать"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the path"
+msgstr "Скопировать путь"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the name"
+msgstr "Скопировать имя"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the name without its ending"
+msgstr "Скопировать имя без расширения"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the path of the folder it is in"
+msgstr "Скопировать путь к папке файла"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the path in quotes"
+msgstr "Скопировать путь в кавычках"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the path as a file URL"
+msgstr "Скопировать путь как ссылку file://"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the path with forward slashes"
+msgstr "Скопировать путь с прямыми косыми чертами"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the path from the folder of the other pane"
+msgstr "Скопировать путь от папки в другой панели"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Make a link"
+msgstr "Создать ссылку"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show what the link leads to"
+msgstr "Показать, куда ведёт ссылка"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "Move to Recycle Bin"
 msgstr "Переместить в Корзину"
 
@@ -1242,6 +1294,26 @@ msgstr "Выбрать всё"
 #: crates/oryn-ui/src/commands.rs
 msgid "Select nothing"
 msgstr "Снять выделение"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Mark the file and go to the next"
+msgstr "Отметить файл и перейти к следующему"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Select by a pattern…"
+msgstr "Выбрать по шаблону…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Deselect by a pattern…"
+msgstr "Снять выбор по шаблону…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Select all with the same extension"
+msgstr "Выбрать все с таким же расширением"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Invert the selection"
+msgstr "Обратить выбор"
 
 #: crates/oryn-ui/src/commands.rs
 msgid "Back"
@@ -2056,6 +2128,10 @@ msgid "There is no such folder or file."
 msgstr "Такой папки или файла нет."
 
 #: crates/oryn-ui/src/host/browser.rs
+msgid "What the link leads to is not there."
+msgstr "Того, куда ведёт ссылка, нет на месте."
+
+#: crates/oryn-ui/src/host/browser.rs
 msgid "Write the whole path, such as C:\\Work."
 msgstr "Напишите полный путь, например C:\\Work."
 
@@ -2147,6 +2223,13 @@ msgstr[1] "Делаю {count} картинки"
 msgstr[2] "Делаю {count} картинок"
 
 #: crates/oryn-ui/src/host/deed.rs
+msgid "Making {count} link"
+msgid_plural "Making {count} links"
+msgstr[0] "Создание {count} ссылки"
+msgstr[1] "Создание {count} ссылок"
+msgstr[2] "Создание {count} ссылок"
+
+#: crates/oryn-ui/src/host/deed.rs
 msgid "Undoing"
 msgstr "Отмена действия"
 
@@ -2181,6 +2264,10 @@ msgstr "Ничего не заменено"
 #: crates/oryn-ui/src/host/deed.rs
 msgid "No picture was made"
 msgstr "Ни одной картинки не сделано"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "No link was made"
+msgstr "Ни одной ссылки не создано"
 
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Nothing undone"
@@ -2257,6 +2344,13 @@ msgstr[1] "Сделано {count} картинки"
 msgstr[2] "Сделано {count} картинок"
 
 #: crates/oryn-ui/src/host/deed.rs
+msgid "Made {count} link"
+msgid_plural "Made {count} links"
+msgstr[0] "Создана {count} ссылка"
+msgstr[1] "Создано {count} ссылки"
+msgstr[2] "Создано {count} ссылок"
+
+#: crates/oryn-ui/src/host/deed.rs
 msgid "Undone {count} item"
 msgid_plural "Undone {count} items"
 msgstr[0] "Отменено для {count} объекта"
@@ -2327,6 +2421,13 @@ msgstr[1] "Сделано {done} из {count} картинок"
 msgstr[2] "Сделано {done} из {count} картинок"
 
 #: crates/oryn-ui/src/host/deed.rs
+msgid "Made {done} of {count} link"
+msgid_plural "Made {done} of {count} links"
+msgstr[0] "Создано {done} из {count} ссылки"
+msgstr[1] "Создано {done} из {count} ссылок"
+msgstr[2] "Создано {done} из {count} ссылок"
+
+#: crates/oryn-ui/src/host/deed.rs
 msgid "Undone {done} of {count} item"
 msgid_plural "Undone {done} of {count} items"
 msgstr[0] "Отменено для {done} из {count} объекта"
@@ -2371,6 +2472,26 @@ msgid_plural "Deleted {done} of {count} items and a part of the rest"
 msgstr[0] "Удалено {done} из {count} объекта и часть остального"
 msgstr[1] "Удалено {done} из {count} объектов и часть остального"
 msgstr[2] "Удалено {done} из {count} объектов и часть остального"
+
+#: crates/oryn-ui/src/host/fresh.rs
+msgid "Made the folder {name}"
+msgstr "Создана папка «{name}»"
+
+#: crates/oryn-ui/src/host/fresh.rs
+msgid "Made the file {name}"
+msgstr "Создан файл «{name}»"
+
+#: crates/oryn-ui/src/host/fresh.rs
+msgid "Cannot make {name}: {why}"
+msgstr "Не удалось создать «{name}»: {why}"
+
+#: crates/oryn-ui/src/host/link.rs
+msgid "{name} link"
+msgstr "{name} — ссылка"
+
+#: crates/oryn-ui/src/host/link.rs
+msgid "Windows makes links only in Developer Mode or for an administrator"
+msgstr "Windows создаёт ссылки только в режиме разработчика или от имени администратора"
 
 #: crates/oryn-ui/src/host/own.rs
 msgid "The shortcuts stay as they were. {why}"
@@ -2548,10 +2669,6 @@ msgstr "Ничего не создано"
 msgid "Made {name}"
 msgstr "Создан файл «{name}»"
 
-#: crates/oryn-ui/src/host/spare.rs
-msgid "Cannot make {name}: {why}"
-msgstr "Не удалось создать «{name}»: {why}"
-
 #: crates/oryn-ui/src/host/terminal.rs
 msgid "The terminal did not start: {why}"
 msgstr "Терминал не запустился: {why}"
@@ -2605,10 +2722,6 @@ msgstr "{why}. Файл, который он должен был заменит�
 #: crates/oryn-ui/src/host/work.rs
 msgid "{why}. The file that was replaced is in the {trash}"
 msgstr "{why}. Заменённый файл в Корзине"
-
-#: crates/oryn-ui/src/host/work.rs
-msgid "Made the folder {name}"
-msgstr "Создана папка «{name}»"
 
 #: crates/oryn-ui/src/host/work.rs
 msgid "Renamed {old} to {new}"
@@ -2836,6 +2949,33 @@ msgstr "Файл {kind}"
 msgid "Only some of the files have it"
 msgstr "Есть только у части файлов"
 
+#: crates/oryn-ui/src/mask.rs
+msgid "Select by a pattern"
+msgstr "Выбрать по шаблону"
+
+#: crates/oryn-ui/src/mask.rs
+msgid "Deselect by a pattern"
+msgstr "Снять выбор по шаблону"
+
+#: crates/oryn-ui/src/mask.rs
+msgid "A pattern such as *.png, or a part of the name"
+msgstr "Шаблон, например *.png, или часть имени"
+
+#: crates/oryn-ui/src/mask.rs
+msgid "Select"
+msgstr "Выбрать"
+
+#: crates/oryn-ui/src/mask.rs
+msgid "Deselect"
+msgstr "Снять выбор"
+
+#: crates/oryn-ui/src/mask.rs
+msgid "{count} item fits"
+msgid_plural "{count} items fit"
+msgstr[0] "Подходит {count} объект"
+msgstr[1] "Подходит {count} объекта"
+msgstr[2] "Подходит {count} объектов"
+
 #: crates/oryn-ui/src/menus.rs
 msgid "Selected files"
 msgstr "Выбранные файлы"
@@ -2957,6 +3097,10 @@ msgstr "Имя слишком длинное."
 msgid "This name is taken."
 msgstr "Это имя занято."
 
+#: crates/oryn-ui/src/names.rs
+msgid "Move there"
+msgstr "Переместить"
+
 #: crates/oryn-ui/src/pack.rs
 msgctxt "compression"
 msgid "Fast"
@@ -3073,6 +3217,20 @@ msgstr[2] "{count} частей"
 #: crates/oryn-ui/src/parts.rs
 msgid "Split"
 msgstr "Разделить"
+
+#: crates/oryn-ui/src/path_form.rs
+msgid "{count} name copied"
+msgid_plural "{count} names copied"
+msgstr[0] "Скопировано {count} имя"
+msgstr[1] "Скопировано {count} имени"
+msgstr[2] "Скопировано {count} имён"
+
+#: crates/oryn-ui/src/path_form.rs
+msgid "{count} path copied"
+msgid_plural "{count} paths copied"
+msgstr[0] "Скопирован {count} путь"
+msgstr[1] "Скопировано {count} пути"
+msgstr[2] "Скопировано {count} путей"
 
 #: crates/oryn-ui/src/programs.rs
 msgid "A command starts a program with the selected files. It stands among all commands, and can have a shortcut."
@@ -4660,6 +4818,10 @@ msgid "This does not work in an archive. Copy the files out first"
 msgstr "В архиве это не работает. Сначала скопируйте файлы оттуда"
 
 #: crates/oryn-ui/src/window/jobs.rs
+msgid "Only files of one folder can be duplicated together"
+msgstr "Вместе можно дублировать только файлы одной папки"
+
+#: crates/oryn-ui/src/window/jobs.rs
 msgid "{count} item is ready to move"
 msgid_plural "{count} items are ready to move"
 msgstr[0] "{count} объект готов к перемещению"
@@ -4694,6 +4856,10 @@ msgid "Open a folder to search in it"
 msgstr "Откройте папку, чтобы искать в ней"
 
 #: crates/oryn-ui/src/window/jobs.rs
+msgid "Only files of one folder can go into a new one"
+msgstr "В новую папку можно убрать только файлы одной папки"
+
+#: crates/oryn-ui/src/window/jobs.rs
 msgid "Select one file to split"
 msgstr "Выберите один файл, чтобы разделить его"
 
@@ -4708,6 +4874,14 @@ msgstr "Чтение…"
 #: crates/oryn-ui/src/window/saved.rs
 msgid "Saved the search “{name}”"
 msgstr "Поиск «{name}» сохранён"
+
+#: crates/oryn-ui/src/window/select.rs
+msgid "{name}, selected"
+msgstr "{name}, выбрано"
+
+#: crates/oryn-ui/src/window/select.rs
+msgid "{name}, not selected"
+msgstr "{name}, не выбрано"
 
 #: crates/oryn-ui/src/window/utility.rs
 msgid "Open a folder to look in it"

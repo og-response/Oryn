@@ -490,7 +490,7 @@ fn the_list_of_shortcuts_is_searched_by_name_and_key() {
     stage.type_text("sort");
     assert_eq!(names(&stage).len(), 3);
     retype(&mut stage, "f7");
-    assert_eq!(names(&stage).len(), 1);
+    assert_eq!(names(&stage).len(), 2);
 }
 
 #[test]

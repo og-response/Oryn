@@ -28,6 +28,10 @@ mod check;
 mod deed;
 #[path = "delete.rs"]
 mod delete;
+#[path = "fresh.rs"]
+mod fresh;
+#[path = "link.rs"]
+mod link;
 #[path = "pace.rs"]
 pub mod pace;
 #[path = "parts.rs"]
@@ -75,6 +79,15 @@ pub enum Task {
     },
     NewFolder {
         folder: PathBuf,
+        name: String,
+    },
+    Link(Vec<PathBuf>),
+    NewFile {
+        folder: PathBuf,
+        name: String,
+    },
+    Gather {
+        files: Vec<PathBuf>,
         name: String,
     },
     Rename {
@@ -128,6 +141,8 @@ impl Task {
             | Task::Encrypt { files, .. }
             | Task::Decrypt { files, .. }
             | Task::Remake(files, _)
+            | Task::Link(files)
+            | Task::Gather { files, .. }
             | Task::Trash(files)
             | Task::Delete(files)
             | Task::Permit(files, _) => &files[..],
@@ -155,13 +170,16 @@ impl Task {
             Task::Decrypt { files, .. } => Deed::Decrypt.doing(files.len()),
             Task::Split { file, .. } => tr!("Splitting {name}", name = name_of(file)),
             Task::Join(file) => tr!("Joining {name}", name = name_of(file)),
+            Task::Link(files) => Deed::Link.doing(files.len()),
             Task::Remake(files, _) => Deed::Remake.doing(files.len()),
             Task::Trash(files) => Deed::Throw.doing(files.len()),
             Task::TrashSpares(spares) => Deed::Throw.doing(spares.len()),
             Task::Sync(all) => Deed::Sync.doing(all.len()),
             Task::Rewrite(all) => Deed::Rewrite.doing(all.len()),
             Task::Undo(_) => Deed::Undo.doing(1),
+            Task::Gather { files, name } => Deed::Move { to: name }.doing(files.len()),
             Task::NewFolder { name, .. }
+            | Task::NewFile { name, .. }
             | Task::Compress { name, .. }
             | Task::KeepSums { name, .. } => tr!("Making {name}", name = name),
             Task::Rename { names, .. } => tr!(
@@ -330,6 +348,9 @@ impl Desk {
         match task {
             Task::Put { files, to, moves } => self.put(files, &to, moves),
             Task::NewFolder { folder, name } => self.new_folder(&folder, &name),
+            Task::Link(files) => self.link(&files),
+            Task::NewFile { folder, name } => self.new_file(&folder, &name),
+            Task::Gather { files, name } => self.gather(&files, &name),
             Task::Rename { folder, names } => self.rename(&folder, names),
             Task::Extract(files) => self.extract(&files),
             Task::Compress {
@@ -630,25 +651,6 @@ impl Desk {
                 organza_files::delete(target, &mut |_, _| true);
                 Err(error)
             }
-        }
-    }
-
-    fn new_folder(&self, folder: &Path, name: &str) -> Outcome {
-        let path = folder.join(name);
-        match fs::create_dir(&path) {
-            Ok(()) => {
-                let outcome = Outcome {
-                    words: tr!("Made the folder {name}", name = name),
-                    made: selected(folder, vec![name.into()]),
-                    ..Outcome::default()
-                };
-                self.keep(vec![Step::Folder(path)], false, outcome)
-            }
-            Err(error) => says(tr!(
-                "Cannot make {name}: {why}",
-                name = name,
-                why = why(&error)
-            )),
         }
     }
 

@@ -15,6 +15,7 @@ pub(crate) struct Selection {
     /// Whether the entry the keys were at went. They start in its gap then,
     /// which is below `cursor`, or at the top without one.
     pub gap: bool,
+    marking: bool,
 }
 
 impl Selection {
@@ -53,6 +54,7 @@ impl Selection {
             anchor: self.anchor.and_then(&to),
             cursor: self.cursor.and_then(&to),
             gap: self.gap,
+            marking: self.marking,
             ..Selection::default()
         };
         for index in self.iter().filter_map(&to) {
@@ -90,6 +92,36 @@ impl Selection {
         }
         (self.anchor, self.cursor) = (anchor.or(Some(to)), Some(to));
         self.gap = false;
+    }
+
+    pub fn is_marking(&self) -> bool {
+        self.marking && self.count > 0
+    }
+
+    pub fn mark(&mut self, entries: &Listing, index: u32) {
+        let first = !self.marking && self.single() == Some(index);
+        if !first {
+            self.set(entries, index, !self.contains(index));
+        }
+        self.marking = true;
+        self.go(index);
+    }
+
+    pub fn go(&mut self, index: u32) {
+        (self.anchor, self.cursor) = (Some(index), Some(index));
+        self.gap = false;
+    }
+
+    pub fn put(&mut self, entries: &Listing, group: &[u32], on: bool) {
+        for &index in group {
+            self.set(entries, index, on);
+        }
+    }
+
+    pub fn turn(&mut self, entries: &Listing, group: &[u32]) {
+        for &index in group {
+            self.set(entries, index, !self.contains(index));
+        }
     }
 
     fn set(&mut self, entries: &Listing, index: u32, on: bool) {
@@ -138,6 +170,28 @@ mod tests {
         assert_eq!(s.single(), None);
         s.only(&e, 1);
         assert_eq!((s.single(), s.size()), (Some(1), 0));
+    }
+
+    #[test]
+    fn marking_goes_on_from_the_one_file_that_the_keys_selected() {
+        let e = listing(&["a", "b", "c", "d"]);
+        let mut s = Selection::default();
+        s.only(&e, 0);
+        assert!(!s.is_marking());
+        s.mark(&e, 0);
+        s.go(2);
+        s.mark(&e, 2);
+        assert_eq!((chosen(&s), s.is_marking()), (vec![0, 2], true));
+        assert!(s.moved(&e, Some).is_marking());
+        s.mark(&e, 2);
+        s.mark(&e, 0);
+        assert_eq!((s.count(), s.is_marking()), (0, false));
+        s.only(&e, 1);
+        assert!(!s.is_marking());
+        s.turn(&e, &[0, 1, 2]);
+        s.put(&e, &[2, 3], true);
+        s.put(&e, &[0], false);
+        assert_eq!((chosen(&s), s.size()), (vec![2, 3], 5000));
     }
 
     #[test]

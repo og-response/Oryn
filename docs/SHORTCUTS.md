@@ -7,6 +7,10 @@ These are the keys that Oryn starts with. Keyboard shortcuts in Settings changes
 | Arrows, Page Up, Page Down, Home, End | the same | Move to another file; with Shift, select up to it |
 | Left, Right in columns | the same | Go to the column before, or into the selected folder or archive |
 | Ctrl+A, Esc | Cmd+A, Esc | Select all, select nothing |
+| Space, Shift+Space | Space, Shift+Space | Mark the file and go to the next one. The arrows then move without changing what is marked, until Esc |
+| Alt+S, Alt+D | Cmd+Option+S, Cmd+Option+Shift+S | Select or deselect by a pattern such as `*.png` |
+| Alt+E | Cmd+Option+E | Select all files with the extension of the current one |
+| Alt+I | Cmd+Option+I | Invert the selection |
 | Enter, Ctrl+Down, Ctrl+O | Enter, Cmd+Down, Cmd+O | Open; an archive opens like a folder, an `.age` file asks for its key |
 | F3, Ctrl+Y | F3, Cmd+Y | Open and close Quick View |
 | Backspace, Alt+Up, Ctrl+Up | Cmd+Up | Parent folder |
@@ -31,6 +35,9 @@ These are the keys that Oryn starts with. Keyboard shortcuts in Settings changes
 | Drag out of the window | the same | Give the files to another app, which copies them |
 | F2 | F2 | Rename |
 | F7, Ctrl+Shift+N | F7, Cmd+Shift+N | New folder |
+| Shift+F7 | Shift+F7 | New file |
+| Ctrl+Shift+C | Cmd+Option+C | Copy the path of the selected files, or of the open folder |
+| Shift+F5 | Shift+F5 | Duplicate the selected files |
 | Ctrl+D | Cmd+D | Add the selected or open folder to the Favourites, or take it away |
 | Delete, F8 | Cmd+Backspace, F8 | Move to Trash or the Recycle Bin |
 | Shift+Delete, Shift+F8 | Cmd+Option+Backspace, Shift+F8 | Delete for good, after a question |

@@ -667,6 +667,10 @@ pub fn is_harmless(work: &Work) -> bool {
         | Work::Decrypt { .. }
         | Work::Send { .. }
         | Work::NewFolder { .. }
+        | Work::NewFile { .. }
+        | Work::Link(_)
+        | Work::FindTarget { .. }
+        | Work::Gather { .. }
         | Work::Rename { .. }
         | Work::Extract(_)
         | Work::Compress { .. }
@@ -1162,7 +1166,14 @@ fn the_buttons_and_the_menu_change_results() {
     assert!(has(&items, "Add to Favourites"));
     let file = stage.tile(".env").bounds.center();
     let items = menu(&mut stage, file);
-    let changes = ["Copy to…", "Move to…", "Copy", "Rename", "Properties"];
+    let changes = [
+        "Copy the path",
+        "Copy to…",
+        "Move to…",
+        "Copy",
+        "Rename",
+        "Properties",
+    ];
     for change in changes {
         assert!(has(&items, change), "{change}");
     }
@@ -1178,6 +1189,7 @@ fn the_buttons_and_the_menu_change_results() {
         "Grid",
         "Columns",
         "Select all",
+        "Select by a pattern…",
         "Search in all folders below…",
         "Save the search…",
     ];

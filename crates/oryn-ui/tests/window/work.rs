@@ -441,6 +441,76 @@ fn a_new_folder_has_a_free_name_from_the_start() {
 }
 
 #[test]
+fn a_new_file_is_a_text_whose_stem_is_selected() {
+    let mut stage = Stage::new(Mode::List);
+    let file = |name: &str| {
+        Some(Work::NewFile {
+            folder: "/home".into(),
+            name: name.into(),
+        })
+    };
+    stage.change("/home", |names| names.push("New file.txt".into()));
+    stage.key_with("f7", SHIFT);
+    stage.key("enter");
+    assert_eq!(stage.window.next_work(), file("New file 2.txt"));
+    stage.key_with("f7", SHIFT);
+    stage.type_text("Заметка");
+    stage.click("Create");
+    assert_eq!(stage.window.next_work(), file("Заметка.txt"));
+}
+
+#[test]
+fn a_duplicate_is_a_copy_into_the_same_folder() {
+    let mut stage = Stage::new(Mode::List);
+    stage.key_with("f5", SHIFT);
+    assert_eq!(stage.window.next_work(), None, "nothing is selected");
+    stage.click("b.txt");
+    stage.key_with("f5", SHIFT);
+    let right = Work::Send {
+        files: selected("/home", &["b.txt"]),
+        moves: false,
+        to: "/home".into(),
+    };
+    assert_eq!(stage.window.next_work(), Some(right));
+}
+
+#[test]
+fn links_are_made_from_the_list_of_commands() {
+    let mut stage = Stage::new(Mode::List);
+    stage.click("b.txt");
+    stage.key_with("p", COMMAND);
+    stage.type_text("make a link");
+    stage.key("enter");
+    let right = Work::Link(selected("/home", &["b.txt"]));
+    let mut works = std::iter::from_fn(|| stage.window.next_work());
+    assert!(works.any(|work| work == right));
+}
+
+#[test]
+fn selected_files_go_into_a_new_folder_named_after_what_they_share() {
+    let mut stage = Stage::new(Mode::List);
+    stage.change("/home", |names| {
+        names.extend(["Trip 1.jpg", "Trip 2.jpg"].map(Into::into));
+    });
+    stage.click("Trip 1.jpg");
+    stage.click_with("Trip 2.jpg", COMMAND);
+    let at = stage.middle("Trip 2.jpg");
+    stage.press_with(PointerButton::Secondary, at);
+    let item = stage.node(Role::MenuItem, "New folder with the selection");
+    stage.click_at(item.expect("the item").bounds.center());
+    assert_eq!(
+        dialog(&stage).as_deref(),
+        Some("New folder with the selection")
+    );
+    stage.click("Move there");
+    let right = Work::Gather {
+        files: selected("/home", &["Trip 1.jpg", "Trip 2.jpg"]),
+        name: "Trip".into(),
+    };
+    assert_eq!(stage.window.next_work(), Some(right));
+}
+
+#[test]
 fn the_work_is_shown_with_a_way_to_stop_it_and_then_to_undo_it() {
     let mut stage = Stage::new(Mode::List);
     stage.window.working(&mut stage.ui, "Copying 2 items, 45%");

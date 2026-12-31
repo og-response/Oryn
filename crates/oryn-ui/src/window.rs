@@ -13,6 +13,7 @@ mod properties;
 mod quick;
 mod saved;
 mod search;
+mod select;
 mod tags;
 mod terminal;
 mod utility;
@@ -1072,14 +1073,12 @@ impl Window {
             Message::QuickOpen => self.quick_open(ui),
             Message::Quick(act) => self.quick_act(ui, act),
             Message::QuickEdit(edit) => self.quick_edit(ui, edit),
-            Message::SelectAll => {
-                self.pane.select_all();
-                self.show_selection(ui);
-            }
-            Message::ClearSelection => {
-                self.pane.open_mut().selection.clear();
-                self.show_selection(ui);
-            }
+            Message::SelectAll
+            | Message::ClearSelection
+            | Message::InvertSelection
+            | Message::SelectExtension
+            | Message::AskMask { .. }
+            | Message::MarkFile => self.select(ui, message),
             // What opened in this frame did not hear the key.
             Message::Escape if self.has_dialog() => self.cancel(ui),
             Message::Escape if !ui.overlays().is_empty() => self.close_overlays(ui),
@@ -1149,17 +1148,19 @@ impl Window {
         let Some(index) = self.pane.stepped(step) else {
             return;
         };
+        let marking = self.pane.open().selection.is_marking();
         self.pick(
             ui,
             index,
-            if extend {
-                Pick::Range { keep: false }
-            } else {
-                Pick::Only
+            match (extend, marking) {
+                (true, _) => Pick::Range { keep: marking },
+                (false, true) => Pick::Go,
+                (false, false) => Pick::Only,
             },
         );
         self.pane.reveal(ui, Some(index));
         self.pane.files.focus(ui);
+        self.say_cursor(ui);
     }
 
     fn open_file_menu(&mut self, ui: &mut Ui, at: organza::Point) {
@@ -1179,6 +1180,8 @@ impl Window {
             let state = menus::FilesState {
                 favourite: folder,
                 two,
+                leads: self.can(&Message::ShowTarget),
+                several: count > 1 && self.can(&Message::Gather),
                 archives: jobs::are_archives(open),
                 sealed: jobs::are_sealed(open),
                 history: self.can(&Message::OpenHistory),

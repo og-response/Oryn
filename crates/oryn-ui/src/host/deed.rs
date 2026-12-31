@@ -13,6 +13,7 @@ pub enum Deed<'a> {
     Sync,
     Rewrite,
     Remake,
+    Link,
     Undo,
 }
 
@@ -67,6 +68,7 @@ impl Deed<'_> {
                 "Making {count} pictures",
                 count = count,
             ),
+            Deed::Link => tr!("Making {count} link", "Making {count} links", count = count),
             Deed::Undo => tr!("Undoing").into(),
         }
     }
@@ -89,6 +91,7 @@ impl Deed<'_> {
             Deed::Sync => tr!("Nothing synced"),
             Deed::Rewrite => tr!("Nothing replaced"),
             Deed::Remake => tr!("No picture was made"),
+            Deed::Link => tr!("No link was made"),
             Deed::Undo => tr!("Nothing undone"),
         }
     }
@@ -145,6 +148,7 @@ impl Deed<'_> {
                 "Made {count} pictures",
                 count = count
             ),
+            Deed::Link => tr!("Made {count} link", "Made {count} links", count = count),
             Deed::Undo => tr!("Undone {count} item", "Undone {count} items", count = count),
         }
     }
@@ -209,6 +213,12 @@ impl Deed<'_> {
                 count = all,
                 done = done,
             ),
+            Deed::Link => tr!(
+                "Made {done} of {count} link",
+                "Made {done} of {count} links",
+                count = all,
+                done = done,
+            ),
             Deed::Undo => tr!(
                 "Undone {done} of {count} item",
                 "Undone {done} of {count} items",
@@ -227,6 +237,13 @@ mod tests {
     fn every_deed_says_how_far_it_came() {
         let to = "Work";
         for (deed, doing, nothing, part, whole) in [
+            (
+                Deed::Link,
+                "Making 3 links",
+                "No link was made",
+                "Made 1 of 3 links",
+                "Made 3 links",
+            ),
             (
                 Deed::Copy { to },
                 "Copying 3 items to Work",
