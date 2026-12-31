@@ -292,3 +292,57 @@ fn a_name_is_found_in_either_spelling() {
     assert_eq!(marks.len(), 3);
     assert!(marks.contains_key("e\u{301}") && marks.contains_key("\u{e9}"));
 }
+
+#[test]
+fn what_only_looks_like_a_repository_is_none() {
+    let room = Room::empty();
+    let is_one = || Repository::of(&room.path("")).is_some();
+    fs::create_dir(room.path(".git")).unwrap();
+    assert!(!is_one());
+    fs::remove_dir(room.path(".git")).unwrap();
+    let long = "gitdir: ".to_string() + &"a".repeat(20_000);
+    for link in ["", "gitdir: nowhere", &long] {
+        room.put(".git", link);
+        assert!(!is_one());
+    }
+    fs::create_dir(room.path("there")).unwrap();
+    room.put("there/HEAD", "");
+    room.put(".git", "gitdir: there\n");
+    assert!(is_one());
+    assert_eq!(room.look(""), None);
+}
+
+#[test]
+fn odd_records_are_passed_over() {
+    let mut reader = Reader::new(Path::new("in")).unwrap();
+    let odd = [
+        "",
+        "odd",
+        "# odd",
+        "# odd odd",
+        "# branch.ab x",
+        "x y",
+        "1 M.",
+        "u UU",
+        "? elsewhere",
+        "1 M. N... 0 0 0 a a other/file",
+    ];
+    for record in odd {
+        reader.take(record);
+    }
+    assert_eq!(reader.state, FolderState::default());
+    reader.take("? in/");
+    assert!(reader.state.all_new && reader.state.marks.is_empty());
+}
+
+#[test]
+fn a_look_ends_at_a_record_that_is_too_long() {
+    let room = Room::new();
+    room.put("long", &"x".repeat(200_000));
+    room.commit();
+    let mut command = quiet(program().unwrap(), &room.path(""));
+    command.args(["cat-file", "blob", "HEAD:long"]);
+    let until = Instant::now() + LONGEST;
+    let read = read(command, until, &AtomicBool::new(false), |_| {});
+    assert_eq!(read, None);
+}

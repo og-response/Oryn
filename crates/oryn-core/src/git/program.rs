@@ -37,18 +37,22 @@ fn find(folders: impl Iterator<Item = PathBuf>, works: impl Fn(&Path) -> bool) -
     files.into_iter().find(|file| file.is_file() && works(file))
 }
 
+#[cfg(target_os = "macos")]
 fn works(file: &Path) -> bool {
-    let asks_to_install = cfg!(target_os = "macos") && file == Path::new("/usr/bin/git");
-    !asks_to_install || has_developer_tools()
-}
-
-fn has_developer_tools() -> bool {
+    if file != Path::new("/usr/bin/git") {
+        return true;
+    }
     let mut ask = Command::new("/usr/bin/xcode-select");
     ask.arg("-p")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
     ask.status().is_ok_and(|status| status.success())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn works(_: &Path) -> bool {
+    true
 }
 
 pub(super) fn quiet(program: &Path, folder: &Path) -> Command {

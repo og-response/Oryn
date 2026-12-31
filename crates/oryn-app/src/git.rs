@@ -62,4 +62,21 @@ mod tests {
             assert_eq!(shown(mark), right);
         }
     }
+
+    #[test]
+    fn a_repository_is_found_and_looked_at() {
+        let room = tempfile::tempdir().expect("a folder");
+        let folder = room.path().canonicalize().expect("its path");
+        let mut init = std::process::Command::new("git");
+        init.args(["init", "-q", "-b", "main"])
+            .current_dir(room.path());
+        assert!(init.status().expect("Git").success());
+        std::fs::write(folder.join("a"), "").expect("a file");
+        let stop = AtomicBool::new(false);
+        let found = DiskRepositories.find(&folder);
+        assert_eq!(found, Some(folder.join(".git")));
+        let state = DiskRepositories.look(&folder, &stop).expect("its state");
+        assert_eq!(state.branch, "main");
+        assert_eq!(state.marks.get("a"), Some(&GitMark::New));
+    }
 }
