@@ -1,5 +1,5 @@
 use super::*;
-use crate::{Change, Packing};
+use crate::{Change, Packing, Seal, Secret, Unseal};
 
 fn paths(names: &[&str]) -> Vec<PathBuf> {
     names.iter().map(PathBuf::from).collect()
@@ -179,4 +179,35 @@ fn archives_keep_the_disk_busy() {
     let extract = Disks::of(&Task::Extract(paths(&[&file])));
     let pack = Disks::of(&compress(&[&file], "b.zip"));
     assert!(!extract.is_empty() && extract.meets(&pack));
+}
+
+#[test]
+fn an_encrypted_file_and_what_comes_of_it_wait_for_each_other() {
+    let secret = || Secret::new("abc");
+    let seal = |file: &str| Task::Encrypt {
+        files: paths(&[file]),
+        with: Seal::Passphrase(secret()),
+    };
+    let unseal = |file: &str| Task::Decrypt {
+        files: paths(&[file]),
+        with: Unseal::Passphrase(secret()),
+    };
+    for other in [
+        rename("/home", "a.txt", "b"),
+        unseal("/home/a.txt.age"),
+        seal("/home/a.txt"),
+        Task::Trash(paths(&["/home"])),
+    ] {
+        assert!(meet(&seal("/home/a.txt"), &other), "{other:?}");
+    }
+    for other in [seal("/home/b.txt"), unseal("/home/a.txt 2.age")] {
+        assert!(!meet(&seal("/home/a.txt"), &other), "{other:?}");
+    }
+    let file = std::env::temp_dir()
+        .join("a")
+        .to_string_lossy()
+        .into_owned();
+    let (one, two) = (Disks::of(&seal(&file)), Disks::of(&unseal(&file)));
+    assert!(!one.is_empty() && one.meets(&two));
+    assert!(!format!("{:?}", seal(&file)).contains("abc"));
 }

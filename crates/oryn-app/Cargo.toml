@@ -22,4 +22,5 @@ ureq = "3"
 winresource = "0.1"
 
 [dev-dependencies]
+age = "0.13"
 tempfile = "3"

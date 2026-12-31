@@ -9,12 +9,12 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::packed::inside;
-use super::{Archives, KeepTags, Permit, Tagged, Utilities};
+use super::{Archives, KeepTags, Permit, Seals, Tagged, Utilities};
 use crate::format::number;
 use crate::system::{folded, trash};
 use crate::{
-    Bring, Change, Choice, Clash, Clashes, Facts, Outcome, Packing, Rewrite, Selected, Spares, Sum,
-    Trouble, Troubles,
+    Bring, Change, Choice, Clash, Clashes, Facts, Outcome, Packing, Rewrite, Seal, Selected,
+    Spares, Sum, Trouble, Troubles, Unseal,
 };
 use organza_files::{FileId, Moved};
 use oryn_words::tr;
@@ -35,6 +35,8 @@ mod queue;
 mod reach;
 #[path = "rewrite.rs"]
 mod rewrite;
+#[path = "seal.rs"]
+mod seal;
 #[path = "spare.rs"]
 mod spare;
 #[path = "sync.rs"]
@@ -46,6 +48,7 @@ mod worker;
 
 use deed::Deed;
 use past::{History, Step};
+use seal::Turn;
 use unfinished::{Mark, Notes};
 pub use worker::Worker;
 
@@ -73,6 +76,14 @@ pub enum Task {
         files: Vec<PathBuf>,
         name: String,
         packing: Packing,
+    },
+    Encrypt {
+        files: Vec<PathBuf>,
+        with: Seal,
+    },
+    Decrypt {
+        files: Vec<PathBuf>,
+        with: Unseal,
     },
     Trash(Vec<PathBuf>),
     TrashSpares(Vec<Spares>),
@@ -115,6 +126,7 @@ struct Desk {
     tags: Option<Arc<dyn KeepTags>>,
     archives: Option<Arc<dyn Archives>>,
     utilities: Option<Arc<dyn Utilities>>,
+    seals: Option<Arc<dyn Seals>>,
 }
 
 struct Progress<'a> {
@@ -228,6 +240,8 @@ impl Desk {
                 name,
                 packing,
             } => self.compress(&files, &name, packing),
+            Task::Encrypt { files, with } => self.turn(&files, Turn::Encrypt(&with)),
+            Task::Decrypt { files, with } => self.turn(&files, Turn::Decrypt(&with)),
             Task::Trash(files) => self.throw(&files, |_| Ok(())),
             Task::TrashSpares(spares) => self.throw_spares(&spares),
             Task::Sync(all) => self.sync(&all),

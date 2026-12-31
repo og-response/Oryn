@@ -27,6 +27,7 @@ use oryn_words::tr;
 
 use crate::drives::room_of;
 use crate::git;
+use crate::seals;
 
 const PACE: Duration = Duration::from_millis(100);
 
@@ -53,6 +54,18 @@ impl Utilities for DiskUtilities {
                 rule,
             } => find_text(folder, *hidden, rule, stop, tell),
             Job::Git { folder, act } => git::run(folder, act, stop, tell),
+            Job::CheckKeys(with) => {
+                tell(seals::check_keys(with));
+                Ok(0)
+            }
+            Job::AskKey(file) => {
+                tell(seals::ask_key(file));
+                Ok(0)
+            }
+            Job::TryKey { file, with } => {
+                tell(seals::try_key(file, with));
+                Ok(0)
+            }
         };
         match done {
             _ if stop.load(Ordering::Relaxed) => {}
@@ -196,7 +209,7 @@ fn known_edit(file: &Rewrite) -> replace_text::Edit {
     }
 }
 
-fn why(error: &io::Error) -> String {
+pub(crate) fn why(error: &io::Error) -> String {
     match error.kind() {
         io::ErrorKind::NotFound => tr!("it is not there any more").into(),
         io::ErrorKind::PermissionDenied => tr!("there is no permission for it").into(),

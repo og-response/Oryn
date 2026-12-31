@@ -10,6 +10,7 @@ use oryn_words::tr;
 
 use crate::format;
 use crate::git::{GitAct, GitChanges, GitDiff};
+use crate::seal::{KeyKind, Seal, Unseal};
 use crate::work::Work;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -269,6 +270,12 @@ pub enum Job {
         folder: PathBuf,
         act: GitAct,
     },
+    CheckKeys(Seal),
+    AskKey(PathBuf),
+    TryKey {
+        file: PathBuf,
+        with: Unseal,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -285,6 +292,7 @@ pub enum Finding {
     Spotted { files: Vec<Spotted>, more: bool },
     Changes(GitChanges),
     Diff(GitDiff),
+    Asks(KeyKind),
     Refused(String),
     Done { left_out: usize },
     Failed(String),
@@ -331,6 +339,8 @@ pub(crate) enum Press {
     Regex,
     Look,
     Browse(usize),
+    Lock(KeyKind),
+    Reveal,
     Enter(Row),
     Leave,
     Retype,
@@ -366,6 +376,10 @@ pub(crate) enum Seek {
         button: String,
         start: String,
     },
+    File {
+        title: String,
+        start: String,
+    },
 }
 
 impl Seek {
@@ -384,6 +398,11 @@ impl Seek {
                 ticket,
                 title,
                 button,
+                start,
+            },
+            Seek::File { title, start } => Work::ChooseFile {
+                ticket,
+                title,
                 start,
             },
         }

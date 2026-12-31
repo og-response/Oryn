@@ -9,6 +9,7 @@ mod own;
 mod pictures;
 mod properties;
 mod read;
+mod seals;
 mod start;
 mod tags;
 mod update;

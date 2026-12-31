@@ -2726,6 +2726,7 @@ dependencies = [
 name = "oryn-app"
 version = "0.1.4"
 dependencies = [
+ "age",
  "anyhow",
  "open",
  "oryn-core",
@@ -2814,6 +2815,7 @@ dependencies = [
  "organza-terminal",
  "organza-widgets",
  "oryn-words",
+ "zeroize",
 ]
 
 [[package]]

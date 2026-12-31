@@ -31,6 +31,7 @@ impl Window {
             | Message::Rename
             | Message::Compress
             | Message::CompressAs
+            | Message::Encrypt
             | Message::Trash
             | Message::Delete
             | Message::Properties
@@ -39,6 +40,7 @@ impl Window {
             Message::ShowInFolder => results && count == 1,
             Message::Paste { .. } | Message::NewFolder => jobs::can_change(open),
             Message::Extract => jobs::are_archives(open),
+            Message::Decrypt => jobs::are_sealed(open),
             Message::CompareFiles => self.two_files().is_some(),
             Message::ChooseTags => count > 0 && !self.tags.list().is_empty(),
             Message::SelectAll => !open.order.is_empty(),

@@ -150,6 +150,8 @@ pub(crate) enum Message {
     Extract,
     Compress,
     CompressAs,
+    Encrypt,
+    Decrypt,
     PackFormat(Format),
     PackLevel(Level),
     Trash,
@@ -274,6 +276,8 @@ impl Message {
                 | Message::Extract
                 | Message::Compress
                 | Message::CompressAs
+                | Message::Encrypt
+                | Message::Decrypt
                 | Message::Trash
                 | Message::Delete
                 | Message::Properties

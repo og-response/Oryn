@@ -30,8 +30,8 @@ use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
 use crate::{
     Change, Comparer, Draft, Finding, Found, GitState, Hit, Job, Mode, OtherPane, Packing, Rewrite,
-    Search, Searched, Seen, Setting, Settings, Shells, ShortcutChange, Shortcuts, Spares, Sum,
-    Tags, Theme, TitleBar, Traits, Troubles, Way, archive_stem,
+    Seal, Search, Searched, Seen, Setting, Settings, Shells, ShortcutChange, Shortcuts, Spares,
+    Sum, Tags, Theme, TitleBar, Traits, Troubles, Unseal, Way, archive_stem,
 };
 use browser::Leave;
 use packed::Shelf;
@@ -67,6 +67,7 @@ pub struct Start {
     pub pictures: Option<Arc<dyn KeepPictures>>,
     pub archives: Option<Arc<dyn Archives>>,
     pub utilities: Option<Arc<dyn Utilities>>,
+    pub seals: Option<Arc<dyn Seals>>,
     pub drives: Option<Arc<dyn Drives>>,
     pub git: Option<Arc<dyn Repositories>>,
     pub find: Option<Find>,
@@ -109,6 +110,12 @@ pub trait Utilities: Send + Sync {
     fn rewrite(&self, file: &Rewrite) -> Result<Rewrite, String>;
 
     fn list(&self, sums: &[Sum]) -> Vec<u8>;
+}
+
+pub trait Seals: Send + Sync {
+    fn seal(&self, file: &Path, to: &Path, with: &Seal, step: &mut Step) -> Result<(), String>;
+
+    fn unseal(&self, file: &Path, to: &Path, with: &Unseal, step: &mut Step) -> Result<(), String>;
 }
 
 pub trait Repositories: Send + Sync {

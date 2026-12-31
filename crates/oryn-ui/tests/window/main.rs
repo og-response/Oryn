@@ -18,6 +18,7 @@ mod pictures;
 mod properties;
 mod quick;
 mod replace;
+mod seal;
 mod search;
 mod send;
 mod settings;

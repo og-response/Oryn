@@ -18,6 +18,7 @@ use crate::pack::{self, PackDialog, Packing};
 use crate::properties::ExamineRequest;
 use crate::rename::RenameDialog;
 use crate::rights::RightsPart;
+use crate::seal::is_sealed;
 use crate::search::{Search, SearchDialog};
 use crate::send::SendDialog;
 use crate::spares::What;
@@ -316,6 +317,8 @@ impl Window {
                 }
             },
             Message::CompressAs if some => return self.ask_how(ui),
+            Message::Encrypt if some => return self.open_seal(ui),
+            Message::Decrypt if are_sealed(open) => return self.open_unseal(ui),
             Message::Trash if some => Work::Trash(open.selected()),
             Message::Delete if some => return self.ask_to_delete(ui),
             Message::Properties if some => return self.open_properties(ui),
@@ -373,6 +376,9 @@ impl Window {
         let single = open.selection.single();
         if let Some(place) = single.and_then(|entry| super::entered(open, entry)) {
             return self.go_to(ui, place);
+        }
+        if single.is_some() && self.can(&Message::Decrypt) {
+            return self.open_unseal(ui);
         }
         let files = open.chosen().filter(|&entry| opens(open, entry));
         let files: Vec<u32> = files.collect();
@@ -701,11 +707,19 @@ pub(super) fn can_change(open: &Open) -> bool {
 }
 
 pub(super) fn are_archives(open: &Open) -> bool {
+    are_all(open, |name| archive_stem(name).is_some())
+}
+
+pub(super) fn are_sealed(open: &Open) -> bool {
+    are_all(open, is_sealed)
+}
+
+fn are_all(open: &Open, fits: impl Fn(&str) -> bool) -> bool {
     let mut chosen = open.chosen().peekable();
     chosen.peek().is_some()
         && chosen.all(|entry| {
             let file = open.entries.get(entry as usize);
-            !file.folder && archive_stem(file.name).is_some()
+            !file.folder && fits(file.name)
         })
 }
 

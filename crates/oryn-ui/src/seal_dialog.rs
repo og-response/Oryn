@@ -1,0 +1,490 @@
+use std::path::PathBuf;
+
+use organza::style::Display;
+use organza::{El, NodeId, Slot, Ui, div, text};
+use oryn_words::tr;
+
+use crate::dialog::{self, Bar, button, field, labelled, title, typed};
+use crate::kit::{Kit, SMALL, Segments, Tick, Ticked, at, show};
+use crate::message::Message;
+use crate::seal::{KeyKind, Seal, Secret, Unseal};
+use crate::utility::{Finding, Job, Press, Seek, Then, Utility};
+use crate::work::{Selected, Work};
+
+const WIDTH: f32 = 520.;
+
+fn send(press: Press) -> Message {
+    Message::InUtility(press)
+}
+
+fn hint(kit: &Kit, words: &str) -> El {
+    text(words).text_size(SMALL).text_color(kit.colors.muted)
+}
+
+fn with_choice(kit: &Kit, input: El) -> El {
+    div()
+        .flex_row()
+        .gap(10.)
+        .child(div().flex_1().min_w_0().child(input))
+        .child(button(kit, tr!("Choose…"), send(Press::Browse(0))).h(32.))
+}
+
+fn select(ui: &mut Ui, field: &Slot) {
+    let end = typed(ui, field).len();
+    ui.focus(at(field));
+    ui.set_input_selection(at(field), 0..end);
+}
+
+fn choose_file(title: &str, folder: &std::path::Path) -> Then {
+    let seek = Seek::File {
+        title: title.into(),
+        start: folder.to_string_lossy().into(),
+    };
+    Then::Seek(0, seek)
+}
+
+#[derive(Default)]
+struct Reveal {
+    tick: Tick,
+    shown: bool,
+}
+
+impl Reveal {
+    fn el(&self, kit: &Kit) -> El {
+        let tick = self
+            .tick
+            .el(kit, tr!("Show the passphrase"), send(Press::Reveal));
+        div().flex_row().child(tick)
+    }
+
+    fn turn(&mut self, ui: &mut Ui, kit: &Kit, fields: &[&Slot]) {
+        self.shown = !self.shown;
+        for field in fields {
+            ui.set_password_shown(at(field), self.shown);
+        }
+        self.show(ui, kit);
+    }
+
+    fn show(&self, ui: &mut Ui, kit: &Kit) {
+        let ticked = if self.shown { Ticked::Yes } else { Ticked::No };
+        self.tick.show(ui, kit, ticked);
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Phase {
+    Looks,
+    Asks,
+    Checks,
+    Fits,
+    Refused,
+}
+
+pub(crate) struct SealDialog {
+    kit: Kit,
+    node: NodeId,
+    files: Selected,
+    folder: PathBuf,
+    kind: KeyKind,
+    phase: Phase,
+    kinds: Segments,
+    phrase_part: Slot,
+    keys_part: Slot,
+    phrase: Slot,
+    again: Slot,
+    keys: Slot,
+    reveal: Reveal,
+    bar: Bar,
+}
+
+impl SealDialog {
+    pub fn open(ui: &mut Ui, kit: &Kit, files: Selected, folder: PathBuf) -> SealDialog {
+        let [phrase_part, keys_part, phrase, again, keys] = <[Slot; 5]>::default();
+        let (kinds, reveal, bar) = (Segments::new(2), Reveal::default(), Bar::default());
+        let words = tr!(
+            "Encrypt {count} item",
+            "Encrypt {count} items",
+            count = files.names.len(),
+        );
+        let choices = [KeyKind::Passphrase, KeyKind::KeyFile];
+        let choices = choices.map(|kind| send(Press::Lock(kind)));
+        let choice = kinds.el(kit, tr!("Encrypt with"), choices);
+        let secret =
+            |label: &str, slot| labelled(kit, label, field(kit, label, "", slot).password());
+        let phrases = div()
+            .slot(&phrase_part)
+            .flex_col()
+            .gap(12.)
+            .child(secret(tr!("Passphrase"), &phrase))
+            .child(secret(tr!("The same passphrase again"), &again))
+            .child(reveal.el(kit))
+            .child(hint(
+                kit,
+                tr!("Several words are best. Oryn does not keep the passphrase, and without it nobody can open the files."),
+            ));
+        let input = field(kit, tr!("Public keys"), "", &keys).placeholder("age1…, ssh-ed25519 …");
+        let public = div()
+            .slot(&keys_part)
+            .flex_col()
+            .gap(12.)
+            .hidden()
+            .child(labelled(kit, tr!("Public keys"), with_choice(kit, input)))
+            .child(hint(
+                kit,
+                tr!("Keys of age or SSH, or files with such keys, with commas between them. Only the private keys that belong to them open the files."),
+            ));
+        let content = div()
+            .flex_col()
+            .gap(14.)
+            .p(22.)
+            .child(title(&words))
+            .child(hint(
+                kit,
+                tr!("Encrypted copies are put beside the files, which stay as they are."),
+            ))
+            .child(div().flex_row().child(choice))
+            .child(phrases)
+            .child(public);
+        let node = dialog::open(ui, kit, &words, (WIDTH, None), content, &bar);
+        ui.focus(at(&phrase));
+        let dialog = SealDialog {
+            kit: kit.clone(),
+            node,
+            files,
+            folder,
+            kind: KeyKind::Passphrase,
+            phase: Phase::Asks,
+            kinds,
+            phrase_part,
+            keys_part,
+            phrase,
+            again,
+            keys,
+            reveal,
+            bar,
+        };
+        dialog.reveal.show(ui, kit);
+        dialog.fill(ui, "");
+        dialog
+    }
+
+    fn with(&self, ui: &Ui) -> Option<Seal> {
+        if self.kind == KeyKind::KeyFile {
+            let text = typed(ui, &self.keys);
+            let folder = self.folder.clone();
+            return (!text.trim().is_empty()).then_some(Seal::Keys { text, folder });
+        }
+        let [phrase, again] = [&self.phrase, &self.again].map(|field| ui.input_text(at(field)));
+        let phrase = phrase.filter(|text| !text.is_empty() && again == Some(text))?;
+        Some(Seal::Passphrase(Secret::new(phrase)))
+    }
+
+    fn is_empty(&self, ui: &Ui, field: &Slot) -> bool {
+        ui.input_text(at(field)).is_none_or(str::is_empty)
+    }
+
+    fn fill(&self, ui: &mut Ui, trouble: &str) {
+        let by_keys = self.kind == KeyKind::KeyFile;
+        let kinds = [(tr!("Passphrase"), !by_keys), (tr!("Public keys"), by_keys)];
+        let kinds = kinds.map(|(words, on)| (words.to_string(), on));
+        self.kinds.show(ui, &self.kit, kinds);
+        show(ui, at(&self.phrase_part), Display::Flex, !by_keys);
+        show(ui, at(&self.keys_part), Display::Flex, by_keys);
+        let with = self.with(ui);
+        let (note, bad) = match self.phase {
+            Phase::Checks => (tr!("Checking"), false),
+            _ if !trouble.is_empty() => (trouble, true),
+            _ if by_keys || with.is_some() || self.is_empty(ui, &self.again) => ("", false),
+            _ => (tr!("The two are not the same."), true),
+        };
+        let works = with.is_some() && self.phase != Phase::Checks;
+        self.bar
+            .show(ui, &self.kit, tr!("Encrypt"), works, note, bad);
+    }
+
+    fn confirm(&mut self, ui: &mut Ui) -> Then {
+        if self.phase == Phase::Checks {
+            return Then::Stay;
+        }
+        match self.with(ui) {
+            Some(with @ Seal::Keys { .. }) => {
+                self.phase = Phase::Checks;
+                self.fill(ui, "");
+                Then::Run(Job::CheckKeys(with))
+            }
+            Some(with) => self.go(with),
+            None => {
+                if self.kind == KeyKind::Passphrase && !self.is_empty(ui, &self.phrase) {
+                    ui.focus(at(&self.again));
+                }
+                Then::Stay
+            }
+        }
+    }
+
+    fn go(&self, with: Seal) -> Then {
+        let files = self.files.clone();
+        Then::Close(Some(Work::Encrypt { files, with }))
+    }
+}
+
+impl Utility for SealDialog {
+    fn node(&self) -> NodeId {
+        self.node
+    }
+
+    fn show(&mut self, ui: &mut Ui, finding: Finding) {
+        if self.phase != Phase::Checks {
+            return;
+        }
+        match finding {
+            Finding::Done { .. } => self.phase = Phase::Fits,
+            Finding::Refused(why) | Finding::Failed(why) => {
+                self.phase = Phase::Asks;
+                self.fill(ui, &why);
+                ui.focus(at(&self.keys));
+            }
+            _ => {}
+        }
+    }
+
+    fn next(&mut self, ui: &mut Ui) -> Then {
+        match self.with(ui).filter(|_| self.phase == Phase::Fits) {
+            Some(with) => self.go(with),
+            None => Then::Stay,
+        }
+    }
+
+    fn press(&mut self, ui: &mut Ui, press: Press) -> Then {
+        match press {
+            Press::Confirm => return self.confirm(ui),
+            Press::Browse(_) => return choose_file(tr!("A file with public keys"), &self.folder),
+            Press::Reveal => {
+                let fields = [&self.phrase, &self.again];
+                self.reveal.turn(ui, &self.kit, &fields);
+                return Then::Stay;
+            }
+            Press::Lock(kind) => {
+                self.kind = kind;
+                self.phase = Phase::Asks;
+                self.fill(ui, "");
+                ui.focus(at(match kind {
+                    KeyKind::Passphrase => &self.phrase,
+                    KeyKind::KeyFile => &self.keys,
+                }));
+            }
+            Press::Retype => {
+                self.phase = Phase::Asks;
+                self.fill(ui, "");
+            }
+            _ => return Then::Stay,
+        }
+        Then::Halt
+    }
+
+    fn found(&mut self, ui: &mut Ui, _: usize, found: Result<PathBuf, String>) -> Then {
+        let Ok(path) = found else {
+            return Then::Stay;
+        };
+        let before = typed(ui, &self.keys);
+        let before = before.trim().trim_end_matches(',');
+        let path = path.to_string_lossy();
+        let text = match before {
+            "" => path.into(),
+            before => format!("{before}, {path}"),
+        };
+        ui.set_input_text(at(&self.keys), &text);
+        self.phase = Phase::Asks;
+        self.fill(ui, "");
+        ui.focus(at(&self.keys));
+        Then::Halt
+    }
+
+    fn settle(&mut self, _: &mut Ui) {}
+}
+
+pub(crate) struct UnsealDialog {
+    kit: Kit,
+    node: NodeId,
+    files: Selected,
+    folder: PathBuf,
+    kind: KeyKind,
+    phase: Phase,
+    phrase_part: Slot,
+    file_part: Slot,
+    phrase: Slot,
+    file: Slot,
+    reveal: Reveal,
+    bar: Bar,
+}
+
+impl UnsealDialog {
+    pub fn open(ui: &mut Ui, kit: &Kit, files: Selected, folder: PathBuf) -> (UnsealDialog, Job) {
+        let [phrase_part, file_part, phrase, file] = <[Slot; 4]>::default();
+        let (reveal, bar) = (Reveal::default(), Bar::default());
+        let words = tr!(
+            "Decrypt {count} file",
+            "Decrypt {count} files",
+            count = files.names.len(),
+        );
+        let input = field(kit, tr!("Passphrase"), "", &phrase).password();
+        let phrases = div()
+            .slot(&phrase_part)
+            .flex_col()
+            .gap(12.)
+            .child(labelled(kit, tr!("Passphrase"), input))
+            .child(reveal.el(kit));
+        let input = field(kit, tr!("Private key"), "", &file).placeholder("~/.ssh/id_ed25519");
+        let private = div()
+            .slot(&file_part)
+            .flex_col()
+            .gap(12.)
+            .hidden()
+            .child(labelled(kit, tr!("Private key"), with_choice(kit, input)))
+            .child(hint(
+                kit,
+                tr!("These files are encrypted for a key. Choose the file with the private key of age or SSH."),
+            ));
+        let content = div()
+            .flex_col()
+            .gap(14.)
+            .p(22.)
+            .child(title(&words))
+            .child(hint(
+                kit,
+                tr!(
+                    "The decrypted files are put beside the encrypted ones, which stay as they are."
+                ),
+            ))
+            .child(phrases)
+            .child(private);
+        let node = dialog::open(ui, kit, &words, (WIDTH, None), content, &bar);
+        ui.focus(at(&phrase));
+        let first = files.paths().into_iter().next().unwrap_or_default();
+        let dialog = UnsealDialog {
+            kit: kit.clone(),
+            node,
+            files,
+            folder,
+            kind: KeyKind::Passphrase,
+            phase: Phase::Looks,
+            phrase_part,
+            file_part,
+            phrase,
+            file,
+            reveal,
+            bar,
+        };
+        dialog.reveal.show(ui, kit);
+        dialog.fill(ui, "");
+        (dialog, Job::AskKey(first))
+    }
+
+    fn field(&self) -> &Slot {
+        match self.kind {
+            KeyKind::Passphrase => &self.phrase,
+            KeyKind::KeyFile => &self.file,
+        }
+    }
+
+    fn with(&self, ui: &Ui) -> Option<Unseal> {
+        let text = ui.input_text(at(self.field()))?;
+        match self.kind {
+            _ if text.is_empty() => None,
+            KeyKind::Passphrase => Some(Unseal::Passphrase(Secret::new(text))),
+            KeyKind::KeyFile => Some(Unseal::KeyFile {
+                path: text.trim().into(),
+                folder: self.folder.clone(),
+            }),
+        }
+    }
+
+    fn fill(&self, ui: &mut Ui, trouble: &str) {
+        let by_file = self.kind == KeyKind::KeyFile;
+        show(ui, at(&self.phrase_part), Display::Flex, !by_file);
+        show(ui, at(&self.file_part), Display::Flex, by_file);
+        let checks = self.phase == Phase::Checks;
+        let note = if checks { tr!("Checking") } else { trouble };
+        let works = self.phase == Phase::Asks && self.with(ui).is_some();
+        self.bar
+            .show(ui, &self.kit, tr!("Decrypt"), works, note, !checks);
+    }
+}
+
+impl Utility for UnsealDialog {
+    fn node(&self) -> NodeId {
+        self.node
+    }
+
+    fn show(&mut self, ui: &mut Ui, finding: Finding) {
+        match (self.phase, finding) {
+            (Phase::Looks, Finding::Asks(kind)) => {
+                self.kind = kind;
+                self.phase = Phase::Asks;
+                self.fill(ui, "");
+                ui.focus(at(self.field()));
+            }
+            (Phase::Looks, Finding::Failed(why)) => {
+                self.phase = Phase::Refused;
+                self.fill(ui, &why);
+            }
+            (Phase::Checks, Finding::Done { .. }) => self.phase = Phase::Fits,
+            (Phase::Checks, Finding::Refused(why) | Finding::Failed(why)) => {
+                self.phase = Phase::Asks;
+                self.fill(ui, &why);
+                select(ui, self.field());
+            }
+            _ => {}
+        }
+    }
+
+    fn next(&mut self, ui: &mut Ui) -> Then {
+        let files = self.files.clone();
+        match self.with(ui).filter(|_| self.phase == Phase::Fits) {
+            Some(with) => Then::Close(Some(Work::Decrypt { files, with })),
+            None => Then::Stay,
+        }
+    }
+
+    fn press(&mut self, ui: &mut Ui, press: Press) -> Then {
+        match press {
+            Press::Confirm if self.phase == Phase::Asks => {
+                let Some(with) = self.with(ui) else {
+                    return Then::Stay;
+                };
+                self.phase = Phase::Checks;
+                self.fill(ui, "");
+                let file = self.files.paths().remove(0);
+                Then::Run(Job::TryKey { file, with })
+            }
+            Press::Browse(_) => choose_file(tr!("A file with a private key"), &self.folder),
+            Press::Reveal => {
+                self.reveal.turn(ui, &self.kit, &[&self.phrase]);
+                Then::Stay
+            }
+            Press::Retype if self.phase == Phase::Checks => {
+                self.phase = Phase::Asks;
+                self.fill(ui, "");
+                Then::Halt
+            }
+            Press::Retype if self.phase == Phase::Asks => {
+                self.fill(ui, "");
+                Then::Stay
+            }
+            _ => Then::Stay,
+        }
+    }
+
+    fn found(&mut self, ui: &mut Ui, _: usize, found: Result<PathBuf, String>) -> Then {
+        let Ok(path) = found else {
+            return Then::Stay;
+        };
+        ui.set_input_text(at(&self.file), &path.to_string_lossy());
+        self.phase = Phase::Asks;
+        self.fill(ui, "");
+        ui.focus(at(&self.file));
+        Then::Halt
+    }
+
+    fn settle(&mut self, _: &mut Ui) {}
+}

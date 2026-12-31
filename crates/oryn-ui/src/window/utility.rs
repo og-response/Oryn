@@ -10,12 +10,13 @@ use crate::compare::CompareDialog;
 use crate::dialog::Dialog;
 use crate::folder::{Open, Place, Travel};
 use crate::replace::ReplaceDialog;
+use crate::seal_dialog::{SealDialog, UnsealDialog};
 use crate::space::SpaceDialog;
 use crate::spares::{SparesDialog, What};
 use crate::sums::{CheckDialog, SumsDialog, is_sum_list};
 use crate::utility::{Finding, Job, JobRequest, Press, Then, Utility, UtilityDialog};
 use crate::view::Mode;
-use crate::work::FoundPath;
+use crate::work::{FoundPath, Selected};
 
 impl Window {
     pub(super) fn open_sums(&mut self, ui: &mut Ui) {
@@ -31,6 +32,25 @@ impl Window {
         }
         let (dialog, job) = SumsDialog::open(ui, kit, files, single.is_some());
         self.open_utility(Box::new(dialog), job);
+    }
+
+    pub(super) fn open_seal(&mut self, ui: &mut Ui) {
+        let (files, folder) = self.sealing();
+        let dialog = SealDialog::open(ui, &self.parts.kit, files, folder);
+        self.open_utility(Box::new(dialog), None);
+    }
+
+    pub(super) fn open_unseal(&mut self, ui: &mut Ui) {
+        let (files, folder) = self.sealing();
+        let (dialog, job) = UnsealDialog::open(ui, &self.parts.kit, files, folder);
+        self.open_utility(Box::new(dialog), job);
+    }
+
+    fn sealing(&self) -> (Selected, PathBuf) {
+        let files = self.pane.open().selected();
+        let first = files.paths().into_iter().next().unwrap_or_default();
+        let folder = first.parent().map(PathBuf::from).unwrap_or_default();
+        (files, folder)
     }
 
     pub(super) fn open_spares(&mut self, ui: &mut Ui, what: What) {

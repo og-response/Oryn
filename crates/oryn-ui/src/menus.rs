@@ -9,16 +9,13 @@ use crate::message::Message;
 use crate::system::{MAC, trash};
 use crate::view::Mode;
 
-/// The menu of the selected files. `favourite` says of a single folder whether
-/// it is one of the Favourites, and `two` whether there are two files to compare.
-/// `tags` is where the panel of the tags opens, if there are any.
-pub(crate) fn files(
-    kit: &Kit,
-    favourite: Option<bool>,
-    two: bool,
-    archives: bool,
-    tags: Option<Point>,
-) -> Menu {
+pub(crate) struct Kinds {
+    pub two: bool,
+    pub archives: bool,
+    pub sealed: bool,
+}
+
+pub(crate) fn files(kit: &Kit, favourite: Option<bool>, kinds: Kinds, tags: Option<Point>) -> Menu {
     let item = |title, message| item(kit, title, message);
     let menu = Menu::new(tr!("Selected files"))
         .item(item(tr!("Open"), Message::Open))
@@ -42,19 +39,24 @@ pub(crate) fn files(
         Some(on) => menu.item(favourite_item(kit, on, None)),
         None => menu,
     };
-    let menu = if two {
+    let menu = if kinds.two {
         menu.item(item(tr!("Compare files"), Message::CompareFiles))
     } else {
         menu
     };
     let menu = menu.item(sums_item(kit)).separator();
-    let menu = if archives {
+    let menu = if kinds.archives {
         menu.item(item(tr!("Extract here"), Message::Extract))
     } else {
         menu
     };
+    let seal = match kinds.sealed {
+        true => item(tr!("Decrypt…"), Message::Decrypt),
+        false => item(tr!("Encrypt…"), Message::Encrypt),
+    };
     menu.item(item(tr!("Compress"), Message::Compress))
         .item(item(tr!("Compress as…"), Message::CompressAs))
+        .item(seal)
         .separator()
         .item(item(&tr!("Move to {trash}", trash = trash()), Message::Trash).danger())
         .item(item(tr!("Delete permanently…"), Message::Delete).danger())
@@ -62,8 +64,6 @@ pub(crate) fn files(
         .item(item(tr!("Properties"), Message::Properties))
 }
 
-/// The menu of the selected results of a search. `favourite` is as in [`files`],
-/// and what changes files is left out.
 pub(crate) fn results(kit: &Kit, favourite: Option<bool>, single: bool) -> Menu {
     let item = |title, message| item(kit, title, message);
     let menu = Menu::new(tr!("Selected files"))
@@ -218,7 +218,12 @@ mod tests {
             )
         };
         let tags = Some(Point::default());
-        let menu = files(&kit, Some(false), true, true, tags);
+        let kinds = Kinds {
+            two: true,
+            archives: true,
+            sealed: false,
+        };
+        let menu = files(&kit, Some(false), kinds, tags);
         assert_eq!(keys(menu).join(" "), of_files);
         let state = FolderState {
             favourite: Some(true),

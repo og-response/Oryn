@@ -8,6 +8,7 @@ use crate::format::items;
 use crate::pack::Packing;
 use crate::programs::{OwnCommand, RunAt};
 use crate::rights::Change;
+use crate::seal::{Seal, Unseal};
 use crate::search::Search;
 use crate::settings::Setting;
 use crate::shortcuts::ShortcutChange;
@@ -95,6 +96,11 @@ pub enum Work {
         button: String,
         start: String,
     },
+    ChooseFile {
+        ticket: u32,
+        title: String,
+        start: String,
+    },
     /// Search in a folder and in all below it. The host says at once with
     /// [`Window::search_begins`] whether it does. What it finds goes to
     /// [`Window::hits`], a batch at a time, and then comes [`Window::searched`].
@@ -161,6 +167,14 @@ pub enum Work {
         files: Selected,
         name: String,
         packing: Packing,
+    },
+    Encrypt {
+        files: Selected,
+        with: Seal,
+    },
+    Decrypt {
+        files: Selected,
+        with: Unseal,
     },
     Trash(Selected),
     TrashSpares(Vec<Spares>),
@@ -231,6 +245,7 @@ impl Work {
         match self {
             Work::Open(files) | Work::Trash(files) | Work::Delete(files) => files.is_whole(),
             Work::Extract(files) | Work::Compress { files, .. } => files.is_whole(),
+            Work::Encrypt { files, .. } | Work::Decrypt { files, .. } => files.is_whole(),
             Work::Permit { files, .. } => files.is_whole(),
             Work::Copy { files, .. } | Work::Tag { files, .. } => files.is_whole(),
             Work::Send { files, to, .. } => files.is_whole() && to.is_absolute(),
@@ -253,6 +268,7 @@ impl Work {
             | Work::Rename { folder, .. } => whole(folder),
             Work::FindFolder { .. }
             | Work::ChooseFolder { .. }
+            | Work::ChooseFile { .. }
             | Work::Search { .. }
             | Work::FindComparers
             | Work::Undo(_)

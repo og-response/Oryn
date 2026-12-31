@@ -31,6 +31,7 @@ const COAL: Color = rgb(0x40444F);
 /// The endings that have words or a colour of their own.
 const KNOWN: &[(&str, Color, &str)] = &[
     ("7z", OCHRE, later!("7-Zip archive")),
+    ("age", COAL, later!("Encrypted file")),
     ("app", GREY, later!("Application")),
     ("bmp", VIOLET, later!("BMP image")),
     ("bz2", OCHRE, later!("Bzip2 archive")),

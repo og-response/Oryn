@@ -12,10 +12,10 @@ use crate::{Choice, Outcome, Packing, Troubles, archive_stem};
 const NO_ARCHIVES: &str = later!("This window does not work with archives");
 const FIRST_NUMBER: u32 = 1 << 31;
 
-struct Aside(PathBuf);
+pub(super) struct Aside(pub(super) PathBuf);
 
 impl Aside {
-    fn new(folder: &Path) -> Aside {
+    pub(super) fn new(folder: &Path) -> Aside {
         static NEXT: AtomicU32 = AtomicU32::new(FIRST_NUMBER);
         let number = NEXT.fetch_add(1, Ordering::Relaxed);
         let name = format!(".copy-{}-{number}.part", std::process::id());
@@ -264,7 +264,7 @@ fn names_in(folder: &Path) -> io::Result<Vec<String>> {
         .collect()
 }
 
-fn to_free(from: &Path, folder: &Path, stem: &str, ending: &str) -> io::Result<PathBuf> {
+pub(super) fn to_free(from: &Path, folder: &Path, stem: &str, ending: &str) -> io::Result<PathBuf> {
     for n in 1.. {
         let number = if n == 1 {
             String::new()

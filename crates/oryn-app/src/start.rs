@@ -31,6 +31,7 @@ use crate::own::{SavedCommands, SavedFolders, keep_keys};
 use crate::pictures::SavedPictures;
 use crate::properties::{examine, permit};
 use crate::read::Reader;
+use crate::seals::AgeSeals;
 use crate::tags::SavedTags;
 use crate::update::{GitHubUpdates, UpdateSource};
 use crate::utilities::DiskUtilities;
@@ -81,6 +82,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
         shells: Some(Rc::new(SystemShells)),
         archives: Some(Arc::new(DiskArchives::new(SystemMark))),
         utilities: Some(Arc::new(DiskUtilities)),
+        seals: Some(Arc::new(AgeSeals::new(SystemMark))),
         drives: Some(Arc::new(DiskDrives)),
         git: Some(Arc::new(DiskRepositories)),
         ..Start::default()
