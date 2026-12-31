@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use std::fs::{self, File};
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Tags {
@@ -64,6 +65,8 @@ impl Tags {
     /// changed since. A file that cannot be read stays as it is, and one that is damaged is put
     /// aside.
     pub fn change<T>(file: &Path, change: impl FnOnce(&mut Self) -> T) -> io::Result<(Self, T)> {
+        static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+        let _one_at_a_time = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
         let _turn = wait_for_turn(file)?;
         let mut tags = json_store::read::<Self>(file, |_| true)?.unwrap_or_default();
         let before = tags.clone();
