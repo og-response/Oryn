@@ -6,6 +6,7 @@ use organza::{
     div, text,
 };
 use organza_files::SortKey;
+use oryn_words::{later, tr, translated};
 
 use crate::kit::{Kit, Segments, at, show};
 use crate::message::Message;
@@ -13,12 +14,12 @@ use crate::system;
 use crate::view::{FileView, ICON, Mode, RowHeight, VIEWS, ViewInfo, sort_arrow};
 
 const SORTS: [(&str, SortKey); 3] = [
-    ("Name", SortKey::Name),
-    ("Date", SortKey::Modified),
-    ("Size", SortKey::Size),
+    (later!("Name"), SortKey::Name),
+    (later!("Date"), SortKey::Modified),
+    (later!("Size"), SortKey::Size),
 ];
 
-const HIDDEN: [(&str, bool); 2] = [("Hide", false), ("Show", true)];
+const HIDDEN: [(&str, bool); 2] = [(later!("Hide"), false), (later!("Show"), true)];
 
 /// The View panel: the views, and the options of the one that is on.
 pub(crate) struct ViewPanel {
@@ -54,7 +55,7 @@ impl ViewPanel {
             .zip(&views)
             .map(|(info, slots)| view_tile(kit, info, slots));
         let tiles = div().flex_row().gap(6.).children(tiles);
-        let heights = RowHeight::ALL.map(|(_, row)| Message::RowHeight(row));
+        let heights = RowHeight::ALL.map(Message::RowHeight);
         let sort = SORTS.map(|(_, key)| Message::Sort(key));
         let options = div()
             .flex_col()
@@ -62,20 +63,31 @@ impl ViewPanel {
             .pt(12.)
             .border_t(1.)
             .border_color(kit.colors.line)
-            .child(option(kit, "Icon size", icon_size(kit, view.icon, &size)).slot(&grid))
-            .child(option(kit, "Row height", rows.el(kit, "Row height", heights)).slot(&list))
-            .child(option(kit, "Sort by", sorts.el(kit, "Sort by", sort)))
+            .child(option(kit, tr!("Icon size"), icon_size(kit, view.icon, &size)).slot(&grid))
+            .child(
+                option(
+                    kit,
+                    tr!("Row height"),
+                    rows.el(kit, tr!("Row height"), heights),
+                )
+                .slot(&list),
+            )
             .child(option(
                 kit,
-                "Hidden files",
+                tr!("Sort by"),
+                sorts.el(kit, tr!("Sort by"), sort),
+            ))
+            .child(option(
+                kit,
+                tr!("Hidden files"),
                 hidden.el(
                     kit,
-                    "Hidden files",
+                    tr!("Hidden files"),
                     HIDDEN.map(|(_, on)| Message::ShowHidden(on)),
                 ),
             ));
         let el = kit
-            .panel("View", 14.)
+            .panel(tr!("View"), 14.)
             .role(Role::Dialog)
             .w(Self::WIDTH)
             .p(12.)
@@ -121,19 +133,19 @@ impl ViewPanel {
         ui.set_text(at(&self.size), &format!("{:.0}", view.icon));
         let rows = RowHeight::ALL
             .iter()
-            .map(|&(label, row)| (label.into(), row == view.row));
+            .map(|&row| (row.label().into(), row == view.row));
         self.rows.show(ui, &self.kit, rows);
         let hidden = HIDDEN
             .iter()
-            .map(|&(label, on)| (label.into(), on == view.hidden));
+            .map(|&(label, on)| (translated(label).into(), on == view.hidden));
         self.hidden.show(ui, &self.kit, hidden);
         let sorts = SORTS.iter().map(|&(label, key)| {
             let on = view.sort.key == key;
             (
                 if on {
-                    format!("{label} {}", sort_arrow(view.sort))
+                    format!("{} {}", translated(label), sort_arrow(view.sort))
                 } else {
-                    label.into()
+                    translated(label).into()
                 },
                 on,
             )
@@ -178,7 +190,7 @@ fn view_tile(kit: &Kit, info: &ViewInfo, (tile, tone_slot): &(Slot, Slot)) -> El
         .border_color(colors.line)
         .child(part(quiet).text_color(colors.dim.opacity(0.55)))
         .child(part(tone).slot(tone_slot));
-    kit.control(info.label, Message::Show(info.mode))
+    kit.control(info.mode.label(), Message::Show(info.mode))
         .slot(tile)
         .flex_col()
         .flex_1()
@@ -195,7 +207,7 @@ fn view_tile(kit: &Kit, info: &ViewInfo, (tile, tone_slot): &(Slot, Slot)) -> El
                 .justify_between()
                 .w_full()
                 .px(2.)
-                .child(text(info.label).font_weight(FONT_SEMIBOLD))
+                .child(text(info.mode.label()).font_weight(FONT_SEMIBOLD))
                 .child(text(system::key(info.key)).text_color(colors.dim)),
         )
 }
@@ -225,7 +237,7 @@ fn icon_size(kit: &Kit, size: f32, shown: &Slot) -> El {
                 Message::IconSize((least + share * (most - least)).round()),
             );
         })
-        .access_label("Icon size")
+        .access_label(tr!("Icon size"))
         .w(214.);
     div()
         .flex_row()

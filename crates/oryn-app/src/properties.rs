@@ -53,7 +53,7 @@ pub fn examine(files: &[PathBuf], stop: &AtomicBool, tell: &mut Tell) {
         }
         traits.created = created(file).ok();
         traits.link = link_target(file).map(|(target, there)| {
-            let missing = if there { "" } else { " (missing)" };
+            let missing = if there { "" } else { tr!(" (missing)") };
             format!("{}{missing}", target.display())
         });
     }
@@ -118,7 +118,7 @@ pub fn permit(file: &Path, change: Change, told: &mut Permitted) {
 pub fn permit(file: &Path, change: Change, told: &mut Permitted) {
     let changed = file.symlink_metadata().and_then(|facts| {
         if facts.is_symlink() {
-            return Err(io::Error::other("a link stays as it is"));
+            return Err(io::Error::other(tr!("a link stays as it is")));
         }
         let (old, new) = (bits(&facts), change.of(bits(&facts)));
         if old == new {

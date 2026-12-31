@@ -96,4 +96,9 @@ dependencies = [
  "organza-macos",
  "organza-markdown",
  "organza-widgets",
+ "oryn-words",
 ]
+
+[[package]]
+name = "oryn-words"
+version = "0.1.4"

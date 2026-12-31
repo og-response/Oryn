@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use organza::{El, FONT_SEMIBOLD, GridCell, GridShape, NodeId, Slot, Ui, VirtualGrid, div, text};
 use organza_files::local_time;
+use oryn_words::{later, tr, translated};
 
 use crate::dialog::{self, Bar, note, title};
 use crate::format;
@@ -12,13 +13,13 @@ use crate::kind::kind;
 use crate::kit::{Kit, SMALL, Segments, at, line};
 use crate::message::Message;
 use crate::symbol::{Frame, Symbol};
-use crate::system::TRASH;
+use crate::system::trash;
 use crate::work::{Choice, Clash, Clashes, Facts, Work};
 
 const CHOICES: [(&str, Choice); 3] = [
-    ("Keep both", Choice::KeepBoth),
-    ("Replace", Choice::Replace),
-    ("Skip", Choice::Skip),
+    (later!("Keep both"), Choice::KeepBoth),
+    (later!("Replace"), Choice::Replace),
+    (later!("Skip"), Choice::Skip),
 ];
 /// The width of the choices of a file, the height of its row, and how high the rows get.
 const CHOOSE: f32 = 252.;
@@ -69,21 +70,26 @@ impl ClashDialog {
         let (all, body, bar) = (Segments::new(3), Slot::default(), Bar::default());
         let (taken, count) = (clashes.files.len(), clashes.count);
         let head = match (taken, count) {
-            (1, _) => format!("1 item is already in {}", clashes.to),
-            _ => format!(
-                "{} of {} items are already in {}",
-                format::number(taken),
-                format::number(count),
-                clashes.to
+            (1, _) => tr!("1 item is already in {place}", place = clashes.to),
+            _ => tr!(
+                "{taken} of {count} item is already in {place}",
+                "{taken} of {count} items are already in {place}",
+                count = count,
+                taken = format::number(taken),
+                place = clashes.to,
             ),
         };
-        let verb = if clashes.moves { "move" } else { "copy" };
         let hint = match count - taken {
-            0 => "Choose what happens to each one.".into(),
-            1 => format!("Choose what happens to each one. The other one will {verb} as usual."),
-            free => format!(
-                "Choose what happens to each one. The other {} {verb} as usual.",
-                format::number(free)
+            0 => tr!("Choose what happens to each one.").into(),
+            free if clashes.moves => tr!(
+                "Choose what happens to each one. The other one will move as usual.",
+                "Choose what happens to each one. The other {count} move as usual.",
+                count = free,
+            ),
+            free => tr!(
+                "Choose what happens to each one. The other one will copy as usual.",
+                "Choose what happens to each one. The other {count} copy as usual.",
+                count = free,
             ),
         };
         let choices = CHOICES.map(|(_, choice)| Message::Choose { row: None, choice });
@@ -110,8 +116,8 @@ impl ClashDialog {
                     .items_center()
                     .flex_shrink_0()
                     .gap(12.)
-                    .child(text("For all").text_color(kit.colors.muted))
-                    .child(all.el(kit, "For all files", choices)),
+                    .child(text(tr!("For all")).text_color(kit.colors.muted))
+                    .child(all.el(kit, tr!("For all files"), choices)),
             );
         let half = |words: String| div().flex_1().min_w_0().child(note(kit, &words));
         let columns = div()
@@ -123,8 +129,8 @@ impl ClashDialog {
             .pl(24.)
             // The rows end before the scroll bar, which is 8 wide.
             .pr(32.)
-            .child(half(format!("Coming from {}", clashes.from)))
-            .child(half(format!("Already in {}", clashes.to)))
+            .child(half(tr!("Coming from {place}", place = clashes.from)))
+            .child(half(tr!("Already in {place}", place = clashes.to)))
             .child(div().w(CHOOSE).flex_shrink_0());
         let height = (ROW * taken as f32).min(ROWS);
         let content = div().flex_col().child(head).child(columns).child(
@@ -133,7 +139,7 @@ impl ClashDialog {
                 .h(height)
                 .min_h_0(),
         );
-        let label = "Files with the same name";
+        let label = tr!("Files with the same name");
         let node = dialog::open(ui, kit, label, (960., None), content, &bar);
         bar.focus(ui);
         let rows = VirtualGrid::new(at(&body), GridShape::rows(ROW).padding(24., 0., 0.));
@@ -167,18 +173,20 @@ impl ClashDialog {
     fn show(&mut self, ui: &mut Ui) {
         self.rows.set_count(self.choices.len());
         let same = |choice| self.choices.iter().all(|&chosen| chosen == choice);
-        let words = CHOICES.map(|(label, choice)| (label.into(), same(choice)));
+        let words = CHOICES.map(|(label, choice)| (translated(label).into(), same(choice)));
         self.all.show(ui, &self.kit, words);
         let skipped = self.choices.iter().filter(|c| **c == Choice::Skip).count();
         let go = match self.clashes.count - skipped {
-            0 => "Skip all".into(),
-            count if self.clashes.moves => format!("Move {}", format::items(count)),
-            count => format!("Copy {}", format::items(count)),
+            0 => tr!("Skip all").into(),
+            count if self.clashes.moves => {
+                tr!("Move {count} item", "Move {count} items", count = count)
+            }
+            count => tr!("Copy {count} item", "Copy {count} items", count = count),
         };
         let note = if self.choices.contains(&Choice::Replace) {
-            format!("What is replaced goes to the {TRASH}.")
+            tr!("What is replaced goes to the {trash}.", trash = trash())
         } else {
-            "Keep both adds a number to the new name.".into()
+            tr!("Keep both adds a number to the new name.").into()
         };
         self.bar.show(ui, &self.kit, &go, true, &note, false);
     }
@@ -238,7 +246,7 @@ impl Side {
             words = format!("{words}, {}", format::size(facts.size));
         }
         ui.set_text(at(&self.facts), &words);
-        ui.set_text(at(&self.newer), if newer { "Newer" } else { "" });
+        ui.set_text(at(&self.newer), if newer { tr!("Newer") } else { "" });
         ui.set_opacity(at(&self.whole), if gone { GONE } else { 1. });
     }
 }
@@ -268,7 +276,7 @@ fn row(kit: &Kit) -> (El, Row) {
                 .flex_shrink_0()
                 .flex_row()
                 .justify_end()
-                .child(row.choices.el(kit, "What to do", choices)),
+                .child(row.choices.el(kit, tr!("What to do"), choices)),
         );
     (el, row)
 }
@@ -284,7 +292,7 @@ fn fill(ui: &mut Ui, cell: &GridCell<Row>, kit: &Kit, clash: &Clash, choice: Cho
     row.coming.show(ui, name, coming, newer, skipped, now);
     let replaced = choice == Choice::Replace;
     row.there.show(ui, name, there, older, replaced, now);
-    let words = CHOICES.map(|(label, c)| (label.into(), c == choice));
+    let words = CHOICES.map(|(label, c)| (translated(label).into(), c == choice));
     row.choices.show(ui, kit, words);
     ui.set_access(cell.node, |a| a.label = Some(name.into()));
 }

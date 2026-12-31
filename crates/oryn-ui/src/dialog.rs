@@ -3,6 +3,7 @@
 
 use organza::style::{Display, LengthPercentageAuto};
 use organza::{Color, El, FONT_SEMIBOLD, NodeId, Overlay, Role, Slot, Ui, div, text, text_input};
+use oryn_words::tr;
 
 use crate::clash::ClashDialog;
 use crate::delete::DeleteDialog;
@@ -88,7 +89,7 @@ impl Bar {
             .border_t(1.)
             .border_color(kit.colors.line)
             .child(line("").slot(&self.note).flex_1())
-            .child(button(kit, "Cancel", Message::Cancel).slot(&self.cancel))
+            .child(button(kit, tr!("Cancel"), Message::Cancel).slot(&self.cancel))
             .child(go)
     }
 
@@ -180,14 +181,13 @@ pub(crate) fn open(
 
 /// Asks whether to quit while the host is still at something.
 pub(crate) fn ask_to_quit(ui: &mut Ui, kit: &Kit) -> NodeId {
-    let words = "Quit while Oryn is still working?";
+    let words = tr!("Quit while Oryn is still working?");
     let bar = Bar::default();
-    let content =
-        div().flex_col().gap(8.).p(22.).child(title(words)).child(
-            text("The work stops. What is done by then stays.").text_color(kit.colors.muted),
-        );
+    let content = div().flex_col().gap(8.).p(22.).child(title(words)).child(
+        text(tr!("The work stops. What is done by then stays.")).text_color(kit.colors.muted),
+    );
     let node = open(ui, kit, words, (440., None), content, &bar);
-    bar.show(ui, kit, "Quit", true, "", false);
+    bar.show(ui, kit, tr!("Quit"), true, "", false);
     bar.focus(ui);
     node
 }

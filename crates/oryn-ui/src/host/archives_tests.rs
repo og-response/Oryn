@@ -4,7 +4,7 @@ use super::super::tests::{Room, desk};
 use super::super::{Task, unfinished};
 use super::*;
 use crate::host::shed::{Fake, fake, pack, puts};
-use crate::system::TRASH;
+use crate::system::trash;
 use crate::{Selected, Trouble};
 
 fn with(archives: Fake) -> Desk {
@@ -36,7 +36,10 @@ fn an_archive_goes_into_a_new_folder_beside_it_and_undo_takes_it_away() {
     ];
     assert_eq!(room.all()[..4], there);
     let outcome = desk.work(Task::Undo(outcome.undo));
-    assert_eq!(outcome.words, format!("Undone. The copy is in the {TRASH}"));
+    assert_eq!(
+        outcome.words,
+        format!("Undone. The copy is in the {}", trash())
+    );
     assert_eq!(room.all(), before);
 }
 

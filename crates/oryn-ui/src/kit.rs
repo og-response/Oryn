@@ -5,6 +5,7 @@ use organza::{
     AccessValue, Color, El, FONT_SEMIBOLD, NodeId, Role, Slot, Ui, div, icon as icon_el, point,
     span, text,
 };
+use oryn_words::tr;
 
 use crate::icons::{Glyph, Icons};
 use crate::message::{Inbox, Message};
@@ -344,7 +345,7 @@ impl Tick {
         });
         ui.set_access(at(&self.row), |a| {
             a.value = AccessValue::Toggled(yes);
-            a.help = partly.then(|| "Only some of the files have it".into());
+            a.help = partly.then(|| tr!("Only some of the files have it").into());
         });
     }
 }

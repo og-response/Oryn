@@ -4,6 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use organza::{NodeId, Point, PointerButton, PressEvent, Ui};
+use oryn_words::{tr, translated};
 
 use super::jobs::{IN_FOLDERS, can_change};
 use super::pane::Pick;
@@ -111,7 +112,7 @@ impl Window {
     /// Says why nothing is dragged, if the last press was on a result.
     fn refuse_drag(&mut self, ui: &mut Ui) {
         if self.carry.hold.is_none() && self.pane.open().is_results() {
-            self.jobs.tell(IN_FOLDERS.into());
+            self.jobs.tell(translated(IN_FOLDERS).into());
             self.show_status(ui);
         }
     }
@@ -145,7 +146,7 @@ impl Window {
                 moves: false,
             }),
             None => {
-                self.jobs.tell("Files cannot be put here".into());
+                self.jobs.tell(tr!("Files cannot be put here").into());
                 self.show_status(ui);
             }
         }
@@ -228,9 +229,11 @@ impl Window {
         let words = hold.map(|hold| {
             let what = hold.files.words();
             let moves = ui.modifiers().shift && self.pane.open().archive.is_none();
-            let verb = if moves { "Move" } else { "Copy" };
             match &taker {
-                Some(to) => format!("{verb} {what} to {}", to.label),
+                Some(to) if moves => {
+                    tr!("Move {what} to {place}", what = what, place = to.label)
+                }
+                Some(to) => tr!("Copy {what} to {place}", what = what, place = to.label),
                 None => what,
             }
         });

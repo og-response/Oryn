@@ -1,22 +1,24 @@
 //! Sizes and dates as the window writes them.
 
 use organza_files::local_time;
+pub(crate) use oryn_words::number;
+use oryn_words::{decimal, later, tr, translated};
 
 /// A size in decimal units, as the Finder counts: `973 KB`, `4.6 MB`, `50 MB`.
 pub(crate) fn size(bytes: u64) -> String {
     let bytes = bytes as f64;
-    let scaled = |unit: f64, name: &str| match bytes / unit {
-        v if v >= 9.95 => format!("{v:.0} {name}"),
-        v => format!("{v:.1} {name}"),
+    let scaled = |unit: f64| match bytes / unit {
+        v if v >= 9.95 => format!("{v:.0}"),
+        v => decimal(v),
     };
     if bytes >= 999.5e9 {
-        scaled(1e12, "TB")
+        tr!("{size} TB", size = scaled(1e12))
     } else if bytes >= 999.5e6 {
-        scaled(1e9, "GB")
+        tr!("{size} GB", size = scaled(1e9))
     } else if bytes >= 999.5e3 {
-        scaled(1e6, "MB")
+        tr!("{size} MB", size = scaled(1e6))
     } else if bytes > 0. {
-        format!("{:.0} KB", (bytes / 1e3).max(1.))
+        tr!("{size} KB", size = (bytes / 1e3).max(1.).round())
     } else {
         "–".into()
     }
@@ -24,29 +26,23 @@ pub(crate) fn size(bytes: u64) -> String {
 
 /// A count of things: `1 item`, `12 items`.
 pub fn items(count: usize) -> String {
-    if count == 1 {
-        "1 item".into()
-    } else {
-        format!("{} items", number(count))
-    }
-}
-
-/// A number with a comma after every three digits from the right.
-pub(crate) fn number(n: usize) -> String {
-    let digits = n.to_string();
-    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
-    for (i, digit) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(digit);
-    }
-    out
+    tr!("{count} item", "{count} items", count = count)
 }
 
 const DAY: i64 = 86_400;
 const MONTHS: [&str; 12] = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    later!("Jan"),
+    later!("Feb"),
+    later!("Mar"),
+    later!("Apr"),
+    later!("May"),
+    later!("Jun"),
+    later!("Jul"),
+    later!("Aug"),
+    later!("Sep"),
+    later!("Oct"),
+    later!("Nov"),
+    later!("Dec"),
 ];
 
 /// The days from 1 January 1970 to that of `at`.
@@ -61,17 +57,28 @@ pub(crate) fn date(at: i64, now: i64) -> String {
     let time = format!("{:02}:{:02}", seconds / 3600, seconds / 60 % 60);
     let (that, today) = (day(at), day(now));
     if that == today {
-        return format!("Today, {time}");
+        return tr!("Today, {time}", time = time);
     }
     if that == today - 1 {
-        return format!("Yesterday, {time}");
+        return tr!("Yesterday, {time}", time = time);
     }
     let (year, month, date) = civil(that);
-    let month = MONTHS[month as usize - 1];
+    let month = translated(MONTHS[month as usize - 1]);
     if year == civil(today).0 {
-        format!("{date} {month}, {time}")
+        tr!(
+            "{day} {month}, {time}",
+            day = date,
+            month = month,
+            time = time
+        )
     } else {
-        format!("{date} {month} {year}, {time}")
+        tr!(
+            "{day} {month} {year}, {time}",
+            day = date,
+            month = month,
+            year = year,
+            time = time,
+        )
     }
 }
 
@@ -140,14 +147,6 @@ mod tests {
         assert_eq!(date(0, now), "1 Jan 1970, 00:00");
         assert_eq!(date(-1, now), "31 Dec 1969, 23:59");
         assert_eq!(date(1_709_164_800, now), "29 Feb 2024, 00:00");
-    }
-
-    #[test]
-    fn large_counts_have_commas() {
-        assert_eq!(
-            [0, 999, 1000, 100_000].map(number),
-            ["0", "999", "1,000", "100,000"]
-        );
     }
 
     #[test]

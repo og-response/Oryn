@@ -1,0 +1,195 @@
+use oryn_words::{number, tr};
+
+use crate::system::trash;
+
+#[derive(Clone, Copy, Debug)]
+pub enum Deed<'a> {
+    Copy { to: &'a str },
+    Move { to: &'a str },
+    Extract { to: Option<&'a str> },
+    Throw,
+    Undo,
+}
+
+impl Deed<'_> {
+    pub fn doing(self, count: usize) -> String {
+        match self {
+            Deed::Copy { to } => tr!(
+                "Copying {count} item to {place}",
+                "Copying {count} items to {place}",
+                count = count,
+                place = to,
+            ),
+            Deed::Move { to } => tr!(
+                "Moving {count} item to {place}",
+                "Moving {count} items to {place}",
+                count = count,
+                place = to,
+            ),
+            Deed::Extract { .. } => tr!(
+                "Extracting {count} item",
+                "Extracting {count} items",
+                count = count,
+            ),
+            Deed::Throw => tr!(
+                "Moving {count} item to the {trash}",
+                "Moving {count} items to the {trash}",
+                count = count,
+                trash = trash(),
+            ),
+            Deed::Undo => tr!("Undoing").into(),
+        }
+    }
+
+    pub fn done(self, done: usize, all: usize) -> String {
+        match done {
+            0 => self.nothing().into(),
+            _ if done == all => self.whole(all),
+            _ => self.part(done, all),
+        }
+    }
+
+    pub fn nothing(self) -> &'static str {
+        match self {
+            Deed::Copy { .. } => tr!("Nothing copied"),
+            Deed::Move { .. } | Deed::Throw => tr!("Nothing moved"),
+            Deed::Extract { .. } => tr!("Nothing extracted"),
+            Deed::Undo => tr!("Nothing undone"),
+        }
+    }
+
+    fn whole(self, count: usize) -> String {
+        match self {
+            Deed::Copy { to } => tr!(
+                "Copied {count} item to {place}",
+                "Copied {count} items to {place}",
+                count = count,
+                place = to,
+            ),
+            Deed::Move { to } => tr!(
+                "Moved {count} item to {place}",
+                "Moved {count} items to {place}",
+                count = count,
+                place = to,
+            ),
+            Deed::Extract { to: Some(to) } => tr!(
+                "Extracted {count} item to {place}",
+                "Extracted {count} items to {place}",
+                count = count,
+                place = to,
+            ),
+            Deed::Extract { to: None } => tr!(
+                "Extracted {count} item",
+                "Extracted {count} items",
+                count = count,
+            ),
+            Deed::Throw => tr!(
+                "Moved {count} item to the {trash}",
+                "Moved {count} items to the {trash}",
+                count = count,
+                trash = trash(),
+            ),
+            Deed::Undo => tr!("Undone {count} item", "Undone {count} items", count = count),
+        }
+    }
+
+    fn part(self, done: usize, all: usize) -> String {
+        let done = number(done);
+        match self {
+            Deed::Copy { to } => tr!(
+                "Copied {done} of {count} item to {place}",
+                "Copied {done} of {count} items to {place}",
+                count = all,
+                done = done,
+                place = to,
+            ),
+            Deed::Move { to } => tr!(
+                "Moved {done} of {count} item to {place}",
+                "Moved {done} of {count} items to {place}",
+                count = all,
+                done = done,
+                place = to,
+            ),
+            Deed::Extract { .. } => tr!(
+                "Extracted {done} of {count} item",
+                "Extracted {done} of {count} items",
+                count = all,
+                done = done,
+            ),
+            Deed::Throw => tr!(
+                "Moved {done} of {count} item to the {trash}",
+                "Moved {done} of {count} items to the {trash}",
+                count = all,
+                done = done,
+                trash = trash(),
+            ),
+            Deed::Undo => tr!(
+                "Undone {done} of {count} item",
+                "Undone {done} of {count} items",
+                count = all,
+                done = done,
+            ),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_deed_says_how_far_it_came() {
+        let to = "Work";
+        for (deed, doing, nothing, part, whole) in [
+            (
+                Deed::Copy { to },
+                "Copying 3 items to Work",
+                "Nothing copied",
+                "Copied 1 of 3 items to Work",
+                "Copied 3 items to Work",
+            ),
+            (
+                Deed::Move { to },
+                "Moving 3 items to Work",
+                "Nothing moved",
+                "Moved 1 of 3 items to Work",
+                "Moved 3 items to Work",
+            ),
+            (
+                Deed::Extract { to: None },
+                "Extracting 3 items",
+                "Nothing extracted",
+                "Extracted 1 of 3 items",
+                "Extracted 3 items",
+            ),
+            (
+                Deed::Undo,
+                "Undoing",
+                "Nothing undone",
+                "Undone 1 of 3 items",
+                "Undone 3 items",
+            ),
+        ] {
+            assert_eq!(deed.doing(3), doing);
+            assert_eq!(
+                [0, 1, 3].map(|done| deed.done(done, 3)),
+                [nothing, part, whole]
+            );
+        }
+        let one = Deed::Extract { to: Some(to) };
+        assert_eq!(one.done(1, 1), "Extracted 1 item to Work");
+        let trash = trash();
+        assert_eq!(
+            Deed::Throw.doing(1),
+            format!("Moving 1 item to the {trash}")
+        );
+        assert_eq!(
+            [0, 1, 2].map(|done| Deed::Throw.done(done, 2)),
+            [
+                "Nothing moved".to_string(),
+                format!("Moved 1 of 2 items to the {trash}"),
+                format!("Moved 2 items to the {trash}"),
+            ]
+        );
+    }
+}

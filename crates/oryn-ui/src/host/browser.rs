@@ -18,6 +18,7 @@ use crate::{
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
+use oryn_words::tr;
 
 use super::packed::{self, Shelf, Taken};
 use super::picture::{at_once, bring};
@@ -245,7 +246,7 @@ impl Browser {
     fn set(&mut self, ui: &mut Ui, setting: Setting) {
         let kept = match &self.set {
             Some(set) => set(&setting),
-            None => Err("This window does not keep it".into()),
+            None => Err(tr!("This window does not keep it").into()),
         };
         let trouble = kept.err();
         if trouble.is_none() {
@@ -257,7 +258,7 @@ impl Browser {
                 Setting::PanePaths(on) => self.settings.pane_paths = on,
             }
         }
-        let trouble = trouble.map(|why| format!("The setting stays as it was. {why}"));
+        let trouble = trouble.map(|why| tr!("The setting stays as it was. {why}", why = why));
         self.window
             .set_settings(ui, self.settings.clone(), trouble.as_deref());
     }
@@ -325,8 +326,8 @@ impl Browser {
 
     fn offer(&mut self, ui: &mut Ui, update: Update) {
         let word = match &update {
-            Update::Newer(newer) => Some(format!("Update to {}", newer.version)),
-            Update::Ready(_) => Some("Restart to update".into()),
+            Update::Newer(newer) => Some(tr!("Update to {version}", version = newer.version)),
+            Update::Ready(_) => Some(tr!("Restart to update").into()),
             Update::None | Update::Getting => None,
         };
         self.update = update;
@@ -336,7 +337,10 @@ impl Browser {
     fn go_on_with_update(&mut self, ui: &mut Ui) {
         match std::mem::take(&mut self.update) {
             Update::Newer(newer) => {
-                let words = format!("Getting Oryn {}. You can go on working", newer.version);
+                let words = tr!(
+                    "Getting Oryn {version}. You can go on working",
+                    version = newer.version,
+                );
                 self.offer(ui, Update::Getting);
                 self.window.say(ui, words);
                 self.outbox.start(move |_| {
@@ -346,7 +350,7 @@ impl Browser {
             }
             Update::Ready(app) if self.is_busy() => {
                 self.update = Update::Ready(app);
-                let words = "Oryn is still working. Restart it when that is done";
+                let words = tr!("Oryn is still working. Restart it when that is done");
                 self.window.say(ui, words);
             }
             Update::Ready(app) => self.leaves = Some(Leave::Restart(app)),
@@ -358,7 +362,7 @@ impl Browser {
         if !work.is_whole() {
             return self
                 .window
-                .say(ui, "Nothing was done, as the folder is not known");
+                .say(ui, tr!("Nothing was done, as the folder is not known"));
         }
         let task = match work {
             Work::Open(files) => return self.open(&files),
@@ -414,7 +418,7 @@ impl Browser {
             Work::Paste { folder, moves } => {
                 let files = ui.copied_files();
                 if files.is_empty() {
-                    return self.window.say(ui, "There are no files to paste");
+                    return self.window.say(ui, tr!("There are no files to paste"));
                 }
                 let cut = std::mem::take(&mut self.cut) == files;
                 Task::Put {
@@ -462,7 +466,7 @@ impl Browser {
     fn search(&mut self, ui: &mut Ui, ticket: u32, search: &Search) {
         let hunt = match &self.find {
             Some(find) => find(search),
-            None => Err("This window does not search".into()),
+            None => Err(tr!("This window does not search").into()),
         };
         let hunt = match hunt {
             Ok(hunt) => hunt,
@@ -495,7 +499,7 @@ impl Browser {
         let shown = self.pins.clone().unwrap_or_else(usual);
         let pinned = match &self.pin {
             Some(pin) => pin(folder, on, &shown),
-            None => Err("This window does not keep them".into()),
+            None => Err(tr!("This window does not keep them").into()),
         };
         let words = match pinned {
             Ok(pins) => {
@@ -504,12 +508,12 @@ impl Browser {
                 let name = folder.file_name().unwrap_or(folder.as_os_str());
                 let name = name.to_string_lossy();
                 if on {
-                    format!("Added {name} to Favourites")
+                    tr!("Added {name} to Favourites", name = name)
                 } else {
-                    format!("Removed {name} from Favourites")
+                    tr!("Removed {name} from Favourites", name = name)
                 }
             }
-            Err(why) => format!("The Favourites stay as they were. {why}"),
+            Err(why) => tr!("The Favourites stay as they were. {why}", why = why),
         };
         self.window.say(ui, words);
     }
@@ -517,14 +521,14 @@ impl Browser {
     fn tag(&mut self, ui: &mut Ui, files: &Selected, tag: &str, on: bool) {
         let tagged = match &self.tags {
             Some(tags) => tags.set(&files.paths(), tag, on),
-            None => Err("This window does not keep them".into()),
+            None => Err(tr!("This window does not keep them").into()),
         };
         match tagged {
             Ok(tags) => {
                 self.tags_asked += 1;
                 self.show_tags(ui, self.tags_asked, tags);
             }
-            Err(why) => (self.window).say(ui, format!("The tags stay as they were. {why}")),
+            Err(why) => (self.window).say(ui, tr!("The tags stay as they were. {why}", why = why)),
         }
     }
 
@@ -566,7 +570,7 @@ impl Browser {
 
     fn open(&self, files: &Selected) {
         let (outbox, paths) = (self.outbox.clone(), files.paths());
-        let words = format!("Cannot open {}", files.words());
+        let words = files.words();
         let (archives, shelf) = (self.archives.clone(), self.shelf());
         thread::spawn(move || {
             let packed = archives.and_then(|archives| {
@@ -577,7 +581,11 @@ impl Browser {
             let opened = paths
                 .and_then(|paths| organza_files::open(&paths).map_err(|error| error.to_string()));
             if let Err(why) = opened {
-                outbox.send(Answer::Closed(format!("{words}: {why}")));
+                outbox.send(Answer::Closed(tr!(
+                    "Cannot open {what}: {why}",
+                    what = words,
+                    why = why
+                )));
             }
         });
     }
@@ -594,9 +602,11 @@ impl Browser {
 
     fn compare(&mut self, ui: &mut Ui, files: &[Place; 2]) {
         let Some(compare) = self.compare.clone() else {
-            return self.window.say(ui, "This window does not compare files");
+            return self
+                .window
+                .say(ui, tr!("This window does not compare files"));
         };
-        self.window.say(ui, "Comparing two files");
+        self.window.say(ui, tr!("Comparing two files"));
         let files = files.each_ref().map(Place::path);
         let with = self.settings.compare.clone();
         self.outbox
@@ -679,7 +689,7 @@ impl Browser {
             let path = Path::new(&request.folder).join(&request.file);
             let look = |path: &Path| match &read {
                 Some(read) => contents(read, path, request.way, request.room),
-                None => Err("This window does not read files".into()),
+                None => Err(tr!("This window does not read files").into()),
             };
             let packed = archives.and_then(|archives| {
                 let file = packed::inside(&*archives, std::slice::from_ref(&path))?;
@@ -704,7 +714,7 @@ impl Browser {
             let mut tell = |found| outbox.send(Answer::Examined(ticket, found));
             match examine {
                 Some(examine) => examine(&files.paths(), &stop, &mut tell),
-                None => tell(Err("This window knows no more about files".into())),
+                None => tell(Err(tr!("This window knows no more about files").into())),
             }
         });
     }
@@ -758,7 +768,10 @@ impl Browser {
             Answer::Looked(found) => self.looked(ui, found),
             Answer::Installed(newer, Ok(app)) => {
                 self.offer(ui, Update::Ready(app));
-                let words = format!("Oryn {} is in place. Restart to use it", newer.version);
+                let words = tr!(
+                    "Oryn {version} is in place. Restart to use it",
+                    version = newer.version,
+                );
                 self.window.say(ui, words);
             }
             Answer::Installed(newer, Err(why)) => {
@@ -768,7 +781,8 @@ impl Browser {
                     Update::None
                 };
                 self.offer(ui, again);
-                self.window.say(ui, format!("Oryn is not updated. {why}"));
+                self.window
+                    .say(ui, tr!("Oryn is not updated. {why}", why = why));
             }
             Answer::Disks(disks) => {
                 self.disks = disks;
@@ -863,7 +877,7 @@ pub fn home() -> PathBuf {
 
 pub fn list(path: &Path) -> Result<Folder, String> {
     let entries = organza_files::list(path, |_| true)
-        .map_err(|e| format!("Cannot open {}: {e}", path.display()))?;
+        .map_err(|e| tr!("Cannot open {what}: {why}", what = path.display(), why = e))?;
     Ok(Folder {
         trail: trail(path),
         entries,
@@ -893,9 +907,9 @@ fn find(path: &str, at: impl Fn(&str) -> Result<FoundPath, String>) -> Result<Fo
 
 fn folder_at(path: &str) -> Result<FoundPath, String> {
     let path = whole(path)?;
-    let cannot = |error| cannot_open(&error, "There is no such folder.");
+    let cannot = |error| cannot_open(&error, tr!("There is no such folder."));
     if !path.metadata().map_err(cannot)?.is_dir() {
-        return Err("This is a file, not a folder.".into());
+        return Err(tr!("This is a file, not a folder.").into());
     }
     Ok(tidy(&path).map_err(cannot)?.into())
 }
@@ -905,7 +919,7 @@ fn shown_at(path: &str, archives: Option<&dyn Archives>) -> Result<FoundPath, St
     if let Some(found) = archives.and_then(|archives| packed::find(archives, &path)) {
         return found;
     }
-    let cannot = |error| cannot_open(&error, "There is no such folder or file.");
+    let cannot = |error| cannot_open(&error, tr!("There is no such folder or file."));
     let facts = path.metadata().or_else(|_| path.symlink_metadata());
     let folder = facts.map_err(cannot)?.is_dir();
     let name = path.file_name();
@@ -933,16 +947,16 @@ fn whole(path: &str) -> Result<PathBuf, String> {
         return Ok(path);
     }
     Err(if WINDOWS {
-        r"Write the whole path, such as C:\Work.".into()
+        tr!(r"Write the whole path, such as C:\Work.").into()
     } else {
-        "Write the whole path, starting with / or ~.".into()
+        tr!("Write the whole path, starting with / or ~.").into()
     })
 }
 
 fn cannot_open(error: &io::Error, none: &str) -> String {
     match error.kind() {
         ErrorKind::NotFound | ErrorKind::NotADirectory => none.into(),
-        _ => format!("Cannot open this folder: {}", why(error)),
+        _ => tr!("Cannot open this folder: {why}", why = why(error)),
     }
 }
 
@@ -1022,7 +1036,7 @@ fn root_name(root: &Path) -> String {
     let own = root.to_string_lossy();
     match own.trim_end_matches(std::path::MAIN_SEPARATOR) {
         "" if MAC => "Macintosh HD".into(),
-        "" => "File System".into(),
+        "" => tr!("File System").into(),
         own => own.into(),
     }
 }
@@ -1072,16 +1086,16 @@ fn places(pins: Option<&[PathBuf]>, disks: &[(String, PathBuf)], tags: &[Tag]) -
         None => usual.iter().map(|(_, path)| pin(path)).collect(),
     };
     let mut groups = vec![
-        group("", vec![place(PlaceKind::Home, "Home", &home)]),
-        group("Favourites", pinned),
+        group("", vec![place(PlaceKind::Home, tr!("Home"), &home)]),
+        group(tr!("Favourites"), pinned),
         group(
-            "Disks and servers",
+            tr!("Disks and servers"),
             disks
                 .iter()
                 .map(|(name, path)| place(PlaceKind::Disk, name, path))
                 .collect(),
         ),
-        group("Tags", tags.iter().map(of_tag).collect()),
+        group(tr!("Tags"), tags.iter().map(of_tag).collect()),
     ];
     groups.retain(|group| !group.places.is_empty());
     groups

@@ -11,14 +11,15 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use super::packed::inside;
 use super::{Archives, KeepTags, Permit, Tagged};
 use crate::format::number;
-use crate::system::{TRASH, folded};
-use crate::{
-    Change, Choice, Clash, Clashes, Facts, Outcome, Packing, Selected, Trouble, Troubles, items,
-};
+use crate::system::{folded, trash};
+use crate::{Change, Choice, Clash, Clashes, Facts, Outcome, Packing, Selected, Trouble, Troubles};
 use organza_files::{FileId, Moved};
+use oryn_words::tr;
 
 #[path = "archives.rs"]
 mod archives;
+#[path = "deed.rs"]
+mod deed;
 #[path = "delete.rs"]
 mod delete;
 #[path = "past.rs"]
@@ -34,6 +35,7 @@ pub mod unfinished;
 #[path = "worker.rs"]
 mod worker;
 
+use deed::Deed;
 use past::{History, Step};
 use unfinished::{Mark, Notes};
 pub use worker::Worker;
@@ -173,26 +175,23 @@ impl Count {
     }
 
     fn left(&mut self, path: &Path, why: &str) {
-        let words = format!("the original could not be removed. {why}");
+        let words = tr!("the original could not be removed. {why}", why = why);
         self.say(path, &words);
     }
 
-    fn words(&self, done: &str, to: &str, all: usize) -> String {
-        let words = if self.done == all {
-            format!("{done} {}{to}", items(all))
-        } else if self.done == 0 {
-            format!("Nothing {}", done.to_lowercase())
-        } else {
-            format!("{done} {} of {}{to}", self.done, items(all))
-        };
-        self.with_reason(words)
+    fn words(&self, deed: Deed, all: usize) -> String {
+        self.with_reason(deed.done(self.done, all))
     }
 
     fn with_reason(&self, mut words: String) -> String {
         if let Some(Trouble { path, why }) = self.troubles.list.first() {
             words = format!("{words}. {}: {why}", name_of(Path::new(path)));
             if self.troubles.count > 1 {
-                words = format!("{words}, and {} more", number(self.troubles.count - 1));
+                words = tr!(
+                    "{words}, and {more} more",
+                    words = words,
+                    more = number(self.troubles.count - 1),
+                );
             }
         }
         words
@@ -239,27 +238,26 @@ impl Desk {
         if let Some(packed) = archives.and_then(|archives| inside(archives, &files)) {
             return self.take_out(&packed, to);
         }
-        let (doing, did) = if moves {
-            ("Moving", "Moved")
+        let label = name_of(to);
+        let deed = if moves {
+            Deed::Move { to: &label }
         } else {
-            ("Copying", "Copied")
+            Deed::Copy { to: &label }
         };
         if moves {
             files.retain(|file| !is_in(file, to));
         }
         let all = files.len();
         if all == 0 {
-            return says(format!("Nothing {}", did.to_lowercase()));
+            return says(deed.nothing().into());
         }
         let from = files[0].parent().map(name_of).unwrap_or_default();
         let Some(mut choices) = self.choose(&files, from, to, moves) else {
-            return says(format!("Nothing {}", did.to_lowercase()));
+            return says(deed.nothing().into());
         };
         files.retain(|file| choices.get(file) != Some(&Choice::Skip));
         let chosen = files.len();
-        let label = name_of(to);
-        let words = format!("{doing} {} to {label}", items(chosen));
-        let mut progress = self.progress(words, 0);
+        let mut progress = self.progress(deed.doing(chosen), 0);
         let writes = |file: &PathBuf| !moves || !is_same_disk(file, to);
         let mut size = |file| if writes(file) { progress.size(file) } else { 0 };
         let sizes: Vec<u64> = files.iter().map(&mut size).collect();
@@ -295,7 +293,7 @@ impl Desk {
             progress.done += size;
         }
         let outcome = Outcome {
-            words: count.words(did, &format!(" to {label}"), chosen),
+            words: count.words(deed, chosen),
             made: selected(to, made),
             troubles: count.troubles,
             ..Outcome::default()
@@ -351,7 +349,7 @@ impl Desk {
         let name = file.file_name().ok_or(ErrorKind::InvalidInput)?;
         let folder = fs::symlink_metadata(file)?.is_dir();
         if folder && holds(file, to) {
-            return Err(io::Error::other("a folder cannot go into itself"));
+            return Err(io::Error::other(tr!("a folder cannot go into itself")));
         }
         let mut put = |target: &Path| {
             let told = &mut |bytes| progress.at(bytes);
@@ -364,7 +362,9 @@ impl Desk {
         let target = to.join(name);
         let old = if choice == Choice::Replace && facts(&target).is_ok() {
             if holds(&target, file) {
-                return Err(io::Error::other("it is in the folder it would replace"));
+                return Err(io::Error::other(tr!(
+                    "it is in the folder it would replace"
+                )));
             }
             let before = as_written(&target);
             Some((before, (self.trash)(&target)?))
@@ -381,9 +381,10 @@ impl Desk {
             (Err(error), Some((before, now))) => {
                 return Err(match organza_files::rename(now, before) {
                     Ok(()) => error,
-                    Err(_) => io::Error::other(format!(
-                        "{}. The file that it was to replace is in the {TRASH}",
-                        why(&error)
+                    Err(_) => io::Error::other(tr!(
+                        "{why}. The file that it was to replace is in the {trash}",
+                        why = why(&error),
+                        trash = trash(),
                     )),
                 });
             }
@@ -392,7 +393,11 @@ impl Desk {
         if let Moved::Left(error) = moved {
             let mut left = why(&error);
             if old.is_some() {
-                left.push_str(&format!(". The file that was replaced is in the {TRASH}"));
+                left = tr!(
+                    "{why}. The file that was replaced is in the {trash}",
+                    why = left,
+                    trash = trash(),
+                );
             }
             return Ok(Put {
                 path,
@@ -425,26 +430,37 @@ impl Desk {
         match fs::create_dir(&path) {
             Ok(()) => {
                 let outcome = Outcome {
-                    words: format!("Made the folder {name}"),
+                    words: tr!("Made the folder {name}", name = name),
                     made: selected(folder, vec![name.into()]),
                     ..Outcome::default()
                 };
                 self.keep(vec![Step::Folder(path)], false, outcome)
             }
-            Err(error) => says(format!("Cannot make {name}: {}", why(&error))),
+            Err(error) => says(tr!(
+                "Cannot make {name}: {why}",
+                name = name,
+                why = why(&error)
+            )),
         }
     }
 
     fn rename(&self, folder: &Path, names: Vec<(String, String)>) -> Outcome {
         let all = names.len();
-        let mut progress = self.progress(format!("Renaming {}", items(all)), all as u64);
+        let mut progress = self.progress(
+            tr!(
+                "Renaming {count} item",
+                "Renaming {count} items",
+                count = all
+            ),
+            all as u64,
+        );
         let mut steps = Vec::new();
         match rename_all(folder, &names, &mut steps, &mut progress) {
             Ok(()) => {
                 let outcome = Outcome {
                     words: match &names[..] {
-                        [(old, new)] => format!("Renamed {old} to {new}"),
-                        _ => format!("Renamed {}", items(all)),
+                        [(old, new)] => tr!("Renamed {old} to {new}", old = old, new = new),
+                        _ => tr!("Renamed {count} item", "Renamed {count} items", count = all),
                     },
                     made: selected(folder, names.into_iter().map(|(_, new)| new).collect()),
                     ..Outcome::default()
@@ -461,9 +477,13 @@ impl Desk {
                     }
                 }
                 left.reverse();
-                let mut words = "Nothing renamed".to_string();
+                let mut words = tr!("Nothing renamed").to_string();
                 if !left.is_empty() {
-                    words = format!("{} kept a new name", items(left.len()));
+                    words = tr!(
+                        "{count} item kept a new name",
+                        "{count} items kept a new name",
+                        count = left.len(),
+                    );
                 }
                 if error.kind() != ErrorKind::Interrupted {
                     words = format!("{words}. {name}: {}", why(&error));
@@ -474,8 +494,7 @@ impl Desk {
     }
 
     fn throw(&self, files: &[PathBuf]) -> Outcome {
-        let words = format!("Moving {} to the {TRASH}", items(files.len()));
-        let mut progress = self.progress(words, files.len() as u64);
+        let mut progress = self.progress(Deed::Throw.doing(files.len()), files.len() as u64);
         let (mut count, mut steps) = (Count::default(), Vec::new());
         for file in files {
             if !progress.at(0) {
@@ -494,7 +513,7 @@ impl Desk {
             progress.done += 1;
         }
         let outcome = Outcome {
-            words: count.words("Moved", &format!(" to the {TRASH}"), files.len()),
+            words: count.words(Deed::Throw, files.len()),
             troubles: count.troubles,
             ..Outcome::default()
         };
@@ -710,12 +729,12 @@ fn says(words: String) -> Outcome {
 
 pub fn why(error: &io::Error) -> String {
     let words = match error.kind() {
-        ErrorKind::NotFound => "it is not there any more",
-        ErrorKind::PermissionDenied => "there is no permission for it",
-        ErrorKind::AlreadyExists => "the name is taken",
-        ErrorKind::StorageFull => "the disk is full",
-        ErrorKind::DirectoryNotEmpty => "there is something new in it",
-        ErrorKind::ReadOnlyFilesystem => "the disk cannot be written to",
+        ErrorKind::NotFound => tr!("it is not there any more"),
+        ErrorKind::PermissionDenied => tr!("there is no permission for it"),
+        ErrorKind::AlreadyExists => tr!("the name is taken"),
+        ErrorKind::StorageFull => tr!("the disk is full"),
+        ErrorKind::DirectoryNotEmpty => tr!("there is something new in it"),
+        ErrorKind::ReadOnlyFilesystem => tr!("the disk cannot be written to"),
         _ => {
             let words = error.to_string();
             let end = words.find(" (os error").unwrap_or(words.len());

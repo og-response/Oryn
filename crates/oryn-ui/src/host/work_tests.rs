@@ -287,7 +287,7 @@ fn files_are_copied_and_the_copies_go_again() {
     let copies = ["Work/Set/", "Work/Set/b.txt=Set/b.txt", "Work/a.txt=a.txt"];
     assert_eq!(room.all()[3..6], copies.map(String::from));
     let outcome = desk.work(Task::Undo(None));
-    let right = format!("Undone. The copies are in the {TRASH}");
+    let right = format!("Undone. The copies are in the {}", trash());
     assert_eq!((outcome.words, outcome.undo), (right, None));
     assert_eq!((room.all(), room.trashed()), (before, 2));
     assert_eq!(
@@ -470,7 +470,10 @@ fn a_new_folder_and_the_trash_can_be_taken_back() {
     let outcome = desk.work(folder("a.txt"));
     assert_eq!(outcome.words, "Cannot make a.txt: the name is taken");
     let outcome = desk.work(Task::Trash(room.paths(&["a.txt", "gone", "b.txt"])));
-    let right = format!("Moved 2 of 3 items to the {TRASH}. gone: it is not there any more");
+    let right = format!(
+        "Moved 2 of 3 items to the {}. gone: it is not there any more",
+        trash()
+    );
     assert_eq!(outcome.words, right);
     assert_eq!(room.all(), ["Ёлка/"]);
     room.write("a.txt", "other");

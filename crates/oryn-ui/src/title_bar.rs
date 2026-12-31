@@ -3,6 +3,7 @@ use std::rc::Rc;
 
 use organza::style::Display;
 use organza::{Color, El, NodeId, Role, Slot, Ui, div};
+use oryn_words::tr;
 
 use crate::header::ROW;
 use crate::icons::Glyph;
@@ -122,7 +123,7 @@ impl Captions {
             .flex_row()
             .text_color(kit.colors.muted)
             .child(
-                button(kit, "Minimize", |ui, _| ui.minimize_window())
+                button(kit, tr!("Minimize"), |ui, _| ui.minimize_window())
                     .child(kit.icon(Glyph::Minimize, PICTURE)),
             )
             .child(
@@ -132,7 +133,7 @@ impl Captions {
                     .children(pictures),
             )
             .child(
-                button(kit, "Close window", |ui, _| ui.close_window())
+                button(kit, tr!("Close window"), |ui, _| ui.close_window())
                     .hover_bg(CLOSE)
                     .active_bg(CLOSE_PRESSED)
                     .hover_text_color(Color::WHITE)
@@ -156,7 +157,11 @@ impl Maximize {
 }
 
 fn name(maximized: bool) -> &'static str {
-    if maximized { "Restore" } else { "Maximize" }
+    if maximized {
+        tr!("Restore")
+    } else {
+        tr!("Maximize")
+    }
 }
 
 fn button(kit: &Kit, label: &str, act: impl FnMut(&mut Ui, NodeId) + 'static) -> El {

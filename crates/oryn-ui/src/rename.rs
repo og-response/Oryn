@@ -4,9 +4,9 @@ use organza::{
     Color, El, FONT_SEMIBOLD, GridCell, GridShape, NodeId, Slot, Ui, VirtualGrid, div, span, text,
 };
 use organza_files::Listing;
+use oryn_words::{later, tr, translated};
 
 use crate::dialog::{self, Bar, field, labelled, note, title, typed};
-use crate::format;
 use crate::kind::{Kind, kind};
 use crate::kit::{Kit, Segments, at, line};
 use crate::message::Message;
@@ -25,9 +25,9 @@ pub(crate) enum Letters {
 
 impl Letters {
     const ALL: [(&str, Letters); 3] = [
-        ("As is", Letters::AsIs),
-        ("lower", Letters::Lower),
-        ("UPPER", Letters::Upper),
+        (later!("As is"), Letters::AsIs),
+        (later!("lower"), Letters::Lower),
+        (later!("UPPER"), Letters::Upper),
     ];
 }
 
@@ -136,6 +136,10 @@ pub(crate) struct RenameDialog {
     bar: Bar,
 }
 
+fn rename_words(count: usize) -> String {
+    tr!("Rename {count} item", "Rename {count} items", count = count)
+}
+
 impl RenameDialog {
     /// Asks for other names for `chosen`, entries of the folder at `folder`.
     /// The names of its other files are `taken`.
@@ -157,8 +161,8 @@ impl RenameDialog {
             .collect();
         let (fields, letters, bar) = (<[Slot; 3]>::default(), Segments::new(3), Bar::default());
         let body = Slot::default();
-        let words = format!("Rename {}", format::items(files.len()));
-        let labels = ["Find", "Replace with", "Add before the name"];
+        let words = rename_words(files.len());
+        let labels = [tr!("Find"), tr!("Replace with"), tr!("Add before the name")];
         let inputs = labels
             .iter()
             .zip(&fields)
@@ -173,7 +177,7 @@ impl RenameDialog {
         };
         let number = widgets
             .switch(false, move |ui, on| inbox.send(ui, Message::Number(on)))
-            .access_label("Number the files");
+            .access_label(tr!("Number the files"));
         let form = div()
             .w(304.)
             .flex_shrink_0()
@@ -186,15 +190,15 @@ impl RenameDialog {
             .children(inputs)
             .child(labelled(
                 kit,
-                "Letters",
-                letters.el(kit, "Letters", messages),
+                tr!("Letters"),
+                letters.el(kit, tr!("Letters"), messages),
             ))
             .child(
                 div()
                     .flex_row()
                     .items_center()
                     .justify_between()
-                    .child(text("Number the files").access_hidden())
+                    .child(text(tr!("Number the files")).access_hidden())
                     .child(number),
             );
         let head = |words| div().flex_1().min_w_0().child(note(kit, words));
@@ -213,8 +217,8 @@ impl RenameDialog {
                     .pl(22.)
                     // The rows end before the scroll bar, which is 8 wide.
                     .pr(30.)
-                    .child(head("Now"))
-                    .child(head("After")),
+                    .child(head(tr!("Now")))
+                    .child(head(tr!("After"))),
             )
             .child(
                 kit.widgets
@@ -223,7 +227,7 @@ impl RenameDialog {
                     .min_h_0(),
             );
         let content = div().flex_row().child(form).child(table);
-        let node = dialog::open(ui, kit, "Rename", (900., Some(520.)), content, &bar);
+        let node = dialog::open(ui, kit, tr!("Rename"), (900., Some(520.)), content, &bar);
         ui.focus(at(&fields[0]));
         let rows = VirtualGrid::new(at(&body), GridShape::rows(40.).padding(22., 0., 12.));
         let mut dialog = RenameDialog {
@@ -251,17 +255,20 @@ impl RenameDialog {
         self.rule.before = typed(ui, before);
         self.plan = plan(&self.rule, &self.files, &self.taken);
         let on = self.rule.letters;
-        let words = Letters::ALL.map(|(label, letters)| (label.into(), letters == on));
+        let words = Letters::ALL.map(|(label, letters)| (translated(label).into(), letters == on));
         self.letters.show(ui, &self.kit, words);
         self.rows.set_count(self.files.len());
         let (bad, count) = (self.plan.bad, self.plan.names.len());
         let note = match (bad, count) {
-            (0, 0) => "Nothing changes yet.".into(),
-            (0, _) => "Undo brings the old names back.".into(),
-            (1, _) => "1 item would get a name that is taken or not allowed.".into(),
-            _ => format!("{bad} items would get a name that is taken or not allowed."),
+            (0, 0) => tr!("Nothing changes yet.").into(),
+            (0, _) => tr!("Undo brings the old names back.").into(),
+            _ => tr!(
+                "{count} item would get a name that is taken or not allowed.",
+                "{count} items would get a name that is taken or not allowed.",
+                count = bad,
+            ),
         };
-        let go = format!("Rename {}", format::items(count));
+        let go = rename_words(count);
         let works = bad == 0 && count > 0;
         self.bar.show(ui, &self.kit, &go, works, &note, bad > 0);
     }

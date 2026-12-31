@@ -5,6 +5,7 @@ use std::borrow::Cow;
 
 use organza::style::Display;
 use organza::{Color, El, FONT_SEMIBOLD, Role, Slot, Ui, div, text};
+use oryn_words::tr;
 
 use crate::folder::Open;
 use crate::format;
@@ -12,7 +13,7 @@ use crate::header::Look;
 use crate::kit::{Kit, at, line, show};
 use crate::message::Message;
 use crate::results::Results;
-use crate::system::TRASH;
+use crate::system::trash;
 
 /// What can be done about the last thing.
 #[derive(Clone, Copy, Default)]
@@ -72,13 +73,13 @@ impl Status {
         let actions = div()
             .slot(&self.actions)
             .role(Role::Group)
-            .access_label("Selected files")
+            .access_label(tr!("Selected files"))
             .flex_row()
             .flex_shrink_0()
             .gap(2.)
-            .child(kit.text_button("Open", "", Message::Open))
+            .child(kit.text_button(tr!("Open"), "", Message::Open))
             .child(
-                kit.text_button("Show in Folder", "", Message::ShowInFolder)
+                kit.text_button(tr!("Show in Folder"), "", Message::ShowInFolder)
                     .slot(&self.show)
                     .hidden(),
             )
@@ -88,12 +89,12 @@ impl Status {
                         .slot(&self.more)
                         .flex_row()
                         .gap(2.)
-                        .child(kit.text_button("Rename", "F2", Message::Rename))
-                        .child(kit.text_button(TRASH, "F8", Message::Trash)),
+                        .child(kit.text_button(tr!("Rename"), "F2", Message::Rename))
+                        .child(kit.text_button(trash(), "F8", Message::Trash)),
                 ),
             )
             .child(
-                kit.text_button("Clear", "", Message::ClearSelection)
+                kit.text_button(tr!("Clear"), "", Message::ClearSelection)
                     .text_color(kit.colors.muted),
             )
             .hidden();
@@ -118,10 +119,18 @@ impl Status {
             .border_t(1.)
             .border_color(kit.colors.line)
             .child(line("").slot(&self.words).flex_1().tabular_numbers())
-            .child(offer("Show all", Message::ShowTroubles, &self.troubles))
-            .child(offer("Undo", Message::UndoThis, &self.undo))
-            .child(offer("Stop", Message::Stop, &self.stop))
-            .child(offer("Stop search", Message::StopSearch, &self.stop_search))
+            .child(offer(
+                tr!("Show all"),
+                Message::ShowTroubles,
+                &self.troubles,
+            ))
+            .child(offer(tr!("Undo"), Message::UndoThis, &self.undo))
+            .child(offer(tr!("Stop"), Message::Stop, &self.stop))
+            .child(offer(
+                tr!("Stop search"),
+                Message::StopSearch,
+                &self.stop_search,
+            ))
             .child(actions)
             .child(update)
     }
@@ -158,10 +167,10 @@ impl Status {
             open.selection.size(),
         );
         let selected = || {
-            format!(
-                "{} of {} selected",
-                format::number(count),
-                format::number(all)
+            tr!(
+                "{some} of {all} selected",
+                some = format::number(count),
+                all = format::number(all),
             )
         };
         let words = match &says {

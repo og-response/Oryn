@@ -1,10 +1,11 @@
 //! What the context menus hold.
 
 use organza::{Key, Menu, MenuItem, Point};
+use oryn_words::tr;
 
 use crate::folder::Place;
 use crate::message::{Inbox, Message};
-use crate::system::{MAC, TRASH};
+use crate::system::{MAC, trash};
 use crate::view::{HIDDEN, Mode};
 
 /// The key that deletes for good, as the Finder and the Explorer have it.
@@ -28,22 +29,24 @@ pub(crate) fn files(
     tags: Option<Point>,
 ) -> Menu {
     let item = |title, key, message| item(inbox, title, key, message);
-    let menu = Menu::new("Selected files")
-        .item(item("Open", "enter", Message::Open))
-        .item(item("Quick View", "f3", Message::QuickView))
+    let menu = Menu::new(tr!("Selected files"))
+        .item(item(tr!("Open"), "enter", Message::Open))
+        .item(item(tr!("Quick View"), "f3", Message::QuickView))
         .separator()
-        .item(item("Copy to…", "f5", Message::Send { moves: false }))
-        .item(item("Move to…", "f6", Message::Send { moves: true }))
-        .item(item("Copy", "cmd-c", Message::Copy { moves: false }));
+        .item(item(tr!("Copy to…"), "f5", Message::Send { moves: false }))
+        .item(item(tr!("Move to…"), "f6", Message::Send { moves: true }))
+        .item(item(tr!("Copy"), "cmd-c", Message::Copy { moves: false }));
     // The Finder has none for files: there Paste says whether they move.
     let menu = if MAC {
         menu
     } else {
-        menu.item(item("Cut", "cmd-x", Message::Copy { moves: true }))
+        menu.item(item(tr!("Cut"), "cmd-x", Message::Copy { moves: true }))
     };
-    let menu = menu.separator().item(item("Rename", "f2", Message::Rename));
+    let menu = menu
+        .separator()
+        .item(item(tr!("Rename"), "f2", Message::Rename));
     let menu = match tags {
-        Some(at) => menu.item(item("Tags…", "", Message::OpenTags(at))),
+        Some(at) => menu.item(item(tr!("Tags…"), "", Message::OpenTags(at))),
         None => menu,
     };
     let menu = match favourite {
@@ -51,34 +54,41 @@ pub(crate) fn files(
         None => menu,
     };
     let menu = if two {
-        menu.item(item("Compare files", "", Message::CompareFiles))
+        menu.item(item(tr!("Compare files"), "", Message::CompareFiles))
     } else {
         menu
     };
     let menu = menu.separator();
     let menu = if archives {
-        menu.item(item("Extract here", "", Message::Extract))
+        menu.item(item(tr!("Extract here"), "", Message::Extract))
     } else {
         menu
     };
-    menu.item(item("Compress", "", Message::Compress))
-        .item(item("Compress as…", "", Message::CompressAs))
+    menu.item(item(tr!("Compress"), "", Message::Compress))
+        .item(item(tr!("Compress as…"), "", Message::CompressAs))
         .separator()
-        .item(item(&format!("Move to {TRASH}"), "f8", Message::Trash).danger())
-        .item(item("Delete permanently…", DELETE, Message::Delete).danger())
+        .item(
+            item(
+                &tr!("Move to {trash}", trash = trash()),
+                "f8",
+                Message::Trash,
+            )
+            .danger(),
+        )
+        .item(item(tr!("Delete permanently…"), DELETE, Message::Delete).danger())
         .separator()
-        .item(item("Properties", PROPERTIES, Message::Properties))
+        .item(item(tr!("Properties"), PROPERTIES, Message::Properties))
 }
 
 /// The menu of the selected results of a search. `favourite` is as in [`files`],
 /// and what changes files is left out.
 pub(crate) fn results(inbox: &Inbox, favourite: Option<bool>, single: bool) -> Menu {
     let item = |title, key, message| item(inbox, title, key, message);
-    let menu = Menu::new("Selected files")
-        .item(item("Open", "enter", Message::Open))
-        .item(item("Quick View", "f3", Message::QuickView));
+    let menu = Menu::new(tr!("Selected files"))
+        .item(item(tr!("Open"), "enter", Message::Open))
+        .item(item(tr!("Quick View"), "f3", Message::QuickView));
     let menu = match single {
-        true => menu.item(item("Show in Folder", "", Message::ShowInFolder)),
+        true => menu.item(item(tr!("Show in Folder"), "", Message::ShowInFolder)),
         false => menu,
     };
     match favourite {
@@ -89,31 +99,31 @@ pub(crate) fn results(inbox: &Inbox, favourite: Option<bool>, single: bool) -> M
 
 pub(crate) fn packed(inbox: &Inbox) -> Menu {
     let item = |title, key, message| item(inbox, title, key, message);
-    Menu::new("Selected files")
-        .item(item("Open", "enter", Message::Open))
-        .item(item("Quick View", "f3", Message::QuickView))
+    Menu::new(tr!("Selected files"))
+        .item(item(tr!("Open"), "enter", Message::Open))
+        .item(item(tr!("Quick View"), "f3", Message::QuickView))
         .separator()
-        .item(item("Copy to…", "f5", Message::Send { moves: false }))
-        .item(item("Copy", "cmd-c", Message::Copy { moves: false }))
+        .item(item(tr!("Copy to…"), "f5", Message::Send { moves: false }))
+        .item(item(tr!("Copy"), "cmd-c", Message::Copy { moves: false }))
 }
 
 /// The menu beside the results of a search.
 pub(crate) fn beside_results(inbox: &Inbox) -> Menu {
-    shown_as(inbox, Menu::new("Results"))
+    shown_as(inbox, Menu::new(tr!("Results")))
         .separator()
         .item(search_item(inbox))
 }
 
 fn shown_as(inbox: &Inbox, menu: Menu) -> Menu {
-    menu.item(item(inbox, "List", "cmd-1", Message::Show(Mode::List)))
-        .item(item(inbox, "Grid", "cmd-2", Message::Show(Mode::Grid)))
-        .item(item(inbox, "Select all", "cmd-a", Message::SelectAll))
+    menu.item(item(inbox, tr!("List"), "cmd-1", Message::Show(Mode::List)))
+        .item(item(inbox, tr!("Grid"), "cmd-2", Message::Show(Mode::Grid)))
+        .item(item(inbox, tr!("Select all"), "cmd-a", Message::SelectAll))
 }
 
 fn search_item(inbox: &Inbox) -> MenuItem {
     item(
         inbox,
-        "Search in all folders below…",
+        tr!("Search in all folders below…"),
         "cmd-shift-f",
         Message::OpenSearch,
     )
@@ -124,11 +134,11 @@ fn search_item(inbox: &Inbox) -> MenuItem {
 /// whether it shows hidden files.
 pub(crate) fn folder(inbox: &Inbox, favourite: Option<bool>, hidden: bool) -> Menu {
     let item = |title, key, message| item(inbox, title, key, message);
-    let menu = Menu::new("Folder");
+    let menu = Menu::new(tr!("Folder"));
     let menu = match favourite {
         Some(on) => menu
-            .item(item("New folder", "f7", Message::NewFolder))
-            .item(item("Paste", "cmd-v", Message::Paste { moves: false }))
+            .item(item(tr!("New folder"), "f7", Message::NewFolder))
+            .item(item(tr!("Paste"), "cmd-v", Message::Paste { moves: false }))
             .item(favourite_item(inbox, on, None))
             .item(search_item(inbox))
             .separator(),
@@ -136,9 +146,9 @@ pub(crate) fn folder(inbox: &Inbox, favourite: Option<bool>, hidden: bool) -> Me
     };
     shown_as(inbox, menu).separator().item(item(
         if hidden {
-            "Hide hidden files"
+            tr!("Hide hidden files")
         } else {
-            "Show hidden files"
+            tr!("Show hidden files")
         },
         HIDDEN,
         Message::ToggleHidden,
@@ -147,15 +157,15 @@ pub(crate) fn folder(inbox: &Inbox, favourite: Option<bool>, hidden: bool) -> Me
 
 /// The menu of the favourite with this path in the sidebar.
 pub(crate) fn place(inbox: &Inbox, path: String) -> Menu {
-    Menu::new("Favourite").item(favourite_item(inbox, true, Some(Place::At(path))))
+    Menu::new(tr!("Favourite")).item(favourite_item(inbox, true, Some(Place::At(path))))
 }
 
 /// `on` says whether the folder is one of the Favourites now.
 fn favourite_item(inbox: &Inbox, on: bool, folder: Option<Place>) -> MenuItem {
     let title = if on {
-        "Remove from Favourites"
+        tr!("Remove from Favourites")
     } else {
-        "Add to Favourites"
+        tr!("Add to Favourites")
     };
     // The key is for the folder that is selected or open.
     let key = if folder.is_none() { "cmd-d" } else { "" };

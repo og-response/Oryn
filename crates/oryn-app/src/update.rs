@@ -48,13 +48,13 @@ impl UpdateSource for GitHubUpdates {
     fn plan(&self, release: &Release) -> Plan {
         match &self.exe {
             Some(exe) => plan(self.platform, exe, &release.version),
-            None => Plan::Manual("Oryn can't find its own program file."),
+            None => Plan::Manual(tr!("Oryn can't find its own program file.")),
         }
     }
 
     fn install(&self, release: &Release) -> Result<PathBuf> {
         let Plan::Automatic(target) = self.plan(release) else {
-            anyhow::bail!("Oryn can't update itself here.");
+            anyhow::bail!(tr!("Oryn can't update itself here."));
         };
         Updater::new(GitHub::new(), self.work.clone(), self.key).install(release, &target)
     }

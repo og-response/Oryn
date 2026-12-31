@@ -4,8 +4,8 @@ use std::collections::{HashMap, VecDeque};
 use std::path::{MAIN_SEPARATOR, Path};
 
 use organza_files::{Entry, Listing, ListingBuilder};
+use oryn_words::tr;
 
-use crate::format;
 use crate::search::{Hit, Search, Searched};
 
 /// How far a search has come.
@@ -106,20 +106,20 @@ impl Results {
     /// What the row at the bottom says, with `words` for the files.
     pub fn says(&self, words: &str) -> String {
         match self.state {
-            State::Searching => format!("Searching… {words}"),
-            State::Stopped => format!("Stopped early. {words}"),
-            State::Failed => format!("The search failed. {words}"),
+            State::Searching => tr!("Searching… {words}", words = words),
+            State::Stopped => tr!("Stopped early. {words}", words = words),
+            State::Failed => tr!("The search failed. {words}", words = words),
             State::Done(Searched { more, unread }) => {
-                let more = if more {
-                    "Too many to show them all. "
-                } else {
-                    ""
-                };
-                let unread = match unread {
-                    0 => String::new(),
-                    unread => format!(". {} could not be read", format::items(unread)),
-                };
-                format!("{more}{words}{unread}")
+                let more = more.then(|| tr!("Too many to show them all").to_string());
+                let unread = (unread > 0).then(|| {
+                    tr!(
+                        "{count} item could not be read",
+                        "{count} items could not be read",
+                        count = unread,
+                    )
+                });
+                let all = [more, Some(words.into()), unread].into_iter();
+                all.flatten().collect::<Vec<String>>().join(". ")
             }
         }
     }
@@ -127,10 +127,10 @@ impl Results {
     /// What stands in place of the files when there are none.
     pub fn says_empty(&self) -> &'static str {
         match self.state {
-            State::Searching => "Searching…",
-            State::Failed => "The search failed",
-            State::Stopped => "Stopped before anything was found",
-            State::Done(_) => "Nothing was found",
+            State::Searching => tr!("Searching…"),
+            State::Failed => tr!("The search failed"),
+            State::Stopped => tr!("Stopped before anything was found"),
+            State::Done(_) => tr!("Nothing was found"),
         }
     }
 }

@@ -2,6 +2,7 @@
 
 use organza::style::{Display, LengthPercentage};
 use organza::{AccessValue, Color, El, FONT_SEMIBOLD, NodeId, Role, Slot, Ui, div};
+use oryn_words::tr;
 
 use crate::header::{Look, ROW, beside_buttons};
 use crate::icons::Glyph;
@@ -36,11 +37,11 @@ impl Strip {
         let tabs = div()
             .slot(&self.tabs)
             .role(Role::Group)
-            .access_label("Tabs")
+            .access_label(tr!("Tabs"))
             .flex_row()
             .min_w_0()
             .overflow_x_scroll();
-        let new = kit.icon_button(Glyph::Plus, 16., "New tab", Message::NewTab);
+        let new = kit.icon_button(Glyph::Plus, 16., tr!("New tab"), Message::NewTab);
         let row = div()
             .slot(&self.root)
             .h(ROW)
@@ -51,8 +52,12 @@ impl Strip {
         let row = match self.look {
             Look::Plain => row.px(12.).children(steps).child(tabs.gap(4.)),
             Look::Capsules => {
-                let sidebar =
-                    kit.icon_button(Glyph::Sidebar, 17., "Show sidebar", Message::ToggleSidebar);
+                let sidebar = kit.icon_button(
+                    Glyph::Sidebar,
+                    17.,
+                    tr!("Show sidebar"),
+                    Message::ToggleSidebar,
+                );
                 row.px(EDGE)
                     .children(steps)
                     .child(
@@ -142,7 +147,7 @@ impl Strip {
             .icon_button(
                 Glyph::Close,
                 12.,
-                &format!("Close {label}"),
+                &tr!("Close {tab}", tab = label),
                 Message::CloseTab(index).in_pane(list),
             )
             .size(22.)

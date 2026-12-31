@@ -57,7 +57,7 @@ impl KeepTags for SavedTags {
     }
 
     fn set(&self, files: &[PathBuf], tag: &str, on: bool) -> Result<oryn_ui::Tags, String> {
-        let file = (self.tags.as_deref()).ok_or("There is no folder to keep them in")?;
+        let file = (self.tags.as_deref()).ok_or(tr!("There is no folder to keep them in"))?;
         let changed = Tags::change(file, |tags| tags.set(files, tag, on));
         let (tags, ()) = changed.map_err(|error| plain_error(&error.to_string()))?;
         Ok(self.shown(&tags))

@@ -1,14 +1,15 @@
+use oryn_words::{later, tr, translated};
 use std::collections::BTreeSet;
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use super::{Archives, Count, Desk, Id, Progress, Step, facts, name_of, says, selected};
+use super::{Archives, Count, Deed, Desk, Id, Progress, Step, facts, name_of, says, selected};
 use crate::host::Inside;
-use crate::{Choice, Outcome, Packing, Troubles, archive_stem, items};
+use crate::{Choice, Outcome, Packing, Troubles, archive_stem};
 
-const NO_ARCHIVES: &str = "This window does not work with archives";
+const NO_ARCHIVES: &str = later!("This window does not work with archives");
 const FIRST_NUMBER: u32 = 1 << 31;
 
 struct Aside(PathBuf);
@@ -35,11 +36,11 @@ impl Drop for Aside {
 impl Desk {
     pub(super) fn extract(&self, files: &[PathBuf]) -> Outcome {
         let Some(archives) = self.archives.clone() else {
-            return says(NO_ARCHIVES.into());
+            return says(translated(NO_ARCHIVES).into());
         };
         let words = match files {
-            [file] => format!("Extracting {}", name_of(file)),
-            _ => format!("Extracting {}", items(files.len())),
+            [file] => tr!("Extracting {name}", name = name_of(file)),
+            _ => Deed::Extract { to: None }.doing(files.len()),
         };
         let mut progress = self.progress(words, 0);
         let size = |file: &PathBuf| facts(file).map_or(0, |facts| facts.size);
@@ -67,13 +68,13 @@ impl Desk {
         }
         count.troubles.list.truncate(super::LISTED);
         let to = match &made[..] {
-            [folder] if files.len() == 1 => format!(" to {}", name_of(folder)),
-            _ => String::new(),
+            [folder] if files.len() == 1 => Some(name_of(folder)),
+            _ => None,
         };
         let folder = made.last().and_then(|path| path.parent());
         let here = made.iter().filter(|path| path.parent() == folder);
         let outcome = Outcome {
-            words: count.words("Extracted", &to, files.len()),
+            words: count.words(Deed::Extract { to: to.as_deref() }, files.len()),
             made: folder.and_then(|folder| selected(folder, here.map(|p| name_of(p)).collect())),
             troubles: count.troubles,
             ..Outcome::default()
@@ -83,13 +84,19 @@ impl Desk {
 
     pub(super) fn compress(&self, files: &[PathBuf], name: &str, packing: Packing) -> Outcome {
         let Some(archives) = self.archives.clone() else {
-            return says(NO_ARCHIVES.into());
+            return says(translated(NO_ARCHIVES).into());
         };
         let Some(folder) = files.first().and_then(|file| file.parent()) else {
-            return says("Nothing compressed".into());
+            return says(tr!("Nothing compressed").into());
         };
-        let all = items(files.len());
-        let mut progress = self.progress(format!("Compressing {all} to {name}"), 0);
+        let all = files.len();
+        let words = tr!(
+            "Compressing {count} item to {name}",
+            "Compressing {count} items to {name}",
+            count = all,
+            name = name,
+        );
+        let mut progress = self.progress(words, 0);
         progress.whole = files.iter().map(|file| progress.size(file)).sum();
         let _mark = self.mark(&[folder]);
         let aside = Aside::new(folder);
@@ -99,7 +106,7 @@ impl Desk {
             progress.at(read)
         });
         if !progress.goes_on() {
-            return says("Nothing compressed".into());
+            return says(tr!("Nothing compressed").into());
         }
         let stem = archive_stem(name).unwrap_or(name);
         let named = done.map_err(io::Error::other).and_then(|()| {
@@ -110,25 +117,30 @@ impl Desk {
             Ok((id, path)) => {
                 let name = name_of(&path);
                 let outcome = Outcome {
-                    words: format!("Compressed {all} to {name}"),
+                    words: tr!(
+                        "Compressed {count} item to {name}",
+                        "Compressed {count} items to {name}",
+                        count = all,
+                        name = name,
+                    ),
                     made: selected(folder, vec![name]),
                     ..Outcome::default()
                 };
                 self.keep(vec![Step::Copied { path, id }], false, outcome)
             }
-            Err(error) => says(format!("Nothing compressed. {}", super::why(&error))),
+            Err(error) => says(tr!("Nothing compressed. {why}", why = super::why(&error),)),
         }
     }
 }
 
 impl Desk {
     pub(super) fn take_out(&self, files: &Inside, to: &Path) -> Outcome {
-        const NOTHING: &str = "Nothing copied";
         let Some(archives) = self.archives.clone() else {
-            return says(NO_ARCHIVES.into());
+            return says(translated(NO_ARCHIVES).into());
         };
         let (all, label) = (files.names.len(), name_of(to));
-        let mut progress = self.progress(format!("Copying {} to {label}", items(all)), 0);
+        let deed = Deed::Copy { to: &label };
+        let mut progress = self.progress(deed.doing(all), 0);
         progress.whole = archives.weigh(files).map_or(0, |weight| weight.read);
         let _mark = self.mark(&[to]);
         let aside = Aside::new(to);
@@ -142,26 +154,26 @@ impl Desk {
                 })
             });
         if !progress.goes_on() {
-            return says(NOTHING.into());
+            return says(deed.nothing().into());
         }
         let mut count = Count::default();
         match taken {
             Ok(troubles) => count.troubles = troubles,
-            Err(why) => return says(format!("{NOTHING}. {why}")),
+            Err(why) => return says(format!("{}. {why}", deed.nothing())),
         }
         let place = |name: &String| aside.0.join(name);
         let (found, gone): (Vec<_>, Vec<_>) =
             (files.names.iter().map(place)).partition(|file| facts(file).is_ok());
         if count.troubles.count == 0 {
             let gone = gone.iter();
-            gone.for_each(|file| count.say(file, "it is not in the archive any more"));
+            gone.for_each(|file| count.say(file, tr!("it is not in the archive any more")));
         }
         let from = match files.folder.rsplit('/').next() {
             Some("") | None => name_of(&files.archive),
             Some(folder) => folder.into(),
         };
         let Some(mut choices) = self.choose(&found, from, to, false) else {
-            return says(NOTHING.into());
+            return says(deed.nothing().into());
         };
         let (mut chosen, mut made, mut steps) = (all, Vec::new(), Vec::new());
         for file in &found {
@@ -188,8 +200,8 @@ impl Desk {
         count.troubles.list.truncate(super::LISTED);
         let outcome = Outcome {
             words: match chosen {
-                0 => NOTHING.into(),
-                _ => count.words("Copied", &format!(" to {label}"), chosen),
+                0 => deed.nothing().into(),
+                _ => count.words(deed, chosen),
             },
             made: selected(to, made),
             troubles: count.troubles,
@@ -202,7 +214,7 @@ impl Desk {
 pub fn folder_of(archive: &Path) -> Option<PathBuf> {
     let name = name_of(archive);
     let stem = match archive_stem(&name)?.trim_end_matches(['.', ' ']) {
-        "" => "Archive",
+        "" => tr!("Archive"),
         stem => stem,
     };
     Some(archive.parent()?.join(stem))
@@ -213,7 +225,7 @@ fn extract_one(
     file: &Path,
     progress: &mut Progress,
 ) -> io::Result<(PathBuf, Id, Troubles)> {
-    let whole = folder_of(file).ok_or_else(|| io::Error::other("it is no archive"))?;
+    let whole = folder_of(file).ok_or_else(|| io::Error::other(tr!("it is no archive")))?;
     let (folder, stem) = (
         whole.parent().ok_or(ErrorKind::InvalidInput)?,
         &name_of(&whole),
@@ -231,7 +243,11 @@ fn extract_one(
     let troubles = done.map_err(io::Error::other)?;
     let top = names_in(&aside.0)?;
     if let (true, Some(first)) = (top.is_empty(), troubles.list.first()) {
-        let why = format!("{} was not extracted, as {}", first.path, first.why);
+        let why = tr!(
+            "{name} was not extracted, as {why}",
+            name = first.path,
+            why = first.why,
+        );
         return Err(io::Error::other(why));
     }
     let from = match &top[..] {

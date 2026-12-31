@@ -1,7 +1,7 @@
 use organza::{NodeId, Slot, Ui, div};
+use oryn_words::tr;
 
 use crate::dialog::{self, Bar, field, labelled, title, typed};
-use crate::format::items;
 use crate::kit::{Kit, Segments, at, line};
 use crate::message::Message;
 use crate::names::{Taken, split};
@@ -51,9 +51,9 @@ impl Level {
 
     fn label(self) -> &'static str {
         match self {
-            Level::Fast => "Fast",
-            Level::Normal => "Normal",
-            Level::Smallest => "Smallest",
+            Level::Fast => tr!("Fast", context = "compression"),
+            Level::Normal => tr!("Normal", context = "compression"),
+            Level::Smallest => tr!("Smallest", context = "compression"),
         }
     }
 }
@@ -67,7 +67,7 @@ pub struct Packing {
 pub(crate) fn stem(single: Option<(&str, bool)>) -> String {
     let stem = single.map_or("", |(name, folder)| split(name, folder).0);
     match stem.trim_start_matches('.') {
-        "" => "Archive".into(),
+        "" => tr!("Archive").into(),
         stem => stem.into(),
     }
 }
@@ -99,7 +99,11 @@ impl PackDialog {
         let numbered = (2..1000).map(|n| format!("{stem} {n}"));
         let start = std::iter::once(stem.into()).chain(numbered).find(free);
         let start = start.unwrap_or_else(|| stem.into());
-        let words = format!("Compress {}", items(files.names.len()));
+        let words = tr!(
+            "Compress {count} item",
+            "Compress {count} items",
+            count = files.names.len(),
+        );
         let input = div()
             .flex_row()
             .items_center()
@@ -108,7 +112,7 @@ impl PackDialog {
                 div()
                     .flex_1()
                     .min_w_0()
-                    .child(field(kit, "Name", &start, &name)),
+                    .child(field(kit, tr!("Name"), &start, &name)),
             )
             .child(
                 line("")
@@ -117,16 +121,20 @@ impl PackDialog {
                     .flex_shrink_0()
                     .text_color(kit.colors.muted),
             );
-        let format = formats.el(kit, "Format", Format::ALL.map(Message::PackFormat));
-        let level = levels.el(kit, "Compression", Level::ALL.map(Message::PackLevel));
+        let format = formats.el(kit, tr!("Format"), Format::ALL.map(Message::PackFormat));
+        let level = levels.el(kit, tr!("Compression"), Level::ALL.map(Message::PackLevel));
         let content = div()
             .flex_col()
             .gap(14.)
             .p(22.)
             .child(title(&words))
-            .child(labelled(kit, "Name", input))
-            .child(labelled(kit, "Format", div().flex_row().child(format)))
-            .child(labelled(kit, "Compression", div().flex_row().child(level)));
+            .child(labelled(kit, tr!("Name"), input))
+            .child(labelled(kit, tr!("Format"), div().flex_row().child(format)))
+            .child(labelled(
+                kit,
+                tr!("Compression"),
+                div().flex_row().child(level),
+            ));
         let node = dialog::open(ui, kit, &words, (460., None), content, &bar);
         ui.focus(at(&name));
         ui.set_input_selection(at(&name), 0..start.len());
@@ -159,7 +167,7 @@ impl PackDialog {
     fn whole_name(&self, ui: &Ui) -> Result<String, &'static str> {
         let stem = typed(ui, &self.name);
         if stem.trim().is_empty() {
-            return Err("It needs a name.");
+            return Err(tr!("It needs a name."));
         }
         let name = whole(&stem, self.packing.format);
         match self.taken.trouble(&name) {
@@ -177,7 +185,8 @@ impl PackDialog {
         self.levels.show(ui, &self.kit, levels);
         let trouble = self.whole_name(ui).err();
         let (note, works) = (trouble.unwrap_or_default(), trouble.is_none());
-        self.bar.show(ui, &self.kit, "Compress", works, note, true);
+        self.bar
+            .show(ui, &self.kit, tr!("Compress"), works, note, true);
     }
 
     pub fn work(&self, ui: &Ui) -> Result<Work, ()> {

@@ -62,7 +62,7 @@ fn start(settings: Settings, can_look: bool) -> Start {
 }
 
 fn set(setting: &Setting) -> Result<(), String> {
-    let file = Settings::path().ok_or("There is no folder to keep it in")?;
+    let file = Settings::path().ok_or(tr!("There is no folder to keep it in"))?;
     change_setting(&file, setting).map_err(|error| plain_error(&error.to_string()))
 }
 
@@ -125,13 +125,13 @@ fn names(programs: &[Program]) -> Vec<String> {
 fn compare([left, right]: &[PathBuf; 2], with: &Comparer, places: impl Fn() -> Places) -> String {
     match same_content(left, right) {
         Err(why) => return plain_error(&why),
-        Ok(true) => return "The two files are the same".into(),
+        Ok(true) => return tr!("The two files are the same").into(),
         Ok(false) => {}
     }
     let program = match with {
         Comparer::Command(line) => places().command(line),
         Comparer::Automatic => (places().programs().into_iter().next())
-            .ok_or_else(|| "Choose a program to open them with in Settings".into()),
+            .ok_or_else(|| tr!("Choose a program to open them with in Settings").into()),
         Comparer::Program(name) => (places().programs().into_iter())
             .find(|program| program.name == *name)
             .ok_or_else(|| format!("{name} was not found. Choose a program in Settings")),
@@ -152,7 +152,7 @@ fn pins() -> Option<Vec<PathBuf>> {
 }
 
 fn pin(folder: &Path, on: bool, shown: &[PathBuf]) -> Result<Vec<PathBuf>, String> {
-    let file = Favorites::path().ok_or("There is no folder to keep them in")?;
+    let file = Favorites::path().ok_or(tr!("There is no folder to keep them in"))?;
     change_favourites(&file, folder, on, shown).map_err(|error| plain_error(&error.to_string()))
 }
 
@@ -452,7 +452,7 @@ pub(crate) mod tests {
         let no_look = || -> Places { panic!("it needs no program") };
         let say = |files| compare(&files, &Comparer::Automatic, no_look);
         std::fs::write(&b, "a.txt").expect("a file");
-        assert_eq!(say([a.clone(), b]), "The two files are the same");
+        assert_eq!(say([a.clone(), b]), tr!("The two files are the same"));
         let gone = say([a, room.0.join("gone.txt")]);
         assert!(gone.starts_with("Cannot read gone.txt: "), "{gone}");
         assert!(!gone.contains("os error"), "{gone}");
@@ -465,7 +465,7 @@ pub(crate) mod tests {
         for (with, why) in [
             (
                 Comparer::Automatic,
-                "Choose a program to open them with in Settings",
+                tr!("Choose a program to open them with in Settings"),
             ),
             (
                 Comparer::Program("Meld".into()),

@@ -5,6 +5,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, SystemTime};
 
 use organza_files::{Entry, ListingBuilder};
+use oryn_words::tr;
 
 use super::browser::{now, trail};
 use super::{Archives, Inside};
@@ -57,7 +58,13 @@ pub fn list(archives: &dyn Archives, path: &Path) -> Option<Result<Folder, Strin
             archive: Some(archive.to_string_lossy().into()),
         }
     });
-    Some(folder.map_err(|why| format!("Cannot open {}: {why}", path.display())))
+    Some(folder.map_err(|why| {
+        tr!(
+            "Cannot open {what}: {why}",
+            what = path.display(),
+            why = why
+        )
+    }))
 }
 
 pub fn find(archives: &dyn Archives, path: &Path) -> Option<Result<FoundPath, String>> {
@@ -126,7 +133,7 @@ impl Shelf {
         let troubles = archives.take_out(files, &taken.place, &mut |_| true)?;
         match (troubles.list.into_iter().next(), taken.missing()) {
             (Some(trouble), _) => Err(trouble.why),
-            (None, true) => Err("it is not in the archive any more".into()),
+            (None, true) => Err(tr!("it is not in the archive any more").into()),
             (None, false) => Ok(taken),
         }
     }
@@ -138,9 +145,9 @@ impl Shelf {
     ) -> Result<Taken, String> {
         let size = archives.weigh(files)?.written;
         if size > MOST_TO_LOOK_AT {
-            return Err(format!(
-                "This file has {}, which is too much to show from an archive. Copy it out first.",
-                format::size(size)
+            return Err(tr!(
+                "This file has {size}, which is too much to show from an archive. Copy it out first.",
+                size = format::size(size),
             ));
         }
         self.take(archives, files)

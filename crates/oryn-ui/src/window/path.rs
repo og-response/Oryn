@@ -3,6 +3,7 @@
 use std::ops::Range;
 
 use organza::{NodeId, Ui};
+use oryn_words::tr;
 
 use super::Window;
 use crate::dialog;
@@ -50,7 +51,7 @@ impl TypedPath {
     pub fn says(&self) -> Option<&str> {
         match &self.state {
             State::Typing => None,
-            State::Looking(_) => Some("Looking for the folder…"),
+            State::Looking(_) => Some(tr!("Looking for the folder…")),
             State::Failed(why) => Some(why),
         }
     }

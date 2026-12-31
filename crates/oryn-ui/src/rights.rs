@@ -2,6 +2,7 @@
 //! attributes on Windows.
 
 use organza::{NodeId, Role, Slot, Ui, div, text};
+use oryn_words::tr;
 
 use crate::dialog::{field, note, typed};
 use crate::kit::{Kit, SMALL, Tick, Ticked, at};
@@ -107,19 +108,19 @@ impl Rights {
     fn special(&self) -> Option<String> {
         let set = SPECIAL.iter().filter(|(bit, _)| self.any & bit != 0);
         let names = set.map(|(_, name)| *name).collect::<Vec<_>>().join(", ");
-        (!names.is_empty()).then(|| format!("Also set, and kept: {names}"))
+        (!names.is_empty()).then(|| tr!("Also set, and kept: {names}", names = names))
     }
 
     /// The rows of rights: a name, and each right in it with its words.
     fn rows(&self) -> Vec<(&'static str, Vec<(u32, &'static str)>)> {
         match self.kind {
             RightsKind::Attributes => {
-                let both = vec![(READ_ONLY, "Read-only"), (HIDDEN, "Hidden")];
-                vec![("Attributes", both)]
+                let both = vec![(READ_ONLY, tr!("Read-only")), (HIDDEN, tr!("Hidden"))];
+                vec![(tr!("Attributes"), both)]
             }
             RightsKind::Permissions => {
-                let who = [("Owner", 6), ("Group", 3), ("Others", 0)];
-                let rights = [(4_u32, "Read"), (2, "Write"), (1, "Execute")];
+                let who = [(tr!("Owner"), 6), (tr!("Group"), 3), (tr!("Others"), 0)];
+                let rights = [(4_u32, tr!("Read")), (2, tr!("Write")), (1, tr!("Execute"))];
                 let row = |(name, shift)| (name, rights.map(|(bit, w)| (bit << shift, w)).to_vec());
                 who.map(row).to_vec()
             }
@@ -138,11 +139,13 @@ fn octal(typed: &str) -> Option<u32> {
 fn notes(kind: RightsKind, folders: bool, links: bool) -> impl Iterator<Item = &'static str> {
     let inside = match kind {
         RightsKind::Permissions => {
-            "Folders in it get the same permissions. Files in it never gain execute, and links in it stay as they are."
+            tr!(
+                "Folders in it get the same permissions. Files in it never gain execute, and links in it stay as they are."
+            )
         }
-        RightsKind::Attributes => "Read-only does not protect what is in a folder.",
+        RightsKind::Attributes => tr!("Read-only does not protect what is in a folder."),
     };
-    let links = links.then_some("The selected links stay as they are.");
+    let links = links.then_some(tr!("The selected links stay as they are."));
     folders.then_some(inside).into_iter().chain(links)
 }
 
@@ -207,14 +210,14 @@ impl RightsPart {
                     .flex_row()
                     .items_center()
                     .gap(10.)
-                    .child(label("Octal").access_hidden())
-                    .child(div().w(84.).child(field(kit, "Octal", "", slot)))
+                    .child(label(tr!("Octal")).access_hidden())
+                    .child(div().w(84.).child(field(kit, tr!("Octal"), "", slot)))
                     .child(note(kit, &special).flex_1()),
             );
         }
         let contents = (permissions && folders).then(Tick::default);
         if let Some(tick) = &contents {
-            let el = tick.el(kit, "Apply to the contents", Message::RightsInside);
+            let el = tick.el(kit, tr!("Apply to the contents"), Message::RightsInside);
             part = part.child(div().flex_row().child(el));
         }
         for words in notes(rights.kind, folders, links) {
@@ -222,7 +225,7 @@ impl RightsPart {
         }
         ui.append(dialog, part);
         if let Some(slot) = &octal {
-            ui.set_placeholder(at(slot), "Mixed");
+            ui.set_placeholder(at(slot), tr!("Mixed"));
         }
         let part = RightsPart {
             kit: kit.clone(),

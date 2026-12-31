@@ -3,6 +3,7 @@
 use std::time::{Duration, Instant};
 
 use organza::Ui;
+use oryn_words::tr;
 
 use super::pane::Pick;
 use super::{Window, entered};
@@ -299,7 +300,7 @@ impl Window {
                 if now < at {
                     ui.wake_at(at);
                 } else if quick.view.is_blank(ui) {
-                    quick.view.say(ui, "Reading…");
+                    quick.view.say(ui, tr!("Reading…"));
                 }
             }
             _ => {}
@@ -318,7 +319,7 @@ impl Window {
 fn facts(open: &Open, entry: u32, picture: Option<(u32, u32)>) -> String {
     let file = open.entries.get(entry as usize);
     let words = match kind(file.name, file.folder) {
-        Kind::Folder => return "Folder".into(),
+        Kind::Folder => return tr!("Folder").into(),
         Kind::Document { words, .. } => words,
     };
     let mut facts = format!("{words}, {}", format::size(file.size));
