@@ -34,6 +34,7 @@ glyphs! {
     Down FIRM r#"<path d="M6 9l6 6 6-6"/>"#,
     List FIRM r#"<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>"#,
     Grid FIRM r#"<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>"#,
+    Columns FIRM r#"<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/>"#,
     Sidebar THIN r#"<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>"#,
     Details THIN r#"<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/>"#,
     Panes THIN r#"<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M12 4v16"/>"#,
@@ -82,6 +83,8 @@ glyphs! {
     ListTone TILE r#"<path d="M24 13h40v3H24zM24 24h54v3H24zM24 35h34v3H24zM24 46h46v3H24z"/>"#,
     GridDim TILE r#"<path d="M12 29h16v2H12zM44 29h16v2H44zM76 29h16v2H76zM12 53h16v2H12zM44 53h16v2H44zM76 53h16v2H76z"/>"#,
     GridTone TILE r#"<path d="M10 9h20v17H10zM42 9h20v17H42zM74 9h20v17H74zM10 35h20v15H10zM42 35h20v15H42zM74 35h20v15H74z"/>"#,
+    ColumnsDim TILE r#"<path d="M35 6h1.5v50H35zM67.5 6h1.5v50h-1.5zM8 13h19v3H8zM8 35h15v3H8zM8 46h18v3H8zM41 13h17v3H41zM41 35h20v3H41zM74 13h20v3H74zM74 24h14v3H74z"/>"#,
+    ColumnsTone TILE r#"<path d="M8 24h21v3H8zM41 24h21v3H41z"/>"#,
 }
 
 /// The icons in the [`Ui`], by [`Glyph`]. Each is drawn into the atlas when it is first shown.

@@ -1120,7 +1120,13 @@ fn no_button_and_no_menu_offers_to_change_results() {
     assert_eq!(menu(&mut stage, file), ["Open", "Quick View", "Checksums…"]);
     let files = stage.files().bounds;
     let below = point(files.x + 50., files.bottom() - 20.);
-    let beside = ["List", "Grid", "Select all", "Search in all folders below…"];
+    let beside = [
+        "List",
+        "Grid",
+        "Columns",
+        "Select all",
+        "Search in all folders below…",
+    ];
     assert_eq!(menu(&mut stage, below), beside);
 }
 

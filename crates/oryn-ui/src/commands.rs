@@ -289,6 +289,13 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::Show(Mode::Grid),
     ),
     command(
+        "ViewColumns",
+        later!("Show as columns"),
+        Glyph::Columns,
+        &["cmd-3"],
+        || Message::Show(Mode::Columns),
+    ),
+    command(
         "SortByName",
         later!("Sort by name"),
         Glyph::Sort,

@@ -12,6 +12,7 @@ pub enum Mode {
     List,
     #[default]
     Grid,
+    Columns,
 }
 
 /// A view as the View panel lists it.
@@ -21,7 +22,7 @@ pub(crate) struct ViewInfo {
     pub mode: Mode,
 }
 
-pub(crate) const VIEWS: [ViewInfo; 2] = [
+pub(crate) const VIEWS: [ViewInfo; 3] = [
     ViewInfo {
         picture: (Glyph::ListDim, Glyph::ListTone),
         mode: Mode::List,
@@ -30,6 +31,10 @@ pub(crate) const VIEWS: [ViewInfo; 2] = [
         picture: (Glyph::GridDim, Glyph::GridTone),
         mode: Mode::Grid,
     },
+    ViewInfo {
+        picture: (Glyph::ColumnsDim, Glyph::ColumnsTone),
+        mode: Mode::Columns,
+    },
 ];
 
 impl Mode {
@@ -37,6 +42,7 @@ impl Mode {
         match self {
             Mode::List => tr!("List"),
             Mode::Grid => tr!("Grid"),
+            Mode::Columns => tr!("Columns"),
         }
     }
 
@@ -44,6 +50,7 @@ impl Mode {
         match self {
             Mode::List => Glyph::List,
             Mode::Grid => Glyph::Grid,
+            Mode::Columns => Glyph::Columns,
         }
     }
 }

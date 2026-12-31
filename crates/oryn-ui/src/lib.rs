@@ -47,6 +47,7 @@ mod system;
 mod tags;
 mod terminal;
 mod theme;
+mod tiles;
 mod title_bar;
 mod toolbar;
 mod tools;

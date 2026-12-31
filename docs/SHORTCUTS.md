@@ -5,6 +5,7 @@ These are the keys that Oryn starts with. Keyboard shortcuts in Settings changes
 | Windows and Linux | Mac | Action |
 | --- | --- | --- |
 | Arrows, Page Up, Page Down, Home, End | the same | Move to another file; with Shift, select up to it |
+| Left, Right in columns | the same | Go to the column before, or into the selected folder or archive |
 | Ctrl+A, Esc | Cmd+A, Esc | Select all, select nothing |
 | Enter, Ctrl+Down, Ctrl+O | Enter, Cmd+Down, Cmd+O | Open; an archive opens like a folder |
 | F3, Ctrl+Y | F3, Cmd+Y | Open and close Quick View |
@@ -15,7 +16,7 @@ These are the keys that Oryn starts with. Keyboard shortcuts in Settings changes
 | Ctrl+J | Cmd+J | Go to a folder that you use often |
 | Ctrl+F | Cmd+F | Search in this folder by a part of the name or a pattern such as `*.txt` |
 | Ctrl+Shift+F | Cmd+Shift+F | Search in this folder and all below it, by name, text, size and date |
-| Ctrl+1, Ctrl+2 | Cmd+1, Cmd+2 | List, grid |
+| Ctrl+1, Ctrl+2, Ctrl+3 | Cmd+1, Cmd+2, Cmd+3 | List, grid, columns |
 | Ctrl+H | Cmd+Shift+. | Show or hide hidden files |
 | Ctrl+B | Cmd+B | Show or hide the sidebar |
 | Ctrl+T, Ctrl+W | Cmd+T, Cmd+W | New tab, close tab |

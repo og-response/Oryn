@@ -4,7 +4,7 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 
 ## The window
 
-- Tabs, a list and a grid, sorting, and a search by name in the open folder.
+- Tabs, a list, a grid and [columns](#columns), sorting, and a search by name in the open folder.
 - Ctrl+F finds the files with a text in their names, without regard to letter case and accents. With `*` for any letters or `?` for one letter the text is a pattern for the whole name, such as `*.txt`. A name that has a real `*` or `?` is found by it too.
 - Ctrl+L, or a click on the empty part of the path, turns the path into a field. Type the path of a folder and press Enter to go there. `~` stands for your home folder, and a path in quotes works too. The path of a file, or of an application on a Mac, opens its folder and selects it; for a hidden file, hidden files are shown. If a path does not open, the field stays and the row at the bottom says why. Esc, or a click elsewhere, brings the path back.
 - Ctrl+Shift+F searches the open folder and all folders below it, by name, text in the files, size and date of the last change. All that you fill in has to fit. The name can be a part of it, or several words of which any may fit. A word with `*` or `?` is a pattern for the whole name, such as `*.txt`; `[ab]` in it stands for one of the letters, and `{jpg,png}` for one of the words. A word with brackets alone, such as `[01]`, also finds them as they are written. An accent is the same whether the disk keeps it with its letter or after it. Unlike in Ctrl+F, a letter with an accent is another one than the letter without it. Match case, Regular expressions and Hidden files are options. With Subfolders off, only the open folder is searched. What cannot be searched for is told before the search begins.
@@ -26,33 +26,16 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 - On Windows and on a Mac the header is the title bar: its empty places move the window. On Windows the buttons of the window are at the right end of it, and a right click on an empty place, or Alt+Space, opens the menu of the window. On Linux the title bar is the one of your desktop.
 - It is dark or light, as the system is when Oryn starts.
 
-## Commands and keys
+## Columns
 
-Ctrl+P, or All commands in the sidebar, opens a field with every command that can be used now, each with its keys. Type some letters of a name to find it, go through the list with the arrows, and press Enter. Escape closes it.
+Ctrl+3, or Columns in the View panel, shows each folder on the way to the open one in a column of its own, from left to right. The folder that is selected in a column is open in the next one, where you can look into it without going there.
 
-- A command that cannot be used now is not in the list, such as Paste in the results of a search, or Rename with nothing selected.
-- While the terminal has the keyboard, Ctrl+P goes to the shell. All commands in the sidebar opens the list then.
-- English names find a command in every language of Oryn.
-- A path takes you there, such as `~/Downloads` or the path of a file.
-- The folders that you open often are found by a part of their name or path. Ctrl+J lists them alone, with the ones that you use most at the top. Forget the folders that you use often empties that list.
-
-Keyboard shortcuts in Settings lists the keys of every command. Press the keys of one and then the new ones. When another command has them, Oryn says which one and asks before it takes them. The cross leaves a command without keys, the arrow beside it brings back its first ones, and Reset all does so for every command. A letter needs Ctrl or Alt with it, and the keys that move the cursor or quit Oryn cannot be taken.
-
-Your own commands in Settings start a program with the selected files. Give each one a name and a line such as `zip -r files.zip %s`. They are in the list of Ctrl+P, and can have keys like the others.
-
-| In the line | Stands for |
-| --- | --- |
-| `%f` | the file with the cursor |
-| `%s` | all selected files, each on its own |
-| `%d` | the open folder |
-| `%o` | the folder in the other pane |
-| `%%` | a percent sign |
-
-- The program runs in the open folder of the active pane. Put quotes around what has spaces in it. The files need none: a name with spaces or quotes arrives whole.
-- No shell reads the line, so `~`, `$HOME`, `*` and `|` have no meaning there.
-- The row at the bottom says when it is done, or why it failed. While it runs, Ctrl+P has a command that stops it. A program that still runs when you quit Oryn goes on.
-
-The keys, the commands and the folders are saved in the same `keymap.json`, `commands.json` and `frecency.json` as before, so what you set in the old window counts again. If `commands.json` is damaged, Oryn says so and keeps it as `commands.json.bad`.
+- Up and Down select a file. Right goes into the selected folder, and Left to the column before. Right on an archive opens it as the next column.
+- A click in any column goes there and selects the file. The path, the search, new folders and Paste belong to the column you are in.
+- The menu of a file, dragging, tags, hidden files and sorting work in every column. Files can be dropped on a folder or on the empty part of a column.
+- When the side panel is closed or has no room, the details of the selected file stand in the last column.
+- Each of two panes can have its own view. The results of a search and the files with a tag are shown as a list, as they are in many folders.
+- Long paths scroll sideways, and the column you are in stays in sight. A column is read from the disk when it comes into sight.
 
 ## Files
 
@@ -168,6 +151,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, some tools (find and replace, Git, comparing folders, disk space and the rest), all other settings, and making and changing tags. Quick View does not edit files yet.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, some tools (find and replace, Git, comparing folders, disk space and the rest), all other settings, and making and changing tags. Quick View does not edit files yet.
 
 Your settings, tags, favourites and saved servers stay on the disk.

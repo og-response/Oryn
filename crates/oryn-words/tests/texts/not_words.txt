@@ -47,6 +47,7 @@ ShowSearch
 StopSearch
 ViewList
 ViewGrid
+ViewColumns
 SortByName
 SortByDate
 SortBySize

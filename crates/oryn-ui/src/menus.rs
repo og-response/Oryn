@@ -100,6 +100,7 @@ pub(crate) fn beside_results(kit: &Kit) -> Menu {
 fn shown_as(kit: &Kit, menu: Menu) -> Menu {
     menu.item(item(kit, tr!("List"), Message::Show(Mode::List)))
         .item(item(kit, tr!("Grid"), Message::Show(Mode::Grid)))
+        .item(item(kit, tr!("Columns"), Message::Show(Mode::Columns)))
         .item(item(kit, tr!("Select all"), Message::SelectAll))
 }
 
@@ -183,12 +184,12 @@ mod tests {
         let (of_files, of_folder) = if MAC {
             (
                 "↩ F3 F5 F6 ⌘C F2 ⌘D ⇧⌘K F8 ⌥⌘⌫ ⌘I",
-                "F7 ⌘V ⌘D ⇧⌘F ⇧⌘U ⌘1 ⌘2 ⌘A ⇧⌘.",
+                "F7 ⌘V ⌘D ⇧⌘F ⇧⌘U ⌘1 ⌘2 ⌘3 ⌘A ⇧⌘.",
             )
         } else {
             (
                 "Enter F3 F5 F6 Ctrl+C Ctrl+X F2 Ctrl+D Ctrl+Shift+K F8 Shift+Delete Alt+Enter",
-                "F7 Ctrl+V Ctrl+D Ctrl+Shift+F Ctrl+Shift+U Ctrl+1 Ctrl+2 Ctrl+A Ctrl+H",
+                "F7 Ctrl+V Ctrl+D Ctrl+Shift+F Ctrl+Shift+U Ctrl+1 Ctrl+2 Ctrl+3 Ctrl+A Ctrl+H",
             )
         };
         let tags = Some(Point::default());

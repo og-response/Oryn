@@ -109,6 +109,11 @@ fn the_arrows_go_round_and_the_mouse_works_too() {
     stage.click_at(row);
     assert!(!is_open(&stage));
     assert_eq!(stage.window.file_view().mode, Mode::Grid);
+
+    open(&mut stage);
+    stage.type_text("show as columns");
+    stage.key("enter");
+    assert_eq!(stage.window.file_view().mode, Mode::Columns);
 }
 
 #[test]
