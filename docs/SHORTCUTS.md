@@ -37,6 +37,7 @@ These are the keys that Oryn starts with. Keyboard shortcuts in Settings changes
 | Alt+Enter | Cmd+I | Properties |
 | Ctrl+Shift+K | Cmd+Shift+K | Checksums of the selected files, or check a checksum file |
 | Ctrl+Shift+U | Cmd+Shift+U | Find duplicates in this folder and below |
+| Ctrl+Shift+S | Cmd+Shift+S | Disk space: what takes up the room in this folder |
 | Ctrl+Z | Cmd+Z | Undo |
 | Ctrl+, | Cmd+, | Settings |
 | Ctrl+Q | Cmd+Q | Quit |

@@ -275,6 +275,20 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::FindEmptyFolders,
     ),
     command(
+        "ShowDiskSpace",
+        later!("Disk space…"),
+        Glyph::Disk,
+        &["cmd-shift-s"],
+        || Message::DiskSpace,
+    ),
+    command(
+        "CalculateFolderSizes",
+        later!("Count folder sizes, or stop"),
+        Glyph::Sort,
+        &[],
+        || Message::CountFolders,
+    ),
+    command(
         "ViewList",
         later!("Show as a list"),
         Glyph::List,

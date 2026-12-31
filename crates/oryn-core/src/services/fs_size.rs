@@ -1,7 +1,7 @@
 use parking_lot::{Condvar, Mutex};
-use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct DirSizeSummary {
@@ -11,95 +11,6 @@ pub struct DirSizeSummary {
     pub incomplete: bool,
     /// Whether a folder in it was left out, as it is on another disk.
     pub elsewhere: bool,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct DiskSpaceNode {
-    pub name: String,
-    pub path: String,
-    pub size: u64,
-    pub files: u64,
-    pub dirs: u64,
-    pub is_dir: bool,
-}
-
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub struct DiskSpaceAnalysis {
-    pub ok: bool,
-    pub path: String,
-    pub total_size: u64,
-    pub total_files: u64,
-    pub total_dirs: u64,
-    pub items: Vec<DiskSpaceNode>,
-}
-
-pub fn analyze_directory(root: &Path) -> std::io::Result<DiskSpaceAnalysis> {
-    let mut items = Vec::new();
-    let entries = std::fs::read_dir(root)?;
-
-    let mut dir_entries = Vec::new();
-
-    for entry in entries.flatten() {
-        let path = entry.path();
-        let name = entry.file_name().to_string_lossy().to_string();
-
-        let Ok(ft) = entry.file_type() else {
-            continue;
-        };
-
-        if ft.is_symlink() {
-            continue;
-        }
-
-        if ft.is_dir() {
-            dir_entries.push((name, path));
-        } else {
-            let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
-            items.push(DiskSpaceNode {
-                name,
-                path: path.to_string_lossy().to_string(),
-                size,
-                files: 1,
-                dirs: 0,
-                is_dir: false,
-            });
-        }
-    }
-
-    let paths: Vec<&Path> = dir_entries.iter().map(|(_, path)| path.as_path()).collect();
-    for ((name, path), summary) in dir_entries.iter().zip(paths_size(&paths)) {
-        items.push(DiskSpaceNode {
-            name: name.clone(),
-            path: path.to_string_lossy().to_string(),
-            size: summary.bytes,
-            files: summary.files,
-            dirs: summary.dirs,
-            is_dir: true,
-        });
-    }
-
-    items.sort_by_key(|a| std::cmp::Reverse(a.size));
-
-    let mut total_size = 0u64;
-    let mut total_files = 0u64;
-    let mut total_dirs = 0u64;
-
-    for it in &items {
-        total_size += it.size;
-        total_files += it.files;
-        total_dirs += if it.is_dir { it.dirs + 1 } else { 0 };
-    }
-
-    Ok(DiskSpaceAnalysis {
-        ok: true,
-        path: root.to_string_lossy().to_string(),
-        total_size,
-        total_files,
-        total_dirs,
-        items,
-    })
 }
 
 pub fn path_size(root: &Path) -> DirSizeSummary {
@@ -123,13 +34,12 @@ pub fn paths_size(roots: &[&Path]) -> Vec<DirSizeSummary> {
             Err(_) => {}
         }
     }
-    let scan = Scan {
-        cancelled: &|| false,
-        device: None,
-    };
-    let dirs: Vec<&Path> = folders.iter().map(|&i| roots[i]).collect();
-    for (i, (summary, _)) in folders.into_iter().zip(walk_many(&dirs, &scan)) {
-        sizes[i] = summary;
+    let scan = Scan::new(&|| false);
+    let dirs = folders.iter().map(|&i| Tally::new(roots[i], None));
+    let dirs: Vec<Tally> = dirs.collect();
+    walk_many(&dirs, &scan);
+    for (i, dir) in folders.into_iter().zip(&dirs) {
+        sizes[i] = dir.summary();
     }
     sizes
 }
@@ -151,46 +61,52 @@ fn size_unless(root: &Path, cancelled: &(dyn Fn() -> bool + Sync)) -> Option<Dir
             ..DirSizeSummary::default()
         });
     }
-    let scan = Scan {
-        cancelled,
-        device: Some(device_of(&meta)),
-    };
-    let (summary, root_unreadable) = walk(root, &scan);
-    (!cancelled() && !root_unreadable).then_some(summary)
+    let tally = Tally::new(root, Some(device_of(&meta)));
+    walk_many(std::slice::from_ref(&tally), &Scan::new(cancelled));
+    (!cancelled() && !tally.root_unreadable()).then(|| tally.summary())
 }
 
 #[cfg(unix)]
-fn device_of(meta: &std::fs::Metadata) -> u64 {
+pub(super) fn device_of(meta: &std::fs::Metadata) -> u64 {
     std::os::unix::fs::MetadataExt::dev(meta)
 }
 
 #[cfg(not(unix))]
-fn device_of(_: &std::fs::Metadata) -> u64 {
+pub(super) fn device_of(_: &std::fs::Metadata) -> u64 {
     0
 }
 
-struct Scan<'a> {
-    cancelled: &'a (dyn Fn() -> bool + Sync),
-    device: Option<u64>,
+/// The number of a file that has several names on its disk.
+#[cfg(unix)]
+pub(super) fn link_id(meta: &std::fs::Metadata) -> Option<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    (meta.nlink() > 1).then(|| (meta.dev(), meta.ino()))
 }
 
-impl Scan<'_> {
-    fn stopped(&self) -> bool {
-        (self.cancelled)()
+#[cfg(not(unix))]
+pub(super) fn link_id(_: &std::fs::Metadata) -> Option<(u64, u64)> {
+    None
+}
+
+pub(super) struct Scan<'a> {
+    pub cancelled: &'a (dyn Fn() -> bool + Sync),
+    pub once: bool,
+    pub seen: Option<&'a AtomicU64>,
+    pub done: &'a (dyn Fn(usize) + Sync),
+}
+
+impl<'a> Scan<'a> {
+    pub fn new(cancelled: &'a (dyn Fn() -> bool + Sync)) -> Scan<'a> {
+        Scan {
+            cancelled,
+            once: false,
+            seen: None,
+            done: &|_| {},
+        }
     }
 
-    fn on_device(
-        &self,
-        entry: &std::fs::DirEntry,
-        kind: std::fs::FileType,
-    ) -> std::io::Result<bool> {
-        if !kind.is_dir() {
-            return Ok(true);
-        }
-        match self.device {
-            Some(dev) => entry.metadata().map(|m| device_of(&m) == dev),
-            None => Ok(true),
-        }
+    fn stopped(&self) -> bool {
+        (self.cancelled)()
     }
 }
 
@@ -199,63 +115,88 @@ struct Work {
     pending: usize,
 }
 
-struct Tally {
+pub(super) struct Tally<'a> {
+    root: &'a Path,
+    device: Option<u64>,
+    left: AtomicUsize,
     bytes: AtomicU64,
     files: AtomicU64,
     dirs: AtomicU64,
+    links: Mutex<HashMap<(u64, u64), u64>>,
     incomplete: AtomicBool,
     elsewhere: AtomicBool,
     root_unreadable: AtomicBool,
 }
 
-impl Tally {
-    fn note<T>(&self, result: std::io::Result<T>) -> Option<T> {
-        result
-            .map_err(|_| self.incomplete.store(true, Ordering::Relaxed))
-            .ok()
-    }
-}
-
-impl Tally {
-    fn new() -> Self {
+impl<'a> Tally<'a> {
+    pub fn new(root: &'a Path, device: Option<u64>) -> Tally<'a> {
         Tally {
+            root,
+            device,
+            left: AtomicUsize::new(1),
             bytes: AtomicU64::new(0),
             files: AtomicU64::new(0),
             dirs: AtomicU64::new(0),
+            links: Mutex::default(),
             incomplete: AtomicBool::new(false),
             elsewhere: AtomicBool::new(false),
             root_unreadable: AtomicBool::new(false),
         }
     }
 
-    fn summary(&self) -> (DirSizeSummary, bool) {
-        let summary = DirSizeSummary {
+    fn note<T>(&self, result: std::io::Result<T>) -> Option<T> {
+        result
+            .map_err(|_| self.incomplete.store(true, Ordering::Relaxed))
+            .ok()
+    }
+
+    fn on_device(
+        &self,
+        entry: &std::fs::DirEntry,
+        kind: std::fs::FileType,
+    ) -> std::io::Result<bool> {
+        match self.device.filter(|_| kind.is_dir()) {
+            Some(dev) => entry.metadata().map(|m| device_of(&m) == dev),
+            None => Ok(true),
+        }
+    }
+
+    fn add(&self, meta: Option<std::fs::Metadata>, once: bool) {
+        self.files.fetch_add(1, Ordering::Relaxed);
+        let Some(meta) = meta else { return };
+        let link = link_id(&meta).filter(|_| once);
+        let known = link.is_some_and(|id| self.links.lock().insert(id, meta.len()).is_some());
+        if !known {
+            self.bytes.fetch_add(meta.len(), Ordering::Relaxed);
+        }
+    }
+
+    pub fn summary(&self) -> DirSizeSummary {
+        DirSizeSummary {
             bytes: self.bytes.load(Ordering::SeqCst),
             files: self.files.load(Ordering::SeqCst),
             dirs: self.dirs.load(Ordering::SeqCst),
             incomplete: self.incomplete.load(Ordering::SeqCst),
             elsewhere: self.elsewhere.load(Ordering::SeqCst),
-        };
-        (summary, self.root_unreadable.load(Ordering::SeqCst))
+        }
+    }
+
+    pub fn root_unreadable(&self) -> bool {
+        self.root_unreadable.load(Ordering::SeqCst)
+    }
+
+    pub fn into_links(self) -> HashMap<(u64, u64), u64> {
+        self.links.into_inner()
     }
 }
 
-fn walk(root: &Path, scan: &Scan) -> (DirSizeSummary, bool) {
-    walk_many(&[root], scan).remove(0)
-}
-
-fn walk_many(roots: &[&Path], scan: &Scan) -> Vec<(DirSizeSummary, bool)> {
+pub(super) fn walk_many(roots: &[Tally], scan: &Scan) {
     if roots.is_empty() {
-        return Vec::new();
+        return;
     }
-    let tallies: Vec<Tally> = roots.iter().map(|_| Tally::new()).collect();
+    let queue = roots.iter().enumerate().rev();
     let work = Mutex::new(Work {
-        queue: roots
-            .iter()
-            .enumerate()
-            .rev()
-            .map(|(i, root)| (i, root.to_path_buf()))
-            .collect(),
+        queue: queue.map(|(i, tally)| (i, tally.root.into())).collect(),
         pending: roots.len(),
     });
     let available = Condvar::new();
@@ -282,9 +223,12 @@ fn walk_many(roots: &[&Path], scan: &Scan) -> Vec<(DirSizeSummary, bool)> {
                     }
                 };
 
-                let tally = &tallies[i];
-                if scan_one(i, &dir, scan, tally, &work, &available) && dir == roots[i] {
+                let tally = &roots[i];
+                if scan_one(i, &dir, scan, tally, &work, &available) && dir == tally.root {
                     tally.root_unreadable.store(true, Ordering::Relaxed);
+                }
+                if tally.left.fetch_sub(1, Ordering::SeqCst) == 1 && !scan.stopped() {
+                    (scan.done)(i);
                 }
 
                 let mut guard = work.lock();
@@ -295,8 +239,6 @@ fn walk_many(roots: &[&Path], scan: &Scan) -> Vec<(DirSizeSummary, bool)> {
             });
         }
     });
-
-    tallies.iter().map(Tally::summary).collect()
 }
 
 fn scan_one(
@@ -319,7 +261,7 @@ fn scan_one(
             .and_then(|e| tally.note(e.file_type()).map(|ft| (e, ft)))
             .filter(|(_, ft)| !ft.is_symlink())
             .filter(|(e, ft)| {
-                let here = tally.note(scan.on_device(e, *ft));
+                let here = tally.note(tally.on_device(e, *ft));
                 tally
                     .elsewhere
                     .fetch_or(here == Some(false), Ordering::Relaxed);
@@ -328,14 +270,16 @@ fn scan_one(
         let Some((entry, ft)) = kept else { continue };
         if ft.is_dir() {
             tally.dirs.fetch_add(1, Ordering::Relaxed);
+            tally.left.fetch_add(1, Ordering::SeqCst);
             let mut guard = work.lock();
             guard.queue.push((root, entry.path()));
             guard.pending += 1;
             available.notify_one();
         } else {
-            let size = tally.note(entry.metadata()).map_or(0, |m| m.len());
-            tally.files.fetch_add(1, Ordering::Relaxed);
-            tally.bytes.fetch_add(size, Ordering::Relaxed);
+            tally.add(tally.note(entry.metadata()), scan.once);
+            if let Some(seen) = scan.seen {
+                seen.fetch_add(1, Ordering::Relaxed);
+            }
         }
     }
     false
@@ -343,7 +287,7 @@ fn scan_one(
 
 #[cfg(test)]
 mod tests {
-    use super::{analyze_directory, folder_size, path_size, paths_size, size_unless};
+    use super::{folder_size, path_size, paths_size, size_unless};
     use std::fs;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
@@ -497,14 +441,12 @@ mod tests {
                 })
                 .expect("a folder to compare")
         };
-        let scan = super::Scan {
-            cancelled: &|| false,
-            device: Some(fs::metadata("/").unwrap().dev()),
-        };
+        let root = std::path::Path::new("/");
+        let tally = super::Tally::new(root, Some(fs::metadata(root).unwrap().dev()));
         let (same, other) = (on_root(true), on_root(false));
         let dir = |e: &fs::DirEntry| e.file_type().unwrap();
-        assert!(scan.on_device(&same, dir(&same)).unwrap());
-        assert!(!scan.on_device(&other, dir(&other)).unwrap());
+        assert!(tally.on_device(&same, dir(&same)).unwrap());
+        assert!(!tally.on_device(&other, dir(&other)).unwrap());
     }
 
     #[cfg(target_os = "linux")]
@@ -619,24 +561,5 @@ mod tests {
         assert_eq!(s.bytes, 60 * 8);
         assert_eq!(s.files, 120);
         assert_eq!(s.dirs, 120);
-    }
-
-    #[test]
-    fn test_analyze_directory() {
-        let tmp = tempfile::tempdir().unwrap();
-        fs::write(tmp.path().join("big_file.bin"), vec![0u8; 1000]).unwrap();
-        let sub = tmp.path().join("sub_folder");
-        fs::create_dir(&sub).unwrap();
-        fs::write(sub.join("nested.bin"), vec![0u8; 500]).unwrap();
-
-        let analysis = analyze_directory(tmp.path()).unwrap();
-        assert!(analysis.ok);
-        assert_eq!(analysis.total_size, 1500);
-        assert_eq!(analysis.total_files, 2);
-        assert_eq!(analysis.items.len(), 2);
-        assert_eq!(analysis.items[0].name, "big_file.bin");
-        assert_eq!(analysis.items[0].size, 1000);
-        assert_eq!(analysis.items[1].name, "sub_folder");
-        assert_eq!(analysis.items[1].size, 500);
     }
 }

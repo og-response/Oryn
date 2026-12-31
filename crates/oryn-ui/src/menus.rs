@@ -119,7 +119,7 @@ fn sums_item(kit: &Kit) -> MenuItem {
 /// The menu of the open folder. `favourite` says whether it is one of the
 /// Favourites, unless it is a list of files from many folders, and `hidden`
 /// whether it shows hidden files.
-pub(crate) fn folder(kit: &Kit, favourite: Option<bool>, hidden: bool) -> Menu {
+pub(crate) fn folder(kit: &Kit, favourite: Option<bool>, hidden: bool, counts: bool) -> Menu {
     let item = |title, message| item(kit, title, message);
     let menu = Menu::new(tr!("Folder"));
     let menu = match favourite {
@@ -131,6 +131,14 @@ pub(crate) fn folder(kit: &Kit, favourite: Option<bool>, hidden: bool) -> Menu {
             .separator()
             .item(item(tr!("Find duplicates…"), Message::FindDuplicates))
             .item(item(tr!("Find empty folders…"), Message::FindEmptyFolders))
+            .item(item(tr!("Disk space…"), Message::DiskSpace))
+            .item(item(
+                match counts {
+                    true => tr!("Stop counting folder sizes"),
+                    false => tr!("Count folder sizes"),
+                },
+                Message::CountFolders,
+            ))
             .separator(),
         None => menu,
     };
@@ -184,17 +192,20 @@ mod tests {
         let (of_files, of_folder) = if MAC {
             (
                 "↩ F3 F5 F6 ⌘C F2 ⌘D ⇧⌘K F8 ⌥⌘⌫ ⌘I",
-                "F7 ⌘V ⌘D ⇧⌘F ⇧⌘U ⌘1 ⌘2 ⌘3 ⌘A ⇧⌘.",
+                "F7 ⌘V ⌘D ⇧⌘F ⇧⌘U ⇧⌘S ⌘1 ⌘2 ⌘3 ⌘A ⇧⌘.",
             )
         } else {
             (
                 "Enter F3 F5 F6 Ctrl+C Ctrl+X F2 Ctrl+D Ctrl+Shift+K F8 Shift+Delete Alt+Enter",
-                "F7 Ctrl+V Ctrl+D Ctrl+Shift+F Ctrl+Shift+U Ctrl+1 Ctrl+2 Ctrl+3 Ctrl+A Ctrl+H",
+                "F7 Ctrl+V Ctrl+D Ctrl+Shift+F Ctrl+Shift+U Ctrl+Shift+S Ctrl+1 Ctrl+2 Ctrl+3 Ctrl+A Ctrl+H",
             )
         };
         let tags = Some(Point::default());
         let menu = files(&kit, Some(false), true, true, tags);
         assert_eq!(keys(menu).join(" "), of_files);
-        assert_eq!(keys(folder(&kit, Some(true), false)).join(" "), of_folder);
+        assert_eq!(
+            keys(folder(&kit, Some(true), false, false)).join(" "),
+            of_folder
+        );
     }
 }

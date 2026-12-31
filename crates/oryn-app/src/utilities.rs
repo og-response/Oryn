@@ -8,13 +8,18 @@ use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use oryn_core::disk_space::disk_space;
 use oryn_core::duplicates::{self, Progress, Refusal, may_go};
 use oryn_core::empty_folders;
 use oryn_core::plain_error::plain_error;
+use oryn_core::services::fs_room::{self, Meter};
+use oryn_core::services::fs_size::DirSizeSummary;
 use oryn_core::stamp;
 use oryn_core::tools::checksum::{self, Algo, Status};
 use oryn_ui::host::Utilities;
-use oryn_ui::{Checked, Finding, Job, Spares, Stamp, Sum, SumKind, Twin, Verdict};
+use oryn_ui::{
+    Checked, Disk, Finding, Job, Portion, Space, Spares, Stamp, Sum, SumKind, Twin, Verdict, Weight,
+};
 use oryn_words::tr;
 
 const PACE: Duration = Duration::from_millis(100);
@@ -30,6 +35,11 @@ impl Utilities for DiskUtilities {
             Job::CheckList(list) => check(list, stop, tell),
             Job::FindCopies { folder, hidden } => find_copies(folder, *hidden, stop, tell),
             Job::FindEmpty { folder, hidden } => find_empty(folder, *hidden, stop, tell),
+            Job::Weigh(folder) => weigh(folder, stop, tell),
+            Job::WeighEach(folders) => {
+                weigh_each(folders, stop, tell);
+                Ok(0)
+            }
         };
         match done {
             _ if stop.load(Ordering::Relaxed) => {}
@@ -343,6 +353,48 @@ fn find_empty(
     Ok(found.left_out)
 }
 
+fn weight(size: DirSizeSummary) -> Weight {
+    Weight {
+        bytes: size.bytes,
+        files: size.files,
+        folders: size.dirs,
+        partial: size.incomplete,
+        elsewhere: size.elsewhere,
+    }
+}
+
+fn weigh(folder: &Path, stop: &AtomicBool, tell: &mut Tell) -> io::Result<usize> {
+    let seen = &AtomicU64::new(0);
+    let count = || Finding::Seen(seen.load(Ordering::Relaxed) as usize);
+    let room = meanwhile(|| Meter { stop, seen }.room(folder), || tell(count()))?;
+    let room = room.unwrap_or_default();
+    let portion = |item: fs_room::Item| Portion {
+        name: item.name,
+        folder: item.folder,
+        weight: weight(item.size),
+    };
+    let disk = disk_space(folder).map(|disk| Disk {
+        free: disk.free,
+        total: disk.total,
+    });
+    tell(Finding::Space(Space {
+        portions: room.items.into_iter().map(portion).collect(),
+        whole: weight(room.whole),
+        disk,
+    }));
+    Ok(0)
+}
+
+fn weigh_each(folders: &[PathBuf], stop: &AtomicBool, tell: &mut Tell) {
+    let (seen, weighed) = (&AtomicU64::new(0), Batch::new());
+    let meter = Meter { stop, seen };
+    let done = |i, size: Option<_>| weighed.add([(i, size.map(weight))]);
+    meanwhile(
+        || meter.folders(folders, &done),
+        || weighed.pass_on(tell, Finding::Weighed),
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;
@@ -491,6 +543,7 @@ mod tests {
                 folder: room.at("gone"),
                 hidden: false,
             },
+            Job::Weigh(room.at("gone")),
         ] {
             assert_eq!(run(job).last(), Some(&Finding::Failed(gone.into())));
         }
@@ -515,6 +568,8 @@ mod tests {
                 folder: room.at("in"),
                 hidden,
             },
+            Job::Weigh(room.at("in")),
+            Job::WeighEach(vec![room.at("in")]),
         ] {
             let mut told = Vec::new();
             DiskUtilities.run(&job, &AtomicBool::new(true), &mut |finding| {
@@ -572,6 +627,50 @@ mod tests {
         assert_eq!(DiskUtilities.may_go(&spares, 0), Err(why.into()));
         fs::remove_dir_all(room.at("bare")).expect("it goes");
         assert!(DiskUtilities.may_go(&spares, 0).is_err());
+    }
+
+    #[test]
+    fn a_folder_is_weighed_with_the_disk_it_is_on() {
+        let room = Room::new(&[("in/a", "abc"), ("in/deep/b", "abcd"), ("c", "abcde")]);
+        let told = run(Job::Weigh(room.0.path().into()));
+        let space = told.iter().find_map(|finding| match finding {
+            Finding::Space(space) => Some(space.clone()),
+            _ => None,
+        });
+        let space = space.expect("it is weighed");
+        let portions: Vec<_> = (space.portions.iter())
+            .map(|p| (p.name.to_str().unwrap(), p.folder, p.weight.bytes))
+            .collect();
+        assert_eq!(portions, [("in", true, 7), ("c", false, 5)]);
+        let whole = Weight {
+            bytes: 12,
+            files: 3,
+            folders: 2,
+            ..Weight::default()
+        };
+        assert_eq!(space.whole, whole);
+        let disk = space.disk.expect("a disk");
+        assert!(disk.total > 0 && disk.free <= disk.total);
+        assert!(told.contains(&Finding::Seen(3)));
+        assert_eq!(told.last(), Some(&Finding::Done { left_out: 0 }));
+    }
+
+    #[test]
+    fn each_folder_is_weighed_and_one_that_is_gone_has_nothing() {
+        let room = Room::new(&[("in/a", "abc"), ("on/b", "abcd")]);
+        let folders = ["in", "gone", "on"].map(|name| room.at(name));
+        let told = run(Job::WeighEach(folders.into()));
+        let weights = told.iter().filter_map(|finding| match finding {
+            Finding::Weighed(weights) => Some(weights.clone()),
+            _ => None,
+        });
+        let mut weights: Vec<_> = weights.flatten().collect();
+        weights.sort_by_key(|(i, _)| *i);
+        let bytes: Vec<_> = (weights.into_iter())
+            .map(|(_, weight)| weight.map(|weight| weight.bytes))
+            .collect();
+        assert_eq!(bytes, [Some(3), None, Some(4)]);
+        assert_eq!(told.last(), Some(&Finding::Done { left_out: 0 }));
     }
 
     #[test]

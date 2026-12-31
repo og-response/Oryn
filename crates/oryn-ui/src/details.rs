@@ -139,7 +139,7 @@ impl Details {
         show(ui, at(&self.one), Display::Flex, single.is_some());
         let [title, note] = &self.other;
         show(ui, at(title), Display::Block, count > 1);
-        let size = open.selection.size();
+        let size = open.selected_size();
         show(
             ui,
             at(note),
@@ -176,7 +176,7 @@ impl Details {
         };
         ui.set_text(at(&self.words), words);
         let facts = [
-            format::size(file.size),
+            open.size(entry),
             format::modified(file.modified, open.now),
             open.place(entry),
         ];

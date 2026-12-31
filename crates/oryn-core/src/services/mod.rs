@@ -9,6 +9,7 @@ pub mod fs_delete;
 pub mod fs_listing;
 pub mod fs_props;
 pub mod fs_rename;
+pub mod fs_room;
 pub mod fs_size;
 pub mod fs_transfer;
 pub mod fs_vfs;

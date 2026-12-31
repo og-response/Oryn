@@ -29,6 +29,7 @@ pub struct Settings {
     pub shortcuts: bool,
     /// Whether each of two panes has a path of its own.
     pub pane_paths: bool,
+    pub folder_sizes: bool,
 }
 
 impl Settings {
@@ -80,6 +81,7 @@ pub enum Setting {
     Toolbar(ToolbarPlace),
     Shortcuts(bool),
     PanePaths(bool),
+    FolderSizes(bool),
 }
 
 const LANGUAGE: &str = later!("Language");
@@ -109,6 +111,9 @@ const PANE_PATHS: &str = later!("Path bar in each pane");
 const PANE_PATHS_ABOUT: &str =
     later!("With two panes, each has its own path above its files. The search stays at the top.");
 
+const FOLDER_SIZES: &str = later!("Always count folder sizes");
+const FOLDER_SIZES_ABOUT: &str =
+    later!("The list shows how much is in each folder. In large folders it takes a while.");
 const KEYS: &str = later!("Keyboard shortcuts");
 const KEYS_ABOUT: &str = later!("Which key does what.");
 
@@ -125,6 +130,7 @@ pub(crate) struct SettingsPanel {
     position: Choice<ToolbarPlace>,
     shortcuts: Switch,
     pane_paths: Switch,
+    folder_sizes: Switch,
     /// Why the last change was not kept.
     trouble: Slot,
     /// Whether the search had the keyboard before.
@@ -140,7 +146,7 @@ impl SettingsPanel {
         let (updates, trouble) = (Switch::default(), Slot::default());
         let compare = Compare::default();
         let (language, position) = (Choice::default(), Choice::default());
-        let (shortcuts, pane_paths) = (Switch::default(), Switch::default());
+        let [shortcuts, pane_paths, folder_sizes] = <[Switch; 3]>::default();
         let top = div()
             .flex_row()
             .items_center()
@@ -206,6 +212,19 @@ impl SettingsPanel {
                 ),
             )
             .child(
+                option(
+                    kit,
+                    translated(FOLDER_SIZES),
+                    translated(FOLDER_SIZES_ABOUT),
+                )
+                .child(folder_sizes.el(
+                    kit,
+                    translated(FOLDER_SIZES),
+                    translated(FOLDER_SIZES_ABOUT),
+                    Message::ToggleFolderSizes,
+                )),
+            )
+            .child(
                 option(kit, translated(KEYS), translated(KEYS_ABOUT)).child(opens(
                     kit,
                     KEYS,
@@ -258,6 +277,7 @@ impl SettingsPanel {
             position,
             shortcuts,
             pane_paths,
+            folder_sizes,
             trouble,
             searches,
         };
@@ -286,6 +306,7 @@ impl SettingsPanel {
         );
         self.shortcuts.show(ui, &self.kit, settings.shortcuts);
         self.pane_paths.show(ui, &self.kit, settings.pane_paths);
+        self.folder_sizes.show(ui, &self.kit, settings.folder_sizes);
         ui.set_text(at(&self.trouble), trouble.unwrap_or_default());
         show(ui, at(&self.trouble), Display::Block, trouble.is_some());
     }

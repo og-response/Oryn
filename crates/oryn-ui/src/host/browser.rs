@@ -305,6 +305,7 @@ impl Browser {
                 Setting::Toolbar(place) => self.settings.toolbar = place,
                 Setting::Shortcuts(on) => self.settings.shortcuts = on,
                 Setting::PanePaths(on) => self.settings.pane_paths = on,
+                Setting::FolderSizes(on) => self.settings.folder_sizes = on,
             }
         }
         let trouble = trouble.map(|why| tr!("The setting stays as it was. {why}", why = why));

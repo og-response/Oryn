@@ -1702,6 +1702,7 @@ fn another_change_leaves_the_other_switches_as_they_are() {
     for (setting, label) in [
         (Setting::Shortcuts(true), "Show shortcuts"),
         (Setting::PanePaths(true), "Path bar in each pane"),
+        (Setting::FolderSizes(true), "Always count folder sizes"),
     ] {
         let mut desk = Desk::new();
         desk.browser.work(&mut desk.ui, Work::Set(setting));

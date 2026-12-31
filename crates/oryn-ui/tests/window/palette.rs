@@ -577,11 +577,18 @@ fn an_own_command_is_added_changed_and_removed() {
 
 #[test]
 fn the_tools_are_offered_where_they_have_something_to_look_at() {
-    let tools = ["Checksums…", "Find duplicates…", "Find empty folders…"];
+    let tools = [
+        "Checksums…",
+        "Find duplicates…",
+        "Find empty folders…",
+        "Disk space…",
+        "Count folder sizes, or stop",
+    ];
     let mut stage = Stage::new(Mode::List);
-    assert_eq!(lists(&offers(&mut stage), &tools), [false, true, true]);
+    let in_a_folder = [false, true, true, true, true];
+    assert_eq!(lists(&offers(&mut stage), &tools), in_a_folder);
     stage.click("b.txt");
-    assert_eq!(lists(&offers(&mut stage), &tools), [true, true, true]);
+    assert_eq!(lists(&offers(&mut stage), &tools), [true; 5]);
     let mut stage = results(Mode::List);
-    assert_eq!(lists(&offers(&mut stage), &tools), [false, false, false]);
+    assert_eq!(lists(&offers(&mut stage), &tools), [false; 5]);
 }

@@ -12,6 +12,8 @@ use crate::pattern::Pattern;
 use crate::results::Results;
 use crate::search::Hit;
 use crate::selection::Selection;
+use crate::sizes::Sizes;
+use crate::utility::JobRequest;
 use crate::work::Selected;
 
 /// A folder on the way to the open one.
@@ -138,6 +140,7 @@ pub(crate) struct Open {
     /// How far it was scrolled when its tab went behind another.
     pub offset: f32,
     arrangement: Arrangement,
+    pub sizes: Sizes,
 }
 
 impl Open {
@@ -157,6 +160,7 @@ impl Open {
             filter: String::new(),
             offset: 0.,
             arrangement,
+            sizes: Sizes::default(),
         }
     }
 
@@ -334,9 +338,40 @@ impl Open {
         let other = self.arrangement != arrangement;
         if other {
             self.arrangement = arrangement;
+            self.sizes.look_again();
             self.show(Some);
         }
         other
+    }
+
+    pub fn arrange_again(&mut self) {
+        self.show(Some);
+    }
+
+    pub fn begin_count(&mut self, ticket: &mut u32, always: bool) -> Option<JobRequest> {
+        let folder = self.trail.last().map_or("", |c| &c.path);
+        let entries = (folder, &self.entries, self.arrangement.hidden);
+        self.sizes.begin(ticket, always, entries)
+    }
+
+    pub fn size(&self, entry: u32) -> String {
+        let file = self.entries.get(entry as usize);
+        match file.folder {
+            true => self.sizes.words(entry),
+            false => format::size(file.size),
+        }
+    }
+
+    pub fn selected_size(&self) -> u64 {
+        let folders = self.selection.iter();
+        let folders = folders.take_while(|&entry| (entry as usize) < self.entries.folders());
+        self.selection.size() + folders.map(|entry| self.sizes.bytes(entry)).sum::<u64>()
+    }
+
+    fn ordered(&self, filter: &str) -> Vec<u32> {
+        let mut order = arranged(&self.entries, self.arrangement, filter);
+        self.sizes.arrange(&mut order, self.arrangement.sort);
+        order
     }
 
     /// Shows what the entries are now. `to` says where one is that was shown before.
@@ -345,7 +380,7 @@ impl Open {
         let (entries, hidden) = (&self.entries, self.arrangement.hidden);
         let to = |entry| to(entry).filter(|&e| hidden || !entries.get(e as usize).hidden);
         self.selection = self.selection.moved(entries, to);
-        let order = arranged(entries, self.arrangement, &self.filter);
+        let order = self.ordered(&self.filter);
         let shown = std::mem::replace(&mut self.order, order);
         if let Some(at) = at.filter(|_| self.selection.cursor.is_none()) {
             let mut above = shown[..at].iter().rev();
@@ -358,7 +393,7 @@ impl Open {
     /// pattern. The selection goes, so that no file is selected that is not shown.
     pub fn filter(&mut self, filter: String) {
         self.selection.clear();
-        self.order = arranged(&self.entries, self.arrangement, &filter);
+        self.order = self.ordered(&filter);
         self.filter = filter;
     }
 
@@ -389,6 +424,7 @@ impl Open {
             places_in(&self.entries, &self.parents, &old, &old_parents)
         };
         let moves = Moves { old, places };
+        self.sizes.carry(&moves, &self.entries);
         self.show(|entry| moves.to(entry));
         self.gone = gone;
         Some(moves)
