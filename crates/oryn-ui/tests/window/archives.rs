@@ -1,7 +1,7 @@
 use organza::{AccessValue, EditCommand, PointerButton, Role};
 use oryn_ui::{Folder, Format, Level, Mode, Packing, Place, Selected, Work};
 
-use crate::drag::{asked, drag, label, let_go, put};
+use crate::drag::{OUTSIDE, asked, drag, label, let_go, put};
 
 use crate::stage::{COMMAND, Stage, folder};
 
@@ -273,6 +273,20 @@ fn files_in_an_archive_can_be_copied_out_and_nothing_else() {
     stage.click("b.txt");
     stage.key("f8");
     assert!(matches!(stage.window.next_work(), Some(Work::Trash(_))));
+}
+
+#[test]
+fn files_in_an_archive_are_not_handed_to_other_applications() {
+    let mut stage = in_archive();
+    let (file, out) = (stage.middle("x.txt"), stage.middle("My work"));
+    drag(&mut stage, file, OUTSIDE);
+    assert_eq!(stage.ui.take_files_out(), None);
+    stage.settle();
+    assert!(stage.has_text(REFUSED));
+    drag(&mut stage, file, out);
+    let_go(&mut stage, out);
+    let to = Place::At("/home/Work/".into());
+    assert_eq!(asked(&mut stage), put(&["/home/a.zip/x.txt"], to, false));
 }
 
 #[test]

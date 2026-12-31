@@ -30,7 +30,8 @@ pub(super) const IN_FOLDERS: &str = later!(
     "This works in a folder, not in the results of a search. \
     Show in Folder goes to the folder of a file"
 );
-const IN_ARCHIVE: &str = later!("This does not work in an archive. Copy the files out first");
+pub(super) const IN_ARCHIVE: &str =
+    later!("This does not work in an archive. Copy the files out first");
 
 /// The work that the window asks for, and what there is to say about it.
 #[derive(Default)]

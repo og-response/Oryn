@@ -223,7 +223,7 @@ fn files_do_not_go_where_they_are() {
     for (place, to) in places {
         drag(&mut stage, from, to);
         assert_eq!((label(&stage), framed(&stage)), (None, None), "{place}");
-        assert!(stage.has_text("2 items"), "{place}");
+        assert_eq!(stage.has_text("2 items"), place != "outside", "{place}");
         let_go(&mut stage, to);
         assert!(!stage.has_text("2 items"), "{place}");
         assert_eq!(asked(&mut stage), None, "{place}");
@@ -353,6 +353,87 @@ fn the_path_takes_files_wherever_the_buttons_of_the_toolbar_are() {
         assert_eq!(drop_at(&mut stage, "two.jpg", button), None);
         assert!(stage.node(Role::Dialog, "New folder").is_none());
     }
+}
+
+/// A place beside the window.
+pub const OUTSIDE: Point = Point { x: -40., y: 300. };
+
+/// The files that the system is asked to drag now.
+fn gone_out(stage: &mut Stage) -> Option<Vec<PathBuf>> {
+    stage.ui.take_files_out()
+}
+
+#[test]
+fn files_that_leave_the_window_go_to_other_applications() {
+    let mut stage = Stage::new(Mode::List);
+    stage.click("c.pdf");
+    stage.click_with("a.jpg", COMMAND);
+    let (from, folder) = (stage.middle("c.pdf"), stage.middle("Work"));
+    drag(&mut stage, from, folder);
+    assert_eq!(gone_out(&mut stage), None, "they are over the window");
+    stage.ui.dispatch(Event::MouseMove { pos: OUTSIDE });
+    stage.settle();
+    let both = ["/home/a.jpg", "/home/c.pdf"].map(PathBuf::from);
+    assert_eq!(gone_out(&mut stage).as_deref(), Some(&both[..]));
+    assert_eq!((label(&stage), framed(&stage)), (None, None));
+    assert!(!stage.ui.wants_frame(), "nothing moves in the window");
+
+    stage.ui.files_out_ended();
+    stage.settle();
+    assert_eq!(asked(&mut stage), None, "Oryn does nothing to them");
+    assert_eq!(stage.selected(), ["a.jpg", "c.pdf"]);
+    stage.click("b.txt");
+    assert_eq!(stage.selected(), ["b.txt"]);
+}
+
+#[test]
+fn files_that_come_back_go_on_as_before() {
+    for ends_in in ["the other pane", "nothing"] {
+        let mut stage = Stage::new(Mode::List);
+        stage.key_with("\\", COMMAND);
+        let right = stage.side("right");
+        let tiles = stage.tiles_in(&right);
+        let folder = tiles.iter().find(|n| n.label == "Work").expect("it");
+        let to = folder.bounds.center();
+        let left = stage.tiles_in(&stage.side("left"));
+        let file = left.iter().find(|n| n.label == "b.txt").expect("it");
+        let from = file.bounds.center();
+        drag(&mut stage, from, OUTSIDE);
+        let files = gone_out(&mut stage).expect("they go out");
+
+        stage.ui.files_over(to, &files);
+        stage.settle();
+        assert_eq!(label(&stage).as_deref(), Some("Copy b.txt to Work"));
+        stage.ui.set_modifiers(SHIFT);
+        stage.settle();
+        assert_eq!(label(&stage).as_deref(), Some("Move b.txt to Work"));
+        let work = if ends_in == "nothing" {
+            stage.ui.files_exit();
+            None
+        } else {
+            assert!(stage.ui.files_drop(to, files));
+            put(&["/home/b.txt"], inside("/home", "Work"), true)
+        };
+        stage.ui.files_out_ended();
+        stage.settle();
+        assert_eq!((label(&stage), framed(&stage)), (None, None));
+        assert_eq!(asked(&mut stage), work, "{ends_in}");
+    }
+}
+
+#[test]
+fn escape_outside_of_the_window_ends_the_drag() {
+    let mut stage = Stage::new(Mode::Grid);
+    let from = stage.middle("b.txt");
+    drag(&mut stage, from, OUTSIDE);
+    assert!(gone_out(&mut stage).is_some());
+    stage.ui.files_out_ended();
+    stage.settle();
+    assert_eq!(stage.ui.dragged(), None);
+    let to = stage.middle("Work");
+    stage.ui.dispatch(Event::MouseMove { pos: to });
+    let_go(&mut stage, to);
+    assert_eq!((label(&stage), asked(&mut stage)), (None, None));
 }
 
 #[test]

@@ -95,7 +95,8 @@ impl Grip {
 
     /// Lets the files be dragged by the tile `el`.
     pub fn on(&self, el: El, inbox: &Inbox) -> El {
-        let (grip, inbox) = (self.0.clone(), inbox.clone());
+        let (grip, inbox, goes_out) = (self.0.clone(), inbox.clone(), inbox.clone());
+        let el = el.on_drag_out(move |ui, _| goes_out.send(ui, Message::CarryOut));
         el.drag_value(Own).on_drag(move |ui, _, drag| {
             let (from, far) = grip.get().unwrap_or((drag.pos, false));
             let far = far || (drag.pos.x - from.x).hypot(drag.pos.y - from.y) > FAR;
@@ -119,6 +120,10 @@ pub(crate) struct Hold {
     pub pressed: Place,
     /// Whether it was selected before the press.
     pub among: bool,
+    /// Whether they are results of a search, which go to other applications alone.
+    pub found: bool,
+    /// Whether they are in an archive, so that no other application can open them.
+    pub packed: bool,
 }
 
 impl Hold {
