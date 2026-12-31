@@ -1,5 +1,3 @@
-//! The Settings panel: its sections, and the options in each of them.
-
 mod choice;
 mod compare;
 
@@ -134,7 +132,6 @@ struct Page {
     body: Slot,
 }
 
-/// The Settings panel, in the middle of the window.
 pub(crate) struct SettingsPanel {
     kit: Kit,
     pub node: NodeId,
@@ -149,9 +146,7 @@ pub(crate) struct SettingsPanel {
     compare: Compare,
     position: Choice<ToolbarPlace>,
     switches: Vec<(Turn, Switch)>,
-    /// Why the last change was not kept.
     trouble: Slot,
-    /// Whether the search had the keyboard before.
     pub searches: bool,
 }
 
@@ -161,7 +156,6 @@ impl SettingsPanel {
     const TABS: f32 = 200.;
     const PAGE: f32 = 320.;
 
-    /// Opens the panel with the keyboard in it.
     pub fn open(
         ui: &mut Ui,
         kit: &Kit,
@@ -205,12 +199,10 @@ impl SettingsPanel {
             .child(el);
         let overlay = Overlay {
             modal: true,
-            // Escape.
             on_dismiss: Some(Box::new(kit.inbox.sends(Message::CloseSettings))),
             ..Default::default()
         };
         panel.node = ui.open_overlay(veil, overlay);
-        // Not a control: Enter may still be held from the button that opened it.
         ui.focus(at(&slot));
         panel.show(ui, settings, None);
         panel.turn_to(ui, section);
@@ -395,7 +387,6 @@ impl SettingsPanel {
         }
     }
 
-    /// Shows the values as they are now, and why the last change was not kept.
     pub fn show(&mut self, ui: &mut Ui, settings: &Settings, trouble: Option<&str>) {
         self.show_language(ui, settings);
         self.show_look(ui, settings);
@@ -512,14 +503,11 @@ impl SettingsPanel {
         }
     }
 
-    /// Shows the program that compares files, and which ones there are.
     pub fn show_compare(&mut self, ui: &mut Ui, settings: &Settings) {
         self.compare.show(ui, settings);
         self.renew_menu(ui, settings);
     }
 
-    /// Puts a new menu in place of one that is out of date, but not while the
-    /// user has it open, as that would close it.
     pub fn renew_menu(&mut self, ui: &mut Ui, settings: &Settings) {
         if self.compare.late && ui.overlays().last() == Some(&self.node) {
             self.compare.late = false;
@@ -527,25 +515,20 @@ impl SettingsPanel {
         }
     }
 
-    /// Shows the field for a command of the user, with the keyboard in it.
-    /// Nothing is kept until the user says so.
     pub fn ask_for_command(&mut self, ui: &mut Ui, settings: &Settings) {
         self.compare.own = true;
         self.show_compare(ui, settings);
         ui.focus(at(&self.compare.field));
     }
 
-    /// The user picked a program after all, which may be the one from before.
     pub fn leave_command(&mut self) {
         self.compare.own = false;
     }
 
-    /// Shows whether the command in the field is still to be kept.
     pub fn show_command(&self, ui: &mut Ui) {
         self.compare.show_field(ui);
     }
 
-    /// The command in the field, when it is still to be kept.
     pub fn command(&self, ui: &Ui) -> Option<Comparer> {
         let command = typed(ui, &self.compare.field);
         (!self.compare.keeps(&command)).then_some(Comparer::Command(command))
@@ -566,12 +549,10 @@ fn opens(kit: &Kit, label: &'static str, message: Message) -> El {
         .access_label(translated(label))
 }
 
-/// A line of the panel: what is chosen, more about it, and room for the control.
 fn option(kit: &Kit, label: &str, about: &str) -> El {
     words(kit, label, about, &Slot::default())
 }
 
-/// The same with a slot for what is said about it.
 fn words(kit: &Kit, label: &str, about: &str, slot: &Slot) -> El {
     let words = div()
         .flex_col()

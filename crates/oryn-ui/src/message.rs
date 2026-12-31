@@ -71,7 +71,6 @@ pub(crate) enum Message {
     CloseSettings,
     Section(Section),
     Set(Setting),
-    /// Turn an option of the Settings on or off.
     Turn(Turn),
     /// Compare files with this, or show the field for a command of the user.
     CompareWith(Comparer),

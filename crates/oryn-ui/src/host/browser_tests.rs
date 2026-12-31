@@ -148,7 +148,6 @@ impl Desk {
         assert!(self.press("space"));
     }
 
-    /// Presses the switch in the Settings panel.
     fn switch(&mut self) {
         self.section("Updates");
         let switch = self.switch_node().expect("the switch");

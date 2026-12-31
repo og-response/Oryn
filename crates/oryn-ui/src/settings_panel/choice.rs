@@ -3,9 +3,7 @@ use organza::{AccessValue, El, Slot, Ui, div};
 use crate::kit::{Kit, at};
 use crate::message::Message;
 
-/// A menu for one of a few values.
 pub(super) struct Choice<T> {
-    /// What the menu stands in.
     place: Slot,
     shown: Option<T>,
 }
@@ -24,8 +22,6 @@ impl<T: Copy + PartialEq + 'static> Choice<T> {
         div().slot(&self.place).flex_shrink_0()
     }
 
-    /// Puts another menu in place of the one that is there, as what it says is
-    /// chosen cannot change.
     pub fn show(
         &mut self,
         ui: &mut Ui,
@@ -57,7 +53,6 @@ impl<T: Copy + PartialEq + 'static> Choice<T> {
         let focused = ui.focused().is_some();
         ui.clear_children(place);
         let menu = ui.append(place, look(menu));
-        // It was on the menu that went.
         if focused && ui.focused().is_none() {
             menu.inspect(|&menu| ui.focus(menu));
         }

@@ -1,5 +1,3 @@
-//! The dialogs that ask before files are deleted.
-
 use organza::{NodeId, Ui, div, text};
 use oryn_words::tr;
 

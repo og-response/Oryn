@@ -107,7 +107,6 @@ pub struct Palette {
     /// The newer one of two files.
     pub good: Color,
     pub mark: (Color, Color),
-    /// The two parts of a folder symbol, back and front.
     pub folder: (Color, Color),
 }
 

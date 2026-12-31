@@ -1,5 +1,3 @@
-//! The values that the Settings panel changes.
-
 use oryn_words::{Language, later};
 
 use crate::sidebar::SideGroup;
@@ -93,7 +91,6 @@ impl Settings {
     }
 }
 
-/// How large the page is, in percent of its usual size.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Scale(u16);
 
@@ -127,7 +124,6 @@ impl Default for Scale {
     }
 }
 
-/// What happens to files that the user deletes, unless they are to go for good.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Removal {
     #[default]
@@ -187,7 +183,6 @@ pub enum Setting {
     FolderSizes(bool),
 }
 
-/// A setting that is on or off.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Turn {
     Updates,

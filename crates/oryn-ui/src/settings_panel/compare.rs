@@ -13,21 +13,15 @@ const LOOKING: &str = later!("Oryn is looking for programs.");
 const NO_PROGRAM: &str = later!("Oryn found no program. You can enter a command.");
 const COMMAND: &str = later!("The two files come at its end.");
 
-/// The option for the program that compares files.
 #[derive(Default)]
 pub(super) struct Compare {
     about: Slot,
-    /// What the menu of the programs stands in.
     choice: Slot,
-    /// The line with the field for a command, and its button.
     line: Slot,
     pub field: Slot,
     keep: Slot,
-    /// Whether the menu shows a command of the user.
     pub own: bool,
-    /// What is shown.
     with: Comparer,
-    /// Whether the menu is out of date.
     pub late: bool,
 }
 
@@ -98,8 +92,6 @@ impl Compare {
         self.show_field(ui);
     }
 
-    /// Puts another menu in place of the one that is there, as what it holds
-    /// cannot change.
     pub fn show_choice(&self, ui: &mut Ui, kit: &Kit, settings: &Settings) {
         let found = settings.comparers.as_deref();
         let automatic = match found {
@@ -143,7 +135,6 @@ impl Compare {
             ui.remove(old);
         }
         let menu = ui.append(place, menu);
-        // It was on the menu that went.
         if focused && ui.focused().is_none() {
             menu.inspect(|&menu| ui.focus(menu));
         }
@@ -158,7 +149,6 @@ impl Compare {
         let kept = self.keeps(&typed(ui, &self.field));
         let focused = ui.focused().is_some();
         enable(ui, at(&self.keep), !kept);
-        // It was on the button that was pressed.
         if focused && ui.focused().is_none() {
             ui.focus(at(&self.field));
         }

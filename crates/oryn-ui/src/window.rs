@@ -513,7 +513,6 @@ impl Window {
         self.set_settings(ui, settings, None);
     }
 
-    /// Builds the window again if the settings want another language or look.
     fn look_again(&mut self, ui: &mut Ui, before: &Settings) {
         let look = self.settings.look();
         let (theme, accent) = if look == before.look() {
