@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Columns are back as a third view, with Ctrl+3 (Cmd+3 on a Mac) or in the View panel. Each folder on the way to the open one has a column, and the next one shows what is in the selected folder. Left and Right go from column to column, files can be selected, dragged and dropped in each of them, and the last one shows the details of a file while the side panel is closed. Folders are read only when their column comes into sight. (#490)
 - Oryn speaks Russian. It takes the language of the system, and Language in Settings has another choice, which works at once.
 - Files can be dragged out of the window to other apps, on macOS, Windows and Linux (X11 and Wayland): one or many, and also the results of a search. The other app copies them, or on Windows and Linux may link to them, and they stay where they are. Escape ends the drag, also outside of the window, and files that come back over the window go on as a drag inside Oryn. (#502)
 - Coloured tags are back. Tags… in the menu of the files gives them to the selected files and takes them away. A file shows the colours of its tags after its name, and a click on a tag in the sidebar lists all files that have it, from every folder. Tags go along when Oryn renames or moves a file, and come back with Undo. Those from 0.0.22 are still there. (#475)

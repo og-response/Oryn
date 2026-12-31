@@ -2,6 +2,7 @@
 //! reader, and checks what a screen reader is told.
 
 mod archives;
+mod columns;
 mod drag;
 mod files;
 mod folders;

@@ -117,6 +117,12 @@ pub(crate) fn beside_results(inbox: &Inbox) -> Menu {
 fn shown_as(inbox: &Inbox, menu: Menu) -> Menu {
     menu.item(item(inbox, tr!("List"), "cmd-1", Message::Show(Mode::List)))
         .item(item(inbox, tr!("Grid"), "cmd-2", Message::Show(Mode::Grid)))
+        .item(item(
+            inbox,
+            tr!("Columns"),
+            "cmd-3",
+            Message::Show(Mode::Columns),
+        ))
         .item(item(inbox, tr!("Select all"), "cmd-a", Message::SelectAll))
 }
 
@@ -193,11 +199,14 @@ mod tests {
             keys.map(Key::label).collect()
         };
         let (of_files, of_folder) = if MAC {
-            ("↩ F3 F5 F6 ⌘C F2 ⌘D F8 ⌥⌘⌫ ⌘I", "F7 ⌘V ⌘D ⇧⌘F ⌘1 ⌘2 ⌘A ⇧⌘.")
+            (
+                "↩ F3 F5 F6 ⌘C F2 ⌘D F8 ⌥⌘⌫ ⌘I",
+                "F7 ⌘V ⌘D ⇧⌘F ⌘1 ⌘2 ⌘3 ⌘A ⇧⌘.",
+            )
         } else {
             (
                 "Enter F3 F5 F6 Ctrl+C Ctrl+X F2 Ctrl+D F8 Shift+Delete Alt+Enter",
-                "F7 Ctrl+V Ctrl+D Ctrl+Shift+F Ctrl+1 Ctrl+2 Ctrl+A Ctrl+H",
+                "F7 Ctrl+V Ctrl+D Ctrl+Shift+F Ctrl+1 Ctrl+2 Ctrl+3 Ctrl+A Ctrl+H",
             )
         };
         let tags = Some(Point::default());

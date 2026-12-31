@@ -39,6 +39,7 @@ mod symbol;
 mod system;
 mod tags;
 mod theme;
+mod tiles;
 mod title_bar;
 mod toolbar;
 mod tools;

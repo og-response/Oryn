@@ -14,7 +14,11 @@ fn main() {
         eprintln!("{trouble}");
         std::process::exit(1);
     }
-    for mode in [oryn_ui::Mode::List, oryn_ui::Mode::Grid] {
+    for mode in [
+        oryn_ui::Mode::List,
+        oryn_ui::Mode::Grid,
+        oryn_ui::Mode::Columns,
+    ] {
         run::all(&folder, mode);
     }
 }
@@ -69,10 +73,13 @@ mod run {
         }
         println!("  {:32} {slowest:>10.1?}", "show the folder");
 
-        let (row, pos) = (
-            if mode == Mode::List { 33. } else { 131. },
-            point(600., 400.),
-        );
+        let row = if mode == Mode::Grid { 131. } else { 33. };
+        let tiles = app.ui().access_tree().into_iter();
+        let pos = tiles
+            .filter(|n| n.role == Role::ListItem)
+            .map(|n| n.bounds.center())
+            .max_by(|a, b| a.x.total_cmp(&b.x))
+            .map_or(point(600., 400.), |tile| point(tile.x, 400.));
         app.ui().dispatch(Event::MouseMove { pos });
         for rows in [1., 5.] {
             let name = format!("scroll by {rows} rows");
@@ -101,6 +108,10 @@ mod run {
             press(&mut app, "a", COMMAND);
             press(&mut app, "escape", plain);
         });
+        if mode == Mode::Columns {
+            report("a frame with nothing to do", 200, |_| app.frame());
+            return;
+        }
         report("list to grid to list", 50, |_| {
             press(&mut app, "2", COMMAND);
             press(&mut app, "1", COMMAND);

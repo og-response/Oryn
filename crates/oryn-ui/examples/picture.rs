@@ -1,5 +1,5 @@
 //! Draws the window on a folder without a screen, into a BMP file:
-//! `picture <folder> <file> [--light] [--list]`.
+//! `picture <folder> <file> [--light] [--list] [--columns]`.
 
 use std::path::Path;
 use std::time::Duration;
@@ -16,7 +16,7 @@ fn main() -> std::io::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (options, files): (Vec<_>, Vec<_>) = args.iter().partition(|a| a.starts_with("--"));
     let [folder, file] = files[..] else {
-        eprintln!("usage: picture <folder> <file> [--light] [--list]");
+        eprintln!("usage: picture <folder> <file> [--light] [--list] [--columns]");
         std::process::exit(2);
     };
     let (mut view, mut files_view) = (View::default(), FileView::default());
@@ -24,6 +24,7 @@ fn main() -> std::io::Result<()> {
         match option.as_str() {
             "--light" => view.theme = Theme::Light,
             "--list" => files_view.mode = Mode::List,
+            "--columns" => files_view.mode = Mode::Columns,
             other => eprintln!("{other} is no option"),
         }
     }

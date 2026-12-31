@@ -13,6 +13,7 @@ fn main() {
             "--dark" => start.theme = Some(Theme::Dark),
             "--list" => start.mode = Some(Mode::List),
             "--grid" => start.mode = Some(Mode::Grid),
+            "--columns" => start.mode = Some(Mode::Columns),
             _ => start.folder = Some(argument.into()),
         }
     }
