@@ -1,3 +1,4 @@
+use std::path::Path;
 use std::sync::atomic::Ordering;
 
 use organza::style::{Display, Style};
@@ -131,11 +132,15 @@ impl Stage {
     }
 }
 
-fn paths(job: &JobRequest) -> Vec<&str> {
+fn paths(job: &JobRequest) -> Vec<String> {
     match &job.job {
-        Job::WeighEach(paths) => paths.iter().map(|p| p.to_str().unwrap()).collect(),
+        Job::WeighEach(paths) => paths.iter().map(|p| slashes(p)).collect(),
         other => panic!("not sizes: {other:?}"),
     }
+}
+
+fn slashes(path: &Path) -> String {
+    path.to_string_lossy().replace('\\', "/")
 }
 
 fn is_weighed(job: &JobRequest, path: &str) -> bool {
@@ -176,9 +181,11 @@ fn disk_space_goes_into_a_folder_and_back() {
     stage.bring(&job, [space()]);
     stage.press_row("Photos");
     let inner = stage.work_for();
+    let inside = Path::new("/home").join("Photos");
+    let inside = inside.to_string_lossy();
     assert!(is_weighed(&inner, "/home/Photos"));
     assert!(job.stop.load(Ordering::Relaxed) && !inner.stop.load(Ordering::Relaxed));
-    assert!(stage.says("/home/Photos") && !stage.says("75%"));
+    assert!(stage.says(&inside) && !stage.says("75%"));
     stage.bring(&job, [space()]);
     assert!(!stage.says("75%"), "it is of the folder before");
     stage.bring(&inner, [Finding::Space(Space::default())]);
