@@ -60,7 +60,7 @@ impl Desk {
     }
 }
 
-fn date_of(path: &Path) -> io::Result<SystemTime> {
+pub(super) fn date_of(path: &Path) -> io::Result<SystemTime> {
     path.symlink_metadata()?.modified()
 }
 

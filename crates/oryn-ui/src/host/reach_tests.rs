@@ -109,7 +109,11 @@ fn names_that_change_places_need_the_folder_for_themselves() {
 fn undoing_reaches_both_places_of_each_file() {
     let [before, now] = ["/home/a", "/disk/a"].map(PathBuf::from);
     let steps = [
-        Step::Moved { before, now },
+        Step::Moved {
+            before,
+            now,
+            id: None,
+        },
         Step::Folder("/home/New".into()),
     ];
     let back = Reach::back(&steps);
@@ -135,6 +139,7 @@ fn only_what_is_copied_keeps_disks_busy() {
     let step = Step::Moved {
         before: here.join("a"),
         now: here.join("b"),
+        id: None,
     };
     assert!(Disks::back(&[step]).is_empty(), "one disk needs no copy");
 }

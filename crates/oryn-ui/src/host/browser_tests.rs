@@ -2102,6 +2102,34 @@ fn the_text_of_files_is_copied_and_a_copied_text_becomes_a_file() {
 }
 
 #[test]
+fn a_text_that_comes_late_does_not_replace_what_was_copied_after() {
+    let mut desk = Desk::new();
+    let (go, gate) = channel::<()>();
+    let gate = Mutex::new(gate);
+    desk.browser.texts = Some(Arc::new(move |files| {
+        let slow = files[0].ends_with("slow.txt");
+        if slow {
+            let _ = gate.lock().expect("the gate").recv();
+        }
+        let text = if slow { "slow" } else { "quick" }.into();
+        Ok(Texts {
+            text,
+            lines: 1 + usize::from(slow),
+        })
+    }));
+    for name in ["slow.txt", "quick.txt"] {
+        let work = Work::CopyContents(vec![home().join(name)]);
+        desk.browser.work(&mut desk.ui, work);
+    }
+    desk.wait_for("Copied 1 line of text");
+    go.send(()).expect("it waits");
+    std::thread::sleep(Duration::from_millis(100));
+    desk.frame();
+    assert_eq!(desk.ui.copied_text().as_deref(), Some("quick"));
+    assert!(desk.shows("Copied 1 line of text"));
+}
+
+#[test]
 fn programs_that_come_late_leave_why_a_setting_is_not_kept() {
     let mut desk = Desk::new();
     let (go, gate) = channel::<()>();

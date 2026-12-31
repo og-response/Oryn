@@ -2742,6 +2742,10 @@ msgid "{words}. There was no checksum to check it with"
 msgstr "{words}. Проверить не по чему: контрольной суммы нет"
 
 #: crates/oryn-ui/src/host/past.rs
+msgid "it is another file by now"
+msgstr "теперь это другой файл"
+
+#: crates/oryn-ui/src/host/past.rs
 msgid "Redone"
 msgstr "Повторено"
 
@@ -2768,10 +2772,6 @@ msgstr "Повторять нечего"
 #: crates/oryn-ui/src/host/past.rs
 msgid "There is nothing to undo"
 msgstr "Отменять нечего"
-
-#: crates/oryn-ui/src/host/past.rs
-msgid "it is another file by now"
-msgstr "теперь это другой файл"
 
 #: crates/oryn-ui/src/host/past.rs
 msgid "there are files in it by now"

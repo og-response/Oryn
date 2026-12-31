@@ -75,7 +75,7 @@ pub(super) enum Answer {
     Installed(Newer, Result<PathBuf, String>),
     Comparers(Vec<String>),
     Compared(String),
-    Texts(Result<Texts, String>),
+    Texts(u64, Result<Texts, String>),
     Opened(Result<Option<Vec<String>>, String>),
     Drives(Vec<(String, PathBuf)>),
     Room(PathBuf, Option<Disk>),
@@ -179,6 +179,7 @@ pub struct Browser {
     pub remakes: Option<Arc<dyn Remakes>>,
     pub dates: Option<Arc<dyn Dates>>,
     pub texts: Option<ReadTexts>,
+    copies: u64,
     pub checks: Option<Arc<dyn CheckCopies>>,
     ways: Arc<Ways>,
     pub git: Option<Arc<dyn Repositories>>,
@@ -252,6 +253,7 @@ impl Browser {
             remakes: None,
             dates: None,
             texts: None,
+            copies: 0,
             checks: None,
             ways: Arc::default(),
             git: None,
@@ -496,6 +498,7 @@ impl Browser {
             Work::Copy { files, moves } => {
                 let files = files.paths();
                 ui.copy_files(&files);
+                self.copies += 1;
                 self.cut = if moves { files } else { Vec::new() };
                 return;
             }
@@ -891,7 +894,10 @@ impl Browser {
         let Some(read) = self.texts.clone() else {
             return self.window.say(ui, tr!("This window reads no texts"));
         };
-        self.outbox.start(move |_| Answer::Texts(read(&files)));
+        self.copies += 1;
+        let copy = self.copies;
+        self.outbox
+            .start(move |_| Answer::Texts(copy, read(&files)));
     }
 
     fn copy_texts(&mut self, ui: &mut Ui, read: Result<Texts, String>) {
@@ -1120,7 +1126,8 @@ impl Browser {
             Answer::Examined(ticket, found) => self.window.examined(ui, ticket, found),
             Answer::Finding(ticket, finding) => self.window.finding(ui, ticket, finding),
             Answer::Closed(words) | Answer::Compared(words) => self.window.say(ui, words),
-            Answer::Texts(read) => self.copy_texts(ui, read),
+            Answer::Texts(copy, read) if copy == self.copies => self.copy_texts(ui, read),
+            Answer::Texts(..) => {}
             Answer::Opened(done) => self.opened(ui, done),
             Answer::Comparers(found) => {
                 self.settings.comparers = Some(found.clone());

@@ -19,7 +19,11 @@ impl Dates for Plain {
     }
 
     fn set(&self, path: &Path, at: SystemTime) -> io::Result<SystemTime> {
-        File::options().write(true).open(path)?.set_modified(at)?;
+        let file = match path.is_dir() {
+            true => File::open(path)?,
+            false => File::options().write(true).open(path)?,
+        };
+        file.set_modified(at)?;
         date_of(path)
     }
 }
@@ -102,4 +106,29 @@ fn a_change_of_a_date_and_its_undo_wait_for_other_work_on_the_file() {
         after: UNIX_EPOCH,
     };
     assert!(one.meets(&Reach::back(&[step])));
+}
+
+#[cfg(unix)]
+#[test]
+fn the_date_of_a_folder_is_set_again_after_what_was_done_in_it() {
+    let room = Room::new(&["a", "Work/x"]);
+    let desk = able();
+    let time = |name: &str| date_of(&room.at(name)).expect("it has one");
+    desk.work(Task::NewFolder {
+        folder: room.0.clone(),
+        name: "New".into(),
+    });
+    desk.work(room.put(&["a"], "Work", true));
+    for at in [year(1), year(2)] {
+        desk.work(Task::Date(room.paths(&["New", "Work"]), at));
+    }
+    for _ in 0..4 {
+        assert!(desk.work(Task::Undo(None)).words.starts_with("Undone"));
+    }
+    std::thread::sleep(Duration::from_millis(20));
+    for _ in 0..4 {
+        assert_eq!(desk.work(Task::Redo(None)).words, "Redone");
+    }
+    let set = UNIX_EPOCH + Duration::from_secs(2000);
+    assert_eq!([time("New"), time("Work")], [set; 2]);
 }

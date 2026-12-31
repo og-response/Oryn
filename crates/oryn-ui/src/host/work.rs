@@ -610,6 +610,7 @@ impl Desk {
             Step::Moved {
                 before: file.into(),
                 now: path.clone(),
+                id: None,
             }
         } else {
             Step::Copied {
@@ -815,6 +816,7 @@ fn rename_all(
             steps.push(Step::Moved {
                 before: old.into(),
                 now: new,
+                id: None,
             });
             io::Result::Ok(())
         };

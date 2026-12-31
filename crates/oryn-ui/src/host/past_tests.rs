@@ -118,3 +118,68 @@ fn names_that_cannot_all_come_again_stay_as_they_are() {
     assert_eq!(desk.work(Task::Redo(None)).words, "Redone");
     assert_eq!(room.all(), ["c=a", "d=b"]);
 }
+
+#[test]
+fn another_file_with_the_old_name_is_not_moved_again() {
+    let tasks: [fn(&Room) -> Task; 2] = [
+        |room| rename_all(room, &[("a", "b")]),
+        |room| room.put(&["a"], "Work", true),
+    ];
+    for task in tasks {
+        let room = Room::new(&["a", "Work/x"]);
+        let (desk, _) = desk(None);
+        desk.work(task(&room));
+        desk.work(Task::Undo(None));
+        fs::rename(room.at("a"), room.at("kept")).expect("it goes");
+        room.write("a", "another");
+        let words = desk.work(Task::Redo(None)).words;
+        assert_eq!(words, "Nothing redone. a: it is another file by now");
+        assert_eq!(room.all(), ["Work/", "Work/x", "a=another", "kept=a"]);
+    }
+}
+
+#[test]
+fn nothing_goes_into_another_folder_with_the_name_of_the_new_one() {
+    let room = Room::new(&["a", "b"]);
+    let (desk, _) = desk(None);
+    desk.work(Task::Gather {
+        files: room.paths(&["a", "b"]),
+        name: "New".into(),
+    });
+    desk.work(Task::Undo(None));
+    room.write("New/x", "x");
+    let outcome = desk.work(Task::Redo(None));
+    assert!(
+        outcome.words.starts_with("Nothing redone. New:"),
+        "{outcome:?}"
+    );
+    assert_eq!(room.all(), ["New/", "New/x=x", "a", "b"]);
+    fs::remove_dir_all(room.at("New")).expect("it goes");
+    assert_eq!(desk.work(Task::Redo(None)).words, "Redone");
+    assert_eq!(room.all(), ["New/", "New/a=a", "New/b=b"]);
+}
+
+#[test]
+fn what_was_on_its_way_when_something_new_was_done_cannot_be_redone() {
+    let nothing = "There is nothing to redo";
+    for way in [Way::Undo, Way::Redo] {
+        let room = Room::new(&["a", "b"]);
+        let (desk, _) = desk(None);
+        desk.work(rename_all(&room, &[("a", "c")]));
+        if way == Way::Redo {
+            desk.work(Task::Undo(None));
+        }
+        let taken = locked(&desk.past).take(way).expect("it is there");
+        desk.work(rename_all(&room, &[("b", "d")]));
+        if way == Way::Redo {
+            room.write("c", "new");
+        }
+        let words = desk.walk_names(way, taken).words;
+        let told = match way {
+            Way::Undo => "Undone",
+            Way::Redo => "Nothing redone. a: the name is taken",
+        };
+        assert_eq!(words, told);
+        assert_eq!(desk.work(Task::Redo(None)).words, nothing);
+    }
+}

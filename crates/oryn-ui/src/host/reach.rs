@@ -223,6 +223,7 @@ impl Reach {
             &Step::Moved {
                 ref before,
                 ref now,
+                ..
             }
             | &Step::Thrown {
                 ref before,

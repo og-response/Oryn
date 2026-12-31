@@ -9,6 +9,7 @@ use crate::{Outcome, Rewrite, Selected, Went};
 use organza_files::{Moved, relocate, rename};
 use oryn_words::tr;
 
+use super::date::date_of;
 use super::{Count, Deed, Desk, Id, Progress, Tagged, facts, locked, name_of, says, selected};
 
 pub const PAST: usize = 50;
@@ -26,6 +27,7 @@ pub enum Step {
     Moved {
         before: PathBuf,
         now: PathBuf,
+        id: Option<Id>,
     },
     Thrown {
         before: PathBuf,
@@ -42,7 +44,7 @@ pub enum Step {
 impl Step {
     pub fn went(&self) -> Option<(&Path, &Path)> {
         match self {
-            Step::Moved { before, now } | Step::Thrown { before, now } => Some((before, now)),
+            Step::Moved { before, now, .. } | Step::Thrown { before, now } => Some((before, now)),
             _ => None,
         }
     }
@@ -65,6 +67,12 @@ impl Step {
         }
     }
 
+    fn changes(&self) -> impl Iterator<Item = &Path> {
+        let path = self.path();
+        let from = self.went().and_then(|(before, _)| before.parent());
+        [Some(path), path.parent(), from].into_iter().flatten()
+    }
+
     fn way(&self, back: bool) -> Option<Went> {
         let (before, now) = self.went()?;
         let (from, to) = if back { (now, before) } else { (before, now) };
@@ -75,10 +83,36 @@ impl Step {
         })
     }
 
+    fn check(&self) -> io::Result<()> {
+        match self {
+            Step::Moved {
+                now, id: Some(id), ..
+            } => id.check(now),
+            _ => Ok(()),
+        }
+    }
+
+    fn back_at(before: &Path, now: &Path) -> Step {
+        Step::Moved {
+            before: now.into(),
+            now: before.into(),
+            id: Id::of(before).ok(),
+        }
+    }
+
     fn moved(&self) -> Option<(PathBuf, PathBuf)> {
         match self {
-            Step::Moved { before, now } => Some((before.clone(), now.clone())),
+            Step::Moved { before, now, .. } => Some((before.clone(), now.clone())),
             _ => None,
+        }
+    }
+}
+
+impl Id {
+    fn check(&self, path: &Path) -> io::Result<()> {
+        match Id::of(path)?.is_same(self) {
+            true => Ok(()),
+            false => Err(io::Error::other(tr!("it is another file by now"))),
         }
     }
 }
@@ -94,6 +128,7 @@ pub struct Past {
     pub whole: bool,
     pub tried: bool,
     pub lost: Option<Vec<Tagged>>,
+    age: u64,
 }
 
 impl Past {
@@ -137,6 +172,7 @@ struct Walked {
 #[derive(Default)]
 pub struct History {
     count: u64,
+    age: u64,
     pub past: Vec<Past>,
     ahead: Vec<Past>,
 }
@@ -150,9 +186,46 @@ impl History {
     }
 
     fn take(&mut self, way: Way) -> Option<Past> {
-        match way {
+        let taken = match way {
             Way::Undo => self.past.pop(),
             Way::Redo => self.ahead.pop(),
+        };
+        taken.map(|past| Past {
+            age: self.age,
+            ..past
+        })
+    }
+
+    fn end_ahead(&mut self) {
+        self.age += 1;
+        self.ahead.clear();
+    }
+
+    fn add_ahead(&mut self, past: Past) {
+        if past.age == self.age {
+            self.ahead.push(past);
+        }
+    }
+
+    fn date_ahead(&mut self, done: &[Step]) {
+        let ahead = self.ahead.iter_mut().rev();
+        let mut dated: Vec<_> = ahead
+            .flat_map(|past| past.steps.iter_mut().rev())
+            .filter_map(|step| match step {
+                Step::Dated { path, after, .. } => Some((path.as_path(), after)),
+                _ => None,
+            })
+            .collect();
+        if dated.is_empty() {
+            return;
+        }
+        let changed: HashSet<&Path> = done.iter().flat_map(Step::changes).collect();
+        let mut seen = HashSet::new();
+        dated.retain(|(path, _)| changed.contains(path) && path.is_dir() && seen.insert(*path));
+        for (path, after) in dated {
+            if let Ok(now) = date_of(path) {
+                *after = now;
+            }
         }
     }
 
@@ -177,7 +250,7 @@ impl Desk {
         if steps.is_empty() {
             return outcome;
         }
-        locked(&self.past).ahead.clear();
+        locked(&self.past).end_ahead();
         self.keep_done(steps, whole, outcome)
     }
 
@@ -194,6 +267,7 @@ impl Desk {
             whole,
             tried: false,
             lost: lost.ok(),
+            age: 0,
         });
         outcome
     }
@@ -250,12 +324,15 @@ impl Desk {
     fn walk_names(&self, way: Way, mut past: Past) -> Outcome {
         let all = past.steps.len();
         let mut progress = self.progress(way.deed().doing(all), all as u64);
-        let (mut done, mut failed) = (Vec::new(), None);
+        let (mut done, mut turned, mut failed) = (Vec::new(), Vec::new(), None);
         for (i, step) in past.steps.iter().enumerate().rev() {
             progress.at(0);
             if let Some((before, now)) = step.went() {
-                match rename(now, before) {
-                    Ok(()) => done.push(i),
+                match step.check().and_then(|()| rename(now, before)) {
+                    Ok(()) => {
+                        turned.push(Step::back_at(before, now));
+                        done.push(i);
+                    }
                     Err(error) => {
                         failed = Some((now.to_path_buf(), before.to_path_buf(), error));
                         break;
@@ -271,12 +348,12 @@ impl Desk {
         };
         if let Some((now, before, error)) = failed {
             count.fail(&now, before.parent(), &error);
-            done.reverse();
-            done.retain(|&i| {
-                let went = past.steps[i].went();
+            let mut left: Vec<_> = done.into_iter().zip(turned).rev().collect();
+            left.retain(|(i, _)| {
+                let went = past.steps[*i].went();
                 went.is_some_and(|(before, now)| rename(before, now).is_err())
             });
-            done.reverse();
+            (done, turned) = left.into_iter().rev().unzip();
             count.done = done.len();
             outcome.words = count.words(way.deed(), all);
             outcome.troubles = count.troubles;
@@ -284,14 +361,6 @@ impl Desk {
             outcome.made = brought(way, past.steps.iter().rev());
         }
         let went: Vec<_> = done.into_iter().map(|i| past.steps.remove(i)).collect();
-        let turned = went.iter().filter_map(|step| {
-            let (before, now) = step.went()?;
-            Some(Step::Moved {
-                before: now.into(),
-                now: before.into(),
-            })
-        });
-        let turned = turned.collect();
         self.settle(way, past, Walked { went, turned }, outcome)
     }
 
@@ -315,8 +384,10 @@ impl Desk {
         let _mark = self.mark(&to);
         let (mut count, mut copies) = (Count::default(), 0);
         let (mut walked, mut left) = (Walked::default(), Vec::new());
+        let mut missing: Vec<PathBuf> = Vec::new();
         for (step, size) in steps.into_iter().zip(sizes).rev() {
-            if !progress.at(0) {
+            let is_missing = |to: &Path| missing.iter().any(|folder| to.starts_with(folder));
+            if !progress.at(0) || step.brings().is_some_and(is_missing) {
                 left.push(step);
                 continue;
             }
@@ -331,6 +402,9 @@ impl Desk {
                     if error.kind() != ErrorKind::Interrupted {
                         let folder = step.went().and_then(|(before, _)| before.parent());
                         count.fail(step.path(), folder, &error);
+                    }
+                    if let Step::NoFolder(path) = &step {
+                        missing.push(path.clone());
                     }
                     left.push(step);
                 }
@@ -382,7 +456,8 @@ impl Desk {
                 after: self.date_back(path, *before, *after)?,
             },
             Step::Rewritten(file) => Step::Rewritten(self.rewrite_one(file)?),
-            Step::Moved { before, now } | Step::Thrown { before, now } => {
+            Step::Moved { before, now, .. } | Step::Thrown { before, now } => {
+                step.check()?;
                 let moved = relocate(now, before, &mut |bytes| progress.at(bytes))?;
                 if let Moved::Left(error) = moved {
                     count.left(now, &super::why(&error));
@@ -392,10 +467,7 @@ impl Desk {
                         let path = before.clone();
                         return Ok(Id::of(before).ok().map(|id| Step::Copied { path, id }));
                     }
-                    _ => Step::Moved {
-                        before: now.clone(),
-                        now: before.clone(),
-                    },
+                    _ => Step::back_at(before, now),
                 }
             }
         }))
@@ -405,10 +477,11 @@ impl Desk {
         let Walked { went, turned } = walked;
         if way == Way::Redo {
             if !turned.is_empty() {
+                locked(&self.past).date_ahead(&turned);
                 outcome = self.keep_done(turned, past.whole, outcome);
             }
             if past.is_kept_again() {
-                locked(&self.past).ahead.push(past);
+                locked(&self.past).add_ahead(past);
             }
             return outcome;
         }
@@ -417,13 +490,14 @@ impl Desk {
         let mut history = locked(&self.past);
         if !turned.is_empty() {
             let number = history.next();
-            history.ahead.push(Past {
+            history.add_ahead(Past {
                 number,
                 job: self.job,
                 steps: turned,
                 whole: past.whole,
                 tried: false,
                 lost: None,
+                age: past.age,
             });
         }
         if past.is_kept_again() {
@@ -433,9 +507,7 @@ impl Desk {
     }
 
     fn throw_copy(&self, path: &Path, id: &Id) -> io::Result<PathBuf> {
-        if !Id::of(path)?.is_same(id) {
-            return Err(io::Error::other(tr!("it is another file by now")));
-        }
+        id.check(path)?;
         (self.trash)(path)
     }
 

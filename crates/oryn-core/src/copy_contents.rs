@@ -85,6 +85,9 @@ enum Probe {
 }
 
 fn read_within(path: &Path, budget: u64) -> std::io::Result<Probe> {
+    if !path.metadata()?.is_file() {
+        return Ok(Probe::NotText);
+    }
     let file = std::fs::File::open(path)?;
     if file.metadata()?.len() > budget {
         return Ok(Probe::TooLarge);
@@ -332,6 +335,16 @@ mod tests {
                 Plan::Image { path: p, format }
             );
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_pipe_is_refused_and_not_waited_for() {
+        let dir = tempdir().unwrap();
+        let pipe = dir.path().join("pipe.txt");
+        let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+        assert!(made.unwrap().success());
+        assert_eq!(plan(&[pipe]), Plan::Refuse("pipe.txt is not a text".into()));
     }
 
     #[test]
