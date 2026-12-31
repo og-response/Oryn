@@ -156,10 +156,10 @@ pub(crate) struct SettingsPanel {
 }
 
 impl SettingsPanel {
-    const WIDTH: f32 = 660.;
+    const WIDTH: f32 = 680.;
     const HEIGHT: f32 = 480.;
-    const TABS: f32 = 180.;
-    const PAGE: f32 = 350.;
+    const TABS: f32 = 200.;
+    const PAGE: f32 = 320.;
 
     /// Opens the panel with the keyboard in it.
     pub fn open(
