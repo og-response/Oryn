@@ -6,6 +6,7 @@ mod draft;
 mod drives;
 mod git;
 mod own;
+mod parts;
 mod pictures;
 mod properties;
 mod read;

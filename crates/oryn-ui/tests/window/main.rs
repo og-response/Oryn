@@ -13,6 +13,7 @@ mod header;
 mod history;
 mod palette;
 mod panes;
+mod parts;
 mod path;
 mod paths;
 mod pictures;

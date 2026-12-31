@@ -8,6 +8,7 @@ use crate::folder::{Place, Travel};
 use crate::icons::Glyph;
 use crate::message::Message;
 use crate::palette::{Entry, InPalette, Palette, Picked};
+use crate::parts::is_first_part;
 use crate::programs::{OwnCommand, ProgramsDialog, RunAt};
 use crate::shortcuts::{ShortcutChange, Shortcuts};
 use crate::shortcuts_dialog::ShortcutsDialog;
@@ -65,6 +66,8 @@ impl Window {
             | Message::ReplaceText
             | Message::OpenGit => utility::can_look(open),
             Message::OpenHistory => open.git.is_some() && utility::single_file(open).is_some(),
+            Message::SplitFile => utility::single_file(open).is_some(),
+            Message::JoinFiles => utility::single_file(open).is_some_and(is_first_part),
             Message::Run(_) => open.is_folder(),
             Message::OpenPalette { folders } => *folders,
             _ => true,
