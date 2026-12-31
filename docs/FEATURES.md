@@ -208,6 +208,16 @@ Disk space…, in the menu of the open folder or with Ctrl+Shift+S (Cmd+Shift+S 
 - Another disk that is mounted in the folder is not counted, and Disk space says so. `≥` before a size means that not all of it could be read.
 - A size in the list is counted again when the folder itself changes, but not when something changes deeper in it. Count folder sizes brings all of them up to date.
 
+## Git
+
+In a folder that belongs to a Git repository, a letter after the name of a file or a folder says what Git knows of it, and the row at the bottom has the branch.
+
+- `M` is changed, `A` is added, `?` is not tracked yet, `D` is deleted and `!` is a conflict. A folder has the letter of what is in it, as far below as it may be. What is ignored has none.
+- `↑` and `↓` after the branch count the commits to push and to pull, as of the last time that Git fetched. Without a branch, the row has the short name of the commit.
+- Oryn looks again when the open folder changes, or when Git changes its own files, as after a commit in the terminal. A change deeper in the folder shows the next time.
+- Oryn only looks. It runs the `git` that is installed, takes no locks, never goes to the network, and runs no program that a repository names in its settings. Without Git there are no letters.
+- It goes on in the background. When one look at a folder takes more than five seconds, Oryn does not look again while the folder stays open.
+
 ## Updates
 
 Oryn looks for a newer release on GitHub when it starts, and every four hours while it is open. If GitHub can't be reached, it tries again after five minutes. When there is one, Update to its version stands at the bottom of the window. Click it and go on working: Oryn downloads the build for your system, checks the signature of the release and its SHA-256 checksums, and puts it in place. Then click Restart to update. On macOS it replaces the whole Oryn.app and checks its code signature first. Copies installed by a package manager, such as the `.deb`, are updated from the package manager instead, and the button opens the release page.
@@ -216,6 +226,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, some tools (Git and the rest), all other settings, and making and changing tags.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, some tools (Git beyond [looking](#git), and the rest), all other settings, and making and changing tags.
 
 Your settings, tags, favourites and saved servers stay on the disk.

@@ -26,6 +26,7 @@ use oryn_words::{Language, tr};
 use crate::archives::DiskArchives;
 use crate::draft;
 use crate::drives::DiskDrives;
+use crate::git::DiskRepositories;
 use crate::own::{SavedCommands, SavedFolders, keep_keys};
 use crate::pictures::SavedPictures;
 use crate::properties::{examine, permit};
@@ -81,6 +82,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
         archives: Some(Arc::new(DiskArchives::new(SystemMark))),
         utilities: Some(Arc::new(DiskUtilities)),
         drives: Some(Arc::new(DiskDrives)),
+        git: Some(Arc::new(DiskRepositories)),
         ..Start::default()
     }
 }
@@ -466,7 +468,7 @@ pub(crate) mod tests {
             assert_eq!(start.settings.updates, Some(on));
             assert!(start.updates.is_some() && start.set.is_some());
             assert!(start.read.is_some() && start.examine.is_some() && start.permit.is_some());
-            assert!(start.utilities.is_some());
+            assert!(start.utilities.is_some() && start.git.is_some());
         }
     }
 

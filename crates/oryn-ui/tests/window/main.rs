@@ -7,6 +7,7 @@ mod drives;
 mod edit;
 mod files;
 mod folders;
+mod git;
 mod header;
 mod palette;
 mod panes;

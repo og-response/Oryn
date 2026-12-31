@@ -2,11 +2,13 @@
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use organza_files::{Listing, ListingBuilder, Sort, local_time};
 
 use crate::format;
+use crate::git::{GitMark, GitState};
 use crate::message::Step;
 use crate::pattern::Pattern;
 use crate::results::Results;
@@ -141,6 +143,7 @@ pub(crate) struct Open {
     pub offset: f32,
     arrangement: Arrangement,
     pub sizes: Sizes,
+    pub git: Option<Rc<GitState>>,
 }
 
 impl Open {
@@ -161,6 +164,7 @@ impl Open {
             offset: 0.,
             arrangement,
             sizes: Sizes::default(),
+            git: None,
         }
     }
 
@@ -240,6 +244,11 @@ impl Open {
                 own.map_or(self.path(), |path| path)
             }
         }
+    }
+
+    pub fn git_mark(&self, entry: u32) -> Option<GitMark> {
+        let git = self.git.as_ref()?;
+        git.mark(self.entries.get(entry as usize).name)
     }
 
     pub fn label(&self) -> &str {

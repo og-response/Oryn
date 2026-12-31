@@ -1,13 +1,14 @@
 use std::ffi::{OsStr, OsString};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStderr, Command, ExitStatus, Stdio};
+use std::process::{ChildStderr, Command, ExitStatus, Stdio};
 use std::sync::mpsc;
 use std::time::Duration;
 
 use oryn_words::{later, tr, translated};
 use serde::{Deserialize, Serialize};
 
+use crate::family::Family;
 use crate::tools::launch::split_command;
 
 const NOTHING: &str = later!("Select a file or folder first.");
@@ -182,29 +183,17 @@ impl UserCommand {
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            command.process_group(0);
-        }
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            command.creation_flags(0x08000000);
-        }
-        let mut child = command.spawn().map_err(|e| {
+        let mut family = Family::spawn(&mut command).map_err(|e| {
             tr!(
                 "Could not start “{program}”: {why}",
                 program = self.program,
                 why = e
             )
         })?;
-        let tail = keep_tail(child.stderr.take().expect("stderr is piped"));
+        let tail = keep_tail(family.child.stderr.take().expect("stderr is piped"));
         Ok(Running {
             name: self.name.clone(),
-            #[cfg(windows)]
-            job: Job::around(&child),
-            child,
+            family,
             tail,
             status: None,
             stopped: false,
@@ -212,40 +201,9 @@ impl UserCommand {
     }
 }
 
-#[cfg(windows)]
-struct Job(windows::Win32::Foundation::HANDLE);
-
-#[cfg(windows)]
-unsafe impl Send for Job {}
-
-#[cfg(windows)]
-impl Job {
-    fn around(child: &Child) -> Option<Self> {
-        use std::os::windows::io::AsRawHandle;
-        use windows::Win32::Foundation::HANDLE;
-        use windows::Win32::System::JobObjects::{AssignProcessToJobObject, CreateJobObjectW};
-        let job = Self(unsafe { CreateJobObjectW(None, windows::core::PCWSTR::null()) }.ok()?);
-        unsafe { AssignProcessToJobObject(job.0, HANDLE(child.as_raw_handle())) }.ok()?;
-        Some(job)
-    }
-
-    fn end(&self) {
-        let _ = unsafe { windows::Win32::System::JobObjects::TerminateJobObject(self.0, 1) };
-    }
-}
-
-#[cfg(windows)]
-impl Drop for Job {
-    fn drop(&mut self) {
-        let _ = unsafe { windows::Win32::Foundation::CloseHandle(self.0) };
-    }
-}
-
 pub struct Running {
     name: String,
-    #[cfg(windows)]
-    job: Option<Job>,
-    child: Child,
+    family: Family,
     tail: mpsc::Receiver<Vec<u8>>,
     status: Option<ExitStatus>,
     stopped: bool,
@@ -257,7 +215,7 @@ impl Running {
     }
 
     pub fn ended(&mut self) -> bool {
-        let found = self.child.try_wait();
+        let found = self.family.child.try_wait();
         self.status = found.as_ref().ok().copied().flatten();
         !matches!(found, Ok(None))
     }
@@ -267,13 +225,7 @@ impl Running {
             return;
         }
         self.stopped = true;
-        #[cfg(unix)]
-        unsafe {
-            libc::kill(-(self.child.id() as libc::pid_t), libc::SIGKILL)
-        };
-        #[cfg(windows)]
-        self.job.iter().for_each(Job::end);
-        let _ = self.child.kill();
+        self.family.kill();
     }
 
     pub fn finish(self) -> Option<String> {

@@ -28,12 +28,14 @@ use super::own::Programs;
 use super::packed::{self, Shelf, Taken};
 use super::picture::{at_once, bring};
 use super::read::contents;
+use super::repositories::{Looks, Seen};
 use super::search::Running;
 use super::tagged::tagged;
 use super::work::{News, Task, Worker, why};
 use super::{
     Archives, Compare, Edit, Examine, Find, FindComparers, KeepCommands, KeepFolders, KeepKeys,
-    KeepPictures, KeepTags, Look, Newer, Permit, Pin, Read, Set, Start, Utilities, note,
+    KeepPictures, KeepTags, Look, Newer, Permit, Pin, Read, Repositories, Set, Start, Utilities,
+    note,
 };
 
 const READS: usize = 2;
@@ -68,6 +70,7 @@ pub(super) enum Answer {
     Drives(Vec<(String, PathBuf)>),
     Room(PathBuf, Option<Disk>),
     Tags(u32, Tags),
+    Git(Seen),
     Commands(Result<Vec<OwnCommand>, String>),
     Ran(u64, Option<String>),
     Often(Vec<String>),
@@ -98,7 +101,7 @@ pub(super) struct Watching {
 }
 
 impl Watching {
-    fn new(path: &Path, wake: fn()) -> Option<Watching> {
+    pub(super) fn new(path: &Path, wake: fn()) -> Option<Watching> {
         let changed = Arc::new(AtomicBool::new(false));
         let heard = changed.clone();
         let watch = Watch::new(path, move || {
@@ -112,7 +115,7 @@ impl Watching {
         })
     }
 
-    fn take(&self) -> bool {
+    pub(super) fn take(&self) -> bool {
         self.changed.swap(false, Ordering::AcqRel)
     }
 }
@@ -158,6 +161,8 @@ pub struct Browser {
     pub pictures: Option<Arc<dyn KeepPictures>>,
     pub archives: Option<Arc<dyn Archives>>,
     pub utilities: Option<Arc<dyn Utilities>>,
+    pub git: Option<Arc<dyn Repositories>>,
+    looks: Looks,
     tags_asked: u32,
     tags_shown: u32,
     tags_used: Vec<Tag>,
@@ -218,6 +223,8 @@ impl Browser {
             pictures: None,
             archives: None,
             utilities: None,
+            git: None,
+            looks: Looks::default(),
             tags_asked: 0,
             tags_shown: 0,
             tags_used: Vec::new(),
@@ -262,6 +269,7 @@ impl Browser {
         self.archives = start.archives;
         self.utilities = start.utilities;
         self.drives.begin(start.drives);
+        self.git = start.git;
         self.find = start.find;
         self.commands = start.commands;
         self.folders = start.folders;
@@ -867,7 +875,12 @@ impl Browser {
                 if visit {
                     self.went_to(Path::new(&path));
                 }
+                let has_git = matches!(&folder, Ok(folder) if folder.archive.is_none())
+                    && tag_at(&path).is_none();
                 self.window.listed(ui, ticket, folder);
+                if let Some(git) = self.git.as_ref().filter(|_| has_git) {
+                    self.looks.want(&path, git, &self.outbox);
+                }
                 let read = Instant::now();
                 let tabs = self.window.folders().filter(|f| *f == path).count();
                 match self.watched.iter_mut().find(|w| w.path == path) {
@@ -945,6 +958,13 @@ impl Browser {
             Answer::Ran(number, words) => self.ran(ui, number, words),
             Answer::Often(folders) => self.window.found_often(ui, folders),
             Answer::Tags(number, tags) => self.show_tags(ui, number, tags),
+            Answer::Git(seen) => {
+                let git = self.git.as_ref();
+                let seen = git.and_then(|git| self.looks.take(seen, git, &self.outbox));
+                if let Some((folder, state)) = seen {
+                    self.window.set_git(ui, &folder, state);
+                }
+            }
             Answer::Work(News::Working { job, words }) => {
                 self.working = Some(job);
                 self.window.working(ui, words);
@@ -980,11 +1000,16 @@ impl App for Browser {
         if let Some(next) = self.drives.look(&self.outbox, info.time) {
             ui.wake_at(next);
         }
+        if let Some(git) = &self.git {
+            self.looks.look_at_changed(git, &self.outbox);
+        }
         self.window.frame(ui, info);
         self.end_unwanted_search();
         let window = &self.window;
         self.watched
             .retain(|w| window.folders().any(|path| path == w.path));
+        self.looks
+            .keep(|path| window.folders().any(|open| open == path));
         while let Some(work) = self.window.next_work() {
             self.work(ui, work);
         }
