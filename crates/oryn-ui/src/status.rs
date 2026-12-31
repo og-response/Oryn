@@ -4,12 +4,13 @@
 use std::borrow::Cow;
 
 use organza::style::Display;
-use organza::{Color, El, FONT_SEMIBOLD, Role, Slot, Ui, div, text};
+use organza::{AccessValue, Color, El, FONT_SEMIBOLD, Role, Slot, Ui, div, text};
 use oryn_words::tr;
 
 use crate::folder::Open;
 use crate::format;
 use crate::header::Look;
+use crate::icons::Glyph;
 use crate::kit::{Kit, at, line, show};
 use crate::message::Message;
 use crate::results::Results;
@@ -38,6 +39,8 @@ pub(crate) struct Status {
     undo: Slot,
     stop: Slot,
     stop_search: Slot,
+    terminal: Slot,
+    terminal_word: Slot,
     update: Slot,
     update_word: Slot,
 }
@@ -56,6 +59,8 @@ impl Status {
             undo: Slot::default(),
             stop: Slot::default(),
             stop_search: Slot::default(),
+            terminal: Slot::default(),
+            terminal_word: Slot::default(),
             update: Slot::default(),
             update_word: Slot::default(),
         }
@@ -107,6 +112,19 @@ impl Status {
             .font_weight(FONT_SEMIBOLD)
             .child(text("").slot(&self.update_word).whitespace_nowrap())
             .hidden();
+        let terminal = kit
+            .control(tr!("Terminal"), Message::ToggleTerminal)
+            .slot(&self.terminal)
+            .h(28.)
+            .px(8.)
+            .gap(7.)
+            .child(kit.icon(Glyph::Terminal, 16.))
+            .child(
+                text(tr!("Terminal"))
+                    .slot(&self.terminal_word)
+                    .whitespace_nowrap(),
+            )
+            .hidden();
         div()
             .slot(&self.root)
             .h(44.)
@@ -132,6 +150,7 @@ impl Status {
                 &self.stop_search,
             ))
             .child(actions)
+            .child(terminal)
             .child(update)
     }
 
@@ -147,6 +166,18 @@ impl Status {
     /// Leaves out what a narrow window has no room for.
     pub fn fit(&self, ui: &mut Ui, wide: bool) {
         show(ui, at(&self.more), Display::Flex, wide);
+        show(ui, at(&self.terminal_word), Display::Block, wide);
+    }
+
+    pub fn offer_terminal(&self, ui: &mut Ui, offered: bool, on: bool) {
+        let colors = &self.kit.colors;
+        let button = at(&self.terminal);
+        show(ui, button, Display::Flex, offered);
+        ui.set_access(button, |a| a.value = AccessValue::Toggled(on));
+        ui.set_paint(button, |p| {
+            p.bg = if on { colors.field } else { Color::TRANSPARENT };
+            p.text_color = Some(if on { colors.text } else { colors.muted });
+        });
     }
 
     /// Shows the button for the update of Oryn with this word on it, or none.

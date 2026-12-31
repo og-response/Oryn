@@ -10,6 +10,7 @@ mod properties;
 mod quick;
 mod search;
 mod tags;
+mod terminal;
 mod utility;
 
 use std::cell::Cell;
@@ -39,6 +40,7 @@ use crate::sidebar::{self, PlaceGroup, Sidebar};
 use crate::status::Status;
 use crate::system::{MAC, folded};
 use crate::tags::{Tags, TagsPanel};
+use crate::terminal::Drawer;
 use crate::title_bar::{Captions, TitleBar};
 use crate::toolbar::{self, PathBar};
 use crate::tools;
@@ -46,6 +48,7 @@ use crate::view::{FileView, ICON, OtherPane, View};
 use crate::work::Work;
 use carry::Carry;
 use jobs::Jobs;
+pub use jobs::Unfinished;
 use pane::{Pane, Pick};
 use path::TypedPath;
 use quick::Quick;
@@ -149,6 +152,7 @@ pub struct Window {
     jobs: Jobs,
     carry: Carry,
     quick: Option<Quick>,
+    drawer: Drawer,
     /// The size of the window at the last frame, and its pixels for a point.
     size: Size,
     scale: f32,
@@ -248,7 +252,13 @@ struct Parts {
 }
 
 impl Parts {
-    fn mount(ui: &mut Ui, kit: Kit, places: &[PlaceGroup], beside: &Beside) -> Parts {
+    fn mount(
+        ui: &mut Ui,
+        kit: Kit,
+        places: &[PlaceGroup],
+        beside: &Beside,
+        drawer: &mut Drawer,
+    ) -> Parts {
         let mut sidebar = Sidebar::new(kit.clone());
         let mut header = Header::new(kit.clone(), beside.look());
         let details = Details::new(kit.clone());
@@ -276,6 +286,7 @@ impl Parts {
                     )
                     .child(header.tools.spot(ToolbarPlace::Right)),
             )
+            .child(drawer.el(&kit))
             .child(header.tools.spot(ToolbarPlace::Bottom))
             .child(status.el());
         let (keys, buttons) = (kit.inbox.clone(), kit.inbox.clone());
@@ -368,7 +379,8 @@ impl Window {
         );
         let settings = Settings::default();
         let beside = Beside::new(&view, &settings, false, ui.viewport());
-        let parts = Parts::mount(ui, kit, &places, &beside);
+        let mut drawer = Drawer::default();
+        let parts = Parts::mount(ui, kit, &places, &beside, &mut drawer);
         let mut window = Window {
             pane: Pane::new(parts.mount_files(ui, 0), files),
             other: None,
@@ -391,6 +403,7 @@ impl Window {
             jobs: Jobs::default(),
             carry: Carry::default(),
             quick: None,
+            drawer,
             size: ui.viewport(),
             scale: ui.scale(),
             buttons: ui.window_buttons(),
@@ -504,7 +517,9 @@ impl Window {
             ui.remove(root);
         }
         let kit = Kit::new(view.theme, self.icons.clone(), self.inbox.clone(), captions);
-        self.parts = Parts::mount(ui, kit, &self.places, &self.fits_beside());
+        let beside = self.fits_beside();
+        self.parts = Parts::mount(ui, kit, &self.places, &beside, &mut self.drawer);
+        self.drawer.come_back(ui);
         self.pane.files = self.parts.mount_files(ui, 0);
         if let Some(other) = &mut self.other {
             other.files = self.parts.mount_files(ui, usize::from(!self.right));
@@ -876,6 +891,8 @@ impl Window {
             Message::Activate(list) => {
                 self.activate(ui, list);
             }
+            Message::ToggleTerminal => self.toggle_terminal(ui),
+            Message::TerminalEnded(why) => self.terminal_ended(ui, why),
             Message::SwitchPane => self.switch_pane(ui),
             Message::Sort(key) => {
                 self.pane.sort(ui, key);
@@ -1195,6 +1212,7 @@ impl Window {
         self.show_beside(ui);
         self.show_tab(ui);
         self.show_update(ui);
+        self.show_terminal(ui);
     }
 
     /// What has room beside the files as the window is now.
@@ -1539,6 +1557,7 @@ impl App for Window {
             let seen = self.cursors_in_view(ui);
             self.size = ui.viewport();
             self.hold_tab(ui);
+            self.drawer.fit(ui);
             if self.fits_beside() != self.beside {
                 self.show_beside(ui);
             }
@@ -1556,6 +1575,7 @@ impl App for Window {
         self.hear(ui);
         self.settle_dialog(ui);
         self.settle_quick(ui, info.time);
+        self.settle_terminal(ui, info.time);
         let panes = std::iter::once(&mut self.pane).chain(&mut self.other);
         for pane in panes.filter(|pane| pane.shown) {
             pane.settle(ui, &self.tags, info.time);
@@ -1586,7 +1606,8 @@ impl App for Window {
         // View panel shows work there.
         let view = matches!(message, Message::Show(_) | Message::ToggleHidden);
         let view = view && self.panel.is_some();
-        let path = self.typed.is_some() && !message.works_beside_path();
+        let types = self.typed.is_some() || self.drawer.has_focus(ui);
+        let path = types && !message.works_beside_path();
         if view || (ui.overlays().is_empty() && !path) {
             self.inbox.send(ui, message);
             // Now, so that what is typed right after Command-F is in the search.
