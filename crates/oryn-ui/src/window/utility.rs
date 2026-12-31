@@ -5,6 +5,7 @@ use oryn_words::tr;
 
 use super::Window;
 use super::pane::Pane;
+use crate::changes::ChangesDialog;
 use crate::compare::CompareDialog;
 use crate::dialog::Dialog;
 use crate::folder::{Open, Place, Travel};
@@ -67,6 +68,15 @@ impl Window {
             let dialog = ReplaceDialog::open(ui, kit, folder, self.pane.view.hidden);
             self.jobs.dialog = Some(Dialog::Utility(UtilityDialog::new(Box::new(dialog))));
         }
+    }
+
+    pub(super) fn open_changes(&mut self, ui: &mut Ui) {
+        if !self.is_in_folder(ui) {
+            return;
+        }
+        let folder = self.pane.open().path().into();
+        let (dialog, job) = ChangesDialog::open(ui, &self.parts.kit, folder);
+        self.open_utility(Box::new(dialog), job);
     }
 
     pub(super) fn open_compare(&mut self, ui: &mut Ui) {
@@ -165,6 +175,13 @@ impl Window {
         self.go_on(ui, then);
     }
 
+    pub(super) fn renew_utility(&mut self, ui: &mut Ui) {
+        if let Some(Dialog::Utility(dialog)) = &mut self.jobs.dialog {
+            let then = dialog.renew(ui);
+            self.go_on(ui, then);
+        }
+    }
+
     pub(super) fn found_in_utility(
         &mut self,
         ui: &mut Ui,
@@ -224,7 +241,10 @@ impl Window {
     pub fn finding(&mut self, ui: &mut Ui, ticket: u32, finding: Finding) {
         self.hear(ui);
         match &mut self.jobs.dialog {
-            Some(Dialog::Utility(dialog)) if dialog.is_for(ticket) => dialog.show(ui, finding),
+            Some(Dialog::Utility(dialog)) if dialog.is_for(ticket) => {
+                let then = dialog.show(ui, finding);
+                self.go_on(ui, then);
+            }
             _ => self.counted(ui, ticket, finding),
         }
     }

@@ -10,8 +10,8 @@ use super::super::state::State;
 use super::super::{Drives, Started, Tagged};
 use super::*;
 use crate::{
-    Comparer, Contents, Draft, Found, GitState, Hit, Mode, Pages, Place, RunAt, Saved, Tag,
-    ToolbarPlace,
+    Comparer, Contents, Draft, Found, GitHead, GitState, Hit, Mode, Pages, Place, RunAt, Saved,
+    Tag, ToolbarPlace,
 };
 
 struct Desk {
@@ -2654,7 +2654,10 @@ impl Repositories for FakeGit {
         self.looks.fetch_add(1, Ordering::Relaxed);
         let branch = self.branch.lock().expect("a branch").clone()?;
         Some(GitState {
-            branch,
+            head: GitHead {
+                branch,
+                ..GitHead::default()
+            },
             ..GitState::default()
         })
     }

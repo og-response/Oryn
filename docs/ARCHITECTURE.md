@@ -24,7 +24,7 @@ graph TD
 
 - `services/` lists folders, copies and moves with progress, deletes or trashes, packs and unpacks archives, watches folders and talks to SFTP, FTPS and FTP servers. `services/remote/session.rs` hides which protocol a server uses behind one `RemoteSession`. Its `connect` never asks: for a server that is not known yet it gives a `ConnectError` with the fingerprint, and only that fingerprint in `expected_fingerprint` accepts the key. When a login fails, it says whether to ask for a password or a passphrase. `known_hosts.rs` reads the keys in `~/.ssh/known_hosts` as OpenSSH does.
 - `batch` runs multi-item operations (copy, move, trash, delete, compress, extract) and reports progress through `Progress`.
-- `git/folder.rs` asks the installed `git` for the state of one folder. `git/program.rs` finds it and starts it so that it changes nothing and runs nothing that a repository names. `family.rs` ends a program together with all that it started.
+- `git/folder.rs` asks the installed `git` for the state of one folder. `git/work.rs` lists the changes of a repository, stages, commits, changes branches, pulls and pushes, and `git/diff.rs` reads what has changed in a file. `git/program.rs` finds `git` and starts it so that it changes nothing and runs nothing that a repository names. `family.rs` ends a program together with all that it started.
 - `tools/` holds the logic behind each power tool: `find`, `repo` (Git), `checksum` and `tags`.
 - `compare` says whether two files are the same (`same_content`), finds the programs that show how they differ (`Places`) and starts one, without a shell. `Comparer` is the choice of the user in the settings.
 - `preview` sorts files into kinds, highlights code, parses Markdown and builds hex dumps for Quick View.

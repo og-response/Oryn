@@ -74,3 +74,5 @@ ShowReplace
 CalculateFolderSizes
 ToggleTerminal
  ↔ 
+Git
+ShowGit

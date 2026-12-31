@@ -141,6 +141,7 @@ impl Window {
         self.jobs.done = Some(outcome);
         self.list_made();
         self.show_status(ui);
+        self.renew_utility(ui);
     }
 
     /// Says something in the row at the bottom that is no end of any work.
@@ -323,6 +324,7 @@ impl Window {
             Message::FindEmptyFolders => return self.open_spares(ui, What::Empty),
             Message::DiskSpace => return self.open_space(ui),
             Message::CompareFolders => return self.open_compare(ui),
+            Message::OpenGit => return self.open_changes(ui),
             Message::ReplaceText => return self.open_replace(ui),
             Message::CountFolders => return self.count_folders(ui),
             Message::InUtility(press) => return self.press_utility(ui, press),

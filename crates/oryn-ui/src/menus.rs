@@ -120,6 +120,7 @@ pub(crate) struct FolderState {
     pub favourite: Option<bool>,
     pub hidden: bool,
     pub counts: bool,
+    pub git: bool,
 }
 
 pub(crate) fn folder(kit: &Kit, state: FolderState) -> Menu {
@@ -150,6 +151,10 @@ pub(crate) fn folder(kit: &Kit, state: FolderState) -> Menu {
 
 fn tools(kit: &Kit, menu: Menu, state: &FolderState) -> Menu {
     let item = |title, message| item(kit, title, message);
+    let menu = match state.git {
+        true => menu.item(item(tr!("Git…"), Message::OpenGit)),
+        false => menu,
+    };
     menu.item(item(tr!("Find duplicates…"), Message::FindDuplicates))
         .item(item(tr!("Find empty folders…"), Message::FindEmptyFolders))
         .item(item(tr!("Replace text…"), Message::ReplaceText))
@@ -219,6 +224,7 @@ mod tests {
             favourite: Some(true),
             hidden: false,
             counts: false,
+            git: false,
         };
         assert_eq!(keys(folder(&kit, state)).join(" "), of_folder);
     }

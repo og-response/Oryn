@@ -1,61 +1,12 @@
 use std::fs;
 
-use super::super::program::freed;
+use super::super::room::Room;
+use std::process::Command;
+
+use super::super::program::{freed, program};
 use super::*;
 
-struct Room {
-    folder: tempfile::TempDir,
-}
-
 impl Room {
-    fn empty() -> Room {
-        Room {
-            folder: tempfile::tempdir().unwrap(),
-        }
-    }
-
-    fn new() -> Room {
-        let room = Room::empty();
-        room.git(&["init", "-q", "-b", "main", "."]);
-        for (name, value) in [
-            ("user.name", "A"),
-            ("user.email", "a@example.com"),
-            ("commit.gpgsign", "false"),
-            ("core.autocrlf", "false"),
-        ] {
-            room.git(&["config", name, value]);
-        }
-        room
-    }
-
-    fn path(&self, name: &str) -> PathBuf {
-        self.folder.path().join(name)
-    }
-
-    fn git(&self, args: &[&str]) {
-        self.git_in("", args);
-    }
-
-    fn git_in(&self, folder: &str, args: &[&str]) {
-        let mut command = Command::new(program().expect("the tests need Git"));
-        freed(&mut command)
-            .current_dir(self.path(folder))
-            .args(args);
-        let done = command.output().unwrap();
-        assert!(done.status.success(), "{args:?}: {done:?}");
-    }
-
-    fn put(&self, name: &str, text: &str) {
-        let path = self.path(name);
-        fs::create_dir_all(path.parent().unwrap()).unwrap();
-        fs::write(path, text).unwrap();
-    }
-
-    fn commit(&self) {
-        self.git(&["add", "-A"]);
-        self.git(&["commit", "-q", "--allow-empty", "-m", "all"]);
-    }
-
     fn look(&self, folder: &str) -> Option<FolderState> {
         let folder = self.path(folder);
         Repository::of(&folder)?.state(&folder, &AtomicBool::new(false))
@@ -152,21 +103,24 @@ fn names_with_special_characters_are_whole() {
 fn the_branch_is_told_with_how_far_it_is_from_its_origin() {
     let room = Room::new();
     let state = room.look("").unwrap();
-    assert_eq!((&state.branch[..], state.detached), ("main", false));
+    assert_eq!(
+        (&state.head.branch[..], state.head.detached),
+        ("main", false)
+    );
     room.commit();
     room.git(&["branch", "origin"]);
     room.git(&["branch", "-u", "origin"]);
     room.commit();
     room.commit();
     let state = room.look("").unwrap();
-    assert_eq!((state.ahead, state.behind), (2, 0));
+    assert_eq!((state.head.ahead, state.head.behind), (2, 0));
     room.git(&["checkout", "-q", "origin"]);
     room.git(&["branch", "-u", "main"]);
     let state = room.look("").unwrap();
-    assert_eq!((&state.branch[..], state.behind), ("origin", 2));
+    assert_eq!((&state.head.branch[..], state.head.behind), ("origin", 2));
     room.git(&["checkout", "-q", "--detach"]);
     let state = room.look("").unwrap();
-    assert!(state.detached && state.branch.len() == 7);
+    assert!(state.head.detached && state.head.branch.len() == 7);
 }
 
 #[test]
@@ -199,7 +153,7 @@ fn another_worktree_has_its_own_state_and_the_folder_of_git_none() {
     room.git(&["worktree", "add", "-q", "side"]);
     room.put("side/a", "more");
     assert_eq!(room.marks("side"), right(&[("a", Mark::Changed)]));
-    assert_eq!(room.look("side").unwrap().branch, "side");
+    assert_eq!(room.look("side").unwrap().head.branch, "side");
     assert_eq!(room.look(".git"), None);
     assert_eq!(room.look(".git/hooks"), None);
 }
@@ -258,34 +212,6 @@ fn a_look_leaves_the_repository_as_it_was() {
     let before = index();
     room.look("").unwrap();
     assert_eq!(index(), before);
-}
-
-#[test]
-fn a_look_ends_when_it_is_stopped() {
-    let room = Room::new();
-    let folder = room.path("");
-    let repository = Repository::of(&folder).unwrap();
-    let begun = Instant::now();
-    let mut command = quiet(program().unwrap(), &folder);
-    command
-        .args(["cat-file", "--batch"])
-        .stdin(std::process::Stdio::piped());
-    let until = Instant::now() + LONGEST;
-    let stop = AtomicBool::new(true);
-    assert_eq!(read(command, until, &stop, |_| {}), None);
-    assert!(begun.elapsed() < LONGEST);
-    assert!(repository.state(&folder, &AtomicBool::new(false)).is_some());
-}
-
-#[test]
-fn a_record_without_an_end_is_not_taken() {
-    let mut taken = Vec::new();
-    let mut take = |record: &str| taken.push(record.to_string());
-    assert_eq!(records(&b"a\0b\0"[..], &mut take), Some(()));
-    assert_eq!(records(&b"c\0d"[..], &mut take), None);
-    let long = vec![b'x'; LONGEST_RECORD as usize + 1];
-    assert_eq!(records(&long[..], &mut take), None);
-    assert_eq!(taken, ["a", "b", "c"]);
 }
 
 #[test]
@@ -386,7 +312,6 @@ fn odd_records_are_passed_over() {
         "odd",
         "# odd",
         "# odd odd",
-        "# branch.ab x",
         "x y",
         "1 M.",
         "u UU",
@@ -399,16 +324,4 @@ fn odd_records_are_passed_over() {
     assert_eq!(reader.state, FolderState::default());
     reader.take("? in/");
     assert!(reader.state.all_new && reader.state.marks.is_empty());
-}
-
-#[test]
-fn a_look_ends_at_a_record_that_is_too_long() {
-    let room = Room::new();
-    room.put("long", &"x".repeat(200_000));
-    room.commit();
-    let mut command = quiet(program().unwrap(), &room.path(""));
-    command.args(["cat-file", "blob", "HEAD:long"]);
-    let until = Instant::now() + LONGEST;
-    let read = read(command, until, &AtomicBool::new(false), |_| {});
-    assert_eq!(read, None);
 }

@@ -31,7 +31,7 @@ Oryn looks and works the same on macOS, Windows, and Linux:
 - Work in a terminal under the files, which goes along to the folder that is open.
 - Nothing is replaced without asking, and a replaced file goes to the Trash.
 
-This window is new, and it is the only one now. It does not have all that the earlier one had: servers and some of the tools are not in it yet, and of Git it only shows the state of files. See [the feature guide](docs/FEATURES.md) for what it has and what it lacks, and [keyboard shortcuts](docs/SHORTCUTS.md) for the keys.
+This window is new, and it is the only one now. It does not have all that the earlier one had: servers and some of the tools are not in it yet. See [the feature guide](docs/FEATURES.md) for what it has and what it lacks, and [keyboard shortcuts](docs/SHORTCUTS.md) for the keys.
 
 ## Install
 
