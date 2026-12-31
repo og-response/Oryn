@@ -230,6 +230,12 @@ Git…, in the menu of the open folder or with Ctrl+Shift+G (Cmd+Shift+G on macO
 - Staging, committing, pulling and pushing work as in the terminal, so they run the hooks and filters that the repository is set up with. Do that only in repositories that you trust.
 - At most 10,000 files are listed, and the first 5,000 lines of a change.
 
+History of the file…, in the menu of one file or with Ctrl+Shift+L (Cmd+Shift+L on macOS), lists the commits that changed the file, the newest first. A click on one shows what it changed. What is not committed yet stands above them.
+
+- A file that was renamed is followed to its old name.
+- Who wrote each line shows the author and the date beside the lines as they are now. A click on a line shows the commit it comes from.
+- The window only reads. It lists at most 1,000 commits and the first 10,000 lines.
+
 ## Updates
 
 Oryn looks for a newer release on GitHub when it starts, and every four hours while it is open. If GitHub can't be reached, it tries again after five minutes. When there is one, Update to its version stands at the bottom of the window. Click it and go on working: Oryn downloads the build for your system, checks the signature of the release and its SHA-256 checksums, and puts it in place. Then click Restart to update. On macOS it replaces the whole Oryn.app and checks its code signature first. Copies installed by a package manager, such as the `.deb`, are updated from the package manager instead, and the button opens the release page.
@@ -238,6 +244,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, some tools (the history of a file in Git, and the rest), all other settings, and making and changing tags.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, some tools, all other settings, and making and changing tags.
 
 Your settings, tags, favourites and saved servers stay on the disk.
