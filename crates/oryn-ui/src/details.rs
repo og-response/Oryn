@@ -1,5 +1,3 @@
-//! The panel on the right: a preview of the selected file and its facts.
-
 use organza::style::Display;
 use organza::{El, FONT_SEMIBOLD, Fit, ImageFill, Role, Slot, Ui, div, text};
 use oryn_words::{later, tr, translated};
@@ -13,10 +11,8 @@ use crate::symbol::{Frame, Symbol};
 
 pub(crate) const WIDTH: f32 = 268.;
 const PAD: f32 = 20.;
-/// The box of the preview: square, and lower for a picture.
 const INNER: f32 = WIDTH - 2. * PAD - 1.;
 pub(crate) const PICTURE: (f32, f32) = (INNER, (INNER * 2. / 3.) as i32 as f32);
-/// The space around a symbol in the box.
 const MARGIN: f32 = 26.;
 const FACTS: [&str; 3] = [later!("Size"), later!("Modified"), later!("Where")];
 
@@ -30,7 +26,6 @@ pub(crate) struct Details {
     title: Slot,
     words: Slot,
     facts: [Slot; 3],
-    /// The two lines shown when it is not one file.
     other: [Slot; 2],
 }
 
@@ -106,7 +101,7 @@ impl Details {
             .child(div().flex_col().gap(7.).children(facts))
             .hidden();
         let [count, note] = &self.other;
-        div()
+        let panel = div()
             .slot(&self.root)
             .role(Role::Group)
             .access_label(tr!("Details"))
@@ -116,7 +111,6 @@ impl Details {
             .flex_col()
             .p(PAD)
             .border_l(1.)
-            .border_color(colors.line)
             .child(one)
             .child(
                 text("")
@@ -125,14 +119,14 @@ impl Details {
                     .line_height(20.)
                     .font_weight(FONT_SEMIBOLD),
             )
-            .child(text("").slot(note).text_color(colors.muted))
+            .child(text("").slot(note).text_color(colors.muted));
+        kit.card(panel, colors.card)
     }
 
     pub fn show(&self, ui: &mut Ui, visible: bool) {
         show(ui, at(&self.root), Display::Flex, visible);
     }
 
-    /// Shows what is selected.
     pub fn select(&self, ui: &mut Ui, open: &Open, pictures: &Pictures) {
         let count = open.selection.count();
         let single = open.selection.single();
@@ -168,7 +162,7 @@ impl Details {
     fn describe(&self, ui: &mut Ui, open: &Open, entry: u32) {
         let file = open.entries.get(entry as usize);
         let kind = kind(file.name, file.folder);
-        self.symbol.show(ui, &kind, None);
+        self.symbol.show(ui, &self.kit, &kind, None);
         ui.set_text(at(&self.title), file.name);
         let words = match &kind {
             Kind::Folder => tr!("Folder"),
@@ -185,7 +179,6 @@ impl Details {
         }
     }
 
-    /// Shows the picture of `entry` when there is one, and its symbol until then.
     pub fn show_picture(&self, ui: &mut Ui, pictures: &Pictures, entry: u32) {
         let image = pictures.get(entry);
         let fill = image.map(|id| ImageFill {

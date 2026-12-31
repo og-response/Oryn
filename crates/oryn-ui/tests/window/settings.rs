@@ -1,5 +1,3 @@
-//! The Settings panel, with the mouse, the keyboard and a screen reader.
-
 use organza::{AccessNode, AccessValue, Event, PointerButton, Rect, Role, point, size};
 use oryn_ui::{
     Clash, Clashes, Comparer, Facts, Mode, Setting, Settings, Theme, TitleBar, View, Work,
@@ -54,7 +52,6 @@ fn the_switch_asks_for_what_it_shows() {
         assert_eq!(switch(&stage).value, AccessValue::Toggled(on));
         works.push(stage.window.next_work());
     }
-    // Two presses in one frame are two changes.
     stage.ui.focus(switch(&stage).id);
     for _ in 0..2 {
         assert!(stage.send_key("space"));
@@ -83,6 +80,7 @@ fn the_keyboard_goes_into_the_settings_stays_there_and_comes_back() {
         "Updates",
         "Language",
         "Theme",
+        "Look of the window",
         "Blue",
         "Ocean",
         "Orange",
@@ -170,7 +168,6 @@ fn a_question_of_the_host_closes_the_settings() {
     assert!(!is_open(&stage));
     stage.key("escape");
     assert_eq!(focused(&stage).as_deref(), Some("Files"));
-    // The row at the bottom says it, as the panel is not there.
     let why = Some("The disk is full");
     stage
         .window
@@ -269,7 +266,6 @@ fn another_theme_closes_the_settings_and_keeps_their_values() {
     assert_eq!(switch(&stage).value, AccessValue::Toggled(false));
 }
 
-/// Settings with this choice, and Meld and VS Code on the computer.
 fn comparing(compare: Comparer) -> Settings {
     Settings {
         updates: Some(true),
@@ -288,7 +284,6 @@ fn menu(stage: &Stage) -> AccessNode {
     menu.expect("the menu")
 }
 
-/// What the menu says is chosen.
 fn chosen(stage: &Stage) -> String {
     match menu(stage).value {
         AccessValue::Text(words) => words,
@@ -296,7 +291,6 @@ fn chosen(stage: &Stage) -> String {
     }
 }
 
-/// Opens the menu, chooses an item, and returns all that were in it.
 fn pick(stage: &mut Stage, item: &str) -> Vec<String> {
     stage.click_at(menu(stage).bounds.center());
     let mut tree = stage.ui.access_tree();
@@ -444,7 +438,6 @@ fn a_command_is_kept_only_when_the_user_says_so() {
     };
     stage.key("enter");
     assert_eq!(stage.window.next_work(), set("mydiff -x"));
-    // The host could not keep it: what was typed stays.
     let (settings, why) = (comparing(Comparer::Automatic), Some("The disk is full"));
     stage.window.set_settings(&mut stage.ui, settings, why);
     stage.settle();
@@ -556,7 +549,16 @@ fn tab_and_the_wheel_bring_every_option_into_view_in_the_smallest_window() {
     ];
     let options: [&[&str]; 5] = [
         &[
-            "Language", "Theme", "Blue", "Ocean", "Orange", "Green", "Purple", "Grey", "Size",
+            "Language",
+            "Theme",
+            "Look of the window",
+            "Blue",
+            "Ocean",
+            "Orange",
+            "Green",
+            "Purple",
+            "Grey",
+            "Size",
         ],
         &[
             "Folders first",

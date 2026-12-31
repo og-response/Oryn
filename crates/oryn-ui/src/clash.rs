@@ -1,5 +1,3 @@
-//! The dialog for files whose names are taken where they go.
-
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -21,7 +19,6 @@ const CHOICES: [(&str, Choice); 3] = [
     (later!("Replace"), Choice::Replace),
     (later!("Skip"), Choice::Skip),
 ];
-/// The width of the choices of a file, the height of its row, and how high the rows get.
 const CHOOSE: f32 = 252.;
 const ROW: f32 = 69.;
 const ROWS: f32 = 300.;
@@ -31,10 +28,8 @@ const SIDE: Frame = Frame {
     folder: 48.,
     radius: 6.,
 };
-/// How much is left of the file that a choice does away with.
 const GONE: f32 = 0.45;
 
-/// The nodes for one of two files.
 #[derive(Default)]
 struct Side {
     whole: Slot,
@@ -45,7 +40,6 @@ struct Side {
 }
 
 struct Row {
-    /// Which file the row shows. A row that scrolls out of view shows another.
     index: Rc<Cell<usize>>,
     coming: Side,
     there: Side,
@@ -56,9 +50,7 @@ pub(crate) struct ClashDialog {
     kit: Kit,
     pub node: NodeId,
     clashes: Clashes,
-    /// What happens to each of the files.
     choices: Vec<Choice>,
-    /// Today on the user's clock.
     now: i64,
     all: Segments,
     rows: VirtualGrid<Row>,
@@ -127,7 +119,6 @@ impl ClashDialog {
             .items_center()
             .gap(16.)
             .pl(24.)
-            // The rows end before the scroll bar, which is 8 wide.
             .pr(32.)
             .child(half(tr!("Coming from {place}", place = clashes.from)))
             .child(half(tr!("Already in {place}", place = clashes.to)))
@@ -157,7 +148,6 @@ impl ClashDialog {
         dialog
     }
 
-    /// Chooses for the file in `row`, or for all of them.
     pub fn choose(&mut self, ui: &mut Ui, row: Option<usize>, choice: Choice) {
         match row {
             Some(row) => {
@@ -239,7 +229,6 @@ impl Side {
     }
 
     fn show(&self, ui: &mut Ui, name: &str, facts: Facts, newer: bool, gone: bool, now: i64) {
-        self.symbol.show(ui, &kind(name, facts.folder), None);
         ui.set_text(at(&self.name), name);
         let mut words = format::date(local_time(facts.modified), now);
         if !facts.folder {
@@ -289,8 +278,14 @@ fn fill(ui: &mut Ui, cell: &GridCell<Row>, kit: &Kit, clash: &Clash, choice: Cho
     let older = coming.modified < there.modified;
     let name = clash.name.as_str();
     let skipped = choice == Choice::Skip;
+    row.coming
+        .symbol
+        .show(ui, kit, &kind(name, coming.folder), None);
     row.coming.show(ui, name, coming, newer, skipped, now);
     let replaced = choice == Choice::Replace;
+    row.there
+        .symbol
+        .show(ui, kit, &kind(name, there.folder), None);
     row.there.show(ui, name, there, older, replaced, now);
     let words = CHOICES.map(|(label, c)| (translated(label).into(), c == choice));
     row.choices.show(ui, kit, words);

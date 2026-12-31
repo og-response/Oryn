@@ -12,7 +12,7 @@ use oryn_core::keymap;
 use oryn_core::media::frames::{FrameStore, system_source};
 use oryn_core::plain_error::plain_error;
 use oryn_core::services::origin::SystemMark;
-use oryn_core::settings::{Settings, ThemeChoice, ToolbarPlace};
+use oryn_core::settings::{Settings, ThemeChoice, ToolbarPlace, WindowLayout};
 use oryn_core::spring::Delay;
 use oryn_core::thumbs::{CAP_BYTES, Cache};
 use oryn_core::tools::find::{self, FindQuery, Finder};
@@ -22,8 +22,8 @@ use oryn_ui::host::{
     self, Hunt, KeepFolders, KeepPictures, Look, Newer, Read, Start, SystemShells,
 };
 use oryn_ui::{
-    Accent, FoldersFirst, Hit, Removal, Scale, Search, Searched, Setting, SideGroup, SpeedLimit,
-    Spring, Theme,
+    Accent, FoldersFirst, Hit, Layout, Removal, Scale, Search, Searched, Setting, SideGroup,
+    SpeedLimit, Spring, Theme,
 };
 use oryn_words::{Language, tr};
 
@@ -70,6 +70,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
             system_language: Language::first_of(system),
             theme: shown_theme(settings.theme),
             system_theme: Theme::default(),
+            layout: shown_layout(settings.window_layout),
             accent: *Accent::ALL.get(settings.tray).unwrap_or(&Accent::Blue),
             scale: Scale::of(settings.ui_scale),
             folders: shown_folders(settings.folders_on_top),
@@ -151,6 +152,7 @@ fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
     match setting {
         Setting::Language(language) => Settings::save_language(file, language.map(Language::code)),
         Setting::Theme(theme) => Settings::save_theme(file, saved_theme(*theme)),
+        Setting::Layout(layout) => Settings::save_window_layout(file, saved_layout(*layout)),
         Setting::Accent(accent) => {
             let tray = Accent::ALL.iter().position(|other| other == accent);
             Settings::save_tray(file, tray.unwrap_or_default())
@@ -209,6 +211,10 @@ fn shown_theme(theme: ThemeChoice) -> Option<Theme> {
     match theme {
         ThemeChoice::Light => Some(Theme::Light),
         ThemeChoice::Dark => Some(Theme::Dark),
+        ThemeChoice::Space => Some(Theme::Space),
+        ThemeChoice::Currant => Some(Theme::Currant),
+        ThemeChoice::Sand => Some(Theme::Sand),
+        ThemeChoice::Mint => Some(Theme::Mint),
         ThemeChoice::System => None,
     }
 }
@@ -217,7 +223,25 @@ fn saved_theme(theme: Option<Theme>) -> ThemeChoice {
     match theme {
         Some(Theme::Light) => ThemeChoice::Light,
         Some(Theme::Dark) => ThemeChoice::Dark,
+        Some(Theme::Space) => ThemeChoice::Space,
+        Some(Theme::Currant) => ThemeChoice::Currant,
+        Some(Theme::Sand) => ThemeChoice::Sand,
+        Some(Theme::Mint) => ThemeChoice::Mint,
         None => ThemeChoice::System,
+    }
+}
+
+fn shown_layout(layout: WindowLayout) -> Layout {
+    match layout {
+        WindowLayout::Islands => Layout::Islands,
+        WindowLayout::Whole => Layout::Whole,
+    }
+}
+
+fn saved_layout(layout: Layout) -> WindowLayout {
+    match layout {
+        Layout::Islands => WindowLayout::Islands,
+        Layout::Whole => WindowLayout::Whole,
     }
 }
 
@@ -838,6 +862,21 @@ pub(crate) mod tests {
         for (setting, saved) in [
             (Setting::Theme(Some(Theme::Light)), r#"{"theme":"light"}"#),
             (Setting::Theme(Some(Theme::Dark)), r#"{"theme":"dark"}"#),
+            (Setting::Theme(Some(Theme::Space)), r#"{"theme":"space"}"#),
+            (
+                Setting::Theme(Some(Theme::Currant)),
+                r#"{"theme":"currant"}"#,
+            ),
+            (Setting::Theme(Some(Theme::Sand)), r#"{"theme":"sand"}"#),
+            (Setting::Theme(Some(Theme::Mint)), r#"{"theme":"mint"}"#),
+            (
+                Setting::Layout(Layout::Whole),
+                r#"{"windowLayout":"whole"}"#,
+            ),
+            (
+                Setting::Layout(Layout::Islands),
+                r#"{"windowLayout":"islands"}"#,
+            ),
             (Setting::Theme(None), r#"{"theme":"system"}"#),
             (Setting::Accent(Accent::Ember), r#"{"tray":2}"#),
             (Setting::Accent(Accent::Blue), r#"{"tray":0}"#),

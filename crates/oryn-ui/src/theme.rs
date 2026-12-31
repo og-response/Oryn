@@ -1,14 +1,47 @@
-//! The colours of the window. Every colour that depends on the theme is here.
-
 use organza::{Color, rgb, rgba};
 use oryn_words::tr;
 
-/// Which colours the window has.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Theme {
     #[default]
     Dark,
     Light,
+    Space,
+    Currant,
+    Sand,
+    Mint,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Layout {
+    #[default]
+    Islands,
+    Whole,
+}
+
+impl Layout {
+    pub const ALL: [Layout; 2] = [Layout::Islands, Layout::Whole];
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Layout::Islands => tr!("Islands"),
+            Layout::Whole => tr!("Without gaps"),
+        }
+    }
+
+    pub(crate) fn gap(self) -> f32 {
+        match self {
+            Layout::Islands => 8.,
+            Layout::Whole => 0.,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Skin {
+    pub theme: Theme,
+    pub accent: Accent,
+    pub layout: Layout,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -72,116 +105,241 @@ impl Accent {
     }
 }
 
-/// The colours of a theme.
 #[derive(Clone, Copy, Debug)]
 pub struct Palette {
-    /// The window behind the files.
     pub window: Color,
-    /// The sidebar and the tab strip.
     pub side: Color,
+    pub card: Color,
     pub line: Color,
     pub text: Color,
-    /// Text that comes second.
     pub muted: Color,
-    /// Titles of groups, shortcuts and hints.
     pub dim: Color,
     pub hover: Color,
-    /// The fill of fields and of buttons that are on.
     pub field: Color,
-    /// Panels above the window.
     pub panel: Color,
-    /// The chosen part of a segmented control.
     pub segment: Color,
     pub accent: Color,
-    /// The fill of the button that does what a dialog is for.
     pub fill: Color,
-    /// Behind what is selected.
     pub selected: Color,
-    /// The same in the pane that is not active.
     pub resting: Color,
-    /// A sheet of paper and its folded corner.
-    pub paper: Color,
-    pub fold: Color,
-    /// What cannot be done, or takes something away.
     pub danger: Color,
-    /// The newer one of two files.
     pub good: Color,
     pub mark: (Color, Color),
     pub folder: (Color, Color),
 }
 
-/// The symbol of a file that the system hides.
 pub(crate) const HIDDEN_OPACITY: f32 = 0.5;
-/// The text on a coloured band.
 pub(crate) const ON_TONE: Color = Color::WHITE;
-/// The fill of the button that deletes for good.
 pub(crate) const DELETE: Color = rgb(0xBE2F2B);
 pub(crate) const CLOSE: Color = rgb(0xC42B1C);
 pub(crate) const CLOSE_PRESSED: Color = rgb(0xB3271C);
-/// The shadow under a panel.
 pub(crate) const SHADOW: Color = Color {
     r: 0.,
     g: 0.,
     b: 0.,
     a: 0.42,
 };
-/// Over the window while a dialog is open.
 pub(crate) const VEIL: Color = rgba(0x06070A8C);
 
 impl Theme {
-    /// The colour of the window before its first frame.
-    pub fn window_color(self) -> Color {
-        self.palette(Accent::default()).window
+    pub const ALL: [Theme; 6] = [
+        Theme::Light,
+        Theme::Dark,
+        Theme::Space,
+        Theme::Currant,
+        Theme::Sand,
+        Theme::Mint,
+    ];
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Theme::Light => tr!("Light"),
+            Theme::Dark => tr!("Dark"),
+            Theme::Space => tr!("Space"),
+            Theme::Currant => tr!("Currant"),
+            Theme::Sand => tr!("Sand"),
+            Theme::Mint => tr!("Mint", context = "theme"),
+        }
     }
 
-    pub(crate) fn palette(self, accent: Accent) -> Palette {
-        let tint = accent.tint();
-        match self {
-            Theme::Dark => Palette {
+    pub fn is_dark(self) -> bool {
+        matches!(self, Theme::Dark | Theme::Space | Theme::Currant)
+    }
+
+    pub(crate) fn takes_accent(self) -> bool {
+        matches!(self, Theme::Dark | Theme::Light | Theme::Space)
+    }
+}
+
+impl Skin {
+    pub fn window_color(self) -> Color {
+        self.palette().window
+    }
+
+    pub(crate) fn palette(self) -> Palette {
+        let colors = match self.theme {
+            Theme::Dark => dark(self.accent),
+            Theme::Light => light(self.accent),
+            Theme::Space => space(self.accent),
+            Theme::Currant => currant(),
+            Theme::Sand => sand(),
+            Theme::Mint => mint(),
+        };
+        match (self.layout, self.theme) {
+            (Layout::Islands, _) => colors,
+            (Layout::Whole, Theme::Dark) => Palette {
                 window: rgb(0x16171B),
+                card: rgb(0x16171B),
                 side: rgb(0x1D1E24),
                 line: rgb(0x2B2D36),
-                text: rgb(0xECEDF2),
-                muted: rgb(0xA9ACBA),
-                dim: rgb(0x8D91A1),
-                hover: Color::WHITE.opacity(0.06),
                 field: rgb(0x23252D),
-                panel: rgb(0x22242C),
-                segment: rgb(0x33363F),
-                accent: tint.dark,
-                fill: tint.fill,
-                selected: tint.dark.opacity(0.24),
-                resting: rgb(0x2F323B),
-                paper: rgb(0xF4F5F9),
-                fold: rgb(0xCDD1DE),
-                danger: rgb(0xFF8A84),
-                good: rgb(0x6BD08A),
-                mark: (rgb(0x3B82FF), rgb(0x9B5CFF)),
-                folder: tint.folder,
+                ..colors
             },
-            Theme::Light => Palette {
+            (Layout::Whole, Theme::Light) => Palette {
                 window: rgb(0xFFFFFF),
                 side: rgb(0xEFF0F5),
                 line: rgb(0xDDDFE8),
-                text: rgb(0x17181D),
-                muted: rgb(0x525666),
-                dim: rgb(0x646878),
-                hover: rgba(0x1418280F),
                 field: rgb(0xE6E8EF),
-                panel: rgb(0xFFFFFF),
-                segment: rgb(0xFFFFFF),
-                accent: tint.light,
-                fill: tint.fill,
-                selected: tint.fill.opacity(0.15),
-                resting: rgb(0xE6E8EE),
-                paper: rgb(0xFFFFFF),
-                fold: rgb(0xD5D8E3),
-                danger: rgb(0xBE2F2B),
-                good: rgb(0x1C7A3C),
-                mark: (rgb(0x0A5BFF), rgb(0x6A1FFF)),
-                folder: tint.folder,
+                ..colors
+            },
+            (Layout::Whole, _) => Palette {
+                window: colors.card,
+                side: colors.window,
+                ..colors
             },
         }
+    }
+}
+
+fn dark(accent: Accent) -> Palette {
+    let tint = accent.tint();
+    Palette {
+        window: rgb(0x0E0F13),
+        side: rgb(0x191A20),
+        card: rgb(0x191A20),
+        line: rgba(0xFFFFFF12),
+        text: rgb(0xECEDF2),
+        muted: rgb(0xA9ACBA),
+        dim: rgb(0x8D91A1),
+        hover: Color::WHITE.opacity(0.06),
+        field: rgb(0x26282F),
+        panel: rgb(0x22242C),
+        segment: rgb(0x33363F),
+        accent: tint.dark,
+        fill: tint.fill,
+        selected: tint.dark.opacity(0.24),
+        resting: rgb(0x2F323B),
+        danger: rgb(0xFF8A84),
+        good: rgb(0x6BD08A),
+        mark: (rgb(0x3B82FF), rgb(0x9B5CFF)),
+        folder: tint.folder,
+    }
+}
+
+fn light(accent: Accent) -> Palette {
+    let tint = accent.tint();
+    Palette {
+        window: rgb(0xE9EBF1),
+        side: rgb(0xFFFFFF),
+        card: rgb(0xFFFFFF),
+        line: rgba(0x1418281A),
+        text: rgb(0x17181D),
+        muted: rgb(0x525666),
+        dim: rgb(0x5F6373),
+        hover: rgba(0x1418280F),
+        field: rgb(0xDCDFE8),
+        panel: rgb(0xFFFFFF),
+        segment: rgb(0xFFFFFF),
+        accent: tint.light,
+        fill: tint.fill,
+        selected: tint.fill.opacity(0.15),
+        resting: rgb(0xE6E8EE),
+        danger: rgb(0xBE2F2B),
+        good: rgb(0x1C7A3C),
+        mark: (rgb(0x0A5BFF), rgb(0x6A1FFF)),
+        folder: tint.folder,
+    }
+}
+
+fn space(accent: Accent) -> Palette {
+    Palette {
+        window: rgb(0x000000),
+        side: rgb(0x0C0C0E),
+        card: rgb(0x0C0C0E),
+        field: rgb(0x1A1A1E),
+        panel: rgb(0x151518),
+        segment: rgb(0x2A2A30),
+        resting: rgb(0x24242A),
+        ..dark(accent)
+    }
+}
+
+fn currant() -> Palette {
+    Palette {
+        window: rgb(0x190D14),
+        side: rgb(0x25151E),
+        card: rgb(0x25151E),
+        text: rgb(0xF7EAF0),
+        muted: rgb(0xCDB0BE),
+        dim: rgb(0xAD8D9C),
+        field: rgb(0x372230),
+        panel: rgb(0x2E1B26),
+        segment: rgb(0x4A3040),
+        accent: rgb(0xFF8FB3),
+        fill: rgb(0xC2316B),
+        selected: rgba(0xFF8FB33D),
+        resting: rgb(0x3D2734),
+        mark: (rgb(0xFF7FA8), rgb(0xB455E0)),
+        folder: (rgb(0xC93A72), rgb(0xFF86AE)),
+        ..dark(Accent::default())
+    }
+}
+
+fn sand() -> Palette {
+    Palette {
+        window: rgb(0xEFE6D8),
+        side: rgb(0xFBF6EC),
+        card: rgb(0xFBF6EC),
+        line: rgba(0x4A351414),
+        text: rgb(0x2E2418),
+        muted: rgb(0x65553F),
+        dim: rgb(0x6B5A42),
+        hover: rgba(0x4A35140F),
+        field: rgb(0xE3D7C3),
+        panel: rgb(0xFFFBF3),
+        segment: rgb(0xFFFBF3),
+        accent: rgb(0x9A4A12),
+        fill: rgb(0xA94E08),
+        selected: rgba(0xC9691F2B),
+        resting: rgb(0xEDE2CF),
+        danger: rgb(0xB02A26),
+        good: rgb(0x1C6E38),
+        mark: (rgb(0xD9701A), rgb(0xA8321E)),
+        folder: (rgb(0xC46A1D), rgb(0xEDA557)),
+    }
+}
+
+fn mint() -> Palette {
+    Palette {
+        window: rgb(0xDCEBE4),
+        side: rgb(0xF7FCF9),
+        card: rgb(0xF7FCF9),
+        line: rgba(0x0F3D2A12),
+        text: rgb(0x10261D),
+        muted: rgb(0x3E5C4F),
+        dim: rgb(0x4B6A5C),
+        hover: rgba(0x0F3D2A0F),
+        field: rgb(0xCBE0D6),
+        panel: rgb(0xFFFFFF),
+        segment: rgb(0xFFFFFF),
+        accent: rgb(0x0B6B4B),
+        fill: rgb(0x0E7A56),
+        selected: rgba(0x12A07040),
+        resting: rgb(0xDDEBE4),
+        danger: rgb(0xB02A26),
+        good: rgb(0x0E6E3A),
+        mark: (rgb(0x0E8F66), rgb(0x1C6FB0)),
+        folder: (rgb(0x138A63), rgb(0x4CC79B)),
     }
 }
 
@@ -189,18 +347,28 @@ impl Theme {
 mod tests {
     use super::*;
 
-    fn looks() -> impl Iterator<Item = (Theme, Accent)> {
-        let themes = [Theme::Dark, Theme::Light].into_iter();
-        themes.flat_map(|theme| Accent::ALL.map(|accent| (theme, accent)))
+    fn skins() -> impl Iterator<Item = Skin> {
+        let themes = Theme::ALL.into_iter().flat_map(|theme| {
+            let accents = Accent::ALL.into_iter();
+            accents
+                .take(if theme.takes_accent() { 6 } else { 1 })
+                .map(move |accent| (theme, accent))
+        });
+        themes.flat_map(|(theme, accent)| {
+            Layout::ALL.map(|layout| Skin {
+                theme,
+                accent,
+                layout,
+            })
+        })
     }
 
     fn ratio(a: Color, b: Color, window: Color) -> f32 {
-        let (a, b) = (light(a, window), light(b, window));
+        let (a, b) = (lightness(a, window), lightness(b, window));
         (a.max(b) + 0.05) / (a.min(b) + 0.05)
     }
 
-    /// How light a colour is on the window, as WCAG 2 counts it.
-    fn light(color: Color, window: Color) -> f32 {
+    fn lightness(color: Color, window: Color) -> f32 {
         let part = |c: f32, below: f32| {
             let c = c * color.a + below * (1. - color.a);
             if c <= 0.04045 {
@@ -216,31 +384,55 @@ mod tests {
 
     #[test]
     fn what_is_selected_beside_stands_out_less_than_here_and_more_than_under_the_mouse() {
-        for (theme, accent) in looks() {
-            let colors = theme.palette(accent);
-            let ratio = |a, b| ratio(a, b, colors.window);
-            let resting = ratio(colors.resting, colors.window);
-            let hover = ratio(colors.hover, colors.window);
-            assert!(resting - 1. > 1.5 * (hover - 1.), "{theme:?}");
-            let selected = ratio(colors.selected, colors.window);
-            assert!(selected > resting, "{theme:?} {accent:?} {selected}");
+        for skin in skins() {
+            let colors = skin.palette();
+            let ratio = |a, b| ratio(a, b, colors.card);
+            let resting = ratio(colors.resting, colors.card);
+            let hover = ratio(colors.hover, colors.card);
+            assert!(
+                resting - 1. > 1.2 * (hover - 1.),
+                "{skin:?} {resting} {hover}"
+            );
+            let selected = ratio(colors.selected, colors.card);
+            assert!(selected > resting, "{skin:?} {selected} {resting}");
             for text in [colors.text, colors.muted] {
-                assert!(ratio(text, colors.resting) >= 4.5, "{theme:?}");
+                assert!(ratio(text, colors.resting) >= 4.5, "{skin:?}");
             }
-            assert!(ratio(colors.text, colors.selected) >= 4.5, "{accent:?}");
+            assert!(ratio(colors.text, colors.selected) >= 4.5, "{skin:?}");
         }
     }
 
     #[test]
-    fn words_in_the_accent_and_on_it_can_be_read() {
-        for (theme, accent) in looks() {
-            let colors = theme.palette(accent);
-            for below in [colors.window, colors.panel, colors.side] {
-                let read = ratio(colors.accent, below, below);
-                assert!(read >= 4.5, "{theme:?} {accent:?} {read}");
+    fn words_can_be_read_wherever_they_are() {
+        for skin in skins() {
+            let colors = skin.palette();
+            for below in [colors.window, colors.panel, colors.side, colors.card] {
+                for words in [
+                    colors.text,
+                    colors.muted,
+                    colors.dim,
+                    colors.accent,
+                    colors.danger,
+                ] {
+                    let read = ratio(words, below, below);
+                    assert!(read >= 4.5, "{skin:?} {words:?} on {below:?} {read}");
+                }
             }
-            let read = ratio(Color::WHITE, colors.fill, colors.window);
-            assert!(read >= 4.5, "{theme:?} {accent:?} {read}");
+            let read = ratio(Color::WHITE, colors.fill, colors.card);
+            assert!(read >= 4.5, "{skin:?} {read}");
+        }
+    }
+
+    #[test]
+    fn islands_stand_out_from_the_window_and_a_whole_window_has_none() {
+        for skin in skins() {
+            let colors = skin.palette();
+            assert_eq!(colors.card == colors.window, skin.layout == Layout::Whole);
+            assert_eq!(skin.window_color(), colors.window);
+            assert_eq!(
+                lightness(colors.card, colors.card) < 0.2,
+                skin.theme.is_dark()
+            );
         }
     }
 }

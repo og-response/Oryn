@@ -19,7 +19,7 @@ use crate::settings::{
 use crate::sidebar::SideGroup;
 use crate::spring::Spring;
 use crate::system::trash;
-use crate::theme::{Accent, Theme};
+use crate::theme::{Accent, Layout, Theme};
 use crate::view::FoldersFirst;
 use choice::Choice;
 use compare::Compare;
@@ -30,6 +30,9 @@ const LANGUAGE_ABOUT: &str = later!("What Oryn is written in.");
 
 const THEME: &str = later!("Theme");
 const THEME_ABOUT: &str = later!("The colours of the window.");
+
+const LAYOUT: &str = later!("Look of the window");
+const LAYOUT_ABOUT: &str = later!("Islands are cards with gaps between them.");
 
 const ACCENT: &str = later!("Colour");
 const ACCENT_ABOUT: &str = later!("Of folders, buttons and what is selected.");
@@ -141,6 +144,7 @@ impl Section {
 pub(crate) enum Held {
     Language,
     Theme,
+    Layout,
     Accent,
 }
 
@@ -156,6 +160,8 @@ pub(crate) struct SettingsPanel {
     pages: [Page; Section::ALL.len()],
     language: Choice<Option<Language>>,
     theme: Choice<Option<Theme>>,
+    layout: Choice<Layout>,
+    colours: Slot,
     swatches: [Slot; Accent::ALL.len()],
     accent: Accent,
     scale: Choice<Scale>,
@@ -191,6 +197,8 @@ impl SettingsPanel {
             pages: Default::default(),
             language: Choice::default(),
             theme: Choice::default(),
+            layout: Choice::default(),
+            colours: Slot::default(),
             swatches: Default::default(),
             accent: settings.accent,
             scale: Choice::default(),
@@ -310,6 +318,7 @@ impl SettingsPanel {
                 option(kit, translated(LANGUAGE), translated(LANGUAGE_ABOUT))
                     .child(self.language.el()),
                 option(kit, translated(THEME), translated(THEME_ABOUT)).child(self.theme.el()),
+                option(kit, translated(LAYOUT), translated(LAYOUT_ABOUT)).child(self.layout.el()),
                 self.colours(kit),
                 option(kit, translated(SCALE), translated(SCALE_ABOUT)).child(self.scale.el()),
             ],
@@ -387,7 +396,9 @@ impl SettingsPanel {
             .flex_shrink_0()
             .gap(6.)
             .children(swatches);
-        option(kit, translated(ACCENT), translated(ACCENT_ABOUT)).child(swatches)
+        option(kit, translated(ACCENT), translated(ACCENT_ABOUT))
+            .slot(&self.colours)
+            .child(swatches)
     }
 
     pub fn turn_to(&self, ui: &mut Ui, section: Section) {
@@ -448,11 +459,8 @@ impl SettingsPanel {
     }
 
     fn show_look(&mut self, ui: &mut Ui, settings: &Settings) {
-        let themes = [
-            (tr!("As the system"), None),
-            (tr!("Light"), Some(Theme::Light)),
-            (tr!("Dark"), Some(Theme::Dark)),
-        ];
+        let mut themes = vec![(tr!("As the system"), None)];
+        themes.extend(Theme::ALL.map(|theme| (theme.label(), Some(theme))));
         self.theme.show(
             ui,
             &self.kit,
@@ -461,6 +469,16 @@ impl SettingsPanel {
             menu(THEME, THEME_ABOUT, MENU),
             |theme| Message::Set(Setting::Theme(theme)),
         );
+        self.layout.show(
+            ui,
+            &self.kit,
+            &Layout::ALL.map(|layout| (layout.label(), layout)),
+            settings.layout,
+            menu(LAYOUT, LAYOUT_ABOUT, MENU),
+            |layout| Message::Set(Setting::Layout(layout)),
+        );
+        let colours = settings.skin().theme.takes_accent();
+        show(ui, at(&self.colours), Display::Flex, colours);
         self.accent = settings.accent;
         for (accent, slot) in Accent::ALL.into_iter().zip(&self.swatches) {
             (self.kit).choose_swatch(ui, at(slot), accent == settings.accent);
@@ -532,6 +550,7 @@ impl SettingsPanel {
         match held {
             Held::Language => self.language.focus(ui),
             Held::Theme => self.theme.focus(ui),
+            Held::Layout => self.layout.focus(ui),
             Held::Accent => {
                 let mut swatches = Accent::ALL.into_iter().zip(&self.swatches);
                 let held = swatches.find(|(accent, _)| *accent == self.accent);

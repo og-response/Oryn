@@ -1,5 +1,3 @@
-//! The controls the parts of the window are made of.
-
 use organza::style::{AlignContent, Dimension, Display};
 use organza::{
     AccessValue, Color, El, FONT_SEMIBOLD, NodeId, Role, Slot, Ui, div, icon as icon_el, point,
@@ -10,47 +8,40 @@ use oryn_words::tr;
 use crate::icons::{Glyph, Icons};
 use crate::message::{Inbox, Message};
 use crate::shortcuts::Keymap;
-use crate::theme::{Accent, Palette, SHADOW, Theme, VEIL};
+use crate::theme::{Layout, Palette, SHADOW, Skin, VEIL};
 use crate::title_bar::Captions;
 
-/// The text size of the window, and of what is smaller.
 pub(crate) const TEXT: f32 = 13.;
 pub(crate) const SMALL: f32 = 12.;
 const LINE: f32 = 18.;
 const FONT_NORMAL: u16 = 400;
-/// How much is left of a control that is off, such as Back when there is no way back.
 const OFF: f32 = 0.4;
 
-/// What every part needs to build its controls.
 #[derive(Clone)]
 pub(crate) struct Kit {
     pub colors: Palette,
+    pub layout: Layout,
     pub icons: Icons,
     pub inbox: Inbox,
     pub keys: Keymap,
     pub widgets: organza_widgets::Theme,
-    /// How a context menu looks.
     pub menus: organza_widgets::Theme,
     pub captions: Captions,
 }
 
 const SWATCH: f32 = 26.;
+const ISLAND: f32 = 14.;
 
 impl Kit {
-    pub fn new(
-        (theme, accent): (Theme, Accent),
-        icons: Icons,
-        inbox: Inbox,
-        keys: Keymap,
-        captions: Captions,
-    ) -> Kit {
-        let colors = theme.palette(accent);
-        let base = match theme {
-            Theme::Dark => organza_widgets::Theme::dark(),
-            Theme::Light => organza_widgets::Theme::light(),
+    pub fn new(skin: Skin, icons: Icons, inbox: Inbox, keys: Keymap, captions: Captions) -> Kit {
+        let colors = skin.palette();
+        let base = if skin.theme.is_dark() {
+            organza_widgets::Theme::dark()
+        } else {
+            organza_widgets::Theme::light()
         };
         let widgets = organza_widgets::Theme {
-            background: colors.window,
+            background: colors.card,
             surface: colors.accent,
             border: colors.segment,
             text: colors.text,
@@ -74,6 +65,7 @@ impl Kit {
         };
         Kit {
             colors,
+            layout: skin.layout,
             icons,
             inbox,
             keys,
@@ -96,12 +88,10 @@ impl Kit {
         )
     }
 
-    /// A control that sends `message`.
     pub fn control(&self, label: &str, message: Message) -> El {
         self.button(label, self.inbox.sends(message))
     }
 
-    /// A control that does `act`.
     pub fn button(&self, label: &str, act: impl FnMut(&mut Ui, NodeId) + 'static) -> El {
         div()
             .role(Role::Button)
@@ -116,7 +106,6 @@ impl Kit {
             .on_click(act)
     }
 
-    /// A square button with an icon of `size`.
     pub fn icon_button(&self, glyph: Glyph, size: f32, label: &str, message: Message) -> El {
         self.control(label, message)
             .justify_center()
@@ -147,7 +136,6 @@ impl Kit {
         ui.set_paint(swatch, |p| p.border_color = ring);
     }
 
-    /// A button with a word on it, and the key that does the same after it.
     pub fn text_button(&self, label: &str, key: &str, message: Message) -> El {
         self.control(label, message)
             .gap(7.)
@@ -159,7 +147,6 @@ impl Kit {
             })
     }
 
-    /// An icon button that gets wider while its `shortcut` shows.
     pub fn with_shortcut(button: El, shortcut: El) -> El {
         button
             .style(|s| s.size.width = Dimension::Auto)
@@ -169,7 +156,6 @@ impl Kit {
             .child(shortcut)
     }
 
-    /// The key that does the same as the button it is on, hidden at first.
     pub fn shortcut(&self, message: &Message) -> El {
         text(self.keys.label(message))
             .whitespace_nowrap()
@@ -181,7 +167,6 @@ impl Kit {
         self.shape(glyph).size(size)
     }
 
-    /// An outline without a size of its own.
     pub fn shape(&self, glyph: Glyph) -> El {
         self.icons
             .get(glyph)
@@ -189,7 +174,6 @@ impl Kit {
             .flex_shrink_0()
     }
 
-    /// A round box for controls that belong together.
     pub fn capsule(&self) -> El {
         div()
             .h(36.)
@@ -201,6 +185,20 @@ impl Kit {
             .bg(self.colors.side)
             .border(1.)
             .border_color(self.colors.line)
+    }
+
+    pub fn is_islands(&self) -> bool {
+        self.layout == Layout::Islands
+    }
+
+    pub fn rule(&self) -> f32 {
+        if self.is_islands() { 0. } else { 1. }
+    }
+
+    pub fn card(&self, el: El, color: Color) -> El {
+        let el = el.border_color(self.colors.line);
+        let el = el.when(color != self.colors.window, |el| el.bg(color));
+        el.when(self.is_islands(), |el| el.rounded(ISLAND).border(1.))
     }
 
     pub fn veil(&self, space: f32) -> El {
@@ -215,7 +213,6 @@ impl Kit {
         self.captions.over(self, veil)
     }
 
-    /// A box above the window.
     pub fn panel(&self, label: &str, radius: f32) -> El {
         div()
             .access_label(label)
@@ -230,9 +227,7 @@ impl Kit {
     }
 }
 
-/// A row of choices of which one is on.
 pub(crate) struct Segments {
-    /// The buttons and the words on them.
     choices: Vec<(Slot, Slot)>,
 }
 
@@ -243,7 +238,6 @@ impl Segments {
         }
     }
 
-    /// The row, with a message for each choice. [`Segments::show`] gives it its words.
     pub fn el(&self, kit: &Kit, label: &str, messages: impl IntoIterator<Item = Message>) -> El {
         let choices = self
             .choices
@@ -269,7 +263,6 @@ impl Segments {
             .children(choices)
     }
 
-    /// Writes the words on the choices and marks the one that is on.
     pub fn show(&self, ui: &mut Ui, kit: &Kit, words: impl IntoIterator<Item = (String, bool)>) {
         for ((button, text), (label, on)) in self.choices.iter().zip(words) {
             let weight = if on { FONT_SEMIBOLD } else { FONT_NORMAL };
@@ -294,15 +287,12 @@ impl Segments {
     }
 }
 
-/// A switch that is on or off. It shows what it is told to, and a press only
-/// sends its message.
 #[derive(Default)]
 pub(crate) struct Switch {
     track: Slot,
 }
 
 impl Switch {
-    /// The switch, with more about it for a screen reader.
     pub fn el(&self, kit: &Kit, label: &str, help: &str, message: Message) -> El {
         kit.control(label, message)
             .slot(&self.track)
@@ -332,8 +322,6 @@ impl Switch {
     }
 }
 
-/// Whether a box is ticked. It is ticked partly when that is so for some of
-/// the files that it stands for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Ticked {
     Yes,
@@ -341,7 +329,6 @@ pub(crate) enum Ticked {
     No,
 }
 
-/// A box to tick, with its name after it.
 #[derive(Default)]
 pub(crate) struct Tick {
     row: Slot,
@@ -410,13 +397,10 @@ impl Tick {
     }
 }
 
-/// The node of a slot. Every slot of a part is given to an element that is
-/// mounted together with the part.
 pub(crate) fn at(slot: &Slot) -> NodeId {
     slot.get().expect("the element of the slot is mounted")
 }
 
-/// A text of one line that ends in an ellipsis when it does not fit.
 pub(crate) fn line(content: impl Into<String>) -> El {
     text(content)
         .whitespace_nowrap()
@@ -425,7 +409,6 @@ pub(crate) fn line(content: impl Into<String>) -> El {
         .overflow_hidden()
 }
 
-/// Words that only a screen reader says, when [`announce`] changes them.
 pub(crate) fn announcer(slot: &Slot) -> El {
     text("")
         .slot(slot)
@@ -440,13 +423,11 @@ pub(crate) fn announce(ui: &mut Ui, slot: &Slot, words: &str) {
     ui.set_access(at(slot), |a| a.label = Some(words.into()));
 }
 
-/// Turns a control on or off. One that is off is faint and takes no press.
 pub(crate) fn enable(ui: &mut Ui, id: NodeId, on: bool) {
     ui.set_disabled(id, !on);
     ui.set_opacity(id, if on { 1. } else { OFF });
 }
 
-/// Shows or hides a node. A hidden node takes no room.
 pub(crate) fn show(ui: &mut Ui, id: NodeId, shown: Display, visible: bool) {
     let display = if visible { shown } else { Display::None };
     if ui.style(id).is_some_and(|s| s.display != display) {
@@ -454,7 +435,6 @@ pub(crate) fn show(ui: &mut Ui, id: NodeId, shown: Display, visible: bool) {
     }
 }
 
-/// The root of the window: its size, its colours and its text.
 pub(crate) fn page(colors: &Palette) -> El {
     div()
         .size_full()
@@ -472,15 +452,19 @@ mod tests {
 
     use super::*;
     use crate::settings::Turn;
+    use crate::theme::Theme;
     use crate::title_bar::TitleBar;
 
     #[test]
     fn a_switch_has_its_colour_and_its_knob_on_the_side_of_its_state() {
-        for theme in [Theme::Dark, Theme::Light] {
+        for theme in Theme::ALL {
             let text = Box::new(FakeText::default());
             let mut ui = Ui::new(text, size(200., 100.), 1., div().size_full());
             let kit = Kit::new(
-                (theme, Accent::default()),
+                Skin {
+                    theme,
+                    ..Skin::default()
+                },
                 Icons::new(&mut ui),
                 Inbox::default(),
                 Keymap::default(),

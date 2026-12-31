@@ -24,8 +24,20 @@ fn scale_of_text_size(size: u64) -> u16 {
 pub enum ThemeChoice {
     Light,
     Dark,
+    Space,
+    Currant,
+    Sand,
+    Mint,
     #[default]
     System,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WindowLayout {
+    #[default]
+    Islands,
+    Whole,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -96,6 +108,7 @@ pub struct Settings {
     pub open_with: Vec<String>,
     pub ui_scale: u16,
     pub theme: ThemeChoice,
+    pub window_layout: WindowLayout,
     pub row_height: RowHeight,
     pub type_chips: bool,
     pub show_dimensions: bool,
@@ -138,6 +151,7 @@ impl Default for Settings {
             open_with: Vec::new(),
             ui_scale: DEFAULT_UI_SCALE,
             theme: ThemeChoice::System,
+            window_layout: WindowLayout::Islands,
             row_height: RowHeight::Normal,
             type_chips: false,
             show_dimensions: false,
@@ -203,33 +217,26 @@ impl Settings {
             .unwrap_or_default()
     }
 
-    /// Saves whether Oryn looks for updates, and nothing else. [`Settings::load_from`] leaves out
-    /// what it cannot read, so saving what it gives would lose that.
     pub fn save_check_updates(path: &Path, on: bool) -> std::io::Result<()> {
         json_store::set(path, "checkUpdates", &on)
     }
 
-    /// The same for the language, by its code. None is that of the system.
     pub fn save_language(path: &Path, code: Option<&str>) -> std::io::Result<()> {
         json_store::set(path, "language", &code)
     }
 
-    /// The same for what opens two files that differ.
     pub fn save_compare_with(path: &Path, with: &Comparer) -> std::io::Result<()> {
         json_store::set(path, "compareWith", with)
     }
 
-    /// The same for the side of the window that the toolbar is on.
     pub fn save_toolbar_place(path: &Path, place: ToolbarPlace) -> std::io::Result<()> {
         json_store::set(path, "toolbarPlace", &place)
     }
 
-    /// The same for the shortcuts on the buttons of the toolbar.
     pub fn save_toolbar_shortcuts(path: &Path, on: bool) -> std::io::Result<()> {
         json_store::set(path, "toolbarShortcuts", &on)
     }
 
-    /// The same for a path bar in each pane.
     pub fn save_path_bar_per_pane(path: &Path, on: bool) -> std::io::Result<()> {
         json_store::set(path, "pathBarPerPane", &on)
     }
@@ -248,6 +255,10 @@ impl Settings {
 
     pub fn save_theme(path: &Path, theme: ThemeChoice) -> std::io::Result<()> {
         json_store::set(path, "theme", &theme)
+    }
+
+    pub fn save_window_layout(path: &Path, layout: WindowLayout) -> std::io::Result<()> {
+        json_store::set(path, "windowLayout", &layout)
     }
 
     pub fn save_tray(path: &Path, tray: usize) -> std::io::Result<()> {
@@ -790,7 +801,15 @@ mod tests {
         assert_eq!(Settings::default().theme, ThemeChoice::System);
         fs::write(&path, r#"{"tray": 1}"#).unwrap();
         assert_eq!(Settings::load_from(&path).theme, ThemeChoice::System);
-        for choice in [ThemeChoice::System, ThemeChoice::Dark, ThemeChoice::Light] {
+        for choice in [
+            ThemeChoice::System,
+            ThemeChoice::Dark,
+            ThemeChoice::Space,
+            ThemeChoice::Currant,
+            ThemeChoice::Sand,
+            ThemeChoice::Mint,
+            ThemeChoice::Light,
+        ] {
             let s = Settings {
                 theme: choice,
                 ..Default::default()
@@ -810,6 +829,23 @@ mod tests {
         let loaded = Settings::load_from(&path);
         assert_eq!(loaded.theme, ThemeChoice::System);
         assert!(loaded.show_length);
+    }
+
+    #[test]
+    fn the_window_has_islands_until_it_is_chosen_whole() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("settings.json");
+        let layout = || Settings::load_from(&path).window_layout;
+        assert_eq!(layout(), WindowLayout::Islands);
+        for chosen in [WindowLayout::Whole, WindowLayout::Islands] {
+            Settings::save_window_layout(&path, chosen).unwrap();
+            assert_eq!(layout(), chosen);
+        }
+        fs::write(&path, r#"{"windowLayout": "round", "tray": 2}"#).unwrap();
+        assert_eq!(
+            (layout(), Settings::load_from(&path).tray),
+            (WindowLayout::Islands, 2)
+        );
     }
 
     #[test]

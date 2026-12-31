@@ -1,6 +1,3 @@
-//! The window: it holds the state, changes it when a message comes, and tells
-//! the parts that show what changed.
-
 mod carry;
 mod columns;
 mod commands;
@@ -64,45 +61,30 @@ use pane::{Pane, Pick};
 use path::TypedPath;
 use quick::Quick;
 
-/// The least width that the files get, in one pane and in each of two. What
-/// stands beside them gives way.
 const FILES: f32 = 480.;
 const PANE: f32 = 440.;
-/// The least width beside the sidebar where the button for two panes has its
-/// word. In less the word would take the room of the path.
 const WORDS: f32 = 1040.;
-/// The least width beside the sidebar for shortcuts while all buttons are at the
-/// top, and how much room those take.
 const KEYS: f32 = 900.;
 const KEYS_WIDTH: f32 = 140.;
-/// The least width of a pane where results have room for their dates.
 const DATES: f32 = 640.;
-/// The width of a pane counts in steps of this for the path in it, so that a drag
-/// at the edge of the window builds the path anew only now and then.
 const PATH_STEP: f32 = 40.;
 
-/// A folder the host should list. It answers with [`Window::listed`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ListRequest {
     pub ticket: u32,
     pub place: Place,
-    /// Whether the folder is listed again only because it changed.
     pub again: bool,
-    /// Whether it is for a column beside the open folder.
     pub beside: bool,
 }
 
-/// The folders that the host is still to list.
 #[derive(Default)]
 struct Lists {
-    /// The number of the last listing or picture asked for.
     ticket: u32,
     waiting: VecDeque<ListRequest>,
     entered: VecDeque<String>,
 }
 
 impl Lists {
-    /// Asks for the folder that `tab` goes to.
     fn ask(&mut self, tab: &mut Tab, place: Place, travel: Travel) {
         self.ticket += 1;
         tab.asked = place.path().to_string_lossy().into();
@@ -126,7 +108,6 @@ impl Lists {
         self.ticket
     }
 
-    /// Asks for the folder of `tab` again if it changed.
     fn ask_again(&mut self, tab: &mut Tab) {
         if let Some(path) = tab.again().map(String::from) {
             self.ask(tab, Place::At(path), Travel::Stay);
@@ -137,8 +118,6 @@ impl Lists {
     }
 }
 
-/// Oryn's window. The host runs its frames, takes its requests after each one
-/// and brings the answers back.
 pub struct Window {
     icons: Icons,
     inbox: Inbox,
@@ -146,20 +125,13 @@ pub struct Window {
     tags: Tags,
     view: View,
     parts: Parts,
-    /// The active pane. All around the files belongs to it.
     pane: Pane,
-    /// The other pane, once there was one. It stays when it is hidden.
     other: Option<Pane>,
-    /// Whether the user wants to see both panes.
     two: bool,
-    /// Whether the active pane is the right one.
     right: bool,
-    /// Whether the tab in front may be out of view.
     tabs_moved: bool,
-    /// The field in place of the path, while it is open.
     typed: Option<TypedPath>,
     lists: Lists,
-    /// The picture in the details.
     preview: Pictures,
     panel: Option<ViewPanel>,
     tags_panel: Option<TagsPanel>,
@@ -174,42 +146,32 @@ pub struct Window {
     searches: Vec<KnownSearch>,
     running: Vec<(u64, String)>,
     drawer: Drawer,
-    /// The size of the window at the last frame, and its pixels for a point.
     size: Size,
     scale: f32,
-    /// Where the buttons of macOS were at the last frame.
     buttons: Option<Rect>,
     beside: Beside,
 }
 
-/// What stands beside the files.
 #[derive(Clone, Copy, Default, PartialEq)]
 struct Beside {
     toolbar: ToolbarPlace,
-    /// Whether the buttons show their shortcuts.
     keys: bool,
     two: bool,
-    /// The room for a path in each pane, when they have their own.
     paths: Option<f32>,
     sidebar: bool,
     details: bool,
-    /// Whether two panes, the sidebar and the details have room.
     two_fit: bool,
     sidebar_fit: bool,
     details_fit: bool,
-    /// Whether the rows above and below the files have room for all controls.
     wide: bool,
-    /// Whether the button for two panes has room for its word.
     word: bool,
-    /// Whether results have room for their dates in each pane.
     dates: bool,
 }
 
 impl Beside {
-    /// What the view asks for, as far as there is room.
     fn new(view: &View, settings: &Settings, two: bool, size: Size) -> Beside {
         let toolbar = settings.toolbar;
-        // The rows above and below the files go over the column.
+        let gap = view.layout.gap();
         let column = tools::column(toolbar, settings.shortcuts);
         let two_fit = size.w - column >= 2. * PANE;
         let two = two && two_fit;
@@ -219,7 +181,10 @@ impl Beside {
         let main = size.w - if sidebar { sidebar::WIDTH } else { 0. };
         let details_fit = main - column - files >= details::WIDTH;
         let details = view.details && details_fit;
-        let room = main - column - if details { details::WIDTH } else { 0. };
+        let facts = if details { details::WIDTH } else { 0. };
+        let shown = [sidebar, details, two, true].map(usize::from);
+        let gaps = (1 + shown.iter().sum::<usize>()) as f32 * gap;
+        let room = main - column - facts - gaps;
         let pane = if two { room / 2. } else { room };
         let paths = two && settings.pane_paths;
         let keys = settings.shortcuts && (toolbar != ToolbarPlace::Top || main >= KEYS);
@@ -253,22 +218,16 @@ impl Beside {
     }
 }
 
-/// The parts of the window around the files.
 struct Parts {
     kit: Kit,
     root: Option<NodeId>,
-    /// What the files and the details stand in.
     middle: Slot,
-    /// The files of the active pane, for the handlers of the page: they get
-    /// the focus with Escape, and with a press beside all controls.
     keyboard: Rc<Cell<Option<NodeId>>>,
-    /// The file area beside them, which Tab passes.
     passed: Rc<Cell<Option<NodeId>>>,
     sidebar: Sidebar,
     header: Header,
     details: Details,
     status: Status,
-    /// What shows above them while files are dragged.
     marks: Marks,
 }
 
@@ -286,6 +245,7 @@ impl Parts {
         let status = Status::new(kit.clone());
         let marks = Marks::default();
         let middle = Slot::default();
+        let gap = kit.layout.gap();
         let main = div()
             .flex_1()
             .min_w_0()
@@ -296,6 +256,7 @@ impl Parts {
                     .flex_1()
                     .min_h_0()
                     .flex_row()
+                    .px(gap)
                     .child(header.tools.spot(ToolbarPlace::Left))
                     .child(
                         div()
@@ -303,6 +264,7 @@ impl Parts {
                             .flex_1()
                             .min_w_0()
                             .flex_row()
+                            .gap(gap)
                             .child(details.el()),
                     )
                     .child(header.tools.spot(ToolbarPlace::Right)),
@@ -319,17 +281,14 @@ impl Parts {
             .child(sidebar.el(places))
             .child(main)
             .children(marks.els(&kit))
-            // Organza ends the focus with Escape, so the page has to hear it first.
             .on_key(move |ui, _, key| {
                 let escape = key.name == "escape";
                 if escape {
-                    // Now, so that what is typed after it is not in the search.
                     escape_to.get().inspect(|&files| ui.focus(files));
                     keys.send(ui, Message::Escape);
                 }
                 let passes = passes.get().filter(|_| key.name == "tab");
                 if let Some(files) = passes {
-                    // Organza goes to all that is not off.
                     ui.set_disabled(files, true);
                     if key.shift {
                         ui.focus_previous();
@@ -345,7 +304,6 @@ impl Parts {
                     PointerButton::Back => Message::Back,
                     PointerButton::Forward => Message::Forward,
                     _ => {
-                        // The files keep the keyboard, whatever is pressed beside them.
                         if ui.focused_input().is_none() {
                             press_to.get().inspect(|&files| ui.focus(files));
                         }
@@ -372,7 +330,6 @@ impl Parts {
         }
     }
 
-    /// Puts a file area into the middle, as its child at `index`.
     fn mount_files(&self, ui: &mut Ui, index: usize) -> Files {
         let (kit, middle) = (self.kit.clone(), at(&self.middle));
         Files::mount(ui, kit, middle, index)
@@ -380,7 +337,6 @@ impl Parts {
 }
 
 impl Window {
-    /// Builds the window in an empty page. It shows nothing until [`Window::visit`].
     pub fn new(ui: &mut Ui, places: Vec<PlaceGroup>, view: View, files: FileView) -> Window {
         Window::with_title_bar(ui, TitleBar::HERE, places, view, files)
     }
@@ -394,7 +350,7 @@ impl Window {
     ) -> Window {
         let (icons, inbox) = (Icons::new(ui), Inbox::default());
         let kit = Kit::new(
-            (view.theme, view.accent),
+            view.skin(),
             icons.clone(),
             inbox.clone(),
             Keymap::default(),
@@ -449,7 +405,6 @@ impl Window {
         self.pane.view
     }
 
-    /// The pane that is not active, once there was one.
     pub fn other(&self) -> Option<OtherPane> {
         let other = self.other.as_ref()?;
         Some(OtherPane {
@@ -460,7 +415,6 @@ impl Window {
         })
     }
 
-    /// Brings back the other pane of a window that was open before.
     pub fn open_other(&mut self, ui: &mut Ui, other: OtherPane) {
         let Some(path) = other.folder.filter(|_| self.other.is_none()) else {
             return;
@@ -475,22 +429,18 @@ impl Window {
         self.show_beside(ui);
     }
 
-    /// Shows other places in the sidebar.
     pub fn set_places(&mut self, ui: &mut Ui, places: Vec<PlaceGroup>) {
         if places != self.places {
             let focused = ui.focused().is_some();
             self.parts.sidebar.change(ui, &self.places, &places);
             self.places = places;
             self.mark_place(ui);
-            // The place that had the keyboard went.
             if focused && ui.focused().is_none() {
                 self.pane.files.focus(ui);
             }
         }
     }
 
-    /// Has the Settings panel show these values, and why the last change was not
-    /// kept.
     pub fn set_settings(&mut self, ui: &mut Ui, settings: Settings, trouble: Option<&str>) {
         let before = std::mem::replace(&mut self.settings, settings);
         ui.set_zoom(self.settings.scale.zoom());
@@ -504,7 +454,6 @@ impl Window {
         }
         match (&mut self.settings_panel, trouble) {
             (Some(panel), _) => panel.show(ui, &self.settings, trouble),
-            // It was closed in the frame of the press.
             (None, Some(why)) => self.say(ui, why),
             (None, None) => {}
         }
@@ -518,22 +467,19 @@ impl Window {
     }
 
     fn look_again(&mut self, ui: &mut Ui, before: &Settings) {
-        let look = self.settings.look();
-        let (theme, accent) = if look == before.look() {
-            (self.view.theme, self.view.accent)
+        let skin = self.settings.skin();
+        let view = if skin == before.skin() {
+            self.view
         } else {
-            look
-        };
-        let view = View {
-            theme,
-            accent,
-            ..self.view
+            self.view.with(skin)
         };
         let speaks = self.settings.speaks();
         let held = if speaks != Language::spoken() {
             Held::Language
         } else if view.accent != self.view.accent {
             Held::Accent
+        } else if view.layout != self.view.layout {
+            Held::Layout
         } else if view != self.view {
             Held::Theme
         } else {
@@ -553,8 +499,6 @@ impl Window {
         self.settings_panel.insert(panel)
     }
 
-    /// Has the Settings panel offer these programs to compare files. What it says
-    /// about the last change stays.
     pub fn set_comparers(&mut self, ui: &mut Ui, comparers: Vec<String>) {
         self.settings.comparers = Some(comparers);
         if let Some(panel) = &mut self.settings_panel {
@@ -566,7 +510,6 @@ impl Window {
         self.settings.openers = openers;
     }
 
-    /// Changes how the window looks. Another theme builds the window again.
     pub fn set_view(&mut self, ui: &mut Ui, view: View) {
         self.close_panel(ui);
         self.close_tags(ui);
@@ -578,7 +521,6 @@ impl Window {
         self.pane.leave_tab(ui);
         self.pane.columns.clear(ui);
         if let Some(other) = &mut self.other {
-            // It comes back on the new parts.
             other.stand(ui, Stand::Hidden);
         }
         self.view = view;
@@ -587,7 +529,7 @@ impl Window {
             ui.remove(root);
         }
         let kit = Kit::new(
-            (view.theme, view.accent),
+            view.skin(),
             self.icons.clone(),
             self.inbox.clone(),
             self.parts.kit.keys.clone(),
@@ -603,12 +545,10 @@ impl Window {
         self.show_all(ui);
     }
 
-    /// Goes to the folder at `path`, unless results of a search are in front.
     pub fn visit(&mut self, path: impl Into<String>) {
         let path = path.into();
         let tab = self.pane.tab_mut();
         tab.trouble = None;
-        // The open folder again is no step.
         let travel = if tab.open.path() == path {
             Travel::Stay
         } else {
@@ -617,14 +557,10 @@ impl Window {
         self.ask_for(Place::At(path), travel);
     }
 
-    /// The path of the folder in front, or of the one that was asked for until
-    /// one has come. For the results of a search it is the one that was searched.
     pub fn path(&self) -> Option<&str> {
         self.pane.tab().path()
     }
 
-    /// The folders to watch, by their paths: those of all tabs, but not of a
-    /// hidden pane, and none for the results of a search. Windows does not rename a folder while one in it is watched.
     pub fn folders(&self) -> impl Iterator<Item = &str> {
         let shown = self.panes().filter(|pane| pane.shown);
         shown.flat_map(|pane| {
@@ -641,28 +577,20 @@ impl Window {
         std::iter::once(&mut self.pane).chain(&mut self.other)
     }
 
-    /// Says that something changed in the folder at `path`. The tab in front of
-    /// each pane on the screen asks for its files again, and another tab does
-    /// when it comes to the front.
     pub fn changed(&mut self, path: &str) {
         self.panes_mut().for_each(|pane| pane.changed(path));
         self.list_again();
         self.list_again_beside();
     }
 
-    /// The next folder to list.
     pub fn next_list(&mut self) -> Option<ListRequest> {
         self.lists.waiting.pop_front()
     }
 
-    /// The next folder that the user went to and that is not listed for it, as its
-    /// column has it already.
     pub fn next_entered(&mut self) -> Option<String> {
         self.lists.entered.pop_front()
     }
 
-    /// The next picture to make. Ask only when there is room to make it: what
-    /// has left the view by then is not asked for.
     pub fn next_picture(&mut self) -> Option<PictureRequest> {
         let ticket = PictureTicket(self.lists.ticket + 1);
         let preview = self.preview.next(ticket);
@@ -673,9 +601,7 @@ impl Window {
         Some(request)
     }
 
-    /// Brings the answer to a [`ListRequest`]: the folder, or why it cannot be shown.
     pub fn listed(&mut self, ui: &mut Ui, ticket: u32, folder: Result<Folder, String>) {
-        // What the user did so far is meant for the files on the screen.
         self.hear(ui);
         let mut panes = self.panes_mut();
         if let Some(pane) = panes.find(|pane| pane.columns.waits_for(ticket)) {
@@ -692,7 +618,6 @@ impl Window {
         let front = index == self.pane.current;
         let picks = self.pane.tabs[index].picks.clone();
         let arrival = self.pane.arrive(ui, index, folder);
-        // It may have brought the hidden files into view.
         self.show_options(ui);
         match arrival {
             Some(arrival) if front => {
@@ -716,7 +641,6 @@ impl Window {
         }
     }
 
-    /// Brings the folder to the other pane, and leaves all else as it is.
     fn listed_beside(&mut self, ui: &mut Ui, ticket: u32, folder: Result<Folder, String>) {
         let Some(other) = &mut self.other else {
             return;
@@ -740,7 +664,6 @@ impl Window {
         self.list_again_beside();
     }
 
-    /// Shows what is in the folder of a tab now, and leaves the rest as it was.
     fn refresh(&mut self, ui: &mut Ui, index: usize, folder: Result<Folder, String>) {
         let moves = self.pane.refresh(ui, index, folder);
         if index != self.pane.current {
@@ -759,7 +682,6 @@ impl Window {
         self.quick_again(ui);
     }
 
-    /// Brings the answer to a [`PictureRequest`]. Without a picture the file keeps its symbol.
     pub fn pictured(&mut self, ui: &mut Ui, ticket: PictureTicket, picture: Option<Image>) {
         let picture = picture.as_ref();
         if self
@@ -773,7 +695,6 @@ impl Window {
         }
     }
 
-    /// Has the tab in front go to a folder. Results stay in their tab.
     fn ask_for(&mut self, place: Place, travel: Travel) {
         if self.pane.open().is_results() {
             return;
@@ -782,7 +703,6 @@ impl Window {
         self.lists.ask(self.pane.tab_mut(), place, travel);
     }
 
-    /// Goes to a folder that the user chose. From results it opens in another tab.
     fn go_to(&mut self, ui: &mut Ui, place: Place) {
         if self.pane.open().is_results() {
             self.open_beside_results(ui, place, None);
@@ -791,12 +711,10 @@ impl Window {
         }
     }
 
-    /// Has the folder in front listed again if it changed.
     fn list_again(&mut self) {
         self.lists.ask_again(self.pane.tab_mut());
     }
 
-    /// The same for the other pane, if it is on the screen.
     fn list_again_beside(&mut self) {
         if let Some(other) = self.other.as_mut().filter(|other| other.shown) {
             self.lists.ask_again(other.tab_mut());
@@ -809,11 +727,9 @@ impl Window {
         }
     }
 
-    /// Does what the user asked for since the last time.
     fn hear(&mut self, ui: &mut Ui) {
         while let Some(message) = self.inbox.next() {
             if message.is_new() {
-                // The user has gone on.
                 let trouble = self.pane.tab_mut().trouble.take();
                 if self.jobs.go_on() || trouble.is_some() {
                     self.show_status(ui);
@@ -823,17 +739,13 @@ impl Window {
             self.update(ui, message);
         }
         self.settle_path(ui, None);
-        // Its menu may have closed.
         if let Some(panel) = &mut self.settings_panel {
             panel.renew_menu(ui, &self.settings);
         }
-        // A screen reader may have moved the focus into the other pane.
         if self.focus_is_beside(ui) {
             self.switch_pane(ui);
         }
         self.follow_focus(ui);
-        // A dialog may give the keyboard back to what is gone. Without a focus the
-        // page does not hear Shift+Tab, which would go to the pane beside.
         if ui.focused().is_none() && ui.overlays().is_empty() {
             self.pane.files.focus(ui);
         }
@@ -844,8 +756,6 @@ impl Window {
         other.is_some_and(|other| other.files.has_focus(ui))
     }
 
-    /// Makes the pane with this list of files active, if it is the other one.
-    /// Returns whether it is active now, which a hidden one does not get.
     fn activate(&mut self, ui: &mut Ui, list: NodeId) -> bool {
         let other = self.other.as_ref().filter(|other| other.shown);
         if other.is_some_and(|other| other.has_list(list)) {
@@ -861,7 +771,6 @@ impl Window {
         if !self.other.as_ref().is_some_and(|other| other.shown) {
             return;
         }
-        // The field is for the pane that is active until now.
         self.close_path(ui);
         if let Some(other) = &mut self.other {
             std::mem::swap(&mut self.pane, other);
@@ -870,20 +779,16 @@ impl Window {
         self.show_panes(ui);
         self.tabs_moved = true;
         self.show_around(ui);
-        // Each pane keeps its own, which may be pressed at this moment.
         if self.beside.paths.is_none() {
             self.show_path(ui);
         }
         self.show_view(ui);
         self.show_selection(ui);
-        // It stays on a control, but not on one of the pane before.
         if ui.focused().is_none() || self.focus_is_beside(ui) {
             self.pane.files.focus(ui);
         }
     }
 
-    /// Shows the other pane too, or hides it. The first time it gets the folder
-    /// and the view of this one. When they cannot come it says why.
     fn toggle_panes(&mut self, ui: &mut Ui) {
         let path = self.pane.open().root().to_string();
         let why = if self.two {
@@ -906,7 +811,6 @@ impl Window {
         self.show_beside(ui);
     }
 
-    /// Makes the other pane, with the folder at `path`. It is hidden so far.
     fn add_pane(&mut self, ui: &mut Ui, view: FileView, path: String) {
         let files = self.parts.mount_files(ui, usize::from(!self.right));
         let mut pane = Pane::new(files, view);
@@ -932,7 +836,6 @@ impl Window {
             Message::Forward => self.travel(Travel::Forward),
             Message::Up => {
                 let open = self.pane.open();
-                // Above results is the folder that was searched.
                 let up = if open.is_results() { 1 } else { 2 };
                 let trail = &open.trail;
                 if let Some(above) = trail.len().checked_sub(up).map(|i| trail[i].path.clone()) {
@@ -1009,7 +912,6 @@ impl Window {
                 self.close_path(ui);
                 let searches = self.parts.header.toolbar.is_searching(ui);
                 self.show_settings(ui, searches);
-                // One may have been installed since the last time.
                 self.jobs.ask(Work::FindComparers);
             }
             Message::CloseSettings => self.close_settings(ui),
@@ -1042,7 +944,6 @@ impl Window {
                 }
             }
             Message::KeepCommand => {
-                // The field keeps what is typed when the host cannot keep it.
                 if let Some(with) = self.settings_panel.as_ref().and_then(|p| p.command(ui)) {
                     self.jobs.ask(Work::Set(Setting::Compare(with)));
                 }
@@ -1093,7 +994,6 @@ impl Window {
             | Message::SelectExtension
             | Message::AskMask { .. }
             | Message::MarkFile => self.select(ui, message),
-            // What opened in this frame did not hear the key.
             Message::Escape if self.has_dialog() => self.cancel(ui),
             Message::Escape if !ui.overlays().is_empty() => self.close_overlays(ui),
             Message::Escape if self.typed.is_some() => self.leave_path(ui),
@@ -1225,7 +1125,6 @@ impl Window {
         kit.menus.open_menu(ui, at, menu);
     }
 
-    /// The path that the folder has as one of the Favourites in the sidebar.
     fn favourite(&self, folder: &Place) -> Option<&str> {
         let folder = folded(&folder.path().to_string_lossy());
         let mut places = self.places.iter().flat_map(|group| &group.places);
@@ -1276,7 +1175,6 @@ impl Window {
     fn close_settings(&mut self, ui: &mut Ui) {
         if let Some(panel) = self.settings_panel.take() {
             ui.close_overlay(panel.node);
-            // The control that had the keyboard before may have gone.
             if ui.focused().is_none() {
                 if panel.searches {
                     self.parts.header.toolbar.focus_search(ui);
@@ -1298,14 +1196,12 @@ impl Window {
             self.show_tab(ui);
         } else {
             self.show_tabs(ui);
-            // The button that was pressed went with its tab.
             if ui.focused().is_none() {
                 self.pane.files.focus(ui);
             }
         }
     }
 
-    /// Shows the whole state on parts that were just mounted.
     fn show_all(&mut self, ui: &mut Ui) {
         for pane in self.panes_mut() {
             pane.files.restyle(ui, &pane.view);
@@ -1318,7 +1214,6 @@ impl Window {
         self.parts.status.offer_trash(ui, self.settings.removal);
     }
 
-    /// What has room beside the files as the window is now.
     fn fits_beside(&self) -> Beside {
         Beside::new(&self.view, &self.settings, self.two, self.size)
     }
@@ -1366,17 +1261,14 @@ impl Window {
         if let Some(other) = self.other.as_mut().filter(|_| comes) {
             let arrival = other.come_back();
             other.show_folder(ui, arrival);
-            // Its folders were not watched.
             other.tabs.iter_mut().for_each(Tab::went_stale);
             self.list_again_beside();
         }
-        // It may have been on a pane that is hidden now.
         if focused && ui.focused().is_none() {
             self.pane.files.focus(ui);
         }
     }
 
-    /// Puts the panes side by side, or shows the active one alone.
     fn show_panes(&mut self, ui: &mut Ui) {
         let (two, right) = (self.beside.two, self.right);
         let stand = |right, active, alone| match two {
@@ -1404,7 +1296,6 @@ impl Window {
         (self.parts.passed).set(beside.map(|other| other.files.root()));
     }
 
-    /// The file with the cursor in each pane, if it is in view.
     fn cursors_in_view(&self, ui: &Ui) -> Vec<Option<usize>> {
         self.panes().map(|pane| pane.cursor_in_view(ui)).collect()
     }
@@ -1415,8 +1306,6 @@ impl Window {
         }
     }
 
-    /// Gives the top of the window the look that goes with the sidebar, and puts
-    /// the buttons of the toolbar in their place.
     fn dress(&mut self, ui: &mut Ui) {
         let (searches, focused) = (
             self.parts.header.toolbar.is_searching(ui),
@@ -1426,7 +1315,6 @@ impl Window {
         let other_look = self.parts.header.look() != look;
         let moves = other_look || self.parts.header.tools.place() != place;
         if moves {
-            // It hangs on a button that goes.
             self.close_panel(ui);
         }
         if other_look {
@@ -1448,7 +1336,6 @@ impl Window {
         self.leave_room(ui);
     }
 
-    /// Leaves the buttons of macOS free.
     fn leave_room(&self, ui: &mut Ui) {
         self.parts.sidebar.leave_room(ui);
         self.parts.header.strip.leave_room(ui);
@@ -1460,7 +1347,6 @@ impl Window {
         }
     }
 
-    /// Shows the path of the other pane, if it has its own.
     fn show_path_beside(&self, ui: &mut Ui) {
         if let Some(other) = self.other.as_ref().filter(|_| self.beside.paths.is_some()) {
             self.show_path_of(ui, other);
@@ -1476,7 +1362,6 @@ impl Window {
         self.path_bar_of(pane).show_path(ui, list, open, most);
     }
 
-    /// What has the path of the active pane.
     fn path_bar(&self) -> &PathBar {
         self.path_bar_of(&self.pane)
     }
@@ -1488,7 +1373,6 @@ impl Window {
         }
     }
 
-    /// Shows the tab in front as it was left.
     fn show_tab(&mut self, ui: &mut Ui) {
         self.close_path(ui);
         if let Some(results) = &mut self.pane.open_mut().results {
@@ -1499,8 +1383,6 @@ impl Window {
         self.list_again();
     }
 
-    /// Keeps the tab in front in view through the change that follows, unless
-    /// the user has scrolled away from it.
     fn hold_tab(&mut self, ui: &Ui) {
         self.tabs_moved |= self.parts.header.strip.shows(ui, self.pane.current);
     }
@@ -1521,14 +1403,12 @@ impl Window {
         self.show_around(ui);
         self.show_path(ui);
         self.pane.show_folder(ui, arrival);
-        // It may come while the path of another one is typed.
         if self.typed.is_none() {
             self.pane.files.focus(ui);
         }
         self.show_selection(ui);
     }
 
-    /// Shows what is around the files of the folder in front, all but its path.
     fn show_around(&mut self, ui: &mut Ui) {
         self.show_tabs(ui);
         self.show_steps(ui);
@@ -1537,7 +1417,6 @@ impl Window {
         toolbar.show_search(ui, open);
         tools.offer_new(ui, open.takes_files());
         self.mark_place(ui);
-        // Its entries are of the folder before.
         self.preview.clear(ui);
     }
 
@@ -1548,7 +1427,6 @@ impl Window {
         toolbar.show_steps(ui, back.is_some(), forward.is_some());
     }
 
-    /// Shows the files in another way.
     fn restyle(&mut self, ui: &mut Ui, view: FileView) {
         if view == self.pane.view {
             return;
@@ -1582,7 +1460,6 @@ impl Window {
         }
     }
 
-    /// Has the pictures made as large as this screen shows them.
     fn size_pictures(&mut self, ui: &Ui) {
         self.panes_mut().for_each(|pane| pane.size_pictures(ui));
         self.preview.resize(pixels(ui, details::PICTURE));
@@ -1611,12 +1488,10 @@ impl Window {
     }
 }
 
-/// The selected entry, when it is one that opens as a folder.
 fn selected_folder(open: &Open) -> Option<Place> {
     folder_at(open, open.selection.single()?)
 }
 
-/// The entry, when it is one that opens as a folder.
 fn folder_at(open: &Open, entry: u32) -> Option<Place> {
     let file = open.entries.get(entry as usize);
     (file.folder && !is_app(file.name)).then(|| open.place_of(entry))
@@ -1629,13 +1504,11 @@ fn entered(open: &Open, entry: u32) -> Option<Place> {
     folder().or_else(|| archive.then(|| open.place_of(entry)))
 }
 
-/// Whether the host is asked for a picture of the entry.
 fn has_picture(open: &Open, entry: u32) -> bool {
     let file = open.entries.get(entry as usize);
     !file.folder && open.archive.is_none() && is_picture(file.name)
 }
 
-/// Asks for the picture of an entry of `open`, in a size in pixels.
 fn picture_request(
     ticket: PictureTicket,
     open: &Open,
@@ -1650,7 +1523,6 @@ fn picture_request(
     }
 }
 
-/// A size on this screen in pixels.
 fn pixels(ui: &Ui, (width, height): (f32, f32)) -> (u32, u32) {
     let scale = ui.scale();
     ((width * scale) as u32, (height * scale) as u32)
@@ -1687,7 +1559,6 @@ impl App for Window {
             pane.settle(ui, &self.tags, info.time);
             pane.list_columns(ui, &mut self.lists, info.time);
         }
-        // The tabs were laid out with the files just now.
         if std::mem::take(&mut self.tabs_moved) {
             self.parts.header.strip.reveal(ui, self.pane.current);
         }
@@ -1704,24 +1575,19 @@ impl App for Window {
         if types && ui.focused_input().is_some() {
             return false;
         }
-        // A press before the key may have opened something.
         self.hear(ui);
         if message == Message::CloseThisTab && self.pane.tabs.len() == 1 {
-            // The last tab goes with the window. On macOS the menu of the system closes it.
             if !MAC {
                 ui.close_window();
             }
             return !MAC;
         }
-        // What is open above the window has the keyboard. The keys of what the
-        // View panel shows work there.
         let view = matches!(message, Message::Show(_) | Message::ToggleHidden);
         let view = view && self.panel.is_some();
         let types = self.typed.is_some() || self.drawer.has_focus(ui);
         let path = types && !message.works_beside_path();
         if view || (ui.overlays().is_empty() && !path) {
             self.inbox.send(ui, message);
-            // Now, so that what is typed right after Command-F is in the search.
             self.hear(ui);
         }
         true

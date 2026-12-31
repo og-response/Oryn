@@ -1,17 +1,13 @@
-//! Two panes: which one is active, and what each keeps for itself.
-
 use organza::style::{Display, LengthPercentage};
 use organza::{
     AccessNode, AccessValue, EditCommand, Event, KeyModifiers, NodeId, Point, PointerButton, Role,
     point, size,
 };
-use oryn_ui::{FileView, Mode, OtherPane, Outcome, Place, Selected, Theme, View, Work};
+use oryn_ui::{FileView, Layout, Mode, OtherPane, Outcome, Place, Selected, Theme, View, Work};
 
 use crate::stage::{COMMAND, SHIFT, Stage, folder, picture};
 use crate::view::press_hidden_key;
 
-/// A window with "/home" in the left pane and "Photos" in the right one, which
-/// is active.
 fn two(mode: Mode) -> Stage {
     let mut stage = Stage::new(mode);
     toggle(&mut stage);
@@ -25,7 +21,6 @@ fn toggle(stage: &mut Stage) {
     stage.key_with("\\", COMMAND);
 }
 
-/// The side of the active pane, or none when there is one pane.
 fn active(stage: &Stage) -> Option<&'static str> {
     let is = |side: &&str| {
         let label = format!("The {side} pane, active");
@@ -53,7 +48,6 @@ fn tile(stage: &Stage, side: &str, name: &str) -> AccessNode {
     tiles.find(|n| n.label == name).expect("the file")
 }
 
-/// A button in the group of a pane, such as the title of a column.
 fn title(stage: &Stage, side: &str, label: &str) -> AccessNode {
     let group = stage.side(side).parent;
     let mut tree = stage.ui.access_tree().into_iter();
@@ -61,7 +55,6 @@ fn title(stage: &Stage, side: &str, label: &str) -> AccessNode {
         .expect("the title")
 }
 
-/// The folder in the path at the top.
 fn path(stage: &Stage) -> String {
     let path = stage.node(Role::Group, "Path").expect("the path").id;
     let mut tree = stage.ui.access_tree();
@@ -147,7 +140,6 @@ fn off_leaves_the_active_pane_and_on_brings_both_back_as_they_were() {
         "it has the keyboard"
     );
 
-    // Also when a button that goes had it.
     stage.click("Two panes");
     let button = stage.button("Two panes").id;
     stage.ui.focus_visible(button);
@@ -199,7 +191,6 @@ fn tab_goes_to_the_other_pane_only_from_the_files_of_two() {
         assert_eq!(active(&stage), Some(side));
         assert_eq!(stage.ui.focused(), Some(stage.side(side).id));
     }
-    // From the search and from a button it goes to the next control.
     stage.key_with("f", COMMAND);
     stage.key("tab");
     assert!(stage.button("New folder").focused);
@@ -208,7 +199,6 @@ fn tab_goes_to_the_other_pane_only_from_the_files_of_two() {
     assert_eq!(active(&stage), Some("right"));
 }
 
-/// The controls of the window in their order, without those of the pane on `side`.
 fn stops(stage: &Stage, side: &str) -> Vec<NodeId> {
     let passed = stage.side(side).parent;
     let mut tree = stage.ui.access_tree();
@@ -227,7 +217,6 @@ fn tab_and_shift_tab_pass_the_pane_that_is_not_active() {
         let mut round = stops(&stage, other);
         let at = round.iter().position(|&id| id == list).expect("the files");
         assert!(title(&stage, side, "Size").id == round[at - 1]);
-        // From the control after the files, all the way round to them.
         round.rotate_left(at + 1);
         stage.ui.focus_visible(round[0]);
         for &stop in &round[1..] {
@@ -235,7 +224,6 @@ fn tab_and_shift_tab_pass_the_pane_that_is_not_active() {
             assert_eq!(stage.ui.focused(), Some(stop), "{side}");
         }
         assert_eq!(active(&stage), Some(side));
-        // And back again.
         for &stop in round[..round.len() - 1].iter().rev() {
             stage.key_with("tab", SHIFT);
             assert_eq!(stage.ui.focused(), Some(stop), "{side}");
@@ -243,7 +231,6 @@ fn tab_and_shift_tab_pass_the_pane_that_is_not_active() {
         assert_eq!(active(&stage), Some(side));
         stage.key_with("tab", SHIFT);
         assert_eq!(stage.ui.focused(), Some(list));
-        // The files that have the focus are those that the keys are for.
         stage.key("down");
         assert_eq!(selected(&stage, side).len(), 1);
         assert!(selected(&stage, other).is_empty());
@@ -254,7 +241,6 @@ fn tab_and_shift_tab_pass_the_pane_that_is_not_active() {
 fn a_focus_that_is_lost_comes_back_to_the_active_pane() {
     let mut stage = two(Mode::List);
     stage.key("tab");
-    // As when the control that had it goes.
     stage.ui.blur();
     stage.settle();
     stage.key_with("tab", SHIFT);
@@ -294,7 +280,6 @@ fn the_focus_of_a_screen_reader_makes_a_pane_active() {
     assert_eq!(active(&stage), Some("left"));
     let name = title(&stage, "right", "Name").id;
     stage.ui.focus(name);
-    // At once, with no frame between.
     stage.send_key("f7");
     stage.settle();
     assert_eq!(active(&stage), None, "a dialog is open");
@@ -315,7 +300,6 @@ fn a_press_in_the_other_pane_makes_it_active_and_then_acts() {
     };
     let strong = fill(&stage);
 
-    // An empty place takes the selection away in its own pane alone.
     let right = stage.side("right").bounds;
     let below = point(right.x + 40., right.bottom() - 40.);
     stage.click_at(below);
@@ -323,7 +307,6 @@ fn a_press_in_the_other_pane_makes_it_active_and_then_acts() {
     assert_eq!(selected(&stage, "left"), ["b.txt"]);
     assert_ne!(fill(&stage), strong, "the keys are not for this one");
 
-    // The title of a column sorts its own pane, and so it does from the keyboard.
     stage.click_at(title(&stage, "left", "Size").bounds.center());
     assert_eq!(active(&stage), Some("left"));
     assert_eq!(tiles(&stage, "left")[2..], ["b.txt", "a.jpg", "c.pdf"]);
@@ -335,7 +318,6 @@ fn a_press_in_the_other_pane_makes_it_active_and_then_acts() {
     assert_eq!(tiles(&stage, "right"), ["two.jpg", "one.jpg"]);
     assert_eq!(stage.ui.focused(), Some(other), "it goes on from there");
 
-    // Beside the titles.
     let size = title(&stage, "left", "Size").bounds;
     stage.click_at(point(size.right() + 10., size.center().y));
     assert_eq!(active(&stage), Some("left"));
@@ -379,7 +361,6 @@ fn a_folder_that_comes_late_to_the_other_pane_changes_that_pane_alone() {
     stage.type_text(".txt");
     assert_eq!(tiles(&stage, "left"), ["b.txt"]);
 
-    // One that does not open is told where it was asked for.
     stage.key("escape");
     stage.window.visit("/gone");
     let late = stage.window.next_list().expect("asked");
@@ -424,7 +405,6 @@ fn a_folder_that_comes_to_a_hidden_pane_is_there_when_it_comes_back() {
     toggle(&mut stage);
     assert_eq!(tiles(&stage, "right")[0], "file 0.txt");
 
-    // The way back leads to where it was left.
     let mut stage = two(Mode::List);
     stage.window.visit("/many");
     stage.settle();
@@ -475,7 +455,6 @@ fn what_is_copied_into_the_other_pane_is_selected_there() {
     assert_eq!(active(&stage), Some("right"));
     assert_eq!(path(&stage), "Photos");
     assert!(stage.has_text("Copied"));
-    // Those that were there already are found without a change.
     let outcome = made("/home", &["b.txt"]);
     stage.window.worked(&mut stage.ui, outcome);
     stage.settle();
@@ -491,7 +470,6 @@ fn two_panes_on_one_folder_keep_their_own_selection() {
     stage.change("/home", |names| names.push("d.txt".into()));
     assert_eq!(tiles(&stage, "left"), tiles(&stage, "right"));
     assert_eq!(tiles(&stage, "left").len(), 6);
-    // New files are selected in the active one, whichever is listed first.
     stage.disk[1].1.push("e.txt".into());
     let outcome = made("/home", &["e.txt"]);
     stage.window.worked(&mut stage.ui, outcome);
@@ -534,7 +512,6 @@ fn a_narrow_window_shows_the_active_pane_and_a_wide_one_both() {
         let details = stage.node(Role::Button, "Details");
         assert_eq!(details.is_some(), beside[1], "at {width}");
     }
-    // There they can be turned off, but not on.
     let narrow = "The window is too narrow for two panes";
     resize(&mut stage, 700.);
     toggle(&mut stage);
@@ -565,7 +542,6 @@ fn another_theme_keeps_both_panes_as_they_are() {
     assert_eq!(active(&stage), Some("right"));
     assert_eq!([tiles(&stage, "left"), tiles(&stage, "right")], both);
     assert_eq!(selected(&stage, "right"), std::slice::from_ref(&name));
-    // Also while one is hidden.
     toggle(&mut stage);
     let view = stage.window.view();
     stage.window.set_view(&mut stage.ui, view);
@@ -592,7 +568,6 @@ fn escape_is_for_the_active_pane() {
     assert!(selected(&stage, "left").is_empty());
     assert_eq!(selected(&stage, "right"), ["one.jpg"]);
 
-    // Right after a press in the other pane, with no frame between.
     let pos = tile(&stage, "right", "two.jpg").bounds.center();
     stage.press(pos);
     stage.ui.dispatch(Event::MouseUp { pos });
@@ -601,7 +576,6 @@ fn escape_is_for_the_active_pane() {
     assert_eq!(stage.ui.focused(), Some(stage.side("right").id));
     assert!(selected(&stage, "right").is_empty());
 
-    // A press on a control leaves the keyboard with the active pane.
     stage.click("Two panes");
     stage.click("Two panes");
     assert_eq!(stage.ui.focused(), Some(stage.side("right").id));
@@ -632,7 +606,6 @@ fn closing_goes_through_the_tabs_of_the_active_pane_alone() {
     assert_eq!(stage.window.folders().count(), 4);
     assert!(stage.closes_the_window(), "the last tab of the active pane");
     assert_eq!(stage.window.folders().count(), 4);
-    // With one pane the tabs of the hidden one are out of reach.
     toggle(&mut stage);
     assert!(stage.closes_the_window());
     toggle(&mut stage);
@@ -655,7 +628,6 @@ fn both_panes_have_pictures_and_the_preview_goes_with_the_active_one() {
     stage.click_at(tile(&stage, "left", "a.jpg").bounds.center());
     assert_eq!(stage.make_pictures(), ["a.jpg 454x302"]);
 
-    // The file with the same number in the other folder is another one.
     stage
         .disk
         .push(("/more", vec!["x.jpg".into(), "y.jpg".into()]));
@@ -668,12 +640,10 @@ fn both_panes_have_pictures_and_the_preview_goes_with_the_active_one() {
     stage.click("x.jpg");
     assert_eq!(stage.make_pictures(), ["x.jpg 454x302"]);
 
-    // Another screen has those of both made again.
     stage.ui.set_viewport(stage.ui.viewport(), 1.);
     stage.settle();
     assert_eq!(stage.make_pictures().len(), 5);
 
-    // A picture that comes for a pane that is hidden by then is dropped.
     stage.change("/home/Photos", |names| names.push("three.jpg".into()));
     let asked = stage.window.next_picture().expect("the new file");
     toggle(&mut stage);
@@ -707,14 +677,12 @@ fn copy_and_move_start_in_the_folder_of_the_other_pane_while_it_is_shown() {
     resize(&mut stage, 700.);
     assert_eq!(starts(&mut stage, "f6"), "/home/Photos", "it has no room");
     resize(&mut stage, 1200.);
-    // Nothing can be put into a folder that is gone.
     stage.disk.retain(|(path, _)| *path != "/home");
     stage.window.changed("/home");
     stage.settle();
     assert_eq!(starts(&mut stage, "f5"), "/home/Photos");
 }
 
-/// What the dialog for a copy has in its field.
 fn copy_start(stage: &mut Stage) -> String {
     stage.send_key("f5");
     stage.frame();
@@ -743,7 +711,6 @@ fn copy_starts_in_the_folder_that_the_other_pane_is_still_opening() {
     stage.settle();
     assert_eq!(copy_start(&mut stage), "/home/Work");
 
-    // One that did not open is no place for files.
     let mut stage = Stage::new(Mode::List);
     stage.click("b.txt");
     stage.window.open_other(&mut stage.ui, other("/usb"));
@@ -758,7 +725,6 @@ fn copy_starts_in_the_folder_that_the_other_pane_goes_to() {
     let mut stage = two(Mode::List);
     stage.window.visit("/many");
     stage.key("tab");
-    // The first answer has come by now.
     assert_eq!(tiles(&stage, "right")[0], "file 0.txt");
     stage.click("b.txt");
     for (path, after) in [("/home/Work", "/home/Work"), ("/gone", "/home/Work")] {
@@ -775,7 +741,6 @@ fn copy_starts_in_the_folder_that_the_other_pane_goes_to() {
         assert_eq!(copy_start(&mut stage), after);
     }
 
-    // The way into a folder of the list, and the way back.
     let mut stage = two(Mode::List);
     stage.click("one.jpg");
     stage.key("tab");
@@ -795,7 +760,6 @@ fn copy_starts_in_the_folder_that_the_other_pane_goes_to() {
     stage.key("tab");
     assert_eq!(copy_start(&mut stage), "/home");
 
-    // A folder that is gone is left for one that may be there.
     let mut stage = two(Mode::List);
     stage.click("one.jpg");
     stage.disk.retain(|(path, _)| *path != "/home");
@@ -841,7 +805,6 @@ fn a_press_in_a_pane_that_goes_in_the_same_frame_does_nothing_in_the_other() {
             assert_eq!(files.folder, "/home");
             assert_eq!(files.names, ["Photos"]);
         }
-        // A title of it sorts nothing.
         let mut stage = two(Mode::List);
         stage.key("tab");
         let before = stage.tiles();
@@ -865,7 +828,6 @@ fn a_press_right_after_tab_is_for_what_was_on_the_screen() {
         stage.ui.dispatch(Event::MouseUp { pos });
         stage.settle();
     };
-    // The left pane has the tabs "home" and "Work", the right one "Photos" and "many".
     let tabs = || {
         let mut stage = two(Mode::List);
         stage.key_with("t", COMMAND);
@@ -892,7 +854,6 @@ fn a_press_right_after_tab_is_for_what_was_on_the_screen() {
     stage.key("tab");
     assert_eq!(path(&stage), "many", "its tab is as it was");
 
-    // Beside the titles.
     let mut stage = tabs();
     let size = title(&stage, "left", "Size").bounds;
     stage.send_key("tab");
@@ -919,7 +880,6 @@ fn a_pane_says_which_folder_it_was_asked_for_until_one_has_come() {
     assert_eq!(stage.window.other(), Some(other), "it did not open");
     stage.key("tab");
     assert_eq!(stage.window.path(), Some("/usb"));
-    // From then on it is the one that is shown.
     stage.window.visit("/home/Work");
     stage.settle();
     stage.window.visit("/usb");
@@ -1012,7 +972,6 @@ fn the_button_leaves_the_path_its_room() {
 #[test]
 fn beside_another_pane_the_dates_are_narrower_and_the_names_have_more_room() {
     let mut stage = Stage::new(Mode::List);
-    // From the date to the end of the size, by the titles and by a file.
     let widths = |stage: &Stage| {
         let title = |label| {
             let mut tree = stage.ui.access_tree().into_iter();
@@ -1033,7 +992,6 @@ fn beside_another_pane_the_dates_are_narrower_and_the_names_have_more_room() {
     toggle(&mut stage);
     for _ in 0..2 {
         assert_eq!(widths(&stage), alone.map(|width| width - 24.));
-        // Rows that come later have it too.
         stage.window.visit("/many");
         stage.settle();
         assert_eq!(widths(&stage), alone.map(|width| width - 24.));
@@ -1074,7 +1032,6 @@ fn each_list_says_which_folder_it_shows_and_where() {
     stage.settle();
     assert_eq!(lists(&stage), ["Files"]);
 
-    // Before its folder has come.
     let mut stage = Stage::new(Mode::List);
     let other = OtherPane {
         shown: true,
@@ -1087,7 +1044,6 @@ fn each_list_says_which_folder_it_shows_and_where() {
     assert_eq!(lists(&stage)[1], "Files on the right");
 }
 
-/// All nodes on the screen.
 fn shown(stage: &Stage) -> Vec<NodeId> {
     let (mut found, mut nodes) = (Vec::new(), vec![stage.ui.root()]);
     while let Some(node) = nodes.pop() {
@@ -1100,9 +1056,53 @@ fn shown(stage: &Stage) -> Vec<NodeId> {
     found
 }
 
+fn wear(stage: &mut Stage, layout: Layout) {
+    let view = View {
+        layout,
+        ..stage.window.view()
+    };
+    stage.window.set_view(&mut stage.ui, view);
+    stage.settle();
+}
+
+#[test]
+fn islands_lie_apart_and_the_active_pane_has_an_edge_in_the_accent() {
+    let mut stage = Stage::new(Mode::List);
+    toggle(&mut stage);
+    let pane = |stage: &Stage, side| stage.side(side).parent.expect("its pane");
+    let edge = |stage: &Stage, side| {
+        let paint = stage.ui.paint(pane(stage, side)).expect("its look");
+        (paint.border_color, paint.radius.tl)
+    };
+    let (active, resting) = (edge(&stage, "left"), edge(&stage, "right"));
+    assert!(active != resting && active.1 > 0.);
+    stage.key("tab");
+    assert_eq!(
+        (edge(&stage, "left"), edge(&stage, "right")),
+        (resting, active)
+    );
+    let bounds = |stage: &Stage, side| stage.ui.bounds(pane(stage, side)).expect("its place");
+    let group = |stage: &Stage, name| stage.node(Role::Group, name).expect(name).bounds;
+    let islands = [
+        group(&stage, "Places"),
+        bounds(&stage, "left"),
+        bounds(&stage, "right"),
+    ];
+    assert!(islands[0].x > 0. && islands[0].y > 0.);
+    for beside in islands.windows(2) {
+        assert!(beside[1].x - beside[0].right() >= 7., "{islands:?}");
+    }
+    assert!(islands[2].right() < stage.ui.viewport().w);
+    let room = islands[1].w;
+    wear(&mut stage, Layout::Whole);
+    assert!(bounds(&stage, "left").w > room);
+    assert_eq!(group(&stage, "Places").x, 0.);
+}
+
 #[test]
 fn a_line_is_over_the_active_pane_and_one_is_between_the_two() {
     let mut stage = Stage::new(Mode::List);
+    wear(&mut stage, Layout::Whole);
     let over = |stage: &Stage| {
         let mut found = shown(stage).into_iter();
         let drawn = |&node: &NodeId| {
@@ -1201,20 +1201,17 @@ fn a_hidden_pane_lets_go_of_its_pictures() {
     assert_eq!(stage.make_pictures().len(), 2, "they are made again");
 }
 
-/// Opens the menu of what is at `pos` and chooses an item of it.
 fn choose(stage: &mut Stage, pos: Point, title: &str) {
     stage.press_with(PointerButton::Secondary, pos);
     let item = stage.node(Role::MenuItem, title).expect(title);
     stage.click_at(item.bounds.center());
 }
 
-/// An empty place below the files of a pane.
 fn below(stage: &Stage, side: &str) -> Point {
     let list = stage.side(side).bounds;
     point(list.x + 40., list.bottom() - 40.)
 }
 
-/// Whether each pane shows hidden files, first the left one. The right one is active.
 fn hidden(stage: &Stage) -> [bool; 2] {
     let other = stage.window.other().expect("the other pane");
     assert!(!other.right);
@@ -1235,7 +1232,6 @@ fn each_pane_shows_hidden_files_or_not_and_keeps_to_it_when_they_change() {
     assert_eq!(hidden(&stage), [false, true]);
     assert_eq!(tile(&stage, "right", ".env").help, "Hidden");
 
-    // The one that is not active keeps to its own choice too, both ways.
     let change = |stage: &mut Stage, name: &str| {
         stage.change("/home", |names| names.push(name.into()));
     };
@@ -1247,7 +1243,6 @@ fn each_pane_shows_hidden_files_or_not_and_keeps_to_it_when_they_change() {
     assert_eq!(tiles(&stage, "left"), usual);
     assert!(tiles(&stage, "right").contains(&".new".into()));
 
-    // The key is for the active one, and the selection of the other stays.
     stage.click_at(tile(&stage, "right", ".env").bounds.center());
     stage.key("tab");
     press_hidden_key(&mut stage);
@@ -1264,7 +1259,6 @@ fn a_new_pane_shows_hidden_files_as_the_first_one_does_and_a_hidden_pane_keeps_i
     press_hidden_key(&mut stage);
     toggle(&mut stage);
     assert!(tiles(&stage, "right").contains(&".env".into()));
-    // What changes in the one that stays is not for the one that is away.
     toggle(&mut stage);
     press_hidden_key(&mut stage);
     stage.change("/home", |names| names.push(".new".into()));
@@ -1292,7 +1286,6 @@ fn a_tab_behind_in_the_other_pane_comes_back_with_the_choice_of_its_pane() {
 fn the_view_panel_and_the_menu_say_what_their_pane_does_with_hidden_files() {
     let mut stage = two(Mode::List);
     press_hidden_key(&mut stage);
-    // The menu of the pane that was not active.
     let (left, right) = (below(&stage, "left"), below(&stage, "right"));
     choose(&mut stage, left, "Show hidden files");
     assert_eq!(active(&stage), Some("left"));
@@ -1342,7 +1335,6 @@ fn the_favourites_get_the_folder_of_the_pane_that_was_asked() {
     stage.key("tab");
     stage.key_with("d", COMMAND);
     assert_eq!(stage.window.next_work(), pin(photos.clone()));
-    // A menu is of the pane it was opened in, active or not.
     let right = below(&stage, "right");
     choose(&mut stage, right, "Add to Favourites");
     assert_eq!(stage.window.next_work(), pin(at("/home/Photos")));
@@ -1366,7 +1358,6 @@ fn a_favourite_in_the_sidebar_leaves_both_panes_as_they_are() {
     assert_eq!(stage.window.next_work(), Some(work));
     assert_eq!(active(&stage), Some("right"));
     assert_eq!(selected(&stage, "left"), ["Photos"]);
-    // The one that is taken away had the keyboard, which goes to the active pane.
     let button = stage.button("My work").id;
     stage.ui.focus(button);
     stage.window.set_places(&mut stage.ui, Vec::new());
@@ -1382,7 +1373,6 @@ fn the_settings_give_the_keyboard_back_to_the_pane_that_had_it() {
         assert_eq!(active(&stage), Some(side));
         stage.key_with(",", COMMAND);
         assert!(stage.node(Role::Dialog, "Settings").is_some());
-        // Tab stays in the panel, and does not go to the other pane.
         stage.key("tab");
         stage.key("escape");
         assert!(stage.node(Role::Dialog, "Settings").is_none());
@@ -1392,7 +1382,6 @@ fn the_settings_give_the_keyboard_back_to_the_pane_that_had_it() {
     }
 }
 
-/// Whether the menu of a file in a pane offers to compare. It makes the pane active.
 fn compares(stage: &mut Stage, side: &str, name: &str) -> bool {
     let at = tile(stage, side, name).bounds.center();
     stage.press_with(PointerButton::Secondary, at);

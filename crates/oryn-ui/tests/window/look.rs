@@ -1,7 +1,7 @@
 use organza::{AccessValue, Role, size};
 use oryn_ui::{
-    Accent, FoldersFirst, Mode, Removal, Scale, Setting, Settings, SideGroup, SpeedLimit, Theme,
-    View, Work,
+    Accent, FoldersFirst, Layout, Mode, Removal, Scale, Setting, Settings, SideGroup, SpeedLimit,
+    Theme, View, Work,
 };
 
 use crate::stage::{COMMAND, Stage};
@@ -58,6 +58,31 @@ fn another_theme_comes_at_once_and_the_panel_stays() {
     }
     stage.key("escape");
     assert_eq!(stage.tiles().len(), 5);
+}
+
+#[test]
+fn the_window_can_be_whole_and_a_theme_with_its_own_colour_offers_no_other() {
+    let mut stage = open("Appearance");
+    for (item, layout) in [
+        ("Without gaps", Layout::Whole),
+        ("Islands", Layout::Islands),
+    ] {
+        pick(&mut stage, "Look of the window", item);
+        assert_eq!(stage.window.next_work(), set(Setting::Layout(layout)));
+        assert_eq!(stage.window.view().layout, layout);
+        assert_eq!(focused(&stage), "Look of the window");
+    }
+    for (item, theme, offers) in [
+        ("Space", Theme::Space, true),
+        ("Currant", Theme::Currant, false),
+        ("Sand", Theme::Sand, false),
+        ("Mint", Theme::Mint, false),
+    ] {
+        pick(&mut stage, "Theme", item);
+        assert_eq!(stage.window.next_work(), set(Setting::Theme(Some(theme))));
+        assert_eq!(look(&stage).0, theme);
+        assert_eq!(stage.node(Role::Button, "Blue").is_some(), offers);
+    }
 }
 
 #[test]

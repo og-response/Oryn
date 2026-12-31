@@ -667,7 +667,7 @@ impl Utility for CompareDialog {
             };
             let name = half.path.file_name().unwrap_or_default().to_string_lossy();
             let folder = half.seen.shape == Shape::Folder;
-            row.symbol.show(ui, &kind(&name, folder), None);
+            row.symbol.show(ui, &self.kit, &kind(&name, folder), None);
             ui.set_text(at(&row.name), &name);
             let facts = facts_of(couple, now);
             let place = half.path.parent().filter(|above| *above != Path::new(""));

@@ -478,7 +478,7 @@ impl Utility for ReplaceDialog {
 impl Cells {
     fn show_file(&self, ui: &mut Ui, kit: &Kit, file: &File, folder: &Path) -> String {
         let name = file.path.file_name().unwrap_or_default().to_string_lossy();
-        self.symbol.show(ui, &kind(&name, false), None);
+        self.symbol.show(ui, kit, &kind(&name, false), None);
         ui.set_text(at(&self.name), &name);
         let what = match &file.refused {
             Some(why) => why.clone(),

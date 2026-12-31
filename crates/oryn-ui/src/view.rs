@@ -1,11 +1,9 @@
-//! How the window and the files in it are shown.
-
 use organza_files::{Sort, SortKey};
 use oryn_words::tr;
 
 use crate::folder::Arrangement;
 use crate::icons::Glyph;
-use crate::theme::{Accent, Theme};
+use crate::theme::{Accent, Layout, Skin, Theme};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Mode {
@@ -15,9 +13,7 @@ pub enum Mode {
     Columns,
 }
 
-/// A view as the View panel lists it.
 pub(crate) struct ViewInfo {
-    /// Its picture: the quiet part and the part that stands out.
     pub picture: (Glyph, Glyph),
     pub mode: Mode,
 }
@@ -75,7 +71,6 @@ impl RowHeight {
         }
     }
 
-    /// The height of a row and of the symbol in it.
     pub(crate) fn sizes(self) -> (f32, f32) {
         match self {
             RowHeight::Compact => (26., 18.),
@@ -103,7 +98,6 @@ impl FoldersFirst {
     }
 }
 
-/// The sort after a click on `key`: a second click turns it round.
 pub(crate) fn sort_clicked(sort: Sort, key: SortKey) -> Sort {
     Sort {
         key,
@@ -115,14 +109,13 @@ pub(crate) fn sort_arrow(sort: Sort) -> char {
     if sort.descending { '↓' } else { '↑' }
 }
 
-/// The least and the greatest [`FileView::icon`].
 pub(crate) const ICON: (f32, f32) = (64., 220.);
 
-/// What the user chose about the look of the window.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct View {
     pub theme: Theme,
     pub accent: Accent,
+    pub layout: Layout,
     pub sidebar: bool,
     pub details: bool,
 }
@@ -132,33 +125,46 @@ impl Default for View {
         View {
             theme: Theme::default(),
             accent: Accent::default(),
+            layout: Layout::default(),
             sidebar: true,
             details: true,
         }
     }
 }
 
-/// The pane that is not active, for a window that opens later.
+impl View {
+    pub fn skin(&self) -> Skin {
+        Skin {
+            theme: self.theme,
+            accent: self.accent,
+            layout: self.layout,
+        }
+    }
+
+    pub fn with(self, skin: Skin) -> View {
+        View {
+            theme: skin.theme,
+            accent: skin.accent,
+            layout: skin.layout,
+            ..self
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct OtherPane {
-    /// Whether both panes are on the screen, as far as there is room.
     pub shown: bool,
-    /// Whether it is the right one.
     pub right: bool,
     pub files: FileView,
-    /// The path of its folder in front, or of the one it was asked for until one has come.
     pub folder: Option<String>,
 }
 
-/// How the files are shown. It applies to every folder of a pane.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FileView {
     pub mode: Mode,
     pub sort: Sort,
     pub row: RowHeight,
-    /// The width of a picture in the grid, in logical pixels, from 64 to 220.
     pub icon: f32,
-    /// Whether files that the system hides are shown.
     pub hidden: bool,
     pub folders: FoldersFirst,
 }

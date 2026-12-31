@@ -326,7 +326,7 @@ fn fill(ui: &mut Ui, cell: &GridCell<Row>, kit: &Kit, rule: &Rule, files: &[File
         return;
     };
     let kind: Kind = kind(&file.name, file.folder);
-    cell.state.symbol.show(ui, &kind, None);
+    cell.state.symbol.show(ui, kit, &kind, None);
     ui.set_text(at(&cell.state.now), &file.name);
     let pieces = rule.apply(&file.name, file.folder, cell.index, files.len());
     let spans = pieces.iter().map(|(text, new)| {
