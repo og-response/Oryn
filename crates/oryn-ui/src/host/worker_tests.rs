@@ -7,11 +7,11 @@ use crate::Change;
 
 fn worker(permit: Option<Permit>) -> (Worker, Receiver<News>) {
     let (news, told) = channel();
-    let tools = Tools {
+    let means = Means {
         permit,
-        ..Tools::default()
+        ..Means::default()
     };
-    let mut worker = Worker::start(None, tools, move |said| {
+    let mut worker = Worker::start(None, means, move |said| {
         let _ = news.send(said);
     });
     let crew = Arc::get_mut(&mut worker.crew).expect("nothing runs yet");

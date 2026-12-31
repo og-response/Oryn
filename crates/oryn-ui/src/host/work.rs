@@ -10,12 +10,12 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::packed::inside;
-use super::{Archives, KeepTags, Parts, Permit, Seals, Tagged, Utilities};
+use super::{Archives, KeepTags, Parts, Permit, Remakes, Seals, Tagged, Utilities};
 use crate::format::number;
 use crate::system::{folded, trash};
 use crate::{
-    Bring, Change, Choice, Clash, Clashes, Facts, Outcome, Packing, Rewrite, Seal, Selected,
-    Spares, Sum, Trouble, Troubles, Unseal,
+    Bring, Change, Choice, Clash, Clashes, Facts, Outcome, Packing, Remake, Rewrite, Seal,
+    Selected, Spares, Sum, Trouble, Troubles, Unseal,
 };
 use organza_files::{FileId, Moved};
 use oryn_words::tr;
@@ -36,6 +36,8 @@ mod permit;
 mod queue;
 #[path = "reach.rs"]
 mod reach;
+#[path = "remake.rs"]
+mod remake;
 #[path = "rewrite.rs"]
 mod rewrite;
 #[path = "seal.rs"]
@@ -53,7 +55,7 @@ use deed::Deed;
 use past::{History, Step};
 use seal::Turn;
 use unfinished::{Mark, Notes};
-pub use worker::{Tools, Worker};
+pub use worker::{Means, Worker};
 
 const QUIET: Duration = Duration::from_millis(250);
 const PACE: Duration = Duration::from_millis(100);
@@ -93,6 +95,7 @@ pub enum Task {
         size: u64,
     },
     Join(PathBuf),
+    Remake(Vec<PathBuf>, Remake),
     Trash(Vec<PathBuf>),
     TrashSpares(Vec<Spares>),
     Sync(Vec<Bring>),
@@ -136,6 +139,7 @@ struct Desk {
     utilities: Option<Arc<dyn Utilities>>,
     seals: Option<Arc<dyn Seals>>,
     parts: Option<Arc<dyn Parts>>,
+    remakes: Option<Arc<dyn Remakes>>,
 }
 
 struct Progress<'a> {
@@ -253,6 +257,7 @@ impl Desk {
             Task::Decrypt { files, with } => self.turn(&files, Turn::Decrypt(&with)),
             Task::Split { file, size } => self.split(&file, size),
             Task::Join(first) => self.join(&first),
+            Task::Remake(files, how) => self.remake(&files, how),
             Task::Trash(files) => self.throw(&outermost(files), |_| Ok(())),
             Task::TrashSpares(spares) => self.throw_spares(&spares),
             Task::Sync(all) => self.sync(&all),

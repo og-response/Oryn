@@ -81,5 +81,7 @@ ToggleTerminal
 Git
 ShowFileHistory
 ShowGit
+ResizePictures
+WebP
 SplitFile
 JoinFiles

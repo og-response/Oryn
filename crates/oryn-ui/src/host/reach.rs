@@ -9,6 +9,7 @@ use super::seal::Turn;
 use super::{Task, archives, aside_in};
 use crate::Spares;
 use crate::parts::{joined, needed};
+use crate::remake::new_name;
 use crate::system::folded;
 
 #[derive(Debug, Default)]
@@ -139,6 +140,24 @@ impl Reach {
                 adds: Paths::of(joined(first).as_deref()),
                 ..Reach::default()
             },
+            Task::Remake(files, how) => {
+                let new = files
+                    .iter()
+                    .map(|file| file.with_file_name(new_name(file, how.format)));
+                let (new, files): (Vec<_>, _) = (new.collect(), all(files));
+                match how.replace {
+                    true => Reach {
+                        writes: files,
+                        adds: all(&new),
+                        ..Reach::default()
+                    },
+                    false => Reach {
+                        reads: files,
+                        adds: all(&new),
+                        ..Reach::default()
+                    },
+                }
+            }
             Task::TrashSpares(spares) => {
                 let goes: Vec<_> = spares.iter().flat_map(Spares::paths).collect();
                 let stays = spares.iter().flat_map(|spares| match spares {
@@ -225,7 +244,8 @@ impl Disks {
             Task::Extract(files)
             | Task::Compress { files, .. }
             | Task::Encrypt { files, .. }
-            | Task::Decrypt { files, .. } => {
+            | Task::Decrypt { files, .. }
+            | Task::Remake(files, _) => {
                 let folders = files.iter().filter_map(|file| file.parent());
                 Disks::between(folders.map(|folder| (folder, folder)), true)
             }

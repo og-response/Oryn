@@ -20,6 +20,7 @@ mod paths;
 mod pictures;
 mod properties;
 mod quick;
+mod remake;
 mod replace;
 mod saved;
 mod seal;

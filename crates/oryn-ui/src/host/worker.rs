@@ -12,7 +12,7 @@ use super::queue::{Queue, Turn};
 use super::reach::{Disks, Reach};
 use super::unfinished::Notes;
 use super::{Answers, Desk, News, Task, locked, says, why};
-use crate::host::{Archives, KeepTags, Parts, Permit, Seals, Utilities};
+use crate::host::{Archives, KeepTags, Parts, Permit, Remakes, Seals, Utilities};
 use crate::{Choice, Outcome};
 use oryn_words::{later, number, tr, translated};
 
@@ -23,25 +23,26 @@ const UNFINISHED: &str = later!("The last thing is still being done. Stop ends i
 
 type Tell = dyn Fn(News) + Send + Sync;
 
-pub struct Worker {
-    crew: Arc<Crew>,
-    answers: Sender<Option<Vec<Choice>>>,
-}
-
-#[derive(Default)]
-pub struct Tools {
+#[derive(Clone, Default)]
+pub struct Means {
     pub permit: Option<Permit>,
     pub tags: Option<Arc<dyn KeepTags>>,
     pub archives: Option<Arc<dyn Archives>>,
     pub utilities: Option<Arc<dyn Utilities>>,
     pub seals: Option<Arc<dyn Seals>>,
     pub parts: Option<Arc<dyn Parts>>,
+    pub remakes: Option<Arc<dyn Remakes>>,
+}
+
+pub struct Worker {
+    crew: Arc<Crew>,
+    answers: Sender<Option<Vec<Choice>>>,
 }
 
 impl Worker {
     pub fn start(
         notes: Option<PathBuf>,
-        tools: Tools,
+        means: Means,
         tell: impl Fn(News) + Send + Sync + 'static,
     ) -> Worker {
         let (answers, heard) = channel();
@@ -53,12 +54,7 @@ impl Worker {
             trash: organza_files::trash,
             past: Arc::default(),
             notes: notes.map(Notes::new),
-            permit: tools.permit,
-            tags: tools.tags,
-            archives: tools.archives,
-            utilities: tools.utilities,
-            seals: tools.seals,
-            parts: tools.parts,
+            means,
         };
         Worker {
             crew: Arc::new(crew),
@@ -116,12 +112,7 @@ struct Crew {
     trash: fn(&Path) -> io::Result<PathBuf>,
     past: Arc<Mutex<History>>,
     notes: Option<Arc<Notes>>,
-    permit: Option<Permit>,
-    tags: Option<Arc<dyn KeepTags>>,
-    archives: Option<Arc<dyn Archives>>,
-    utilities: Option<Arc<dyn Utilities>>,
-    seals: Option<Arc<dyn Seals>>,
-    parts: Option<Arc<dyn Parts>>,
+    means: Means,
 }
 
 impl Crew {
@@ -200,6 +191,7 @@ impl Crew {
 
     fn desk(self: &Arc<Self>, turn: &Turn) -> Desk {
         let crew = self.clone();
+        let means = self.means.clone();
         Desk {
             job: turn.number,
             tell: Box::new(move |news| match news {
@@ -211,12 +203,13 @@ impl Crew {
             trash: self.trash,
             past: self.past.clone(),
             notes: self.notes.clone(),
-            permit: self.permit.clone(),
-            tags: self.tags.clone(),
-            archives: self.archives.clone(),
-            utilities: self.utilities.clone(),
-            seals: self.seals.clone(),
-            parts: self.parts.clone(),
+            permit: means.permit,
+            tags: means.tags,
+            archives: means.archives,
+            utilities: means.utilities,
+            seals: means.seals,
+            parts: means.parts,
+            remakes: means.remakes,
         }
     }
 }

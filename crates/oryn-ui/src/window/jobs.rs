@@ -18,6 +18,7 @@ use crate::names::{NameDialog, Taken};
 use crate::pack::{self, PackDialog, Packing};
 use crate::parts::{SplitDialog, is_first_part};
 use crate::properties::ExamineRequest;
+use crate::remake::{RemakeDialog, can_remake};
 use crate::rename::RenameDialog;
 use crate::rights::RightsPart;
 use crate::saved::KnownSearch;
@@ -319,6 +320,7 @@ impl Window {
             Message::Encrypt if some => return self.open_seal(ui),
             Message::Decrypt if are_sealed(open) => return self.open_unseal(ui),
             Message::SplitFile => return self.ask_size(ui),
+            Message::RemakePictures => return self.ask_shape(ui),
             Message::JoinFiles => return self.join_parts(ui),
             Message::Trash if some => match self.settings.removal {
                 Removal::Trash => Work::Trash(open.selected()),
@@ -546,6 +548,18 @@ impl Window {
         self.jobs.dialog = Some(Dialog::Split(dialog));
     }
 
+    fn ask_shape(&mut self, ui: &mut Ui) {
+        let open = self.pane.open();
+        let files = open.selected();
+        if files.folder.is_empty() || !are_pictures(open) {
+            let words = tr!("Select pictures of one folder: PNG, JPEG, WebP, GIF or BMP");
+            self.jobs.tell(words.into());
+            return self.show_status(ui);
+        }
+        let dialog = RemakeDialog::open(ui, &self.parts.kit, files);
+        self.jobs.dialog = Some(Dialog::Remake(dialog));
+    }
+
     fn join_parts(&mut self, ui: &mut Ui) {
         let open = self.pane.open();
         if single_file(open).is_some_and(is_first_part) {
@@ -603,6 +617,8 @@ impl Window {
             (Some(Dialog::Name(dialog)), Message::Retype) => dialog.show(ui),
             (Some(Dialog::Rename(dialog)), Message::Retype) => dialog.show(ui),
             (Some(Dialog::Pack(dialog)), Message::Retype) => dialog.show(ui),
+            (Some(Dialog::Remake(dialog)), Message::Retype) => dialog.show(ui),
+            (Some(Dialog::Remake(dialog)), Message::Reshape(change)) => dialog.reshape(ui, change),
             (Some(Dialog::Split(dialog)), Message::Retype) => dialog.show(ui),
             (Some(Dialog::Split(dialog)), Message::PartSize(size)) => dialog.set_size(ui, size),
             (Some(Dialog::Pack(dialog)), Message::PackFormat(format)) => {
@@ -665,6 +681,7 @@ impl Window {
             Some(Dialog::Name(dialog)) => dialog.work(ui),
             Some(Dialog::Rename(dialog)) => dialog.work(),
             Some(Dialog::Pack(dialog)) => dialog.work(ui).map(Some),
+            Some(Dialog::Remake(dialog)) => dialog.work(ui).map(Some),
             Some(Dialog::Split(dialog)) => dialog.work(ui).map(Some),
             Some(Dialog::Clash(dialog)) => Ok(Some(dialog.work())),
             Some(Dialog::Delete(dialog)) => Ok(Some(dialog.work())),
@@ -744,16 +761,20 @@ pub(super) fn are_archives(open: &Open) -> bool {
     are_all(open, |name| archive_stem(name).is_some())
 }
 
+pub(super) fn are_pictures(open: &Open) -> bool {
+    are_all(open, can_remake)
+}
+
 pub(super) fn are_sealed(open: &Open) -> bool {
     are_all(open, is_sealed)
 }
 
-fn are_all(open: &Open, fits: impl Fn(&str) -> bool) -> bool {
+fn are_all(open: &Open, right: impl Fn(&str) -> bool) -> bool {
     let mut chosen = open.chosen().peekable();
     chosen.peek().is_some()
         && chosen.all(|entry| {
             let file = open.entries.get(entry as usize);
-            !file.folder && fits(file.name)
+            !file.folder && right(file.name)
         })
 }
 
