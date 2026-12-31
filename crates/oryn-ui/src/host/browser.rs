@@ -650,6 +650,7 @@ impl Browser {
             Work::Delete(files) => Task::Delete(files.paths()),
             Work::Permit { files, change } => Task::Permit(files.paths(), change),
             Work::Undo(number) => Task::Undo(number),
+            Work::Redo => Task::Redo(None),
             Work::Pin { folder, on } => return self.pin(ui, &folder.path(), on),
             Work::Tag { files, tag, on } => return self.tag(ui, &files, &tag, on),
             Work::Set(setting) => return self.set(ui, setting),

@@ -62,6 +62,7 @@ glyphs! {
     Tag THIN r#"<path d="M4 4h8l8.5 8.5-8 8L4 12zM8 8h.01"/>"#,
     Info THIN r#"<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>"#,
     Undo THIN r#"<path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>"#,
+    Redo THIN r#"<path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"/>"#,
     Sort THIN r#"<path d="M7 4v16M3.5 16.5L7 20l3.5-3.5M17 20V4M13.5 7.5L17 4l3.5 3.5"/>"#,
     Star THIN r#"<path d="M12 3.5l2.6 5.300 5.9.9-4.200 4.1 1 5.800L12 16.9l-5.300 2.700 1-5.800L3.5 9.700l5.9-.9z"/>"#,
     Keyboard THIN r#"<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>"#,

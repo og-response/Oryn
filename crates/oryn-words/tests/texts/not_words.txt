@@ -39,6 +39,7 @@ CompareFiles
 ShowTags
 ShowProperties
 Undo
+Redo
 MarkAll
 ClearSelection
 GoBack

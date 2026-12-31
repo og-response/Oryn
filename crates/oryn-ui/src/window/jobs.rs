@@ -435,6 +435,7 @@ impl Window {
             Message::InUtility(press) => return self.press_utility(ui, press),
             Message::ShowTroubles => return self.list_troubles(ui),
             Message::Undo => Work::Undo(None),
+            Message::Redo => Work::Redo,
             Message::UndoThis => Work::Undo(self.jobs.undo),
             Message::Stop => Work::Stop,
             Message::PauseWork(job, on) => Work::PauseWork(job, on),

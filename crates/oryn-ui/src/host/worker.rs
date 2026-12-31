@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use std::{io, thread};
 
 use super::pace::Ways;
-use super::past::History;
+use super::past::{History, Way};
 use super::queue::{Queue, Turn};
 use super::reach::{Disks, Reach};
 use super::unfinished::Notes;
@@ -179,31 +179,33 @@ impl Crew {
     }
 
     fn work(self: &Arc<Self>, turn: &Turn, task: Task) -> Option<Outcome> {
-        if let Task::Undo(number) = task {
-            return self.undo(turn, number);
+        match task {
+            Task::Undo(number) => return self.walk(turn, Way::Undo, number),
+            Task::Redo(number) => return self.walk(turn, Way::Redo, number),
+            _ => {}
         }
         turn.claim(Reach::of(&task));
         let goes = turn.begin(Disks::of(&task));
         goes.then(|| self.desk(turn).work(task))
     }
 
-    fn undo(self: &Arc<Self>, turn: &Turn, wanted: Option<u64>) -> Option<Outcome> {
+    fn walk(self: &Arc<Self>, turn: &Turn, way: Way, wanted: Option<u64>) -> Option<Outcome> {
         if !turn.wait_for_small_ones() {
             return None;
         }
         let history = locked(&self.past);
-        let last = history.last().map(|past| (past.number, past.job));
+        let last = history.last(way).map(|past| (past.number, past.job));
         let job = last.map_or(0, |(_, job)| job);
         if wanted.is_none() && turn.follows_later_than(job) {
             return Some(says(translated(UNFINISHED).into()));
         }
-        let steps = history.last().map(|past| past.steps.clone());
+        let steps = history.last(way).map(|past| past.steps.clone());
         drop(history);
         let steps = steps.unwrap_or_default();
         turn.claim(Reach::back(&steps));
         let number = wanted.or(last.map(|(number, _)| number));
         let goes = turn.begin(Disks::back(&steps));
-        goes.then(|| self.desk(turn).work(Task::Undo(number)))
+        goes.then(|| self.desk(turn).walk(way, number))
     }
 
     fn desk(self: &Arc<Self>, turn: &Turn) -> Desk {

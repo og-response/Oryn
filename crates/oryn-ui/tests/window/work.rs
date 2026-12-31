@@ -99,6 +99,10 @@ fn the_keys_ask_for_what_they_stand_for_with_the_selected_files() {
         option: true,
         ..COMMAND
     };
+    let both = KeyModifiers {
+        shift: true,
+        ..COMMAND
+    };
     let copy = |files| Work::Copy {
         files,
         moves: false,
@@ -114,6 +118,7 @@ fn the_keys_ask_for_what_they_stand_for_with_the_selected_files() {
         ("f8", KeyModifiers::default(), Work::Trash(files.clone())),
         ("backspace", COMMAND, Work::Trash(files)),
         ("z", COMMAND, Work::Undo(None)),
+        ("z", both, Work::Redo),
     ] {
         stage.key_with(key, held);
         assert_eq!(stage.window.next_work(), Some(work), "{key}");

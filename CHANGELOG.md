@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Redo (Ctrl+Shift+Z, Cmd+Shift+Z on macOS) does again what Undo took back, step by step. (#511)
 - Copied text can be pasted as a new file again, and the text of the selected files can be copied without opening them. Both are in the list of all commands. (#511)
 - The date of files can be changed again, with Change the date… in the list of all commands, and Undo brings the old one back. (#511)
 - Files can be opened in another program with Open with…, which remembers the last programs, and in a text editor with F4. The editor is chosen in Settings, under Programs and keys (#511).

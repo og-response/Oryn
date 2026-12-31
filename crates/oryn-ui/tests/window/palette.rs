@@ -186,9 +186,10 @@ fn results_of_a_search_offer_what_changes_files_but_nothing_for_a_folder() {
         "Move to…",
         "Copy",
         "Undo",
+        "Redo",
         "Delete permanently…",
     ];
-    assert_eq!(lists(&names, &all), [true; 7]);
+    assert_eq!(lists(&names, &all), [true; 8]);
     stage.key("home");
     let names = offers(&mut stage);
     assert_eq!(lists(&names, &["Show in Folder"]), [true]);

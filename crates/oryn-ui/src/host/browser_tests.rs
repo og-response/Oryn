@@ -738,6 +738,11 @@ fn files_that_are_dragged_go_to_the_folder_and_come_back() {
     assert!(desk.press("cmd-z"));
     desk.wait_for("Undone");
     assert_eq!(is(), (true, false));
+    assert!(desk.press("cmd-shift-z"));
+    desk.wait_for("Redone");
+    assert_eq!(is(), (false, true));
+    assert!(desk.press("cmd-z"));
+    desk.wait_for("Undone");
     put(&mut desk, false, "Copied 1 item to in");
     assert_eq!(is(), (true, true));
     let _ = std::fs::remove_dir_all(folder);

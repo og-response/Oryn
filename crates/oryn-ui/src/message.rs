@@ -185,6 +185,7 @@ pub(crate) enum Message {
     /// Ask whether to delete the selected files for good.
     Delete,
     Undo,
+    Redo,
     /// Undo what the row at the bottom speaks of.
     UndoThis,
     /// List what could not be done of what the row at the bottom speaks of.
@@ -323,6 +324,7 @@ impl Message {
                 | Message::Delete
                 | Message::Properties
                 | Message::Undo
+                | Message::Redo
                 | Message::UndoThis
                 | Message::TryAgain
                 | Message::ChooseTags
@@ -333,7 +335,7 @@ impl Message {
     pub fn works_in_archive(&self) -> bool {
         match self {
             Message::Copy { moves } | Message::Send { moves } => !moves,
-            Message::Undo | Message::UndoThis | Message::TryAgain => true,
+            Message::Undo | Message::Redo | Message::UndoThis | Message::TryAgain => true,
             Message::OpenTags(_) | Message::ToggleTag(_) | Message::ToggleFavourite(None) => false,
             Message::CompareFiles | Message::OpenSearch | Message::CopyPath(_) => false,
             Message::Checksums | Message::FindDuplicates | Message::FindEmptyFolders => false,

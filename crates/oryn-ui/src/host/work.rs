@@ -65,7 +65,7 @@ mod worker;
 
 use deed::Deed;
 use pace::{Pause, Ways};
-use past::{History, Step};
+use past::{History, Step, Way};
 use seal::Turn;
 use unfinished::{Mark, Notes};
 pub use worker::{Tools, Worker};
@@ -136,6 +136,7 @@ pub enum Task {
     Delete(Vec<PathBuf>),
     Permit(Vec<PathBuf>, Change),
     Undo(Option<u64>),
+    Redo(Option<u64>),
 }
 
 impl Task {
@@ -189,6 +190,7 @@ impl Task {
             Task::Sync(all) => Deed::Sync.doing(all.len()),
             Task::Rewrite(all) => Deed::Rewrite.doing(all.len()),
             Task::Undo(_) => Deed::Undo.doing(1),
+            Task::Redo(_) => Deed::Redo.doing(1),
             Task::Gather { files, name } => Deed::Move { to: name }.doing(files.len()),
             Task::NewFolder { name, .. }
             | Task::NewFile { name, .. }
@@ -387,7 +389,8 @@ impl Desk {
             Task::KeepSums { folder, name, sums } => self.keep_sums(&folder, &name, &sums),
             Task::Delete(files) => self.delete(&outermost(files)),
             Task::Permit(files, change) => self.permit(&files, change),
-            Task::Undo(number) => self.undo(number),
+            Task::Undo(number) => self.walk(Way::Undo, number),
+            Task::Redo(number) => self.walk(Way::Redo, number),
         }
     }
 

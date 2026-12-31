@@ -355,6 +355,13 @@ pub(crate) const COMMANDS: &[Command] = &[
         Message::Undo
     }),
     command(
+        "Redo",
+        later!("Redo"),
+        Glyph::Redo,
+        &["cmd-shift-z"],
+        || Message::Redo,
+    ),
+    command(
         "MarkAll",
         later!("Select all"),
         Glyph::Check,

@@ -578,7 +578,7 @@ fn names_go_back_all_or_none() {
     fs::remove_file(room.at(&aside)).expect("it is there");
     assert_eq!(room.all(), swapped);
     desk.stop.store(true, Ordering::Release);
-    assert_eq!(desk.undo(None).words, "Undone");
+    assert_eq!(desk.walk(Way::Undo, None).words, "Undone");
     assert_eq!(room.all(), ["In/", "In/c", "a", "b"]);
 }
 
@@ -930,6 +930,11 @@ fn undo_brings_the_tags_back_and_those_of_a_replaced_file() {
     assert_eq!(desk.work(Task::Undo(None)).words, "Undone");
     let lost = |path: &str| format!("{path}/lost > {path}/lost");
     let right = ["Work/Set > Set", "Work/a > a"].map(String::from);
+    assert_eq!(along.told()[..2], right);
+
+    assert_eq!(desk.work(Task::Redo(None)).words, "Redone");
+    assert_eq!(along.told(), ["a > Work/a", "Set > Work/Set"]);
+    assert_eq!(desk.work(Task::Undo(None)).words, "Undone");
     assert_eq!(along.told()[..2], right);
 
     desk.work(rename(&room, &[("a", "gone"), ("gone", "a")]));

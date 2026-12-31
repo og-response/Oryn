@@ -51,12 +51,12 @@ impl Desk {
         path: &Path,
         before: SystemTime,
         after: SystemTime,
-    ) -> io::Result<()> {
+    ) -> io::Result<SystemTime> {
         if date_of(path)? != after {
             return Err(io::Error::other(tr!("it changed since")));
         }
         let dates = self.dates.as_ref().ok_or(ErrorKind::Unsupported)?;
-        dates.set(path, before).map(drop)
+        dates.set(path, before)
     }
 }
 

@@ -16,6 +16,7 @@ pub enum Deed<'a> {
     Link,
     Date,
     Undo,
+    Redo,
 }
 
 impl Deed<'_> {
@@ -76,6 +77,7 @@ impl Deed<'_> {
                 count = count
             ),
             Deed::Undo => tr!("Undoing").into(),
+            Deed::Redo => tr!("Redoing").into(),
         }
     }
 
@@ -100,6 +102,7 @@ impl Deed<'_> {
             Deed::Link => tr!("No link was made"),
             Deed::Date => tr!("No date was changed"),
             Deed::Undo => tr!("Nothing undone"),
+            Deed::Redo => tr!("Nothing redone"),
         }
     }
 
@@ -162,6 +165,7 @@ impl Deed<'_> {
                 count = count
             ),
             Deed::Undo => tr!("Undone {count} item", "Undone {count} items", count = count),
+            Deed::Redo => tr!("Redone {count} item", "Redone {count} items", count = count),
         }
     }
 
@@ -240,6 +244,12 @@ impl Deed<'_> {
             Deed::Undo => tr!(
                 "Undone {done} of {count} item",
                 "Undone {done} of {count} items",
+                count = all,
+                done = done,
+            ),
+            Deed::Redo => tr!(
+                "Redone {done} of {count} item",
+                "Redone {done} of {count} items",
                 count = all,
                 done = done,
             ),
@@ -331,6 +341,13 @@ mod tests {
                 "Nothing undone",
                 "Undone 1 of 3 items",
                 "Undone 3 items",
+            ),
+            (
+                Deed::Redo,
+                "Redoing",
+                "Nothing redone",
+                "Redone 1 of 3 items",
+                "Redone 3 items",
             ),
         ] {
             assert_eq!(deed.doing(3), doing);

@@ -205,7 +205,7 @@ impl Reach {
             },
             Task::Date(files, _) => writes(all(files)),
             Task::Trash(files) | Task::Delete(files) | Task::Permit(files, _) => writes(all(files)),
-            Task::Undo(_) => Reach::default(),
+            Task::Undo(_) | Task::Redo(_) => Reach::default(),
         }
     }
 
@@ -228,7 +228,9 @@ impl Reach {
                 ref before,
                 ref now,
             } => [Some(before), Some(now)],
-            Step::Copied { path, .. } | Step::Folder(path) => [Some(path), None],
+            Step::Copied { path, .. } | Step::Folder(path) | Step::NoFolder(path) => {
+                [Some(path), None]
+            }
             Step::Dated { path, .. } => [Some(path), None],
             Step::Rewritten(file) => [Some(&file.path), None],
         };

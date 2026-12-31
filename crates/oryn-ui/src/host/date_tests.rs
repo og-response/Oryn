@@ -62,6 +62,8 @@ fn dates_change_and_come_back_unless_the_file_changed_since() {
     assert_eq!(outcome.words, words);
     assert_eq!(date_of(&room.at("a")).unwrap(), old[0]);
     assert_eq!(date_of(&room.at("b")).unwrap(), later);
+    assert_eq!(desk.work(Task::Redo(None)).words, "Redone");
+    assert_eq!(date_of(&room.at("a")).unwrap(), new);
 }
 
 #[test]

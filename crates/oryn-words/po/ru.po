@@ -1368,6 +1368,10 @@ msgid "Undo"
 msgstr "Отменить"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Redo"
+msgstr "Повторить"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "Select all"
 msgstr "Выбрать всё"
 
@@ -2356,6 +2360,10 @@ msgid "Undoing"
 msgstr "Отмена действия"
 
 #: crates/oryn-ui/src/host/deed.rs
+msgid "Redoing"
+msgstr "Повтор действия"
+
+#: crates/oryn-ui/src/host/deed.rs
 msgid "Nothing copied"
 msgstr "Ничего не скопировано"
 
@@ -2398,6 +2406,10 @@ msgstr "Ни одна дата не изменена"
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Nothing undone"
 msgstr "Ничего не отменено"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Nothing redone"
+msgstr "Ничего не повторено"
 
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Copied {count} item to {place}"
@@ -2491,6 +2503,13 @@ msgstr[1] "Отменено для {count} объектов"
 msgstr[2] "Отменено для {count} объектов"
 
 #: crates/oryn-ui/src/host/deed.rs
+msgid "Redone {count} item"
+msgid_plural "Redone {count} items"
+msgstr[0] "Повторено: {count} объект"
+msgstr[1] "Повторено: {count} объекта"
+msgstr[2] "Повторено: {count} объектов"
+
+#: crates/oryn-ui/src/host/deed.rs
 msgid "Copied {done} of {count} item to {place}"
 msgid_plural "Copied {done} of {count} items to {place}"
 msgstr[0] "Скопировано {done} из {count} объекта в «{place}»"
@@ -2573,6 +2592,13 @@ msgid_plural "Undone {done} of {count} items"
 msgstr[0] "Отменено для {done} из {count} объекта"
 msgstr[1] "Отменено для {done} из {count} объектов"
 msgstr[2] "Отменено для {done} из {count} объектов"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Redone {done} of {count} item"
+msgid_plural "Redone {done} of {count} items"
+msgstr[0] "Повторено {done} из {count} объекта"
+msgstr[1] "Повторено {done} из {count} объектов"
+msgstr[2] "Повторено {done} из {count} объектов"
 
 #: crates/oryn-ui/src/host/delete.rs
 msgid "Deleting {count} item"
@@ -2716,12 +2742,8 @@ msgid "{words}. There was no checksum to check it with"
 msgstr "{words}. Проверить не по чему: контрольной суммы нет"
 
 #: crates/oryn-ui/src/host/past.rs
-msgid "Something else was done after that. The command Undo takes it back first"
-msgstr "После этого было сделано ещё что-то. Сначала это отменит команда «Отменить»"
-
-#: crates/oryn-ui/src/host/past.rs
-msgid "There is nothing to undo"
-msgstr "Отменять нечего"
+msgid "Redone"
+msgstr "Повторено"
 
 #: crates/oryn-ui/src/host/past.rs
 msgid "Undone"
@@ -2734,6 +2756,18 @@ msgstr "Отменено. Копия в Корзине"
 #: crates/oryn-ui/src/host/past.rs
 msgid "Undone. The copies are in the {trash}"
 msgstr "Отменено. Копии в Корзине"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "Something else was done after that. The command Undo takes it back first"
+msgstr "После этого было сделано ещё что-то. Сначала это отменит команда «Отменить»"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "There is nothing to redo"
+msgstr "Повторять нечего"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "There is nothing to undo"
+msgstr "Отменять нечего"
 
 #: crates/oryn-ui/src/host/past.rs
 msgid "it is another file by now"

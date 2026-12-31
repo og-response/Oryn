@@ -243,6 +243,7 @@ pub enum Work {
     /// Take back the last thing that was done, if it is the one with this
     /// number: see [`Outcome::undo`].
     Undo(Option<u64>),
+    Redo,
     /// Add a folder to the Favourites in the sidebar, or take it away.
     Pin {
         folder: Place,
@@ -334,6 +335,7 @@ impl Work {
             | Work::Search { .. }
             | Work::FindComparers
             | Work::Undo(_)
+            | Work::Redo
             | Work::Pin { .. }
             | Work::Set(_)
             | Work::Stop
