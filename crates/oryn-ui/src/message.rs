@@ -203,6 +203,12 @@ pub(crate) enum Message {
     Cancel,
     SelectAll,
     ClearSelection,
+    InvertSelection,
+    SelectExtension,
+    AskMask {
+        selects: bool,
+    },
+    MarkFile,
     /// Leave the search, or else clear the selection.
     Escape,
     /// The text of the search field changed.

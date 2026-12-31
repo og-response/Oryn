@@ -21,6 +21,7 @@ pub mod host;
 mod icons;
 mod kind;
 mod kit;
+mod mask;
 mod menus;
 mod message;
 mod names;

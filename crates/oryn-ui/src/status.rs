@@ -8,7 +8,7 @@ use crate::folder::Open;
 use crate::format;
 use crate::header::Look;
 use crate::icons::Glyph;
-use crate::kit::{Kit, at, line, show};
+use crate::kit::{Kit, announce, announcer, at, line, show};
 use crate::message::Message;
 use crate::results::Results;
 use crate::settings::Removal;
@@ -51,6 +51,7 @@ pub(crate) struct Status {
     terminal_word: Slot,
     update: Slot,
     update_word: Slot,
+    spoken: Slot,
 }
 
 impl Status {
@@ -79,6 +80,7 @@ impl Status {
             terminal_word: Slot::default(),
             update: Slot::default(),
             update_word: Slot::default(),
+            spoken: Slot::default(),
         }
     }
 
@@ -185,6 +187,7 @@ impl Status {
             .pr(12.)
             .border_t(1.)
             .border_color(kit.colors.line)
+            .child(announcer(&self.spoken).access_hidden())
             .child(line("").slot(&self.words).flex_1().tabular_numbers())
             .child(offer(
                 tr!("Show all"),
@@ -238,6 +241,11 @@ impl Status {
             ui.set_access(at(&self.update), |a| a.label = Some(word.into()));
         }
         show(ui, at(&self.update), Display::Flex, word.is_some());
+    }
+
+    pub fn speak(&self, ui: &mut Ui, words: &str) {
+        ui.set_access(at(&self.spoken), |a| a.hidden = false);
+        announce(ui, &self.spoken, words);
     }
 
     pub fn show(&self, ui: &mut Ui, open: &Open, says: Option<(Cow<str>, Offers)>) {

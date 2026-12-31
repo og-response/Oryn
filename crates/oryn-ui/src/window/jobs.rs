@@ -666,6 +666,7 @@ impl Window {
             (Some(Dialog::Pack(dialog)), Message::Retype) => dialog.show(ui),
             (Some(Dialog::Remake(dialog)), Message::Retype) => dialog.show(ui),
             (Some(Dialog::Remake(dialog)), Message::Reshape(change)) => dialog.reshape(ui, change),
+            (Some(Dialog::Mask(_)), Message::Retype) => self.count_mask(ui),
             (Some(Dialog::Split(dialog)), Message::Retype) => dialog.show(ui),
             (Some(Dialog::Split(dialog)), Message::PartSize(size)) => dialog.set_size(ui, size),
             (Some(Dialog::Pack(dialog)), Message::PackFormat(format)) => {
@@ -730,6 +731,7 @@ impl Window {
                 return self.answer_unsaved(ui, question);
             }
             Some(Dialog::Utility(_)) => return self.press_utility(ui, Press::Confirm),
+            Some(Dialog::Mask(_)) => return self.use_mask(ui),
             Some(Dialog::Name(dialog)) => dialog.work(ui),
             Some(Dialog::Rename(dialog)) => dialog.work(),
             Some(Dialog::Pack(dialog)) => dialog.work(ui).map(Some),

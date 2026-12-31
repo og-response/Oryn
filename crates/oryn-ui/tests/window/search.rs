@@ -1178,6 +1178,7 @@ fn the_buttons_and_the_menu_change_results() {
         "Grid",
         "Columns",
         "Select all",
+        "Select by a pattern…",
         "Search in all folders below…",
         "Save the search…",
     ];

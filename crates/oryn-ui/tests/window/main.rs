@@ -12,6 +12,7 @@ mod git;
 mod header;
 mod history;
 mod look;
+mod marking;
 mod palette;
 mod panes;
 mod parts;

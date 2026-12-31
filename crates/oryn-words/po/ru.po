@@ -1244,6 +1244,26 @@ msgid "Select nothing"
 msgstr "Снять выделение"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Mark the file and go to the next"
+msgstr "Отметить файл и перейти к следующему"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Select by a pattern…"
+msgstr "Выбрать по шаблону…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Deselect by a pattern…"
+msgstr "Снять выбор по шаблону…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Select all with the same extension"
+msgstr "Выбрать все с таким же расширением"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Invert the selection"
+msgstr "Обратить выбор"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "Back"
 msgstr "Назад"
 
@@ -2835,6 +2855,33 @@ msgstr "Файл {kind}"
 #: crates/oryn-ui/src/kit.rs
 msgid "Only some of the files have it"
 msgstr "Есть только у части файлов"
+
+#: crates/oryn-ui/src/mask.rs
+msgid "Select by a pattern"
+msgstr "Выбрать по шаблону"
+
+#: crates/oryn-ui/src/mask.rs
+msgid "Deselect by a pattern"
+msgstr "Снять выбор по шаблону"
+
+#: crates/oryn-ui/src/mask.rs
+msgid "A pattern such as *.png, or a part of the name"
+msgstr "Шаблон, например *.png, или часть имени"
+
+#: crates/oryn-ui/src/mask.rs
+msgid "Select"
+msgstr "Выбрать"
+
+#: crates/oryn-ui/src/mask.rs
+msgid "Deselect"
+msgstr "Снять выбор"
+
+#: crates/oryn-ui/src/mask.rs
+msgid "{count} item fits"
+msgid_plural "{count} items fit"
+msgstr[0] "Подходит {count} объект"
+msgstr[1] "Подходит {count} объекта"
+msgstr[2] "Подходит {count} объектов"
 
 #: crates/oryn-ui/src/menus.rs
 msgid "Selected files"
@@ -4708,6 +4755,14 @@ msgstr "Чтение…"
 #: crates/oryn-ui/src/window/saved.rs
 msgid "Saved the search “{name}”"
 msgstr "Поиск «{name}» сохранён"
+
+#: crates/oryn-ui/src/window/select.rs
+msgid "{name}, selected"
+msgstr "{name}, выбрано"
+
+#: crates/oryn-ui/src/window/select.rs
+msgid "{name}, not selected"
+msgstr "{name}, не выбрано"
 
 #: crates/oryn-ui/src/window/utility.rs
 msgid "Open a folder to look in it"

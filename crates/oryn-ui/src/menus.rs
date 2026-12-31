@@ -125,6 +125,11 @@ fn shown_as(kit: &Kit, menu: Menu) -> Menu {
         .item(item(kit, tr!("Grid"), Message::Show(Mode::Grid)))
         .item(item(kit, tr!("Columns"), Message::Show(Mode::Columns)))
         .item(item(kit, tr!("Select all"), Message::SelectAll))
+        .item(item(
+            kit,
+            tr!("Select by a pattern…"),
+            Message::AskMask { selects: true },
+        ))
 }
 
 fn search_item(kit: &Kit) -> MenuItem {
@@ -247,12 +252,12 @@ mod tests {
         let (of_files, of_folder) = if MAC {
             (
                 "↩ F3 F5 F6 ⌘C F2 ⌘D ⇧⌘K ⇧⌘L F8 ⌥⌘⌫ ⌘I",
-                "F7 ⌘V ⌘D ⇧⌘F ⇧⌘U ⇧⌘H ⇧⌘S ⇧⌘D ⌘1 ⌘2 ⌘3 ⌘A ⇧⌘.",
+                "F7 ⌘V ⌘D ⇧⌘F ⇧⌘U ⇧⌘H ⇧⌘S ⇧⌘D ⌘1 ⌘2 ⌘3 ⌘A ⌥⌘S ⇧⌘.",
             )
         } else {
             (
                 "Enter F3 F5 F6 Ctrl+C Ctrl+X F2 Ctrl+D Ctrl+Shift+K Ctrl+Shift+L F8 Shift+Delete Alt+Enter",
-                "F7 Ctrl+V Ctrl+D Ctrl+Shift+F Ctrl+Shift+U Ctrl+Shift+H Ctrl+Shift+S Ctrl+Shift+D Ctrl+1 Ctrl+2 Ctrl+3 Ctrl+A Ctrl+H",
+                "F7 Ctrl+V Ctrl+D Ctrl+Shift+F Ctrl+Shift+U Ctrl+Shift+H Ctrl+Shift+S Ctrl+Shift+D Ctrl+1 Ctrl+2 Ctrl+3 Ctrl+A Alt+S Ctrl+H",
             )
         };
         let state = FilesState {

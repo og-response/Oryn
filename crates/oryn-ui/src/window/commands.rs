@@ -43,7 +43,12 @@ impl Window {
             Message::Decrypt => jobs::are_sealed(open),
             Message::CompareFiles => self.two_files().is_some(),
             Message::ChooseTags => count > 0 && !self.tags.list().is_empty(),
-            Message::SelectAll => !open.order.is_empty(),
+            Message::AskMask { selects: false } => count > 0,
+            Message::SelectExtension => !open.same_extension().is_empty(),
+            Message::SelectAll
+            | Message::InvertSelection
+            | Message::MarkFile
+            | Message::AskMask { selects: true } => !open.order.is_empty(),
             Message::Back => tab.next(Travel::Back).is_some(),
             Message::Forward => tab.next(Travel::Forward).is_some(),
             Message::Up => open.trail.len() > if results { 0 } else { 1 },

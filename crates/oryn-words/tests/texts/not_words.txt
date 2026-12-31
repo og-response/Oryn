@@ -83,6 +83,11 @@ Git
 ShowFileHistory
 ShowGit
 ResizePictures
+ToggleMark
+SelectByMask
+DeselectByMask
+SelectByExtension
+InvertSelection
 WebP
 SplitFile
 JoinFiles
