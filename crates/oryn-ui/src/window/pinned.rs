@@ -23,7 +23,7 @@ impl Window {
         self.show_tabs(ui);
     }
 
-    fn pins(&self) -> [Vec<String>; 2] {
+    pub(super) fn pins(&self) -> [Vec<String>; 2] {
         let mine = self.pane.pins();
         let others = match &self.other {
             Some(other) => other.pins(),

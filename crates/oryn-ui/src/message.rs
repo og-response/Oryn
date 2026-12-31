@@ -77,6 +77,8 @@ pub(crate) enum Message {
     /// The same, and then do this in it. In a pane that is hidden by now, nothing.
     InPane(NodeId, Box<Message>),
     SwitchPane,
+    SwapPanes,
+    SyncPanes,
     ToggleTerminal,
     TerminalEnded(Option<String>),
     ToggleViewPanel,

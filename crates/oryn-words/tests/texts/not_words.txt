@@ -70,7 +70,9 @@ BackToPinnedFolder
 CloseOtherTabs
 CloseTabsRight
 TogglePanes
+SwapPanes
 SwitchPane
+SyncPanes
 ToggleSidebar
 TogglePreviewPanel
 AddFavorite

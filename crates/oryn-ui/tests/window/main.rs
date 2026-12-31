@@ -42,6 +42,7 @@ mod tags;
 mod terminal;
 mod texts;
 mod title_bar;
+mod together;
 mod toolbar;
 mod trash;
 mod utilities;

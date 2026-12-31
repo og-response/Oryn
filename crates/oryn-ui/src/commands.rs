@@ -678,6 +678,20 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::SwitchPane,
     ),
     command(
+        "SwapPanes",
+        later!("Swap the two panes"),
+        Glyph::Panes,
+        &["cmd-u"],
+        || Message::SwapPanes,
+    ),
+    command(
+        "SyncPanes",
+        later!("Browse both panes together or apart"),
+        Glyph::Panes,
+        &[],
+        || Message::SyncPanes,
+    ),
+    command(
         "ToggleTerminal",
         later!("Open or close the terminal"),
         Glyph::Terminal,
