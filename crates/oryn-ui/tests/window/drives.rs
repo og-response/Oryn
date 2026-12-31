@@ -48,7 +48,9 @@ fn a_drive_shows_how_full_it_is() {
         ("T", Some((10, 100))),
         ("N", None),
         ("Odd", Some((5, 0))),
+        ("Disc", Some((0, 5))),
     ]);
+    assert_eq!(stage.button("Disc").help, "0 KB free of 5.0 GB");
     assert_eq!(stage.button("C").help, "50 GB free of 200 GB");
     assert_eq!(stage.button("T").help, "10 GB free of 100 GB");
     assert_eq!(stage.button("N").help, "");

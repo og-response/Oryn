@@ -118,7 +118,10 @@ impl Meter {
         let words = room.map(|room| {
             tr!(
                 "{free} free of {total}",
-                free = format::size(room.free),
+                free = match room.free {
+                    0 => tr!("{size} KB", size = 0),
+                    free => format::size(free),
+                },
                 total = format::size(room.total),
             )
         });
