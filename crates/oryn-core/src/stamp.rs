@@ -1,4 +1,3 @@
-use std::fs::Metadata;
 use std::io;
 use std::path::Path;
 use std::time::UNIX_EPOCH;
@@ -32,24 +31,13 @@ impl Stamp {
             id: checked.id,
             size: checked.meta.len(),
             modified: nanos.unwrap_or_default(),
-            changed: changed(&checked.meta),
+            changed: checked.changed,
         }
     }
 
     pub fn seconds(&self) -> i64 {
         self.modified.div_euclid(1_000_000_000) as i64
     }
-}
-
-#[cfg(unix)]
-fn changed(facts: &Metadata) -> i128 {
-    use std::os::unix::fs::MetadataExt;
-    i128::from(facts.ctime()) * 1_000_000_000 + i128::from(facts.ctime_nsec())
-}
-
-#[cfg(not(unix))]
-fn changed(_: &Metadata) -> i128 {
-    0
 }
 
 #[cfg(test)]
@@ -80,14 +68,22 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn an_edit_shows_even_when_the_old_time_is_put_back() {
+    fn a_link_has_the_stamp_of_the_file_that_is_read_through_it() {
         let room = tempfile::tempdir().unwrap();
         let (file, link) = (room.path().join("file"), room.path().join("link"));
-        fs::write(&file, "twins").unwrap();
+        fs::write(&file, "text").unwrap();
         std::os::unix::fs::symlink(&file, &link).unwrap();
+        let right = Stamp::of(&file).unwrap();
+        assert_eq!(Stamp::of_what_is_read(&link).unwrap(), right);
+        assert_ne!(Stamp::of(&link).unwrap(), right);
+    }
+
+    #[test]
+    fn an_edit_shows_even_when_the_old_time_is_put_back() {
+        let room = tempfile::tempdir().unwrap();
+        let file = room.path().join("file");
+        fs::write(&file, "twins").unwrap();
         let before = Stamp::of(&file).unwrap();
-        assert_eq!(Stamp::of_what_is_read(&link).unwrap(), before);
-        assert_ne!(Stamp::of(&link).unwrap(), before);
         let time = file.metadata().unwrap().modified().unwrap();
         std::thread::sleep(Duration::from_millis(20));
         fs::write(&file, "other").unwrap();

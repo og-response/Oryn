@@ -148,6 +148,7 @@ fn replaced() -> io::Error {
 pub(crate) struct Checked {
     pub(crate) meta: Metadata,
     pub(crate) id: FileId,
+    pub(crate) changed: i128,
 }
 
 type FileId = (u64, u64);
@@ -159,14 +160,20 @@ fn id_of(meta: &Metadata) -> FileId {
 }
 
 #[cfg(unix)]
+fn changed_at(meta: &Metadata) -> i128 {
+    use std::os::unix::fs::MetadataExt;
+    i128::from(meta.ctime()) * 1_000_000_000 + i128::from(meta.ctime_nsec())
+}
+
+#[cfg(unix)]
 pub(crate) fn check(path: &Path, follow: bool) -> io::Result<Checked> {
     let meta = if follow {
         path.metadata()?
     } else {
         path.symlink_metadata()?
     };
-    let id = id_of(&meta);
-    Ok(Checked { meta, id })
+    let (id, changed) = (id_of(&meta), changed_at(&meta));
+    Ok(Checked { meta, id, changed })
 }
 
 #[cfg(unix)]
@@ -188,6 +195,25 @@ fn handle_id(file: &File) -> io::Result<FileId> {
 }
 
 #[cfg(windows)]
+fn changed_at(file: &File) -> io::Result<i128> {
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::Storage::FileSystem::{
+        FileBasicInfo, GetFileInformationByHandleEx, FILE_BASIC_INFO,
+    };
+    let mut info = FILE_BASIC_INFO::default();
+    unsafe {
+        GetFileInformationByHandleEx(
+            HANDLE(file.as_raw_handle()),
+            FileBasicInfo,
+            (&raw mut info).cast(),
+            size_of::<FILE_BASIC_INFO>() as u32,
+        )
+    }?;
+    Ok(i128::from(info.ChangeTime))
+}
+
+#[cfg(windows)]
 pub(crate) fn check(path: &Path, follow: bool) -> io::Result<Checked> {
     use std::os::windows::fs::OpenOptionsExt;
     const READ_ATTRIBUTES: u32 = 0x80;
@@ -202,10 +228,14 @@ pub(crate) fn check(path: &Path, follow: bool) -> io::Result<Checked> {
         .open(path)?;
     let meta = handle.metadata()?;
     if !meta.is_file() {
-        return Ok(Checked { meta, id: (0, 0) });
+        return Ok(Checked {
+            meta,
+            id: (0, 0),
+            changed: 0,
+        });
     }
-    let id = handle_id(&handle)?;
-    Ok(Checked { meta, id })
+    let (id, changed) = (handle_id(&handle)?, changed_at(&handle)?);
+    Ok(Checked { meta, id, changed })
 }
 
 #[cfg(windows)]
