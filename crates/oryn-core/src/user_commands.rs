@@ -5,18 +5,17 @@ use std::process::{Child, ChildStderr, Command, ExitStatus, Stdio};
 use std::sync::mpsc;
 use std::time::Duration;
 
+use oryn_words::{later, tr, translated};
 use serde::{Deserialize, Serialize};
 
-use crate::bookmarks::check_name;
 use crate::tools::launch::split_command;
 
-const NOTHING: &str = "Select a file or folder first.";
-const NO_OTHER: &str = "The other pane is inside an archive or on a server.";
+const NOTHING: &str = later!("Select a file or folder first.");
+const NO_OTHER: &str = later!("This command needs a folder in the other pane.");
 const BROKEN: &str =
-    "Your commands could not be read, so commands.json was kept as commands.json.bad.";
+    later!("Your commands could not be read, so commands.json was kept as commands.json.bad.");
 #[cfg(unix)]
-const OPEN_TO_OTHERS: &str = "commands.json or its folder can be changed by other users, so your commands were not loaded. Make them writable only by you.";
-const UNREADABLE: &str = "Your commands could not be read";
+const OPEN_TO_OTHERS: &str = later!("commands.json or its folder can be changed by other users, so your commands were not loaded. Make them writable only by you.");
 const TAIL_BYTES: usize = 2048;
 const TAIL_LINES: usize = 3;
 
@@ -71,9 +70,14 @@ fn pieces(arg: &str) -> Result<Vec<Piece<'_>>, String> {
 
 fn unknown(letter: Option<char>) -> String {
     let code: String = std::iter::once('%').chain(letter).collect();
-    format!(
-        "\u{201c}{code}\u{201d} is not a placeholder. Use %f, %s, %d, %o, or %% for a percent sign."
+    tr!(
+        "“{code}” is not a placeholder. Use %f, %s, %d, %o, or %% for a percent sign.",
+        code = code
     )
+}
+
+fn unsaved(error: &std::io::Error) -> String {
+    tr!("Your commands could not be saved: {why}", why = error)
 }
 
 fn quote(word: &str) -> String {
@@ -95,7 +99,7 @@ fn trusted(file: &std::fs::File, path: &Path) -> Result<(), String> {
     if plain && safe(file.metadata(), &[me], 0o022) && safe(dir, &[me, 0], 0o002) {
         Ok(())
     } else {
-        Err(OPEN_TO_OTHERS.into())
+        Err(translated(OPEN_TO_OTHERS).into())
     }
 }
 
@@ -144,7 +148,7 @@ impl UserCommand {
             let pieces = pieces(arg)?;
             let items = if pieces.contains(&Piece::Selected) {
                 if at.selected.is_empty() {
-                    return Err(NOTHING.into());
+                    return Err(translated(NOTHING).into());
                 }
                 at.selected.as_slice()
             } else {
@@ -155,10 +159,12 @@ impl UserCommand {
                 for piece in &pieces {
                     value.push(match piece {
                         Piece::Text(text) => OsStr::new(text),
-                        Piece::File => at.file.as_deref().ok_or(NOTHING)?.as_os_str(),
+                        Piece::File => at.file.as_deref().ok_or(translated(NOTHING))?.as_os_str(),
                         Piece::Selected => item.as_os_str(),
                         Piece::Dir => at.dir.as_os_str(),
-                        Piece::Other => at.other.as_deref().ok_or(NO_OTHER)?.as_os_str(),
+                        Piece::Other => {
+                            at.other.as_deref().ok_or(translated(NO_OTHER))?.as_os_str()
+                        }
                     });
                 }
                 out.push(value);
@@ -186,9 +192,13 @@ impl UserCommand {
             use std::os::windows::process::CommandExt;
             command.creation_flags(0x08000000);
         }
-        let mut child = command
-            .spawn()
-            .map_err(|e| format!("Could not start \u{201c}{}\u{201d}: {e}", self.program))?;
+        let mut child = command.spawn().map_err(|e| {
+            tr!(
+                "Could not start “{program}”: {why}",
+                program = self.program,
+                why = e
+            )
+        })?;
         let tail = keep_tail(child.stderr.take().expect("stderr is piped"));
         Ok(Running {
             name: self.name.clone(),
@@ -269,7 +279,7 @@ impl Running {
     pub fn finish(self) -> Option<String> {
         let name = &self.name;
         if self.stopped {
-            return Some(format!("Stopped \u{201c}{name}\u{201d}."));
+            return Some(tr!("Stopped “{name}”.", name = name));
         }
         let status = self.status.filter(|s| !s.success())?;
         let lines = last_lines(
@@ -279,13 +289,13 @@ impl Running {
                 .unwrap_or_default(),
         );
         let how = match status.code() {
-            Some(code) => format!("ended with error {code}"),
-            None => "was stopped".to_string(),
+            Some(code) => tr!("“{name}” ended with error {code}", name = name, code = code),
+            None => tr!("“{name}” was stopped", name = name),
         };
         Some(if lines.is_empty() {
-            format!("\u{201c}{name}\u{201d} {how}.")
+            format!("{how}.")
         } else {
-            format!("\u{201c}{name}\u{201d} {how}: {lines}")
+            format!("{how}: {lines}")
         })
     }
 }
@@ -304,7 +314,7 @@ impl UserCommands {
         std::os::unix::fs::OpenOptionsExt::custom_flags(&mut open, libc::O_NONBLOCK);
         let mut file = match open.open(path) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Self::default()),
-            found => found.map_err(|e| format!("{UNREADABLE}: {e}"))?,
+            found => found.map_err(|e| tr!("Your commands could not be read: {why}", why = e))?,
         };
         trusted(&file, path)?;
         let mut text = String::new();
@@ -312,7 +322,7 @@ impl UserCommands {
         read.and_then(|_| serde_json::from_str(&text).map_err(|e| e.to_string()))
             .map_err(|_| {
                 let _ = std::fs::rename(path, path.with_extension("json.bad"));
-                BROKEN.to_string()
+                translated(BROKEN).to_string()
             })
     }
 
@@ -336,22 +346,44 @@ impl UserCommands {
     pub fn save(&self) -> Result<(), String> {
         Self::path()
             .map_or(Ok(()), |p| self.save_to(&p))
-            .map_err(|e| format!("Your commands could not be saved: {e}"))
+            .map_err(|e| unsaved(&e))
+    }
+
+    /// Reads the commands again, as another window may have changed them, and saves the change.
+    pub fn change<T>(
+        path: &Path,
+        change: impl FnOnce(&mut Self) -> Result<T, String>,
+    ) -> Result<Self, String> {
+        let mut commands = Self::load_from(path)?;
+        change(&mut commands)?;
+        commands.save_to(path).map_err(|e| unsaved(&e))?;
+        Ok(commands)
+    }
+
+    pub fn position(&self, name: &str) -> Option<usize> {
+        self.list.iter().position(|command| command.name == name)
     }
 
     pub fn put(&mut self, index: Option<usize>, name: &str, line: &str) -> Result<usize, String> {
-        let others = self
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(tr!("Enter a command name.").into());
+        }
+        let mut others = self
             .list
             .iter()
             .enumerate()
             .filter(|(i, _)| Some(*i) != index)
             .map(|(_, c)| c.name.as_str());
-        let name = check_name("command", name, others)?;
+        let key = name.to_lowercase();
+        if others.any(|other| other.to_lowercase() == key) {
+            return Err(tr!("A command named “{name}” already exists.", name = name));
+        }
         let mut args = split_command(line)?;
         let program = args.remove(0);
         args.iter().try_for_each(|arg| pieces(arg).map(drop))?;
         let command = UserCommand {
-            name,
+            name: name.into(),
             program,
             args,
         };
@@ -670,6 +702,18 @@ mod tests {
     }
 
     #[test]
+    fn a_change_starts_from_what_is_saved_and_keeps_nothing_when_it_fails() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("commands.json");
+        UserCommands::change(&file, |own| own.put(None, "A", "a")).unwrap();
+        let own = UserCommands::change(&file, |own| own.put(None, "B", "b")).unwrap();
+        assert_eq!((own.position("B"), own.position("b")), (Some(1), None));
+        let taken = UserCommands::change(&file, |own| own.put(None, "a", "c"));
+        assert!(taken.unwrap_err().contains("already exists"));
+        assert_eq!(UserCommands::load_from(&file), Ok(own));
+    }
+
+    #[test]
     fn remove_drops_by_index_and_ignores_a_bad_index() {
         let mut list = UserCommands::default();
         list.put(None, "A", "a").unwrap();
@@ -839,7 +883,7 @@ mod tests {
         UserCommands::default().save_to(&file).unwrap();
         fs::set_permissions(&file, fs::Permissions::from_mode(0o000)).unwrap();
         let err = UserCommands::load_from(&file).unwrap_err();
-        assert!(err.starts_with(UNREADABLE), "{err}");
+        assert!(err.starts_with("Your commands could not be read"), "{err}");
         assert!(file.exists());
     }
 

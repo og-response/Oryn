@@ -14,11 +14,14 @@ use crate::carry::Goal;
 use crate::contents::Way;
 use crate::folder::Place;
 use crate::pack::{Format, Level};
+use crate::palette::InPalette;
+use crate::programs::ProgramEdit;
 use crate::quick::Act;
 use crate::rename::Letters;
 use crate::search::Flag;
 use crate::settings::{Comparer, ToolbarPlace};
-use crate::system::MAC;
+use crate::shortcuts::Keymap;
+use crate::shortcuts_dialog::ShortcutEdit;
 use crate::utility::Press;
 use crate::view::{Mode, RowHeight};
 use crate::work::Choice;
@@ -209,6 +212,18 @@ pub(crate) enum Message {
     StopSearch,
     /// Go to the folder that the selected result is in.
     ShowInFolder,
+    ChooseTags,
+    OpenPalette {
+        folders: bool,
+    },
+    InPalette(InPalette),
+    ForgetFolders,
+    Run(String),
+    StopProgram(u64),
+    OpenShortcuts,
+    Shortcut(ShortcutEdit),
+    OpenOwnCommands,
+    Program(ProgramEdit),
     Checksums,
     FindDuplicates,
     FindEmptyFolders,
@@ -235,6 +250,7 @@ impl Message {
                 | Message::TogglePanes
                 | Message::ToggleTerminal
                 | Message::OpenSettings
+                | Message::OpenPalette { .. }
                 | Message::OpenSearch
         )
     }
@@ -259,6 +275,8 @@ impl Message {
                 | Message::Properties
                 | Message::Undo
                 | Message::UndoThis
+                | Message::ChooseTags
+                | Message::Run(_)
         )
     }
 
@@ -340,136 +358,39 @@ impl Inbox {
 }
 
 /// The message of a key that nothing with the focus used.
-pub(crate) fn for_key(key: &Key) -> Option<Message> {
-    // macOS gives a letter in upper case while Shift is held.
-    let key = &Key {
-        name: key.name.to_lowercase(),
-        ..key.clone()
-    };
-    if is_control(key) && key.name == "`" {
-        return Some(Message::ToggleTerminal);
-    }
-    let own = if MAC {
-        on_the_mac(key)
-    } else {
-        off_the_mac(key)
-    };
-    own.or_else(|| on_every_system(key))
+pub(crate) fn for_key(keys: &Keymap, key: &Key) -> Option<Message> {
+    of_the_cursor(key).or_else(|| keys.message(key))
 }
 
-fn is_control(key: &Key) -> bool {
-    let (control, other) = if MAC {
-        (key.control, key.command)
-    } else {
-        (key.command, key.control)
-    };
-    control && !other && !key.shift && !key.option
-}
-
-/// What people press on macOS only.
-fn on_the_mac(key: &Key) -> Option<Message> {
-    if !key.command || key.control {
+fn of_the_cursor(key: &Key) -> Option<Message> {
+    if key.command || key.option || key.control {
         return None;
     }
-    match (key.option, key.shift, key.name.as_str()) {
-        (true, false, "backspace") => Some(Message::Delete),
-        // The character comes with its Shift: ">" on an American keyboard, ":" on a German one.
-        (false, true, "." | ">" | ":") => Some(Message::ToggleHidden),
-        _ => None,
-    }
-}
-
-/// What people press on Windows and Linux, and on macOS for nothing or for something else.
-fn off_the_mac(key: &Key) -> Option<Message> {
-    let name = key.name.as_str();
-    if key.shift || key.control {
-        let delete = name == "delete" && !key.control && !key.command && !key.option;
-        return delete.then_some(Message::Delete);
-    }
-    match (key.command, key.option, name) {
-        (false, false, "delete") => Some(Message::Trash),
-        (false, false, "backspace") | (false, true, "up") => Some(Message::Up),
-        (false, true, "left") => Some(Message::Back),
-        (false, true, "right") => Some(Message::Forward),
-        (false, true, "enter") => Some(Message::Properties),
-        (true, false, "x") => Some(Message::Copy { moves: true }),
-        (true, false, "h") => Some(Message::ToggleHidden),
-        _ => None,
-    }
-}
-
-fn on_every_system(key: &Key) -> Option<Message> {
-    let step = |step| {
-        Some(Message::Step {
-            step,
-            extend: key.shift,
-        })
+    let step = match key.name.as_str() {
+        "escape" => return Some(Message::Escape),
+        "left" => Step::Left,
+        "right" => Step::Right,
+        "up" => Step::Up,
+        "down" => Step::Down,
+        "pageup" => Step::PageUp,
+        "pagedown" => Step::PageDown,
+        "home" => Step::First,
+        "end" => Step::Last,
+        _ => return None,
     };
-    let name = key.name.as_str();
-    let moves = key.option;
-    match (key.command, key.option || key.control) {
-        (false, false) => match name {
-            "left" => step(Step::Left),
-            "right" => step(Step::Right),
-            "up" => step(Step::Up),
-            "down" => step(Step::Down),
-            "pageup" => step(Step::PageUp),
-            "pagedown" => step(Step::PageDown),
-            "home" => step(Step::First),
-            "end" => step(Step::Last),
-            "enter" => Some(Message::Open),
-            "escape" => Some(Message::Escape),
-            "f2" => Some(Message::Rename),
-            "f3" if !key.shift => Some(Message::QuickView),
-            "f5" => Some(Message::Send { moves: false }),
-            "f6" => Some(Message::Send { moves: true }),
-            "f7" => Some(Message::NewFolder),
-            "f8" if key.shift => Some(Message::Delete),
-            "f8" => Some(Message::Trash),
-            "f9" if !key.shift => Some(Message::ToggleTerminal),
-            _ => None,
-        },
-        (true, false) if !key.shift => match name {
-            "[" | "left" => Some(Message::Back),
-            "]" | "right" => Some(Message::Forward),
-            "up" => Some(Message::Up),
-            "down" | "o" => Some(Message::Open),
-            "a" => Some(Message::SelectAll),
-            "f" => Some(Message::FocusFilter),
-            "l" => Some(Message::TypePath),
-            "t" => Some(Message::NewTab),
-            "w" => Some(Message::CloseThisTab),
-            "1" => Some(Message::Show(Mode::List)),
-            "2" => Some(Message::Show(Mode::Grid)),
-            "3" => Some(Message::Show(Mode::Columns)),
-            "\\" => Some(Message::TogglePanes),
-            "," => Some(Message::OpenSettings),
-            "c" => Some(Message::Copy { moves: false }),
-            "d" => Some(Message::ToggleFavourite(None)),
-            "i" => Some(Message::Properties),
-            "v" => Some(Message::Paste { moves }),
-            "y" => Some(Message::QuickView),
-            "z" => Some(Message::Undo),
-            "backspace" => Some(Message::Trash),
-            _ => None,
-        },
-        (true, false) if name == "n" => Some(Message::NewFolder),
-        (true, false) if name == "f" => Some(Message::OpenSearch),
-        (true, false) if name == "k" => Some(Message::Checksums),
-        (true, false) if name == "u" => Some(Message::FindDuplicates),
-        (true, false) if name == "s" => Some(Message::DiskSpace),
-        // Where the Finder has it: the files that were copied move here.
-        (true, true) if name == "v" && !key.control && !key.shift => Some(Message::Paste { moves }),
-        _ => None,
-    }
+    Some(Message::Step {
+        step,
+        extend: key.shift,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::system::MAC;
 
     fn message(key: &str) -> Option<Message> {
-        for_key(&key.parse().expect("a key"))
+        for_key(&Keymap::default(), &key.parse().expect("a key"))
     }
 
     #[test]
@@ -535,7 +456,7 @@ mod tests {
         for (name, right) in [("N", Message::NewFolder), ("F", Message::OpenSearch)] {
             let mut key: Key = "cmd-shift-n".parse().expect("a key");
             key.name = name.into();
-            assert_eq!(for_key(&key), Some(right));
+            assert_eq!(for_key(&Keymap::default(), &key), Some(right));
         }
     }
 

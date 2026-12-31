@@ -210,6 +210,10 @@ impl Window {
             Err(why) => return self.set_state(ui, State::Failed(why.clone())),
         };
         self.close_path(ui);
+        self.open_found(ui, found);
+    }
+
+    pub(super) fn open_found(&mut self, ui: &mut Ui, found: &FoundPath) {
         let folder = found.folder.to_string_lossy().into_owned();
         if self.pane.open().is_results() {
             return self.open_beside_results(ui, Place::At(folder), found.file.clone());

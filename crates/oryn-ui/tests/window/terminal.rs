@@ -3,13 +3,14 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::time::Duration;
 
-use organza::{AccessValue, EditCommand, El, Role, Ui, size};
+use organza::{AccessValue, EditCommand, El, Key, Role, Ui, size};
 use organza_terminal::Terminal;
 use oryn_ui::{Mode, Order, Shell, Shells, Unfinished, Work};
 
 use crate::stage::{COMMAND, Stage};
 
 type End = Box<dyn Fn(&mut Ui, Option<String>)>;
+type Closes = Box<dyn Fn(&Key) -> bool>;
 
 #[derive(Default)]
 struct Pretended {
@@ -19,6 +20,7 @@ struct Pretended {
     waits: Cell<bool>,
     runs: Cell<bool>,
     end: RefCell<Option<End>>,
+    closes: RefCell<Option<Closes>>,
 }
 
 struct Shown(Terminal, Rc<Pretended>);
@@ -31,6 +33,7 @@ impl Shells for Computer {
         let folder = order.folder.map(Path::to_path_buf);
         shell.started.borrow_mut().push(folder);
         shell.end.replace(Some(order.ended));
+        shell.closes.replace(Some(order.closes));
         let typed = shell.clone();
         let terminal = Terminal::new(&order.theme).on_input(move |_, bytes| {
             let bytes = String::from_utf8(bytes).expect("a text");
@@ -272,4 +275,33 @@ fn a_small_window_leaves_room_for_files() {
     stage.settle();
     assert!(stage.files().bounds.h > 60., "{:?}", stage.files().bounds);
     assert!(stage.node(Role::Button, "Terminal").is_some());
+}
+
+#[test]
+fn the_terminal_is_a_command_whose_key_can_be_changed() {
+    let name = "Open or close the terminal";
+    let offers = |stage: &mut Stage| {
+        stage.key_with("p", COMMAND);
+        let offers = stage.node(Role::ListItem, name).is_some();
+        stage.type_text(name);
+        offers
+    };
+    let mut without = Stage::new(Mode::List);
+    assert!(!offers(&mut without));
+    let (mut stage, shell) = stage();
+    assert!(offers(&mut stage));
+    stage.key("enter");
+    assert!(is_open(&stage));
+    let closes = |key: &str| {
+        let key = key.parse().expect("a key");
+        shell.closes.borrow().as_ref().expect("it started")(&key)
+    };
+    assert!(closes("f9") && !closes("f10"));
+    let keys = [("oryn::ToggleTerminal".into(), vec!["f10".into()])];
+    (stage.window).set_shortcuts(&mut stage.ui, keys.into(), None);
+    assert!(closes("f10") && !closes("f9"));
+    stage.click("b.txt");
+    stage.send_key("f10");
+    stage.settle();
+    assert!(!is_open(&stage));
 }

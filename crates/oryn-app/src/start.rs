@@ -8,6 +8,7 @@ use std::sync::Arc;
 use oryn_core::compare::{Comparer, Places, Program, check_command, same_content};
 use oryn_core::favorites::Favorites;
 use oryn_core::helper::Helpers;
+use oryn_core::keymap;
 use oryn_core::media::frames::{FrameStore, system_source};
 use oryn_core::plain_error::plain_error;
 use oryn_core::saved_searches::SavedSearch;
@@ -16,11 +17,14 @@ use oryn_core::settings::{Settings, ToolbarPlace};
 use oryn_core::thumbs::{CAP_BYTES, Cache};
 use oryn_core::tools::find::{self, FindQuery, Finder};
 use oryn_core::update::{Plan, Release};
-use oryn_ui::host::{self, Hunt, KeepPictures, Look, Newer, Read, Start, SystemShells};
+use oryn_ui::host::{
+    self, Hunt, KeepFolders, KeepPictures, Look, Newer, Read, Start, SystemShells,
+};
 use oryn_ui::{Hit, Search, Searched, Setting};
 use oryn_words::{Language, tr};
 
 use crate::archives::DiskArchives;
+use crate::own::{SavedCommands, SavedFolders, keep_keys};
 use crate::pictures::SavedPictures;
 use crate::properties::{examine, permit};
 use crate::read::Reader;
@@ -33,6 +37,7 @@ const MOST: usize = 10_000;
 pub fn run() -> ! {
     let can_look = std::env::var_os("ORYN_NO_UPDATE_CHECK").is_none();
     host::run(Start {
+        shortcuts: keymap::load(),
         folder: std::env::args_os().nth(1).map(PathBuf::from),
         pins: pins(),
         pin: Some(Box::new(pin)),
@@ -57,6 +62,9 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
             folder_sizes: settings.auto_folder_sizes,
         },
         set: Some(Box::new(set)),
+        keep_keys: Some(Box::new(keep_keys)),
+        commands: Some(Arc::new(SavedCommands::here())),
+        folders: SavedFolders::here().map(|kept| Arc::new(kept) as Arc<dyn KeepFolders>),
         read: Some(reader()),
         comparers: Some(Arc::new(|| names(&Places::here().programs()))),
         compare: Some(Arc::new(|files, with| {

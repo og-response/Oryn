@@ -1,5 +1,7 @@
 # Oryn keyboard shortcuts
 
+These are the keys that Oryn starts with. Keyboard shortcuts in Settings changes those of the commands, as [the features](FEATURES.md#commands-and-keys) tell.
+
 | Windows and Linux | Mac | Action |
 | --- | --- | --- |
 | Arrows, Page Up, Page Down, Home, End | the same | Move to another file; with Shift, select up to it |
@@ -10,10 +12,13 @@
 | Backspace, Alt+Up, Ctrl+Up | Cmd+Up | Parent folder |
 | Alt+Left, Alt+Right, Ctrl+[, Ctrl+] | Cmd+Left, Cmd+Right, Cmd+[, Cmd+] | Back, forward |
 | Ctrl+L | Cmd+L | Type the path of a folder or a file; Enter opens the folder or the archive, or selects the file in its folder; Esc brings the path back |
+| Ctrl+P, Ctrl+Shift+P | Cmd+P, Cmd+Shift+P | All commands; type a part of a name, a folder or a path |
+| Ctrl+J | Cmd+J | Go to a folder that you use often |
 | Ctrl+F | Cmd+F | Search in this folder by a part of the name or a pattern such as `*.txt` |
 | Ctrl+Shift+F | Cmd+Shift+F | Search in this folder and all below it, by name, text, size and date |
 | Ctrl+1, Ctrl+2, Ctrl+3 | Cmd+1, Cmd+2, Cmd+3 | List, grid, columns |
 | Ctrl+H | Cmd+Shift+. | Show or hide hidden files |
+| Ctrl+B | Cmd+B | Show or hide the sidebar |
 | Ctrl+T, Ctrl+W | Cmd+T, Cmd+W | New tab, close tab |
 | Ctrl+\ | Cmd+\ | Two panes, one pane |
 | Ctrl+\`, F9 | Ctrl+\`, F9 | Open and close the terminal; F9 goes to a program that runs in it |

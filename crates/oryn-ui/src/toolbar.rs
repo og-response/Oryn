@@ -12,7 +12,6 @@ use crate::header::Look;
 use crate::icons::Glyph;
 use crate::kit::{Kit, at, enable, line, show};
 use crate::message::Message;
-use crate::system::MAC;
 
 pub(crate) const HEIGHT: f32 = 34.;
 /// The most folders of a path that are shown, in a wide window and in a narrow one.
@@ -27,13 +26,6 @@ const AROUND: f32 = 30.;
 const SEARCH: [f32; 3] = [238., 190., 160.];
 /// The least width of the place after the path that a click turns into a field.
 const EMPTY: f32 = 24.;
-/// The keys for back and forward, as each system has them.
-const STEP_KEYS: [&str; 2] = if MAC {
-    ["cmd-[", "cmd-]"]
-} else {
-    ["alt-left", "alt-right"]
-};
-
 /// The most folders of the path at the top.
 pub(crate) fn most(wide: bool) -> usize {
     CRUMBS[usize::from(!wide)]
@@ -103,8 +95,8 @@ impl Toolbar {
     /// The buttons back and forward, which stand in one of the two rows.
     pub fn steps_el(&self) -> El {
         let step = |at: usize, glyph, label: &str, message: Message, slot: &Slot| {
+            let shortcut = self.kit.shortcut(&message).slot(&self.keys[at]);
             let button = self.kit.icon_button(glyph, 18., label, message);
-            let shortcut = self.kit.shortcut(STEP_KEYS[at]).slot(&self.keys[at]);
             Kit::with_shortcut(button, shortcut)
                 .rounded(self.look.round(7.))
                 .slot(slot)
@@ -193,6 +185,12 @@ impl Toolbar {
             s.size.width = Dimension::Length(search);
             s.flex_grow = if paths { 1. } else { 0. };
         });
+    }
+
+    pub fn show_keys(&self, ui: &mut Ui) {
+        for (key, message) in self.keys.iter().zip([Message::Back, Message::Forward]) {
+            ui.set_text(at(key), &self.kit.keys.label(&message));
+        }
     }
 
     /// Shows whether there is a way back and forward.

@@ -164,6 +164,6 @@ impl Window {
     }
 }
 
-fn can_look(open: &Open) -> bool {
+pub(super) fn can_look(open: &Open) -> bool {
     open.is_here() && open.takes_files()
 }

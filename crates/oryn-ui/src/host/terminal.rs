@@ -4,7 +4,7 @@ use std::process::ExitStatus;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use organza::{El, Key, Ui};
+use organza::{El, Ui};
 use organza_terminal::{Terminal, TerminalOptions, shell};
 use oryn_words::tr;
 
@@ -22,7 +22,8 @@ impl Shells for SystemShells {
         if let Some(folder) = order.folder.filter(|folder| folder.is_dir()) {
             command.current_dir(folder);
         }
-        let (close, ended, start) = (order.close, order.ended, Instant::now());
+        let (key_closes, close) = (order.closes, order.close);
+        let (ended, start) = (order.ended, Instant::now());
         let options = TerminalOptions {
             text_size: TEXT,
             ..TerminalOptions::default()
@@ -30,7 +31,7 @@ impl Shells for SystemShells {
         let terminal = Terminal::run(&order.theme, command)
             .options(options)
             .on_key(move |ui, terminal, key| {
-                let closes = is_f9(key) && !terminal.runs_program();
+                let closes = key_closes(key) && !terminal.runs_program();
                 if closes {
                     close(ui);
                 }
@@ -59,10 +60,6 @@ impl Shell for Terminal {
     }
 }
 
-fn is_f9(key: &Key) -> bool {
-    key.name == "f9" && !(key.shift || key.option || key.control || key.command)
-}
-
 fn trouble(end: io::Result<ExitStatus>, after: Duration) -> Option<String> {
     match end {
         Err(error) => Some(tr!("The terminal did not start: {why}", why = why(&error))),
@@ -81,7 +78,7 @@ mod tests {
     use std::thread;
 
     use organza::text::FakeText;
-    use organza::{EditCommand, div, size};
+    use organza::{EditCommand, Key, div, size};
     use organza_shell::queue;
 
     use super::*;
@@ -102,6 +99,7 @@ mod tests {
             let shell = SystemShells.start(Order {
                 folder: Some(folder),
                 theme: organza_widgets::Theme::dark(),
+                closes: Box::new(|key| key.to_string() == "f9"),
                 close: Box::new(move |_| *closes.borrow_mut() += 1),
                 ended: Box::new(move |_, why| heard.borrow_mut().push(why)),
             });

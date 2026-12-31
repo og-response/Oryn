@@ -454,6 +454,10 @@ impl Window {
         }
         self.show_selection(ui);
         self.list_again();
+        let open = self.pane.open();
+        if open.is_folder() && open.archive.is_none() {
+            self.lists.entered.push_back(open.path().into());
+        }
         true
     }
 

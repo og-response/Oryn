@@ -10,7 +10,6 @@ use crate::header::{ROW, beside_buttons};
 use crate::icons::Glyph;
 use crate::kit::{Kit, SMALL, at, line, show};
 use crate::message::Message;
-use crate::system;
 use crate::tags::dot;
 
 pub(crate) const WIDTH: f32 = 224.;
@@ -77,6 +76,7 @@ pub(crate) struct Sidebar {
     /// The row that the buttons of macOS are over.
     top: Slot,
     groups: Slot,
+    keys: [Slot; 2],
     /// The path of each place and its node.
     places: Vec<(String, Slot)>,
 }
@@ -88,6 +88,7 @@ impl Sidebar {
             root: Slot::default(),
             top: Slot::default(),
             groups: Slot::default(),
+            keys: Default::default(),
             places: Vec::new(),
         }
     }
@@ -95,6 +96,17 @@ impl Sidebar {
     pub fn el(&mut self, groups: &[PlaceGroup]) -> El {
         let kit = self.kit.clone();
         let groups = self.groups(groups);
+        let all = Message::OpenPalette { folders: false };
+        let below = [
+            (Glyph::Command, tr!("All commands"), all),
+            (Glyph::Settings, tr!("Settings"), Message::OpenSettings),
+        ];
+        let below = below.into_iter().zip(&self.keys);
+        let below = below.map(|((glyph, label, message), key)| {
+            let note = kit.keys.label(&message);
+            item(&kit, kit.icon(glyph, ICON), label, &note, key, message)
+        });
+        let below: Vec<El> = below.collect();
         let hide = kit.icon_button(
             Glyph::Sidebar,
             17.,
@@ -143,13 +155,14 @@ impl Sidebar {
                             .children(groups),
                     ),
             )
-            .child(div().flex_col().flex_shrink_0().pt(8.).child(item(
-                &kit,
-                kit.icon(Glyph::Settings, ICON),
-                tr!("Settings"),
-                &system::key("cmd-,"),
-                Message::OpenSettings,
-            )))
+            .child(
+                div()
+                    .flex_col()
+                    .flex_shrink_0()
+                    .gap(1.)
+                    .pt(8.)
+                    .children(below),
+            )
     }
 
     /// Shows other places.
@@ -172,7 +185,9 @@ impl Sidebar {
             let slot = Slot::default();
             self.places.push((place.path.clone(), slot.clone()));
             let visit = Message::Visit(place.path.clone());
-            let item = item(kit, place.kind.icon(kit), &place.label, &place.note, visit);
+            let (label, note) = (&place.label, &place.note);
+            let icon = place.kind.icon(kit);
+            let item = item(kit, icon, label, note, &Slot::default(), visit);
             let item = match place.kind {
                 PlaceKind::Server | PlaceKind::Tag(_) => item,
                 _ => leads_to(item, &kit.inbox, &place.label, &place.path),
@@ -201,6 +216,13 @@ impl Sidebar {
 
     pub fn show(&self, ui: &mut Ui, visible: bool) {
         show(ui, at(&self.root), Display::Flex, visible);
+    }
+
+    pub fn show_keys(&self, ui: &mut Ui) {
+        let all = Message::OpenPalette { folders: false };
+        for (key, message) in self.keys.iter().zip([all, Message::OpenSettings]) {
+            ui.set_text(at(key), &self.kit.keys.label(&message));
+        }
     }
 
     /// Leaves the buttons of macOS free.
@@ -255,7 +277,7 @@ fn title(kit: &Kit, label: &str) -> El {
         .text_color(kit.colors.dim)
 }
 
-fn item(kit: &Kit, icon: El, label: &str, note: &str, message: Message) -> El {
+fn item(kit: &Kit, icon: El, label: &str, note: &str, slot: &Slot, message: Message) -> El {
     kit.control(label, message)
         .h(30.)
         .px(10.)
@@ -265,6 +287,7 @@ fn item(kit: &Kit, icon: El, label: &str, note: &str, message: Message) -> El {
         .child(line(label).flex_1())
         .child(
             text(note)
+                .slot(slot)
                 .whitespace_nowrap()
                 .text_size(SMALL)
                 .text_color(kit.colors.dim),
