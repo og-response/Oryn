@@ -25,7 +25,7 @@ See [README.md](README.md#run-from-source) for the Linux system libraries.
    (cd crates/oryn-ui && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test)
    ```
 
-4. Open a **Pull Request** against `main`.
+4. Open a **Pull Request** against `main`. A draft is checked on Linux and Windows only, and on macOS once it is ready for review.
 
 ## Code Style & Architecture
 
