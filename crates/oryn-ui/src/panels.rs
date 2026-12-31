@@ -37,7 +37,7 @@ pub(crate) struct ViewPanel {
 }
 
 impl ViewPanel {
-    const WIDTH: f32 = 396.;
+    const WIDTH: f32 = 416.;
 
     /// Opens the panel at `node`, under it or above it, with the edges in line that `align` says.
     pub fn open(
@@ -129,7 +129,7 @@ impl ViewPanel {
             self.mark(ui, slots, info.mode == view.mode);
         }
         show(ui, at(&self.grid), Display::Flex, view.mode == Mode::Grid);
-        show(ui, at(&self.list), Display::Flex, view.mode == Mode::List);
+        show(ui, at(&self.list), Display::Flex, view.mode != Mode::Grid);
         ui.set_text(at(&self.size), &format!("{:.0}", view.icon));
         let rows = RowHeight::ALL
             .iter()

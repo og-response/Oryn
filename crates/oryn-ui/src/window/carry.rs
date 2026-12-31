@@ -12,6 +12,7 @@ use super::pane::Pick;
 use super::{Window, folder_at};
 use crate::carry::{Goal, Hold};
 use crate::folder::{Place, tag_at};
+use crate::view::Mode;
 use crate::work::Work;
 
 /// What the pointer does with files at this moment.
@@ -75,6 +76,7 @@ impl Window {
             packed: open.archive.is_some(),
         });
         self.carry.waits = waits.then_some(pick);
+        self.pane.columns.press();
         if !waits {
             self.pick(ui, index, pick);
         }
@@ -189,13 +191,13 @@ impl Window {
             },
             Goal::Files { list, tile } => {
                 let mut panes = self.panes().filter(|pane| pane.shown);
-                let pane = panes.find(|pane| pane.files.list() == *list)?;
-                let open = pane.open();
+                let pane = panes.find(|pane| pane.has_list(*list))?;
+                let (open, tiles) = pane.shelf(*list)?;
                 if open.is_results() || open.archive.is_some() {
                     return None;
                 }
                 let on = tile.and_then(|tile| {
-                    let index = pane.files.tile_at(Some(tile), Point::default())?;
+                    let index = tiles.tile_at(Some(tile), Point::default())?;
                     let entry = *open.order.get(index)?;
                     let label = open.entries.get(entry as usize).name.into();
                     let place = folder_at(open, entry)?;
@@ -209,7 +211,10 @@ impl Window {
                     Some(folder) => folder,
                     None if !can_change(open) => return None,
                     None => Taker {
-                        node: pane.files.root(),
+                        node: match tiles.layout() {
+                            Mode::Columns => tiles.root(),
+                            Mode::List | Mode::Grid => pane.files.root(),
+                        },
                         place: Place::At(open.path().into()),
                         label: open.label().into(),
                     },

@@ -5,7 +5,11 @@ use std::path::{Path, PathBuf};
 use crate::{FileView, Mode, OtherPane, RowHeight, View, Window};
 use organza_files::{Sort, SortKey};
 
-const MODES: [(&str, Mode); 2] = [("list", Mode::List), ("grid", Mode::Grid)];
+const MODES: [(&str, Mode); 3] = [
+    ("list", Mode::List),
+    ("grid", Mode::Grid),
+    ("columns", Mode::Columns),
+];
 const ROWS: [(&str, RowHeight); 3] = [
     ("compact", RowHeight::Compact),
     ("normal", RowHeight::Normal),
@@ -182,6 +186,7 @@ mod tests {
                 right,
                 files: FileView {
                     icon: 200.,
+                    mode: Mode::Columns,
                     ..FileView::default()
                 },
                 folder: Some("/tmp/other = c".into()),

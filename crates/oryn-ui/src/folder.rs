@@ -141,7 +141,7 @@ pub(crate) struct Open {
 }
 
 impl Open {
-    fn new(folder: Folder, arrangement: Arrangement) -> Open {
+    pub fn new(folder: Folder, arrangement: Arrangement) -> Open {
         let order = arranged(&folder.entries, arrangement, "");
         Open {
             trail: folder.trail,
@@ -169,6 +169,32 @@ impl Open {
             now: local_time(now),
             ..Open::default()
         }
+    }
+
+    pub fn unread(crumb: Crumb, why: String) -> Open {
+        Open {
+            trail: vec![crumb],
+            gone: Some(why),
+            ..Open::default()
+        }
+    }
+
+    pub fn rest(&mut self) {
+        self.selection.clear();
+        if !self.filter.is_empty() {
+            self.filter(String::new());
+        }
+    }
+
+    pub fn rest_on(&mut self, name: &str) -> Option<usize> {
+        self.rest();
+        let entry = self.find(&Place::Inside {
+            parent: self.path().into(),
+            name: name.into(),
+        })?;
+        let index = self.index_of(entry)?;
+        self.selection.only(&self.entries, entry);
+        Some(index)
     }
 
     /// Whether a folder has come.
@@ -299,16 +325,18 @@ impl Open {
     }
 
     /// Shows the files in this way. What goes out of sight is not selected any more.
-    pub fn arrange(&mut self, arrangement: Arrangement) {
+    pub fn arrange(&mut self, arrangement: Arrangement) -> bool {
         // The user has said for the search whether it finds hidden files.
         let arrangement = Arrangement {
             hidden: arrangement.hidden || self.is_results(),
             ..arrangement
         };
-        if self.arrangement != arrangement {
+        let other = self.arrangement != arrangement;
+        if other {
             self.arrangement = arrangement;
             self.show(Some);
         }
+        other
     }
 
     /// Shows what the entries are now. `to` says where one is that was shown before.
@@ -450,6 +478,22 @@ struct Stop {
     cursor: Option<Place>,
 }
 
+impl Stop {
+    fn of(open: &Open, offset: f32) -> Stop {
+        let cursor = open.selection.cursor.filter(|_| !open.selection.gap);
+        Stop {
+            cursor: cursor.map(|entry| open.place_of(entry)),
+            path: open.path().into(),
+            offset,
+        }
+    }
+}
+
+pub(crate) fn step_below(above: &str, below: &str) -> Option<String> {
+    let below = Path::new(below).strip_prefix(above).ok()?;
+    Some(below.iter().next()?.to_str()?.into())
+}
+
 /// How a tab gets to a folder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Travel {
@@ -481,9 +525,20 @@ pub(crate) struct Tab {
 pub(crate) struct Arrival {
     pub offset: f32,
     pub cursor: Option<usize>,
+    pub left: Option<(Open, bool)>,
 }
 
 impl Tab {
+    pub fn shift(&mut self, open: Open, stale: bool, offset: f32) -> (Open, bool) {
+        let listed = matches!(self.waits.take(), Some((_, Travel::Stay)));
+        let was_stale = std::mem::replace(&mut self.stale, stale) || listed;
+        (self.trouble, self.picks) = (None, None);
+        self.asked = open.path().into();
+        self.back.push(Stop::of(&self.open, offset));
+        self.forward.clear();
+        (std::mem::replace(&mut self.open, open), was_stale)
+    }
+
     pub fn waits_for(&mut self, ticket: u32, travel: Travel) {
         // The answer to a question that is overtaken does not come to the tab.
         self.stale =
@@ -501,6 +556,11 @@ impl Tab {
             &self.asked
         };
         (!path.is_empty()).then_some(path)
+    }
+
+    pub fn listed(&self) -> Option<&str> {
+        let open = Some(&self.open).filter(|open| open.is_here() && !open.is_results());
+        open.map(Open::path)
     }
 
     /// The path of the folder to put files into: the one it is on its way to,
@@ -575,7 +635,8 @@ impl Tab {
                 return None;
             }
         };
-        (self.trouble, self.stale) = (None, false);
+        self.trouble = None;
+        let was_stale = std::mem::take(&mut self.stale);
         let mut open = Open::new(folder, arrangement);
         let stop = match travel {
             Travel::Back => self.back.pop(),
@@ -590,15 +651,7 @@ impl Tab {
         };
         let left = Some(&self.open)
             .filter(|left| left.is_here())
-            .map(|left| Stop {
-                cursor: left
-                    .selection
-                    .cursor
-                    .filter(|_| !left.selection.gap)
-                    .map(|entry| left.place_of(entry)),
-                path: left.path().into(),
-                offset,
-            });
+            .map(|left| Stop::of(left, offset));
         let here = |name: String| Place::Inside {
             parent: open.path().into(),
             name,
@@ -607,10 +660,8 @@ impl Tab {
         let came_from = left
             .as_ref()
             .filter(|_| travel == Travel::To)
-            .and_then(|left| {
-                let below = Path::new(&left.path).strip_prefix(open.path()).ok()?;
-                Some(here(below.iter().next()?.to_str()?.into()))
-            });
+            .and_then(|left| step_below(open.path(), &left.path))
+            .map(here);
         match travel {
             Travel::Back => self.forward.extend(left),
             Travel::Forward => self.back.extend(left),
@@ -624,8 +675,12 @@ impl Tab {
         if let Some(cursor) = cursor {
             open.selection.only(&open.entries, open.order[cursor]);
         }
-        self.open = open;
-        Some(Arrival { offset, cursor })
+        let left = std::mem::replace(&mut self.open, open);
+        Some(Arrival {
+            offset,
+            cursor,
+            left: Some((left, was_stale)),
+        })
     }
 }
 

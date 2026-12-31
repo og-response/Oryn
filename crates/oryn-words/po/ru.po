@@ -826,10 +826,6 @@ msgid "Name"
 msgstr "Имя"
 
 #: crates/oryn-ui/src/files.rs
-msgid "Files"
-msgstr "Файлы"
-
-#: crates/oryn-ui/src/files.rs
 msgid "The left pane"
 msgstr "Левая панель"
 
@@ -846,6 +842,10 @@ msgid "The right pane, active"
 msgstr "Правая панель, активна"
 
 #: crates/oryn-ui/src/files.rs
+msgid "Files"
+msgstr "Файлы"
+
+#: crates/oryn-ui/src/files.rs
 msgid "{folder}, files on the left"
 msgstr "{folder}, файлы слева"
 
@@ -854,56 +854,12 @@ msgid "{folder}, files on the right"
 msgstr "{folder}, файлы справа"
 
 #: crates/oryn-ui/src/files.rs
-msgid "This folder cannot be read any more"
-msgstr "Эту папку больше нельзя прочитать"
-
-#: crates/oryn-ui/src/files.rs
-msgid "Nothing here matches “{search}”"
-msgstr "Здесь нет ничего по запросу «{search}»"
-
-#: crates/oryn-ui/src/files.rs
-msgid "Press Escape to clear the search."
-msgstr "Нажмите Escape, чтобы очистить поиск."
-
-#: crates/oryn-ui/src/files.rs
-msgid "This folder is empty"
-msgstr "Эта папка пуста"
-
-#: crates/oryn-ui/src/files.rs
-msgid "No files have this tag"
-msgstr "Нет файлов с этим тегом"
-
-#: crates/oryn-ui/src/files.rs
-msgid "Press {key} to show them."
-msgstr "Нажмите {key}, чтобы показать их."
-
-#: crates/oryn-ui/src/files.rs
-msgid "All files in this folder are hidden"
-msgstr "Все файлы в этой папке скрыты"
-
-#: crates/oryn-ui/src/files.rs
-msgid "All files with this tag are hidden"
-msgstr "Все файлы с этим тегом скрыты"
-
-#: crates/oryn-ui/src/files.rs
 msgid "Descending"
 msgstr "По убыванию"
 
 #: crates/oryn-ui/src/files.rs
 msgid "Ascending"
 msgstr "По возрастанию"
-
-#: crates/oryn-ui/src/files.rs
-msgid "Hidden"
-msgstr "Скрытый"
-
-#: crates/oryn-ui/src/files.rs
-msgid "Tags: {names}"
-msgstr "Теги: {names}"
-
-#: crates/oryn-ui/src/files.rs
-msgid "In {place}"
-msgstr "В «{place}»"
 
 #: crates/oryn-ui/src/format.rs
 msgid "{size} TB"
@@ -1782,6 +1738,10 @@ msgid "Grid"
 msgstr "Сетка"
 
 #: crates/oryn-ui/src/menus.rs
+msgid "Columns"
+msgstr "Колонки"
+
+#: crates/oryn-ui/src/menus.rs
 msgid "Select all"
 msgstr "Выбрать всё"
 
@@ -2191,6 +2151,10 @@ msgstr "Ещё заданы и сохранятся: {names}"
 #: crates/oryn-ui/src/rights.rs
 msgid "Read-only"
 msgstr "Только чтение"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Hidden"
+msgstr "Скрытый"
 
 #: crates/oryn-ui/src/rights.rs
 msgid "Attributes"
@@ -2730,6 +2694,50 @@ msgstr "Корзина"
 #: crates/oryn-ui/src/system.rs
 msgid "Trash"
 msgstr "Корзина"
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "This folder cannot be read"
+msgstr "Эту папку нельзя прочитать"
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "This folder cannot be read any more"
+msgstr "Эту папку больше нельзя прочитать"
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "Nothing here matches “{search}”"
+msgstr "Здесь нет ничего по запросу «{search}»"
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "Press Escape to clear the search."
+msgstr "Нажмите Escape, чтобы очистить поиск."
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "This folder is empty"
+msgstr "Эта папка пуста"
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "No files have this tag"
+msgstr "Нет файлов с этим тегом"
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "Press {key} to show them."
+msgstr "Нажмите {key}, чтобы показать их."
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "All files in this folder are hidden"
+msgstr "Все файлы в этой папке скрыты"
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "All files with this tag are hidden"
+msgstr "Все файлы с этим тегом скрыты"
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "Tags: {names}"
+msgstr "Теги: {names}"
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "In {place}"
+msgstr "В «{place}»"
 
 #: crates/oryn-ui/src/title_bar.rs
 msgid "Window"

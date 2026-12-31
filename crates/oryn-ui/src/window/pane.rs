@@ -1,15 +1,20 @@
 //! A pane: its tabs, the files of the tab in front, and how they are shown.
 
+use std::time::Instant;
+
 use organza::{Image, Ui};
 use organza_files::SortKey;
 
+use super::columns::Columns;
 use super::{has_picture, picture_request, pixels};
-use crate::files::{self, Files, Stand};
+use crate::details;
+use crate::files::{Files, Stand};
 use crate::folder::{Arrival, Folder, Moves, Open, Place, Tab, Travel};
 use crate::message::Step;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
 use crate::search::Hit;
 use crate::tags::Tags;
+use crate::tiles;
 use crate::view::{FileView, ICON, Mode, sort_clicked};
 use crate::work::Selected;
 
@@ -22,6 +27,7 @@ pub(super) struct Pane {
     /// Whether it is on the screen. While it is not, the tab in front keeps
     /// how far it is scrolled, as the tabs behind do.
     pub shown: bool,
+    pub columns: Columns,
     /// The pictures of the files in view.
     thumbs: Pictures,
 }
@@ -49,6 +55,7 @@ impl Pane {
                 ..view
             },
             shown: false,
+            columns: Columns::default(),
             thumbs: Pictures::default(),
         }
     }
@@ -95,12 +102,15 @@ impl Pane {
         let in_view = self.shown && index == self.current;
         let tab = &mut self.tabs[index];
         let offset = if in_view {
-            self.files.offset(ui)
+            self.files.tiles.offset(ui)
         } else {
             tab.open.offset
         };
-        let arrival = tab.arrive(folder, self.view.arrangement(), offset)?;
-        if !in_view {
+        let mut arrival = tab.arrive(folder, self.view.arrangement(), offset)?;
+        let left = arrival.left.take();
+        if in_view {
+            self.columns.leave(left);
+        } else {
             tab.open.offset = arrival.offset;
         }
         Some(arrival)
@@ -118,7 +128,9 @@ impl Pane {
         if index == self.current {
             let to = |entry| moves.to_same(entry, &tab.open.entries);
             self.thumbs.carry(ui, to);
-            self.files.refill(ui, &tab.open);
+            self.columns.picture().carry(ui, to);
+            self.columns.tell_again();
+            self.files.tiles.refill(ui, &tab.open);
         }
         Some(moves)
     }
@@ -129,17 +141,21 @@ impl Pane {
     pub fn add_hits(&mut self, ui: &mut Ui, index: usize, hits: Vec<Hit>) -> Option<Moves> {
         let front = index == self.current;
         let first = || {
-            let scrolled = self.shown && self.files.offset(ui) > 0.;
-            self.files.near(self.open()).first().filter(|_| scrolled)
+            let scrolled = self.shown && self.files.tiles.offset(ui) > 0.;
+            self.files
+                .tiles
+                .near(self.open())
+                .first()
+                .filter(|_| scrolled)
         };
         let held = self.cursor_in_view(ui).filter(|_| front).map(|cursor| {
-            let depth = self.files.depth(ui, cursor);
+            let depth = self.files.tiles.depth(ui, cursor);
             (self.open().order[cursor], depth)
         });
         let held = held.or_else(|| {
             let &entry = first().filter(|_| front)?;
             let index = self.open().index_of(entry)?;
-            Some((entry, self.files.depth(ui, index)))
+            Some((entry, self.files.tiles.depth(ui, index)))
         });
         let tab = &mut self.tabs[index];
         let moves = tab.open.add(hits)?;
@@ -147,12 +163,12 @@ impl Pane {
         if front {
             let to = |entry| moves.to_same(entry, &tab.open.entries);
             self.thumbs.carry(ui, to);
-            self.files.refill(ui, &tab.open);
+            self.files.tiles.refill(ui, &tab.open);
             let held = held.and_then(|(entry, depth)| Some((moves.to(entry)?, depth)));
             if let Some((entry, depth)) = held
                 && let Some(index) = tab.open.index_of(entry)
             {
-                self.files.sink(ui, index, depth);
+                self.files.tiles.sink(ui, index, depth);
             }
         }
         Some(moves)
@@ -160,7 +176,7 @@ impl Pane {
 
     /// Shows how far the search in front has come, where it has no results.
     pub fn show_state(&mut self, ui: &mut Ui) {
-        self.files.refill(ui, &self.tabs[self.current].open);
+        self.files.tiles.refill(ui, &self.tabs[self.current].open);
     }
 
     /// Something changed in the folder at `path`.
@@ -168,6 +184,7 @@ impl Pane {
         for tab in self.tabs.iter_mut().filter(|tab| tab.open.is_of(path)) {
             tab.went_stale();
         }
+        self.columns.changed(path);
     }
 
     /// Other files may have the tags whose files are listed.
@@ -180,7 +197,7 @@ impl Pane {
     /// Keeps how far the tab in front is scrolled.
     pub fn leave_tab(&mut self, ui: &Ui) {
         if self.shown {
-            self.open_mut().offset = self.files.offset(ui);
+            self.open_mut().offset = self.files.tiles.offset(ui);
         }
     }
 
@@ -194,6 +211,7 @@ impl Pane {
         Arrival {
             offset: open.offset,
             cursor: open.cursor().filter(|_| grew),
+            left: None,
         }
     }
 
@@ -203,10 +221,11 @@ impl Pane {
         if !shown {
             self.leave_tab(ui);
             self.thumbs.clear(ui);
+            self.columns.clear(ui);
         }
         self.shown = shown;
         self.files.stand(ui, stand);
-        self.files.name(ui, self.open().label());
+        self.name(ui);
         self.mark(ui);
     }
 
@@ -228,12 +247,14 @@ impl Pane {
     pub fn show_folder(&mut self, ui: &mut Ui, arrival: Arrival) {
         let places = !self.open().is_folder();
         self.files.show_places(ui, &self.view, places);
-        self.files.refill(ui, &self.tabs[self.current].open);
-        self.files.name(ui, self.open().label());
-        self.files.scroll_to(ui, arrival.offset);
+        self.files.tiles.refill(ui, &self.tabs[self.current].open);
+        self.name(ui);
+        self.files.tiles.scroll_to(ui, arrival.offset);
         self.reveal(ui, arrival.cursor);
         // The pictures of another folder go.
         self.thumbs.clear(ui);
+        self.columns.picture().clear(ui);
+        self.columns.tell_again();
     }
 
     /// Shows the files in another way.
@@ -244,13 +265,17 @@ impl Pane {
         }
         self.view = view;
         self.files.restyle(ui, &self.view);
+        self.restyle_columns(ui);
+        self.columns.tell_again();
+        self.name(ui);
         self.reveal(ui, self.single());
     }
 
     /// Has the pictures made as large as this view and this screen show them.
     pub fn size_pictures(&mut self, ui: &Ui) {
         self.thumbs
-            .resize(pixels(ui, files::picture(self.view.icon)));
+            .resize(pixels(ui, tiles::picture(self.view.icon)));
+        self.columns.picture().resize(pixels(ui, details::PICTURE));
     }
 
     /// Sorts by a column, or turns the sort round.
@@ -259,7 +284,7 @@ impl Pane {
         let open = &mut self.tabs[self.current].open;
         open.arrange(self.view.arrangement());
         self.files.show_titles(ui, &self.view);
-        self.files.refill(ui, open);
+        self.files.tiles.refill(ui, open);
         self.reveal(ui, self.single());
     }
 
@@ -269,7 +294,7 @@ impl Pane {
         let seen = self.cursor_in_view(ui);
         let open = &mut self.tabs[self.current].open;
         open.arrange(self.view.arrangement());
-        self.files.refill(ui, open);
+        self.files.tiles.refill(ui, open);
         if seen.is_some() {
             self.reveal(ui, self.cursor());
         }
@@ -281,7 +306,7 @@ impl Pane {
         let other = open.filter != filter;
         if other {
             open.filter(filter);
-            self.files.refill(ui, open);
+            self.files.tiles.refill(ui, open);
         }
         other
     }
@@ -318,7 +343,7 @@ impl Pane {
 
     /// The tile that a step of the arrow keys leads to.
     pub fn stepped(&self, step: Step) -> Option<usize> {
-        self.files.stepped(self.open().start(step), step)
+        self.files.tiles.stepped(self.open().start(step), step)
     }
 
     /// The tile the arrow keys start from.
@@ -334,18 +359,19 @@ impl Pane {
 
     pub fn cursor_in_view(&self, ui: &Ui) -> Option<usize> {
         self.cursor()
-            .filter(|&index| self.shown && self.files.shows(ui, index))
+            .filter(|&index| self.shown && self.files.tiles.shows(ui, index))
     }
 
     pub fn reveal(&mut self, ui: &mut Ui, index: Option<usize>) {
         if let Some(index) = index.filter(|_| self.shown) {
-            self.files.reveal(ui, index);
+            self.files.tiles.reveal(ui, index);
         }
     }
 
     /// Shows what is selected.
     pub fn mark(&mut self, ui: &mut Ui) {
-        self.files.mark(ui, &self.tabs[self.current].open);
+        self.columns.tell_again();
+        self.files.tiles.mark(ui, &self.tabs[self.current].open);
     }
 
     /// Selects the files that were just made, if they are listed by now.
@@ -389,7 +415,8 @@ impl Pane {
 
     /// The next picture to make for the files in view.
     pub fn next_picture(&mut self, ticket: PictureTicket) -> Option<PictureRequest> {
-        let next = self.thumbs.next(ticket)?;
+        let next = self.thumbs.next(ticket);
+        let next = next.or_else(|| self.columns.picture().next(ticket))?;
         Some(picture_request(ticket, self.open(), next))
     }
 
@@ -400,20 +427,30 @@ impl Pane {
         ticket: PictureTicket,
         picture: Option<&Image>,
     ) -> bool {
+        if let Some(entry) = self.columns.picture().arrived(ui, ticket, picture) {
+            let pictures = self.columns.picture();
+            self.files.facts.show_picture(ui, pictures, entry);
+            return true;
+        }
         let Some(entry) = self.thumbs.arrived(ui, ticket, picture) else {
             return false;
         };
         self.files
+            .tiles
             .show_picture(ui, self.open(), entry, &self.thumbs);
         true
     }
 
     /// Brings the files on the screen up to date, in every frame.
-    pub fn settle(&mut self, ui: &mut Ui, tags: &Tags) {
+    pub fn settle(&mut self, ui: &mut Ui, tags: &Tags, now: Instant) {
+        self.settle_columns(ui, tags, now);
         let open = &self.tabs[self.current].open;
-        let filled = (self.files).settle(ui, open, &self.view, &self.thumbs, tags);
+        let filled = self
+            .files
+            .tiles
+            .settle(ui, open, &self.view, &self.thumbs, tags);
         if filled && self.view.mode == Mode::Grid {
-            let near = self.files.near(open).iter().copied();
+            let near = self.files.tiles.near(open).iter().copied();
             self.thumbs.want(ui, near.filter(|&i| has_picture(open, i)));
         }
     }
