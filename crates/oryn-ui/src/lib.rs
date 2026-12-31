@@ -38,6 +38,7 @@ mod pictures;
 mod programs;
 mod properties;
 mod quick;
+mod recent_dialog;
 mod remake;
 mod rename;
 mod replace;
@@ -117,7 +118,7 @@ pub use theme::{Accent, Theme};
 pub use title_bar::TitleBar;
 pub use utility::{
     Bring, Checked, Couple, Disk, Finding, Half, Job, JobRequest, Match, Portion, Print, Rewrite,
-    Rule, Seen, Shape, Space, Spares, Spot, Spotted, Stamp, Sum, SumKind, Swap, Thrown, Twin,
+    Rule, Seen, Shape, Space, Spares, Spot, Spotted, Stamp, Sum, SumKind, Swap, Thrown, Twin, Used,
     Verdict, Weight,
 };
 pub use view::{FileView, FoldersFirst, Mode, OtherPane, RowHeight, View};

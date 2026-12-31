@@ -32,6 +32,7 @@ pub enum PlaceKind {
     Server,
     Search,
     Tag(u32),
+    Recent,
     Trash,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -99,6 +100,7 @@ impl PlaceKind {
             PlaceKind::Server => Glyph::Server,
             PlaceKind::Search => Glyph::Search,
             PlaceKind::Trash => Glyph::Trash,
+            PlaceKind::Recent => Glyph::Clock,
             PlaceKind::Tag(color) => {
                 let place = div().size(ICON).flex_shrink_0().flex_row();
                 return place.items_center().justify_center().child(dot(color));
@@ -326,6 +328,7 @@ impl Sidebar {
             let visit = match place.kind {
                 PlaceKind::Search => Message::Saved(SavedAct::Run(label.clone())),
                 PlaceKind::Trash => Message::OpenTrash,
+                PlaceKind::Recent => Message::OpenRecent,
                 _ => Message::Visit(place.path.clone()),
             };
             let icon = place.kind.icon(kit);
@@ -339,9 +342,11 @@ impl Sidebar {
                 _ => item(kit, icon, label, note, &Slot::default(), visit),
             };
             let item = match place.kind {
-                PlaceKind::Server | PlaceKind::Search | PlaceKind::Tag(_) | PlaceKind::Trash => {
-                    item
-                }
+                PlaceKind::Server
+                | PlaceKind::Search
+                | PlaceKind::Tag(_)
+                | PlaceKind::Recent
+                | PlaceKind::Trash => item,
                 _ => leads_to(item, &kit.inbox, &place.label, &place.path),
             };
             let (inbox, place) = (kit.inbox.clone(), place.clone());

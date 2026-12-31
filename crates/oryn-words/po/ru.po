@@ -1472,6 +1472,10 @@ msgid "Show the Trash"
 msgstr "Показать Корзину"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Show recent files and folders"
+msgstr "Показать недавние файлы и папки"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "Replace text…"
 msgstr "Заменить текст…"
 
@@ -2307,6 +2311,10 @@ msgid "File System"
 msgstr "Файловая система"
 
 #: crates/oryn-ui/src/host/browser.rs
+msgid "Recent"
+msgstr "Недавнее"
+
+#: crates/oryn-ui/src/host/browser.rs
 msgid "Home"
 msgstr "Домашняя папка"
 
@@ -2751,6 +2759,10 @@ msgstr "Команда «{name}» выполняется"
 #: crates/oryn-ui/src/host/own.rs
 msgid "“{name}” is done"
 msgstr "Команда «{name}» выполнена"
+
+#: crates/oryn-ui/src/host/own.rs
+msgid "The lists are not cleared. {why}"
+msgstr "Списки не очищены. {why}"
 
 #: crates/oryn-ui/src/host/own.rs
 msgid "The pinned tabs will not be here next time. {why}"
@@ -3738,6 +3750,26 @@ msgstr "Пауза"
 #: crates/oryn-ui/src/quick/sound.rs
 msgid "Play"
 msgstr "Играть"
+
+#: crates/oryn-ui/src/recent_dialog.rs
+msgid "Clear both lists"
+msgstr "Очистить оба списка"
+
+#: crates/oryn-ui/src/recent_dialog.rs
+msgid "Files you used last"
+msgstr "Последние файлы"
+
+#: crates/oryn-ui/src/recent_dialog.rs
+msgid "Folders you use often"
+msgstr "Частые папки"
+
+#: crates/oryn-ui/src/recent_dialog.rs
+msgid "Nothing is here"
+msgstr "Здесь пусто"
+
+#: crates/oryn-ui/src/recent_dialog.rs
+msgid "Show {name} in its folder"
+msgstr "Показать «{name}» в папке"
 
 #: crates/oryn-ui/src/remake.rs
 msgid "Resize and convert {count} picture"
@@ -5061,10 +5093,6 @@ msgstr "Отметить все"
 #: crates/oryn-ui/src/trash_dialog.rs
 msgid "Empty the {trash}…"
 msgstr "Очистить Корзину…"
-
-#: crates/oryn-ui/src/trash_dialog.rs
-msgid "Nothing is here"
-msgstr "Здесь пусто"
 
 #: crates/oryn-ui/src/trash_dialog.rs
 msgid "{items}, the files take {size}"

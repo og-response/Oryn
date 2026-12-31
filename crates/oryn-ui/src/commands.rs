@@ -546,6 +546,13 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::OpenTrash,
     ),
     command(
+        "ShowRecent",
+        later!("Show recent files and folders"),
+        Glyph::Clock,
+        &[],
+        || Message::OpenRecent,
+    ),
+    command(
         "ShowReplace",
         later!("Replace text…"),
         Glyph::Pencil,

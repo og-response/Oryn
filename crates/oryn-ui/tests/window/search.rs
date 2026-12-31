@@ -696,6 +696,7 @@ pub fn is_harmless(work: &Work) -> bool {
         | Work::Undo(_)
         | Work::Redo
         | Work::KeepPins(_)
+        | Work::ForgetRecent
         | Work::Settle(_) => false,
     }
 }

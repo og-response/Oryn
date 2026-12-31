@@ -279,6 +279,7 @@ pub(crate) enum Message {
     ReplaceText,
     OpenGit,
     OpenTrash,
+    OpenRecent,
     OpenHistory,
     CountFolders,
     InUtility(Press),

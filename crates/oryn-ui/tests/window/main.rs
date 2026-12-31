@@ -26,6 +26,7 @@ mod pictures;
 mod pinned;
 mod properties;
 mod quick;
+mod recent;
 mod remake;
 mod replace;
 mod saved;

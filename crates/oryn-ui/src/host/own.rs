@@ -37,6 +37,12 @@ pub trait KeepFolders: Send + Sync {
     fn forget(&self) -> Result<(), String>;
 }
 
+pub trait KeepFiles: Send + Sync {
+    fn used(&self, files: &[PathBuf], changed: bool);
+
+    fn forget(&self) -> Result<(), String>;
+}
+
 pub trait KeepTabs: Send + Sync {
     fn read(&self) -> [Vec<PathBuf>; 2];
 
@@ -206,6 +212,21 @@ impl Browser {
             let found = found.unwrap_or_default().into_iter();
             Answer::Often(found.map(|path| path.to_string_lossy().into()).collect())
         });
+    }
+
+    pub(super) fn used(&self, files: Vec<PathBuf>, changed: bool) {
+        if let Some(kept) = self.files.clone() {
+            std::thread::spawn(move || kept.used(&files, changed));
+        }
+    }
+
+    pub(super) fn forget_recent(&mut self, ui: &mut Ui) {
+        let files = self.files.as_ref().map_or(Ok(()), |f| f.forget());
+        let folders = self.folders.as_ref().map_or(Ok(()), |f| f.forget());
+        if let Err(why) = files.and(folders) {
+            let words = tr!("The lists are not cleared. {why}", why = why);
+            self.window.say(ui, words);
+        }
     }
 
     pub(super) fn show_pins(&mut self, ui: &mut Ui) {

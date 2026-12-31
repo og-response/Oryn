@@ -111,6 +111,12 @@ pub struct Thrown {
     pub stamp: Stamp,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Used {
+    pub path: PathBuf,
+    pub at: i64,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Weight {
     pub bytes: u64,
@@ -268,6 +274,7 @@ pub enum Job {
         hidden: bool,
     },
     ListTrash,
+    ListRecent,
     Weigh(PathBuf),
     WeighEach(Vec<PathBuf>),
     CompareFolders {
@@ -302,23 +309,38 @@ pub enum Job {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Finding {
     Seen(usize),
-    Read { done: u64, whole: u64 },
+    Read {
+        done: u64,
+        whole: u64,
+    },
     Sums(Vec<Sum>),
     Checked(Vec<Checked>),
     Copies(Vec<Vec<Twin>>),
     Empty(Vec<PathBuf>),
-    Trash { items: Vec<Thrown>, whole: bool },
+    Trash {
+        items: Vec<Thrown>,
+        whole: bool,
+    },
+    Recent {
+        files: Vec<Used>,
+        folders: Vec<PathBuf>,
+    },
     Space(Space),
     Weighed(Vec<(usize, Option<Weight>)>),
     Compared(Vec<Couple>),
-    Spotted { files: Vec<Spotted>, more: bool },
+    Spotted {
+        files: Vec<Spotted>,
+        more: bool,
+    },
     Changes(GitChanges),
     Diff(GitDiff),
     Asks(KeyKind),
     Past(GitPast),
     Lines(GitLines),
     Refused(String),
-    Done { left_out: usize },
+    Done {
+        left_out: usize,
+    },
     Failed(String),
 }
 
@@ -366,6 +388,7 @@ pub(crate) enum Press {
     Lock(KeyKind),
     Reveal,
     Enter(Row),
+    Locate(Row),
     Leave,
     Retype,
     Confirm,

@@ -39,9 +39,9 @@ use super::work::pace::Ways;
 use super::work::{News, Pasted, Task, Tools, Worker, why};
 use super::{
     Archives, CheckCopies, Compare, Dates, Edit, Examine, Find, FindComparers, Held, KeepCommands,
-    KeepFolders, KeepKeys, KeepPictures, KeepSearches, KeepTabs, KeepTags, Look, Newer, Openers,
-    Parts, Permit, Pin, Read, ReadHeld, Remakes, Repositories, Seals, Set, Start, TrashCan,
-    Utilities, note,
+    KeepFiles, KeepFolders, KeepKeys, KeepPictures, KeepSearches, KeepTabs, KeepTags, Look, Newer,
+    Openers, Parts, Permit, Pin, Read, ReadHeld, Remakes, Repositories, Seals, Set, Start,
+    TrashCan, Utilities, note,
 };
 
 const READS: usize = 2;
@@ -194,6 +194,7 @@ pub struct Browser {
     pub searches: Option<Arc<dyn KeepSearches>>,
     pub folders: Option<Arc<dyn KeepFolders>>,
     pub tabs: Option<Arc<dyn KeepTabs>>,
+    pub files: Option<Arc<dyn KeepFiles>>,
     pub(super) keep_keys: Option<KeepKeys>,
     pub(super) shortcuts: Shortcuts,
     pub(super) own: Vec<OwnCommand>,
@@ -276,6 +277,7 @@ impl Browser {
             searches: None,
             folders: None,
             tabs: None,
+            files: None,
             keep_keys: None,
             shortcuts: Shortcuts::new(),
             own: Vec::new(),
@@ -329,6 +331,7 @@ impl Browser {
         self.searches = start.searches;
         self.folders = start.folders;
         self.tabs = start.tabs;
+        self.files = start.files;
         self.keep_keys = start.keep_keys;
         self.shortcuts = start.shortcuts;
         self.window.set_shortcuts(ui, self.shortcuts.clone(), None);
@@ -554,6 +557,7 @@ impl Browser {
             }
             Work::FindOften { query, most } => return self.find_often(query, most),
             Work::ForgetFolders => return self.forget_folders(ui),
+            Work::ForgetRecent => return self.forget_recent(ui),
             Work::KeepPins(pinned) => return self.keep_pins(ui, pinned),
             Work::SetKeys(changes) => return self.set_keys(ui, &changes),
             Work::PutCommand { before, command } => {
@@ -819,13 +823,16 @@ impl Browser {
     }
 
     pub(super) fn show_places(&mut self, ui: &mut Ui) {
-        let places = places(
+        let mut places = places(
             self.pins.as_deref(),
             &self.drives.known,
             &self.saved,
             &self.tags_used,
             &self.settings.hidden_groups,
         );
+        if self.files.is_some() {
+            places[0].places.push(recent());
+        }
         self.window.set_places(ui, places);
     }
 
@@ -857,11 +864,17 @@ impl Browser {
         let (outbox, paths) = (self.outbox.clone(), files.paths());
         let words = files.words();
         let (locks, shelf) = (self.locks(), self.shelf());
+        let kept = self.files.clone();
         thread::spawn(move || {
             let packed = locks.and_then(|locks| locks.copy(&paths, shelf));
+            let kept = kept.filter(|_| packed.is_none());
+            let whole = kept.is_some().then(|| paths.clone());
             let paths = packed.unwrap_or(Ok(paths));
             let opened =
                 paths.and_then(|paths| organza_files::open(&paths).map_err(|error| why(&error)));
+            if let Some((kept, files)) = kept.zip(whole).filter(|_| opened.is_ok()) {
+                kept.used(&files, false);
+            }
             if let Err(why) = opened {
                 outbox.send(Answer::Closed(tr!(
                     "Cannot open {what}: {why}",
@@ -1229,6 +1242,9 @@ impl Browser {
             Answer::Work(News::Done(outcome)) => {
                 self.working = None;
                 self.drives.look_at_once();
+                if let Some(made) = &outcome.made {
+                    self.used(made.paths(), true);
+                }
                 self.window.worked(ui, outcome);
                 self.read_tags();
                 for folder in self.watched.iter().filter(|w| w.watch.is_none()) {
@@ -1549,6 +1565,17 @@ fn usual_folders() -> Vec<(PlaceKind, PathBuf)> {
     there
         .filter_map(|(kind, which)| Some((kind, user_folder(which)?)))
         .collect()
+}
+
+fn recent() -> SidebarPlace {
+    SidebarPlace {
+        kind: PlaceKind::Recent,
+        label: tr!("Recent").into(),
+        path: String::new(),
+        note: String::new(),
+        room: None,
+        pinned: false,
+    }
 }
 
 fn places(

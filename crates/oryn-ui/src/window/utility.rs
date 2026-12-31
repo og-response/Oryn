@@ -10,6 +10,7 @@ use crate::compare::CompareDialog;
 use crate::dialog::Dialog;
 use crate::folder::{Open, Place, Travel};
 use crate::history::HistoryDialog;
+use crate::recent_dialog::RecentDialog;
 use crate::replace::ReplaceDialog;
 use crate::seal::{Locked, Solver};
 use crate::seal_dialog::{SealDialog, UnsealDialog};
@@ -111,6 +112,12 @@ impl Window {
     pub(super) fn open_trash(&mut self, ui: &mut Ui) {
         let now = self.pane.open().now;
         let (dialog, job) = TrashDialog::open(ui, &self.parts.kit, now);
+        self.open_utility(Box::new(dialog), job);
+    }
+
+    pub(super) fn open_recent(&mut self, ui: &mut Ui) {
+        let now = self.pane.open().now;
+        let (dialog, job) = RecentDialog::open(ui, &self.parts.kit, now);
         self.open_utility(Box::new(dialog), job);
     }
 

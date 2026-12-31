@@ -61,6 +61,7 @@ ToggleHidden
 NewTab
 CloseTab
 ReopenTab
+ShowRecent
 GoBackTo
 GoForwardTo
 PinTab

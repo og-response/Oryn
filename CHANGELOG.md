@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Recent, below Home in the sidebar, shows the files you used last and the folders you use often again, with a button that clears both lists. (#509)
 - A long press or a right-click on Back or Forward lists the folders before or after this one again, and a click goes there at once. (#509)
 - Tabs can be pinned again, in the menu of a tab. A pinned tab stays at the front, cannot be closed by accident and is there again after a restart, also those from 0.0.22. The menu also closes the other tabs or those to the right. (#509)
 - Ctrl+Shift+T (Cmd+Shift+T on macOS) opens the last closed tab again, with its history and at its old place. When its folder is gone, the nearest one above it opens, and a closed search is done again. (#509)
