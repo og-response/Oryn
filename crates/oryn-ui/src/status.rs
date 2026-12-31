@@ -1,6 +1,3 @@
-//! The row at the bottom: what is in the folder, and what can be done with
-//! the files that are selected.
-
 use std::borrow::Cow;
 
 use organza::style::Display;
@@ -19,12 +16,10 @@ use crate::system::trash;
 
 const BRANCH: f32 = 220.;
 
-/// What can be done about the last thing.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Offers {
     pub undo: bool,
     pub stop: bool,
-    /// List what could not be done.
     pub troubles: bool,
 }
 
@@ -33,10 +28,8 @@ pub(crate) struct Status {
     root: Slot,
     words: Slot,
     actions: Slot,
-    /// The actions that a narrow window leaves to the menu of the files.
     more: Slot,
     troubles: Slot,
-    /// The actions for the files of a folder, and the one for a result.
     changes: Slot,
     show: Slot,
     trash: Slot,
@@ -199,7 +192,6 @@ impl Status {
             .child(update)
     }
 
-    /// Goes with the look of the top, where the capsules have no lines around them.
     pub fn dress(&self, ui: &mut Ui, look: Look) {
         let line = match look {
             Look::Plain => self.kit.colors.line,
@@ -208,7 +200,6 @@ impl Status {
         ui.set_paint(at(&self.root), |p| p.border_color = line);
     }
 
-    /// Leaves out what a narrow window has no room for.
     pub fn fit(&self, ui: &mut Ui, wide: bool) {
         show(ui, at(&self.more), Display::Flex, wide);
         show(ui, at(&self.terminal_word), Display::Block, wide);
@@ -225,7 +216,6 @@ impl Status {
         });
     }
 
-    /// Shows the button for the update of Oryn with this word on it, or none.
     pub fn offer_update(&self, ui: &mut Ui, word: Option<&str>) {
         if let Some(word) = word {
             ui.set_text(at(&self.update_word), word);
@@ -234,8 +224,6 @@ impl Status {
         show(ui, at(&self.update), Display::Flex, word.is_some());
     }
 
-    /// Shows what is selected, or how many files there are. What there is to
-    /// say comes first: why a folder did not open, or how the work goes.
     pub fn show(&self, ui: &mut Ui, open: &Open, says: Option<(Cow<str>, Offers)>) {
         let (all, count, size) = (
             open.order.len(),
@@ -271,7 +259,7 @@ impl Status {
             if loud { colors.text } else { colors.muted },
         );
         show(ui, at(&self.actions), Display::Flex, count > 0);
-        let changes = !results && open.archive.is_none();
+        let changes = open.archive.is_none();
         show(ui, at(&self.changes), Display::Flex, changes);
         show(ui, at(&self.show), Display::Flex, results && count == 1);
         let searches = open.results.as_ref().is_some_and(Results::is_searching);

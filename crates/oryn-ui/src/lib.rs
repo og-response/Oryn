@@ -38,6 +38,7 @@ mod rename;
 mod replace;
 mod results;
 mod rights;
+mod saved;
 mod search;
 mod selection;
 mod send;
@@ -85,7 +86,9 @@ pub use parts::first_part;
 pub use pictures::{PictureRequest, PictureTicket};
 pub use programs::{OwnCommand, RunAt};
 pub use properties::{ExamineRequest, Traits};
+pub use results::{FoundHit, LookAgain};
 pub use rights::{Change, HIDDEN, READ_ONLY, Rights, RightsKind};
+pub use saved::{KnownSearch, SavedSearch};
 pub use search::{Hit, Search, Searched};
 pub use settings::{Comparer, Removal, Scale, Setting, Settings, ToolbarPlace};
 pub use shortcuts::{ShortcutChange, Shortcuts};
@@ -103,5 +106,5 @@ pub use utility::{
 pub use view::{FileView, FoldersFirst, Mode, OtherPane, RowHeight, View};
 pub use window::{ListRequest, Unfinished, Window};
 pub use work::{
-    Choice, Clash, Clashes, Facts, FoundPath, Outcome, Selected, Trouble, Troubles, Work,
+    Choice, Clash, Clashes, Facts, FoundPath, Outcome, Selected, Trouble, Troubles, Went, Work,
 };

@@ -130,6 +130,10 @@ msgstr "Стерео"
 msgid "Slide {number}"
 msgstr "Слайд {number}"
 
+#: crates/oryn-app/src/searches.rs
+msgid "There is no saved search “{name}” any more"
+msgstr "Сохранённого поиска «{name}» больше нет"
+
 #: crates/oryn-app/src/start.rs
 msgid "There is no folder to keep it in"
 msgstr "Нет папки, где это хранить"
@@ -393,6 +397,18 @@ msgstr "Размер: {why}"
 #: crates/oryn-core/src/saved_searches.rs
 msgid "Modified: {why}"
 msgstr "Дата изменения: {why}"
+
+#: crates/oryn-core/src/saved_searches.rs
+msgid "Enter a name for the search."
+msgstr "Введите имя для поиска."
+
+#: crates/oryn-core/src/saved_searches.rs
+msgid "A search named “{name}” already exists."
+msgstr "Поиск с именем «{name}» уже есть."
+
+#: crates/oryn-core/src/saved_searches.rs
+msgid "That saved search is gone."
+msgstr "Этого сохранённого поиска больше нет."
 
 #: crates/oryn-core/src/services/fs_archive.rs
 msgid "No files selected for compression"
@@ -1158,6 +1174,10 @@ msgstr "Искать в этой папке"
 #: crates/oryn-ui/src/commands.rs
 msgid "Search in all folders below…"
 msgstr "Искать во всех вложенных папках…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Save the search…"
+msgstr "Сохранить поиск…"
 
 #: crates/oryn-ui/src/commands.rs
 msgid "Stop the search"
@@ -2358,6 +2378,10 @@ msgid "{words}, and {more} more"
 msgstr "{words} и ещё {more}"
 
 #: crates/oryn-ui/src/host/work.rs
+msgid "different folders"
+msgstr "разных папок"
+
+#: crates/oryn-ui/src/host/work.rs
 msgid "a folder cannot go into itself"
 msgstr "папку нельзя поместить в неё саму"
 
@@ -2641,6 +2665,27 @@ msgstr "Посчитать размеры папок"
 #: crates/oryn-ui/src/menus.rs
 msgid "Favourite"
 msgstr "Избранная папка"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Saved search"
+msgstr "Сохранённый поиск"
+
+#: crates/oryn-ui/src/menus.rs
+msgctxt "button"
+msgid "Search"
+msgstr "Найти"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Edit…"
+msgstr "Изменить…"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Rename…"
+msgstr "Переименовать…"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Remove"
+msgstr "Убрать"
 
 #: crates/oryn-ui/src/menus.rs
 msgid "Remove from Favourites"
@@ -3086,11 +3131,6 @@ msgid "Regular expression"
 msgstr "Регулярное выражение"
 
 #: crates/oryn-ui/src/replace.rs
-msgctxt "button"
-msgid "Search"
-msgstr "Найти"
-
-#: crates/oryn-ui/src/replace.rs
 msgid "This text is in none of the files"
 msgstr "Такого текста в файлах нет"
 
@@ -3162,6 +3202,10 @@ msgid "The search failed. {words}"
 msgstr "Поиск не удался. {words}"
 
 #: crates/oryn-ui/src/results.rs
+msgid "The folder of this search cannot be opened"
+msgstr "Не удалось открыть папку этого поиска"
+
+#: crates/oryn-ui/src/results.rs
 msgid "Too many to show them all"
 msgstr "Слишком много, чтобы показать все"
 
@@ -3183,6 +3227,10 @@ msgstr "Поиск не удался"
 #: crates/oryn-ui/src/results.rs
 msgid "Stopped before anything was found"
 msgstr "Остановлено до первой находки"
+
+#: crates/oryn-ui/src/results.rs
+msgid "Nothing is left of what was found"
+msgstr "Из найденного ничего не осталось"
 
 #: crates/oryn-ui/src/results.rs
 msgid "Nothing was found"
@@ -3252,6 +3300,18 @@ msgstr "Применить к содержимому"
 msgid "Mixed"
 msgstr "Разные"
 
+#: crates/oryn-ui/src/saved.rs
+msgid "Save the search"
+msgstr "Сохранить поиск"
+
+#: crates/oryn-ui/src/saved.rs
+msgid "Rename the search"
+msgstr "Переименовать поиск"
+
+#: crates/oryn-ui/src/saved.rs
+msgid "It stands in the sidebar and searches again with one press."
+msgstr "Он появится в боковой панели и запустится одним нажатием."
+
 #: crates/oryn-ui/src/search.rs
 msgid "Search: {words}"
 msgstr "Поиск: {words}"
@@ -3263,6 +3323,14 @@ msgstr "Вложенные папки"
 #: crates/oryn-ui/src/search.rs
 msgid "Regular expressions"
 msgstr "Регулярные выражения"
+
+#: crates/oryn-ui/src/search.rs
+msgid "Save…"
+msgstr "Сохранить…"
+
+#: crates/oryn-ui/src/search.rs
+msgid "“{name}” in {folder}"
+msgstr "«{name}» в папке {folder}"
 
 #: crates/oryn-ui/src/search.rs
 msgid "Search in {folder}"
@@ -3585,6 +3653,10 @@ msgstr "Избранное"
 #: crates/oryn-ui/src/sidebar.rs
 msgid "Disks and servers"
 msgstr "Диски и серверы"
+
+#: crates/oryn-ui/src/sidebar.rs
+msgid "Saved searches"
+msgstr "Сохранённые поиски"
 
 #: crates/oryn-ui/src/sidebar.rs
 msgid "Tags"
@@ -4126,10 +4198,6 @@ msgid "Saving…"
 msgstr "Сохранение…"
 
 #: crates/oryn-ui/src/window/jobs.rs
-msgid "This works in a folder, not in the results of a search. Show in Folder goes to the folder of a file"
-msgstr "Это работает в папке, а не в результатах поиска. «Показать в папке» открывает папку файла"
-
-#: crates/oryn-ui/src/window/jobs.rs
 msgid "This does not work in an archive. Copy the files out first"
 msgstr "В архиве это не работает. Сначала скопируйте файлы оттуда"
 
@@ -4168,16 +4236,16 @@ msgid "Open a folder to search in it"
 msgstr "Откройте папку, чтобы искать в ней"
 
 #: crates/oryn-ui/src/window/jobs.rs
-msgid "Only files of one folder can be renamed together"
-msgstr "Вместе можно переименовать только файлы из одной папки"
-
-#: crates/oryn-ui/src/window/jobs.rs
 msgid "Select one file to split"
 msgstr "Выберите один файл, чтобы разделить его"
 
 #: crates/oryn-ui/src/window/quick.rs
 msgid "Reading…"
 msgstr "Чтение…"
+
+#: crates/oryn-ui/src/window/saved.rs
+msgid "Saved the search “{name}”"
+msgstr "Поиск «{name}» сохранён"
 
 #: crates/oryn-ui/src/window/utility.rs
 msgid "Open a folder to look in it"

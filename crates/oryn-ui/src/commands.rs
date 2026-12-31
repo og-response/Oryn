@@ -3,6 +3,7 @@ use oryn_words::{later, translated};
 
 use crate::icons::Glyph;
 use crate::message::Message;
+use crate::saved::SavedAct;
 use crate::system::{MAC, WINDOWS};
 use crate::view::Mode;
 
@@ -266,6 +267,13 @@ pub(crate) const COMMANDS: &[Command] = &[
         Glyph::Search,
         &["cmd-shift-f"],
         || Message::OpenSearch,
+    ),
+    command(
+        "SaveSearch",
+        later!("Save the search…"),
+        Glyph::Star,
+        &[],
+        || Message::Saved(SavedAct::Save),
     ),
     command(
         "StopSearch",

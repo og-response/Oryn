@@ -10,6 +10,7 @@ mod parts;
 mod pictures;
 mod properties;
 mod read;
+mod searches;
 mod start;
 mod tags;
 mod update;

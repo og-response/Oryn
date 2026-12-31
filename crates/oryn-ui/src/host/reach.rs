@@ -91,7 +91,11 @@ impl Reach {
             Task::Rename { folder, names } => {
                 let both = names.iter().flat_map(|(old, new)| [old, new]);
                 let mut both: Vec<_> = both.map(|name| folder.join(name)).collect();
-                both.extend((names.len() > 1).then(|| aside_in(folder)));
+                if names.len() > 1 {
+                    let folders: HashSet<_> = both.iter().filter_map(|p| p.parent()).collect();
+                    let aside: Vec<_> = folders.into_iter().map(aside_in).collect();
+                    both.extend(aside);
+                }
                 writes(all(&both))
             }
             Task::Extract(files) => {

@@ -1,21 +1,17 @@
-//! Names for files: which ones can be given, and the dialog that asks for one.
-
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use organza::{NodeId, Slot, Ui, div};
 use organza_files::Listing;
 use oryn_words::tr;
 
 use crate::dialog::{self, Bar, field, title, typed};
+use crate::folder::Open;
 use crate::kit::{Kit, at};
 use crate::system::{WINDOWS, folded};
 use crate::work::Work;
 
-/// The most bytes in a name, or units of UTF-16 on Windows.
 const LONGEST: usize = 255;
 
-/// Why no file can have this name, in any folder of the system. `hidden` says
-/// whether a file that the system hides stays in sight.
 fn never(name: &str, windows: bool, hidden: bool) -> Option<&'static str> {
     let length = if windows {
         name.encode_utf16().count()
@@ -43,7 +39,6 @@ fn never(name: &str, windows: bool, hidden: bool) -> Option<&'static str> {
     }
 }
 
-/// Whether Windows takes the name for a device, whatever its ending.
 fn is_device(name: &str) -> bool {
     let stem = name.split('.').next().unwrap_or_default().trim_end();
     let stem = stem.to_ascii_uppercase();
@@ -54,7 +49,6 @@ fn is_device(name: &str) -> bool {
     matches!(&stem[..], "CON" | "PRN" | "AUX" | "NUL") || numbered("COM") || numbered("LPT")
 }
 
-/// The name without its ending, and the ending with its dot. A folder has none.
 pub(crate) fn split(name: &str, folder: bool) -> (&str, &str) {
     match name.rfind('.') {
         Some(dot) if dot > 0 && !folder => name.split_at(dot),
@@ -62,16 +56,13 @@ pub(crate) fn split(name: &str, folder: bool) -> (&str, &str) {
     }
 }
 
-/// The names that are taken in a folder.
 #[derive(Default)]
 pub(crate) struct Taken {
     names: HashSet<String>,
-    /// Whether hidden files are shown there.
     hidden: bool,
 }
 
 impl Taken {
-    /// The names in the folder but those that `goes` says will be free.
     pub fn new(entries: &Listing, hidden: bool, goes: impl Fn(u32) -> bool) -> Taken {
         let stay = (0..entries.len()).filter(|&i| !goes(i as u32));
         Taken {
@@ -80,24 +71,39 @@ impl Taken {
         }
     }
 
-    /// Takes a name. Returns whether it was free.
+    pub fn beside_chosen(open: &Open, hidden: bool) -> HashMap<String, Taken> {
+        let new = |entry| {
+            let taken = Taken {
+                hidden,
+                ..Taken::default()
+            };
+            (open.parent(entry).to_string(), taken)
+        };
+        let mut all: HashMap<String, Taken> = open.chosen().map(new).collect();
+        for entry in 0..open.entries.len() as u32 {
+            if let Some(taken) = all.get_mut(open.parent(entry))
+                && !open.selection.contains(entry)
+            {
+                taken.take(open.entries.get(entry as usize).name);
+            }
+        }
+        all
+    }
+
     pub fn take(&mut self, name: &str) -> bool {
         self.names.insert(folded(name))
     }
 
-    /// Why a file cannot get this name.
     pub fn trouble(&self, name: &str) -> Option<&'static str> {
         let taken = || self.names.contains(&folded(name));
         never(name, WINDOWS, self.hidden).or_else(|| taken().then_some(tr!("This name is taken.")))
     }
 }
 
-/// The dialog that asks for the name of one file or of a new folder.
 pub(crate) struct NameDialog {
     kit: Kit,
     pub node: NodeId,
     folder: String,
-    /// The name it has now. A new folder has none.
     old: Option<String>,
     taken: Taken,
     name: Slot,
@@ -105,7 +111,6 @@ pub(crate) struct NameDialog {
 }
 
 impl NameDialog {
-    /// Asks for another name for `old` in `folder`, whose stem is selected.
     pub fn rename(
         ui: &mut Ui,
         kit: &Kit,
@@ -118,7 +123,6 @@ impl NameDialog {
         NameDialog::open(ui, kit, folder, Some(old), (old, stem), taken)
     }
 
-    /// Asks for the name of a new folder.
     pub fn new_folder(ui: &mut Ui, kit: &Kit, folder: &str, taken: Taken) -> NameDialog {
         let free = |name: &String| taken.trouble(name).is_none();
         let mut names = (1..).map(|n| {
@@ -132,7 +136,6 @@ impl NameDialog {
         NameDialog::open(ui, kit, folder, None, (&name, name.len()), taken)
     }
 
-    /// `start` is what stands in the field, and how much of it is selected.
     fn open(
         ui: &mut Ui,
         kit: &Kit,
@@ -169,7 +172,6 @@ impl NameDialog {
         dialog
     }
 
-    /// Says whether the name in the field can be given.
     pub fn show(&self, ui: &mut Ui) {
         let trouble = self.taken.trouble(&typed(ui, &self.name));
         let go = if self.old.is_some() {
@@ -181,8 +183,6 @@ impl NameDialog {
         self.bar.show(ui, &self.kit, go, works, note, true);
     }
 
-    /// What to do with the name in the field: nothing if it stays as it is.
-    /// An error when it cannot be given.
     pub fn work(&self, ui: &Ui) -> Result<Option<Work>, ()> {
         let name = typed(ui, &self.name);
         if self.taken.trouble(&name).is_some() {

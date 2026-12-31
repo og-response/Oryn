@@ -227,6 +227,7 @@ fn the_groups_of_the_sidebar_have_a_switch_each() {
     for (label, group) in [
         ("Favourites", SideGroup::Favourites),
         ("Disks and servers", SideGroup::Disks),
+        ("Saved searches", SideGroup::Searches),
         ("Tags", SideGroup::Tags),
     ] {
         for shown in [false, true] {

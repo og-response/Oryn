@@ -13,7 +13,7 @@ use crate::format;
 use crate::git::{GitMark, GitState};
 use crate::message::Step;
 use crate::pattern::Pattern;
-use crate::results::Results;
+use crate::results::{FoundHit, Results};
 use crate::search::Hit;
 use crate::selection::Selection;
 use crate::sizes::Sizes;
@@ -308,24 +308,26 @@ impl Open {
         shown.filter(|&entry| self.selection.contains(entry))
     }
 
-    /// The selected files, to do something with them. Nothing is done to results,
-    /// so there are none.
     pub fn selected(&self) -> Selected {
-        if self.is_results() {
-            return Selected::default();
-        }
         self.files(self.chosen())
     }
 
-    /// Takes more results of the search. What was selected stays so. Returns
-    /// where the entries went.
     pub fn add(&mut self, hits: Vec<Hit>) -> Option<Moves> {
-        let (entries, places) = self.results.as_mut()?.add(hits);
+        let now = self.results.as_mut()?.add(hits);
+        Some(self.take(now))
+    }
+
+    pub fn looked(&mut self, found: Vec<FoundHit>) -> Option<Moves> {
+        let now = self.results.as_mut()?.looked(found)?;
+        Some(self.take(now))
+    }
+
+    fn take(&mut self, (entries, places): (Listing, Vec<Option<u32>>)) -> Moves {
         let old = std::mem::replace(&mut self.entries, entries);
         self.ranks.take();
         let moves = Moves { old, places };
         self.show(|entry| moves.to(entry));
-        Some(moves)
+        moves
     }
 
     /// These entries, as files to do something with.

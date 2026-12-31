@@ -566,6 +566,7 @@ fn tab_and_the_wheel_bring_every_option_into_view_in_the_smallest_window() {
         &[
             "Favourites",
             "Disks and servers",
+            "Saved searches",
             "Tags",
             "Position of the toolbar",
             "Show shortcuts",
