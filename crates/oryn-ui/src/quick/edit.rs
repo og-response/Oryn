@@ -22,7 +22,7 @@ pub(super) fn editor(kit: &Kit, style: &MarkdownStyle, name: &str, text: &str) -
     let options = CodeOptions {
         text_size: SMALL,
         font: style.mono.clone(),
-        colors: Some(style.code.clone()),
+        colors: Some(style.code),
         tabs: text.contains("\n\t"),
         ..CodeOptions::default()
     };

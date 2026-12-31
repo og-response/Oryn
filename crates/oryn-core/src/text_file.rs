@@ -61,9 +61,9 @@ impl TextFile {
         let bytes = read(path, max).map_err(|error| words(&error))?;
         let bytes = bytes.ok_or(tr!("This file is too long to be changed here"))?;
         let head = &bytes[..bytes.len().min(HEAD as usize)];
-        let (form, text) = Some(&bytes)
-            .filter(|_| is_text(head))
-            .and_then(|bytes| Form::of(bytes))
+        let (form, text) = is_text(head)
+            .then(|| Form::of(&bytes))
+            .flatten()
             .ok_or(tr!(
                 "This file has bytes that are no text, so it cannot be changed here"
             ))?;

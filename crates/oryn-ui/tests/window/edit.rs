@@ -5,6 +5,7 @@ use oryn_ui::{Contents, Draft, EditRequest, EditTask, Edited, Mode, Saved, Work}
 
 use crate::archives::in_archive;
 use crate::quick::{bytes, lines, page};
+use crate::search::{results, select};
 use crate::stage::Stage;
 use crate::work::clashes;
 
@@ -300,4 +301,19 @@ fn changes_in_the_folder_and_questions_of_the_host_leave_the_text_alone() {
     stage.key("escape");
     stage.click("Do not save");
     assert!(stage.asks("Files with the same name"), "it comes after");
+}
+
+#[test]
+fn a_result_of_a_search_is_edited_in_its_own_folder() {
+    let mut stage = results(Mode::List);
+    select(&mut stage, "b.txt", "home/Work");
+    stage.key("f3");
+    let request = stage.asked();
+    stage.answer(request.ticket, Ok(lines(&["one"])));
+    stage.click("Edit");
+    let request = stage.window.next_edit().expect("a file to open");
+    let EditTask::Open { folder, file } = &request.task else {
+        panic!("it is not opened");
+    };
+    assert_eq!((folder.as_str(), file.as_str()), ("/home/Work", "b.txt"));
 }

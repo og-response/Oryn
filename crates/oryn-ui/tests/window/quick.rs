@@ -602,7 +602,7 @@ fn no_button_of_quick_view_changes_a_result() {
     let view = stage.view().expect("Quick View").id;
     let mut buttons = stage.ui.access_tree();
     buttons.retain(|n| n.role == Role::Button && stage.is_in(n, view));
-    assert_eq!(buttons.len(), 4, "Source, Bytes, Open and Close");
+    assert_eq!(buttons.len(), 5, "Edit, Source, Bytes, Open and Close");
     for button in buttons {
         let mut stage = open();
         stage.click_at(button.bounds.center());
