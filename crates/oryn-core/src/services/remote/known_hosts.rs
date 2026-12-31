@@ -3,6 +3,7 @@
 use anyhow::{Context, Result};
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use oryn_words::tr;
 use ring::hmac;
 use std::fs::{DirBuilder, OpenOptions};
 use std::io::{Error, ErrorKind, Read, Write};
@@ -42,7 +43,8 @@ impl KnownHosts {
             Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
             Err(error) if error.kind() == ErrorKind::NotFound => String::new(),
             Err(error) => {
-                return Err(error).with_context(|| format!("Failed to read {}", path.display()))
+                return Err(error)
+                    .with_context(|| tr!("Failed to read {file}", file = path.display()))
             }
         };
         let bare = host.trim_matches(['[', ']']).to_ascii_lowercase();
@@ -90,6 +92,10 @@ impl KnownHosts {
     /// shows instead is no sign of a change.
     pub fn keep_kinds(&mut self, kinds: &[&str]) {
         self.keys.retain(|known| kinds.contains(&kind(&known.key)));
+    }
+
+    pub fn has_keys(&self) -> bool {
+        !self.keys.is_empty()
     }
 
     pub fn has_kind(&self, name: &str) -> bool {

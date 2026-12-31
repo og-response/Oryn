@@ -1,5 +1,8 @@
+use super::tcp::GivenUp;
+use oryn_words::tr;
 use std::fmt;
 use std::path::PathBuf;
+use suppaftp::FtpError;
 
 /// The key that a server showed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,11 +41,18 @@ pub enum ConnectError {
         key: HostKey,
         known: Option<(PathBuf, usize)>,
     },
+    /// A key that must not be used any more, as this line of this file says.
+    RevokedKey {
+        key: HostKey,
+        known: (PathBuf, usize),
+    },
     /// The server is the right one, but this way to log in did not work. A password can be asked for
     /// when the server takes one at all.
     Login {
         why: LoginFailure,
         takes_password: bool,
+        /// The key file that the reason is about.
+        key: Option<PathBuf>,
         text: String,
     },
     /// The certificate of an FTPS server is not trusted, or is for another name.
@@ -53,31 +63,87 @@ pub enum ConnectError {
 impl fmt::Display for ConnectError {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
-            Self::UnknownHost(key) => write!(
-                f,
-                "The server {} is not known yet. The fingerprint of its {} key is {}.",
-                key.host, key.kind, key.fingerprint
-            ),
+            Self::UnknownHost(key) => f.write_str(&tr!(
+                "The server {server} is not known yet. The fingerprint of its {kind} key is {fingerprint}.",
+                server = key.host,
+                kind = key.kind,
+                fingerprint = key.fingerprint,
+            )),
             Self::ChangedKey { key, known } => {
-                write!(
-                    f,
-                    "The key of the server {} is not the one that is known. Someone may be between you and the server, or its key was changed. It showed the {} key {}.",
-                    key.host, key.kind, key.fingerprint
-                )?;
+                f.write_str(&tr!(
+                    "The key of the server {server} is not the one that is known. Someone may be between you and the server, or its key was changed. It showed the {kind} key {fingerprint}.",
+                    server = key.host,
+                    kind = key.kind,
+                    fingerprint = key.fingerprint,
+                ))?;
+                f.write_str(" ")?;
                 match known {
-                    Some((file, line)) => {
-                        write!(f, " The known key is in line {line} of {}.", file.display())
-                    }
-                    None => f.write_str(" It is not the key that was accepted for this server."),
+                    Some((file, line)) => f.write_str(&tr!(
+                        "The known key is in line {line} of {file}.",
+                        line = line,
+                        file = file.display(),
+                    )),
+                    None => f.write_str(tr!(
+                        "It is not the key that was accepted for this server."
+                    )),
                 }
             }
+            Self::RevokedKey {
+                key,
+                known: (file, line),
+            } => f.write_str(&tr!(
+                "The key of the server {server} must not be used any more, as line {line} of {file} says. It showed the {kind} key {fingerprint}.",
+                server = key.host,
+                line = line,
+                file = file.display(),
+                kind = key.kind,
+                fingerprint = key.fingerprint,
+            )),
             Self::Login { text, .. } | Self::UntrustedServer(text) => f.write_str(text),
-            Self::Other(error) => write!(f, "{error:#}"),
+            Self::Other(error) => f.write_str(&words(error)),
         }
     }
 }
 
 impl std::error::Error for ConnectError {}
+
+impl ConnectError {
+    /// Whether it ended only because nobody waited any more. A password that was given has not been
+    /// sent then.
+    pub fn is_given_up(&self) -> bool {
+        matches!(self, Self::Other(error) if error.is::<GivenUp>())
+    }
+}
+
+/// What a person reads of an error and its causes. The numbers of libssh2 and of FTP say nothing to
+/// most, and the words beside them do.
+pub fn words(error: &anyhow::Error) -> String {
+    let causes = error.chain().map(|cause| {
+        if let Some(error) = cause.downcast_ref::<ssh2::Error>() {
+            return error.message().to_string();
+        }
+        match cause.downcast_ref::<FtpError>() {
+            Some(error) => ftp_words(error),
+            None => cause.to_string(),
+        }
+    });
+    let mut all: Vec<String> = causes.collect();
+    // An error that wraps another one may say the same.
+    all.dedup_by(|next, before| before.ends_with(&**next));
+    all.join(": ")
+}
+
+pub(super) fn ftp_words(error: &FtpError) -> String {
+    let FtpError::UnexpectedResponse(reply) = error else {
+        return error.to_string();
+    };
+    let said = reply.as_string().unwrap_or_default();
+    let said = said.trim_start_matches(|c: char| c.is_ascii_digit());
+    match said.trim_start_matches('-').trim() {
+        "" => tr!("The server refused it").into(),
+        said => said.into(),
+    }
+}
 
 impl From<anyhow::Error> for ConnectError {
     fn from(error: anyhow::Error) -> Self {

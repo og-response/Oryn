@@ -9,7 +9,7 @@ pub mod session;
 mod tcp;
 pub mod transfer;
 
-pub use error::{ConnectError, HostKey, LoginFailure};
+pub use error::{words, ConnectError, HostKey, LoginFailure};
 #[allow(unused_imports)]
 pub use profile::AuthMethod;
 pub use profile::RemoteProfile;

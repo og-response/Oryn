@@ -653,6 +653,202 @@ msgstr "Не удалось прочитать архив 7z: {why}"
 msgid "{file} grew while it was read"
 msgstr "Файл {file} увеличился во время чтения"
 
+#: crates/oryn-core/src/services/remote/error.rs
+msgid "The server {server} is not known yet. The fingerprint of its {kind} key is {fingerprint}."
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/error.rs
+msgid "The key of the server {server} is not the one that is known. Someone may be between you and the server, or its key was changed. It showed the {kind} key {fingerprint}."
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/error.rs
+msgid "The known key is in line {line} of {file}."
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/error.rs
+msgid "It is not the key that was accepted for this server."
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/error.rs
+msgid "The key of the server {server} must not be used any more, as line {line} of {file} says. It showed the {kind} key {fingerprint}."
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/error.rs
+msgid "The server refused it"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The server moved under {bytes} bytes in {seconds} s, so Oryn stopped the transfer"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "Failed to keep the connection"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "{server} did not answer as an FTP server"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The server does not send files as they are"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "Could not open a secure connection to {server}: {why}."
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The server certificate is not trusted or does not match the host name. The password was not sent."
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The server may not offer FTPS. The password was not sent."
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "FTP login failed. Check the user name and password: {why}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The listing of {folder} has over {count} lines, so Oryn stopped reading it"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The server sent a listing of {folder} over {size} MiB, so Oryn stopped reading it"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The server broke off the listing of {folder} before its end"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The server broke off the listing of {folder}: {why}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "Oryn could not read the server's listing of {folder}: {line}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "No such file on the server: {file}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/known_hosts.rs
+msgid "Failed to read {file}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/line.rs
+msgid "The server did not answer in time, so Oryn closed the connection. Connect to it again."
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ops.rs
+msgid "Failed to read remote directory: {folder}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Oryn cannot read this key on Windows. Add it to the SSH agent and log in with the agent."
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Failed to find the home folder"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Failed to create SSH session"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Failed to choose the key types"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "SSH handshake failed"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Failed to initialize SFTP subsystem"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server did not say how to log in"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server takes no password"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "A password is needed"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "SSH password authentication failed: {why}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server asked for no password and let nobody in"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server asks for something else than a password, such as a code, in a way that Oryn does not know yet"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server hung up after it took none of {count} keys. It may allow no more tries. {why}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Private key file {file} cannot be read: {why}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "SSH public key authentication failed for key {file}: {why}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "SSH agent connection failed: {why}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "SSH agent authentication failed: {why}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server took no key of the SSH agent for user {user}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server took no key of the SSH agent and none in {folder} for user {user}, and it takes no password"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Private key path is required"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server sent a text that is not UTF-8"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Failed to retrieve host key from remote server"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/tcp.rs
+msgid "Nobody waits for the connection any more"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/tcp.rs
+msgid "Failed to resolve address {address}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/tcp.rs
+msgid "Failed to connect to {address}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/tcp.rs
+msgid "The name has no address"
+msgstr ""
+
 #: crates/oryn-core/src/services/zip_lock.rs
 msgid "This archive needs a password."
 msgstr "Для этого архива нужен пароль."

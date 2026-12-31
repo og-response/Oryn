@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use oryn_core::services::remote::ftp::test_support;
 use oryn_core::services::remote::profile::{AuthMethod, RemoteProfile};
-use oryn_core::services::remote::session::RemoteSession;
+use oryn_core::services::remote::session::{is_lost, RemoteSession};
 #[cfg(unix)]
 use oryn_core::services::remote::{mount, transfer};
 use oryn_core::services::remote::{ConnectError, LoginFailure};
@@ -97,9 +97,13 @@ fn a_server_that_goes_silent_later_is_given_up() {
     test_support::set_timeout(Duration::from_secs(2));
     let session = connect(&profile, root.path()).unwrap();
     session.read_dir(Path::new("/")).unwrap();
+    let missing = session.read_dir(&root.path().join("missing"));
+    assert!(!is_lost(&missing.unwrap_err()));
     silent.store(true, Ordering::SeqCst);
     let started = Instant::now();
-    assert!(session.read_dir(Path::new("/")).is_err());
+    for _ in ["it is late", "it is closed"] {
+        assert!(is_lost(&session.read_dir(Path::new("/")).unwrap_err()));
+    }
     let gave_up = started.elapsed();
     drop(session);
     assert!(gave_up < Duration::from_secs(20), "{gave_up:?}");
@@ -259,6 +263,14 @@ fn a_password_is_asked_for_only_where_one_is_taken() {
     assert_eq!(failure(Some("hunter2")), (LoginFailure::NothingLeft, false));
     drop(sshd);
     let host = root.path().join("host");
+    // It offers to ask, but without PAM it has no question.
+    let config = "ChallengeResponseAuthentication yes";
+    let Some(sshd) = serve_with(root.path(), profile.port, &[&host], config) else {
+        return;
+    };
+    assert_eq!(failure(None), (LoginFailure::PasswordNeeded, true));
+    assert_eq!(failure(Some("hunter2")), (LoginFailure::NothingLeft, true));
+    drop(sshd);
     let config = "PasswordAuthentication yes";
     let Some(_sshd) = serve_with(root.path(), profile.port, &[&host], config) else {
         return;
@@ -385,6 +397,28 @@ fn a_changed_key_is_never_accepted() {
         other => panic!("{other:?}"),
     }
     assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+
+    let own = public(&root.path().join("host"));
+    std::fs::write(&file, format!("# my servers\n@revoked {name} {own}\n")).unwrap();
+    match connect(&willing, root.path()).err().unwrap() {
+        ConnectError::RevokedKey { key, known } => {
+            assert_eq!(known, (file.clone(), 2));
+            assert_eq!(Some(key.fingerprint), profile.expected_fingerprint);
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_session_starts_in_the_folder_of_the_user() {
+    let root = tempfile::tempdir().unwrap();
+    let Some((_sshd, profile)) = start_sshd(root.path()) else {
+        return;
+    };
+    let session = connect(&profile, root.path()).unwrap();
+    let start = session.start_folder().unwrap();
+    assert!(start.is_absolute(), "{start:?}");
+    session.read_dir(&start).unwrap();
 }
 
 #[test]
