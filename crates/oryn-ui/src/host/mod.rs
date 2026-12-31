@@ -52,7 +52,7 @@ pub use drives::{Drives, drives};
 pub use openers::Openers;
 #[cfg(target_os = "macos")]
 pub use organza_macos::PageAlloc;
-pub use own::{KeepCommands, KeepFolders, Started};
+pub use own::{KeepCommands, KeepFiles, KeepFolders, KeepTabs, Started};
 pub use picture::{Keep, KeepPictures};
 pub use saved::KeepSearches;
 pub use terminal::SystemShells;
@@ -92,6 +92,8 @@ pub struct Start {
     pub commands: Option<Arc<dyn KeepCommands>>,
     pub searches: Option<Arc<dyn KeepSearches>>,
     pub folders: Option<Arc<dyn KeepFolders>>,
+    pub tabs: Option<Arc<dyn KeepTabs>>,
+    pub files: Option<Arc<dyn KeepFiles>>,
     pub shells: Option<Rc<dyn Shells>>,
     pub theme: Option<Theme>,
     pub mode: Option<Mode>,
@@ -341,6 +343,7 @@ pub fn run(mut start: Start) -> ! {
         if let Some(other) = other {
             browser.window.open_other(ui, other);
         }
+        browser.show_pins(ui);
         std::thread::spawn(move || {
             unfinished::clear(&notes);
             Shelf::new(Some(&notes)).clear();

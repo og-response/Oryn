@@ -9,7 +9,7 @@ use oryn_words::Language;
 
 use crate::carry::Goal;
 use crate::contents::Way;
-use crate::folder::Place;
+use crate::folder::{Place, Travel};
 use crate::pack::{Format, Level};
 use crate::palette::InPalette;
 use crate::path_form::PathForm;
@@ -23,6 +23,7 @@ use crate::settings::{Comparer, Setting, Turn};
 use crate::settings_panel::Section;
 use crate::shortcuts::Keymap;
 use crate::shortcuts_dialog::ShortcutEdit;
+use crate::tab_act::TabAct;
 use crate::tags_dialog::TagEdit;
 use crate::utility::Press;
 use crate::view::{Mode, RowHeight};
@@ -33,11 +34,20 @@ pub(crate) enum Message {
     Visit(String),
     Back,
     Forward,
+    HoldStep(Option<Travel>),
+    ListSteps(Travel),
+    GoSteps(Travel, usize),
     Up,
     NewTab,
     PickTab(usize),
     CloseTab(usize),
     CloseThisTab,
+    ReopenTab,
+    OnTab(Option<usize>, TabAct),
+    TabMenu {
+        index: usize,
+        at: Point,
+    },
     Show(Mode),
     Sort(SortKey),
     RowHeight(RowHeight),
@@ -212,6 +222,7 @@ pub(crate) enum Message {
     ReplaceText,
     OpenGit,
     OpenTrash,
+    OpenRecent,
     OpenHistory,
     CountFolders,
     InUtility(Press),
@@ -228,6 +239,7 @@ impl Message {
                 | Message::FocusFilter
                 | Message::NewTab
                 | Message::CloseThisTab
+                | Message::ReopenTab
                 | Message::Show(_)
                 | Message::ToggleHidden
                 | Message::TogglePanes

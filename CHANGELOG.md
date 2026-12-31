@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Files have new symbols: a card in the colour of their kind, with a sign for what they are, such as music, a table or an archive.
 - Four new themes: Space, which is black, Currant, Sand and Mint.
 - A soft glow or a picture of yours can be behind the files, with Background in Settings, under Appearance. Oryn makes the picture as dark or as light as words need to be read on it.
+- Recent, below Home in the sidebar, shows the files you used last and the folders you use often again, with a button that clears both lists. (#509)
+- A long press or a right-click on Back or Forward lists the folders before or after this one again, and a click goes there at once. (#509)
+- Tabs can be pinned again, in the menu of a tab. A pinned tab stays at the front, cannot be closed by accident and is there again after a restart, also those from 0.0.22. The menu also closes the other tabs or those to the right. (#509)
+- Ctrl+Shift+T (Cmd+Shift+T on macOS) opens the last closed tab again, with its history and at its old place. When its folder is gone, the nearest one above it opens, and a closed search is done again. (#509)
 - The Trash is back in the sidebar, as the Recycle Bin on Windows. It shows what is in it, where each file came from and when it was deleted. Restore puts the ticked files back, makes a folder again that is gone, asks when a name is taken, and can be taken back with Undo. Delete permanently and Empty the Trash ask first. (#508)
 - Copied pictures can be pasted as a PNG file again, such as a picture of the screen, and the picture in a file can be copied into another program. Paste (Ctrl+V, Cmd+V on macOS) makes a file out of a copied text or picture when no files were copied. (#511)
 - Redo (Ctrl+Shift+Z, Cmd+Shift+Z on macOS) does again what Undo took back, step by step. (#511)

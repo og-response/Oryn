@@ -1,11 +1,12 @@
 use organza::style::{Dimension, Display};
 use organza::{
-    Color, Corners, Cursor, El, FONT_SEMIBOLD, NodeId, Role, Slot, Ui, div, text, text_input,
+    Color, Corners, Cursor, DragPhase, El, FONT_SEMIBOLD, NodeId, PointerButton, Role, Slot, Ui,
+    div, text, text_input,
 };
 use oryn_words::{later, tr, translated};
 
 use crate::carry::leads_to;
-use crate::folder::{Crumb, Open};
+use crate::folder::{Crumb, Open, Travel};
 use crate::header::Look;
 use crate::icons::Glyph;
 use crate::kit::{Kit, at, enable, line, show};
@@ -79,11 +80,25 @@ impl Toolbar {
 
     pub fn steps_el(&self) -> El {
         let step = |at: usize, glyph, label: &str, message: Message, slot: &Slot| {
+            let travel = [Travel::Back, Travel::Forward][at];
+            let (menu, hold) = (self.kit.inbox.clone(), self.kit.inbox.clone());
             let shortcut = self.kit.shortcut(&message).slot(&self.keys[at]);
             let button = self.kit.icon_button(glyph, 18., label, message);
             Kit::with_shortcut(button, shortcut)
                 .rounded(self.look.round(7.))
                 .slot(slot)
+                .on_press(move |ui, _, press| {
+                    let lists = press.button == PointerButton::Secondary;
+                    if lists {
+                        menu.send(ui, Message::ListSteps(travel));
+                    }
+                    lists
+                })
+                .on_drag(move |ui, _, drag| match drag.phase {
+                    DragPhase::Start => hold.send(ui, Message::HoldStep(Some(travel))),
+                    DragPhase::Move => {}
+                    DragPhase::End => hold.send(ui, Message::HoldStep(None)),
+                })
         };
         let steps = match self.look {
             Look::Plain => div().flex_row().flex_shrink_0(),
@@ -171,6 +186,13 @@ impl Toolbar {
         for (key, message) in self.keys.iter().zip([Message::Back, Message::Forward]) {
             ui.set_text(at(key), &self.kit.keys.label(&message));
         }
+    }
+
+    pub fn step(&self, travel: Travel) -> NodeId {
+        at(match travel {
+            Travel::Forward => &self.forward,
+            _ => &self.back,
+        })
     }
 
     pub fn show_steps(&self, ui: &mut Ui, back: bool, forward: bool) {

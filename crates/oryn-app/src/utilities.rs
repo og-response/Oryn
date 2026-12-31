@@ -27,7 +27,7 @@ use oryn_words::tr;
 
 use crate::drives::room_of;
 use crate::git;
-use crate::{archives, seals, trash};
+use crate::{archives, recent, seals, trash};
 
 const PACE: Duration = Duration::from_millis(100);
 
@@ -43,6 +43,7 @@ impl Utilities for DiskUtilities {
             Job::FindCopies { folder, hidden } => find_copies(folder, *hidden, stop, tell),
             Job::FindEmpty { folder, hidden } => find_empty(folder, *hidden, stop, tell),
             Job::ListTrash => trash::list(tell),
+            Job::ListRecent => recent::list(tell),
             Job::Weigh(folder) => weigh(folder, stop, tell),
             Job::WeighEach(folders) => {
                 weigh_each(folders, stop, tell);
