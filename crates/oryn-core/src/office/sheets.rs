@@ -2,15 +2,16 @@ use std::path::Path;
 
 use calamine::{open_workbook_auto, Cell, Data, DataRef, Reader, Sheets};
 
-use super::compound::{sniff, u16_at, u32_at, Compound};
-use super::{OdsReader, OfficeDoc, OfficeReader, OfficeSheet};
+use oryn_words::tr;
+
+use super::compound::{sniff, u16_at, u32_at, Compound, MARK};
+use super::{damaged, locked, OdsReader, OfficeDoc, OfficeReader, OfficeSheet};
 use crate::services::ServiceResult;
 
 pub(super) const MAX_ROWS: usize = 2000;
 pub(super) const MAX_COLS: usize = 64;
 pub(super) const MAX_SHEETS: usize = 24;
 const MAX_CELLS: usize = 4_000_000;
-const COMPOUND: [u8; 4] = [0xd0, 0xcf, 0x11, 0xe0];
 const BOF: u16 = 0x0809;
 const EOF: u16 = 0x000a;
 const MULRK: u16 = 0x00bd;
@@ -32,12 +33,11 @@ impl OfficeReader for SpreadsheetReader {
         if head.starts_with(b"PK") && is_open_document(path) {
             return OdsReader.read(path);
         }
-        if head.starts_with(&COMPOUND) && xls_cells(path).is_some_and(|n| n > MAX_CELLS) {
-            anyhow::bail!("this spreadsheet is too large to preview");
+        if head.starts_with(&MARK) && xls_cells(path).is_some_and(|n| n > MAX_CELLS) {
+            anyhow::bail!(tr!("This document is too large to show"));
         }
 
-        let mut book = open_workbook_auto(path)
-            .map_err(|e| anyhow::anyhow!("this spreadsheet can't be read: {e}"))?;
+        let mut book = open_workbook_auto(path).map_err(unreadable)?;
         let names = book.sheet_names();
         let mut truncated = names.len() > MAX_SHEETS;
         let mut sheets = Vec::new();
@@ -165,6 +165,16 @@ impl Extent {
         this.map_or(0, |e| {
             ((e.rows.1 - e.rows.0) as usize + 1).saturating_mul((e.cols.1 - e.cols.0) as usize + 1)
         })
+    }
+}
+
+fn unreadable(error: calamine::Error) -> anyhow::Error {
+    use calamine::{Error, XlsError, XlsbError, XlsxError};
+    match error {
+        Error::Xls(XlsError::Password)
+        | Error::Xlsx(XlsxError::Password)
+        | Error::Xlsb(XlsbError::Password) => locked(),
+        _ => damaged(),
     }
 }
 
@@ -513,7 +523,7 @@ mod tests {
         .concat();
         compound_file(&path, &[("Workbook", &stream)]);
         let err = read_office(&path).unwrap_err().to_string();
-        assert_eq!(err, "this spreadsheet is too large to preview");
+        assert_eq!(err, tr!("This document is too large to show"));
         compound_file(
             &path,
             &[("Book", &[biff(BOF, &[0; 4]), number(0, 0)].concat())],
@@ -525,7 +535,7 @@ mod tests {
         huge[..4].copy_from_slice(&biff(BOF, &[])[..4]);
         compound_file(&path, &[("Workbook", &huge)]);
         let err = read_office(&path).unwrap_err().to_string();
-        assert_eq!(err, "this spreadsheet is too large to preview");
+        assert_eq!(err, tr!("This document is too large to show"));
     }
 
     #[test]
@@ -534,7 +544,7 @@ mod tests {
         let path = dir.path().join("a.xls");
         std::fs::write(&path, b"nope").unwrap();
         let err = read_office(&path).unwrap_err().to_string();
-        assert!(err.contains("this spreadsheet can't be read"), "got: {err}");
+        assert_eq!(err, damaged().to_string());
     }
 
     #[test]

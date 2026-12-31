@@ -1,3 +1,4 @@
+use std::env::temp_dir;
 use std::fs::File;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
@@ -5,20 +6,23 @@ use std::sync::Arc;
 
 use oryn_core::compare::{Comparer, Places, Program, check_command, same_content};
 use oryn_core::favorites::Favorites;
+use oryn_core::helper::Helpers;
+use oryn_core::media::frames::{FrameStore, system_source};
 use oryn_core::plain_error::plain_error;
 use oryn_core::saved_searches::SavedSearch;
 use oryn_core::services::origin::SystemMark;
 use oryn_core::settings::{Settings, ToolbarPlace};
+use oryn_core::thumbs::{CAP_BYTES, Cache};
 use oryn_core::tools::find::{self, FindQuery, Finder};
 use oryn_core::update::{Plan, Release};
-use oryn_ui::host::{self, Hunt, KeepPictures, Look, Newer, Start};
+use oryn_ui::host::{self, Hunt, KeepPictures, Look, Newer, Read, Start};
 use oryn_ui::{Hit, Search, Searched, Setting};
 use oryn_words::{Language, tr};
 
 use crate::archives::DiskArchives;
 use crate::pictures::SavedPictures;
 use crate::properties::{examine, permit};
-use crate::read::read;
+use crate::read::Reader;
 use crate::tags::SavedTags;
 use crate::update::{GitHubUpdates, UpdateSource};
 use crate::utilities::DiskUtilities;
@@ -51,7 +55,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
             pane_paths: settings.path_bar_per_pane,
         },
         set: Some(Box::new(set)),
-        read: Some(Arc::new(read)),
+        read: Some(reader()),
         comparers: Some(Arc::new(|| names(&Places::here().programs()))),
         compare: Some(Arc::new(|files, with| {
             compare(files, &saved_comparer(with), Places::here)
@@ -64,6 +68,14 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
         utilities: Some(Arc::new(DiskUtilities)),
         ..Start::default()
     }
+}
+
+fn reader() -> Read {
+    let kept = SavedPictures::here().map(|saved| saved.cache());
+    let kept = kept.unwrap_or_else(|| Cache::new(temp_dir().join("oryn-frames"), CAP_BYTES));
+    let frames = FrameStore::new(system_source(), kept);
+    let reader = Reader::new(Helpers::here(), Box::new(frames));
+    Arc::new(move |path, way| reader.read(path, way))
 }
 
 fn set(setting: &Setting) -> Result<(), String> {

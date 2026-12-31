@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use super::compound::{cp1252, sniff, u16_at, u32_at, utf16, Compound};
-use super::{OfficeDoc, OfficeReader, OoxmlReader, RtfReader, MAX_PARAGRAPHS};
+use super::{damaged, locked, OfficeDoc, OfficeReader, OoxmlReader, RtfReader, MAX_PARAGRAPHS};
 use crate::services::ServiceResult;
 
 const WORD_IDENT: u16 = 0xa5ec;
@@ -27,9 +27,7 @@ impl OfficeReader for WordReader {
             return OoxmlReader.read(path);
         }
         let mut file = Compound::open(path)?;
-        let word = file
-            .stream("WordDocument")
-            .ok_or_else(|| anyhow::anyhow!("this file has no Word text in it"))?;
+        let word = file.stream("WordDocument").ok_or_else(damaged)?;
         let text = document_text(&word, |name| file.stream(name))?;
         Ok(OfficeDoc::text("doc", paragraphs(&text)))
     }
@@ -43,7 +41,7 @@ struct Piece {
 }
 
 fn fib_text_limits(word: &[u8]) -> ServiceResult<(usize, usize, usize)> {
-    let bad = || anyhow::anyhow!("this Word file is damaged or from Word 95 or older");
+    let bad = damaged;
     let csw = u16_at(word, 32).ok_or_else(bad)? as usize;
     let lw = 34 + csw * 2;
     let cslw = u16_at(word, lw).ok_or_else(bad)? as usize;
@@ -64,11 +62,11 @@ fn document_text(
     mut table: impl FnMut(&str) -> Option<Vec<u8>>,
 ) -> ServiceResult<String> {
     if u16_at(word, 0) != Some(WORD_IDENT) {
-        anyhow::bail!("this is not a Word document");
+        return Err(damaged());
     }
     let flags = u16_at(word, 0x0a).unwrap_or(0);
     if flags & FLAG_ENCRYPTED != 0 {
-        anyhow::bail!("this Word document is password-protected");
+        return Err(locked());
     }
     let (ccp_text, fc, lcb) = fib_text_limits(word)?;
     let name = if flags & FLAG_TABLE_ONE != 0 {
@@ -76,11 +74,9 @@ fn document_text(
     } else {
         "0Table"
     };
-    let table = table(name).ok_or_else(|| anyhow::anyhow!("the {name} stream is missing"))?;
-    let clx = table
-        .get(fc..fc.saturating_add(lcb))
-        .ok_or_else(|| anyhow::anyhow!("the text table is damaged"))?;
-    let pieces = pieces(clx).ok_or_else(|| anyhow::anyhow!("the text table is damaged"))?;
+    let table = table(name).ok_or_else(damaged)?;
+    let clx = table.get(fc..fc.saturating_add(lcb)).ok_or_else(damaged)?;
+    let pieces = pieces(clx).ok_or_else(damaged)?;
     let limit = if ccp_text == 0 { usize::MAX } else { ccp_text }.min(MAX_CHARS);
 
     let mut text = String::new();
@@ -270,14 +266,14 @@ mod tests {
         let err = read_office(word_file(&dir, "a.doc", FLAG_ENCRYPTED))
             .unwrap_err()
             .to_string();
-        assert!(err.contains("password-protected"), "got: {err}");
+        assert!(err.contains("password"), "got: {err}");
         let path = dir.path().join("b.doc");
         compound_file(&path, &[("WordDocument", b"nope")]);
         let err = read_office(&path).unwrap_err().to_string();
-        assert!(err.contains("not a Word document"), "got: {err}");
+        assert!(err.contains("damaged"), "got: {err}");
         compound_file(&path, &[("Other", b"x")]);
         let err = read_office(&path).unwrap_err().to_string();
-        assert!(err.contains("no Word text"), "got: {err}");
+        assert!(err.contains("damaged"), "got: {err}");
     }
 
     #[test]
@@ -285,14 +281,14 @@ mod tests {
         let mut short = vec![0u8; 34];
         short[0..2].copy_from_slice(&WORD_IDENT.to_le_bytes());
         let err = document_text(&short, |_| None).unwrap_err().to_string();
-        assert!(err.contains("Word 95"), "got: {err}");
+        assert!(err.contains("damaged"), "got: {err}");
         let mut few = fib(0, 0, 0, 0);
         let at = few.len() - (CLX_INDEX + 1) * 8 - 2;
         few[at..at + 2].copy_from_slice(&2u16.to_le_bytes());
         assert!(document_text(&few, |_| None).is_err());
         let word = fib(0, 0, 0, 4);
         let err = document_text(&word, |_| None).unwrap_err().to_string();
-        assert!(err.contains("0Table stream is missing"), "got: {err}");
+        assert!(err.contains("damaged"), "got: {err}");
         let err = document_text(&word, |_| Some(vec![0x02]))
             .unwrap_err()
             .to_string();
@@ -316,7 +312,7 @@ mod tests {
         let zip = dir.path().join("b.doc");
         std::fs::write(&zip, b"PK\x03\x04junk").unwrap();
         let err = read_office(&zip).unwrap_err().to_string();
-        assert!(err.contains("Office container"), "got: {err}");
+        assert!(err.contains("damaged"), "got: {err}");
     }
 
     #[test]

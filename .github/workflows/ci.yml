@@ -42,6 +42,10 @@ jobs:
           fi
           echo "code=$code" | tee -a "$GITHUB_OUTPUT"
 
+      - name: Install the sound library of Linux
+        if: steps.changed.outputs.code == 'true'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+
       - name: Add the coverage tools to the Rust of the runner
         if: steps.changed.outputs.code == 'true'
         run: rustup component add llvm-tools && rustc --version

@@ -10,6 +10,8 @@ use symphonia::core::meta::{MetadataOptions, MetadataRevision, StandardTagKey};
 use symphonia::core::probe::Hint;
 use symphonia::core::units::TimeBase;
 
+use oryn_words::tr;
+
 use super::{AudioStream, MediaInfo, MediaProbe, Tags};
 use crate::preview::extension;
 
@@ -37,7 +39,7 @@ impl MediaProbe for SymphoniaProbe {
                 &FormatOptions::default(),
                 &MetadataOptions::default(),
             )
-            .context("this file has no audio Oryn can read")?;
+            .context(tr!("Oryn cannot play this kind of sound"))?;
         let mut tags = Tags::default();
         if let Some(rev) = probed.metadata.get().as_ref().and_then(|m| m.current()) {
             read_tags(rev, &mut tags);
@@ -50,7 +52,7 @@ impl MediaProbe for SymphoniaProbe {
             .tracks()
             .iter()
             .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
-            .context("this file has no audio track")?;
+            .context(tr!("Oryn cannot play this kind of sound"))?;
         let id = track.id;
         let params = track.codec_params.clone();
         let duration = declared_length(&params)
