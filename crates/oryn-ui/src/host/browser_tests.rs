@@ -7,11 +7,11 @@ use organza::{AccessNode, AccessValue, EditCommand, Event, Role, div, size};
 
 use super::super::shed;
 use super::super::state::State;
-use super::super::{Drives, Started, Tagged};
+use super::super::{Drives, Started, Step, Tagged};
 use super::*;
 use crate::{
     Comparer, Contents, Draft, Found, GitHead, GitState, Hit, Mode, Pages, Place, RunAt, Saved,
-    Tag, ToolbarPlace,
+    Seal, Secret, Selected, Tag, ToolbarPlace, Unseal,
 };
 use oryn_words::Language;
 
@@ -2925,6 +2925,54 @@ fn a_folder_that_is_left_is_not_looked_at_any_more() {
         desk.browser.looks.is_at_rest(&other)
     });
     assert!(!desk.browser.looks.is_at_rest(&folder));
+}
+
+struct Copies;
+
+impl Seals for Copies {
+    fn seal(&self, file: &Path, to: &Path, _: &Seal, step: &mut Step) -> Result<(), String> {
+        assert!(step(1));
+        std::fs::copy(file, to).map(drop).map_err(|e| e.to_string())
+    }
+
+    fn unseal(&self, file: &Path, to: &Path, _: &Unseal, step: &mut Step) -> Result<(), String> {
+        assert!(step(1));
+        std::fs::copy(file, to).map(drop).map_err(|e| e.to_string())
+    }
+}
+
+#[test]
+fn files_are_encrypted_and_decrypted_and_a_key_is_chosen() {
+    let mut desk = Desk::new();
+    desk.browser.seals = Some(Arc::new(Copies));
+    let (root, [folder]) = folders("seal", ["in"]);
+    std::fs::write(Path::new(&folder).join("a.txt"), "a").expect("a file");
+    select_in(&mut desk, &folder);
+    let one = |name: &str| Selected {
+        folder: folder.clone(),
+        names: vec![name.into()],
+    };
+    let with = Seal::Passphrase(Secret::new("abc"));
+    let files = one("a.txt");
+    desk.browser
+        .work(&mut desk.ui, Work::Encrypt { files, with });
+    desk.wait_for("Encrypted 1 item");
+    let with = Unseal::Passphrase(Secret::new("abc"));
+    let files = one("a.txt.age");
+    desk.browser
+        .work(&mut desk.ui, Work::Decrypt { files, with });
+    desk.wait_for("Decrypted 1 file");
+    assert!(Path::new(&folder).join("a 2.txt").exists());
+    let ask = Work::ChooseFile {
+        ticket: 1,
+        title: "A file with a private key".into(),
+        start: folder.clone(),
+    };
+    desk.browser.work(&mut desk.ui, ask);
+    let (_, dialog) = desk.ui.take_file_dialog().expect("it asks");
+    assert_eq!(dialog.title.as_deref(), Some("A file with a private key"));
+    assert_eq!(dialog.folder.as_deref(), Some(Path::new(&folder)));
+    let _ = std::fs::remove_dir_all(root);
 }
 
 #[derive(Default)]

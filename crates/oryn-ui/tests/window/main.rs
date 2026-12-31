@@ -23,6 +23,7 @@ mod quick;
 mod remake;
 mod replace;
 mod saved;
+mod seal;
 mod search;
 mod send;
 mod settings;

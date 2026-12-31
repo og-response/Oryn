@@ -10,12 +10,12 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::packed::inside;
-use super::{Archives, CheckCopies, KeepTags, Parts, Permit, Remakes, Tagged, Utilities};
+use super::{Archives, CheckCopies, KeepTags, Parts, Permit, Remakes, Seals, Tagged, Utilities};
 use crate::format::number;
 use crate::system::{folded, trash};
 use crate::{
     Again, Bring, Change, Choice, Clash, Clashes, Facts, Outcome, Packing, Remake, Rewrite,
-    Running, Selected, Spares, Sum, Trouble, Troubles,
+    Running, Seal, Selected, Spares, Sum, Trouble, Troubles, Unseal,
 };
 use organza_files::{FileId, Moved};
 use oryn_words::tr;
@@ -44,6 +44,8 @@ mod reach;
 mod remake;
 #[path = "rewrite.rs"]
 mod rewrite;
+#[path = "seal.rs"]
+mod seal;
 #[path = "spare.rs"]
 mod spare;
 #[path = "sync.rs"]
@@ -56,6 +58,7 @@ mod worker;
 use deed::Deed;
 use pace::{Pause, Ways};
 use past::{History, Step};
+use seal::Turn;
 use unfinished::{Mark, Notes};
 pub use worker::{Tools, Worker};
 
@@ -83,6 +86,14 @@ pub enum Task {
         files: Vec<PathBuf>,
         name: String,
         packing: Packing,
+    },
+    Encrypt {
+        files: Vec<PathBuf>,
+        with: Seal,
+    },
+    Decrypt {
+        files: Vec<PathBuf>,
+        with: Unseal,
     },
     Split {
         file: PathBuf,
@@ -114,6 +125,8 @@ impl Task {
             Task::Put { files, .. }
             | Task::Extract(files)
             | Task::Compress { files, .. }
+            | Task::Encrypt { files, .. }
+            | Task::Decrypt { files, .. }
             | Task::Remake(files, _)
             | Task::Trash(files)
             | Task::Delete(files)
@@ -138,6 +151,8 @@ impl Task {
                 deed.doing(files.len())
             }
             Task::Extract(files) => Deed::Extract { to: None }.doing(files.len()),
+            Task::Encrypt { files, .. } => Deed::Encrypt.doing(files.len()),
+            Task::Decrypt { files, .. } => Deed::Decrypt.doing(files.len()),
             Task::Split { file, .. } => tr!("Splitting {name}", name = name_of(file)),
             Task::Join(file) => tr!("Joining {name}", name = name_of(file)),
             Task::Remake(files, _) => Deed::Remake.doing(files.len()),
@@ -197,6 +212,7 @@ struct Desk {
     tags: Option<Arc<dyn KeepTags>>,
     archives: Option<Arc<dyn Archives>>,
     utilities: Option<Arc<dyn Utilities>>,
+    seals: Option<Arc<dyn Seals>>,
     parts: Option<Arc<dyn Parts>>,
     remakes: Option<Arc<dyn Remakes>>,
 }
@@ -321,6 +337,8 @@ impl Desk {
                 name,
                 packing,
             } => self.compress(&files, &name, packing),
+            Task::Encrypt { files, with } => self.turn(&files, Turn::Encrypt(&with)),
+            Task::Decrypt { files, with } => self.turn(&files, Turn::Decrypt(&with)),
             Task::Split { file, size } => self.split(&file, size),
             Task::Join(first) => self.join(&first),
             Task::Remake(files, how) => self.remake(&files, how),

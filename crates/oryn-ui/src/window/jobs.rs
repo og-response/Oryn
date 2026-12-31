@@ -22,6 +22,7 @@ use crate::remake::{RemakeDialog, can_remake};
 use crate::rename::RenameDialog;
 use crate::rights::RightsPart;
 use crate::saved::KnownSearch;
+use crate::seal::is_sealed;
 use crate::search::{Search, SearchDialog};
 use crate::send::SendDialog;
 use crate::settings::Removal;
@@ -350,6 +351,8 @@ impl Window {
                 }
             },
             Message::CompressAs if some => return self.ask_how(ui),
+            Message::Encrypt if some => return self.open_seal(ui),
+            Message::Decrypt if are_sealed(open) => return self.open_unseal(ui),
             Message::SplitFile => return self.ask_size(ui),
             Message::RemakePictures => return self.ask_shape(ui),
             Message::JoinFiles => return self.join_parts(ui),
@@ -423,6 +426,9 @@ impl Window {
         let single = open.selection.single();
         if let Some(place) = single.and_then(|entry| super::entered(open, entry)) {
             return self.go_to(ui, place);
+        }
+        if single.is_some() && self.can(&Message::Decrypt) {
+            return self.open_unseal(ui);
         }
         let files = open.chosen().filter(|&entry| opens(open, entry));
         let files: Vec<u32> = files.collect();
@@ -814,6 +820,10 @@ pub(super) fn are_archives(open: &Open) -> bool {
 
 pub(super) fn are_pictures(open: &Open) -> bool {
     are_all(open, can_remake)
+}
+
+pub(super) fn are_sealed(open: &Open) -> bool {
+    are_all(open, is_sealed)
 }
 
 fn are_all(open: &Open, right: impl Fn(&str) -> bool) -> bool {

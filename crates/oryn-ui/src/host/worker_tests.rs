@@ -3,7 +3,7 @@ use std::sync::mpsc::Receiver;
 
 use super::super::tests::{Room, to_trash};
 use super::*;
-use crate::{Change, Remake};
+use crate::{Change, Remake, Seal, Secret, Unseal};
 
 fn worker(permit: Option<Permit>) -> (Worker, Receiver<News>) {
     worker_that_tells(permit, |said| !matches!(said, News::Works(_)))
@@ -327,6 +327,20 @@ fn every_work_has_words_for_the_list() {
     let to = PathBuf::from("/x");
     for (task, words) in [
         (Task::Extract(files(2)), "Extracting 2 items"),
+        (
+            Task::Encrypt {
+                files: files(2),
+                with: Seal::Passphrase(Secret::new("abc")),
+            },
+            "Encrypting 2 items",
+        ),
+        (
+            Task::Decrypt {
+                files: files(1),
+                with: Unseal::Passphrase(Secret::new("abc")),
+            },
+            "Decrypting 1 file",
+        ),
         (
             Task::Split {
                 file: "/x/a".into(),

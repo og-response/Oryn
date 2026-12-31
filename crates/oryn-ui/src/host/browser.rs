@@ -39,7 +39,7 @@ use super::work::{News, Task, Tools, Worker, why};
 use super::{
     Archives, CheckCopies, Compare, Edit, Examine, Find, FindComparers, KeepCommands, KeepFolders,
     KeepKeys, KeepPictures, KeepSearches, KeepTags, Look, Newer, Parts, Permit, Pin, Read, Remakes,
-    Repositories, Set, Start, Utilities, note,
+    Repositories, Seals, Set, Start, Utilities, note,
 };
 
 const READS: usize = 2;
@@ -167,6 +167,7 @@ pub struct Browser {
     pub pictures: Option<Arc<dyn KeepPictures>>,
     pub archives: Option<Arc<dyn Archives>>,
     pub utilities: Option<Arc<dyn Utilities>>,
+    pub seals: Option<Arc<dyn Seals>>,
     pub parts: Option<Arc<dyn Parts>>,
     pub remakes: Option<Arc<dyn Remakes>>,
     pub checks: Option<Arc<dyn CheckCopies>>,
@@ -235,6 +236,7 @@ impl Browser {
             pictures: None,
             archives: None,
             utilities: None,
+            seals: None,
             parts: None,
             remakes: None,
             checks: None,
@@ -286,6 +288,7 @@ impl Browser {
         self.pictures = start.pictures;
         self.archives = start.archives;
         self.utilities = start.utilities;
+        self.seals = start.seals;
         self.drives.begin(start.drives);
         self.parts = start.parts;
         self.remakes = start.remakes;
@@ -495,11 +498,15 @@ impl Browser {
                 start,
             } => {
                 let dialog = FileDialog::folder().title(title).button(button);
-                let outbox = self.outbox.clone();
-                return ui.choose_files(dialog.start_in(start), move |_, to| {
-                    let to = to.into_iter().next().map(FoundPath::from);
-                    outbox.send(Answer::Found(ticket, to.ok_or_else(String::new)));
-                });
+                return self.choose(ui, ticket, dialog.start_in(start));
+            }
+            Work::ChooseFile {
+                ticket,
+                title,
+                start,
+            } => {
+                let dialog = FileDialog::open().title(title);
+                return self.choose(ui, ticket, dialog.start_in(start));
             }
             Work::FindOften { query, most } => return self.find_often(query, most),
             Work::ForgetFolders => return self.forget_folders(ui),
@@ -580,6 +587,14 @@ impl Browser {
                 name,
                 packing,
             },
+            Work::Encrypt { files, with } => Task::Encrypt {
+                files: files.paths(),
+                with,
+            },
+            Work::Decrypt { files, with } => Task::Decrypt {
+                files: files.paths(),
+                with,
+            },
             Work::Split { file, size } => Task::Split { file, size },
             Work::Join(first) => Task::Join(first),
             Work::Remake { files, how } => Task::Remake(files.paths(), how),
@@ -603,6 +618,14 @@ impl Browser {
             Work::Leave => return self.leave(ui),
         };
         self.start(task);
+    }
+
+    fn choose(&self, ui: &mut Ui, ticket: u32, dialog: FileDialog) {
+        let outbox = self.outbox.clone();
+        ui.choose_files(dialog, move |_, chosen| {
+            let chosen = chosen.into_iter().next().map(FoundPath::from);
+            outbox.send(Answer::Found(ticket, chosen.ok_or_else(String::new)));
+        });
     }
 
     fn search(&mut self, ui: &mut Ui, ticket: u32, search: &Search) {
@@ -745,6 +768,7 @@ impl Browser {
                 tags: self.tags.clone(),
                 archives: self.archives.clone(),
                 utilities: self.utilities.clone(),
+                seals: self.seals.clone(),
                 parts: self.parts.clone(),
                 remakes: self.remakes.clone(),
                 checks: self.checks.clone(),

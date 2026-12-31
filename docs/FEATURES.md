@@ -86,6 +86,9 @@ Ctrl+3, or Columns in the View panel, shows each folder on the way to the open o
 - Enter on an archive opens it like a folder: ZIP, 7z, TAR, TAR.GZ, TAR.BZ2, TAR.XZ and TAR.ZST. The files in it open, show in Quick View, and are copied out with copy and paste, with Copy to… or by dragging them. A file that opens from an archive is a copy that can only be read, so changes to it are not lost unnoticed. Nothing in an archive is changed, and an archive in an archive opens in its own program. Names that lead out of the archive are not shown. The files of a ZIP with a password are listed, but cannot be opened yet.
 - Extract here, in the menu of an archive, puts what is in it into a new folder beside it. It takes ZIP, 7z, TAR, TAR.GZ, TAR.BZ2, TAR.XZ and TAR.ZST, one or several at once. Nothing is written outside the new folder: an item whose name or link leads out of it is left out and named, and so are devices and pipes. An archive that is damaged, or unpacks to far more than its size, is refused. Files from a downloaded archive keep the mark that they come from the internet, on macOS and Windows. Archives with a password cannot be extracted yet.
 - Compress, in the menu of the files, makes a ZIP of them. Compress as… asks for the name, for ZIP, TAR.GZ, TAR.XZ or TAR.ZST, and for Fast, Normal or Smallest. A name that is taken gets a number.
+- Encrypt…, in the menu of the files, makes an encrypted copy of each file beside it, in the [age](https://age-encryption.org) format: `plan.txt` gives `plan.txt.age`, and a folder is packed first and gives `Photos.tar.age`. It takes a passphrase, typed twice, or public keys of age or SSH, also from a file such as `id_ed25519.pub`. Oryn does not keep the passphrase, and without it nobody can open the files. The originals stay, so delete them yourself if only the encrypted copy should be left.
+- Decrypt…, in the menu of `.age` files, or Enter on one of them, asks for the passphrase, or for the file with the private key of age or SSH, whichever the file needs. SSH keys that have a passphrase of their own cannot be used. The key is tried on the first file before anything is written. The decrypted file is put beside the encrypted one, which stays, and keeps the mark that it comes from the internet. Files from the age program and from Oryn 0.0.22 open too.
+- A wrong key, a damaged file, a full disk or Stop leaves nothing half made, whether files are encrypted or decrypted. On macOS and Linux only you can read the new files.
 - Both run in the background and can be stopped. What is stopped or fails, for example because the disk is full, leaves nothing half made.
 - Split into parts…, in the menu of a file, cuts it into parts of 10 MB, 100 MB, 700 MB, the most that a FAT32 disk takes, or another size such as 1.5 GB. The parts `name.001`, `name.002` and so on go beside the file, with a checksum in `name.sha256` that `sha256sum -c` reads too. At most 9,999 parts are made, and a name that is taken stops it before anything is written.
 - Join the parts, in the menu of the first part, puts them together again and compares the result with the checksum in `name.sha256`. When it does not match, or a part between two others is missing, nothing is kept. Without that file the parts are joined as they are, and Oryn says that there was no checksum. A name that is taken gets a number. The original and the parts stay, and Undo takes away what was made.
@@ -94,7 +97,7 @@ Ctrl+3, or Columns in the View panel, shows each folder on the way to the open o
 - WebP is saved without loss, a GIF gives its first picture, and a picture of more than 32,768 pixels a side or 512 MB of pixels is refused. What cannot be read is named, and the others go on.
 - Shift+Delete deletes files for good. Oryn asks first, as nothing brings them back. A link goes without what it leads to.
 - Compare files, in the menu of a file, says whether two files are the same, and opens them in another program when they differ. See [below](#comparing-two-files).
-- Ctrl+Z takes back each of these: copy, move, rename, new folder, extract, compress and Trash.
+- Ctrl+Z takes back each of these: copy, move, rename, new folder, extract, compress, encrypt, decrypt and Trash.
 - A name that is taken is never replaced without asking, and a replaced file goes to the Trash.
 - When something cannot be done with some of the files, the row at the bottom names the first of them and why. Show all lists each one with its reason. Try again copies or moves only those that failed.
 - Work on files runs in the background and can be stopped. Pause holds it until Continue, and lets other copies on the same disk go first. Oryn asks first when you quit while it still works on files.
@@ -262,6 +265,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), encryption, some tools, and F4 for the editor.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), archives with a password, some tools, and F4 for the editor.
 
 Your settings, tags, favourites and saved servers stay on the disk.

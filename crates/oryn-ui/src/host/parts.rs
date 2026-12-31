@@ -109,7 +109,7 @@ impl Desk {
     }
 }
 
-fn id_or_back(path: &Path, from: &Path) -> io::Result<Id> {
+pub(super) fn id_or_back(path: &Path, from: &Path) -> io::Result<Id> {
     Id::of(path).inspect_err(|_| drop(organza_files::rename(path, from)))
 }
 

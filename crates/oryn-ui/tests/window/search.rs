@@ -662,6 +662,9 @@ pub fn is_harmless(work: &Work) -> bool {
         | Work::Put { .. }
         | Work::Again(_)
         | Work::ChooseFolder { .. }
+        | Work::ChooseFile { .. }
+        | Work::Encrypt { .. }
+        | Work::Decrypt { .. }
         | Work::Send { .. }
         | Work::NewFolder { .. }
         | Work::Rename { .. }

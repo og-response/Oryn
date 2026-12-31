@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use organza_files::FileId;
 
 use super::past::Step;
+use super::seal::Turn;
 use super::{Task, archives, aside_in};
 use crate::Spares;
 use crate::parts::{joined, needed};
@@ -110,6 +111,8 @@ impl Reach {
                     ..Reach::default()
                 }
             }
+            Task::Encrypt { files, with } => Reach::beside(files, Turn::Encrypt(with)),
+            Task::Decrypt { files, with } => Reach::beside(files, Turn::Decrypt(with)),
             Task::Compress { files, name, .. } => {
                 let new = files.first().and_then(|file| file.parent());
                 let new = new.map(|folder| folder.join(name));
@@ -188,6 +191,15 @@ impl Reach {
         }
     }
 
+    fn beside(files: &[PathBuf], turn: Turn) -> Reach {
+        let new: Vec<_> = files.iter().filter_map(|file| turn.target(file)).collect();
+        Reach {
+            reads: Paths::of(files.iter().map(PathBuf::as_path)),
+            adds: Paths::of(new.iter().map(PathBuf::as_path)),
+            ..Reach::default()
+        }
+    }
+
     pub fn back(steps: &[Step]) -> Reach {
         let both = |step| match step {
             &Step::Moved {
@@ -229,7 +241,11 @@ impl Disks {
                 let from = files.iter().filter_map(|file| file.parent());
                 Disks::between(from.map(|from| (from, to.as_path())), !moves)
             }
-            Task::Extract(files) | Task::Compress { files, .. } | Task::Remake(files, _) => {
+            Task::Extract(files)
+            | Task::Compress { files, .. }
+            | Task::Encrypt { files, .. }
+            | Task::Decrypt { files, .. }
+            | Task::Remake(files, _) => {
                 let folders = files.iter().filter_map(|file| file.parent());
                 Disks::between(folders.map(|folder| (folder, folder)), true)
             }

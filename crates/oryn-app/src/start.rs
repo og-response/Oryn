@@ -38,6 +38,7 @@ use crate::pictures::SavedPictures;
 use crate::properties::{examine, permit};
 use crate::read::Reader;
 use crate::remakes::DiskRemakes;
+use crate::seals::AgeSeals;
 use crate::searches::{SavedSearches, kept};
 use crate::tags::SavedTags;
 use crate::update::{GitHubUpdates, UpdateSource};
@@ -115,6 +116,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
         shells: Some(Rc::new(SystemShells)),
         archives: Some(Arc::new(DiskArchives::new(SystemMark))),
         utilities: Some(Arc::new(DiskUtilities)),
+        seals: Some(Arc::new(AgeSeals::new(SystemMark))),
         drives: Some(Arc::new(DiskDrives)),
         checks: Some(Arc::new(DiskChecks)),
         parts: Some(Arc::new(DiskParts::new(SystemMark))),

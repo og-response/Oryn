@@ -163,6 +163,20 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::CompressAs,
     ),
     command(
+        "EncryptFiles",
+        later!("Encrypt…"),
+        Glyph::Lock,
+        &[],
+        || Message::Encrypt,
+    ),
+    command(
+        "DecryptFiles",
+        later!("Decrypt…"),
+        Glyph::Lock,
+        &[],
+        || Message::Decrypt,
+    ),
+    command(
         "SplitFile",
         later!("Split into parts…"),
         Glyph::Copy,

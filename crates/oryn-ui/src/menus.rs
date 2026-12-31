@@ -14,6 +14,7 @@ pub(crate) struct FilesState {
     pub favourite: Option<bool>,
     pub two: bool,
     pub archives: bool,
+    pub sealed: bool,
     pub history: bool,
     pub single: bool,
     pub parts: bool,
@@ -67,9 +68,14 @@ pub(crate) fn files(kit: &Kit, state: FilesState) -> Menu {
     } else {
         menu
     };
+    let seal = match state.sealed {
+        true => item(tr!("Decrypt…"), Message::Decrypt),
+        false => item(tr!("Encrypt…"), Message::Encrypt),
+    };
     let menu = menu
         .item(item(tr!("Compress"), Message::Compress))
-        .item(item(tr!("Compress as…"), Message::CompressAs));
+        .item(item(tr!("Compress as…"), Message::CompressAs))
+        .item(seal);
     let menu = match state.single {
         true => menu.item(item(tr!("Split into parts…"), Message::SplitFile)),
         false => menu,
@@ -253,6 +259,7 @@ mod tests {
             favourite: Some(false),
             two: true,
             archives: true,
+            sealed: false,
             history: true,
             single: true,
             parts: true,

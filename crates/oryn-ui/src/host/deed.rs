@@ -7,6 +7,8 @@ pub enum Deed<'a> {
     Copy { to: &'a str },
     Move { to: &'a str },
     Extract { to: Option<&'a str> },
+    Encrypt,
+    Decrypt,
     Throw,
     Sync,
     Rewrite,
@@ -32,6 +34,16 @@ impl Deed<'_> {
             Deed::Extract { .. } => tr!(
                 "Extracting {count} item",
                 "Extracting {count} items",
+                count = count,
+            ),
+            Deed::Encrypt => tr!(
+                "Encrypting {count} item",
+                "Encrypting {count} items",
+                count = count,
+            ),
+            Deed::Decrypt => tr!(
+                "Decrypting {count} file",
+                "Decrypting {count} files",
                 count = count,
             ),
             Deed::Throw => tr!(
@@ -72,6 +84,8 @@ impl Deed<'_> {
             Deed::Copy { .. } => tr!("Nothing copied"),
             Deed::Move { .. } | Deed::Throw => tr!("Nothing moved"),
             Deed::Extract { .. } => tr!("Nothing extracted"),
+            Deed::Encrypt => tr!("Nothing encrypted"),
+            Deed::Decrypt => tr!("Nothing decrypted"),
             Deed::Sync => tr!("Nothing synced"),
             Deed::Rewrite => tr!("Nothing replaced"),
             Deed::Remake => tr!("No picture was made"),
@@ -102,6 +116,16 @@ impl Deed<'_> {
             Deed::Extract { to: None } => tr!(
                 "Extracted {count} item",
                 "Extracted {count} items",
+                count = count,
+            ),
+            Deed::Encrypt => tr!(
+                "Encrypted {count} item",
+                "Encrypted {count} items",
+                count = count,
+            ),
+            Deed::Decrypt => tr!(
+                "Decrypted {count} file",
+                "Decrypted {count} files",
                 count = count,
             ),
             Deed::Throw => tr!(
@@ -145,6 +169,18 @@ impl Deed<'_> {
             Deed::Extract { .. } => tr!(
                 "Extracted {done} of {count} item",
                 "Extracted {done} of {count} items",
+                count = all,
+                done = done,
+            ),
+            Deed::Encrypt => tr!(
+                "Encrypted {done} of {count} item",
+                "Encrypted {done} of {count} items",
+                count = all,
+                done = done,
+            ),
+            Deed::Decrypt => tr!(
+                "Decrypted {done} of {count} file",
+                "Decrypted {done} of {count} files",
                 count = all,
                 done = done,
             ),
@@ -211,6 +247,20 @@ mod tests {
                 "Nothing extracted",
                 "Extracted 1 of 3 items",
                 "Extracted 3 items",
+            ),
+            (
+                Deed::Encrypt,
+                "Encrypting 3 items",
+                "Nothing encrypted",
+                "Encrypted 1 of 3 items",
+                "Encrypted 3 items",
+            ),
+            (
+                Deed::Decrypt,
+                "Decrypting 3 files",
+                "Nothing decrypted",
+                "Decrypted 1 of 3 files",
+                "Decrypted 3 files",
             ),
             (
                 Deed::Sync,
