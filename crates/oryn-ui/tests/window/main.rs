@@ -3,6 +3,7 @@ mod columns;
 mod compare;
 mod documents;
 mod drag;
+mod drives;
 mod edit;
 mod files;
 mod folders;

@@ -25,6 +25,7 @@ use oryn_words::{Language, tr};
 
 use crate::archives::DiskArchives;
 use crate::draft;
+use crate::drives::DiskDrives;
 use crate::own::{SavedCommands, SavedFolders, keep_keys};
 use crate::pictures::SavedPictures;
 use crate::properties::{examine, permit};
@@ -79,6 +80,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
         shells: Some(Rc::new(SystemShells)),
         archives: Some(Arc::new(DiskArchives::new(SystemMark))),
         utilities: Some(Arc::new(DiskUtilities)),
+        drives: Some(Arc::new(DiskDrives)),
         ..Start::default()
     }
 }

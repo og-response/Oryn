@@ -133,6 +133,13 @@ pub struct Disk {
     pub total: u64,
 }
 
+impl Disk {
+    pub(crate) fn used(self) -> f32 {
+        let free = self.free as f64 / self.total.max(1) as f64;
+        1. - free.min(1.) as f32
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Space {
     pub portions: Vec<Portion>,

@@ -349,6 +349,7 @@ impl Parts {
                 true
             });
         let root = ui.append(ui.root(), page);
+        sidebar.show_meters(ui);
         header.tools.dress(ui, beside.look(), beside.toolbar);
         Parts {
             root,
@@ -465,8 +466,8 @@ impl Window {
     pub fn set_places(&mut self, ui: &mut Ui, places: Vec<PlaceGroup>) {
         if places != self.places {
             let focused = ui.focused().is_some();
+            self.parts.sidebar.change(ui, &self.places, &places);
             self.places = places;
-            self.parts.sidebar.fill(ui, &self.places);
             let open = self.pane.open();
             self.parts.sidebar.mark(ui, open.path());
             // The place that had the keyboard went.
