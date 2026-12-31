@@ -7,6 +7,7 @@ use organza::{NodeId, Ui};
 use oryn_words::{later, tr, translated};
 
 use super::Window;
+use super::utility::single_file;
 use crate::clash::ClashDialog;
 use crate::delete::DeleteDialog;
 use crate::dialog::{self, Dialog};
@@ -15,6 +16,7 @@ use crate::kind::{archive_stem, is_app};
 use crate::message::Message;
 use crate::names::{NameDialog, Taken};
 use crate::pack::{self, PackDialog, Packing};
+use crate::parts::{SplitDialog, is_first_part};
 use crate::properties::ExamineRequest;
 use crate::rename::RenameDialog;
 use crate::rights::RightsPart;
@@ -317,6 +319,8 @@ impl Window {
                 }
             },
             Message::CompressAs if some => return self.ask_how(ui),
+            Message::SplitFile => return self.ask_size(ui),
+            Message::JoinFiles => return self.join_parts(ui),
             Message::Trash if some => match self.settings.removal {
                 Removal::Trash => Work::Trash(open.selected()),
                 Removal::AskThenTrash => return self.ask_to_trash(ui),
@@ -538,6 +542,30 @@ impl Window {
         self.jobs.dialog = Some(Dialog::Delete(dialog));
     }
 
+    fn ask_size(&mut self, ui: &mut Ui) {
+        let open = self.pane.open();
+        let Some((entry, _)) = open.selection.single().zip(single_file(open)) else {
+            self.jobs.tell(tr!("Select one file to split").into());
+            return self.show_status(ui);
+        };
+        let file = open.files([entry].into_iter()).paths().remove(0);
+        let whole = open.entries.get(entry as usize).size;
+        let dialog = SplitDialog::open(ui, &self.parts.kit, file, whole);
+        self.jobs.dialog = Some(Dialog::Split(dialog));
+    }
+
+    fn join_parts(&mut self, ui: &mut Ui) {
+        let open = self.pane.open();
+        if single_file(open).is_some_and(is_first_part) {
+            let first = open.files(open.chosen()).paths().remove(0);
+            self.jobs.asked.push_back(Work::Join(first));
+        } else {
+            let words = tr!("Select the first part, the one whose name ends in .001");
+            self.jobs.tell(words.into());
+        }
+        self.show_status(ui);
+    }
+
     fn ask_to_delete(&mut self, ui: &mut Ui) {
         let open = self.pane.open();
         let dialog = DeleteDialog::ask(ui, &self.parts.kit, open, open.selected());
@@ -583,6 +611,8 @@ impl Window {
             (Some(Dialog::Name(dialog)), Message::Retype) => dialog.show(ui),
             (Some(Dialog::Rename(dialog)), Message::Retype) => dialog.show(ui),
             (Some(Dialog::Pack(dialog)), Message::Retype) => dialog.show(ui),
+            (Some(Dialog::Split(dialog)), Message::Retype) => dialog.show(ui),
+            (Some(Dialog::Split(dialog)), Message::PartSize(size)) => dialog.set_size(ui, size),
             (Some(Dialog::Pack(dialog)), Message::PackFormat(format)) => {
                 dialog.set_format(ui, format);
             }
@@ -642,6 +672,7 @@ impl Window {
             Some(Dialog::Name(dialog)) => dialog.work(ui),
             Some(Dialog::Rename(dialog)) => dialog.work(),
             Some(Dialog::Pack(dialog)) => dialog.work(ui).map(Some),
+            Some(Dialog::Split(dialog)) => dialog.work(ui).map(Some),
             Some(Dialog::Clash(dialog)) => Ok(Some(dialog.work())),
             Some(Dialog::Delete(dialog)) => Ok(Some(dialog.work())),
             // It stays open until the folder is found.

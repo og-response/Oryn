@@ -145,6 +145,9 @@ pub(crate) enum Message {
     Extract,
     Compress,
     CompressAs,
+    SplitFile,
+    PartSize(u64),
+    JoinFiles,
     PackFormat(Format),
     PackLevel(Level),
     Trash,
@@ -270,6 +273,8 @@ impl Message {
                 | Message::Extract
                 | Message::Compress
                 | Message::CompressAs
+                | Message::SplitFile
+                | Message::JoinFiles
                 | Message::Trash
                 | Message::Delete
                 | Message::Properties

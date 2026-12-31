@@ -35,14 +35,14 @@ impl Stage {
         }
     }
 
-    fn menu_of(&mut self, name: &str) -> Vec<String> {
+    pub fn menu_of(&mut self, name: &str) -> Vec<String> {
         self.press_with(PointerButton::Secondary, self.middle(name));
         let mut items = self.ui.access_tree();
         items.retain(|n| n.role == Role::MenuItem);
         items.into_iter().map(|n| n.label).collect()
     }
 
-    fn pick(&mut self, name: &str, item: &str) {
+    pub fn pick(&mut self, name: &str, item: &str) {
         self.menu_of(name);
         let item = self.node(Role::MenuItem, item).expect("the item");
         self.click_at(item.bounds.center());
@@ -53,7 +53,7 @@ impl Stage {
         self.type_text(name);
     }
 
-    fn is_on(&self, label: &str) -> bool {
+    pub fn is_on(&self, label: &str) -> bool {
         self.button(label).value == AccessValue::Toggled(true)
     }
 

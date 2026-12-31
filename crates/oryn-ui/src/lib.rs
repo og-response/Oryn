@@ -27,6 +27,7 @@ mod names;
 mod pack;
 mod palette;
 mod panels;
+mod parts;
 mod path;
 mod pattern;
 mod pictures;
@@ -80,6 +81,7 @@ pub use git::{
 pub use kind::archive_stem;
 pub use oryn_words::Language;
 pub use pack::{Format, Level, Packing};
+pub use parts::first_part;
 pub use pictures::{PictureRequest, PictureTicket};
 pub use programs::{OwnCommand, RunAt};
 pub use properties::{ExamineRequest, Traits};

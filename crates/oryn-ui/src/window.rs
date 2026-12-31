@@ -1177,6 +1177,8 @@ impl Window {
                 two,
                 archives: jobs::are_archives(open),
                 history: self.can(&Message::OpenHistory),
+                single: self.can(&Message::SplitFile),
+                parts: self.can(&Message::JoinFiles),
                 tags,
                 trashes: self.settings.removal != Removal::ForGood,
             };
