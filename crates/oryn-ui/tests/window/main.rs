@@ -28,6 +28,7 @@ mod search;
 mod send;
 mod settings;
 mod sizes;
+mod spring;
 mod stage;
 mod tags;
 mod terminal;

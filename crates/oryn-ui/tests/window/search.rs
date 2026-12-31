@@ -651,12 +651,16 @@ pub fn is_harmless(work: &Work) -> bool {
         | Work::DropCommand(_)
         | Work::PutSearch { .. }
         | Work::DropSearch(_)
+        | Work::PutTag { .. }
+        | Work::DropTag(_)
         | Work::StopRun(_) => true,
-        Work::Update | Work::Quit | Work::Leave | Work::Stop => true,
+        Work::Update | Work::Quit | Work::Leave | Work::Stop | Work::Pause(_) => true,
+        Work::PauseWork(..) | Work::StopWork(_) => true,
         Work::Run { .. }
         | Work::Copy { .. }
         | Work::Paste { .. }
         | Work::Put { .. }
+        | Work::Again(_)
         | Work::ChooseFolder { .. }
         | Work::ChooseFile { .. }
         | Work::Encrypt { .. }
@@ -1090,13 +1094,12 @@ fn a_drag_that_goes_on_over_results_leaves_them_alone() {
         let_go(&mut stage, to);
         assert!(stage.selected().is_empty() && asked(&mut stage).is_none());
     }
-    // The tile that was dragged has gone, and the drag with it.
     let (mut stage, _) = start(true);
-    assert!(stage.ui.dragged().is_none());
+    assert!(stage.ui.dragged().is_some());
     let to = stage.button("My work").bounds.center();
     stage.ui.dispatch(Event::MouseMove { pos: to });
     let_go(&mut stage, to);
-    assert_eq!(asked(&mut stage), None);
+    assert_eq!(asked(&mut stage), None, "it is one of the files");
 }
 
 #[test]

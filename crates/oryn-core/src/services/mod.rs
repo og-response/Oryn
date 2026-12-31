@@ -2,6 +2,7 @@ pub type ServiceResult<T> = anyhow::Result<T>;
 
 pub mod age_lock;
 pub mod archive_format;
+pub mod copy_check;
 pub(crate) mod deflate;
 mod exactly;
 pub mod fs_archive;

@@ -313,6 +313,176 @@ fn the_panel_shows_the_tags_that_another_oryn_has_made() {
 }
 
 #[test]
+fn the_panel_goes_with_the_folder_that_it_was_opened_in() {
+    let mut stage = Stage::at(Mode::List, "/home/Photos");
+    stage.set_tags(&[]);
+    stage.window.visit("/home");
+    let request = stage.window.next_list().expect("the folder above");
+    stage.open_tags("one.jpg");
+    assert!(stage.has_tags_panel());
+    let names = ["Photos/".to_string()];
+    let above = Ok(folder("/home", &names));
+    (stage.window).listed(&mut stage.ui, request.ticket, above);
+    stage.frame();
+    assert_eq!(stage.window.path(), Some("/home"));
+    assert!(!stage.has_tags_panel());
+}
+
+fn put(before: Option<&str>, name: &str, color: u32) -> Option<Work> {
+    Some(Work::PutTag {
+        before: before.map(String::from),
+        tag: Tag {
+            name: name.into(),
+            color,
+        },
+    })
+}
+
+fn is_editing(stage: &Stage) -> bool {
+    stage.node(Role::Dialog, "Edit tags").is_some()
+}
+
+fn kept(stage: &mut Stage, trouble: Option<&str>) {
+    stage.window.tag_kept(&mut stage.ui, trouble);
+    stage.settle();
+}
+
+#[test]
+fn a_tag_is_made_with_a_name_and_a_colour_that_no_other_has() {
+    let mut stage = Stage::new(Mode::List);
+    let red = Tag {
+        name: "Red".into(),
+        color: 0xff453a,
+    };
+    (stage.window).set_tags(&mut stage.ui, Tags::new(vec![red], []));
+    stage.open_tags("a.jpg");
+    stage.click("Edit tags…");
+    assert!(is_editing(&stage) && !stage.has_tags_panel());
+    assert!(stage.node(Role::Group, "Red").is_some() && stage.has_text("No files"));
+    stage.click("Add a tag");
+    let on = |stage: &Stage, name| stage.button(name).value == AccessValue::Toggled(true);
+    assert!(on(&stage, "Orange") && !on(&stage, "Red"));
+    stage.key("enter");
+    assert_eq!(stage.window.next_work(), None, "it has no name");
+    stage.type_text("  Holiday ");
+    stage.click("Mint");
+    assert!(on(&stage, "Mint") && !on(&stage, "Orange"));
+    stage.click("Save");
+    stage.click("Save");
+    assert_eq!(stage.window.next_work(), put(None, "Holiday", 0x63e6be));
+    assert_eq!(stage.window.next_work(), None, "once");
+    let why = "A tag named “Holiday” already exists.";
+    kept(&mut stage, Some(why));
+    assert!(stage.has_text(why));
+    stage.click("Save");
+    assert_eq!(stage.window.next_work(), put(None, "Holiday", 0x63e6be));
+    stage.set_tags(&[]);
+    kept(&mut stage, None);
+    assert!(stage.node(Role::Group, "Later").is_some(), "the list again");
+    kept(&mut stage, Some(why));
+    assert!(stage.has_text(why));
+    stage.click("Done");
+    assert!(!is_editing(&stage));
+    kept(&mut stage, None);
+}
+
+#[test]
+fn a_tag_is_changed_and_one_that_files_have_goes_after_a_question() {
+    let mut stage = Stage::new(Mode::List);
+    stage.set_tags(&[
+        ("/home", "a.jpg", &["Red", "Blue"]),
+        ("/home", "b.txt", &["Red"]),
+    ]);
+    stage.key_with("p", COMMAND);
+    stage.type_text("edit tags");
+    stage.key("enter");
+    while stage.window.next_work().is_some() {}
+    assert!(stage.has_text("2 files") && stage.has_text("1 file"));
+    stage.click("Change Red");
+    stage.key("escape");
+    stage.click("Change Red");
+    stage.type_text("Hot");
+    stage.click("Save");
+    let work = stage.window.next_work();
+    assert!(matches!(work, Some(Work::PutTag { before: Some(red), .. }) if red == "Red"));
+    kept(&mut stage, None);
+
+    stage.click("Remove Gray");
+    let gone = |name: &str| Some(Work::DropTag(name.into()));
+    assert_eq!(stage.window.next_work(), gone("Gray"), "no file has it");
+    stage.click("Remove Red");
+    assert_eq!(stage.window.next_work(), None);
+    assert!(stage.has_text("Delete the tag “Red”?"));
+    assert!(stage.has_text("2 files lose it. The files themselves stay."));
+    stage.click("Cancel");
+    stage.click("Remove Red");
+    stage.click("Delete");
+    stage.click("Delete");
+    assert_eq!(stage.window.next_work(), gone("Red"));
+    assert_eq!(stage.window.next_work(), None, "once");
+    kept(&mut stage, Some("The disk is full"));
+    assert!(stage.has_text("The disk is full"));
+    stage.click("Delete");
+    assert_eq!(stage.window.next_work(), gone("Red"));
+    kept(&mut stage, None);
+    stage.window.set_tags(&mut stage.ui, Tags::default());
+    stage.frame();
+    assert!(stage.has_text("There are no tags."));
+    stage.key("escape");
+    assert!(!is_editing(&stage));
+}
+
+#[test]
+fn the_menu_of_a_tag_in_the_sidebar_changes_only_that_one() {
+    let mut stage = Stage::new(Mode::List);
+    stage.set_tags(&[("/home", "a.jpg", &["Green"])]);
+    let place = SidebarPlace {
+        kind: PlaceKind::Tag(0x00ff00),
+        label: "Green".into(),
+        path: "tag:Green".into(),
+        note: String::new(),
+        room: None,
+        pinned: false,
+    };
+    let group = PlaceGroup {
+        title: "Tags".into(),
+        places: vec![place],
+    };
+    stage.window.set_places(&mut stage.ui, vec![group]);
+    stage.frame();
+    let menu = |stage: &mut Stage, item: &str| {
+        let green = stage.button("Green").bounds.center();
+        stage.press_with(PointerButton::Secondary, green);
+        stage.choose(item);
+    };
+    menu(&mut stage, "Change…");
+    stage.click("Save");
+    let same = put(Some("Green"), "Green", 0x00ff00);
+    assert_eq!(stage.window.next_work(), same, "its colour stays");
+    kept(&mut stage, None);
+    assert!(!is_editing(&stage));
+    menu(&mut stage, "Delete…");
+    assert!(stage.has_text("1 file loses it. The file itself stays."));
+    stage.key("escape");
+    assert!(!is_editing(&stage));
+}
+
+#[test]
+fn a_tag_that_is_renamed_takes_its_tabs_and_the_way_back_along() {
+    let mut stage = Stage::red(&[("/x", &["a.txt"])]);
+    stage.window.visit("/home");
+    stage.settle();
+    stage.window.tag_renamed(&mut stage.ui, "Red", "Hot");
+    assert_eq!(stage.window.path(), Some("/home"));
+    let back = stage.button("Back").bounds.center();
+    stage.press(back);
+    stage.ui.dispatch(Event::MouseUp { pos: back });
+    stage.frame();
+    let request = stage.window.next_list().expect("it goes back");
+    assert_eq!(request.place, Place::At("tag:Hot".into()));
+}
+
+#[test]
 fn the_keyboard_goes_through_the_tags() {
     let mut stage = Stage::new(Mode::List);
     stage.set_tags(&[]);

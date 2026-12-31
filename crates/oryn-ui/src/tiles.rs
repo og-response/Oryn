@@ -32,6 +32,7 @@ const DOTS: usize = 4;
 pub(crate) struct Tiles {
     kit: Kit,
     slots: Slots,
+    grip: Grip,
     grid: VirtualGrid<Tile>,
     layout: Mode,
     selected: Color,
@@ -69,6 +70,7 @@ impl Tiles {
         parent: NodeId,
         index: usize,
         beside: &Rc<Cell<bool>>,
+        grip: &Grip,
     ) -> Tiles {
         let slots = Slots::default();
         ui.insert(parent, index, Tiles::el(&kit, &slots, beside));
@@ -81,6 +83,7 @@ impl Tiles {
             roomy: true,
             kit,
             slots,
+            grip: grip.clone(),
             grid,
         }
     }
@@ -344,10 +347,11 @@ impl Tiles {
     ) -> bool {
         let date = self.has_dates().then_some(self.date);
         let (kit, selected, places) = (&self.kit, self.selected, self.places);
+        let grip = &self.grip;
         let layout = self.layout;
         let filled = self.grid.update(
             ui,
-            &mut |_| Tile::new(kit, view, layout, date, places),
+            &mut |_| Tile::new((kit, grip), view, layout, date, places),
             &mut |ui, cell| {
                 fill(ui, cell, kit, open, pictures);
                 show_tags(ui, cell, kit, open, tags);
@@ -404,7 +408,7 @@ fn thumb(size: f32) -> Frame {
 
 impl Tile {
     fn new(
-        kit: &Kit,
+        (kit, grip): (&Kit, &Grip),
         view: &FileView,
         layout: Mode,
         date_width: Option<f32>,
@@ -507,13 +511,11 @@ impl Tile {
                         .child(in_tile(place).text_size(SMALL).line_height(PLACE)),
                 }),
         };
-        let grip = Grip::default();
-        let el = grip.on(el, &kit.inbox);
         let el = takes_files(el, &kit.inbox, |ui, tile| Goal::Files {
             list: list_of(ui, tile),
             tile: Some(tile),
         });
-        let el = el.on_press(presses(kit, grip, |ui, tile| {
+        let el = el.on_press(presses(kit, grip.clone(), |ui, tile| {
             (list_of(ui, tile), Some(tile))
         }));
         (el, tile)

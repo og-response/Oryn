@@ -25,6 +25,7 @@ use crate::settings::{Comparer, Setting, Turn};
 use crate::settings_panel::Section;
 use crate::shortcuts::Keymap;
 use crate::shortcuts_dialog::ShortcutEdit;
+use crate::tags_dialog::TagEdit;
 use crate::utility::Press;
 use crate::view::{Mode, RowHeight};
 use crate::work::Choice;
@@ -89,6 +90,7 @@ pub(crate) enum Message {
         press: PressEvent,
         held: bool,
     },
+    Grab,
     /// The button was let go where it was pressed.
     Release,
     /// The files that a press took hold of are dragged, and are here now.
@@ -173,6 +175,11 @@ pub(crate) enum Message {
     ShowTroubles,
     /// Stop what the host does.
     Stop,
+    Pause(bool),
+    PauseWork(u64, bool),
+    StopWork(u64),
+    ShowWorks,
+    TryAgain,
     /// Go on with the update of Oryn.
     Update,
     /// What stands in a field of the dialog changed.
@@ -230,6 +237,7 @@ pub(crate) enum Message {
     Shortcut(ShortcutEdit),
     OpenOwnCommands,
     Program(ProgramEdit),
+    EditTags(TagEdit),
     Checksums,
     FindDuplicates,
     FindEmptyFolders,
@@ -286,6 +294,7 @@ impl Message {
                 | Message::Properties
                 | Message::Undo
                 | Message::UndoThis
+                | Message::TryAgain
                 | Message::ChooseTags
                 | Message::Run(_)
         )
@@ -294,7 +303,7 @@ impl Message {
     pub fn works_in_archive(&self) -> bool {
         match self {
             Message::Copy { moves } | Message::Send { moves } => !moves,
-            Message::Undo | Message::UndoThis => true,
+            Message::Undo | Message::UndoThis | Message::TryAgain => true,
             Message::OpenTags(_) | Message::ToggleTag(_) | Message::ToggleFavourite(None) => false,
             Message::CompareFiles | Message::OpenSearch => false,
             Message::Checksums | Message::FindDuplicates | Message::FindEmptyFolders => false,
@@ -315,11 +324,16 @@ impl Message {
     pub fn is_new(&self) -> bool {
         !matches!(
             self,
-            Message::Release
+            Message::Grab
+                | Message::Release
                 | Message::Carry(_)
                 | Message::CarryOut
                 | Message::Over(_)
                 | Message::ShowTroubles
+                | Message::Pause(_)
+                | Message::PauseWork(..)
+                | Message::StopWork(_)
+                | Message::ShowWorks
                 | Message::TerminalEnded(_)
         )
     }

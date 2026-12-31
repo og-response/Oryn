@@ -30,7 +30,8 @@ use crate::spares::What;
 use crate::status::Offers;
 use crate::troubles::TroublesDialog;
 use crate::utility::{JobRequest, Press};
-use crate::work::{Clashes, FoundPath, Outcome, Selected, Troubles, Work};
+use crate::work::{Again, Clashes, FoundPath, Outcome, Running, Selected, Troubles, Work};
+use crate::works_dialog::WorksDialog;
 
 /// The most files that open at once: each may bring a window.
 const OPEN: usize = 20;
@@ -43,6 +44,8 @@ pub(super) struct Jobs {
     asked: std::collections::VecDeque<Work>,
     /// What the host is at.
     doing: Option<String>,
+    paused: bool,
+    works: Vec<Running>,
     /// What there is to say besides, until the user goes on. It stands above
     /// the work that goes on.
     said: Option<String>,
@@ -50,6 +53,7 @@ pub(super) struct Jobs {
     done: Option<Outcome>,
     /// What the button Undo takes back.
     undo: Option<u64>,
+    again: Option<Again>,
     /// What the button Show all lists.
     troubles: Troubles,
     /// The new files, to select once their folder is listed with them.
@@ -96,6 +100,10 @@ impl Jobs {
         let told = if hidden { 0 } else { 1 };
         Offers {
             stop: self.doing.is_some(),
+            works: self.works.len() > 1,
+            pause: self.doing.is_some() && !self.paused && self.works.len() < 2,
+            go_on: self.doing.is_some() && self.paused && self.works.len() < 2,
+            again: !hidden && done.is_some() && self.again.is_some(),
             undo: !hidden && done.is_some_and(|done| done.undo.is_some()),
             troubles: done.is_some() && self.troubles.count > told,
         }
@@ -127,6 +135,30 @@ impl Window {
     /// stands until [`Window::worked`], with a button that stops it.
     pub fn working(&mut self, ui: &mut Ui, words: impl Into<String>) {
         self.jobs.doing = Some(words.into());
+        self.jobs.paused = false;
+        self.show_status(ui);
+    }
+
+    pub fn set_works(&mut self, ui: &mut Ui, works: Vec<Running>) {
+        self.jobs.works = works;
+        if self.jobs.works.is_empty() {
+            self.close_works(ui);
+        } else if let Some(Dialog::Works(dialog)) = &mut self.jobs.dialog {
+            dialog.show(ui, &self.jobs.works);
+        }
+        self.show_status(ui);
+    }
+
+    fn close_works(&mut self, ui: &mut Ui) {
+        if matches!(self.jobs.dialog, Some(Dialog::Works(_))) {
+            self.close_dialog(ui);
+            self.ask_next(ui);
+        }
+    }
+
+    pub fn paused(&mut self, ui: &mut Ui, words: impl Into<String>) {
+        self.jobs.doing = Some(words.into());
+        self.jobs.paused = true;
         self.show_status(ui);
     }
 
@@ -141,6 +173,7 @@ impl Window {
         self.jobs.made = outcome.made.clone();
         self.jobs.undo = outcome.undo;
         self.follow(&std::mem::take(&mut outcome.went));
+        self.jobs.again = outcome.again.take();
         self.jobs.troubles = std::mem::take(&mut outcome.troubles);
         self.jobs.done = Some(outcome);
         self.list_made();
@@ -160,6 +193,7 @@ impl Window {
     pub fn ask(&mut self, ui: &mut Ui, clashes: Clashes) {
         self.hear(ui);
         self.jobs.clashes = Some(clashes);
+        self.close_works(ui);
         self.ask_next(ui);
     }
 
@@ -343,6 +377,14 @@ impl Window {
             Message::Undo => Work::Undo(None),
             Message::UndoThis => Work::Undo(self.jobs.undo),
             Message::Stop => Work::Stop,
+            Message::PauseWork(job, on) => Work::PauseWork(job, on),
+            Message::StopWork(job) => Work::StopWork(job),
+            Message::ShowWorks => return self.list_works(ui),
+            Message::Pause(on) => Work::Pause(on),
+            Message::TryAgain => match self.jobs.again.take() {
+                Some(again) => Work::Again(again),
+                None => return,
+            },
             Message::Update => Work::Update,
             Message::Confirm => return self.confirm(ui),
             Message::Cancel => return self.cancel(ui),
@@ -605,6 +647,11 @@ impl Window {
         }
     }
 
+    fn list_works(&mut self, ui: &mut Ui) {
+        let dialog = WorksDialog::open(ui, &self.parts.kit, &self.jobs.works);
+        self.jobs.dialog = Some(Dialog::Works(dialog));
+    }
+
     fn list_troubles(&mut self, ui: &mut Ui) {
         let troubles = self.jobs.troubles.clone();
         let dialog = TroublesDialog::open(ui, &self.parts.kit, troubles);
@@ -662,6 +709,11 @@ impl Window {
                 let work = dialog.edit(ui, edit);
                 self.jobs.asked.extend(work);
             }
+            (Some(Dialog::Tags(dialog)), Message::Retype) => dialog.retype(ui),
+            (Some(Dialog::Tags(dialog)), Message::EditTags(edit)) => {
+                let work = dialog.edit(ui, edit);
+                self.jobs.asked.extend(work);
+            }
             _ => {}
         }
     }
@@ -707,7 +759,12 @@ impl Window {
                 Ok(Some(work)) => return self.jobs.asked.push_back(work),
                 done => done,
             },
-            Some(Dialog::Troubles(_)) => Ok(None),
+            Some(Dialog::Tags(dialog)) => match dialog.work(ui) {
+                Ok(Some(work)) => return self.jobs.asked.push_back(work),
+                Ok(None) => Ok(None),
+                Err(()) => return,
+            },
+            Some(Dialog::Troubles(_) | Dialog::Works(_)) => Ok(None),
             // It stays open until the host says that it can be done.
             Some(Dialog::Search(dialog)) => {
                 self.jobs.ticket += 1;

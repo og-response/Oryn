@@ -12,8 +12,11 @@ use crate::dialog::{button, title, typed};
 use crate::icons::Glyph;
 use crate::kit::{Kit, SMALL, Switch, at, show};
 use crate::message::Message;
-use crate::settings::{Comparer, Removal, Scale, Setting, Settings, ToolbarPlace, Turn};
+use crate::settings::{
+    Comparer, Removal, Scale, Setting, Settings, SpeedLimit, ToolbarPlace, Turn,
+};
 use crate::sidebar::SideGroup;
+use crate::spring::Spring;
 use crate::system::trash;
 use crate::theme::{Accent, Theme};
 use crate::view::FoldersFirst;
@@ -42,6 +45,20 @@ const FOLDERS_CHOICES: [(&str, FoldersFirst); 3] = [
 
 const REMOVAL: &str = later!("When you delete files");
 const REMOVAL_ABOUT: &str = later!("Before files are deleted for good, Oryn always asks.");
+
+const SPRING: &str = later!("Open folders while dragging");
+const SPRING_ABOUT: &str =
+    later!("When files are held over a folder, so that they can go into one inside it.");
+
+const CHECK_COPIES: &str = later!("Check copies");
+const CHECK_COPIES_ABOUT: &str = later!(
+    "Reads each copy again and compares it with the original. Copying takes longer. \
+    A copy that differs is removed."
+);
+
+const LIMIT: &str = later!("Copy speed");
+const LIMIT_ABOUT: &str =
+    later!("For all copies to another disk or a server together, so that others can use it too.");
 
 const UPDATES: &str = later!("Look for updates");
 const UPDATES_ON: &str = later!("When Oryn starts, and every four hours while it is open.");
@@ -77,7 +94,6 @@ const OWN_ABOUT: &str = later!("Programs to start with the selected files.");
 const GROUPS_ABOUT: &str = later!("In the sidebar.");
 
 const MENU: f32 = 200.;
-const SWATCH: f32 = 26.;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Section {
@@ -143,6 +159,8 @@ pub(crate) struct SettingsPanel {
     scale: Choice<Scale>,
     folders: Choice<FoldersFirst>,
     removal: Choice<Removal>,
+    spring: Choice<Spring>,
+    limit: Choice<SpeedLimit>,
     compare: Compare,
     position: Choice<ToolbarPlace>,
     switches: Vec<(Turn, Switch)>,
@@ -175,6 +193,8 @@ impl SettingsPanel {
             scale: Choice::default(),
             folders: Choice::default(),
             removal: Choice::default(),
+            spring: Choice::default(),
+            limit: Choice::default(),
             compare: Compare::default(),
             position: Choice::default(),
             switches: Vec::new(),
@@ -294,7 +314,10 @@ impl SettingsPanel {
                     .child(self.folders.el()),
                 option(kit, translated(REMOVAL), translated(REMOVAL_ABOUT))
                     .child(self.removal.el()),
+                option(kit, translated(SPRING), translated(SPRING_ABOUT)).child(self.spring.el()),
                 self.switch(kit, Turn::FolderSizes, FOLDER_SIZES, FOLDER_SIZES_ABOUT),
+                self.switch(kit, Turn::CheckCopies, CHECK_COPIES, CHECK_COPIES_ABOUT),
+                option(kit, translated(LIMIT), translated(LIMIT_ABOUT)).child(self.limit.el()),
             ],
             Section::Bars => {
                 let groups = SideGroup::ALL;
@@ -348,17 +371,9 @@ impl SettingsPanel {
     fn colours(&self, kit: &Kit) -> El {
         let swatches = Accent::ALL.into_iter().zip(&self.swatches);
         let swatches = swatches.map(|(accent, slot)| {
-            kit.control(accent.label(), Message::Set(Setting::Accent(accent)))
+            let message = Message::Set(Setting::Accent(accent));
+            kit.swatch(accent.label(), accent.swatch(), message)
                 .slot(slot)
-                .size(SWATCH)
-                .rounded_full()
-                .border(3.)
-                .border_color(kit.colors.panel)
-                .bg(accent.swatch())
-                .hover_bg(accent.swatch())
-                .focus_ring(kit.colors.accent, 2., 2.)
-                .justify_center()
-                .text_color(Color::WHITE)
         });
         let swatches = div()
             .role(Role::Group)
@@ -442,13 +457,7 @@ impl SettingsPanel {
         );
         self.accent = settings.accent;
         for (accent, slot) in Accent::ALL.into_iter().zip(&self.swatches) {
-            let on = accent == settings.accent;
-            ui.set_access(at(slot), |a| a.value = AccessValue::Toggled(on));
-            let ring = match on {
-                true => self.kit.colors.text,
-                false => self.kit.colors.panel,
-            };
-            ui.set_paint(at(slot), |p| p.border_color = ring);
+            (self.kit).choose_swatch(ui, at(slot), accent == settings.accent);
         }
         let scales = Scale::ALL.map(|scale| (format!("{} %", scale.percent()), scale));
         let scales: Vec<_> = scales
@@ -488,6 +497,28 @@ impl SettingsPanel {
             settings.removal,
             menu(REMOVAL, REMOVAL_ABOUT, 236.),
             |removal| Message::Set(Setting::Removal(removal)),
+        );
+        self.spring.show(
+            ui,
+            &self.kit,
+            &Spring::ALL.map(|(name, spring)| (translated(name), spring)),
+            settings.spring,
+            menu(SPRING, SPRING_ABOUT, 200.),
+            |spring| Message::Set(Setting::Spring(spring)),
+        );
+        let mut limits = SpeedLimit::ALL.to_vec();
+        if !limits.contains(&settings.limit) {
+            limits.push(settings.limit);
+        }
+        let words: Vec<String> = limits.iter().map(|limit| limit.words()).collect();
+        let limits: Vec<_> = words.iter().map(String::as_str).zip(limits).collect();
+        self.limit.show(
+            ui,
+            &self.kit,
+            &limits,
+            settings.limit,
+            menu(LIMIT, LIMIT_ABOUT, 200.),
+            |limit| Message::Set(Setting::Limit(limit)),
         );
     }
 

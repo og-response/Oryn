@@ -14,6 +14,7 @@ use crate::seal::{Seal, Unseal};
 use crate::search::Search;
 use crate::settings::Setting;
 use crate::shortcuts::ShortcutChange;
+use crate::tags::Tag;
 use crate::utility::{Bring, Rewrite, Spares, Sum};
 
 /// Files and folders of one folder, by their names. Those of more than one have
@@ -144,6 +145,11 @@ pub enum Work {
         search: SavedSearch,
     },
     DropSearch(String),
+    PutTag {
+        before: Option<String>,
+        tag: Tag,
+    },
+    DropTag(String),
     /// Run the command of the user with this name.
     Run {
         name: String,
@@ -237,6 +243,10 @@ pub enum Work {
     FindComparers,
     /// Stop what is being done.
     Stop,
+    Pause(bool),
+    PauseWork(u64, bool),
+    StopWork(u64),
+    Again(Again),
     /// The answer to [`Window::ask`]: what to do with each of the files, or
     /// None to leave them all.
     ///
@@ -295,6 +305,9 @@ impl Work {
             | Work::Pin { .. }
             | Work::Set(_)
             | Work::Stop
+            | Work::Pause(_)
+            | Work::PauseWork(..)
+            | Work::StopWork(_)
             | Work::Settle(_)
             | Work::Update
             | Work::Quit
@@ -306,7 +319,10 @@ impl Work {
             | Work::DropCommand(_)
             | Work::PutSearch { .. }
             | Work::DropSearch(_)
+            | Work::PutTag { .. }
+            | Work::DropTag(_)
             | Work::StopRun(_) => true,
+            Work::Again(again) => again.to.is_absolute(),
             Work::Run { at, .. } => at.folder.is_absolute(),
         }
     }
@@ -338,6 +354,7 @@ pub struct Outcome {
     /// What could not be done. The words name the first of it.
     pub troubles: Troubles,
     pub went: Vec<Went>,
+    pub again: Option<Again>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -345,6 +362,28 @@ pub struct Went {
     pub from: PathBuf,
     pub to: PathBuf,
     pub thrown: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Running {
+    pub job: u64,
+    pub words: String,
+    pub files: String,
+    pub stage: Phase,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Phase {
+    Runs,
+    Paused,
+    Waits,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Again {
+    pub files: Vec<PathBuf>,
+    pub to: PathBuf,
+    pub moves: bool,
 }
 
 /// Files that something could not be done with.

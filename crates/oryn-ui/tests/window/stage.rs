@@ -171,6 +171,11 @@ impl Stage {
         self.ui.prepare();
     }
 
+    pub fn wait(&mut self, ms: u64) {
+        self.time += Duration::from_millis(ms);
+        self.settle();
+    }
+
     /// Runs frames until every folder that was asked for is listed.
     pub fn settle(&mut self) {
         self.frame();

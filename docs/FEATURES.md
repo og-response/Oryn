@@ -25,7 +25,7 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 - Oryn speaks English and Russian. It takes the language of the system, or the one you choose with Language in Settings, and changes at once. Counts, sizes and dates are written as the language does.
 - Settings opens with its button in the sidebar or with Ctrl+,. Its sections are on the left. Each option works at once, without a restart, and all are saved in the same `settings.json` as before, so what you chose in the old window still counts.
   - Appearance has Language, Theme (as the system, light or dark), Colour, and Size, from 80 % to 150 %, which makes the whole window smaller or larger. A terminal that runs takes the new colours too.
-  - Files has Folders first (always, except when sorted by date, or never), When you delete files (move them to the Trash, ask before that, or delete them permanently) and Always count folder sizes. Before files are deleted permanently, Oryn always asks.
+  - Files has Folders first (always, except when sorted by date, or never), When you delete files (move them to the Trash, ask before that, or delete them permanently), Open folders while dragging (after 0.4, 0.7 or 1.2 seconds, or never), Always count folder sizes, Check copies and Copy speed. Before files are deleted permanently, Oryn always asks.
   - Sidebar and toolbar hides and shows Favourites, the disks, the saved searches and the tags, and has the position of the toolbar, Show shortcuts, and Path bar in each pane. While the disks are hidden, Oryn does not look at them.
   - Programs and keys has Compare files with, [Keyboard shortcuts and Your own commands](#commands-and-keys).
   - Updates has Look for updates.
@@ -80,6 +80,7 @@ Ctrl+3, or Columns in the View panel, shows each folder on the way to the open o
 - Copy and move with F5 and F6. A small dialog asks for the folder. It starts with the path of the other pane when there are two, or else of the folder you are in, so Enter is enough or you type another path. `~` stands for your home folder. Choose… opens the folder dialog of the system. A path that is no folder is told, and nothing is copied or made.
 - Copy and move with Ctrl+C, Ctrl+X and Ctrl+V, also between Oryn and other apps. What was cut in another app is copied and stays there.
 - Drag files to a folder, to the other pane, to a place in the sidebar or to a folder of the path at the top. A drag copies, and with Shift it moves. While you drag, a label at the pointer says what will happen, and a frame shows where. Escape ends the drag, also outside of the window. Files dragged in from another app are copied.
+- Hold the files over a folder for a moment, and it opens, so that they can go into a folder inside it. This works in all three views, in the sidebar, in the path at the top and in the other pane, also for files from another app. The folder stays open after the drag. Settings has how long it takes, and can turn it off.
 - Drag files out of the window to other apps, such as the file manager, a browser or a mail app. The other app gets a copy, or on Windows and Linux makes a link if it prefers that. Oryn never offers to move them, so they stay where they are. A file that is gone by then is left out. If you come back over the window, the drag goes on inside Oryn. On Wayland, files go out past the edge of the window, and not where another window covers it.
 - Rename one file or several with a preview, make folders, and put files in the Trash, which is the Recycle Bin on Windows.
 - Enter on an archive opens it like a folder: ZIP, 7z, TAR, TAR.GZ, TAR.BZ2, TAR.XZ and TAR.ZST. The files in it open, show in Quick View, and are copied out with copy and paste, with Copy to… or by dragging them. A file that opens from an archive is a copy that can only be read, so changes to it are not lost unnoticed. Nothing in an archive is changed, and an archive in an archive opens in its own program. Names that lead out of the archive are not shown. The files of a ZIP with a password are listed, but cannot be opened yet.
@@ -98,10 +99,12 @@ Ctrl+3, or Columns in the View panel, shows each folder on the way to the open o
 - Compare files, in the menu of a file, says whether two files are the same, and opens them in another program when they differ. See [below](#comparing-two-files).
 - Ctrl+Z takes back each of these: copy, move, rename, new folder, extract, compress, encrypt, decrypt and Trash.
 - A name that is taken is never replaced without asking, and a replaced file goes to the Trash.
-- When something cannot be done with some of the files, the row at the bottom names the first of them and why. Show all lists each one with its reason.
-- Work on files runs in the background and can be stopped. Oryn asks first when you quit while it still works on files.
+- When something cannot be done with some of the files, the row at the bottom names the first of them and why. Show all lists each one with its reason. Try again copies or moves only those that failed.
+- Work on files runs in the background and can be stopped. Pause holds it until Continue, and lets other copies on the same disk go first. Oryn asks first when you quit while it still works on files.
 - On Windows and Linux the small files of a folder are copied several at a time where both disks are SSDs or on the network. A copy is done when the system has all of it, which may write it to the disk a little later, so let the system eject a USB stick before you pull it out. When files are moved to another disk, Oryn waits until they are on it before it removes the originals.
-- Small work does not wait for a large copy: folders are made, files are renamed, moved on the same disk, deleted and put in the Trash while the copy goes on. Only work on the same files and folders waits for it. Copies that share a disk go one after the other, and those between other disks go at the same time. The row at the bottom shows the oldest one and how many more there are, and Stop ends the one that it shows.
+- Small work does not wait for a large copy: folders are made, files are renamed, moved on the same disk, deleted and put in the Trash while the copy goes on. Only work on the same files and folders waits for it. Copies that share a disk go one after the other, and those between other disks go at the same time. The row at the bottom shows the oldest one and how many more there are, and Pause and Stop are for the one that it shows. Show all lists all of them, also those that wait, and each can be paused or stopped there.
+- Check copies in Settings reads each copy again from the disk and compares it with the original, byte by byte. A copy that differs is removed, the file that it was to replace comes back, and a file that is moved to another disk stays where it was. It is off at first, as a copy takes about twice as long.
+- Copy speed in Settings holds all copies to another disk or a server to 1, 5, 10, 25, 50 or 100 MB per second together. A change counts at once, also for a copy that runs. Copies on the same disk go as fast as they can.
 - Ctrl+Z takes back the last thing that is done. While a copy that you started after it goes on, Oryn says so and changes nothing.
 
 ## The terminal
@@ -168,7 +171,9 @@ Tags… in the menu of the files opens a small panel with every tag and its colo
 - In such a list a file can do what it can in its own folder. Nothing can be pasted or dropped into the list itself.
 - A file keeps its tags when Oryn renames or moves it, and so does all that is in a folder. Ctrl+Z brings them back with it, and also those of a file that was replaced. A copy starts without tags, and one that replaces a file has the tags of that file. When another program moves a file, its tags stay behind.
 - Tags are saved in the same `tags.json` and `tag_defs.json` as before, so those that you gave in the old window are still there. Each change reads the file again first, so two open windows keep the changes of both. If the tags cannot be saved, Oryn says so.
-- There are no tags on servers yet, and tags cannot be made, renamed or removed here yet. The tags of Finder are others.
+- Edit tags…, at the bottom of the panel and in the list of Ctrl+P, lists all tags with how many files have each. There a tag is made, gets another name or one of twelve colours, or is deleted. The menu of a tag in the sidebar does the last two for that one.
+- A tag with another name stays on its files, and an open list of its files goes along. Deleting a tag that files have asks first and says how many lose it; the files themselves stay. There can be up to 30 tags, and two cannot differ only in capital letters.
+- There are no tags on servers yet. The tags of Finder are others.
 
 ## Checksums
 
@@ -260,6 +265,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), archives with a password, some tools, checking files after a copy, a limit on the speed of copies, F4 for the editor, and making and changing tags.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), archives with a password, some tools, and F4 for the editor.
 
 Your settings, tags, favourites and saved servers stay on the disk.

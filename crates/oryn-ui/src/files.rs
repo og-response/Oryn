@@ -6,7 +6,7 @@ use organza::{AccessValue, Color, Corners, El, NodeId, Role, ScrollMetrics, Slot
 use organza_files::SortKey;
 use oryn_words::{later, tr, translated};
 
-use crate::carry::{Goal, takes_files};
+use crate::carry::{Goal, Grip, takes_files};
 use crate::details::Details;
 use crate::header::Look;
 use crate::kit::{Kit, SMALL, at, show};
@@ -51,6 +51,7 @@ struct Slots {
     date: Slot,
     place: Slot,
     strip: Slot,
+    grip: Grip,
 }
 
 impl Files {
@@ -60,7 +61,14 @@ impl Files {
         let (here, facts) = (Here::default(), Details::new(kit.clone()));
         let el = Files::el(&kit, &slots, &here, &path, &facts);
         ui.insert(parent, index, el);
-        let mut tiles = Tiles::mount(ui, kit.clone(), at(&slots.strip), 0, &slots.beside);
+        let mut tiles = Tiles::mount(
+            ui,
+            kit.clone(),
+            at(&slots.strip),
+            0,
+            &slots.beside,
+            &slots.grip,
+        );
         tiles.select_with(kit.colors.selected);
         here.set(Some(tiles.list()));
         Files {
@@ -157,6 +165,7 @@ impl Files {
             .flex_row()
             .overflow_x_scroll()
             .child(facts.el().hidden());
+        let strip = slots.grip.on(strip, &kit.inbox);
         let files = div()
             .flex_1()
             .min_h_0()
@@ -272,7 +281,14 @@ impl Files {
 
     pub fn add_column(&self, ui: &mut Ui, index: usize, view: &FileView) -> Tiles {
         let strip = at(&self.slots.strip);
-        let mut tiles = Tiles::mount(ui, self.kit.clone(), strip, index, &self.slots.beside);
+        let mut tiles = Tiles::mount(
+            ui,
+            self.kit.clone(),
+            strip,
+            index,
+            &self.slots.beside,
+            &self.slots.grip,
+        );
         tiles.restyle(ui, view);
         ui.set_tab_index(tiles.list(), -1);
         tiles
@@ -343,7 +359,11 @@ impl Files {
     }
 
     pub fn has_focus(&self, ui: &Ui) -> bool {
-        let mut up = std::iter::successors(ui.focused(), |&node| ui.parent(node));
+        ui.focused().is_some_and(|node| self.holds(ui, node))
+    }
+
+    pub fn holds(&self, ui: &Ui, node: NodeId) -> bool {
+        let mut up = std::iter::successors(Some(node), |&node| ui.parent(node));
         up.any(|node| node == self.root())
     }
 

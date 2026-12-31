@@ -88,6 +88,9 @@ impl Grip {
             let far = far || (drag.pos.x - from.x).hypot(drag.pos.y - from.y) > FAR;
             let held = drag.phase != DragPhase::End;
             grip.set(held.then_some((from, far)));
+            if drag.phase == DragPhase::Start {
+                return inbox.send(ui, Message::Grab);
+            }
             match (held, far) {
                 (true, true) => inbox.send(ui, Message::Carry(drag.pos)),
                 (false, false) => inbox.send(ui, Message::Release),
@@ -107,10 +110,11 @@ pub(crate) struct Hold {
 
 impl Hold {
     pub fn stays_in(&self, path: &Path) -> bool {
-        let same = |a: &Path, b: &Path| {
-            let folded = |path: &Path| PathBuf::from(folded(&path.to_string_lossy()));
-            folded(a) == folded(b)
-        };
+        let is_there = |path: &Path| same(path, Path::new(&self.files.folder));
+        self.has(path) || !self.files.folder.is_empty() && is_there(path)
+    }
+
+    pub fn has(&self, path: &Path) -> bool {
         if self.files.folder.is_empty() {
             return self.files.paths().iter().any(|file| same(file, path));
         }
@@ -119,8 +123,7 @@ impl Hold {
             let name = folded(&name.to_string_lossy());
             self.files.names.iter().any(|own| folded(own) == name)
         };
-        is_there(path)
-            || path.parent().is_some_and(is_there) && path.file_name().is_some_and(is_one)
+        path.parent().is_some_and(is_there) && path.file_name().is_some_and(is_one)
     }
 }
 
@@ -212,4 +215,9 @@ fn in_sight(ui: &Ui, node: NodeId) -> Option<Rect> {
     let up = std::iter::successors(ui.parent(node), |&node| ui.parent(node));
     let around = up.filter_map(|node| ui.bounds(node));
     Some(around.fold(ui.bounds(node)?, |part, around| part.intersect(&around)))
+}
+
+fn same(a: &Path, b: &Path) -> bool {
+    let folded = |path: &Path| PathBuf::from(folded(&path.to_string_lossy()));
+    folded(a) == folded(b)
 }

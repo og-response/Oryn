@@ -15,11 +15,13 @@ use crate::saved::SaveDialog;
 use crate::search::SearchDialog;
 use crate::send::SendDialog;
 use crate::shortcuts_dialog::ShortcutsDialog;
+use crate::tags_dialog::TagsDialog;
 use crate::theme::DELETE;
 use crate::troubles::TroublesDialog;
 use crate::unsaved::UnsavedDialog;
 use crate::utility::UtilityDialog;
 use crate::window::Unfinished;
+use crate::works_dialog::WorksDialog;
 
 pub(crate) enum Dialog {
     Name(NameDialog),
@@ -32,11 +34,13 @@ pub(crate) enum Dialog {
     Send(SendDialog),
     Properties(Box<PropertiesDialog>),
     Troubles(TroublesDialog),
+    Works(WorksDialog),
     Search(SearchDialog),
     Save(SaveDialog),
     Unsaved(UnsavedDialog),
     Shortcuts(ShortcutsDialog),
     Programs(ProgramsDialog),
+    Tags(TagsDialog),
     Utility(UtilityDialog),
 }
 
@@ -53,12 +57,14 @@ impl Dialog {
             Dialog::Send(dialog) => dialog.node,
             Dialog::Properties(dialog) => dialog.node,
             Dialog::Troubles(dialog) => dialog.node,
+            Dialog::Works(dialog) => dialog.node,
             Dialog::Search(dialog) => dialog.node,
             Dialog::Save(dialog) => dialog.node,
             Dialog::Unsaved(dialog) => dialog.node,
             Dialog::Utility(dialog) => dialog.node(),
             Dialog::Shortcuts(dialog) => dialog.node,
             Dialog::Programs(dialog) => dialog.node,
+            Dialog::Tags(dialog) => dialog.node,
         }
     }
 
@@ -66,6 +72,7 @@ impl Dialog {
         match self {
             Dialog::Shortcuts(dialog) => dialog.goes_back(ui),
             Dialog::Programs(dialog) => dialog.goes_back(ui),
+            Dialog::Tags(dialog) => dialog.goes_back(ui),
             Dialog::Utility(dialog) => dialog.goes_back(ui),
             _ => false,
         }
@@ -80,11 +87,13 @@ impl Dialog {
             | Dialog::Delete(_)
             | Dialog::Send(_)
             | Dialog::Properties(_)
+            | Dialog::Works(_)
             | Dialog::Search(_)
             | Dialog::Save(_)
             | Dialog::Unsaved(_)
             | Dialog::Shortcuts(_)
-            | Dialog::Programs(_) => {}
+            | Dialog::Programs(_)
+            | Dialog::Tags(_) => {}
             Dialog::Rename(dialog) => dialog.settle(ui),
             Dialog::Clash(dialog) => dialog.settle(ui),
             Dialog::Troubles(dialog) => dialog.settle(ui),

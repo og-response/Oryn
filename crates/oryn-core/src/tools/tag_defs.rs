@@ -1,13 +1,10 @@
-use crate::json_store;
+use crate::{file_turn, json_store};
 use oryn_words::tr;
+use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 pub const MAX_TAGS: usize = 30;
-
-pub const SWATCHES: [u32; 12] = [
-    0xff453a, 0xff9f0a, 0xffd60a, 0x34c759, 0x0a84ff, 0xbf5af2, 0x8e8e93, 0xff375f, 0x64d2ff,
-    0x5e5ce6, 0xac8e68, 0x63e6be,
-];
 
 const BUILTIN: [(&str, u32); 7] = [
     ("Red", 0xff453a),
@@ -52,11 +49,27 @@ impl TagDefs {
     }
 
     pub fn load_from(path: &Path) -> Self {
-        json_store::load::<Self>(path, |defs| !defs.list.is_empty()).unwrap_or_default()
+        json_store::load::<Self>(path, |_| true).unwrap_or_default()
     }
 
     pub fn save_to(&self, path: &Path) -> std::io::Result<()> {
         json_store::save(path, self)
+    }
+
+    pub fn change<T>(
+        file: &Path,
+        change: impl FnOnce(&mut Self) -> Result<T, String>,
+    ) -> io::Result<Result<T, String>> {
+        static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+        let _one_at_a_time = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+        let _turn = file_turn::wait(file)?;
+        let mut defs = json_store::read::<Self>(file, |_| true)?.unwrap_or_default();
+        let before = defs.clone();
+        let done = change(&mut defs);
+        if done.is_ok() && defs != before {
+            defs.save_to(file)?;
+        }
+        Ok(done)
     }
 
     pub fn load() -> Self {
@@ -158,17 +171,6 @@ mod tests {
         assert_eq!(d.color("Blue"), Some(0x0a84ff));
         assert_eq!(d.color("Purple"), Some(0xbf5af2));
         assert_eq!(d.color("Gray"), Some(0x8e8e93));
-    }
-
-    #[test]
-    fn swatches_are_twelve_distinct_colours() {
-        let mut seen = SWATCHES.to_vec();
-        seen.sort_unstable();
-        seen.dedup();
-        assert_eq!(seen.len(), 12);
-        for c in [0xff375f, 0x64d2ff, 0x5e5ce6, 0xac8e68, 0x63e6be] {
-            assert!(SWATCHES.contains(&c));
-        }
     }
 
     #[test]
@@ -296,6 +298,37 @@ mod tests {
             fs::read_to_string(tmp.path().join("tag_defs.json.bad")).unwrap(),
             "{ not json"
         );
+    }
+
+    #[test]
+    fn a_change_keeps_what_another_window_made_and_one_that_fails_writes_nothing() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("tag_defs.json");
+        let clash = TagDefs::change(&file, |defs| defs.add("red", 1)).unwrap();
+        assert!(clash.is_err() && !file.exists());
+        TagDefs::change(&file, |defs| defs.add("Mine", 1))
+            .unwrap()
+            .unwrap();
+        TagDefs::change(&file, |defs| defs.add("Other", 2))
+            .unwrap()
+            .unwrap();
+        let defs = TagDefs::load_from(&file);
+        assert_eq!(
+            (defs.color("Mine"), defs.color("Other")),
+            (Some(1), Some(2))
+        );
+    }
+
+    #[test]
+    fn a_user_can_have_no_tags_at_all() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("tag_defs.json");
+        let clear = |defs: &mut TagDefs| {
+            defs.list.clear();
+            Ok(())
+        };
+        TagDefs::change(&file, clear).unwrap().unwrap();
+        assert_eq!(TagDefs::load_from(&file).list, []);
     }
 
     #[test]

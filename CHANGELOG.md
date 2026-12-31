@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Many pictures can be resized and converted at once again. Resize and convert…, in the menu of pictures, fits PNG, JPEG, WebP, GIF and BMP into a largest size, makes PNG, JPEG or WebP, and removes the place and the camera data. The originals stay, or go to the Trash when they are to be replaced. It works on several cores, can be stopped, and can be taken back with Undo. (#512)
+- Copies can be paused, checked and slowed down again. Pause and Continue are beside Stop, and when there are several, Show all lists them with buttons for each. Check copies in Settings reads each copy again and compares it with the original, and a file that is moved to another disk goes only when its copy is the same. Copy speed sets a limit for copies to other disks and servers. What was chosen in 0.0.22 counts again. (#507)
+- Files that could not be copied or moved can be tried again, with Try again beside the reason. (#507)
+- Folders open again while files are dragged and held over them, in every view, in the sidebar and in the path at the top. How long it takes, or never, is in Settings, and what was chosen in 0.0.22 counts again. (#506)
+- Tags can be made, renamed, given another colour and deleted again, with Edit tags… in the Tags panel and among all commands, or from the menu of a tag in the sidebar. A tag with another name stays on its files, and two open windows keep the changes of both. Deleting a tag that files have asks first.
 - Files and folders can be encrypted again. Encrypt…, in the menu of the files, puts an encrypted copy beside them in the age format, with a passphrase or with public keys of age or SSH. Decrypt…, or Enter on an `.age` file, asks for the passphrase or the private key and tries it before anything is written. The original always stays, a wrong key, a damaged file or a stop leaves nothing behind, and files from 0.0.22 and from the age program open. (#493)
 - The settings of the old window are back, in sections: the theme, the colour, the size of the window, whether folders come first, what happens when files are deleted, and which groups the sidebar has. What was chosen in 0.0.22 counts again. (#506)
 - Files can be changed right in the results of a search again: renamed, also many of several folders at once, copied, moved, compressed, tagged, put in the Trash or deleted, and dragged to any folder in sight. The list follows: a file that is renamed stays under its new name, one that goes leaves the list, and Undo brings it back. Files that have gone since the search leave the list too. (#470)
@@ -50,6 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Folders with many small files are copied faster on Windows and Linux, as several files go at a time. It is done where both disks are SSDs or on the network. On a disk that turns, or one that does not say what it is, files still go one by one.
 
 ### Fixed
+- The Tags panel closes when another folder opens, so a click in it no longer gives a tag to a file of that folder. (#538)
 - The switch that numbers the files in Rename can be seen in the light theme again.
 - The question before Oryn quits is no longer below the window when another dialog is open.
 - Files of 4 GB and more can be put into a ZIP. (#492)

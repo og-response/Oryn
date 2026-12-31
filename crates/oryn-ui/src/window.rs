@@ -1046,6 +1046,7 @@ impl Window {
             Message::InPalette(message) => self.in_palette(ui, message),
             Message::OpenShortcuts => self.open_shortcuts(ui),
             Message::OpenOwnCommands => self.open_programs(ui),
+            Message::EditTags(edit) => self.edit_tags(ui, edit),
             Message::ChooseTags => {
                 let files = ui.bounds(self.pane.files.root()).unwrap_or_default();
                 self.open_tags(ui, files.center());
@@ -1055,6 +1056,7 @@ impl Window {
                 let index = self.pane.files.tiles.tile_at(tile, press.local);
                 self.press(ui, index, press, held);
             }
+            Message::Grab => self.grab(),
             Message::Release => self.release(ui),
             Message::Carry(at) => self.carry(ui, at),
             Message::CarryOut => self.carry_out(ui),
@@ -1496,6 +1498,7 @@ impl Window {
         if !self.is_editing() {
             self.close_quick(ui);
         }
+        self.close_tags(ui);
         self.tabs_moved = true;
         self.show_around(ui);
         self.show_path(ui);
@@ -1670,7 +1673,7 @@ impl App for Window {
         if std::mem::take(&mut self.tabs_moved) {
             self.parts.header.strip.reveal(ui, self.pane.current);
         }
-        self.show_carry(ui);
+        self.show_carry(ui, info.time);
         self.parts.kit.captions.show(ui, ui.window_maximized());
     }
 

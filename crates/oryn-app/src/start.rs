@@ -13,6 +13,7 @@ use oryn_core::media::frames::{FrameStore, system_source};
 use oryn_core::plain_error::plain_error;
 use oryn_core::services::origin::SystemMark;
 use oryn_core::settings::{Settings, ThemeChoice, ToolbarPlace};
+use oryn_core::spring::Delay;
 use oryn_core::thumbs::{CAP_BYTES, Cache};
 use oryn_core::tools::find::{self, FindQuery, Finder};
 use oryn_core::ui::arrange::FoldersOnTop;
@@ -21,11 +22,13 @@ use oryn_ui::host::{
     self, Hunt, KeepFolders, KeepPictures, Look, Newer, Read, Start, SystemShells,
 };
 use oryn_ui::{
-    Accent, FoldersFirst, Hit, Removal, Scale, Search, Searched, Setting, SideGroup, Theme,
+    Accent, FoldersFirst, Hit, Removal, Scale, Search, Searched, Setting, SideGroup, SpeedLimit,
+    Spring, Theme,
 };
 use oryn_words::{Language, tr};
 
 use crate::archives::DiskArchives;
+use crate::checks::DiskChecks;
 use crate::draft;
 use crate::drives::DiskDrives;
 use crate::git::DiskRepositories;
@@ -72,6 +75,14 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
                 (true, true) => Removal::AskThenTrash,
                 (true, false) => Removal::Trash,
             },
+            check_copies: settings.verify_copies,
+            limit: SpeedLimit(settings.speed_limit),
+            spring: match (settings.spring_loading, settings.spring_delay) {
+                (false, _) => Spring::Never,
+                (true, Delay::Short) => Spring::Short,
+                (true, Delay::Normal) => Spring::Normal,
+                (true, Delay::Long) => Spring::Long,
+            },
             hidden_groups: SideGroup::ALL
                 .into_iter()
                 .filter(|group| {
@@ -107,6 +118,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
         utilities: Some(Arc::new(DiskUtilities)),
         seals: Some(Arc::new(AgeSeals::new(SystemMark))),
         drives: Some(Arc::new(DiskDrives)),
+        checks: Some(Arc::new(DiskChecks)),
         parts: Some(Arc::new(DiskParts::new(SystemMark))),
         remakes: Some(Arc::new(DiskRemakes::new(SystemMark))),
         git: Some(Arc::new(DiskRepositories)),
@@ -141,6 +153,17 @@ fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
         Setting::Removal(removal) => {
             Settings::save_confirm_delete(file, *removal == Removal::AskThenTrash)?;
             Settings::save_use_trash(file, true)
+        }
+        Setting::CheckCopies(on) => Settings::save_verify_copies(file, *on),
+        Setting::Limit(limit) => Settings::save_speed_limit(file, limit.0),
+        Setting::Spring(spring) => {
+            let delay = match spring {
+                Spring::Never => None,
+                Spring::Short => Some(Delay::Short),
+                Spring::Normal => Some(Delay::Normal),
+                Spring::Long => Some(Delay::Long),
+            };
+            Settings::save_spring(file, delay)
         }
         Setting::Group(group, shown) => {
             Settings::save_sidebar_hidden(file, group_key(*group), !shown)
@@ -810,6 +833,21 @@ pub(crate) mod tests {
                 Setting::Removal(Removal::Trash),
                 r#"{"confirmDelete":false,"useTrash":true}"#,
             ),
+            (Setting::Spring(Spring::Never), r#"{"springLoading":false}"#),
+            (
+                Setting::Spring(Spring::Short),
+                r#"{"springDelay":"short","springLoading":true}"#,
+            ),
+            (
+                Setting::Spring(Spring::Normal),
+                r#"{"springDelay":"normal","springLoading":true}"#,
+            ),
+            (
+                Setting::Spring(Spring::Long),
+                r#"{"springDelay":"long","springLoading":true}"#,
+            ),
+            (Setting::CheckCopies(true), r#"{"verifyCopies":true}"#),
+            (Setting::Limit(SpeedLimit(25)), r#"{"speedLimit":25}"#),
             (group(false), r#"{"sidebarHidden":["disks"]}"#),
             (group(true), r#"{"sidebarHidden":[]}"#),
         ] {

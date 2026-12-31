@@ -1,11 +1,15 @@
 //! The tags of the files, and the panel that gives them to the selected ones.
 
 use organza::{Point, Ui};
+use oryn_words::tr;
 
 use super::Window;
 use super::pane::Pane;
+use crate::dialog::Dialog;
 use crate::kit::Ticked;
+use crate::message::Message;
 use crate::tags::{Tags, TagsPanel};
+use crate::tags_dialog::{TagEdit, TagsDialog};
 use crate::work::Work;
 
 impl Window {
@@ -17,9 +21,47 @@ impl Window {
                 pane.show_tags(ui, &self.tags);
             }
             self.renew_tags_panel(ui);
+            if let Some(Dialog::Tags(dialog)) = &mut self.jobs.dialog {
+                dialog.show(ui, &self.tags);
+            }
             self.panes_mut().for_each(Pane::tags_changed);
             self.list_again();
             self.list_again_beside();
+        }
+    }
+
+    pub fn tag_kept(&mut self, ui: &mut Ui, trouble: Option<&str>) {
+        self.hear(ui);
+        if let Some(Dialog::Tags(dialog)) = &mut self.jobs.dialog {
+            if dialog.kept(ui, trouble) {
+                self.cancel(ui);
+            }
+        } else if let Some(why) = trouble {
+            self.say(ui, tr!("The tags stay as they were. {why}", why = why));
+        }
+    }
+
+    pub fn tag_renamed(&mut self, ui: &mut Ui, from: &str, to: &str) {
+        for pane in self.panes_mut() {
+            pane.tag_renamed(from, to);
+        }
+        self.show_tabs(ui);
+        self.show_path(ui);
+        let path = self.pane.open().path();
+        self.parts.sidebar.mark(ui, path);
+    }
+
+    pub(super) fn edit_tags(&mut self, ui: &mut Ui, edit: TagEdit) {
+        if self.jobs.dialog.is_none() {
+            self.close_tags(ui);
+            self.close_path(ui);
+            let once = edit != TagEdit::List;
+            let mut dialog = TagsDialog::open(ui, &self.parts.kit, self.tags.clone(), once);
+            let work = dialog.edit(ui, edit);
+            self.jobs.dialog = Some(Dialog::Tags(dialog));
+            work.into_iter().for_each(|work| self.jobs.ask(work));
+        } else {
+            self.work(ui, Message::EditTags(edit));
         }
     }
 

@@ -53,12 +53,14 @@ mod sidebar;
 mod sizes;
 mod space;
 mod spares;
+mod spring;
 mod status;
 mod strip;
 mod sums;
 mod symbol;
 mod system;
 mod tags;
+mod tags_dialog;
 mod terminal;
 mod theme;
 mod tiles;
@@ -71,6 +73,7 @@ mod utility;
 mod view;
 mod window;
 mod work;
+mod works_dialog;
 
 pub use contents::{
     Contents, Draft, EditRequest, EditTask, Edited, Film, Found, Heard, Line, PageRequest, Pages,
@@ -95,9 +98,10 @@ pub use rights::{Change, HIDDEN, READ_ONLY, Rights, RightsKind};
 pub use saved::{KnownSearch, SavedSearch};
 pub use seal::{KeyKind, Seal, Secret, Unseal};
 pub use search::{Hit, Search, Searched};
-pub use settings::{Comparer, Removal, Scale, Setting, Settings, ToolbarPlace};
+pub use settings::{Comparer, Removal, Scale, Setting, Settings, SpeedLimit, ToolbarPlace};
 pub use shortcuts::{ShortcutChange, Shortcuts};
 pub use sidebar::{PlaceGroup, PlaceKind, SideGroup, SidebarPlace};
+pub use spring::Spring;
 pub use sums::is_sum_list;
 pub use tags::{Tag, Tags};
 pub use terminal::{Order, Shell, Shells};
@@ -111,5 +115,6 @@ pub use utility::{
 pub use view::{FileView, FoldersFirst, Mode, OtherPane, RowHeight, View};
 pub use window::{ListRequest, Unfinished, Window};
 pub use work::{
-    Choice, Clash, Clashes, Facts, FoundPath, Outcome, Selected, Trouble, Troubles, Went, Work,
+    Again, Choice, Clash, Clashes, Facts, FoundPath, Outcome, Phase, Running, Selected, Trouble,
+    Troubles, Went, Work,
 };
