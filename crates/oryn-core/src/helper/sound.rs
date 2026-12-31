@@ -150,6 +150,12 @@ pub struct Playing {
     pub trouble: Option<String>,
 }
 
+impl Playing {
+    fn start(&mut self) {
+        self.on = self.trouble.is_none();
+    }
+}
+
 pub trait AudioPlayer: Send {
     fn play(&self);
     fn pause(&self);
@@ -242,7 +248,7 @@ impl AudioPlayer for Remote {
                 self.seek(at);
             }
         }
-        self.ask(PLAY, Duration::ZERO, |playing| playing.on = true);
+        self.ask(PLAY, Duration::ZERO, Playing::start);
     }
 
     fn pause(&self) {
@@ -370,6 +376,8 @@ mod tests {
         assert!(state.playing.on);
         state.fail("gone".into());
         assert!(!state.playing.on);
+        state.playing.start();
+        assert!(!state.playing.on, "it failed before it could start");
     }
 
     #[test]
