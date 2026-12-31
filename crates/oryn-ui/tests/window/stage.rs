@@ -131,6 +131,7 @@ impl Stage {
             label: "Home".into(),
             path: "/home".into(),
             note: String::new(),
+            room: None,
             pinned: false,
         };
         let work = SidebarPlace {

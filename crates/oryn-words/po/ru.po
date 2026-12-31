@@ -3362,6 +3362,10 @@ msgid "Reset the shortcut of {name}"
 msgstr "Сбросить сочетание для «{name}»"
 
 #: crates/oryn-ui/src/sidebar.rs
+msgid "{free} free of {total}"
+msgstr "Свободно {free} из {total}"
+
+#: crates/oryn-ui/src/sidebar.rs
 msgid "Hide sidebar"
 msgstr "Скрыть боковую панель"
 

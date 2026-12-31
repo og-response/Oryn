@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DiskSpace {
@@ -14,6 +14,24 @@ impl DiskSpace {
         let used = self.total - self.free.min(self.total);
         used as f32 / self.total as f32
     }
+}
+
+#[cfg(unix)]
+pub fn mount_of(path: &Path) -> Option<PathBuf> {
+    use std::os::unix::fs::MetadataExt;
+    let path = path.canonicalize().ok()?;
+    let device = |path: &Path| path.metadata().ok().map(|facts| facts.dev());
+    let own = device(&path)?;
+    let same = |above: &&Path| device(above) == Some(own);
+    path.ancestors()
+        .take_while(same)
+        .last()
+        .map(Path::to_path_buf)
+}
+
+#[cfg(not(unix))]
+pub fn mount_of(_path: &Path) -> Option<PathBuf> {
+    None
 }
 
 #[cfg(unix)]
@@ -36,16 +54,24 @@ pub fn disk_space(path: &Path) -> Option<DiskSpace> {
 pub fn disk_space(path: &Path) -> Option<DiskSpace> {
     use windows::core::HSTRING;
     use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+    use windows::Win32::System::Diagnostics::Debug::{
+        SetThreadErrorMode, SEM_FAILCRITICALERRORS, THREAD_ERROR_MODE,
+    };
     let (mut free, mut total) = (0u64, 0u64);
-    unsafe {
+    let mut mode = THREAD_ERROR_MODE(0);
+    let quiet = unsafe { SetThreadErrorMode(SEM_FAILCRITICALERRORS, Some(&mut mode)) };
+    let asked = unsafe {
         GetDiskFreeSpaceExW(
             &HSTRING::from(path),
             Some(&mut free),
             Some(&mut total),
             None,
         )
+    };
+    if quiet.is_ok() {
+        let _ = unsafe { SetThreadErrorMode(mode, None) };
     }
-    .ok()?;
+    asked.ok()?;
     Some(DiskSpace { total, free })
 }
 
@@ -77,5 +103,22 @@ mod tests {
     #[test]
     fn missing_path_has_no_disk_space() {
         assert_eq!(disk_space(Path::new("/no/such/oryn/path")), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_mount_is_the_folder_that_all_of_the_disk_is_in() {
+        let there = tempfile::tempdir().unwrap();
+        let mount = mount_of(there.path()).unwrap();
+        assert!(there.path().canonicalize().unwrap().starts_with(&mount));
+        assert_eq!(mount_of(&mount), Some(mount.clone()));
+        assert_eq!(mount_of(&there.path().join("gone")), None);
+        assert_eq!(mount_of(Path::new("/")), Some("/".into()));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn another_disk_in_a_folder_is_a_mount_of_its_own() {
+        assert_eq!(mount_of(Path::new("/proc/self")), Some("/proc".into()));
     }
 }

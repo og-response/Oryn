@@ -1,4 +1,5 @@
 mod browser;
+mod drives;
 mod held;
 mod own;
 mod packed;
@@ -40,6 +41,7 @@ use work::unfinished;
 pub use organza::Image;
 
 pub use browser::{Browser, home, list};
+pub use drives::{Drives, drives};
 #[cfg(target_os = "macos")]
 pub use organza_macos::PageAlloc;
 pub use own::{KeepCommands, KeepFolders, Started};
@@ -65,6 +67,7 @@ pub struct Start {
     pub pictures: Option<Arc<dyn KeepPictures>>,
     pub archives: Option<Arc<dyn Archives>>,
     pub utilities: Option<Arc<dyn Utilities>>,
+    pub drives: Option<Arc<dyn Drives>>,
     pub git: Option<Arc<dyn Repositories>>,
     pub find: Option<Find>,
     pub shortcuts: Shortcuts,
