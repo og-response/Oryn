@@ -23,7 +23,12 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 - Oryn opens the folder you had open last, or the one you start it with, and the other pane as it was, without its other tabs. A folder refreshes on its own when files change on the disk.
 - Hidden files stay out of sight until you press Ctrl+H, or choose Show in the View panel. They are fainter than the others then, and Oryn remembers the choice. Each of two panes has its own.
 - Oryn speaks English and Russian. It takes the language of the system, or the one you choose with Language in Settings, and changes at once. Counts, sizes and dates are written as the language does.
-- Settings opens with its button in the sidebar or with Ctrl+,. It has Language, Look for updates, Compare files with, Position and Show shortcuts for the toolbar, and Path bar in each pane, [Keyboard shortcuts and Your own commands](#commands-and-keys). Each one works at once, without a restart. They are saved in the same `settings.json` as before, so what you chose in the old window still counts.
+- Settings opens with its button in the sidebar or with Ctrl+,. Its sections are on the left. Each option works at once, without a restart, and all are saved in the same `settings.json` as before, so what you chose in the old window still counts.
+  - Appearance has Language, Theme (as the system, light or dark), Colour, and Size, from 80 % to 150 %, which makes the whole window smaller or larger. A terminal that runs takes the new colours too.
+  - Files has Folders first (always, except when sorted by date, or never), When you delete files (move them to the Trash, ask before that, or delete them permanently) and Always count folder sizes. Before files are deleted permanently, Oryn always asks.
+  - Sidebar and toolbar hides and shows Favourites, the disks, the saved searches and the tags, and has the position of the toolbar, Show shortcuts, and Path bar in each pane. While the disks are hidden, Oryn does not look at them.
+  - Programs and keys has Compare files with, [Keyboard shortcuts and Your own commands](#commands-and-keys).
+  - Updates has Look for updates.
 - Position puts the buttons of the toolbar at the top, in a row under the files, or in a column on the left or right of them. These are New, the view, Two panes and the side panel. The path and the search do not move with them, and nor do Back and Forward. In a column the buttons have an icon and no word, and the View panel opens beside it. The column needs some room, so the side panel, the second pane and the sidebar give way a little earlier.
 - Show shortcuts writes the keys of a command on its button: New, Two panes, Back and Forward. The view and the side panel have none. While all buttons are at the top, a narrow window has no room for the keys and leaves them out. It is off at first.
 - Path bar in each pane puts the path of each of two panes above its files, and the search takes the whole row at the top. A click on a folder opens it in the pane of that path, which gets active. So does a click on the empty part, which opens the field for a path there. Files can be dropped on the folders of both paths. A narrow pane leaves out the first folders of a path; the open one and the one it is in always stay. Tab passes the path of the pane that is not active, as it passes its files: go to that pane with Tab in the files, and then to its path with Shift+Tab. A screen reader hears "Path on the left" and "Path on the right". On a Mac these paths do not move the window; the row of the tabs does. With one pane, or in a window that is too narrow for two, the path is at the top as before. It is off at first.
@@ -252,6 +257,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), encryption, some tools, all other settings, and making and changing tags.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), encryption, some tools, checking files after a copy, a limit on the speed of copies, F4 for the editor, and making and changing tags.
 
 Your settings, tags, favourites and saved servers stay on the disk.

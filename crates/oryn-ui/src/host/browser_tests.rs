@@ -13,6 +13,7 @@ use crate::{
     Comparer, Contents, Draft, Found, GitHead, GitState, Hit, Mode, Pages, Place, RunAt, Saved,
     Tag, ToolbarPlace,
 };
+use oryn_words::Language;
 
 struct Desk {
     ui: Ui,
@@ -137,11 +138,18 @@ impl Desk {
         tree.find(|node| node.role == Role::Switch && node.label == "Look for updates")
     }
 
-    /// Presses the switch in the Settings panel.
-    fn switch(&mut self) {
-        if self.switch_node().is_none() {
+    fn section(&mut self, label: &str) {
+        if !self.shows("Sections") {
             self.press("cmd-,");
         }
+        let mut tree = self.ui.access_tree().into_iter();
+        let tab = tree.find(|node| node.role == Role::Button && node.label == label);
+        self.ui.focus(tab.expect(label).id);
+        assert!(self.press("space"));
+    }
+
+    fn switch(&mut self) {
+        self.section("Updates");
         let switch = self.switch_node().expect("the switch");
         self.ui.focus(switch.id);
         assert!(self.press("space"));
@@ -159,7 +167,7 @@ impl Desk {
 }
 
 fn pinned(pins: Option<&[PathBuf]>) -> Vec<(PlaceKind, String)> {
-    let groups = places(pins, &[], &[], &[]).into_iter();
+    let groups = places(pins, &[], &[], &[], &[]).into_iter();
     let pinned = groups.filter(|group| group.title == "Favourites");
     let pinned = pinned.flat_map(|group| group.places);
     pinned.map(|p| (p.kind, p.label)).collect()
@@ -195,9 +203,48 @@ fn the_folders_that_are_pinned_stand_in_place_of_the_usual_ones() {
 #[test]
 fn a_user_who_took_all_folders_out_gets_none() {
     let drives = Board::new("A disk".into(), "/".into()).known;
-    let groups = places(Some(&[]), &drives, &[], &[]);
+    let groups = places(Some(&[]), &drives, &[], &[], &[]);
     let titles: Vec<&str> = groups.iter().map(|group| &group.title[..]).collect();
     assert_eq!(titles, ["", "Disks and servers"]);
+}
+
+#[test]
+fn a_group_that_is_hidden_is_not_there_and_its_disks_are_not_asked() {
+    let mut desk = Desk::new();
+    desk.browser.set = Some(Box::new(|_| Ok(())));
+    let set = |desk: &mut Desk, shown| {
+        for group in SideGroup::ALL {
+            let work = Work::Set(Setting::Group(group, shown));
+            desk.browser.work(&mut desk.ui, work);
+        }
+        desk.frame();
+    };
+    assert!(desk.shows("Disks and servers"));
+    set(&mut desk, false);
+    assert!(!desk.shows("Disks and servers") && desk.shows("Home"));
+    let asked = Arc::new(AtomicUsize::new(0));
+    desk.browser
+        .drives
+        .begin(Some(Arc::new(Counted(asked.clone()))));
+    desk.browser.drives.look_at_once();
+    desk.frame();
+    assert_eq!(asked.load(Ordering::SeqCst), 0);
+    set(&mut desk, true);
+    desk.wait_for("Counted disk");
+    assert!(asked.load(Ordering::SeqCst) > 0);
+}
+
+struct Counted(Arc<AtomicUsize>);
+
+impl Drives for Counted {
+    fn list(&self) -> Vec<(String, PathBuf)> {
+        self.0.fetch_add(1, Ordering::SeqCst);
+        vec![("Counted disk".into(), "/".into())]
+    }
+
+    fn room(&self, _: &Path) -> Option<Disk> {
+        None
+    }
 }
 
 #[test]
@@ -517,7 +564,7 @@ fn the_sidebar_shows_the_tags_that_some_file_has() {
     let list = vec![tag("Red", 1), tag("Green", 2), tag("Blue", 3)];
     let names = ["Blue".to_string(), "Red".to_string()];
     let tags = Tags::new(list, [("/a", &names[..]), ("/b", &names[..1])]);
-    let mut groups = places(None, &[], &[], &tags.used());
+    let mut groups = places(None, &[], &[], &tags.used(), &[]);
     let last = groups.pop().expect("a group");
     assert_eq!(last.title, "Tags");
     let shown = last
@@ -802,6 +849,8 @@ impl crate::Shells for Busy {
 }
 
 impl crate::Shell for Busy {
+    fn dress(&self, _: &mut Ui, _: &organza_widgets::Theme) {}
+
     fn el(&self) -> organza::El {
         div()
     }
@@ -1622,7 +1671,7 @@ fn the_window_gets_what_it_starts_with() {
     let folder = Place::At("/Films".into());
     let work = Work::Pin { folder, on: true };
     desk.browser.work(&mut desk.ui, work);
-    desk.press("cmd-,");
+    desk.section("Updates");
     assert_eq!(desk.switched(), AccessValue::Toggled(false));
     assert_eq!(looks.load(Ordering::SeqCst), 0);
     desk.switch();
@@ -1721,7 +1770,7 @@ fn a_language_is_chosen_when_the_host_keeps_it() {
     let mut desk = Desk::new();
     let english = Setting::Language(Some(Language::ENGLISH));
     let value = |desk: &mut Desk| {
-        desk.switch();
+        desk.section("Appearance");
         let mut tree = desk.ui.access_tree().into_iter();
         let menu = tree.find(|node| node.role == Role::PopUpButton && node.label == "Language");
         let value = menu.expect("the menu").value;
@@ -1740,14 +1789,20 @@ fn a_language_is_chosen_when_the_host_keeps_it() {
 
 #[test]
 fn another_change_leaves_the_other_switches_as_they_are() {
-    for (setting, label) in [
-        (Setting::Shortcuts(true), "Show shortcuts"),
-        (Setting::PanePaths(true), "Path bar in each pane"),
-        (Setting::FolderSizes(true), "Always count folder sizes"),
+    let (bars, files) = ("Sidebar and toolbar", "Files");
+    for (setting, section, label) in [
+        (Setting::Shortcuts(true), bars, "Show shortcuts"),
+        (Setting::PanePaths(true), bars, "Path bar in each pane"),
+        (
+            Setting::FolderSizes(true),
+            files,
+            "Always count folder sizes",
+        ),
     ] {
         let mut desk = Desk::new();
         desk.browser.work(&mut desk.ui, Work::Set(setting));
         desk.switch();
+        desk.section(section);
         let mut tree = desk.ui.access_tree().into_iter();
         let shows = tree.find(|node| node.label == label && node.role == Role::Switch);
         assert_eq!(shows.expect(label).value, AccessValue::Toggled(true));
@@ -1779,7 +1834,7 @@ fn the_panel_says_so_when_nothing_can_look_for_updates() {
     desk.frame_at(Instant::now() + LOOK_AGAIN);
     thread::sleep(Duration::from_millis(20));
     assert_eq!(looks.load(Ordering::SeqCst), 0);
-    desk.press("cmd-,");
+    desk.section("Updates");
     // The window for development never looks, also without the variable.
     assert!(desk.shows("This Oryn does not look for updates"));
     assert!(desk.shows("while the environment variable ORYN_NO_UPDATE_CHECK is set"));
@@ -1856,7 +1911,7 @@ fn programs_that_come_late_leave_why_a_setting_is_not_kept() {
         vec!["Meld".into()]
     }));
     desk.browser.set = Some(Box::new(|_| Err("The disk is full".into())));
-    desk.press("cmd-,");
+    desk.section("Programs and keys");
     let with = Comparer::Program("Meld".into());
     desk.browser
         .work(&mut desk.ui, Work::Set(Setting::Compare(with)));
@@ -1880,7 +1935,7 @@ fn the_settings_look_for_programs_each_time_they_open() {
     desk.frame();
     assert_eq!(looks.load(Ordering::SeqCst), 0);
     for words in ["Oryn found no program", "Opens two files"] {
-        desk.press("cmd-,");
+        desk.section("Programs and keys");
         desk.wait_for(words);
         desk.press("escape");
     }

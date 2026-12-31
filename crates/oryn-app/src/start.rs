@@ -12,14 +12,17 @@ use oryn_core::keymap;
 use oryn_core::media::frames::{FrameStore, system_source};
 use oryn_core::plain_error::plain_error;
 use oryn_core::services::origin::SystemMark;
-use oryn_core::settings::{Settings, ToolbarPlace};
+use oryn_core::settings::{Settings, ThemeChoice, ToolbarPlace};
 use oryn_core::thumbs::{CAP_BYTES, Cache};
 use oryn_core::tools::find::{self, FindQuery, Finder};
+use oryn_core::ui::arrange::FoldersOnTop;
 use oryn_core::update::{Plan, Release};
 use oryn_ui::host::{
     self, Hunt, KeepFolders, KeepPictures, Look, Newer, Read, Start, SystemShells,
 };
-use oryn_ui::{Hit, Search, Searched, Setting};
+use oryn_ui::{
+    Accent, FoldersFirst, Hit, Removal, Scale, Search, Searched, Setting, SideGroup, Theme,
+};
 use oryn_words::{Language, tr};
 
 use crate::archives::DiskArchives;
@@ -58,6 +61,23 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
         settings: oryn_ui::Settings {
             language: settings.language.as_deref().and_then(Language::of_code),
             system_language: Language::first_of(system),
+            theme: shown_theme(settings.theme),
+            system_theme: Theme::default(),
+            accent: *Accent::ALL.get(settings.tray).unwrap_or(&Accent::Blue),
+            scale: Scale::of(settings.ui_scale),
+            folders: shown_folders(settings.folders_on_top),
+            removal: match (settings.use_trash, settings.confirm_delete) {
+                (false, _) => Removal::ForGood,
+                (true, true) => Removal::AskThenTrash,
+                (true, false) => Removal::Trash,
+            },
+            hidden_groups: SideGroup::ALL
+                .into_iter()
+                .filter(|group| {
+                    let mut hidden = settings.sidebar_hidden.iter();
+                    hidden.any(|hidden| hidden == group_key(*group))
+                })
+                .collect(),
             updates: can_look.then_some(settings.check_updates),
             compare: shown_comparer(settings.compare_with),
             comparers: None,
@@ -108,6 +128,21 @@ fn set(setting: &Setting) -> Result<(), String> {
 fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
     match setting {
         Setting::Language(language) => Settings::save_language(file, language.map(Language::code)),
+        Setting::Theme(theme) => Settings::save_theme(file, saved_theme(*theme)),
+        Setting::Accent(accent) => {
+            let tray = Accent::ALL.iter().position(|other| other == accent);
+            Settings::save_tray(file, tray.unwrap_or_default())
+        }
+        Setting::Scale(scale) => Settings::save_ui_scale(file, scale.percent()),
+        Setting::Folders(folders) => Settings::save_folders_on_top(file, saved_folders(*folders)),
+        Setting::Removal(Removal::ForGood) => Settings::save_use_trash(file, false),
+        Setting::Removal(removal) => {
+            Settings::save_confirm_delete(file, *removal == Removal::AskThenTrash)?;
+            Settings::save_use_trash(file, true)
+        }
+        Setting::Group(group, shown) => {
+            Settings::save_sidebar_hidden(file, group_key(*group), !shown)
+        }
         Setting::Updates(on) => Settings::save_check_updates(file, *on),
         Setting::Compare(with) => {
             if let oryn_ui::Comparer::Command(line) = with {
@@ -119,6 +154,47 @@ fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
         Setting::Shortcuts(on) => Settings::save_toolbar_shortcuts(file, *on),
         Setting::PanePaths(on) => Settings::save_path_bar_per_pane(file, *on),
         Setting::FolderSizes(on) => Settings::save_auto_folder_sizes(file, *on),
+    }
+}
+
+fn group_key(group: SideGroup) -> &'static str {
+    match group {
+        SideGroup::Favourites => "favourites",
+        SideGroup::Disks => "disks",
+        SideGroup::Searches => "searches",
+        SideGroup::Tags => "tags",
+    }
+}
+
+fn shown_theme(theme: ThemeChoice) -> Option<Theme> {
+    match theme {
+        ThemeChoice::Light => Some(Theme::Light),
+        ThemeChoice::Dark => Some(Theme::Dark),
+        ThemeChoice::System => None,
+    }
+}
+
+fn saved_theme(theme: Option<Theme>) -> ThemeChoice {
+    match theme {
+        Some(Theme::Light) => ThemeChoice::Light,
+        Some(Theme::Dark) => ThemeChoice::Dark,
+        None => ThemeChoice::System,
+    }
+}
+
+fn shown_folders(folders: FoldersOnTop) -> FoldersFirst {
+    match folders {
+        FoldersOnTop::Always => FoldersFirst::Always,
+        FoldersOnTop::ExceptDate => FoldersFirst::ExceptByDate,
+        FoldersOnTop::Never => FoldersFirst::Never,
+    }
+}
+
+fn saved_folders(folders: FoldersFirst) -> FoldersOnTop {
+    match folders {
+        FoldersFirst::Always => FoldersOnTop::Always,
+        FoldersFirst::ExceptByDate => FoldersOnTop::ExceptDate,
+        FoldersFirst::Never => FoldersOnTop::Never,
     }
 }
 
@@ -689,6 +765,77 @@ pub(crate) mod tests {
             let text = format!("{{\n  \"autoFolderSizes\": {on}\n}}");
             assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
         }
+    }
+
+    #[test]
+    fn the_look_and_the_ways_of_the_files_are_saved_as_the_old_window_did() {
+        let room = Room::new("look");
+        let file = room.0.join("settings.json");
+        let settings = || start(Settings::load_from(&file), [], true).settings;
+        let first = settings();
+        assert_eq!((first.theme, first.accent), (None, Accent::Blue));
+        assert_eq!(
+            (first.scale, first.removal),
+            (Scale::of(100), Removal::Trash)
+        );
+        assert_eq!(first.folders, FoldersFirst::Always);
+        let group = |shown| Setting::Group(SideGroup::Disks, shown);
+        for (setting, saved) in [
+            (Setting::Theme(Some(Theme::Light)), r#"{"theme":"light"}"#),
+            (Setting::Theme(Some(Theme::Dark)), r#"{"theme":"dark"}"#),
+            (Setting::Theme(None), r#"{"theme":"system"}"#),
+            (Setting::Accent(Accent::Ember), r#"{"tray":2}"#),
+            (Setting::Accent(Accent::Blue), r#"{"tray":0}"#),
+            (Setting::Scale(Scale::of(125)), r#"{"uiScale":125}"#),
+            (
+                Setting::Folders(FoldersFirst::Never),
+                r#"{"foldersOnTop":"never"}"#,
+            ),
+            (
+                Setting::Folders(FoldersFirst::ExceptByDate),
+                r#"{"foldersOnTop":"exceptDate"}"#,
+            ),
+            (
+                Setting::Folders(FoldersFirst::Always),
+                r#"{"foldersOnTop":"always"}"#,
+            ),
+            (Setting::Removal(Removal::ForGood), r#"{"useTrash":false}"#),
+            (
+                Setting::Removal(Removal::AskThenTrash),
+                r#"{"confirmDelete":true,"useTrash":true}"#,
+            ),
+            (
+                Setting::Removal(Removal::Trash),
+                r#"{"confirmDelete":false,"useTrash":true}"#,
+            ),
+            (group(false), r#"{"sidebarHidden":["disks"]}"#),
+            (group(true), r#"{"sidebarHidden":[]}"#),
+        ] {
+            std::fs::write(&file, "{}").expect("a file");
+            change_setting(&file, &setting).expect("it is kept");
+            let text = std::fs::read_to_string(&file).expect("a file");
+            let kept: String = text.split_whitespace().collect();
+            assert_eq!(kept, saved, "{setting:?}");
+            let mut wanted = first.clone();
+            wanted.apply(&setting);
+            assert_eq!(settings(), wanted, "{setting:?}");
+        }
+    }
+
+    #[test]
+    fn each_group_of_the_sidebar_is_hidden_on_its_own() {
+        let room = Room::new("groups");
+        let file = room.0.join("settings.json");
+        std::fs::write(&file, r#"{"sidebarHidden": ["servers"]}"#).expect("a file");
+        for group in SideGroup::ALL {
+            change_setting(&file, &Setting::Group(group, false)).expect("it is kept");
+        }
+        let settings = Settings::load_from(&file);
+        assert_eq!(settings.sidebar_hidden[0], "servers");
+        assert_eq!(
+            start(settings, [], true).settings.hidden_groups,
+            SideGroup::ALL
+        );
     }
 
     #[test]

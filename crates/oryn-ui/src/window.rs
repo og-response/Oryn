@@ -42,7 +42,8 @@ use crate::panels::ViewPanel;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
 use crate::programs::OwnCommand;
 use crate::saved::KnownSearch;
-use crate::settings::{Comparer, Setting, Settings, SettingsPanel, ToolbarPlace};
+use crate::settings::{Removal, Setting, Settings, ToolbarPlace};
+use crate::settings_panel::{Held, Section, SettingsPanel};
 use crate::shortcuts::Keymap;
 use crate::sidebar::{self, PlaceGroup, Sidebar};
 use crate::status::Status;
@@ -163,6 +164,7 @@ pub struct Window {
     tags_panel: Option<TagsPanel>,
     settings: Settings,
     settings_panel: Option<SettingsPanel>,
+    section: Section,
     jobs: Jobs,
     carry: Carry,
     quick: Option<Quick>,
@@ -391,7 +393,7 @@ impl Window {
     ) -> Window {
         let (icons, inbox) = (Icons::new(ui), Inbox::default());
         let kit = Kit::new(
-            view.theme,
+            (view.theme, view.accent),
             icons.clone(),
             inbox.clone(),
             Keymap::default(),
@@ -420,6 +422,7 @@ impl Window {
             tags_panel: None,
             settings,
             settings_panel: None,
+            section: Section::default(),
             jobs: Jobs::default(),
             carry: Carry::default(),
             quick: None,
@@ -462,7 +465,11 @@ impl Window {
             return;
         };
         self.right = !other.right;
-        self.add_pane(ui, other.files, path);
+        let files = FileView {
+            folders: self.settings.folders,
+            ..other.files
+        };
+        self.add_pane(ui, files, path);
         self.two = other.shown;
         self.show_beside(ui);
     }
@@ -484,10 +491,13 @@ impl Window {
     /// Has the Settings panel show these values, and why the last change was not
     /// kept.
     pub fn set_settings(&mut self, ui: &mut Ui, settings: Settings, trouble: Option<&str>) {
-        self.settings = settings;
-        if self.settings.speaks() != Language::spoken() {
-            self.speak(ui);
-        }
+        let before = std::mem::replace(&mut self.settings, settings);
+        ui.set_zoom(self.settings.scale.zoom());
+        self.look_again(ui, &before);
+        let folders = self.settings.folders;
+        self.panes_mut()
+            .for_each(|pane| pane.put_folders(ui, folders));
+        self.parts.status.offer_trash(ui, self.settings.removal);
         if self.fits_beside() != self.beside {
             self.show_beside(ui);
         }
@@ -499,16 +509,47 @@ impl Window {
         }
     }
 
-    /// Builds the window again in the language of the settings.
-    fn speak(&mut self, ui: &mut Ui) {
-        self.settings.speaks().speak();
+    fn change(&mut self, ui: &mut Ui, setting: Setting) {
+        let mut settings = self.settings.clone();
+        settings.apply(&setting);
+        self.jobs.ask(Work::Set(setting));
+        self.set_settings(ui, settings, None);
+    }
+
+    fn look_again(&mut self, ui: &mut Ui, before: &Settings) {
+        let look = self.settings.look();
+        let (theme, accent) = if look == before.look() {
+            (self.view.theme, self.view.accent)
+        } else {
+            look
+        };
+        let view = View {
+            theme,
+            accent,
+            ..self.view
+        };
+        let speaks = self.settings.speaks();
+        let held = if speaks != Language::spoken() {
+            Held::Language
+        } else if view.accent != self.view.accent {
+            Held::Accent
+        } else if view != self.view {
+            Held::Theme
+        } else {
+            return;
+        };
+        speaks.speak();
         let searches = self.settings_panel.as_ref().map(|panel| panel.searches);
-        self.set_view(ui, self.view);
+        self.set_view(ui, view);
         if let Some(searches) = searches {
-            let panel = SettingsPanel::open(ui, &self.parts.kit, &self.settings, searches);
-            panel.focus_language(ui);
-            self.settings_panel = Some(panel);
+            self.show_settings(ui, searches).focus(ui, held);
         }
+    }
+
+    fn show_settings(&mut self, ui: &mut Ui, searches: bool) -> &SettingsPanel {
+        let (kit, settings) = (&self.parts.kit, &self.settings);
+        let panel = SettingsPanel::open(ui, kit, settings, self.section, searches);
+        self.settings_panel.insert(panel)
     }
 
     /// Has the Settings panel offer these programs to compare files. What it says
@@ -541,7 +582,7 @@ impl Window {
             ui.remove(root);
         }
         let kit = Kit::new(
-            view.theme,
+            (view.theme, view.accent),
             self.icons.clone(),
             self.inbox.clone(),
             self.parts.kit.keys.clone(),
@@ -549,7 +590,7 @@ impl Window {
         );
         let beside = self.fits_beside();
         self.parts = Parts::mount(ui, kit, &self.places, &beside, &mut self.drawer);
-        self.drawer.come_back(ui);
+        self.drawer.come_back(ui, &self.parts.kit);
         self.pane.files = self.parts.mount_files(ui, 0);
         if let Some(other) = &mut self.other {
             other.files = self.parts.mount_files(ui, usize::from(!self.right));
@@ -962,26 +1003,28 @@ impl Window {
                 self.close_settings(ui);
                 self.close_path(ui);
                 let searches = self.parts.header.toolbar.is_searching(ui);
-                let panel = SettingsPanel::open(ui, &self.parts.kit, &self.settings, searches);
-                self.settings_panel = Some(panel);
+                self.show_settings(ui, searches);
                 // One may have been installed since the last time.
                 self.jobs.ask(Work::FindComparers);
             }
             Message::CloseSettings => self.close_settings(ui),
-            Message::ToggleUpdates => {
-                if let Some(on) = &mut self.settings.updates {
-                    *on = !*on;
-                    self.jobs.ask(Work::Set(Setting::Updates(*on)));
+            Message::Section(section) => {
+                self.section = section;
+                if let Some(panel) = &self.settings_panel {
+                    panel.turn_to(ui, section);
                 }
-                self.set_settings(ui, self.settings.clone(), None);
+            }
+            Message::Set(setting) => self.change(ui, setting),
+            Message::Turn(turn) => {
+                if let Some(setting) = self.settings.turned(turn) {
+                    self.change(ui, setting);
+                }
             }
             Message::CompareWith(with) => {
                 if let Some(panel) = &mut self.settings_panel {
                     panel.leave_command();
                 }
-                self.settings.compare = with.clone();
-                self.jobs.ask(Work::Set(Setting::Compare(with)));
-                self.set_settings(ui, self.settings.clone(), None);
+                self.change(ui, Setting::Compare(with));
             }
             Message::OwnCommand => {
                 if let Some(panel) = &mut self.settings_panel {
@@ -995,8 +1038,7 @@ impl Window {
             }
             Message::KeepCommand => {
                 // The field keeps what is typed when the host cannot keep it.
-                if let Some(command) = self.settings_panel.as_ref().and_then(|p| p.command(ui)) {
-                    let with = Comparer::Command(command);
+                if let Some(with) = self.settings_panel.as_ref().and_then(|p| p.command(ui)) {
                     self.jobs.ask(Work::Set(Setting::Compare(with)));
                 }
             }
@@ -1009,41 +1051,6 @@ impl Window {
                 self.open_tags(ui, files.center());
             }
             Message::Speak(language) => self.jobs.ask(Work::Set(Setting::Language(language))),
-            Message::PlaceToolbar(toolbar) => {
-                self.jobs.ask(Work::Set(Setting::Toolbar(toolbar)));
-                let settings = Settings {
-                    toolbar,
-                    ..self.settings.clone()
-                };
-                self.set_settings(ui, settings, None);
-            }
-            Message::ToggleShortcuts => {
-                let shortcuts = !self.settings.shortcuts;
-                self.jobs.ask(Work::Set(Setting::Shortcuts(shortcuts)));
-                let settings = Settings {
-                    shortcuts,
-                    ..self.settings.clone()
-                };
-                self.set_settings(ui, settings, None);
-            }
-            Message::TogglePanePaths => {
-                let pane_paths = !self.settings.pane_paths;
-                self.jobs.ask(Work::Set(Setting::PanePaths(pane_paths)));
-                let settings = Settings {
-                    pane_paths,
-                    ..self.settings.clone()
-                };
-                self.set_settings(ui, settings, None);
-            }
-            Message::ToggleFolderSizes => {
-                let folder_sizes = !self.settings.folder_sizes;
-                self.jobs.ask(Work::Set(Setting::FolderSizes(folder_sizes)));
-                let settings = Settings {
-                    folder_sizes,
-                    ..self.settings.clone()
-                };
-                self.set_settings(ui, settings, None);
-            }
             Message::Press { tile, press, held } => {
                 let index = self.pane.files.tiles.tile_at(tile, press.local);
                 self.press(ui, index, press, held);
@@ -1176,6 +1183,7 @@ impl Window {
                 parts: self.can(&Message::JoinFiles),
                 pictures: self.can(&Message::RemakePictures),
                 tags,
+                trashes: self.settings.removal != Removal::ForGood,
                 found: open.is_results() && count == 1,
             };
             menus::files(kit, state)
@@ -1286,6 +1294,7 @@ impl Window {
         self.show_tab(ui);
         self.show_update(ui);
         self.show_terminal(ui);
+        self.parts.status.offer_trash(ui, self.settings.removal);
     }
 
     /// What has room beside the files as the window is now.

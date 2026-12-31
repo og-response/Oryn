@@ -5,7 +5,7 @@ use oryn_words::tr;
 
 use crate::folder::Arrangement;
 use crate::icons::Glyph;
-use crate::theme::Theme;
+use crate::theme::{Accent, Theme};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Mode {
@@ -85,6 +85,24 @@ impl RowHeight {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FoldersFirst {
+    #[default]
+    Always,
+    ExceptByDate,
+    Never,
+}
+
+impl FoldersFirst {
+    fn applies(self, key: SortKey) -> bool {
+        match self {
+            FoldersFirst::Always => true,
+            FoldersFirst::ExceptByDate => key != SortKey::Modified,
+            FoldersFirst::Never => false,
+        }
+    }
+}
+
 /// The sort after a click on `key`: a second click turns it round.
 pub(crate) fn sort_clicked(sort: Sort, key: SortKey) -> Sort {
     Sort {
@@ -104,6 +122,7 @@ pub(crate) const ICON: (f32, f32) = (64., 220.);
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct View {
     pub theme: Theme,
+    pub accent: Accent,
     pub sidebar: bool,
     pub details: bool,
 }
@@ -112,6 +131,7 @@ impl Default for View {
     fn default() -> View {
         View {
             theme: Theme::default(),
+            accent: Accent::default(),
             sidebar: true,
             details: true,
         }
@@ -140,6 +160,7 @@ pub struct FileView {
     pub icon: f32,
     /// Whether files that the system hides are shown.
     pub hidden: bool,
+    pub folders: FoldersFirst,
 }
 
 impl Default for FileView {
@@ -150,6 +171,7 @@ impl Default for FileView {
             row: RowHeight::default(),
             icon: 112.,
             hidden: false,
+            folders: FoldersFirst::default(),
         }
     }
 }
@@ -159,6 +181,7 @@ impl FileView {
         Arrangement {
             sort: self.sort,
             hidden: self.hidden,
+            mixed: !self.folders.applies(self.sort.key),
         }
     }
 }

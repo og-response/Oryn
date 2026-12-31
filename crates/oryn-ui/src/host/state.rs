@@ -166,6 +166,7 @@ mod tests {
             },
             icon: 87.5,
             hidden: true,
+            ..FileView::default()
         };
         let view = View {
             sidebar: false,

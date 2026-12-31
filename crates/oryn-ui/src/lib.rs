@@ -44,6 +44,7 @@ mod search;
 mod selection;
 mod send;
 mod settings;
+mod settings_panel;
 mod shortcuts;
 mod shortcuts_dialog;
 mod sidebar;
@@ -91,20 +92,20 @@ pub use results::{FoundHit, LookAgain};
 pub use rights::{Change, HIDDEN, READ_ONLY, Rights, RightsKind};
 pub use saved::{KnownSearch, SavedSearch};
 pub use search::{Hit, Search, Searched};
-pub use settings::{Comparer, Setting, Settings, ToolbarPlace};
+pub use settings::{Comparer, Removal, Scale, Setting, Settings, ToolbarPlace};
 pub use shortcuts::{ShortcutChange, Shortcuts};
-pub use sidebar::{PlaceGroup, PlaceKind, SidebarPlace};
+pub use sidebar::{PlaceGroup, PlaceKind, SideGroup, SidebarPlace};
 pub use sums::is_sum_list;
 pub use tags::{Tag, Tags};
 pub use terminal::{Order, Shell, Shells};
-pub use theme::Theme;
+pub use theme::{Accent, Theme};
 pub use title_bar::TitleBar;
 pub use utility::{
     Bring, Checked, Couple, Disk, Finding, Half, Job, JobRequest, Match, Portion, Print, Rewrite,
     Rule, Seen, Shape, Space, Spares, Spot, Spotted, Stamp, Sum, SumKind, Swap, Twin, Verdict,
     Weight,
 };
-pub use view::{FileView, Mode, OtherPane, RowHeight, View};
+pub use view::{FileView, FoldersFirst, Mode, OtherPane, RowHeight, View};
 pub use window::{ListRequest, Unfinished, Window};
 pub use work::{
     Choice, Clash, Clashes, Facts, FoundPath, Outcome, Selected, Trouble, Troubles, Went, Work,

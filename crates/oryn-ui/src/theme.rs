@@ -1,6 +1,7 @@
 //! The colours of the window. Every colour that depends on the theme is here.
 
 use organza::{Color, rgb, rgba};
+use oryn_words::tr;
 
 /// Which colours the window has.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -8,6 +9,67 @@ pub enum Theme {
     #[default]
     Dark,
     Light,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Accent {
+    #[default]
+    Blue,
+    Ocean,
+    Ember,
+    Emerald,
+    Purple,
+    Mono,
+}
+
+struct Tint {
+    dark: Color,
+    fill: Color,
+    light: Color,
+    folder: (Color, Color),
+}
+
+impl Accent {
+    pub const ALL: [Accent; 6] = [
+        Accent::Blue,
+        Accent::Ocean,
+        Accent::Ember,
+        Accent::Emerald,
+        Accent::Purple,
+        Accent::Mono,
+    ];
+
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Accent::Blue => tr!("Blue"),
+            Accent::Ocean => tr!("Ocean"),
+            Accent::Ember => tr!("Orange"),
+            Accent::Emerald => tr!("Green"),
+            Accent::Purple => tr!("Purple"),
+            Accent::Mono => tr!("Grey"),
+        }
+    }
+
+    pub(crate) fn swatch(self) -> Color {
+        self.tint().folder.0
+    }
+
+    fn tint(self) -> Tint {
+        let tint = |dark, fill, light, (back, front)| Tint {
+            dark: rgb(dark),
+            fill: rgb(fill),
+            light: rgb(light),
+            folder: (rgb(back), rgb(front)),
+        };
+        match self {
+            Accent::Blue => tint(0x6B97FF, 0x2F5FE3, 0x2F5FE3, (0x3873EE, 0x6A9EFF)),
+            Accent::Ocean => tint(0x3CC3E0, 0x0B7A94, 0x0A7289, (0x0E86A3, 0x3FB9D6)),
+            Accent::Ember => tint(0xFFAE42, 0xB45309, 0xA94E08, (0xD0700F, 0xF7A145)),
+            Accent::Emerald => tint(0x4CD07D, 0x15803D, 0x11733A, (0x1E9A4C, 0x52C77C)),
+            Accent::Purple => tint(0xC58BFF, 0x8B3FD9, 0x8B3FD9, (0x8442D6, 0xB57BF5)),
+            Accent::Mono => tint(0xD1D4DE, 0x5B6072, 0x40444F, (0x6E7385, 0xA3A8B8)),
+        }
+    }
 }
 
 /// The colours of a theme.
@@ -45,10 +107,9 @@ pub struct Palette {
     /// The newer one of two files.
     pub good: Color,
     pub mark: (Color, Color),
+    pub folder: (Color, Color),
 }
 
-/// The two parts of a folder symbol, back and front.
-pub(crate) const FOLDER: (Color, Color) = (rgb(0x3873EE), rgb(0x6A9EFF));
 /// The symbol of a file that the system hides.
 pub(crate) const HIDDEN_OPACITY: f32 = 0.5;
 /// The text on a coloured band.
@@ -70,10 +131,11 @@ pub(crate) const VEIL: Color = rgba(0x06070A8C);
 impl Theme {
     /// The colour of the window before its first frame.
     pub fn window_color(self) -> Color {
-        self.palette().window
+        self.palette(Accent::default()).window
     }
 
-    pub(crate) fn palette(self) -> Palette {
+    pub(crate) fn palette(self, accent: Accent) -> Palette {
+        let tint = accent.tint();
         match self {
             Theme::Dark => Palette {
                 window: rgb(0x16171B),
@@ -86,15 +148,16 @@ impl Theme {
                 field: rgb(0x23252D),
                 panel: rgb(0x22242C),
                 segment: rgb(0x33363F),
-                accent: rgb(0x6B97FF),
-                fill: rgb(0x2F5FE3),
-                selected: rgba(0x5B8CFF3D),
+                accent: tint.dark,
+                fill: tint.fill,
+                selected: tint.dark.opacity(0.24),
                 resting: rgb(0x2F323B),
                 paper: rgb(0xF4F5F9),
                 fold: rgb(0xCDD1DE),
                 danger: rgb(0xFF8A84),
                 good: rgb(0x6BD08A),
                 mark: (rgb(0x3B82FF), rgb(0x9B5CFF)),
+                folder: tint.folder,
             },
             Theme::Light => Palette {
                 window: rgb(0xFFFFFF),
@@ -107,15 +170,16 @@ impl Theme {
                 field: rgb(0xE6E8EF),
                 panel: rgb(0xFFFFFF),
                 segment: rgb(0xFFFFFF),
-                accent: rgb(0x2F5FE3),
-                fill: rgb(0x2F5FE3),
-                selected: rgba(0x2F5FE326),
+                accent: tint.light,
+                fill: tint.fill,
+                selected: tint.fill.opacity(0.15),
                 resting: rgb(0xE6E8EE),
                 paper: rgb(0xFFFFFF),
                 fold: rgb(0xD5D8E3),
                 danger: rgb(0xBE2F2B),
                 good: rgb(0x1C7A3C),
                 mark: (rgb(0x0A5BFF), rgb(0x6A1FFF)),
+                folder: tint.folder,
             },
         }
     }
@@ -124,6 +188,16 @@ impl Theme {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn looks() -> impl Iterator<Item = (Theme, Accent)> {
+        let themes = [Theme::Dark, Theme::Light].into_iter();
+        themes.flat_map(|theme| Accent::ALL.map(|accent| (theme, accent)))
+    }
+
+    fn ratio(a: Color, b: Color, window: Color) -> f32 {
+        let (a, b) = (light(a, window), light(b, window));
+        (a.max(b) + 0.05) / (a.min(b) + 0.05)
+    }
 
     /// How light a colour is on the window, as WCAG 2 counts it.
     fn light(color: Color, window: Color) -> f32 {
@@ -142,20 +216,31 @@ mod tests {
 
     #[test]
     fn what_is_selected_beside_stands_out_less_than_here_and_more_than_under_the_mouse() {
-        for theme in [Theme::Dark, Theme::Light] {
-            let colors = theme.palette();
-            let ratio = |a: Color, b: Color| {
-                let (a, b) = (light(a, colors.window), light(b, colors.window));
-                (a.max(b) + 0.05) / (a.min(b) + 0.05)
-            };
+        for (theme, accent) in looks() {
+            let colors = theme.palette(accent);
+            let ratio = |a, b| ratio(a, b, colors.window);
             let resting = ratio(colors.resting, colors.window);
             let hover = ratio(colors.hover, colors.window);
             assert!(resting - 1. > 1.5 * (hover - 1.), "{theme:?}");
             let selected = ratio(colors.selected, colors.window);
-            assert!(selected > resting, "{theme:?}");
+            assert!(selected > resting, "{theme:?} {accent:?} {selected}");
             for text in [colors.text, colors.muted] {
                 assert!(ratio(text, colors.resting) >= 4.5, "{theme:?}");
             }
+            assert!(ratio(colors.text, colors.selected) >= 4.5, "{accent:?}");
+        }
+    }
+
+    #[test]
+    fn words_in_the_accent_and_on_it_can_be_read() {
+        for (theme, accent) in looks() {
+            let colors = theme.palette(accent);
+            for below in [colors.window, colors.panel, colors.side] {
+                let read = ratio(colors.accent, below, below);
+                assert!(read >= 4.5, "{theme:?} {accent:?} {read}");
+            }
+            let read = ratio(Color::WHITE, colors.fill, colors.window);
+            assert!(read >= 4.5, "{theme:?} {accent:?} {read}");
         }
     }
 }
