@@ -6,6 +6,7 @@ use crate::message::Message;
 use crate::path_form::PathForm;
 use crate::saved::SavedAct;
 use crate::system::{MAC, WINDOWS};
+use crate::tab_act::TabAct;
 use crate::tags_dialog::TagEdit;
 use crate::view::Mode;
 
@@ -608,6 +609,37 @@ pub(crate) const COMMANDS: &[Command] = &[
         Glyph::Undo,
         &["cmd-shift-t"],
         || Message::ReopenTab,
+    ),
+    command("PinTab", later!("Pin this tab"), Glyph::Pin, &[], || {
+        Message::OnTab(None, TabAct::Pin)
+    }),
+    command(
+        "UnpinTab",
+        later!("Unpin this tab"),
+        Glyph::Pin,
+        &[],
+        || Message::OnTab(None, TabAct::Unpin),
+    ),
+    command(
+        "BackToPinnedFolder",
+        later!("Back to the pinned folder"),
+        Glyph::Folder,
+        &[],
+        || Message::OnTab(None, TabAct::GoHome),
+    ),
+    command(
+        "CloseOtherTabs",
+        later!("Close the other tabs"),
+        Glyph::Close,
+        &[],
+        || Message::OnTab(None, TabAct::CloseOthers),
+    ),
+    command(
+        "CloseTabsRight",
+        later!("Close the tabs to the right"),
+        Glyph::Close,
+        &[],
+        || Message::OnTab(None, TabAct::CloseRight),
     ),
     command(
         "TogglePanes",

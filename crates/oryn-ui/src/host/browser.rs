@@ -39,9 +39,9 @@ use super::work::pace::Ways;
 use super::work::{News, Pasted, Task, Tools, Worker, why};
 use super::{
     Archives, CheckCopies, Compare, Dates, Edit, Examine, Find, FindComparers, Held, KeepCommands,
-    KeepFolders, KeepKeys, KeepPictures, KeepSearches, KeepTags, Look, Newer, Openers, Parts,
-    Permit, Pin, Read, ReadHeld, Remakes, Repositories, Seals, Set, Start, TrashCan, Utilities,
-    note,
+    KeepFolders, KeepKeys, KeepPictures, KeepSearches, KeepTabs, KeepTags, Look, Newer, Openers,
+    Parts, Permit, Pin, Read, ReadHeld, Remakes, Repositories, Seals, Set, Start, TrashCan,
+    Utilities, note,
 };
 
 const READS: usize = 2;
@@ -193,6 +193,7 @@ pub struct Browser {
     pub commands: Option<Arc<dyn KeepCommands>>,
     pub searches: Option<Arc<dyn KeepSearches>>,
     pub folders: Option<Arc<dyn KeepFolders>>,
+    pub tabs: Option<Arc<dyn KeepTabs>>,
     pub(super) keep_keys: Option<KeepKeys>,
     pub(super) shortcuts: Shortcuts,
     pub(super) own: Vec<OwnCommand>,
@@ -274,6 +275,7 @@ impl Browser {
             commands: None,
             searches: None,
             folders: None,
+            tabs: None,
             keep_keys: None,
             shortcuts: Shortcuts::new(),
             own: Vec::new(),
@@ -326,6 +328,7 @@ impl Browser {
         self.commands = start.commands;
         self.searches = start.searches;
         self.folders = start.folders;
+        self.tabs = start.tabs;
         self.keep_keys = start.keep_keys;
         self.shortcuts = start.shortcuts;
         self.window.set_shortcuts(ui, self.shortcuts.clone(), None);
@@ -551,6 +554,7 @@ impl Browser {
             }
             Work::FindOften { query, most } => return self.find_often(query, most),
             Work::ForgetFolders => return self.forget_folders(ui),
+            Work::KeepPins(pinned) => return self.keep_pins(ui, pinned),
             Work::SetKeys(changes) => return self.set_keys(ui, &changes),
             Work::PutCommand { before, command } => {
                 return self.put_command(ui, before.as_deref(), &command);

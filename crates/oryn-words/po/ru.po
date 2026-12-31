@@ -1512,6 +1512,26 @@ msgid "Reopen closed tab"
 msgstr "Открыть закрытую вкладку снова"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Pin this tab"
+msgstr "Закрепить эту вкладку"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Unpin this tab"
+msgstr "Открепить эту вкладку"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Back to the pinned folder"
+msgstr "Назад в закреплённую папку"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Close the other tabs"
+msgstr "Закрыть остальные вкладки"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Close the tabs to the right"
+msgstr "Закрыть вкладки справа"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "Two panes or one"
 msgstr "Две панели или одна"
 
@@ -2725,6 +2745,10 @@ msgid "“{name}” is done"
 msgstr "Команда «{name}» выполнена"
 
 #: crates/oryn-ui/src/host/own.rs
+msgid "The pinned tabs will not be here next time. {why}"
+msgstr "В следующий раз закреплённых вкладок не будет. {why}"
+
+#: crates/oryn-ui/src/host/own.rs
 msgid "The folders that you use often are forgotten"
 msgstr "Частые папки забыты"
 
@@ -3274,6 +3298,22 @@ msgstr "Удалить…"
 #: crates/oryn-ui/src/menus.rs
 msgid "Favourite"
 msgstr "Избранная папка"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Tab"
+msgstr "Вкладка"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Pin the tab"
+msgstr "Закрепить вкладку"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Unpin the tab"
+msgstr "Открепить вкладку"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Close the tab"
+msgstr "Закрыть вкладку"
 
 #: crates/oryn-ui/src/menus.rs
 msgid "Saved search"
@@ -4671,6 +4711,10 @@ msgid "Show sidebar"
 msgstr "Показать боковую панель"
 
 #: crates/oryn-ui/src/strip.rs
+msgid "{tab}, pinned"
+msgstr "{tab}, закреплена"
+
+#: crates/oryn-ui/src/strip.rs
 msgid "Close {tab}"
 msgstr "Закрыть {tab}"
 
@@ -5194,6 +5238,10 @@ msgstr "Выберите один файл, чтобы разделить его
 #: crates/oryn-ui/src/window/jobs.rs
 msgid "Select pictures of one folder: PNG, JPEG, WebP, GIF or BMP"
 msgstr "Выберите картинки из одной папки: PNG, JPEG, WebP, GIF или BMP"
+
+#: crates/oryn-ui/src/window/pinned.rs
+msgid "This tab is pinned. Unpin it to close it."
+msgstr "Эта вкладка закреплена. Чтобы закрыть, сначала открепите её."
 
 #: crates/oryn-ui/src/window/quick.rs
 msgid "Reading…"

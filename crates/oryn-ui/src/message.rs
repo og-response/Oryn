@@ -26,6 +26,7 @@ use crate::settings::{Comparer, Setting, Turn};
 use crate::settings_panel::Section;
 use crate::shortcuts::Keymap;
 use crate::shortcuts_dialog::ShortcutEdit;
+use crate::tab_act::TabAct;
 use crate::tags_dialog::TagEdit;
 use crate::utility::Press;
 use crate::view::{Mode, RowHeight};
@@ -44,6 +45,11 @@ pub(crate) enum Message {
     CloseTab(usize),
     CloseThisTab,
     ReopenTab,
+    OnTab(Option<usize>, TabAct),
+    TabMenu {
+        index: usize,
+        at: Point,
+    },
     Show(Mode),
     Sort(SortKey),
     RowHeight(RowHeight),

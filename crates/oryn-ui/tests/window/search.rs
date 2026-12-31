@@ -695,6 +695,7 @@ pub fn is_harmless(work: &Work) -> bool {
         | Work::Tag { .. }
         | Work::Undo(_)
         | Work::Redo
+        | Work::KeepPins(_)
         | Work::Settle(_) => false,
     }
 }

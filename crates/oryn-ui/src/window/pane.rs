@@ -265,7 +265,7 @@ impl Pane {
     /// Puts a tab without a folder in front, next to the one that was there.
     pub fn add_tab(&mut self, ui: &Ui) {
         self.leave_tab(ui);
-        self.current += 1;
+        self.current = (self.current + 1).max(self.pinned());
         self.tabs.insert(self.current, Tab::default());
     }
 

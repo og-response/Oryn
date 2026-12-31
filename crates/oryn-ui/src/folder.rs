@@ -612,6 +612,14 @@ struct Stop {
 }
 
 impl Stop {
+    fn at(path: String) -> Stop {
+        Stop {
+            path,
+            offset: 0.,
+            cursor: None,
+        }
+    }
+
     fn of(open: &Open, offset: f32) -> Stop {
         let cursor = open.selection.cursor.filter(|_| !open.selection.gap);
         Stop {
@@ -653,6 +661,7 @@ pub(crate) struct Tab {
     /// The file to select in the folder that was asked for.
     pub picks: Option<String>,
     pub seek: Option<Seek>,
+    pub pin: Option<String>,
     back: Vec<Stop>,
     forward: Vec<Stop>,
     /// The listing the tab waits for.
@@ -669,18 +678,31 @@ pub(crate) struct Arrival {
 }
 
 impl Tab {
+    pub fn asleep(home: String) -> Tab {
+        Tab {
+            forward: vec![Stop::at(home.clone())],
+            pin: Some(home),
+            ..Tab::default()
+        }
+    }
+
+    pub fn sleeps_at(&self) -> Option<&str> {
+        let still = self.waits.is_none() && self.trouble.is_none() && !self.open.is_here();
+        let stop = self.forward.last().filter(|_| still)?;
+        Some(&stop.path)
+    }
+
     pub fn close(mut self) -> Option<Tab> {
-        let here = if self.open.is_here() {
-            Stop::of(&self.open, self.open.offset)
-        } else {
-            let path = Some(self.asked).filter(|path| !path.is_empty())?;
-            Stop {
-                path,
-                offset: 0.,
-                cursor: None,
+        if self.open.is_here() {
+            self.forward.push(Stop::of(&self.open, self.open.offset));
+        } else if !self.asked.is_empty() {
+            let ends_there = |stop: &Stop| stop.path == self.asked;
+            if !self.forward.last().is_some_and(ends_there) {
+                self.forward.push(Stop::at(self.asked));
             }
-        };
-        self.forward.push(here);
+        } else if self.forward.is_empty() {
+            return None;
+        }
         Some(Tab {
             back: self.back,
             forward: self.forward,

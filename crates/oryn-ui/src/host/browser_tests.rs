@@ -2975,6 +2975,46 @@ fn folders_are_counted_when_they_are_opened_and_forgotten_when_asked() {
     assert!(desk.shows("The folders are not forgotten. There are none"));
 }
 
+#[derive(Default)]
+struct KeptTabs(Mutex<[Vec<PathBuf>; 2]>);
+
+impl KeepTabs for KeptTabs {
+    fn read(&self) -> [Vec<PathBuf>; 2] {
+        self.0.lock().unwrap().clone()
+    }
+
+    fn keep(&self, pinned: [Vec<PathBuf>; 2]) -> Result<(), String> {
+        if pinned[0].is_empty() {
+            return Err("The disk is full".into());
+        }
+        *self.0.lock().unwrap() = pinned;
+        Ok(())
+    }
+}
+
+#[test]
+fn pinned_tabs_are_kept_and_there_again() {
+    let mut desk = Desk::new();
+    desk.wait_for(" item");
+    desk.browser.show_pins(&mut desk.ui);
+    desk.browser.keep_pins(&mut desk.ui, Default::default());
+    let kept = Arc::new(KeptTabs::default());
+    desk.browser.tabs = Some(kept.clone());
+    let pinned = [vec!["/some/Plans".into()], vec!["/other".into()]];
+    let work = Work::KeepPins(pinned);
+    desk.browser.work(&mut desk.ui, work);
+    assert_eq!(kept.read()[0], [PathBuf::from("/some/Plans")]);
+    assert_eq!(kept.read()[1], [PathBuf::from("/other")]);
+    let work = Work::KeepPins(Default::default());
+    desk.browser.work(&mut desk.ui, work);
+    assert!(desk.shows("The pinned tabs will not be here next time. The disk is full"));
+    desk.press("escape");
+    desk.browser.show_pins(&mut desk.ui);
+    desk.frame();
+    let tree = desk.ui.access_tree();
+    assert!(tree.iter().any(|n| n.label == "Plans, pinned"));
+}
+
 #[test]
 fn a_window_that_keeps_nothing_says_so() {
     let mut desk = Desk::new();

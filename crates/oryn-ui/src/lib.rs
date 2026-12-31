@@ -63,6 +63,7 @@ mod strip;
 mod sums;
 mod symbol;
 mod system;
+mod tab_act;
 mod tags;
 mod tags_dialog;
 mod terminal;

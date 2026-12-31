@@ -10,6 +10,7 @@ mod git;
 mod jobs;
 mod pane;
 mod path;
+mod pinned;
 mod properties;
 mod quick;
 mod saved;
@@ -32,7 +33,7 @@ use oryn_words::{Language, tr};
 use crate::carry::Marks;
 use crate::details::{self, Details};
 use crate::files::{Files, Stand};
-use crate::folder::{Arrival, Folder, Open, Place, Tab, Travel};
+use crate::folder::{Arrival, Folder, Open, Place, Seek, Tab, Travel};
 use crate::header::{Header, Look};
 use crate::icons::Icons;
 use crate::kind::{archive_stem, is_app, is_picture};
@@ -49,6 +50,7 @@ use crate::settings_panel::{Held, Section, SettingsPanel};
 use crate::shortcuts::Keymap;
 use crate::sidebar::{self, PlaceGroup, Sidebar};
 use crate::status::Status;
+use crate::strip::Label;
 use crate::system::{MAC, folded};
 use crate::tags::{Tags, TagsPanel};
 use crate::terminal::Drawer;
@@ -173,6 +175,7 @@ pub struct Window {
     palette: Option<Palette>,
     programs: Vec<OwnCommand>,
     searches: Vec<KnownSearch>,
+    pins_aside: Vec<String>,
     running: Vec<(u64, String)>,
     drawer: Drawer,
     /// The size of the window at the last frame, and its pixels for a point.
@@ -432,6 +435,7 @@ impl Window {
             programs: Vec::new(),
             running: Vec::new(),
             searches: Vec::new(),
+            pins_aside: Vec::new(),
             drawer,
             size: ui.viewport(),
             scale: ui.scale(),
@@ -925,6 +929,7 @@ impl Window {
         pane.size_pictures(ui);
         pane.stand(ui, Stand::Hidden);
         self.lists.ask(pane.tab_mut(), Place::At(path), Travel::To);
+        pane.bring_pins(std::mem::take(&mut self.pins_aside));
         self.other = Some(pane);
     }
 
@@ -964,17 +969,12 @@ impl Window {
                     self.update(ui, *message);
                 }
             }
-            Message::PickTab(index)
-                if index != self.pane.current && index < self.pane.tabs.len() =>
-            {
-                self.pane.leave_tab(ui);
-                self.pane.current = index;
-                self.show_tab(ui);
-            }
-            Message::PickTab(_) => {}
+            Message::PickTab(index) => self.bring_to_front(ui, index),
             Message::CloseTab(index) => self.close_tab(ui, index),
             Message::CloseThisTab => self.close_tab(ui, self.pane.current),
             Message::ReopenTab => self.reopen_tab(ui),
+            Message::OnTab(index, act) => self.act_on_tab(ui, index, act),
+            Message::TabMenu { index, at } => self.open_tab_menu(ui, index, at),
             Message::Show(mode) => self.restyle(ui, FileView { mode, ..view }),
             Message::RowHeight(row) => self.restyle(ui, FileView { row, ..view }),
             Message::IconSize(size) => {
@@ -1299,9 +1299,20 @@ impl Window {
         }
     }
 
+    fn bring_to_front(&mut self, ui: &mut Ui, index: usize) {
+        if index != self.pane.current && index < self.pane.tabs.len() {
+            self.pane.leave_tab(ui);
+            self.pane.current = index;
+            self.show_tab(ui);
+        }
+    }
+
     fn close_tab(&mut self, ui: &mut Ui, index: usize) {
         if self.pane.tabs.len() < 2 || index >= self.pane.tabs.len() {
             return;
+        }
+        if self.pane.is_pinned(index) {
+            return self.tell_pinned(ui);
         }
         let front = index == self.pane.current;
         self.hold_tab(ui);
@@ -1507,6 +1518,10 @@ impl Window {
         if let Some(results) = &mut self.pane.open_mut().results {
             results.look_again();
         }
+        if self.pane.tab().sleeps_at().is_some() {
+            self.travel(Travel::Forward);
+            self.pane.tab_mut().seek = Some(Seek::Closed);
+        }
         let arrival = self.pane.come_back();
         self.show_folder(ui, arrival);
         self.list_again();
@@ -1520,7 +1535,7 @@ impl Window {
 
     fn show_tabs(&self, ui: &mut Ui) {
         let tabs = &self.pane.tabs;
-        let labels: Vec<&str> = tabs.iter().map(|tab| tab.open.label()).collect();
+        let labels: Vec<Label> = tabs.iter().map(Label::of).collect();
         let list = self.pane.files.list();
         (self.parts.header.strip).show(ui, list, &labels, self.pane.current);
     }

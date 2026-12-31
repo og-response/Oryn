@@ -76,7 +76,10 @@ impl Window {
             Message::ToggleHidden => !results,
             Message::NewTab => !open.root().is_empty(),
             Message::ReopenTab => !self.pane.closed.is_empty(),
-            Message::CloseThisTab => self.pane.tabs.len() > 1,
+            Message::OnTab(index, act) => self.can_on_tab(*index, *act),
+            Message::CloseThisTab => {
+                self.pane.tabs.len() > 1 && !self.pane.is_pinned(self.pane.current)
+            }
             Message::TogglePanes => self.beside.two_fit,
             Message::SwitchPane => self.other.as_ref().is_some_and(|other| other.shown),
             Message::ToggleTerminal => self.drawer.is_offered(),

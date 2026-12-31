@@ -72,8 +72,6 @@ impl Window {
         match was {
             Was::Folder(tab) => {
                 self.pane.insert_tab(ui, index, *tab);
-                self.travel(Travel::Forward);
-                self.pane.tab_mut().seek = Some(Seek::Closed);
                 self.show_tab(ui);
             }
             Was::Results(known) => self.run_known(known, Some(index)),
@@ -130,7 +128,7 @@ impl Window {
 impl Pane {
     pub fn insert_tab(&mut self, ui: &Ui, index: usize, tab: Tab) {
         self.leave_tab(ui);
-        self.current = index.min(self.tabs.len());
+        self.current = index.clamp(self.pinned(), self.tabs.len());
         self.tabs.insert(self.current, tab);
     }
 }

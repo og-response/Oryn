@@ -19,7 +19,7 @@ use oryn_core::tools::find::{self, FindQuery, Finder};
 use oryn_core::ui::arrange::FoldersOnTop;
 use oryn_core::update::{Plan, Release};
 use oryn_ui::host::{
-    self, Hunt, KeepFolders, KeepPictures, Look, Newer, Read, Start, SystemShells,
+    self, Hunt, KeepFolders, KeepPictures, KeepTabs, Look, Newer, Read, Start, SystemShells,
 };
 use oryn_ui::{
     Accent, FoldersFirst, Hit, Removal, Scale, Search, Searched, Setting, SideGroup, SpeedLimit,
@@ -34,7 +34,7 @@ use crate::draft;
 use crate::drives::DiskDrives;
 use crate::git::DiskRepositories;
 use crate::openers::SystemOpeners;
-use crate::own::{SavedCommands, SavedFolders, keep_keys};
+use crate::own::{SavedCommands, SavedFolders, SavedTabs, keep_keys};
 use crate::parts::DiskParts;
 use crate::pictures::SavedPictures;
 use crate::properties::{examine, permit};
@@ -109,6 +109,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
         commands: Some(Arc::new(SavedCommands::here())),
         searches: Some(Arc::new(SavedSearches::here())),
         folders: SavedFolders::here().map(|kept| Arc::new(kept) as Arc<dyn KeepFolders>),
+        tabs: SavedTabs::here().map(|kept| Arc::new(kept) as Arc<dyn KeepTabs>),
         read: Some(reader()),
         edit: Some(Arc::new(draft::open)),
         comparers: Some(Arc::new(|| names(&Places::here().programs()))),

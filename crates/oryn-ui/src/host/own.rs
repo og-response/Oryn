@@ -37,6 +37,12 @@ pub trait KeepFolders: Send + Sync {
     fn forget(&self) -> Result<(), String>;
 }
 
+pub trait KeepTabs: Send + Sync {
+    fn read(&self) -> [Vec<PathBuf>; 2];
+
+    fn keep(&self, pinned: [Vec<PathBuf>; 2]) -> Result<(), String>;
+}
+
 struct Program {
     number: u64,
     name: String,
@@ -200,6 +206,30 @@ impl Browser {
             let found = found.unwrap_or_default().into_iter();
             Answer::Often(found.map(|path| path.to_string_lossy().into()).collect())
         });
+    }
+
+    pub(super) fn show_pins(&mut self, ui: &mut Ui) {
+        if let Some(tabs) = &self.tabs {
+            let text = |path: PathBuf| path.into_os_string().into_string().ok();
+            let pinned = tabs.read();
+            let pinned = pinned.map(|side| side.into_iter().filter_map(text).collect());
+            self.window.open_pins(ui, pinned);
+        }
+    }
+
+    pub(super) fn keep_pins(&mut self, ui: &mut Ui, pinned: [Vec<String>; 2]) {
+        let path = |side: Vec<String>| side.into_iter().map(PathBuf::from).collect();
+        let kept = self
+            .tabs
+            .as_ref()
+            .map_or(Ok(()), |t| t.keep(pinned.map(path)));
+        if let Err(why) = kept {
+            let words = tr!(
+                "The pinned tabs will not be here next time. {why}",
+                why = why
+            );
+            self.window.say(ui, words);
+        }
     }
 
     pub(super) fn forget_folders(&mut self, ui: &mut Ui) {

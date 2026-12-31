@@ -3,13 +3,13 @@ use oryn_ui::Mode;
 use crate::search::{begin, bring, end, hit, tabs, works};
 use crate::stage::{COMMAND, Stage};
 
-fn new_tab(stage: &mut Stage, path: &str) {
+pub fn new_tab(stage: &mut Stage, path: &str) {
     stage.send_key("cmd-t");
     stage.window.visit(path);
     stage.settle();
 }
 
-fn press(stage: &mut Stage, key: &str) {
+pub fn press(stage: &mut Stage, key: &str) {
     stage.send_key(key);
     stage.settle();
 }

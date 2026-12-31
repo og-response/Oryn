@@ -59,6 +59,7 @@ glyphs! {
     Trash THIN r#"<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>"#,
     Archive THIN r#"<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>"#,
     Lock THIN r#"<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 14.5v2"/>"#,
+    Pin THIN r#"<path d="M9 3h6l-1 6 4 4H6l4-4zM12 13v8"/>"#,
     Tag THIN r#"<path d="M4 4h8l8.5 8.5-8 8L4 12zM8 8h.01"/>"#,
     Info THIN r#"<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>"#,
     Undo THIN r#"<path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/>"#,

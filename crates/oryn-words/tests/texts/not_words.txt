@@ -61,6 +61,11 @@ ToggleHidden
 NewTab
 CloseTab
 ReopenTab
+PinTab
+UnpinTab
+BackToPinnedFolder
+CloseOtherTabs
+CloseTabsRight
 TogglePanes
 SwitchPane
 ToggleSidebar

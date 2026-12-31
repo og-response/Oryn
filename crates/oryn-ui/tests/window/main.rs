@@ -23,6 +23,7 @@ mod path;
 mod path_form;
 mod paths;
 mod pictures;
+mod pinned;
 mod properties;
 mod quick;
 mod remake;

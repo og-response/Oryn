@@ -7,6 +7,7 @@ use crate::message::Message;
 use crate::path_form::PathForm;
 use crate::saved::SavedAct;
 use crate::system::{MAC, trash};
+use crate::tab_act::TabAct;
 use crate::tags_dialog::TagEdit;
 use crate::view::Mode;
 
@@ -244,6 +245,41 @@ pub(crate) fn place(kit: &Kit, path: String) -> Menu {
             .item(edit(tr!("Delete…"), TagEdit::Remove(tag.into())));
     }
     Menu::new(tr!("Favourite")).item(favourite_item(kit, true, Some(Place::At(path))))
+}
+
+pub(crate) fn tab(
+    kit: &Kit,
+    index: Option<usize>,
+    acts: &[(TabAct, bool)],
+    closes: bool,
+    reopens: bool,
+) -> Menu {
+    let act = |title, act| {
+        let can = acts.contains(&(act, true));
+        can.then(|| item(kit, title, Message::OnTab(index, act)))
+    };
+    let add = |menu: Menu, items: Vec<Option<MenuItem>>| {
+        items.into_iter().flatten().fold(menu, Menu::item)
+    };
+    let close = index.map_or(Message::CloseThisTab, Message::CloseTab);
+    let menu = add(
+        Menu::new(tr!("Tab")),
+        vec![
+            act(tr!("Pin the tab"), TabAct::Pin),
+            act(tr!("Unpin the tab"), TabAct::Unpin),
+            act(tr!("Back to the pinned folder"), TabAct::GoHome),
+        ],
+    );
+    let ends = vec![
+        closes.then(|| item(kit, tr!("Close the tab"), close)),
+        act(tr!("Close the other tabs"), TabAct::CloseOthers),
+        act(tr!("Close the tabs to the right"), TabAct::CloseRight),
+        reopens.then(|| item(kit, tr!("Reopen closed tab"), Message::ReopenTab)),
+    ];
+    match ends.iter().any(Option::is_some) {
+        true => add(menu.separator(), ends),
+        false => menu,
+    }
 }
 
 pub(crate) fn saved_search(kit: &Kit, name: &str) -> Menu {
