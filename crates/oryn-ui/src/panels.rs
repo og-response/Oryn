@@ -10,7 +10,6 @@ use oryn_words::{later, tr, translated};
 
 use crate::kit::{Kit, Segments, at, show};
 use crate::message::Message;
-use crate::system;
 use crate::view::{FileView, ICON, Mode, RowHeight, VIEWS, ViewInfo, sort_arrow};
 
 const SORTS: [(&str, SortKey); 3] = [
@@ -208,7 +207,7 @@ fn view_tile(kit: &Kit, info: &ViewInfo, (tile, tone_slot): &(Slot, Slot)) -> El
                 .w_full()
                 .px(2.)
                 .child(text(info.mode.label()).font_weight(FONT_SEMIBOLD))
-                .child(text(system::key(info.key)).text_color(colors.dim)),
+                .child(text(kit.keys.label(&Message::Show(info.mode))).text_color(colors.dim)),
         )
 }
 

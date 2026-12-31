@@ -9,7 +9,7 @@ use oryn_words::tr;
 
 use crate::icons::{Glyph, Icons};
 use crate::message::{Inbox, Message};
-use crate::system;
+use crate::shortcuts::Keymap;
 use crate::theme::{Palette, SHADOW, Theme, VEIL};
 use crate::title_bar::Captions;
 
@@ -27,6 +27,7 @@ pub(crate) struct Kit {
     pub colors: Palette,
     pub icons: Icons,
     pub inbox: Inbox,
+    pub keys: Keymap,
     pub widgets: organza_widgets::Theme,
     /// How a context menu looks.
     pub menus: organza_widgets::Theme,
@@ -34,7 +35,7 @@ pub(crate) struct Kit {
 }
 
 impl Kit {
-    pub fn new(theme: Theme, icons: Icons, inbox: Inbox, captions: Captions) -> Kit {
+    pub fn new(theme: Theme, icons: Icons, inbox: Inbox, keys: Keymap, captions: Captions) -> Kit {
         let colors = theme.palette();
         let base = match theme {
             Theme::Dark => organza_widgets::Theme::dark(),
@@ -67,10 +68,24 @@ impl Kit {
             colors,
             icons,
             inbox,
+            keys,
             widgets,
             menus,
             captions,
         }
+    }
+
+    #[cfg(test)]
+    pub fn for_tests() -> Kit {
+        let text = Box::new(organza::text::FakeText::default());
+        let mut ui = Ui::new(text, organza::size(100., 100.), 1., div());
+        Kit::new(
+            Theme::Dark,
+            Icons::new(&mut ui),
+            Inbox::default(),
+            Keymap::default(),
+            Captions::new(crate::title_bar::TitleBar::HERE, false),
+        )
     }
 
     /// A control that sends `message`.
@@ -127,8 +142,8 @@ impl Kit {
     }
 
     /// The key that does the same as the button it is on, hidden at first.
-    pub fn shortcut(&self, key: &str) -> El {
-        text(system::key(key))
+    pub fn shortcut(&self, message: &Message) -> El {
+        text(self.keys.label(message))
             .whitespace_nowrap()
             .text_color(self.colors.dim)
             .hidden()
@@ -374,6 +389,21 @@ pub(crate) fn line(content: impl Into<String>) -> El {
         .overflow_hidden()
 }
 
+/// Words that only a screen reader says, when [`announce`] changes them.
+pub(crate) fn announcer(slot: &Slot) -> El {
+    text("")
+        .slot(slot)
+        .role(Role::Status)
+        .access_label("")
+        .absolute()
+        .size(1.)
+        .opacity(0.)
+}
+
+pub(crate) fn announce(ui: &mut Ui, slot: &Slot, words: &str) {
+    ui.set_access(at(slot), |a| a.label = Some(words.into()));
+}
+
 /// Turns a control on or off. One that is off is faint and takes no press.
 pub(crate) fn enable(ui: &mut Ui, id: NodeId, on: bool) {
     ui.set_disabled(id, !on);
@@ -416,6 +446,7 @@ mod tests {
                 theme,
                 Icons::new(&mut ui),
                 Inbox::default(),
+                Keymap::default(),
                 Captions::new(TitleBar::HERE, false),
             );
             let switch = Switch::default();

@@ -3,7 +3,7 @@ use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
-use crate::system::{self, trash};
+use crate::system::trash;
 use crate::{Outcome, Selected};
 use organza_files::{Moved, relocate, rename};
 use oryn_words::tr;
@@ -121,11 +121,10 @@ impl Desk {
         let mut history = locked(&self.past);
         let last = history.last().map(|past| past.number);
         if number.is_some() && last != number {
-            let key = system::key("cmd-z");
-            return says(tr!(
-                "Something else was done after that. {key} takes it back first",
-                key = key,
-            ));
+            return says(
+                tr!("Something else was done after that. The command Undo takes it back first")
+                    .into(),
+            );
         }
         let past = history.past.pop();
         drop(history);

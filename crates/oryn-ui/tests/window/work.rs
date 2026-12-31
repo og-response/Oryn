@@ -733,6 +733,9 @@ fn the_question_whether_to_quit_stands_above_the_others() {
         !stage.window.ask_to_quit(&mut stage.ui, Unfinished::Work),
         "it is open"
     );
+    stage.settle();
+    let quit = stage.button("Quit").bounds;
+    assert!(quit.bottom() < stage.ui.viewport().h, "{quit:?}");
     stage.key("escape");
     assert_eq!(dialog(&stage), below, "the other question still stands");
     assert_eq!(stage.window.next_work(), None);

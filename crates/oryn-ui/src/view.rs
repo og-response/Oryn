@@ -5,7 +5,6 @@ use oryn_words::tr;
 
 use crate::folder::Arrangement;
 use crate::icons::Glyph;
-use crate::system::MAC;
 use crate::theme::Theme;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -18,8 +17,6 @@ pub enum Mode {
 
 /// A view as the View panel lists it.
 pub(crate) struct ViewInfo {
-    /// The key that shows it, as `Key` reads it.
-    pub key: &'static str,
     /// Its picture: the quiet part and the part that stands out.
     pub picture: (Glyph, Glyph),
     pub mode: Mode,
@@ -27,17 +24,14 @@ pub(crate) struct ViewInfo {
 
 pub(crate) const VIEWS: [ViewInfo; 3] = [
     ViewInfo {
-        key: "cmd-1",
         picture: (Glyph::ListDim, Glyph::ListTone),
         mode: Mode::List,
     },
     ViewInfo {
-        key: "cmd-2",
         picture: (Glyph::GridDim, Glyph::GridTone),
         mode: Mode::Grid,
     },
     ViewInfo {
-        key: "cmd-3",
         picture: (Glyph::ColumnsDim, Glyph::ColumnsTone),
         mode: Mode::Columns,
     },
@@ -102,9 +96,6 @@ pub(crate) fn sort_clicked(sort: Sort, key: SortKey) -> Sort {
 pub(crate) fn sort_arrow(sort: Sort) -> char {
     if sort.descending { '↓' } else { '↑' }
 }
-
-/// The key that shows and hides hidden files. On macOS it is that of the Finder, as Command-H hides the app.
-pub(crate) const HIDDEN: &str = if MAC { "cmd-shift-." } else { "cmd-h" };
 
 /// The least and the greatest [`FileView::icon`].
 pub(crate) const ICON: (f32, f32) = (64., 220.);

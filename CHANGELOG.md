@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Texts can be edited in Quick View again. E or the Edit button starts it, Ctrl+S or Cmd+S saves, and Escape ends it. The encoding and the line ends stay as they were, a file that another program changed is not replaced without asking, and a save that fails leaves the old file whole. (#505)
 - Closing the window asks first when a text is not saved, while files are still being copied, or while a program runs in the terminal. Until now only Quit asked. (#505)
+- The list of all commands is back. Ctrl+P, or Cmd+P on a Mac, opens a field that finds each command that can be used now, with its keys. A path such as `~/Downloads` goes there, and folders that you open often are found too. Ctrl+J lists only those. (#500)
+- Keyboard shortcuts can be changed again, in Settings. Oryn says when another command has the keys. Your own commands are back there too: a name and a program that gets the selected files, without a shell. They run in the open folder and can be stopped. Shortcuts and commands from 0.0.22 count again. (#501)
 - Columns are back as a third view, with Ctrl+3 (Cmd+3 on a Mac) or in the View panel. Each folder on the way to the open one has a column, and the next one shows what is in the selected folder. Left and Right go from column to column, files can be selected, dragged and dropped in each of them, and the last one shows the details of a file while the side panel is closed. Folders are read only when their column comes into sight. (#490)
 - The terminal is back. Ctrl+` or F9, or Terminal in the row at the bottom, opens your shell under the files, in the folder of the active pane. It goes along to another folder while the shell waits for a command, and never while a program runs in it or a command is begun. Ctrl+Q (Cmd+Q on a Mac) asks first while a program runs in it. On Windows, Oryn needs Windows 10 version 1809 or newer now. (#491)
 - Checksums are back, in the menu of files and with Ctrl+Shift+K (Cmd+Shift+K on macOS): SHA-256, SHA-512 and BLAKE3, and SHA-1 and MD5 when asked for. A pasted checksum is compared, a checksum file can be made for `sha256sum -c` and its relatives, and Checksums… on such a file checks all files it lists. (#498)
@@ -34,6 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Folders with many small files are copied faster on Windows and Linux, as several files go at a time. It is done where both disks are SSDs or on the network. On a disk that turns, or one that does not say what it is, files still go one by one.
 
 ### Fixed
+- The question before Oryn quits is no longer below the window when another dialog is open.
 - Files of 4 GB and more can be put into a ZIP. (#492)
 - A large archive is no longer refused for unpacking to more than 5 GB or for one file over 2 GB. The limits now grow with the size of the archive. (#492)
 - Extract stops at once when the disk is full, instead of trying every file that is left, and a program from an archive no longer keeps the right to run as its owner. (#492)

@@ -5,11 +5,13 @@ use std::sync::mpsc::TryRecvError;
 use organza::text::FakeText;
 use organza::{AccessNode, AccessValue, EditCommand, Event, Role, div, size};
 
-use super::super::Tagged;
 use super::super::shed;
 use super::super::state::State;
+use super::super::{Started, Tagged};
 use super::*;
-use crate::{Comparer, Contents, Draft, Found, Hit, Mode, Pages, Place, Saved, Tag, ToolbarPlace};
+use crate::{
+    Comparer, Contents, Draft, Found, Hit, Mode, Pages, Place, RunAt, Saved, Tag, ToolbarPlace,
+};
 
 struct Desk {
     ui: Ui,
@@ -1335,7 +1337,7 @@ fn a_window_opens_with_the_panes_of_the_one_before() {
     desk.wait_for("in the right");
     desk.press("cmd-1");
     assert!(!desk.shows(".dot"));
-    desk.press(crate::view::HIDDEN);
+    desk.press(if MAC { "cmd-shift-." } else { "cmd-h" });
     assert!(desk.shows(".dot in the right") && !desk.shows(".dot in the left"));
     // Once with both on the screen, and once with the left one hidden.
     for shown in [true, false] {
@@ -2239,6 +2241,234 @@ fn a_file_that_does_not_come_out_of_its_archive_does_not_open() {
     assert_eq!(opened.expect("the folder").count(), 0);
 }
 
+type Kept = Result<Vec<OwnCommand>, String>;
+
+#[derive(Default)]
+struct Own {
+    list: Mutex<Vec<OwnCommand>>,
+    ran: Mutex<Vec<(String, RunAt)>>,
+    visits: Mutex<Vec<PathBuf>>,
+}
+
+struct Slow(bool);
+
+impl Started for Slow {
+    fn has_ended(&mut self) -> bool {
+        self.0
+    }
+
+    fn stop(&mut self) {
+        self.0 = true;
+    }
+
+    fn how_it_went(self: Box<Self>) -> Option<String> {
+        Some("It was stopped".into())
+    }
+}
+
+struct Quick;
+
+impl Started for Quick {
+    fn has_ended(&mut self) -> bool {
+        true
+    }
+
+    fn stop(&mut self) {}
+
+    fn how_it_went(self: Box<Self>) -> Option<String> {
+        None
+    }
+}
+
+impl KeepCommands for Own {
+    fn read(&self) -> Kept {
+        Ok(self.list.lock().unwrap().clone())
+    }
+
+    fn put(&self, before: Option<&str>, command: &OwnCommand) -> Kept {
+        if command.line == "bad" {
+            return Err("It is not kept".into());
+        }
+        let mut list = self.list.lock().unwrap();
+        list.retain(|own| Some(&own.name[..]) != before);
+        list.push(command.clone());
+        Ok(list.clone())
+    }
+
+    fn remove(&self, name: &str) -> Kept {
+        let mut list = self.list.lock().unwrap();
+        list.retain(|own| own.name != name);
+        Ok(list.clone())
+    }
+
+    fn start(&self, name: &str, at: &RunAt) -> Result<Box<dyn Started>, String> {
+        self.ran.lock().unwrap().push((name.into(), at.clone()));
+        match name {
+            "Slow" => Ok(Box::new(Slow(false))),
+            "Quick" => Ok(Box::new(Quick)),
+            _ => Err("There is no such program".into()),
+        }
+    }
+}
+
+impl KeepFolders for Own {
+    fn visited(&self, folder: &Path) {
+        self.visits.lock().unwrap().push(folder.into());
+    }
+
+    fn often(&self, _: &str, most: usize) -> Vec<PathBuf> {
+        let visits = self.visits.lock().unwrap();
+        visits.iter().take(most).cloned().collect()
+    }
+
+    fn forget(&self) -> Result<(), String> {
+        let mut visits = self.visits.lock().unwrap();
+        match std::mem::take(&mut *visits).len() {
+            0 => Err("There are none".into()),
+            _ => Ok(()),
+        }
+    }
+}
+
+fn own(name: &str) -> OwnCommand {
+    OwnCommand {
+        name: name.into(),
+        line: "program".into(),
+    }
+}
+
+fn with_own(names: &[&str], shortcuts: &[(&str, &str)]) -> (Desk, Arc<Own>) {
+    let kept = Arc::new(Own::default());
+    *kept.list.lock().unwrap() = names.iter().map(|name| own(name)).collect();
+    let shortcuts = shortcuts.iter();
+    let shortcuts: Shortcuts = shortcuts
+        .map(|(name, key)| (name.to_string(), vec![key.to_string()]))
+        .collect();
+    let saved = Mutex::new(shortcuts.clone());
+    let mut desk = Desk::new();
+    let start = Start {
+        commands: Some(kept.clone()),
+        folders: Some(kept.clone()),
+        shortcuts,
+        keep_keys: Some(Box::new(move |changes| {
+            let mut saved = saved.lock().unwrap();
+            for (name, keys) in changes {
+                match keys {
+                    Some(keys) => saved.insert(name.clone(), keys.clone()),
+                    None => saved.remove(name),
+                };
+            }
+            Ok(saved.clone())
+        })),
+        ..Start::default()
+    };
+    desk.browser.begin(&mut desk.ui, start);
+    let end = Instant::now() + Duration::from_secs(20);
+    while desk.browser.own.len() < names.len() || kept.visits.lock().unwrap().is_empty() {
+        assert!(Instant::now() < end, "the commands do not come");
+        thread::sleep(Duration::from_millis(2));
+        desk.frame();
+    }
+    (desk, kept)
+}
+
+#[test]
+fn an_own_command_runs_with_its_key_and_can_be_stopped() {
+    let keys = [("run:Slow", "f9"), ("run:Quick", "f11"), ("run:Bad", "f12")];
+    let (mut desk, kept) = with_own(&["Slow", "Quick", "Bad"], &keys);
+    desk.press("f9");
+    assert!(desk.shows("“Slow” is running"));
+    desk.press("cmd-p");
+    assert!(desk.shows("Stop Slow"));
+    desk.ui.edit(EditCommand::Enter);
+    desk.wait_for("It was stopped");
+    desk.press("cmd-p");
+    assert!(!desk.shows("Stop Slow"));
+    desk.press("escape");
+    desk.press("f11");
+    desk.wait_for("“Quick” is done");
+    desk.press("f12");
+    desk.wait_for("There is no such program");
+    let ran = kept.ran.lock().unwrap();
+    assert_eq!(ran.len(), 3);
+    assert!(ran[0].1.folder.is_absolute());
+    desk.browser.stop_run(99);
+    desk.browser.ran(&mut desk.ui, 99, None);
+    assert!(desk.shows("There is no such program"));
+}
+
+#[test]
+fn a_shortcut_goes_along_with_the_name_of_its_command() {
+    let (mut desk, _) = with_own(&["Quick"], &[("run:Quick", "f9")]);
+    let (ui, browser) = (&mut desk.ui, &mut desk.browser);
+    let put = |before: Option<&str>, command| Work::PutCommand {
+        before: before.map(String::from),
+        command,
+    };
+    let bad = OwnCommand {
+        line: "bad".into(),
+        ..own("Other")
+    };
+    browser.work(ui, put(Some("Quick"), bad));
+    assert!(browser.shortcuts.contains_key("run:Quick"));
+    browser.work(ui, put(Some("Quick"), own("New ")));
+    assert_eq!(browser.shortcuts.keys().collect::<Vec<_>>(), ["run:New"]);
+    browser.work(ui, put(None, own("Two")));
+    assert_eq!(browser.own, [own("New "), own("Two")]);
+    browser.work(ui, Work::DropCommand("Two".into()));
+    assert_eq!(browser.shortcuts.len(), 1);
+    browser.work(ui, Work::DropCommand("New".into()));
+    assert!(browser.shortcuts.is_empty());
+}
+
+#[test]
+fn folders_are_counted_when_they_are_opened_and_forgotten_when_asked() {
+    let (mut desk, kept) = with_own(&[], &[]);
+    let here = kept.visits.lock().unwrap()[0].clone();
+    let name = here.file_name().unwrap().to_string_lossy().into_owned();
+    desk.press("cmd-j");
+    let listed = |desk: &Desk| {
+        let mut tree = desk.ui.access_tree().into_iter();
+        tree.any(|n| n.role == Role::ListItem && n.label == name && n.help.contains(&name))
+    };
+    let end = Instant::now() + Duration::from_secs(20);
+    while !listed(&desk) {
+        assert!(Instant::now() < end, "it is not listed");
+        thread::sleep(Duration::from_millis(2));
+        desk.frame();
+    }
+    desk.press("escape");
+    desk.browser.work(&mut desk.ui, Work::ForgetFolders);
+    assert!(desk.shows("The folders that you use often are forgotten"));
+    desk.browser.work(&mut desk.ui, Work::ForgetFolders);
+    assert!(desk.shows("The folders are not forgotten. There are none"));
+}
+
+#[test]
+fn a_window_that_keeps_nothing_says_so() {
+    let mut desk = Desk::new();
+    let at = RunAt {
+        folder: std::env::temp_dir(),
+        ..RunAt::default()
+    };
+    desk.wait_for(" item");
+    let name = String::from("None");
+    desk.browser.work(&mut desk.ui, Work::Run { name, at });
+    for work in [
+        Work::SetKeys(Vec::new()),
+        Work::DropCommand("None".into()),
+        Work::PutCommand {
+            before: None,
+            command: own("None"),
+        },
+    ] {
+        desk.browser.window.say(&mut desk.ui, "nothing");
+        desk.browser.work(&mut desk.ui, work);
+        desk.frame();
+        assert!(desk.shows("does not keep them"), "{:?}", desk.labels());
+    }
+}
+
 struct Leaf {
     file: PathBuf,
     drawn: Mutex<Vec<usize>>,
@@ -2328,4 +2558,32 @@ fn a_utility_answers_in_its_dialog_and_one_that_breaks_says_so() {
     desk.press("cmd-shift-k");
     desk.wait_for("Something in Oryn went wrong");
     std::fs::remove_dir_all(root).expect("it goes");
+}
+
+#[test]
+fn a_column_counts_as_a_folder_of_the_user_once_it_is_entered() {
+    let (root, [folder]) = folders("often-columns", ["above/entered-later"]);
+    let folder = PathBuf::from(folder);
+    std::fs::write(folder.join("first.txt"), "a").expect("a file");
+    let above = folder.parent().expect("the folder above");
+    let (mut desk, kept) = with_own(&[], &[]);
+    desk.press("cmd-3");
+    desk.browser.window.visit(above.to_string_lossy());
+    desk.wait_for("entered-later");
+    desk.press("down");
+    desk.wait_for("first.txt");
+    desk.press("right");
+    let end = Instant::now() + Duration::from_secs(20);
+    let visits = || {
+        let mut visits = kept.visits.lock().unwrap().clone();
+        visits.retain(|visit| visit.starts_with(&root));
+        visits
+    };
+    while !visits().contains(&folder) {
+        assert!(Instant::now() < end, "it does not count");
+        thread::sleep(Duration::from_millis(2));
+        desk.frame();
+    }
+    assert_eq!(visits(), [above.to_path_buf(), folder.clone()]);
+    let _ = std::fs::remove_dir_all(root);
 }

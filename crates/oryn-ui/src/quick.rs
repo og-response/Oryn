@@ -25,6 +25,7 @@ use crate::icons::Glyph;
 use crate::kind::Kind;
 use crate::kit::{Kit, TEXT, at, line, show};
 use crate::message::{Edit, Message, Reach};
+use crate::shortcuts::Keymap;
 use crate::symbol::{Frame, Symbol};
 use crate::system;
 use film::show as show_film;
@@ -160,7 +161,8 @@ impl QuickView {
             .border_color(kit.colors.line)
             .text_color(kit.colors.muted)
             .hidden();
-        let (inbox, edits) = (kit.inbox.clone(), is_editing.clone());
+        let (inbox, keys) = (kit.inbox.clone(), kit.keys.clone());
+        let edits = is_editing.clone();
         let el = kit
             .panel(tr!("Quick View"), 12.)
             .slot(&panel)
@@ -174,7 +176,7 @@ impl QuickView {
                 let message = if edits.get() {
                     for_edit_key(key)
                 } else {
-                    for_key(key)
+                    for_key(key).or_else(|| closes(&keys, key))
                 };
                 message.inspect(|m| inbox.send(ui, m.clone())).is_some()
             })
@@ -645,6 +647,10 @@ fn for_edit_key(key: &Key) -> Option<Message> {
     Some(Message::QuickEdit(edit))
 }
 
+fn closes(keys: &Keymap, key: &Key) -> Option<Message> {
+    (keys.message(key) == Some(Message::QuickView)).then_some(Message::CloseQuickView)
+}
+
 fn for_key(key: &Key) -> Option<Message> {
     let name = key.name.as_str();
     if key.option || key.control {
@@ -659,7 +665,6 @@ fn for_key(key: &Key) -> Option<Message> {
     }
     if key.command {
         return match name {
-            "y" => Some(Message::CloseQuickView),
             "o" | "down" => Some(Message::QuickOpen),
             "r" => Some(Message::QuickWay(Way::Source)),
             _ => None,
@@ -676,7 +681,6 @@ fn for_key(key: &Key) -> Option<Message> {
         "tab" => Some(Message::QuickWay(Way::Bytes)),
         "r" => Some(Message::QuickWay(Way::Source)),
         "e" => Some(Message::QuickEdit(Edit::Begin)),
-        "f3" => Some(Message::CloseQuickView),
         _ => None,
     }
 }
