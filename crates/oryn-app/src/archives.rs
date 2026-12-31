@@ -8,16 +8,15 @@ use anyhow::Error;
 use oryn_core::plain_error::plain_error;
 use oryn_core::services::archive_format::{self, Level};
 use oryn_core::services::fs_archive::{
-    Index, NotExtracted, Picks, compress_stepwise, extract_picked, extract_stepwise,
+    Index, NotExtracted, Picks, compress_locked, compress_stepwise, extract_picked,
+    extract_stepwise,
 };
 use oryn_core::services::origin::{OriginMark, hand_down};
-use oryn_core::services::zip_lock::Locked;
+use oryn_core::services::zip_lock::{self, Cipher, ZipLock};
 use oryn_core::vfs::archive_at;
-use oryn_ui::host::{Archives, Inside, Packed, Step, Weight};
-use oryn_ui::{Format, Packing, Trouble, Troubles};
-use oryn_words::{later, tr, translated};
-
-const LOCKED: &str = later!("it is locked with a password, which Oryn cannot take yet");
+use oryn_ui::host::{Archives, Inside, Packed, Refusal, Step, Weight};
+use oryn_ui::{Finding, Format, Locked, Packing, Secret, Trouble, Troubles};
+use oryn_words::tr;
 
 const REMEMBERED: usize = 2;
 
@@ -69,7 +68,7 @@ impl<M> DiskArchives<M> {
 }
 
 impl<M: OriginMark + Send + Sync> Archives for DiskArchives<M> {
-    fn extract(&self, archive: &Path, to: &Path, step: &mut Step) -> Result<Troubles, String> {
+    fn extract(&self, archive: &Path, to: &Path, step: &mut Step) -> Result<Troubles, Refusal> {
         let step = RefCell::new(step);
         let done = extract_stepwise(archive, to, &|bytes| (step.borrow_mut())(bytes));
         let troubles = done.map_or_else(troubles, |()| Ok(Troubles::default()))?;
@@ -82,12 +81,21 @@ impl<M: OriginMark + Send + Sync> Archives for DiskArchives<M> {
         files: &[PathBuf],
         to: &Path,
         packing: Packing,
+        password: Option<&Secret>,
         step: &mut Step,
     ) -> Result<(), String> {
-        let step = RefCell::new(step);
-        let done = compress_stepwise(files, to, saved(packing), &|bytes| {
-            (step.borrow_mut())(bytes)
-        });
+        let (step, packing) = (RefCell::new(step), saved(packing));
+        let step = |bytes| (step.borrow_mut())(bytes);
+        let done = match password {
+            None => compress_stepwise(files, to, packing, &step),
+            Some(password) => {
+                let lock = ZipLock {
+                    cipher: Cipher::Aes256,
+                    password: password.text().to_string().into(),
+                };
+                compress_locked(files, to, packing.level, &lock, &step)
+            }
+        };
         done.map_err(|error| plain_error(&format!("{error:#}")))
     }
 
@@ -115,7 +123,7 @@ impl<M: OriginMark + Send + Sync> Archives for DiskArchives<M> {
         })
     }
 
-    fn take_out(&self, files: &Inside, to: &Path, step: &mut Step) -> Result<Troubles, String> {
+    fn take_out(&self, files: &Inside, to: &Path, step: &mut Step) -> Result<Troubles, Refusal> {
         let step = RefCell::new(step);
         let done = extract_picked(&files.archive, picks(files), to, &|bytes| {
             (step.borrow_mut())(bytes)
@@ -124,16 +132,46 @@ impl<M: OriginMark + Send + Sync> Archives for DiskArchives<M> {
         hand_down(&self.marks, &files.archive, to);
         Ok(troubles)
     }
+
+    fn is_locked(&self, archive: &Path) -> bool {
+        zip_lock::needs_password(archive)
+    }
+
+    fn remember(&self, archive: &Path, password: &Secret) {
+        zip_lock::remember(archive, password.text());
+    }
+
+    fn forget(&self, archive: &Path) {
+        zip_lock::forget(archive);
+    }
 }
 
 fn picks(files: &Inside) -> Picks {
     Picks::new(&files.folder, files.names.iter().cloned())
 }
 
-fn troubles(error: Error) -> Result<Troubles, String> {
-    if error.is::<Locked>() {
-        return Err(translated(LOCKED).into());
+pub fn try_password(locked: &Locked, password: &Secret) -> Finding {
+    let locked = zip_lock::Locked {
+        archive: locked.archive.clone(),
+        entry: locked.entry.clone(),
+    };
+    match zip_lock::unlocks(&locked, password.text()) {
+        Ok(true) => Finding::Done { left_out: 0 },
+        Ok(false) => Finding::Refused(tr!("Wrong password. Try again.").into()),
+        Err(error) => {
+            let why = plain_error(&format!("{error:#}"));
+            Finding::Failed(tr!("The archive cannot be read: {why}", why = why))
+        }
     }
+}
+
+fn troubles(error: Error) -> Result<Troubles, Refusal> {
+    let error = match error.downcast::<zip_lock::Locked>() {
+        Ok(zip_lock::Locked { archive, entry }) => {
+            return Err(Refusal::Locked(Locked { archive, entry }));
+        }
+        Err(error) => error,
+    };
     match error.downcast::<NotExtracted>() {
         Ok(NotExtracted(missing)) => {
             let list = missing.into_iter().map(|one| Trouble {
@@ -146,7 +184,7 @@ fn troubles(error: Error) -> Result<Troubles, String> {
                 list,
             })
         }
-        Err(error) => Err(plain_error(&format!("{error:#}"))),
+        Err(error) => Err(plain_error(&format!("{error:#}")).into()),
     }
 }
 
@@ -174,7 +212,6 @@ mod tests {
 
     use oryn_core::services::archive_format::{kind_of, stem_of};
     use oryn_core::services::origin::SystemMark;
-    use oryn_core::services::zip_lock::{Cipher, ZipLock};
     use oryn_ui::archive_stem;
 
     use super::*;
@@ -254,7 +291,7 @@ mod tests {
             };
             let packing = Packing { format, level };
             archives
-                .compress(&[folder], &archive, packing, &mut step)
+                .compress(&[folder], &archive, packing, None, &mut step)
                 .unwrap();
             assert_eq!(read, 1000);
             read = 0;
@@ -280,7 +317,7 @@ mod tests {
         let archives = DiskArchives::new(Web::default());
         let packing = Packing::default();
         archives
-            .compress(&[folder], &zip, packing, &mut |_| true)
+            .compress(&[folder], &zip, packing, None, &mut |_| true)
             .unwrap();
         assert_eq!(
             archives.split(&zip.join("Set/in")),
@@ -322,7 +359,7 @@ mod tests {
         let archives = DiskArchives::new(SystemMark);
         let paths: Vec<PathBuf> = (0..3).map(|n| room.0.join(format!("{n}.zip"))).collect();
         let pack = |files: &[PathBuf], to: &Path| {
-            let done = archives.compress(files, to, Packing::default(), &mut |_| true);
+            let done = archives.compress(files, to, Packing::default(), None, &mut |_| true);
             done.unwrap();
         };
         for path in &paths {
@@ -343,21 +380,101 @@ mod tests {
 
     #[test]
     fn what_cannot_be_extracted_is_told() {
-        let (room, folder) = filled("archives-locked");
+        let (room, _) = filled("archives-told");
         let archives = DiskArchives::new(SystemMark);
         let (zip, out) = (room.0.join("a.zip"), room.0.join("out"));
-        let lock = ZipLock {
-            cipher: Cipher::Aes256,
-            password: "secret".to_string().into(),
-        };
-        oryn_core::services::fs_archive::compress_zip_locked(&[folder], &zip, Some(&lock)).unwrap();
-        let locked = archives.extract(&zip, &out, &mut |_| true);
-        assert_eq!(locked, Err(LOCKED.into()));
         fs::write(&zip, "no zip").unwrap();
         assert!(archives.extract(&zip, &out, &mut |_| true).is_err());
         let gone = [room.0.join("gone")];
-        let why = archives.compress(&gone, &zip, Packing::default(), &mut |_| true);
+        let why = archives.compress(&gone, &zip, Packing::default(), None, &mut |_| true);
         assert!(why.unwrap_err().starts_with("Cannot find"));
+    }
+
+    #[test]
+    fn a_zip_with_a_password_opens_with_it_alone() {
+        let (room, folder) = filled("archives-locked");
+        let archives = DiskArchives::new(SystemMark);
+        let (zip, out) = (room.0.join("a.zip"), room.0.join("out"));
+        let [right, wrong] = ["secret", "Secret"].map(Secret::new);
+        let files = [folder];
+        let packing = Packing::default();
+        let stopped = archives.compress(&files, &zip, packing, Some(&right), &mut |_| false);
+        assert!(stopped.is_err() && !zip.exists());
+        let mut read = 0;
+        let step = &mut |bytes| {
+            read += bytes;
+            true
+        };
+        let done = archives.compress(&files, &zip, packing, Some(&right), step);
+        assert_eq!((done, read), (Ok(()), 1000));
+        assert!(archives.is_locked(&zip));
+        assert_eq!(archives.list(&zip, "Set/in").unwrap().len(), 1);
+
+        let refused = archives.extract(&zip, &out, &mut |_| true);
+        let Err(Refusal::Locked(locked)) = refused else {
+            panic!("{refused:?}");
+        };
+        assert_eq!(locked.archive, zip);
+        assert_eq!(locked.entry.as_deref(), Some("Set/in/a.txt"));
+        let whole = Locked {
+            entry: None,
+            ..locked.clone()
+        };
+        for locked in [locked, whole] {
+            let refusal = Finding::Refused("Wrong password. Try again.".into());
+            assert_eq!(try_password(&locked, &wrong), refusal);
+            let fits = Finding::Done { left_out: 0 };
+            assert_eq!(try_password(&locked, &right), fits);
+        }
+
+        archives.remember(&zip, &right);
+        assert!(!archives.is_locked(&zip));
+        let picked = Inside {
+            archive: zip.clone(),
+            folder: "Set/in".into(),
+            names: vec!["a.txt".into()],
+        };
+        let taken = archives.take_out(&picked, &out, &mut |_| true);
+        assert_eq!(taken, Ok(Troubles::default()));
+        assert_eq!(fs::read(out.join("a.txt")).unwrap(), [b'a'; 1000]);
+        archives.forget(&zip);
+        assert!(archives.is_locked(&zip));
+    }
+
+    #[test]
+    fn a_damaged_zip_with_a_password_leaves_nothing_half_made() {
+        let (room, folder) = filled("archives-damaged");
+        let archives = DiskArchives::new(SystemMark);
+        let (zip, out) = (room.0.join("a.zip"), room.0.join("out"));
+        let mut seed = 1u32;
+        let noise = std::iter::repeat_with(|| {
+            seed ^= seed << 13;
+            seed ^= seed >> 17;
+            seed ^= seed << 5;
+            seed as u8
+        });
+        let noise: Vec<u8> = noise.take(200_000).collect();
+        fs::write(folder.join("in/a.txt"), noise).unwrap();
+        let password = Secret::new("secret");
+        let packing = Packing::default();
+        let files = [folder];
+        let done = archives.compress(&files, &zip, packing, Some(&password), &mut |_| true);
+        done.unwrap();
+        let mut bytes = fs::read(&zip).unwrap();
+        bytes[100_000] ^= 1;
+        fs::write(&zip, bytes).unwrap();
+        archives.remember(&zip, &password);
+        let troubles = archives.extract(&zip, &out, &mut |_| true);
+        archives.forget(&zip);
+        assert!(!out.join("Set/in/a.txt").exists(), "{troubles:?}");
+        assert!(troubles.map_or(true, |troubles| troubles.count == 1));
+        fs::write(&zip, "no zip").unwrap();
+        let locked = Locked {
+            archive: zip,
+            entry: None,
+        };
+        let tried = try_password(&locked, &password);
+        assert!(matches!(tried, Finding::Failed(_)), "{tried:?}");
     }
 
     #[test]

@@ -2492,6 +2492,108 @@ fn a_file_that_does_not_come_out_of_its_archive_does_not_open() {
     assert_eq!(opened.expect("the folder").count(), 0);
 }
 
+impl Packed {
+    fn locked(&self) -> (Desk, Arc<shed::Fake>) {
+        let mut desk = self.desk();
+        let mut archives = shed::puts(&[]);
+        archives.password = Some("right");
+        let archives = Arc::new(archives);
+        desk.browser.archives = Some(archives.clone());
+        desk.browser.utilities = Some(Arc::new(Pretended));
+        desk.browser.read = Some(Arc::new(|path, _| {
+            let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
+            Err(format!("It says {text}"))
+        }));
+        wait_until(&mut desk, "the folder", listed("a.zip"));
+        (desk, archives)
+    }
+}
+
+impl Desk {
+    fn answer(&mut self, password: &str) {
+        self.wait_for("Enter the password");
+        self.ui.edit(EditCommand::Insert(password.into()));
+        self.ui.edit(EditCommand::Enter);
+        self.frame();
+    }
+}
+
+const ASKED: &str = "Enter the password";
+
+#[test]
+fn a_locked_archive_opens_with_its_password_and_forgets_it_when_it_is_left() {
+    let room = Packed::new("locked");
+    let (mut desk, archives) = room.locked();
+    let known = || archives.known.lock().unwrap().len();
+    desk.browser.window.visit(room.at("a.zip/docs"));
+    desk.answer("wrong");
+    desk.wait_for("Wrong password");
+    assert!(!listed("a.txt")(&desk) && known() == 0);
+    desk.ui.edit(EditCommand::SelectAll);
+    desk.answer("right");
+    wait_until(&mut desk, "the file", listed("a.txt"));
+    assert!(!desk.shows(ASKED) && known() == 1);
+    desk.press("down");
+    desk.press("f3");
+    desk.wait_for("It says alpha");
+    desk.press("escape");
+    desk.browser.window.visit(room.at(""));
+    wait_until(&mut desk, "the folder", listed("a.zip"));
+    wait_until(&mut desk, "nothing known", |_| known() == 0);
+
+    desk.browser.window.visit(room.at("a.zip"));
+    desk.wait_for(ASKED);
+    desk.press("escape");
+    desk.wait_for("it is locked with a password");
+    assert!(listed("a.zip")(&desk), "the folder before stays");
+}
+
+#[test]
+fn quick_view_asks_for_the_password_of_a_file_that_has_its_own() {
+    let room = Packed::new("own-lock");
+    let (mut desk, _archives) = room.locked();
+    desk.browser.window.visit(room.at("a.zip/docs"));
+    desk.answer("another");
+    wait_until(&mut desk, "the file", listed("a.txt"));
+    desk.press("down");
+    desk.press("f3");
+    desk.wait_for("is locked with another password");
+    desk.answer("right");
+    desk.wait_for("It says alpha");
+}
+
+#[test]
+fn a_file_of_a_locked_archive_opens_as_a_copy_that_goes_with_the_window() {
+    let room = Packed::new("copy");
+    let (mut desk, _archives) = room.locked();
+    let file = Selected {
+        folder: room.at("a.zip/docs"),
+        names: vec!["gone.txt".into()],
+    };
+    desk.browser.open(&file);
+    desk.answer("right");
+    desk.wait_for("Cannot open gone.txt: it is not in the archive any more");
+    desk.browser.closing(&mut desk.ui);
+    assert!(desk.browser.locks.is_none());
+}
+
+#[test]
+fn a_window_that_closes_waits_for_no_password() {
+    let room = Packed::new("closes");
+    let (mut desk, archives) = room.locked();
+    let files = Selected {
+        folder: room.at(""),
+        names: vec!["a.zip".into()],
+    };
+    desk.browser.work(&mut desk.ui, Work::Extract(files));
+    desk.wait_for(ASKED);
+    let start = Instant::now();
+    desk.browser.closing(&mut desk.ui);
+    assert!(start.elapsed() < Duration::from_secs(2));
+    assert!(archives.known.lock().unwrap().is_empty());
+    assert!(!room.0.join("a").exists());
+}
+
 type Kept = Result<Vec<OwnCommand>, String>;
 
 #[derive(Default)]
@@ -2780,6 +2882,12 @@ struct Pretended;
 
 impl Utilities for Pretended {
     fn run(&self, job: &crate::Job, _: &AtomicBool, tell: &mut dyn FnMut(Finding)) {
+        if let crate::Job::Unlock { password, .. } = job {
+            return tell(match password.text() {
+                "wrong" => Finding::Refused("Wrong password. Try again.".into()),
+                _ => Finding::Done { left_out: 0 },
+            });
+        }
         assert!(matches!(job, crate::Job::FindCopies { .. }), "as asked");
         tell(Finding::Done { left_out: 0 });
     }

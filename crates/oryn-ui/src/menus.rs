@@ -75,6 +75,10 @@ pub(crate) fn files(kit: &Kit, state: FilesState) -> Menu {
     let menu = menu
         .item(item(tr!("Compress"), Message::Compress))
         .item(item(tr!("Compress as…"), Message::CompressAs))
+        .item(item(
+            tr!("Compress with password…"),
+            Message::CompressLocked,
+        ))
         .item(seal);
     let menu = match state.single {
         true => menu.item(item(tr!("Split into parts…"), Message::SplitFile)),

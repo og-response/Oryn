@@ -149,6 +149,7 @@ pub(crate) enum Message {
     Extract,
     Compress,
     CompressAs,
+    CompressLocked,
     Encrypt,
     Decrypt,
     SplitFile,
@@ -284,6 +285,7 @@ impl Message {
                 | Message::Extract
                 | Message::Compress
                 | Message::CompressAs
+                | Message::CompressLocked
                 | Message::Encrypt
                 | Message::Decrypt
                 | Message::SplitFile

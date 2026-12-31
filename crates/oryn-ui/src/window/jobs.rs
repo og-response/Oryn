@@ -2,6 +2,7 @@
 //! host for it and shows how it goes.
 
 use std::borrow::Cow;
+use std::sync::mpsc::Sender;
 
 use organza::{NodeId, Ui};
 use oryn_words::{later, tr, translated};
@@ -23,6 +24,7 @@ use crate::rename::RenameDialog;
 use crate::rights::RightsPart;
 use crate::saved::KnownSearch;
 use crate::seal::is_sealed;
+use crate::seal::{Locked, Secret};
 use crate::search::{Search, SearchDialog};
 use crate::send::SendDialog;
 use crate::settings::Removal;
@@ -32,6 +34,7 @@ use crate::troubles::TroublesDialog;
 use crate::utility::{JobRequest, Press};
 use crate::work::{Again, Clashes, FoundPath, Outcome, Running, Selected, Troubles, Work};
 use crate::works_dialog::WorksDialog;
+use crate::zip_dialog::LockDialog;
 
 /// The most files that open at once: each may bring a window.
 const OPEN: usize = 20;
@@ -65,6 +68,7 @@ pub(super) struct Jobs {
     pub runs: Option<(u32, KnownSearch)>,
     /// A question of the host that waits for the dialog to close.
     clashes: Option<Clashes>,
+    locked: Option<(Locked, Sender<Secret>)>,
     /// The question whether to quit, which stands above any other dialog.
     quit: Option<NodeId>,
     /// What the button for the update of Oryn says, while there is one.
@@ -197,6 +201,17 @@ impl Window {
         self.ask_next(ui);
     }
 
+    pub fn ask_password(&mut self, ui: &mut Ui, locked: Locked, solved: Sender<Secret>) {
+        self.hear(ui);
+        self.jobs.locked = Some((locked, solved));
+        self.ask_next(ui);
+    }
+
+    pub fn ask_no_password(&mut self) {
+        self.jobs.locked = None;
+        self.jobs.dialog = None;
+    }
+
     /// Asks whether to quit although the host is at something. The answer is
     /// [`Work::Quit`], or nothing. Returns false when the question is open already.
     pub fn ask_to_quit(&mut self, ui: &mut Ui, what: Unfinished) -> bool {
@@ -235,6 +250,11 @@ impl Window {
             let now = self.pane.open().now;
             let dialog = ClashDialog::open(ui, &self.parts.kit, clashes, now);
             self.jobs.dialog = Some(Dialog::Clash(dialog));
+        } else if let Some((locked, solved)) = self.jobs.locked.take() {
+            if self.quick.is_none() {
+                self.close_overlays(ui);
+            }
+            self.open_unlock(ui, locked, solved);
         }
     }
 
@@ -342,6 +362,7 @@ impl Window {
                     files,
                     name: pack::whole(&stem, Packing::default().format),
                     packing: Packing::default(),
+                    password: None,
                 },
                 None => {
                     return self.say_one_folder(
@@ -351,6 +372,7 @@ impl Window {
                 }
             },
             Message::CompressAs if some => return self.ask_how(ui),
+            Message::CompressLocked if some => return self.ask_password_for_zip(ui),
             Message::Encrypt if some => return self.open_seal(ui),
             Message::Decrypt if are_sealed(open) => return self.open_unseal(ui),
             Message::SplitFile => return self.ask_size(ui),
@@ -558,18 +580,30 @@ impl Window {
         (!files.folder.is_empty()).then_some((files, stem))
     }
 
-    fn ask_how(&mut self, ui: &mut Ui) {
+    fn packing(&mut self, ui: &mut Ui) -> Option<(Selected, String, Taken)> {
         let Some((files, stem)) = self.packs() else {
-            return self.say_one_folder(
-                ui,
-                tr!("Only files of one folder can be compressed together"),
-            );
+            let words = tr!("Only files of one folder can be compressed together");
+            self.say_one_folder(ui, words);
+            return None;
         };
         let open = self.pane.open();
         let elsewhere = |entry| open.parent(entry) != files.folder;
         let taken = Taken::new(&open.entries, self.pane.view.hidden, elsewhere);
-        let dialog = PackDialog::open(ui, &self.parts.kit, files, &stem, taken);
-        self.jobs.dialog = Some(Dialog::Pack(dialog));
+        Some((files, stem, taken))
+    }
+
+    fn ask_how(&mut self, ui: &mut Ui) {
+        if let Some((files, stem, taken)) = self.packing(ui) {
+            let dialog = PackDialog::open(ui, &self.parts.kit, files, &stem, taken);
+            self.jobs.dialog = Some(Dialog::Pack(dialog));
+        }
+    }
+
+    fn ask_password_for_zip(&mut self, ui: &mut Ui) {
+        if let Some((files, stem, taken)) = self.packing(ui) {
+            let dialog = LockDialog::open(ui, &self.parts.kit, files, &stem, taken);
+            self.open_utility(Box::new(dialog), None);
+        }
     }
 
     fn ask_to_trash(&mut self, ui: &mut Ui) {

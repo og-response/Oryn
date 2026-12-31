@@ -62,13 +62,8 @@ pub fn remember(archive: &Path, password: &str) {
     }
 }
 
-pub fn keep_only(open: &[PathBuf]) -> Vec<PathBuf> {
-    KEYS.lock()
-        .extract_if(.., |(archive, ..)| {
-            !open.iter().any(|path| path.starts_with(&*archive))
-        })
-        .map(|(archive, ..)| archive)
-        .collect()
+pub fn forget(archive: &Path) {
+    KEYS.lock().retain(|(path, ..)| path != archive);
 }
 
 pub(crate) fn keys(archive: &Path) -> Passwords {
@@ -91,7 +86,7 @@ pub fn needs_password(archive: &Path) -> bool {
 }
 
 pub(crate) fn still_locked<R: Read + Seek>(zip: &ZipArchive<R>, archive: &Path) -> bool {
-    locked_entry(zip).is_some() && keys(archive).is_empty()
+    keys(archive).is_empty() && locked_entry(zip).is_some()
 }
 
 pub fn unlocks(locked: &Locked, password: &str) -> Result<bool> {
@@ -294,7 +289,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn remembered_passwords_stay_only_while_a_path_inside_their_archive_is_open() {
+    fn an_archive_keeps_its_passwords_until_they_are_forgotten() {
         let _serial = serial();
         let tmp = tempfile::tempdir().unwrap();
         let zip = tmp.path().join("kept.zip");
@@ -309,17 +304,11 @@ pub(crate) mod tests {
         let kept: Vec<String> = keys(&zip).iter().map(|key| key.to_string()).collect();
         assert_eq!(kept, [first, second]);
 
-        assert_eq!(
-            keep_only(&[zip.join("docs"), tmp.path().to_path_buf()]),
-            std::slice::from_ref(&other)
-        );
+        forget(&other);
         assert_eq!(keys(&zip).len(), 2);
         assert!(keys(&other).is_empty());
 
-        assert_eq!(
-            keep_only(&[tmp.path().to_path_buf()]),
-            std::slice::from_ref(&zip)
-        );
+        forget(&zip);
         assert!(keys(&zip).is_empty());
         assert!(needs_password(&zip));
     }
@@ -353,7 +342,7 @@ pub(crate) mod tests {
         let kept: Vec<String> = keys(&zip).iter().map(|key| key.to_string()).collect();
         assert_eq!(kept, [new]);
         assert_eq!(read_entry(&zip, 2).unwrap(), b"secret words");
-        keep_only(&[]);
+        forget(&zip);
     }
 
     #[test]
@@ -387,7 +376,7 @@ pub(crate) mod tests {
             ..big_entry
         };
         assert!(unlocks(&gone, &big).is_err());
-        keep_only(&[]);
+        forget(&zip);
     }
 
     #[test]

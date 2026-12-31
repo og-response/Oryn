@@ -299,7 +299,7 @@ mod tests {
             assert!(ZipProvider
                 .extract_to(&format!("{root}/missing.txt"), &dst)
                 .is_err());
-            zip_lock::keep_only(&[]);
+            zip_lock::forget(&zip_path);
         }
     }
 }

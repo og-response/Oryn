@@ -1,10 +1,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
-use super::{Archives, Inside, Packed, Step, Weight};
-use crate::{Packing, Troubles};
+use super::{Archives, Inside, Packed, Refusal, Step, Weight};
+use crate::{Locked, Packing, Secret, Troubles};
 
 type Extract = dyn Fn(&Path, &Path) -> Result<Troubles, String> + Send + Sync;
 
@@ -13,6 +13,8 @@ pub struct Fake {
     pub fails: Option<&'static str>,
     pub stops: Arc<AtomicBool>,
     pub troubles: Troubles,
+    pub password: Option<&'static str>,
+    pub known: Mutex<Vec<(PathBuf, String)>>,
 }
 
 pub fn puts(names: &'static [&'static str]) -> Fake {
@@ -34,6 +36,8 @@ pub fn fake(
         fails: None,
         stops: Arc::default(),
         troubles: Troubles::default(),
+        password: None,
+        known: Mutex::default(),
     }
 }
 
@@ -48,9 +52,31 @@ fn contents(archive: &Path, folder: &str) -> Result<PathBuf, String> {
     there.then_some(folder).ok_or("it is damaged".into())
 }
 
+impl Fake {
+    fn opens(&self, archive: &Path) -> Result<(), Refusal> {
+        let known = self.known.lock().expect("no panic");
+        let right = |password| {
+            known
+                .iter()
+                .any(|(path, one)| path == archive && one == password)
+        };
+        match self.password.is_none_or(right) {
+            true => Ok(()),
+            false => Err(Refusal::Locked(Locked {
+                archive: archive.into(),
+                entry: Some("a.txt".into()),
+            })),
+        }
+    }
+}
+
 impl Archives for Fake {
-    fn extract(&self, archive: &Path, to: &Path, step: &mut Step) -> Result<Troubles, String> {
-        let done = (self.extract)(archive, to);
+    fn extract(&self, archive: &Path, to: &Path, step: &mut Step) -> Result<Troubles, Refusal> {
+        if let Err(locked) = self.opens(archive) {
+            fs::write(to.join("half"), "").expect("a file");
+            return Err(locked);
+        }
+        let done = (self.extract)(archive, to).map_err(Refusal::from);
         step(1);
         done
     }
@@ -60,11 +86,14 @@ impl Archives for Fake {
         files: &[PathBuf],
         to: &Path,
         packing: Packing,
+        password: Option<&Secret>,
         step: &mut Step,
     ) -> Result<(), String> {
         let names = files.iter().filter_map(|file| file.file_name()?.to_str());
         let names: Vec<_> = names.collect();
         let text = format!("{} {:?}", names.join(" "), packing.level);
+        let locked = password.map_or("", |_| " locked");
+        let text = text + locked;
         fs::write(to, text).map_err(|error| error.to_string())?;
         if self.stops.load(Ordering::Relaxed) || !step(1) {
             return Err("Cancelled".into());
@@ -108,18 +137,34 @@ impl Archives for Fake {
         })
     }
 
-    fn take_out(&self, files: &Inside, to: &Path, step: &mut Step) -> Result<Troubles, String> {
+    fn take_out(&self, files: &Inside, to: &Path, step: &mut Step) -> Result<Troubles, Refusal> {
+        self.opens(&files.archive)?;
         let folder = contents(&files.archive, &files.folder)?;
         for name in files.names.iter().filter(|name| folder.join(name).exists()) {
             let copied = organza_files::copy(&folder.join(name), &to.join(name), &mut |_| true);
             copied.map_err(|error| error.to_string())?;
         }
         if self.stops.load(Ordering::Relaxed) || !step(1) {
-            return Err("Cancelled".into());
+            return Err(Refusal::Failed("Cancelled".into()));
         }
         match self.fails {
-            Some(why) => Err(why.into()),
+            Some(why) => Err(Refusal::Failed(why.into())),
             None => Ok(self.troubles.clone()),
         }
+    }
+
+    fn is_locked(&self, archive: &Path) -> bool {
+        let known = self.known.lock().expect("no panic");
+        self.password.is_some() && !known.iter().any(|(path, _)| path == archive)
+    }
+
+    fn remember(&self, archive: &Path, password: &Secret) {
+        let mut known = self.known.lock().expect("no panic");
+        known.push((archive.into(), password.text().into()));
+    }
+
+    fn forget(&self, archive: &Path) {
+        let mut known = self.known.lock().expect("no panic");
+        known.retain(|(path, _)| path != archive);
     }
 }

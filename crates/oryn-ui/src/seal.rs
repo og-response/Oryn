@@ -41,6 +41,12 @@ pub enum KeyKind {
     KeyFile,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Locked {
+    pub archive: PathBuf,
+    pub entry: Option<String>,
+}
+
 pub(crate) fn is_sealed(name: &str) -> bool {
     opened(name).is_some()
 }

@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::mpsc::Sender;
 
 use organza::Ui;
 use oryn_words::tr;
@@ -11,6 +12,7 @@ use crate::dialog::Dialog;
 use crate::folder::{Open, Place, Travel};
 use crate::history::HistoryDialog;
 use crate::replace::ReplaceDialog;
+use crate::seal::{Locked, Secret};
 use crate::seal_dialog::{SealDialog, UnsealDialog};
 use crate::space::SpaceDialog;
 use crate::spares::{SparesDialog, What};
@@ -18,6 +20,7 @@ use crate::sums::{CheckDialog, SumsDialog, is_sum_list};
 use crate::utility::{Finding, Job, JobRequest, Press, Then, Utility, UtilityDialog};
 use crate::view::Mode;
 use crate::work::{FoundPath, Selected};
+use crate::zip_dialog::UnlockDialog;
 
 impl Window {
     pub(super) fn open_sums(&mut self, ui: &mut Ui) {
@@ -45,6 +48,11 @@ impl Window {
         let (files, folder) = self.sealing();
         let (dialog, job) = UnsealDialog::open(ui, &self.parts.kit, files, folder);
         self.open_utility(Box::new(dialog), job);
+    }
+
+    pub(super) fn open_unlock(&mut self, ui: &mut Ui, locked: Locked, solved: Sender<Secret>) {
+        let dialog = UnlockDialog::open(ui, &self.parts.kit, locked, solved);
+        self.open_utility(Box::new(dialog), None);
     }
 
     fn sealing(&self) -> (Selected, PathBuf) {
@@ -192,7 +200,7 @@ impl Window {
         }
     }
 
-    fn open_utility(&mut self, utility: Box<dyn Utility>, job: impl Into<Option<Job>>) {
+    pub(super) fn open_utility(&mut self, utility: Box<dyn Utility>, job: impl Into<Option<Job>>) {
         let mut dialog = UtilityDialog::new(utility);
         if let Some(job) = job.into() {
             self.lists.ticket += 1;

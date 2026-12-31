@@ -7,12 +7,16 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
 #: crates/oryn-app/src/archives.rs
-msgid "it is locked with a password, which Oryn cannot take yet"
-msgstr "архив защищён паролем, а Oryn пока не умеет его вводить"
-
-#: crates/oryn-app/src/archives.rs
 msgid "There is no such folder in the archive"
 msgstr "В архиве нет такой папки"
+
+#: crates/oryn-app/src/archives.rs
+msgid "Wrong password. Try again."
+msgstr "Неверный пароль. Попробуйте ещё раз."
+
+#: crates/oryn-app/src/archives.rs
+msgid "The archive cannot be read: {why}"
+msgstr "Архив не читается: {why}"
 
 #: crates/oryn-app/src/git.rs
 msgid "This folder is in no Git repository"
@@ -1196,6 +1200,10 @@ msgid "Compress as…"
 msgstr "Сжать как…"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Compress with password…"
+msgstr "Сжать с паролем…"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "Encrypt…"
 msgstr "Зашифровать…"
 
@@ -2371,6 +2379,10 @@ msgid_plural "Deleted {done} of {count} items and a part of the rest"
 msgstr[0] "Удалено {done} из {count} объекта и часть остального"
 msgstr[1] "Удалено {done} из {count} объектов и часть остального"
 msgstr[2] "Удалено {done} из {count} объектов и часть остального"
+
+#: crates/oryn-ui/src/host/mod.rs
+msgid "it is locked with a password"
+msgstr "архив защищён паролем"
 
 #: crates/oryn-ui/src/host/own.rs
 msgid "The shortcuts stay as they were. {why}"
@@ -3578,10 +3590,6 @@ msgid "It stands in the sidebar and searches again with one press."
 msgstr "Он появится в боковой панели и запустится одним нажатием."
 
 #: crates/oryn-ui/src/seal_dialog.rs
-msgid "Show the passphrase"
-msgstr "Показать парольную фразу"
-
-#: crates/oryn-ui/src/seal_dialog.rs
 msgid "Encrypt {count} item"
 msgid_plural "Encrypt {count} items"
 msgstr[0] "Зашифровать {count} объект"
@@ -3599,6 +3607,10 @@ msgstr "Парольная фраза"
 #: crates/oryn-ui/src/seal_dialog.rs
 msgid "The same passphrase again"
 msgstr "Та же парольная фраза ещё раз"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Show the passphrase"
+msgstr "Показать парольную фразу"
 
 #: crates/oryn-ui/src/seal_dialog.rs
 msgid "Several words are best. Oryn does not keep the passphrase, and without it nobody can open the files."
@@ -4728,3 +4740,46 @@ msgstr "Пауза"
 #: crates/oryn-ui/src/works_dialog.rs
 msgid "Waiting"
 msgstr "Ожидает"
+
+#: crates/oryn-ui/src/zip_dialog.rs
+msgid "Compress {count} item with a password"
+msgid_plural "Compress {count} items with a password"
+msgstr[0] "Сжать {count} объект с паролем"
+msgstr[1] "Сжать {count} объекта с паролем"
+msgstr[2] "Сжать {count} объектов с паролем"
+
+#: crates/oryn-ui/src/zip_dialog.rs
+msgid "Password"
+msgstr "Пароль"
+
+#: crates/oryn-ui/src/zip_dialog.rs
+msgid "The same password again"
+msgstr "Тот же пароль ещё раз"
+
+#: crates/oryn-ui/src/zip_dialog.rs
+msgid "Show the password"
+msgstr "Показать пароль"
+
+#: crates/oryn-ui/src/zip_dialog.rs
+msgid "The files are locked with AES-256. Oryn, 7-Zip and similar programs open them, but what comes with Windows and macOS may not. The names of the files can be seen without the password."
+msgstr "Файлы шифруются по AES-256. Их открывают Oryn, 7-Zip и похожие программы, а встроенные средства Windows и macOS могут не открыть. Имена файлов видны и без пароля."
+
+#: crates/oryn-ui/src/zip_dialog.rs
+msgid "{file} is locked with a password."
+msgstr "{file} защищён паролем."
+
+#: crates/oryn-ui/src/zip_dialog.rs
+msgid "{file} in {archive} is locked with another password."
+msgstr "{file} в {archive} защищён другим паролем."
+
+#: crates/oryn-ui/src/zip_dialog.rs
+msgid "Enter the password"
+msgstr "Введите пароль"
+
+#: crates/oryn-ui/src/zip_dialog.rs
+msgid "Oryn keeps the password in memory only while the archive is open."
+msgstr "Oryn помнит пароль, только пока архив открыт."
+
+#: crates/oryn-ui/src/zip_dialog.rs
+msgid "Unlock"
+msgstr "Открыть"

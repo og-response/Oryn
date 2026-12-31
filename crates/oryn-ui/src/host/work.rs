@@ -15,7 +15,7 @@ use crate::format::number;
 use crate::system::{folded, trash};
 use crate::{
     Again, Bring, Change, Choice, Clash, Clashes, Facts, Outcome, Packing, Remake, Rewrite,
-    Running, Seal, Selected, Spares, Sum, Trouble, Troubles, Unseal,
+    Running, Seal, Secret, Selected, Spares, Sum, Trouble, Troubles, Unseal,
 };
 use organza_files::{FileId, Moved};
 use oryn_words::tr;
@@ -86,6 +86,7 @@ pub enum Task {
         files: Vec<PathBuf>,
         name: String,
         packing: Packing,
+        password: Option<Secret>,
     },
     Encrypt {
         files: Vec<PathBuf>,
@@ -336,7 +337,8 @@ impl Desk {
                 files,
                 name,
                 packing,
-            } => self.compress(&files, &name, packing),
+                password,
+            } => self.compress(&files, &name, (packing, password.as_ref())),
             Task::Encrypt { files, with } => self.turn(&files, Turn::Encrypt(&with)),
             Task::Decrypt { files, with } => self.turn(&files, Turn::Decrypt(&with)),
             Task::Split { file, size } => self.split(&file, size),
@@ -740,7 +742,7 @@ impl Desk {
     }
 }
 
-fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 

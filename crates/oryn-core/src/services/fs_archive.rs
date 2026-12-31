@@ -51,6 +51,18 @@ pub fn compress_zip_locked(
     })
 }
 
+pub fn compress_locked(
+    sources: &[PathBuf],
+    destination: &Path,
+    level: Level,
+    lock: &ZipLock,
+    step: &dyn Fn(u64) -> bool,
+) -> Result<()> {
+    write_archive(sources, destination, step, |file| {
+        write_zip(sources, file, level, Some(lock), step)
+    })
+}
+
 pub fn compress_as(
     sources: &[PathBuf],
     destination: &Path,
@@ -2125,7 +2137,7 @@ mod tests {
                 fs::read_link(out.join("src").join("link.txt")).unwrap(),
                 Path::new("plan.txt")
             );
-            zip_lock::keep_only(&[]);
+            zip_lock::forget(&zip_path);
         }
     }
 

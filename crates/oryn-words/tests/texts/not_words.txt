@@ -31,6 +31,7 @@ DeletePermanently
 ExtractHere
 CompressZip
 CompressAs
+CompressWithPassword
 EncryptFiles
 DecryptFiles
 Secret

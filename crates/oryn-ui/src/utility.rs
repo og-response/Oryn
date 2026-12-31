@@ -10,7 +10,7 @@ use oryn_words::tr;
 
 use crate::format;
 use crate::git::{GitAct, GitChanges, GitDiff, GitLines, GitPast, PastAct};
-use crate::seal::{KeyKind, Seal, Unseal};
+use crate::seal::{KeyKind, Locked, Seal, Secret, Unseal};
 use crate::work::Work;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -275,6 +275,10 @@ pub enum Job {
     TryKey {
         file: PathBuf,
         with: Unseal,
+    },
+    Unlock {
+        locked: Locked,
+        password: Secret,
     },
     Past {
         file: PathBuf,

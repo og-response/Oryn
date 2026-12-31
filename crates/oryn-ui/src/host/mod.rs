@@ -2,6 +2,7 @@ mod again;
 mod browser;
 mod drives;
 mod held;
+mod locks;
 mod own;
 mod packed;
 mod picture;
@@ -26,15 +27,17 @@ use std::sync::atomic::AtomicBool;
 use std::time::Instant;
 
 use organza::{App, FrameInfo, Key, Ui, WindowIcon, WindowOptions};
+use oryn_words::tr;
 
 use crate::folder::tag_at;
 use crate::header::WINDOW_BUTTONS;
 use crate::remake::Remake;
 use crate::system::{MAC, WINDOWS};
 use crate::{
-    Change, Comparer, Draft, Finding, Found, GitState, Hit, Job, Mode, OtherPane, Packing, Rewrite,
-    Seal, Search, Searched, Seen, Setting, Settings, Shells, ShortcutChange, Shortcuts, Spares,
-    Sum, Tag, Tags, Theme, TitleBar, Traits, Troubles, Unseal, Way, archive_stem,
+    Change, Comparer, Draft, Finding, Found, GitState, Hit, Job, Locked, Mode, OtherPane, Packing,
+    Rewrite, Seal, Search, Searched, Secret, Seen, Setting, Settings, Shells, ShortcutChange,
+    Shortcuts, Spares, Sum, Tag, Tags, Theme, TitleBar, Traits, Troubles, Unseal, Way,
+    archive_stem,
 };
 use browser::Leave;
 use packed::Shelf;
@@ -181,14 +184,36 @@ pub trait KeepTags: Send + Sync {
     fn go_back(&self, moves: &[(PathBuf, PathBuf)], lost: &[Tagged]) -> Result<(), String>;
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Refusal {
+    Locked(Locked),
+    Failed(String),
+}
+
+impl From<String> for Refusal {
+    fn from(why: String) -> Refusal {
+        Refusal::Failed(why)
+    }
+}
+
+impl From<Refusal> for String {
+    fn from(refusal: Refusal) -> String {
+        match refusal {
+            Refusal::Locked(_) => tr!("it is locked with a password").into(),
+            Refusal::Failed(why) => why,
+        }
+    }
+}
+
 pub trait Archives: Send + Sync {
-    fn extract(&self, archive: &Path, to: &Path, step: &mut Step) -> Result<Troubles, String>;
+    fn extract(&self, archive: &Path, to: &Path, step: &mut Step) -> Result<Troubles, Refusal>;
 
     fn compress(
         &self,
         files: &[PathBuf],
         to: &Path,
         packing: Packing,
+        password: Option<&Secret>,
         step: &mut Step,
     ) -> Result<(), String>;
 
@@ -198,7 +223,13 @@ pub trait Archives: Send + Sync {
 
     fn weigh(&self, files: &Inside) -> Result<Weight, String>;
 
-    fn take_out(&self, files: &Inside, to: &Path, step: &mut Step) -> Result<Troubles, String>;
+    fn take_out(&self, files: &Inside, to: &Path, step: &mut Step) -> Result<Troubles, Refusal>;
+
+    fn is_locked(&self, archive: &Path) -> bool;
+
+    fn remember(&self, archive: &Path, password: &Secret);
+
+    fn forget(&self, archive: &Path);
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -278,6 +309,7 @@ pub fn run(mut start: Start) -> ! {
         std::thread::spawn(move || {
             unfinished::clear(&notes);
             Shelf::new(Some(&notes)).clear();
+            locks::clear(&notes);
         });
         Box::new(Program { browser, file })
     })
