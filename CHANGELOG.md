@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Disk space is back: Ctrl+Shift+S (Cmd+Shift+S on macOS), or Disk space… in the menu of the open folder, lists its folders and files by size, with the free room of the disk. A click goes into a folder, or shows a file in its folder. (#499)
+- Folders can have sizes in the list again. Count folder sizes, in the menu of the open folder, counts them once, and Always count folder sizes in Settings does it in every list. It goes on in the background, and stops when you leave the folder. (#499)
 - The list of all commands is back. Ctrl+P, or Cmd+P on a Mac, opens a field that finds each command that can be used now, with its keys. A path such as `~/Downloads` goes there, and folders that you open often are found too. Ctrl+J lists only those. (#500)
 - Keyboard shortcuts can be changed again, in Settings. Oryn says when another command has the keys. Your own commands are back there too: a name and a program that gets the selected files, without a shell. They run in the open folder and can be stopped. Shortcuts and commands from 0.0.22 count again. (#501)
 - Columns are back as a third view, with Ctrl+3 (Cmd+3 on a Mac) or in the View panel. Each folder on the way to the open one has a column, and the next one shows what is in the selected folder. Left and Right go from column to column, files can be selected, dragged and dropped in each of them, and the last one shows the details of a file while the side panel is closed. Folders are read only when their column comes into sight. (#490)

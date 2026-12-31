@@ -118,7 +118,10 @@ impl Columns {
         self.iter().any(|column| column.asked == Some(ticket))
     }
 
-    pub fn leave(&mut self, left: Option<(Open, bool)>) {
+    pub fn leave(&mut self, mut left: Option<(Open, bool)>) {
+        if let Some((open, _)) = &mut left {
+            open.sizes.pause();
+        }
         self.left = left;
     }
 
@@ -221,7 +224,8 @@ impl Pane {
     fn shift(&mut self, ui: &mut Ui, column: Column) -> Column {
         let offset = self.files.tiles.offset(ui);
         let stale = column.stale || column.asked.is_some();
-        let (open, stale) = self.tab_mut().shift(column.open, stale, offset);
+        let (mut open, stale) = self.tab_mut().shift(column.open, stale, offset);
+        open.sizes.pause();
         let tiles = self.files.trade(ui, column.tiles);
         self.columns.picture.clear(ui);
         self.columns.told = false;

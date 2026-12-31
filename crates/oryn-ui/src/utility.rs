@@ -6,7 +6,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use organza::{NodeId, Ui};
+use oryn_words::tr;
 
+use crate::format;
 use crate::work::Work;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -95,6 +97,49 @@ impl Spares {
     }
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Weight {
+    pub bytes: u64,
+    pub files: u64,
+    pub folders: u64,
+    pub partial: bool,
+    pub elsewhere: bool,
+}
+
+impl Weight {
+    pub(crate) fn words(&self) -> String {
+        let size = match self.bytes {
+            0 => tr!("{size} KB", size = 0),
+            bytes => format::size(bytes),
+        };
+        if self.partial {
+            format!("≥ {size}")
+        } else {
+            size
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Portion {
+    pub name: OsString,
+    pub folder: bool,
+    pub weight: Weight,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Disk {
+    pub free: u64,
+    pub total: u64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Space {
+    pub portions: Vec<Portion>,
+    pub whole: Weight,
+    pub disk: Option<Disk>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Job {
     Sum {
@@ -110,6 +155,8 @@ pub enum Job {
         folder: PathBuf,
         hidden: bool,
     },
+    Weigh(PathBuf),
+    WeighEach(Vec<PathBuf>),
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -120,6 +167,8 @@ pub enum Finding {
     Checked(Vec<Checked>),
     Copies(Vec<Vec<Twin>>),
     Empty(Vec<PathBuf>),
+    Space(Space),
+    Weighed(Vec<(usize, Option<Weight>)>),
     Done { left_out: usize },
     Failed(String),
 }
@@ -150,6 +199,8 @@ pub(crate) enum Press {
     Tick(Row),
     Open(Row),
     Choose(Choose),
+    Enter(Row),
+    Leave,
     Retype,
     Confirm,
 }
@@ -160,6 +211,10 @@ pub(crate) enum Then {
     Run(Job),
     Ask(Work),
     Close(Option<Work>),
+    Show {
+        folder: PathBuf,
+        name: Option<String>,
+    },
 }
 
 pub(crate) trait Utility {
@@ -202,10 +257,12 @@ impl UtilityDialog {
         }
     }
 
-    pub fn show(&mut self, ui: &mut Ui, ticket: u32, finding: Finding) {
-        if ticket == self.ticket {
-            self.utility.show(ui, finding);
-        }
+    pub fn is_for(&self, ticket: u32) -> bool {
+        ticket == self.ticket
+    }
+
+    pub fn show(&mut self, ui: &mut Ui, finding: Finding) {
+        self.utility.show(ui, finding);
     }
 
     pub fn press(&mut self, ui: &mut Ui, press: Press) -> Then {

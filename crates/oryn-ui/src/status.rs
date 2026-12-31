@@ -195,7 +195,7 @@ impl Status {
         let (all, count, size) = (
             open.order.len(),
             open.selection.count(),
-            open.selection.size(),
+            open.selected_size(),
         );
         let selected = || {
             tr!(

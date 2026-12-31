@@ -175,7 +175,7 @@ impl Stage {
         self.frame();
         while let Some(request) = self.window.next_list() {
             let path = match request.place {
-                Place::At(path) => path,
+                Place::At(path) => path.replace('\\', "/"),
                 Place::Inside { parent, name } => {
                     format!("{}/{name}", parent.trim_end_matches('/'))
                 }

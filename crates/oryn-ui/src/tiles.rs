@@ -196,6 +196,10 @@ impl Tiles {
         ui.set_access(self.list(), |a| a.label = Some(name));
     }
 
+    pub fn renew(&mut self, count: usize) {
+        self.grid.set_count(count);
+    }
+
     pub fn refill(&mut self, ui: &mut Ui, open: &Open) {
         self.grid.set_count(open.order.len());
         let empty = open.is_here() && open.order.is_empty();
@@ -552,7 +556,7 @@ fn fill(ui: &mut Ui, cell: &mut GridCell<Tile>, kit: &Kit, open: &Open, pictures
     ui.set_text(at(&tile.name), file.name);
     if let Some([date, size]) = &tile.facts {
         ui.set_text(at(date), &format::modified(file.modified, open.now));
-        ui.set_text(at(size), &format::size(file.size));
+        ui.set_text(at(size), &open.size(entry));
     }
     if let Some(leads) = &tile.leads {
         let folder = file.folder && !is_app(file.name);

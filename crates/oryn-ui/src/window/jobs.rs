@@ -65,6 +65,7 @@ pub(super) struct Jobs {
     /// What Properties asks the host.
     pub examine: Option<ExamineRequest>,
     pub job: Option<JobRequest>,
+    pub counts: std::collections::VecDeque<JobRequest>,
 }
 
 impl Jobs {
@@ -318,6 +319,8 @@ impl Window {
             Message::Checksums if some => return self.open_sums(ui),
             Message::FindDuplicates => return self.open_spares(ui, What::Copies),
             Message::FindEmptyFolders => return self.open_spares(ui, What::Empty),
+            Message::DiskSpace => return self.open_space(ui),
+            Message::CountFolders => return self.count_folders(ui),
             Message::InUtility(press) => return self.press_utility(ui, press),
             Message::ShowTroubles => return self.list_troubles(ui),
             Message::Undo => Work::Undo(None),

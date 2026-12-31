@@ -38,6 +38,8 @@ mod settings;
 mod shortcuts;
 mod shortcuts_dialog;
 mod sidebar;
+mod sizes;
+mod space;
 mod spares;
 mod status;
 mod strip;
@@ -79,7 +81,10 @@ pub use tags::{Tag, Tags};
 pub use terminal::{Order, Shell, Shells};
 pub use theme::Theme;
 pub use title_bar::TitleBar;
-pub use utility::{Checked, Finding, Job, JobRequest, Spares, Stamp, Sum, SumKind, Twin, Verdict};
+pub use utility::{
+    Checked, Disk, Finding, Job, JobRequest, Portion, Space, Spares, Stamp, Sum, SumKind, Twin,
+    Verdict, Weight,
+};
 pub use view::{FileView, Mode, OtherPane, RowHeight, View};
 pub use window::{ListRequest, Unfinished, Window};
 pub use work::{
