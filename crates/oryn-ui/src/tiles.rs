@@ -11,6 +11,7 @@ use oryn_words::tr;
 use crate::carry::{Goal, Grip, takes_files};
 use crate::folder::Open;
 use crate::format;
+use crate::git::Letter;
 use crate::icons::Glyph;
 use crate::kind::{is_app, kind};
 use crate::kit::{Kit, SMALL, at, line, show};
@@ -55,6 +56,7 @@ struct Tile {
     icon: Slot,
     name: Slot,
     dots: Dots,
+    letter: Letter,
     place: Option<Slot>,
     facts: Option<[Slot; 2]>,
     leads: Option<Slot>,
@@ -348,7 +350,7 @@ impl Tiles {
             &mut |_| Tile::new(kit, view, layout, date, places),
             &mut |ui, cell| {
                 fill(ui, cell, kit, open, pictures);
-                show_tags(ui, cell, open, tags);
+                show_tags(ui, cell, kit, open, tags);
                 mark(ui, cell, kit, selected, open);
             },
         );
@@ -367,7 +369,7 @@ impl Tiles {
 
     pub fn show_tags(&self, ui: &mut Ui, open: &Open, tags: &Tags) {
         for cell in self.grid.cells() {
-            show_tags(ui, cell, open, tags);
+            show_tags(ui, cell, &self.kit, open, tags);
         }
     }
 
@@ -415,6 +417,7 @@ impl Tile {
             icon: Slot::default(),
             name: Slot::default(),
             dots: Dots::default(),
+            letter: Letter::default(),
             place: places.then(Slot::default),
             facts: (layout == Mode::List).then(Default::default),
             leads: (layout == Mode::Columns).then(Default::default),
@@ -426,7 +429,8 @@ impl Tile {
             .gap(6.)
             .min_w_0()
             .child(name.when(layout == Mode::Grid, El::text_center))
-            .child(tile.dots.el());
+            .child(tile.dots.el())
+            .child(tile.letter.el());
         let place = tile.place.as_ref().map(|place| {
             let el = text("").slot(place).truncate_middle().min_w_0();
             el.text_color(kit.colors.muted)
@@ -577,7 +581,7 @@ fn fill(ui: &mut Ui, cell: &mut GridCell<Tile>, kit: &Kit, open: &Open, pictures
     }
 }
 
-fn show_tags(ui: &mut Ui, cell: &GridCell<Tile>, open: &Open, tags: &Tags) {
+fn show_tags(ui: &mut Ui, cell: &GridCell<Tile>, kit: &Kit, open: &Open, tags: &Tags) {
     let Some(&entry) = open.order.get(cell.index) else {
         return;
     };
@@ -587,10 +591,13 @@ fn show_tags(ui: &mut Ui, cell: &GridCell<Tile>, open: &Open, tags: &Tags) {
         None => tags.len().min(DOTS),
     };
     cell.state.dots.show(ui, &tags[..shown]);
-    let hidden = open.entries.get(entry as usize).hidden;
+    let mark = open.git_mark(entry);
+    cell.state.letter.show(ui, mark, &kit.colors);
+    let file = open.entries.get(entry as usize);
     let names: Vec<&str> = tags.iter().map(|tag: &&Tag| &tag.name[..]).collect();
     let help = [
-        hidden.then(|| tr!("Hidden").into()),
+        file.hidden.then(|| tr!("Hidden").into()),
+        mark.map(|mark| mark.words(file.folder).into()),
         (!names.is_empty()).then(|| tr!("Tags: {names}", names = names.join(", "))),
         (!open.is_folder()).then(|| tr!("In {place}", place = open.place(entry))),
     ];

@@ -3,6 +3,7 @@
 
 mod archives;
 mod draft;
+mod git;
 mod own;
 mod pictures;
 mod properties;

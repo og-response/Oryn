@@ -1464,6 +1464,52 @@ msgstr "{day} {month}, {time}"
 msgid "{day} {month} {year}, {time}"
 msgstr "{day} {month} {year}, {time}"
 
+#: crates/oryn-ui/src/git.rs
+msgid "Git: not tracked"
+msgstr "Git: не отслеживается"
+
+#: crates/oryn-ui/src/git.rs
+msgid "Git: added"
+msgstr "Git: добавлено"
+
+#: crates/oryn-ui/src/git.rs
+msgid "Git: changed"
+msgstr "Git: изменено"
+
+#: crates/oryn-ui/src/git.rs
+msgid "Git: changes inside"
+msgstr "Git: внутри есть изменения"
+
+#: crates/oryn-ui/src/git.rs
+msgid "Git: deleted"
+msgstr "Git: удалено"
+
+#: crates/oryn-ui/src/git.rs
+msgid "Git: conflict"
+msgstr "Git: конфликт"
+
+#: crates/oryn-ui/src/git.rs
+msgid "Git commit {commit}, on no branch"
+msgstr "Коммит Git {commit}, вне веток"
+
+#: crates/oryn-ui/src/git.rs
+msgid "Git branch {branch}"
+msgstr "Ветка Git {branch}"
+
+#: crates/oryn-ui/src/git.rs
+msgid "{count} commit to push"
+msgid_plural "{count} commits to push"
+msgstr[0] "{count} коммит нужно отправить"
+msgstr[1] "{count} коммита нужно отправить"
+msgstr[2] "{count} коммитов нужно отправить"
+
+#: crates/oryn-ui/src/git.rs
+msgid "{count} commit to pull"
+msgid_plural "{count} commits to pull"
+msgstr[0] "{count} коммит нужно получить"
+msgstr[1] "{count} коммита нужно получить"
+msgstr[2] "{count} коммитов нужно получить"
+
 #: crates/oryn-ui/src/host/archives.rs
 msgid "This window does not work with archives"
 msgstr "Это окно не работает с архивами"

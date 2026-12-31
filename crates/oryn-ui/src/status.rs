@@ -16,6 +16,8 @@ use crate::message::Message;
 use crate::results::Results;
 use crate::system::trash;
 
+const BRANCH: f32 = 220.;
+
 /// What can be done about the last thing.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Offers {
@@ -39,6 +41,8 @@ pub(crate) struct Status {
     undo: Slot,
     stop: Slot,
     stop_search: Slot,
+    branch: Slot,
+    branch_word: Slot,
     terminal: Slot,
     terminal_word: Slot,
     update: Slot,
@@ -59,6 +63,8 @@ impl Status {
             undo: Slot::default(),
             stop: Slot::default(),
             stop_search: Slot::default(),
+            branch: Slot::default(),
+            branch_word: Slot::default(),
             terminal: Slot::default(),
             terminal_word: Slot::default(),
             update: Slot::default(),
@@ -125,6 +131,25 @@ impl Status {
                     .whitespace_nowrap(),
             )
             .hidden();
+        let branch = div()
+            .slot(&self.branch)
+            .role(Role::Text)
+            .flex_row()
+            .items_center()
+            .min_w_0()
+            .max_w(BRANCH)
+            .gap(6.)
+            .px(8.)
+            .text_color(kit.colors.muted)
+            .child(kit.icon(Glyph::Branch, 14.).flex_shrink_0())
+            .child(
+                text("")
+                    .slot(&self.branch_word)
+                    .truncate_middle()
+                    .min_w_0()
+                    .access_hidden(),
+            )
+            .hidden();
         div()
             .slot(&self.root)
             .h(44.)
@@ -150,6 +175,7 @@ impl Status {
                 &self.stop_search,
             ))
             .child(actions)
+            .child(branch)
             .child(terminal)
             .child(update)
     }
@@ -231,6 +257,11 @@ impl Status {
         show(ui, at(&self.show), Display::Flex, results && count == 1);
         let searches = open.results.as_ref().is_some_and(Results::is_searching);
         show(ui, at(&self.stop_search), Display::Flex, searches);
+        if let Some(git) = &open.git {
+            ui.set_text(at(&self.branch_word), &git.words());
+            ui.set_access(at(&self.branch), |a| a.label = Some(git.says()));
+        }
+        show(ui, at(&self.branch), Display::Flex, open.git.is_some());
         let offers = says.map_or(Offers::default(), |(_, offers)| offers);
         for (slot, offered) in [
             (&self.troubles, offers.troubles),
