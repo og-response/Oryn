@@ -81,7 +81,7 @@ fn opened(past: GitPast) -> Stage {
     stage
 }
 
-fn says(stage: &Stage, words: &str) -> bool {
+pub fn says(stage: &Stage, words: &str) -> bool {
     let mut tree = stage.ui.access_tree().into_iter();
     tree.any(|node| node.label.contains(words))
 }

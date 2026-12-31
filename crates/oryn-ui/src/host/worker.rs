@@ -12,7 +12,7 @@ use super::queue::{Queue, Turn};
 use super::reach::{Disks, Reach};
 use super::unfinished::Notes;
 use super::{Answers, Desk, News, Task, locked, says, why};
-use crate::host::{Archives, KeepTags, Permit, Seals, Utilities};
+use crate::host::{Archives, KeepTags, Parts, Permit, Seals, Utilities};
 use crate::{Choice, Outcome};
 use oryn_words::{later, number, tr, translated};
 
@@ -28,14 +28,20 @@ pub struct Worker {
     answers: Sender<Option<Vec<Choice>>>,
 }
 
+#[derive(Default)]
+pub struct Tools {
+    pub permit: Option<Permit>,
+    pub tags: Option<Arc<dyn KeepTags>>,
+    pub archives: Option<Arc<dyn Archives>>,
+    pub utilities: Option<Arc<dyn Utilities>>,
+    pub seals: Option<Arc<dyn Seals>>,
+    pub parts: Option<Arc<dyn Parts>>,
+}
+
 impl Worker {
     pub fn start(
         notes: Option<PathBuf>,
-        permit: Option<Permit>,
-        tags: Option<Arc<dyn KeepTags>>,
-        archives: Option<Arc<dyn Archives>>,
-        utilities: Option<Arc<dyn Utilities>>,
-        seals: Option<Arc<dyn Seals>>,
+        tools: Tools,
         tell: impl Fn(News) + Send + Sync + 'static,
     ) -> Worker {
         let (answers, heard) = channel();
@@ -47,11 +53,12 @@ impl Worker {
             trash: organza_files::trash,
             past: Arc::default(),
             notes: notes.map(Notes::new),
-            permit,
-            tags,
-            archives,
-            utilities,
-            seals,
+            permit: tools.permit,
+            tags: tools.tags,
+            archives: tools.archives,
+            utilities: tools.utilities,
+            seals: tools.seals,
+            parts: tools.parts,
         };
         Worker {
             crew: Arc::new(crew),
@@ -114,6 +121,7 @@ struct Crew {
     archives: Option<Arc<dyn Archives>>,
     utilities: Option<Arc<dyn Utilities>>,
     seals: Option<Arc<dyn Seals>>,
+    parts: Option<Arc<dyn Parts>>,
 }
 
 impl Crew {
@@ -208,6 +216,7 @@ impl Crew {
             archives: self.archives.clone(),
             utilities: self.utilities.clone(),
             seals: self.seals.clone(),
+            parts: self.parts.clone(),
         }
     }
 }

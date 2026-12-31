@@ -16,6 +16,8 @@ pub(crate) struct FilesState {
     pub archives: bool,
     pub sealed: bool,
     pub history: bool,
+    pub single: bool,
+    pub parts: bool,
     pub tags: Option<Point>,
 }
 
@@ -63,10 +65,19 @@ pub(crate) fn files(kit: &Kit, state: FilesState) -> Menu {
         true => item(tr!("Decrypt…"), Message::Decrypt),
         false => item(tr!("Encrypt…"), Message::Encrypt),
     };
-    menu.item(item(tr!("Compress"), Message::Compress))
+    let menu = menu
+        .item(item(tr!("Compress"), Message::Compress))
         .item(item(tr!("Compress as…"), Message::CompressAs))
-        .item(seal)
-        .separator()
+        .item(seal);
+    let menu = match state.single {
+        true => menu.item(item(tr!("Split into parts…"), Message::SplitFile)),
+        false => menu,
+    };
+    let menu = match state.parts {
+        true => menu.item(item(tr!("Join the parts"), Message::JoinFiles)),
+        false => menu,
+    };
+    menu.separator()
         .item(item(&tr!("Move to {trash}", trash = trash()), Message::Trash).danger())
         .item(item(tr!("Delete permanently…"), Message::Delete).danger())
         .separator()
@@ -232,6 +243,8 @@ mod tests {
             archives: true,
             sealed: false,
             history: true,
+            single: true,
+            parts: true,
             tags: Some(Point::default()),
         };
         let menu = files(&kit, state);

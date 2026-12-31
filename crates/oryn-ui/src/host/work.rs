@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::packed::inside;
-use super::{Archives, KeepTags, Permit, Seals, Tagged, Utilities};
+use super::{Archives, KeepTags, Parts, Permit, Seals, Tagged, Utilities};
 use crate::format::number;
 use crate::system::{folded, trash};
 use crate::{
@@ -25,6 +25,8 @@ mod archives;
 mod deed;
 #[path = "delete.rs"]
 mod delete;
+#[path = "parts.rs"]
+mod parts;
 #[path = "past.rs"]
 mod past;
 #[path = "permit.rs"]
@@ -50,7 +52,7 @@ use deed::Deed;
 use past::{History, Step};
 use seal::Turn;
 use unfinished::{Mark, Notes};
-pub use worker::Worker;
+pub use worker::{Tools, Worker};
 
 const QUIET: Duration = Duration::from_millis(250);
 const PACE: Duration = Duration::from_millis(100);
@@ -85,6 +87,11 @@ pub enum Task {
         files: Vec<PathBuf>,
         with: Unseal,
     },
+    Split {
+        file: PathBuf,
+        size: u64,
+    },
+    Join(PathBuf),
     Trash(Vec<PathBuf>),
     TrashSpares(Vec<Spares>),
     Sync(Vec<Bring>),
@@ -127,6 +134,7 @@ struct Desk {
     archives: Option<Arc<dyn Archives>>,
     utilities: Option<Arc<dyn Utilities>>,
     seals: Option<Arc<dyn Seals>>,
+    parts: Option<Arc<dyn Parts>>,
 }
 
 struct Progress<'a> {
@@ -242,6 +250,8 @@ impl Desk {
             } => self.compress(&files, &name, packing),
             Task::Encrypt { files, with } => self.turn(&files, Turn::Encrypt(&with)),
             Task::Decrypt { files, with } => self.turn(&files, Turn::Decrypt(&with)),
+            Task::Split { file, size } => self.split(&file, size),
+            Task::Join(first) => self.join(&first),
             Task::Trash(files) => self.throw(&files, |_| Ok(())),
             Task::TrashSpares(spares) => self.throw_spares(&spares),
             Task::Sync(all) => self.sync(&all),

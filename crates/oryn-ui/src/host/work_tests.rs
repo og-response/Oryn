@@ -264,6 +264,7 @@ pub(super) fn desk(choices: Option<Vec<Choice>>) -> (Desk, Receiver<News>) {
         archives: None,
         utilities: None,
         seals: None,
+        parts: None,
     };
     (desk, told)
 }

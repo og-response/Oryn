@@ -176,6 +176,11 @@ pub enum Work {
         files: Selected,
         with: Unseal,
     },
+    Split {
+        file: PathBuf,
+        size: u64,
+    },
+    Join(PathBuf),
     Trash(Selected),
     TrashSpares(Vec<Spares>),
     Sync(Vec<Bring>),
@@ -252,6 +257,7 @@ impl Work {
             Work::Put { files, to, .. } => {
                 files.iter().all(|file| file.is_absolute()) && to.path().is_absolute()
             }
+            Work::Split { file, .. } | Work::Join(file) => file.is_absolute(),
             Work::Compare(files) => files.iter().all(|file| file.path().is_absolute()),
             Work::TrashSpares(spares) => {
                 let mut paths = spares.iter().flat_map(Spares::paths);

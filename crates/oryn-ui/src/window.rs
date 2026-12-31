@@ -1171,6 +1171,8 @@ impl Window {
                 archives: jobs::are_archives(open),
                 sealed: jobs::are_sealed(open),
                 history: self.can(&Message::OpenHistory),
+                single: self.can(&Message::SplitFile),
+                parts: self.can(&Message::JoinFiles),
                 tags,
             };
             menus::files(kit, state)

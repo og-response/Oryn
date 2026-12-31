@@ -69,6 +69,7 @@ pub struct Start {
     pub utilities: Option<Arc<dyn Utilities>>,
     pub seals: Option<Arc<dyn Seals>>,
     pub drives: Option<Arc<dyn Drives>>,
+    pub parts: Option<Arc<dyn Parts>>,
     pub git: Option<Arc<dyn Repositories>>,
     pub find: Option<Find>,
     pub shortcuts: Shortcuts,
@@ -116,6 +117,26 @@ pub trait Seals: Send + Sync {
     fn seal(&self, file: &Path, to: &Path, with: &Seal, step: &mut Step) -> Result<(), String>;
 
     fn unseal(&self, file: &Path, to: &Path, with: &Unseal, step: &mut Step) -> Result<(), String>;
+}
+
+pub trait Parts: Send + Sync {
+    fn split(
+        &self,
+        file: &Path,
+        size: u64,
+        to: &Path,
+        step: &mut Step,
+    ) -> Result<Vec<PathBuf>, String>;
+
+    fn weigh(&self, first: &Path) -> u64;
+
+    fn join(&self, first: &Path, to: &Path, step: &mut Step) -> Result<Joined, String>;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Joined {
+    pub parts: usize,
+    pub checked: bool,
 }
 
 pub trait Repositories: Send + Sync {

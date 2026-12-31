@@ -80,3 +80,5 @@ ToggleTerminal
 Git
 ShowFileHistory
 ShowGit
+SplitFile
+JoinFiles

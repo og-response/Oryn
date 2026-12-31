@@ -28,6 +28,7 @@ use crate::draft;
 use crate::drives::DiskDrives;
 use crate::git::DiskRepositories;
 use crate::own::{SavedCommands, SavedFolders, keep_keys};
+use crate::parts::DiskParts;
 use crate::pictures::SavedPictures;
 use crate::properties::{examine, permit};
 use crate::read::Reader;
@@ -84,6 +85,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
         utilities: Some(Arc::new(DiskUtilities)),
         seals: Some(Arc::new(AgeSeals::new(SystemMark))),
         drives: Some(Arc::new(DiskDrives)),
+        parts: Some(Arc::new(DiskParts::new(SystemMark))),
         git: Some(Arc::new(DiskRepositories)),
         ..Start::default()
     }
@@ -470,7 +472,7 @@ pub(crate) mod tests {
             assert_eq!(start.settings.updates, Some(on));
             assert!(start.updates.is_some() && start.set.is_some());
             assert!(start.read.is_some() && start.examine.is_some() && start.permit.is_some());
-            assert!(start.utilities.is_some() && start.git.is_some());
+            assert!(start.utilities.is_some() && start.parts.is_some() && start.git.is_some());
         }
     }
 

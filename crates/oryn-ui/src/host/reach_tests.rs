@@ -211,3 +211,16 @@ fn an_encrypted_file_and_what_comes_of_it_wait_for_each_other() {
     assert!(!one.is_empty() && one.meets(&two));
     assert!(!format!("{:?}", seal(&file)).contains("abc"));
 }
+
+#[test]
+fn a_join_keeps_every_part_and_the_checksum_where_they_are() {
+    let join = Task::Join("/home/a.001".into());
+    for name in ["a.001", "a.002", "a.sha256"] {
+        assert!(meet(&join, &rename("/home", name, "b")), "{name}");
+        assert!(meet(
+            &join,
+            &Task::Trash(vec![format!("/home/{name}").into()])
+        ));
+    }
+    assert!(!meet(&join, &rename("/home", "c", "d")));
+}
