@@ -149,6 +149,7 @@ mod tests {
         });
         desk.run("mkdir made");
         desk.until("nothing is made", |_| other.join("made").is_dir());
+        desk.until("it does not end", |desk| !desk.shell.runs_program());
         assert!(!folder.join("made").exists());
 
         assert!(desk.press("f9"));
