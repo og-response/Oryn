@@ -44,6 +44,7 @@ enum Answer {
         took: Duration,
     },
     Pictured(PictureTicket, Option<Image>),
+    Kept,
     Read(u32, Result<Contents, String>),
     Found(u32, Result<FoundPath, String>),
     Examined(u32, Result<Traits, String>),
@@ -628,6 +629,7 @@ impl Browser {
             let size = (request.width, request.height);
             let show = |image| outbox.send(Answer::Pictured(request.ticket, image));
             bring(kept, &path, size, show);
+            outbox.send(Answer::Kept);
         });
     }
 
@@ -687,10 +689,8 @@ impl Browser {
                     }),
                 }
             }
-            Answer::Pictured(ticket, image) => {
-                self.making -= 1;
-                self.window.pictured(ui, ticket, image);
-            }
+            Answer::Pictured(ticket, image) => self.window.pictured(ui, ticket, image),
+            Answer::Kept => self.making -= 1,
             Answer::Read(ticket, contents) => {
                 self.reading -= 1;
                 self.window.read(ui, ticket, contents);

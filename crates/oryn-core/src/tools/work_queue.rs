@@ -64,6 +64,17 @@ impl<T> Turn<'_, T> {
     pub fn add(&mut self, work: T) {
         self.more.push(work);
     }
+
+    pub fn share(&self, work: T, most: usize) -> Option<T> {
+        let mut state = self.queue.lock();
+        if state.waiting.len() >= most {
+            return Some(work);
+        }
+        state.waiting.push(work);
+        drop(state);
+        self.queue.changed.notify_one();
+        None
+    }
 }
 
 impl<T> Drop for Turn<'_, T> {
@@ -86,6 +97,17 @@ mod tests {
     use std::panic::{catch_unwind, AssertUnwindSafe};
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::thread;
+
+    #[test]
+    fn shared_work_waits_before_the_turn_ends_but_no_more_than_fits() {
+        let queue = Queue::new(1);
+        let turn = queue.next(&|| false).unwrap();
+        let left = [2, 3, 4].map(|work| turn.share(work, 2));
+        assert_eq!(left, [None, None, Some(4)]);
+        let mut other = queue.next(&|| false).unwrap();
+        assert_eq!(other.take(), Some(3));
+        assert_eq!(turn.share(4, 2), None);
+    }
 
     #[test]
     fn work_that_makes_more_work_is_all_done_once() {

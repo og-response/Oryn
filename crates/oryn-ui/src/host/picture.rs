@@ -73,7 +73,13 @@ fn is_large(file: &Path) -> io::Result<bool> {
         let [width, height] = [width, height].map(|side| u64::from(u32::from_be_bytes(side)));
         return Ok(width * height > LARGE_PIXELS);
     }
-    Ok(file.metadata()?.len() > LARGE_BYTES)
+    if let Some(&[a, b, c, d]) = start.get(6..10).and_then(|sides| sides.first_chunk())
+        && start.starts_with(b"GIF")
+    {
+        let [width, height] = [[a, b], [c, d]].map(|side| u64::from(u16::from_le_bytes(side)));
+        return Ok(width * height > LARGE_PIXELS);
+    }
+    Ok(!start.starts_with(b"BM") || file.metadata()?.len() > LARGE_BYTES)
 }
 
 pub(super) fn bring(
@@ -200,6 +206,9 @@ mod tests {
         assert!(is_large_as(&png(u32::MAX, u32::MAX), 100));
         assert!(is_large_as(b"BM", LARGE_BYTES * 2));
         assert!(!is_large_as(b"BM", 100));
+        assert!(is_large_as(b"GIF89a\xb8\x0b\xd0\x07", 100));
+        assert!(!is_large_as(b"GIF89a\x10\0\x10\0", LARGE_BYTES * 2));
+        assert!(is_large_as(b"RIFF....WEBP", 100));
         std::fs::remove_file(&path).unwrap();
         assert!(is_large(&path).is_err());
     }

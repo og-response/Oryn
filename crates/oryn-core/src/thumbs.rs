@@ -11,30 +11,37 @@ use parking_lot::Mutex;
 use sha2::{Digest, Sha256};
 
 pub const CAP_BYTES: u64 = 256 * 1024 * 1024;
+const COUNT_AGAIN: u32 = 64;
 const LEFT_BEHIND: Duration = Duration::from_secs(60 * 60);
 
-static TOTALS: Mutex<BTreeMap<PathBuf, u64>> = Mutex::new(BTreeMap::new());
+static TOTALS: Mutex<BTreeMap<PathBuf, Total>> = Mutex::new(BTreeMap::new());
 static WRITES: AtomicU64 = AtomicU64::new(0);
+
+#[derive(Clone, Copy)]
+struct Total {
+    bytes: u64,
+    writes: u32,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Key {
     pub path: PathBuf,
     pub len: u64,
-    pub mtime_ms: i64,
+    pub modified_ns: i128,
     pub size: (u32, u32),
 }
 
 impl Key {
     pub fn of(path: &Path, size: (u32, u32)) -> io::Result<Self> {
         let meta = fs::metadata(path)?;
-        let mtime_ms = match meta.modified()?.duration_since(UNIX_EPOCH) {
-            Ok(after) => after.as_millis() as i64,
-            Err(before) => -(before.duration().as_millis() as i64),
+        let modified_ns = match meta.modified()?.duration_since(UNIX_EPOCH) {
+            Ok(after) => after.as_nanos() as i128,
+            Err(before) => -(before.duration().as_nanos() as i128),
         };
         Ok(Self {
             path: path.to_path_buf(),
             len: meta.len(),
-            mtime_ms,
+            modified_ns,
             size,
         })
     }
@@ -43,7 +50,7 @@ impl Key {
         let mut h = Sha256::new();
         h.update(self.path.as_os_str().as_encoded_bytes());
         h.update(self.len.to_le_bytes());
-        h.update(self.mtime_ms.to_le_bytes());
+        h.update(self.modified_ns.to_le_bytes());
         h.update(self.size.0.to_le_bytes());
         h.update(self.size.1.to_le_bytes());
         format!("{}.png", hex::encode(h.finalize()))
@@ -123,14 +130,20 @@ impl Cache {
             return Err(error);
         }
         let mut totals = TOTALS.lock();
-        let total = match totals.get(&self.dir) {
-            Some(total) => (total + png.len() as u64).saturating_sub(replaced),
-            None => self.total()?,
+        let known = totals.get(&self.dir).filter(|t| t.writes < COUNT_AGAIN);
+        let mut total = match known {
+            Some(known) => Total {
+                bytes: (known.bytes + png.len() as u64).saturating_sub(replaced),
+                writes: known.writes + 1,
+            },
+            None => Total {
+                bytes: self.total()?,
+                writes: 0,
+            },
         };
-        let total = match total > self.cap {
-            true => self.evict()?,
-            false => total,
-        };
+        if total.bytes > self.cap {
+            total.bytes = self.evict()?;
+        }
         totals.insert(self.dir.clone(), total);
         Ok(())
     }
@@ -213,11 +226,11 @@ pub fn dir_under(data: &Path) -> PathBuf {
 mod tests {
     use super::*;
 
-    fn key(name: &str, len: u64, mtime_ms: i64, edge: u32) -> Key {
+    fn key(name: &str, len: u64, modified_ns: i128, edge: u32) -> Key {
         Key {
             path: PathBuf::from(name),
             len,
-            mtime_ms,
+            modified_ns,
             size: (edge, 8),
         }
     }
@@ -292,11 +305,11 @@ mod tests {
         cache.put(&k1, b"bbbb").unwrap();
         cache.put(&k1, b"cccc").unwrap();
         assert!(dir.path().join("old.png").exists());
-        assert_eq!(TOTALS.lock().get(dir.path()), Some(&12));
+        assert_eq!(TOTALS.lock()[dir.path()].bytes, 12);
         cache.put(&k2, b"ddddd").unwrap();
         assert!(!dir.path().join("old.png").exists());
         assert_eq!(cache.get(&k1).as_deref(), Some(&b"cccc"[..]));
-        assert_eq!(TOTALS.lock().get(dir.path()), Some(&9));
+        assert_eq!(TOTALS.lock()[dir.path()].bytes, 9);
     }
 
     #[test]
@@ -339,6 +352,20 @@ mod tests {
     }
 
     #[test]
+    fn what_another_program_wrote_is_counted_after_a_while() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = Cache::new(dir.path(), 100);
+        let k = key("a", 1, 1, 8);
+        cache.put(&k, b"a").unwrap();
+        fs::write(dir.path().join("other.png"), [0; 200]).unwrap();
+        for _ in 0..=COUNT_AGAIN {
+            cache.put(&k, b"a").unwrap();
+        }
+        assert!(cache.path_of(&k).exists());
+        assert!(!dir.path().join("other.png").exists());
+    }
+
+    #[test]
     fn evict_ignores_non_png_files() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("note.txt"), "xxxxxxxxxxxxxxxxxxxx").unwrap();
@@ -358,8 +385,14 @@ mod tests {
             Key::of(&file, (3, 2)).unwrap()
         };
         let made = at(UNIX_EPOCH + Duration::from_millis(1500));
-        assert_eq!((made.len, made.mtime_ms, made.size), (4, 1500, (3, 2)));
-        assert_eq!(at(UNIX_EPOCH - Duration::from_secs(2)).mtime_ms, -2000);
+        assert_eq!(
+            (made.len, made.modified_ns, made.size),
+            (4, 1_500_000_000, (3, 2))
+        );
+        assert_eq!(
+            at(UNIX_EPOCH - Duration::from_secs(2)).modified_ns,
+            -2_000_000_000
+        );
         assert!(Key::of(&dir.path().join("gone"), (3, 2)).is_err());
     }
 

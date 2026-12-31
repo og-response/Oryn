@@ -19,6 +19,7 @@ use crate::tools::work_queue::{Queue, Turn};
 const MAX_CONTENT_BYTES: u64 = 20 * 1024 * 1024;
 const HITS_AT_ONCE: usize = 256;
 const WAITING_BATCHES: usize = 16;
+const WAITING_TEXTS: usize = 256;
 const MIN_WORKERS: usize = 2;
 const MAX_WORKERS: usize = 8;
 
@@ -223,20 +224,22 @@ impl Finder {
         hits: &SyncSender<Vec<Hit>>,
     ) -> usize {
         match turn.take() {
-            Some(Work::Folder(folder)) => self.look_in(&folder, turn, stopped, hits),
-            Some(Work::Text(mut hit)) => {
-                let Some(re) = &self.content else { return 0 };
-                match first_match(&hit.path, re, cancel) {
-                    Ok(Some(line)) => {
-                        hit.line = Some(line);
-                        let _ = hits.send(vec![hit]);
-                        0
-                    }
-                    Ok(None) => 0,
-                    Err(_) => 1,
-                }
-            }
+            Some(Work::Folder(folder)) => self.look_in(&folder, turn, cancel, stopped, hits),
+            Some(Work::Text(hit)) => self.look_at(hit, cancel, hits),
             None => 0,
+        }
+    }
+
+    fn look_at(&self, mut hit: Hit, cancel: &AtomicBool, hits: &SyncSender<Vec<Hit>>) -> usize {
+        let Some(re) = &self.content else { return 0 };
+        match first_match(&hit.path, re, cancel) {
+            Ok(Some(line)) => {
+                hit.line = Some(line);
+                let _ = hits.send(vec![hit]);
+                0
+            }
+            Ok(None) => 0,
+            Err(_) => 1,
         }
     }
 
@@ -244,6 +247,7 @@ impl Finder {
         &self,
         folder: &Path,
         turn: &mut Turn<Work>,
+        cancel: &AtomicBool,
         stopped: &dyn Fn() -> bool,
         hits: &SyncSender<Vec<Hit>>,
     ) -> usize {
@@ -308,8 +312,8 @@ impl Finder {
                     .is_some_and(|m| cloud::state_of(&hit.path, m) == CloudState::Placeholder);
                 if in_cloud {
                     unread += 1;
-                } else {
-                    turn.add(Work::Text(hit));
+                } else if let Some(Work::Text(hit)) = turn.share(Work::Text(hit), WAITING_TEXTS) {
+                    unread += self.look_at(hit, cancel, hits);
                 }
             }
         }
@@ -409,6 +413,21 @@ mod tests {
         q.content = "fn \\w+\\(\\)".into();
         q.case_sensitive = false;
         assert_eq!(run(&q), ["src/lib.rs", "src/main.rs"]);
+    }
+
+    #[test]
+    fn every_text_of_a_large_folder_is_looked_at() {
+        let tmp = tempfile::tempdir().unwrap();
+        let count = WAITING_TEXTS * 3;
+        for i in 0..count {
+            fs::write(tmp.path().join(i.to_string()), "word").unwrap();
+        }
+        let q = FindQuery {
+            root: tmp.path().to_path_buf(),
+            content: "word".into(),
+            ..Default::default()
+        };
+        assert_eq!(run(&q).len(), count);
     }
 
     #[test]
