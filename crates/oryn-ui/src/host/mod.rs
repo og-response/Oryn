@@ -26,8 +26,9 @@ use crate::folder::tag_at;
 use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
 use crate::{
-    Change, Comparer, Found, Hit, Mode, OtherPane, Packing, Search, Searched, Setting, Settings,
-    Shells, Tags, Theme, TitleBar, Traits, Troubles, Way, archive_stem,
+    Change, Comparer, Finding, Found, Hit, Job, Mode, OtherPane, Packing, Search, Searched,
+    Setting, Settings, Shells, Spares, Sum, Tags, Theme, TitleBar, Traits, Troubles, Way,
+    archive_stem,
 };
 use browser::Leave;
 use packed::Shelf;
@@ -59,6 +60,7 @@ pub struct Start {
     pub tags: Option<Arc<dyn KeepTags>>,
     pub pictures: Option<Arc<dyn KeepPictures>>,
     pub archives: Option<Arc<dyn Archives>>,
+    pub utilities: Option<Arc<dyn Utilities>>,
     pub find: Option<Find>,
     pub shells: Option<Rc<dyn Shells>>,
     pub theme: Option<Theme>,
@@ -80,6 +82,14 @@ pub type Tell<'a> = dyn FnMut(Result<Traits, String>) + 'a;
 
 pub type Permit = Arc<dyn Fn(&Path, Change, &mut Permitted) + Send + Sync>;
 pub type Permitted<'a> = dyn FnMut(&Path, Option<io::Result<()>>) -> bool + 'a;
+
+pub trait Utilities: Send + Sync {
+    fn run(&self, job: &Job, stop: &AtomicBool, tell: &mut dyn FnMut(Finding));
+
+    fn may_go(&self, spares: &Spares, index: usize) -> Result<(), String>;
+
+    fn list(&self, sums: &[Sum]) -> Vec<u8>;
+}
 
 pub trait KeepTags: Send + Sync {
     fn read(&self) -> Tags;

@@ -1,0 +1,602 @@
+use std::ffi::{OsStr, OsString};
+use std::io;
+use std::panic::resume_unwind;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::mpsc::{RecvTimeoutError, channel};
+use std::sync::{Mutex, PoisonError};
+use std::thread;
+use std::time::Duration;
+
+use oryn_core::duplicates::{self, Progress, Refusal, may_go};
+use oryn_core::empty_folders;
+use oryn_core::plain_error::plain_error;
+use oryn_core::stamp;
+use oryn_core::tools::checksum::{self, Algo, Status};
+use oryn_ui::host::Utilities;
+use oryn_ui::{Checked, Finding, Job, Spares, Stamp, Sum, SumKind, Twin, Verdict};
+use oryn_words::tr;
+
+const PACE: Duration = Duration::from_millis(100);
+
+type Tell<'a> = dyn FnMut(Finding) + 'a;
+
+pub struct DiskUtilities;
+
+impl Utilities for DiskUtilities {
+    fn run(&self, job: &Job, stop: &AtomicBool, tell: &mut Tell) {
+        let done = match job {
+            Job::Sum { files, kinds } => sum(files, kinds, stop, tell),
+            Job::CheckList(list) => check(list, stop, tell),
+            Job::FindCopies { folder, hidden } => find_copies(folder, *hidden, stop, tell),
+            Job::FindEmpty { folder, hidden } => find_empty(folder, *hidden, stop, tell),
+        };
+        match done {
+            _ if stop.load(Ordering::Relaxed) => {}
+            Ok(left_out) => tell(Finding::Done { left_out }),
+            Err(error) => tell(Finding::Failed(why(&error))),
+        }
+    }
+
+    fn may_go(&self, spares: &Spares, index: usize) -> Result<(), String> {
+        match spares {
+            Spares::Copies { goes, stays } => {
+                let stays: Vec<_> = stays.iter().map(known_twin).collect();
+                match may_go(&known_twin(&goes[index]), &stays) {
+                    Ok(Ok(())) => Ok(()),
+                    Ok(Err(Refusal::Changed)) => Err(tr!("it changed since").into()),
+                    Ok(Err(Refusal::LastOne)) => {
+                        Err(tr!("the file that was to stay changed or is gone").into())
+                    }
+                    Err(error) => Err(why(&error)),
+                }
+            }
+            Spares::Empty(folders) => match empty_folders::is_empty(&folders[index]) {
+                Ok(true) => Ok(()),
+                Ok(false) => Err(tr!("there is something in it by now").into()),
+                Err(error) => Err(why(&error)),
+            },
+        }
+    }
+
+    fn list(&self, sums: &[Sum]) -> Vec<u8> {
+        let lines = sums.iter().filter_map(|sum| {
+            let value = sum.value.as_ref().ok()?;
+            Some(checksum::list_line(value, &sum.name))
+        });
+        lines.flatten().collect()
+    }
+}
+
+fn why(error: &io::Error) -> String {
+    match error.kind() {
+        io::ErrorKind::NotFound => tr!("it is not there any more").into(),
+        io::ErrorKind::PermissionDenied => tr!("there is no permission for it").into(),
+        _ => plain_error(&error.to_string()),
+    }
+}
+
+fn algo(kind: SumKind) -> Algo {
+    match kind {
+        SumKind::Sha256 => Algo::Sha256,
+        SumKind::Sha512 => Algo::Sha512,
+        SumKind::Blake3 => Algo::Blake3,
+        SumKind::Sha1 => Algo::Sha1,
+        SumKind::Md5 => Algo::Md5,
+    }
+}
+
+fn known_twin(twin: &Twin) -> duplicates::Twin {
+    let Stamp {
+        id,
+        size,
+        modified,
+        changed,
+    } = twin.stamp;
+    duplicates::Twin {
+        path: twin.path.clone(),
+        stamp: stamp::Stamp {
+            id,
+            size,
+            modified,
+            changed,
+        },
+    }
+}
+
+fn shown_twin(twin: duplicates::Twin) -> Twin {
+    let stamp::Stamp {
+        id,
+        size,
+        modified,
+        changed,
+    } = twin.stamp;
+    Twin {
+        path: twin.path,
+        stamp: Stamp {
+            id,
+            size,
+            modified,
+            changed,
+        },
+    }
+}
+
+fn meanwhile<R: Send>(work: impl FnOnce() -> R + Send, mut tick: impl FnMut()) -> R {
+    thread::scope(|scope| {
+        let (busy, ended) = channel::<()>();
+        let worker = scope.spawn(move || {
+            let _busy = busy;
+            work()
+        });
+        while ended.recv_timeout(PACE) == Err(RecvTimeoutError::Timeout) {
+            tick();
+        }
+        let done = worker.join().unwrap_or_else(|panic| resume_unwind(panic));
+        tick();
+        done
+    })
+}
+
+struct Batch<T>(Mutex<Vec<T>>);
+
+impl<T> Batch<T> {
+    fn new() -> Batch<T> {
+        Batch(Mutex::new(Vec::new()))
+    }
+
+    fn add(&self, items: impl IntoIterator<Item = T>) {
+        let mut waiting = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        waiting.extend(items);
+    }
+
+    fn pass_on(&self, tell: &mut Tell, finding: fn(Vec<T>) -> Finding) {
+        let mut waiting = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let items = std::mem::take(&mut *waiting);
+        drop(waiting);
+        if !items.is_empty() {
+            tell(finding(items));
+        }
+    }
+}
+
+fn tell_read(done: &AtomicU64, whole: &AtomicU64, tell: &mut Tell) {
+    let (done, whole) = (done.load(Ordering::Relaxed), whole.load(Ordering::Relaxed));
+    if whole > 0 {
+        tell(Finding::Read { done, whole });
+    }
+}
+
+struct Named {
+    path: PathBuf,
+    name: OsString,
+    size: u64,
+}
+
+fn all_files(files: &[PathBuf], stop: &AtomicBool) -> io::Result<Vec<Named>> {
+    let (mut all, base) = (Vec::new(), common(files));
+    for file in files {
+        let facts = file.metadata()?;
+        if facts.is_file() {
+            all.push(named(file.clone(), &base, facts.len()));
+            continue;
+        }
+        let mut open = vec![file.clone()];
+        while let Some(folder) = open.pop().filter(|_| !stop.load(Ordering::Relaxed)) {
+            for entry in folder.read_dir()? {
+                let entry = entry?;
+                let kind = entry.file_type()?;
+                if kind.is_dir() {
+                    open.push(entry.path());
+                } else if kind.is_file() {
+                    all.push(named(entry.path(), &base, entry.metadata()?.len()));
+                }
+            }
+        }
+    }
+    all.sort_unstable_by(|a, b| a.name.cmp(&b.name));
+    Ok(all)
+}
+
+fn common(files: &[PathBuf]) -> PathBuf {
+    let mut folders = files.iter().filter_map(|file| file.parent());
+    let first = folders.next().unwrap_or(Path::new(""));
+    folders.fold(first.into(), |base, folder| {
+        let same = base.components().zip(folder.components());
+        same.take_while(|(a, b)| a == b).map(|(a, _)| a).collect()
+    })
+}
+
+fn named(path: PathBuf, base: &Path, size: u64) -> Named {
+    let name = match path.strip_prefix(base) {
+        Ok(below) if !base.as_os_str().is_empty() => {
+            let parts: Vec<_> = below.components().map(|part| part.as_os_str()).collect();
+            parts.join(OsStr::new("/"))
+        }
+        _ => path.clone().into_os_string(),
+    };
+    Named { path, name, size }
+}
+
+fn sum(
+    files: &[PathBuf],
+    kinds: &[SumKind],
+    stop: &AtomicBool,
+    tell: &mut Tell,
+) -> io::Result<usize> {
+    let algos: Vec<Algo> = kinds.iter().map(|&kind| algo(kind)).collect();
+    let (done, whole, sums) = (AtomicU64::new(0), AtomicU64::new(0), Batch::new());
+    let work = || {
+        let files = all_files(files, stop)?;
+        whole.store(files.iter().map(|file| file.size).sum(), Ordering::Relaxed);
+        for Named { path, name, .. } in files {
+            let values = match read_sums(&path, &algos, &done, stop) {
+                Ok(None) => break,
+                Ok(Some(values)) => values.into_iter().map(|(_, value)| Ok(value)).collect(),
+                Err(error) => vec![Err(why(&error)); kinds.len()],
+            };
+            sums.add(kinds.iter().zip(values).map(|(&kind, value)| Sum {
+                name: name.clone(),
+                kind,
+                value,
+            }));
+        }
+        Ok(0)
+    };
+    meanwhile(work, || {
+        tell_read(&done, &whole, tell);
+        sums.pass_on(tell, Finding::Sums);
+    })
+}
+
+fn read_sums(
+    path: &Path,
+    algos: &[Algo],
+    done: &AtomicU64,
+    stop: &AtomicBool,
+) -> io::Result<Option<checksum::Sums>> {
+    if checksum::not_downloaded(path) {
+        let words = tr!("it is only in the cloud. Open it to download it");
+        return Err(io::Error::other(words));
+    }
+    let before = stamp::Stamp::of_what_is_read(path)?;
+    let sums = checksum::hash_file(path, algos, done, stop)?;
+    if stamp::Stamp::of_what_is_read(path)? != before {
+        return Err(io::Error::other(tr!("it changed while it was read")));
+    }
+    Ok(sums)
+}
+
+fn check(list: &Path, stop: &AtomicBool, tell: &mut Tell) -> io::Result<usize> {
+    let (algos, lines) = checksum::read_list(list)?;
+    let base = list.parent().unwrap_or(Path::new(""));
+    let (done, whole, checked) = (AtomicU64::new(0), AtomicU64::new(0), Batch::new());
+    let work = || {
+        let mut names = lines.iter().map(|line| line.name.to_string_lossy());
+        checksum::check_list(base, &algos, &lines, &done, &whole, stop, |_, status| {
+            checked.add(names.next().map(|name| Checked {
+                name: name.into(),
+                verdict: verdict(status),
+            }));
+        });
+    };
+    meanwhile(work, || {
+        tell_read(&done, &whole, tell);
+        checked.pass_on(tell, Finding::Checked);
+    });
+    Ok(0)
+}
+
+fn verdict(status: Status) -> Verdict {
+    match status {
+        Status::Ok => Verdict::Right,
+        Status::Failed => Verdict::Changed,
+        Status::Missing => Verdict::Missing,
+        Status::Unreadable(why) => Verdict::Unread(plain_error(&why)),
+        Status::Invalid => Verdict::Invalid,
+    }
+}
+
+fn find_copies(
+    folder: &Path,
+    hidden: bool,
+    stop: &AtomicBool,
+    tell: &mut Tell,
+) -> io::Result<usize> {
+    let progress = Progress::default();
+    let finder = duplicates::Finder {
+        hidden,
+        progress: &progress,
+        stop,
+    };
+    let found = meanwhile(
+        || finder.find(folder),
+        || match progress.whole.load(Ordering::Relaxed) {
+            0 => tell(Finding::Seen(progress.files.load(Ordering::Relaxed))),
+            _ => tell_read(&progress.done, &progress.whole, tell),
+        },
+    )?;
+    let found = found.unwrap_or_default();
+    let twins = |group: duplicates::Group| group.files.into_iter().map(shown_twin).collect();
+    tell(Finding::Copies(
+        found.groups.into_iter().map(twins).collect(),
+    ));
+    Ok(found.left_out)
+}
+
+fn find_empty(
+    folder: &Path,
+    hidden: bool,
+    stop: &AtomicBool,
+    tell: &mut Tell,
+) -> io::Result<usize> {
+    let count = AtomicUsize::new(0);
+    let finder = empty_folders::Finder {
+        hidden,
+        stop,
+        count: &count,
+    };
+    let seen = || Finding::Seen(count.load(Ordering::Relaxed));
+    let found = meanwhile(|| finder.find(folder), || tell(seen()))?;
+    let found = found.unwrap_or_default();
+    tell(Finding::Empty(found.empty));
+    Ok(found.left_out)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+
+    const ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+
+    struct Room(tempfile::TempDir);
+
+    impl Room {
+        fn new(files: &[(&str, &str)]) -> Room {
+            let room = Room(tempfile::tempdir().expect("a folder"));
+            for (name, text) in files {
+                room.write(name, text);
+            }
+            room
+        }
+
+        fn at(&self, name: &str) -> PathBuf {
+            self.0.path().join(name)
+        }
+
+        fn write(&self, name: &str, text: &str) {
+            let path = self.at(name);
+            fs::create_dir_all(path.parent().expect("a folder")).expect("a folder");
+            fs::write(path, text).expect("a file");
+        }
+    }
+
+    fn run(job: Job) -> Vec<Finding> {
+        let mut told = Vec::new();
+        DiskUtilities.run(&job, &AtomicBool::new(false), &mut |finding| {
+            told.push(finding);
+        });
+        told
+    }
+
+    fn sums(told: &[Finding]) -> Vec<Sum> {
+        let sums = told.iter().filter_map(|finding| match finding {
+            Finding::Sums(sums) => Some(sums.clone()),
+            _ => None,
+        });
+        sums.flatten().collect()
+    }
+
+    fn sum_all(files: Vec<PathBuf>, kinds: &[SumKind]) -> Vec<Finding> {
+        run(Job::Sum {
+            files,
+            kinds: kinds.to_vec(),
+        })
+    }
+
+    #[test]
+    fn a_file_has_a_sum_of_every_kind() {
+        let room = Room::new(&[("abc", "abc")]);
+        let kinds = [&SumKind::SAFE[..], &SumKind::WEAK].concat();
+        let told = sum_all(vec![room.at("abc")], &kinds);
+        let found = sums(&told);
+        assert_eq!(found.iter().map(|sum| sum.kind).collect::<Vec<_>>(), kinds);
+        assert_eq!(found[0].value.as_deref(), Ok(ABC));
+        let md5 = "900150983cd24fb0d6963f7d28e17f72";
+        assert_eq!(found[4].value.as_deref(), Ok(md5));
+        assert_eq!(told.last(), Some(&Finding::Done { left_out: 0 }));
+        assert!(told.contains(&Finding::Read { done: 3, whole: 3 }));
+    }
+
+    #[test]
+    fn a_list_of_a_folder_and_a_file_is_written_and_checked_again() {
+        let room = Room::new(&[("in/deep/b", "b"), ("in/a", "a"), ("c", "abc")]);
+        let found = sums(&sum_all(
+            vec![room.at("in"), room.at("c")],
+            &[SumKind::Sha256],
+        ));
+        let names: Vec<_> = found.iter().map(|sum| sum.name.to_string_lossy()).collect();
+        assert_eq!(names, ["c", "in/a", "in/deep/b"]);
+        let text = String::from_utf8(DiskUtilities.list(&found)).expect("a text");
+        assert!(text.starts_with(&format!("{ABC}  c\n")));
+        let text = format!("{text}{ABC}  gone\n{ABC}  ../c\n");
+        room.write("all.sha256", &text);
+        room.write("in/a", "other");
+        let told = run(Job::CheckList(room.at("all.sha256")));
+        let lines = told.iter().filter_map(|finding| match finding {
+            Finding::Checked(lines) => Some(lines.clone()),
+            _ => None,
+        });
+        let verdicts: Vec<_> = lines.flatten().map(|line| line.verdict).collect();
+        let right = [
+            Verdict::Right,
+            Verdict::Changed,
+            Verdict::Right,
+            Verdict::Missing,
+            Verdict::Invalid,
+        ];
+        assert_eq!(verdicts, right);
+    }
+
+    #[test]
+    fn files_of_the_same_name_from_two_folders_are_told_apart() {
+        let room = Room::new(&[("left/a", "a"), ("right/in/a", "b")]);
+        let files = vec![room.at("left/a"), room.at("right/in/a")];
+        let found = sums(&sum_all(files, &[SumKind::Sha256]));
+        let names: Vec<_> = found.iter().map(|sum| sum.name.to_string_lossy()).collect();
+        assert_eq!(names, ["left/a", "right/in/a"]);
+        let apart = named("/a/b".into(), Path::new(""), 0);
+        assert_eq!(apart.name, "/a/b");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_name_that_is_no_text_is_listed_as_it_is() {
+        use std::os::unix::ffi::OsStrExt;
+        let room = Room::new(&[("in/a", "abc")]);
+        let odd = room.at("in").join(OsStr::from_bytes(b"\xff"));
+        fs::rename(room.at("in/a"), odd).expect("a file");
+        let found = sums(&sum_all(vec![room.at("in")], &[SumKind::Sha256]));
+        let line = [ABC.as_bytes(), b"  in/\xff\n"].concat();
+        assert_eq!(DiskUtilities.list(&found), line);
+    }
+
+    #[test]
+    fn what_cannot_be_read_is_told_and_leaves_the_rest() {
+        let room = Room::new(&[("a", "abc"), ("b", "abc"), ("bad.sha256", "words")]);
+        let cloud = oryn_core::cloud::CloudState::Placeholder;
+        oryn_core::cloud::simulate(&room.at("a"), Some(cloud));
+        let found = sums(&sum_all(
+            vec![room.at("a"), room.at("b")],
+            &[SumKind::Sha256],
+        ));
+        oryn_core::cloud::simulate(&room.at("a"), None);
+        assert!(found[0].value.is_err());
+        assert_eq!(found[1].value.as_deref(), Ok(ABC));
+        assert_eq!(DiskUtilities.list(&found[..1]), b"");
+        let gone = "it is not there any more";
+        for job in [
+            Job::Sum {
+                files: vec![room.at("gone")],
+                kinds: vec![SumKind::Sha256],
+            },
+            Job::CheckList(room.at("gone")),
+            Job::FindCopies {
+                folder: room.at("gone"),
+                hidden: false,
+            },
+            Job::FindEmpty {
+                folder: room.at("gone"),
+                hidden: false,
+            },
+        ] {
+            assert_eq!(run(job).last(), Some(&Finding::Failed(gone.into())));
+        }
+        assert_eq!(
+            verdict(Status::Unreadable("Denied (os error 5)".into())),
+            Verdict::Unread("Denied".into())
+        );
+        let denied = io::Error::from(io::ErrorKind::PermissionDenied);
+        assert_eq!(why(&denied), "there is no permission for it");
+    }
+
+    #[test]
+    fn nothing_is_told_of_what_was_stopped() {
+        let room = Room::new(&[("in/a", "abc"), ("in/b", "abc"), ("l.sha256", ABC)]);
+        let hidden = false;
+        for job in [
+            Job::Sum {
+                files: vec![room.at("in"), room.at("in/a")],
+                kinds: vec![SumKind::Sha256],
+            },
+            Job::FindCopies {
+                folder: room.at("in"),
+                hidden,
+            },
+        ] {
+            let mut told = Vec::new();
+            DiskUtilities.run(&job, &AtomicBool::new(true), &mut |finding| {
+                told.push(finding);
+            });
+            let ends =
+                |finding: &Finding| matches!(finding, Finding::Done { .. } | Finding::Failed(_));
+            assert!(!told.iter().any(ends) && sums(&told).is_empty());
+        }
+    }
+
+    #[test]
+    fn a_duplicate_goes_only_while_what_stays_is_as_it_was() {
+        let room = Room::new(&[("a", "abc"), ("in/b", "abc"), ("c", "abcd")]);
+        let told = run(Job::FindCopies {
+            folder: room.0.path().into(),
+            hidden: false,
+        });
+        assert!(told.contains(&Finding::Seen(3)));
+        let groups = told.iter().find_map(|finding| match finding {
+            Finding::Copies(groups) => Some(groups.clone()),
+            _ => None,
+        });
+        let mut twins = groups.expect("they are found").remove(0);
+        let stays = vec![twins.remove(0)];
+        let spares = Spares::Copies { goes: twins, stays };
+        assert_eq!(DiskUtilities.may_go(&spares, 0), Ok(()));
+        room.write("a", "other");
+        let why = "the file that was to stay changed or is gone";
+        assert_eq!(DiskUtilities.may_go(&spares, 0), Err(why.into()));
+        room.write("in/b", "other");
+        assert_eq!(
+            DiskUtilities.may_go(&spares, 0),
+            Err("it changed since".into())
+        );
+        fs::remove_file(room.at("in/b")).expect("it goes");
+        let gone = "it is not there any more";
+        assert_eq!(DiskUtilities.may_go(&spares, 0), Err(gone.into()));
+    }
+
+    #[test]
+    fn an_empty_folder_goes_only_while_it_is_empty() {
+        let room = Room::new(&[("full/a", "abc")]);
+        fs::create_dir_all(room.at("bare/deep")).expect("a folder");
+        let told = run(Job::FindEmpty {
+            folder: room.0.path().into(),
+            hidden: false,
+        });
+        let folders = vec![room.at("bare")];
+        assert!(told.contains(&Finding::Empty(folders.clone())));
+        let spares = Spares::Empty(folders);
+        assert_eq!(DiskUtilities.may_go(&spares, 0), Ok(()));
+        room.write("bare/deep/new", "abc");
+        let why = "there is something in it by now";
+        assert_eq!(DiskUtilities.may_go(&spares, 0), Err(why.into()));
+        fs::remove_dir_all(room.at("bare")).expect("it goes");
+        assert!(DiskUtilities.may_go(&spares, 0).is_err());
+    }
+
+    #[test]
+    fn a_list_is_told_by_its_name_as_the_core_does() {
+        for name in [
+            "SHA256SUMS",
+            "sha256sums.txt",
+            "a.iso.sha256",
+            "a.b3",
+            "b3sum",
+            "checksums.txt",
+            "CHECKSUMS",
+            "a.md5sum",
+            "sha256",
+            "a.txt",
+            "a.sha256.gz",
+            "sums",
+            "a.checksums",
+            "blake3sums",
+        ] {
+            assert_eq!(
+                oryn_ui::is_sum_list(name),
+                checksum::is_list(name),
+                "{name}"
+            );
+        }
+    }
+}

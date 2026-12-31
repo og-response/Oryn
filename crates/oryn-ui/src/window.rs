@@ -10,6 +10,7 @@ mod quick;
 mod search;
 mod tags;
 mod terminal;
+mod utility;
 
 use std::cell::Cell;
 use std::collections::VecDeque;

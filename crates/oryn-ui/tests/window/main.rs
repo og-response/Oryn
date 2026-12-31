@@ -18,5 +18,6 @@ mod tags;
 mod terminal;
 mod title_bar;
 mod toolbar;
+mod utilities;
 mod view;
 mod work;

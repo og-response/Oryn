@@ -19,6 +19,7 @@ use crate::rename::Letters;
 use crate::search::Flag;
 use crate::settings::{Comparer, ToolbarPlace};
 use crate::system::MAC;
+use crate::utility::Press;
 use crate::view::{Mode, RowHeight};
 use crate::work::Choice;
 
@@ -207,6 +208,10 @@ pub(crate) enum Message {
     StopSearch,
     /// Go to the folder that the selected result is in.
     ShowInFolder,
+    Checksums,
+    FindDuplicates,
+    FindEmptyFolders,
+    InUtility(Press),
 }
 
 impl Message {
@@ -260,6 +265,7 @@ impl Message {
             Message::Undo | Message::UndoThis => true,
             Message::OpenTags(_) | Message::ToggleTag(_) | Message::ToggleFavourite(None) => false,
             Message::CompareFiles | Message::OpenSearch => false,
+            Message::Checksums | Message::FindDuplicates | Message::FindEmptyFolders => false,
             other => !other.changes_files(),
         }
     }
@@ -444,6 +450,8 @@ fn on_every_system(key: &Key) -> Option<Message> {
         },
         (true, false) if name == "n" => Some(Message::NewFolder),
         (true, false) if name == "f" => Some(Message::OpenSearch),
+        (true, false) if name == "k" => Some(Message::Checksums),
+        (true, false) if name == "u" => Some(Message::FindDuplicates),
         // Where the Finder has it: the files that were copied move here.
         (true, true) if name == "v" && !key.control && !key.shift => Some(Message::Paste { moves }),
         _ => None,
@@ -488,6 +496,8 @@ mod tests {
         assert_eq!(message("cmd-shift-n"), Some(Message::NewFolder));
         assert_eq!(message("cmd-f"), Some(Message::FocusFilter));
         assert_eq!(message("cmd-shift-f"), Some(Message::OpenSearch));
+        assert_eq!(message("cmd-shift-k"), Some(Message::Checksums));
+        assert_eq!(message("cmd-shift-u"), Some(Message::FindDuplicates));
         assert_eq!(message("cmd-alt-shift-f"), None);
         for (key, moves) in [("cmd-v", false), ("cmd-alt-v", true)] {
             assert_eq!(message(key), Some(Message::Paste { moves }));

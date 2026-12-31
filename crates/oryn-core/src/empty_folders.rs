@@ -1,10 +1,10 @@
-use std::collections::HashSet;
-use std::fs;
+use std::fs::{self, DirEntry};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use walkdir::WalkDir;
-
+use crate::hidden::is_hidden;
+use crate::sealed::is_sealed;
 use crate::services::fs_delete::delete_path;
 use crate::undo::Change;
 
@@ -13,8 +13,7 @@ const SYSTEM_FILES: [&str; 3] = [".DS_Store", "Thumbs.db", "desktop.ini"];
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Scan {
     pub empty: Vec<PathBuf>,
-    pub skipped: Vec<PathBuf>,
-    pub stopped: bool,
+    pub left_out: usize,
 }
 
 #[derive(Debug, Default)]
@@ -39,54 +38,102 @@ fn deepest_first(paths: &mut [PathBuf]) {
     });
 }
 
-pub fn scan(
-    roots: &[PathBuf],
-    ignore_system: bool,
-    stop: &AtomicBool,
-    count: &AtomicUsize,
-) -> Scan {
-    let mut found = Scan::default();
-    let mut empty = HashSet::new();
-    let mut skipped = HashSet::new();
-    for root in roots {
-        let mut occupied: HashSet<PathBuf> = HashSet::new();
-        for step in WalkDir::new(root).follow_links(false).contents_first(true) {
-            if stop.load(Ordering::Relaxed) {
-                found.stopped = true;
-                break;
+pub struct Finder<'a> {
+    pub hidden: bool,
+    pub stop: &'a AtomicBool,
+    pub count: &'a AtomicUsize,
+}
+
+impl Finder<'_> {
+    pub fn find(&self, root: &Path) -> io::Result<Option<Scan>> {
+        let disk = disk(&root.metadata()?);
+        root.read_dir()?;
+        let mut scan = Scan::default();
+        let below = self.hollow(root, disk, &mut scan);
+        scan.empty.extend(below.into_iter().flatten());
+        scan.empty.sort();
+        Ok((!self.stopped()).then_some(scan))
+    }
+
+    fn stopped(&self) -> bool {
+        self.stop.load(Ordering::Relaxed)
+    }
+
+    fn hollow(&self, folder: &Path, on: u64, scan: &mut Scan) -> Option<Vec<PathBuf>> {
+        self.count.fetch_add(1, Ordering::Relaxed);
+        let Ok(entries) = folder.read_dir() else {
+            scan.left_out += 1;
+            return None;
+        };
+        let (mut empty, mut below) = (true, Vec::new());
+        for entry in entries {
+            if self.stopped() {
+                return None;
             }
-            let entry = match step {
-                Ok(entry) => entry,
-                Err(err) => {
-                    let path = err.path().map(Path::to_path_buf);
-                    occupied.extend(path.clone());
-                    skipped.extend(path);
-                    continue;
+            let Ok(entry) = entry else {
+                scan.left_out += 1;
+                empty = false;
+                continue;
+            };
+            let Ok(kind) = entry.file_type() else {
+                scan.left_out += 1;
+                empty = false;
+                continue;
+            };
+            if kind.is_dir() {
+                let path = entry.path();
+                let enters = self.enters(&entry, on).unwrap_or_else(|_| {
+                    scan.left_out += 1;
+                    false
+                });
+                match enters.then(|| self.hollow(&path, on, scan)).flatten() {
+                    Some(_) => below.push(path),
+                    None => empty = false,
                 }
-            };
-            let path = entry.path();
-            let hollow = if entry.file_type().is_dir() {
-                count.fetch_add(1, Ordering::Relaxed);
-                !occupied.remove(path)
             } else {
-                ignore_system && is_system_file(entry.file_name())
-            };
-            if hollow && entry.file_type().is_dir() && entry.depth() > 0 {
-                empty.insert(path.to_path_buf());
-            }
-            if !hollow {
-                occupied.extend(path.parent().map(Path::to_path_buf));
+                empty &= kind.is_file() && is_system_file(&entry.file_name());
             }
         }
-        if found.stopped {
-            break;
+        if empty {
+            return Some(below);
+        }
+        scan.empty.append(&mut below);
+        None
+    }
+
+    fn enters(&self, entry: &DirEntry, on: u64) -> io::Result<bool> {
+        let (name, facts) = (entry.file_name(), entry.metadata()?);
+        let shown = self.hidden || !is_hidden(&name.to_string_lossy(), Some(&facts));
+        Ok(shown && disk(&facts) == on && !is_sealed(&name))
+    }
+}
+
+#[cfg(unix)]
+fn disk(facts: &fs::Metadata) -> u64 {
+    std::os::unix::fs::MetadataExt::dev(facts)
+}
+
+#[cfg(not(unix))]
+fn disk(_: &fs::Metadata) -> u64 {
+    0
+}
+
+pub fn is_empty(folder: &Path) -> io::Result<bool> {
+    if !folder.symlink_metadata()?.is_dir() {
+        return Ok(false);
+    }
+    for entry in folder.read_dir()? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        let nothing = match kind.is_dir() {
+            true => is_empty(&entry.path())?,
+            false => kind.is_file() && is_system_file(&entry.file_name()),
+        };
+        if !nothing {
+            return Ok(false);
         }
     }
-    found.empty = empty.into_iter().collect();
-    deepest_first(&mut found.empty);
-    found.skipped = skipped.into_iter().collect();
-    found.skipped.sort();
-    found
+    Ok(true)
 }
 
 fn holds_only_system_files(path: &Path, ignore_system: bool) -> std::io::Result<bool> {
@@ -129,27 +176,21 @@ mod tests {
     use std::path::Path;
     use std::sync::atomic::Ordering;
 
-    fn run(roots: &[PathBuf], ignore_system: bool) -> Scan {
-        scan(
-            roots,
-            ignore_system,
-            &AtomicBool::new(false),
-            &AtomicUsize::new(0),
-        )
+    fn run(root: &Path, hidden: bool) -> Scan {
+        let finder = Finder {
+            hidden,
+            stop: &AtomicBool::new(false),
+            count: &AtomicUsize::new(0),
+        };
+        finder.find(root).unwrap().unwrap()
     }
 
     fn names(root: &Path, scan: &Scan) -> Vec<String> {
-        scan.empty
-            .iter()
-            .map(|p| {
-                p.strip_prefix(root)
-                    .unwrap()
-                    .components()
-                    .map(|c| c.as_os_str().to_string_lossy().into_owned())
-                    .collect::<Vec<_>>()
-                    .join("/")
-            })
-            .collect()
+        let name = |path: &PathBuf| {
+            let name = path.strip_prefix(root).unwrap();
+            name.to_str().unwrap().replace('\\', "/")
+        };
+        scan.empty.iter().map(name).collect()
     }
 
     fn tree() -> tempfile::TempDir {
@@ -165,89 +206,77 @@ mod tests {
     }
 
     #[test]
-    fn nested_empty_folders_are_all_listed_deepest_first() {
+    fn only_the_topmost_of_nested_empty_folders_is_told() {
         let t = tree();
-        let found = run(&[t.path().to_path_buf()], true);
-        assert_eq!(
-            names(t.path(), &found),
-            [
-                "nested/inner/deep",
-                "nested/inner",
-                "junk",
-                "lone",
-                "nested"
-            ]
-        );
-        assert!(found.skipped.is_empty() && !found.stopped);
+        let found = run(t.path(), false);
+        assert_eq!(names(t.path(), &found), ["junk", "lone", "nested"]);
+        assert_eq!(found.left_out, 0);
+        fs::write(t.path().join("nested/file"), "x").unwrap();
+        let found = run(t.path(), false);
+        assert_eq!(names(t.path(), &found), ["junk", "lone", "nested/inner"]);
     }
 
     #[test]
-    fn system_files_keep_a_folder_when_the_option_is_off() {
+    fn a_folder_is_empty_when_it_has_only_what_the_system_puts_there() {
         let t = tree();
-        let found = run(&[t.path().to_path_buf()], false);
-        assert_eq!(
-            names(t.path(), &found),
-            ["nested/inner/deep", "nested/inner", "lone", "nested"]
-        );
+        let r = t.path();
+        for (name, right) in [
+            ("nested", true),
+            ("junk", true),
+            ("full", false),
+            ("full/photo.jpg", false),
+            ("", false),
+        ] {
+            assert_eq!(is_empty(&r.join(name)).unwrap(), right, "{name}");
+        }
+        assert!(is_empty(&r.join("gone")).is_err());
+        fs::write(r.join("nested/inner/deep/.late"), "x").unwrap();
+        assert!(!is_empty(&r.join("nested")).unwrap());
     }
 
     #[test]
     fn thumbs_db_and_desktop_ini_count_as_system_files() {
         let t = tempfile::tempdir().unwrap();
-        for (dir, file) in [("a", "Thumbs.db"), ("b", "desktop.ini"), ("c", "THUMBS.DB")] {
+        for (dir, file) in [("a", "Thumbs.db"), ("b", "desktop.ini"), ("d", "notes.ini")] {
             fs::create_dir(t.path().join(dir)).unwrap();
             fs::write(t.path().join(dir).join(file), "x").unwrap();
         }
-        fs::create_dir(t.path().join("d")).unwrap();
-        fs::write(t.path().join("d").join("notes.ini"), "x").unwrap();
-        let on = run(&[t.path().to_path_buf()], true);
-        assert_eq!(names(t.path(), &on), ["a", "b", "c"]);
-        assert!(run(&[t.path().to_path_buf()], false).empty.is_empty());
+        assert_eq!(names(t.path(), &run(t.path(), true)), ["a", "b"]);
     }
 
     #[test]
     fn the_root_is_never_listed_even_when_empty() {
         let t = tempfile::tempdir().unwrap();
-        assert!(run(&[t.path().to_path_buf()], true).empty.is_empty());
+        assert!(run(t.path(), true).empty.is_empty());
+        fs::create_dir(t.path().join("one")).unwrap();
+        assert_eq!(names(t.path(), &run(t.path(), true)), ["one"]);
     }
 
     #[test]
-    fn several_roots_are_scanned_and_overlaps_are_listed_once() {
-        let t = tree();
-        let r = t.path();
-        let found = run(
-            &[r.join("nested"), r.join("nested/inner"), r.join("lone")],
-            true,
-        );
-        assert_eq!(names(r, &found), ["nested/inner/deep", "nested/inner"]);
+    fn hidden_folders_come_when_they_are_wanted_and_those_of_git_never() {
+        let t = tempfile::tempdir().unwrap();
+        for name in [".cache", "with/.hidden", "code/.git/refs"] {
+            fs::create_dir_all(t.path().join(name)).unwrap();
+        }
+        assert!(run(t.path(), false).empty.is_empty());
+        assert_eq!(names(t.path(), &run(t.path(), true)), [".cache", "with"]);
     }
 
     #[test]
-    fn a_file_root_is_ignored() {
+    fn the_count_follows_every_folder_and_a_stop_ends_it() {
         let t = tree();
-        let file = t.path().join("full/photo.jpg");
-        assert!(run(&[file], true).empty.is_empty());
-    }
-
-    #[test]
-    fn the_count_follows_every_folder_seen() {
-        let t = tree();
-        let count = AtomicUsize::new(0);
-        scan(
-            &[t.path().to_path_buf()],
-            true,
-            &AtomicBool::new(false),
-            &count,
-        );
+        let (stop, count) = (AtomicBool::new(false), AtomicUsize::new(0));
+        let finder = Finder {
+            hidden: false,
+            stop: &stop,
+            count: &count,
+        };
+        assert!(finder.find(t.path()).unwrap().is_some());
         assert_eq!(count.load(Ordering::Relaxed), 7);
-    }
-
-    #[test]
-    fn a_stop_request_ends_the_scan_early() {
-        let t = tree();
-        let stop = AtomicBool::new(true);
-        let found = scan(&[t.path().to_path_buf()], true, &stop, &AtomicUsize::new(0));
-        assert!(found.stopped && found.empty.is_empty());
+        assert!(finder.find(&t.path().join("gone")).is_err());
+        assert!(finder.find(&t.path().join("full/photo.jpg")).is_err());
+        stop.store(true, Ordering::Relaxed);
+        assert!(finder.find(t.path()).unwrap().is_none());
     }
 
     #[cfg(unix)]
@@ -258,26 +287,46 @@ mod tests {
         fs::create_dir_all(r.join("elsewhere/hollow")).unwrap();
         fs::create_dir(r.join("holder")).unwrap();
         std::os::unix::fs::symlink(r.join("elsewhere"), r.join("holder/link")).unwrap();
-        let found = run(&[r.join("holder")], true);
-        assert!(found.empty.is_empty());
-        let all = run(&[r.to_path_buf()], true);
-        assert_eq!(names(r, &all), ["elsewhere/hollow", "elsewhere"]);
+        assert_eq!(names(r, &run(r, true)), ["elsewhere"]);
+        assert!(!is_empty(&r.join("holder")).unwrap());
+        assert!(!is_empty(&r.join("holder/link")).unwrap());
     }
 
     #[cfg(unix)]
     #[test]
-    fn an_unreadable_folder_is_skipped_and_keeps_its_parents() {
+    fn an_unreadable_folder_is_left_out_and_keeps_its_parents() {
         use std::os::unix::fs::PermissionsExt;
         let t = tempfile::tempdir().unwrap();
         let r = t.path();
         fs::create_dir_all(r.join("outer/locked")).unwrap();
         fs::create_dir(r.join("free")).unwrap();
-        fs::set_permissions(r.join("outer/locked"), fs::Permissions::from_mode(0o000)).unwrap();
-        let readable = fs::read_dir(r.join("outer/locked")).is_ok();
-        let found = run(&[r.to_path_buf()], true);
-        fs::set_permissions(r.join("outer/locked"), fs::Permissions::from_mode(0o755)).unwrap();
-        assert!(readable || names(r, &found) == ["free"]);
-        assert!(readable || found.skipped == [r.join("outer/locked")]);
+        let locked = r.join("outer/locked");
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o000)).unwrap();
+        let readable = fs::read_dir(&locked).is_ok();
+        let (found, empty) = (run(r, true), is_empty(&r.join("outer")));
+        fs::set_permissions(&locked, fs::Permissions::from_mode(0o755)).unwrap();
+        if !readable {
+            assert_eq!(names(r, &found), ["free"]);
+            assert_eq!(found.left_out, 1);
+            assert!(empty.is_err());
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_that_names_what_it_has_but_tells_no_more_is_counted() {
+        use std::os::unix::fs::PermissionsExt;
+        let t = tempfile::tempdir().unwrap();
+        let r = t.path();
+        fs::create_dir_all(r.join("shut/inner")).unwrap();
+        let shut = r.join("shut");
+        fs::set_permissions(&shut, fs::Permissions::from_mode(0o444)).unwrap();
+        let told = shut.join("inner").metadata().is_ok();
+        let found = run(r, true);
+        fs::set_permissions(&shut, fs::Permissions::from_mode(0o755)).unwrap();
+        if !told {
+            assert_eq!((found.empty.len(), found.left_out), (0, 1));
+        }
     }
 
     #[test]
