@@ -1164,16 +1164,18 @@ impl Window {
         } else if open.archive.is_some() && count > 0 {
             menus::packed(kit)
         } else if count > 0 {
-            menus::files(
-                kit,
-                menus::FileState {
-                    favourite: folder.as_ref().map(favourite),
-                    two: self.two_files().is_some(),
-                    archives: jobs::are_archives(open),
-                    tags: (!self.tags.list().is_empty()).then_some(at),
-                    found: open.is_results() && count == 1,
-                },
-            )
+            let two = self.two_files().is_some();
+            let tags = (!self.tags.list().is_empty()).then_some(at);
+            let folder = folder.as_ref().map(favourite);
+            let state = menus::FilesState {
+                favourite: folder,
+                two,
+                archives: jobs::are_archives(open),
+                history: self.can(&Message::OpenHistory),
+                tags,
+                found: open.is_results() && count == 1,
+            };
+            menus::files(kit, state)
         } else {
             let favourite = open
                 .takes_files()

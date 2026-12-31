@@ -132,6 +132,36 @@ pub struct GitDiff {
     pub more: bool,
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GitCommit {
+    pub id: String,
+    pub author: String,
+    pub time: i64,
+    pub subject: String,
+    pub path: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GitPast {
+    pub open: GitDiff,
+    pub commits: Vec<GitCommit>,
+    pub more: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GitLines {
+    pub commits: Vec<Option<GitCommit>>,
+    pub lines: Vec<(usize, String)>,
+    pub more: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum PastAct {
+    Commits,
+    Change(GitCommit),
+    Lines,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum GitAct {
     Look,

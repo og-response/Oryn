@@ -76,4 +76,5 @@ CalculateFolderSizes
 ToggleTerminal
  ↔ 
 Git
+ShowFileHistory
 ShowGit

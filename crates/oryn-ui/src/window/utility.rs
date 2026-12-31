@@ -9,6 +9,7 @@ use crate::changes::ChangesDialog;
 use crate::compare::CompareDialog;
 use crate::dialog::Dialog;
 use crate::folder::{Open, Place, Travel};
+use crate::history::HistoryDialog;
 use crate::replace::ReplaceDialog;
 use crate::space::SpaceDialog;
 use crate::spares::{SparesDialog, What};
@@ -76,6 +77,19 @@ impl Window {
         }
         let folder = self.pane.open().path().into();
         let (dialog, job) = ChangesDialog::open(ui, &self.parts.kit, folder);
+        self.open_utility(Box::new(dialog), job);
+    }
+
+    pub(super) fn open_history(&mut self, ui: &mut Ui) {
+        let open = self.pane.open();
+        let Some(name) = single_file(open).filter(|_| open.git.is_some()) else {
+            let words = tr!("Select one file of a Git repository first");
+            self.jobs.tell(words.into());
+            return self.show_status(ui);
+        };
+        let file = open.files(open.chosen()).paths().remove(0);
+        let kit = &self.parts.kit;
+        let (dialog, job) = HistoryDialog::open(ui, kit, name, file, open.now);
         self.open_utility(Box::new(dialog), job);
     }
 
@@ -248,6 +262,12 @@ impl Window {
             _ => self.counted(ui, ticket, finding),
         }
     }
+}
+
+pub(super) fn single_file(open: &Open) -> Option<&str> {
+    let file = open.entries.get(open.selection.single()? as usize);
+    let is_one = !file.folder && open.archive.is_none();
+    is_one.then_some(file.name)
 }
 
 pub(super) fn can_look(open: &Open) -> bool {

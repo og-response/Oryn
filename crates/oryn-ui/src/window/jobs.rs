@@ -321,6 +321,7 @@ impl Window {
             Message::DiskSpace => return self.open_space(ui),
             Message::CompareFolders => return self.open_compare(ui),
             Message::OpenGit => return self.open_changes(ui),
+            Message::OpenHistory => return self.open_history(ui),
             Message::ReplaceText => return self.open_replace(ui),
             Message::CountFolders => return self.count_folders(ui),
             Message::InUtility(press) => return self.press_utility(ui, press),

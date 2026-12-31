@@ -2,7 +2,6 @@ pub mod checksum;
 pub mod filter;
 pub mod find;
 pub mod launch;
-pub mod repo;
 pub mod tag_defs;
 pub mod tags;
 pub mod wildcard;

@@ -297,6 +297,13 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::CompareFolders,
     ),
     command(
+        "ShowFileHistory",
+        later!("History of the file…"),
+        Glyph::Branch,
+        &["cmd-shift-l"],
+        || Message::OpenHistory,
+    ),
+    command(
         "ShowGit",
         later!("Git…"),
         Glyph::Branch,

@@ -6,11 +6,11 @@ use organza::{
     Color, El, FONT_SEMIBOLD, GridShape, Menu, MenuItem, NodeId, Role, Slot, Ui, VirtualGrid, div,
     point, text,
 };
-use organza_markdown::MarkdownStyle;
 use oryn_words::tr;
 
 use crate::dialog::{self, Bar, button, field, title, typed};
-use crate::git::{DiffKind, DiffLine, GitAct, GitChanges, GitDiff, GitFile, GitMark};
+use crate::diff::{DiffPage, DiffParts, band};
+use crate::git::{GitAct, GitChanges, GitFile, GitMark};
 use crate::icons::Glyph;
 use crate::kit::{Kit, SMALL, Tick, Ticked, at, enable, line, show};
 use crate::message::Message;
@@ -22,7 +22,6 @@ const WIDTH: f32 = 980.;
 const HEIGHT: f32 = 660.;
 const SIDE: f32 = 340.;
 const ROW: f32 = 44.;
-const LINE: f32 = 20.;
 const MESSAGE: f32 = 64.;
 const BRANCHES: usize = 30;
 
@@ -36,7 +35,6 @@ pub(crate) struct ChangesDialog {
     queue: VecDeque<GitAct>,
     selected: Option<String>,
     wants_diff: bool,
-    diff: Vec<DiffLine>,
     refused: bool,
     note: (String, bool),
     discards: Option<String>,
@@ -49,11 +47,9 @@ pub(crate) struct ChangesDialog {
     all: Tick,
     naming: Slot,
     name: Slot,
-    file: Slot,
-    about: Slot,
     message: Slot,
     files: VirtualGrid<FileCells>,
-    lines: VirtualGrid<LineCells>,
+    page: DiffPage,
     bar: Bar,
 }
 
@@ -67,16 +63,11 @@ struct FileCells {
     discard: Slot,
 }
 
-struct LineCells {
-    old: Slot,
-    new: Slot,
-    text: Slot,
-}
-
 impl ChangesDialog {
     pub fn open(ui: &mut Ui, kit: &Kit, folder: PathBuf) -> (ChangesDialog, Job) {
         let [summary, branch, branch_word, pull, push, naming] = <[Slot; 6]>::default();
-        let [name, file, about, message, list, view] = <[Slot; 6]>::default();
+        let [name, message, list] = <[Slot; 3]>::default();
+        let diff = DiffParts::default();
         let (all, bar) = (Tick::default(), Bar::default());
         let send = |press| Message::InUtility(press);
         let branches = button(kit, "", send(Press::Branches))
@@ -123,23 +114,8 @@ impl ChangesDialog {
             )
             .child(button(kit, tr!("Create"), Message::Confirm).h(32.))
             .hidden();
-        let area = |slot: &Slot| {
-            kit.widgets
-                .scroll_area(div().slot(slot).relative())
-                .flex_1()
-                .min_h_0()
-        };
-        let band = || {
-            div()
-                .h(34.)
-                .flex_shrink_0()
-                .flex_row()
-                .items_center()
-                .gap(8.)
-                .px(12.)
-                .border_b(1.)
-                .border_color(kit.colors.line)
-        };
+        let list_area = kit.widgets.scroll_area(div().slot(&list).relative());
+        let list_area = list_area.flex_1().min_h_0();
         let side = div()
             .w(SIDE)
             .flex_shrink_0()
@@ -147,25 +123,8 @@ impl ChangesDialog {
             .flex_col()
             .border_r(1.)
             .border_color(kit.colors.line)
-            .child(band().child(all.el(kit, tr!("All files"), send(Press::TickAll))))
-            .child(area(&list));
-        let page = div()
-            .flex_1()
-            .min_w_0()
-            .min_h_0()
-            .flex_col()
-            .child(
-                band()
-                    .child(line("").slot(&file).font_weight(FONT_SEMIBOLD))
-                    .child(
-                        line("")
-                            .slot(&about)
-                            .flex_1()
-                            .text_size(SMALL)
-                            .text_color(kit.colors.muted),
-                    ),
-            )
-            .child(area(&view));
+            .child(band(kit).child(all.el(kit, tr!("All files"), send(Press::TickAll))))
+            .child(list_area);
         let words = tr!("What did you change?");
         let content = div()
             .flex_col()
@@ -180,7 +139,7 @@ impl ChangesDialog {
                     .border_b(1.)
                     .border_color(kit.colors.line)
                     .child(side)
-                    .child(page),
+                    .child(diff.el(kit)),
             )
             .child(
                 div().flex_shrink_0().px(22.).py(12.).child(
@@ -202,13 +161,12 @@ impl ChangesDialog {
             queue: VecDeque::new(),
             selected: None,
             wants_diff: false,
-            diff: Vec::new(),
             refused: false,
             note: Default::default(),
             discards: None,
             names: false,
             files: VirtualGrid::new(at(&list), GridShape::rows(ROW)),
-            lines: VirtualGrid::new(at(&view), GridShape::rows(LINE).padding(6., 0., 6.)),
+            page: diff.page(kit),
             summary,
             branch,
             branch_word,
@@ -217,8 +175,6 @@ impl ChangesDialog {
             all,
             naming,
             name,
-            file,
-            about,
             message,
             bar,
             folder: folder.clone(),
@@ -254,10 +210,9 @@ impl ChangesDialog {
     fn select(&mut self, ui: &mut Ui, path: Option<String>) {
         if self.selected != path || self.refused {
             self.refused = false;
-            self.diff.clear();
+            self.page.clear(ui);
             self.selected = path;
             self.wants_diff = self.selected.is_some();
-            ui.set_text(at(&self.about), "");
         }
     }
 
@@ -277,36 +232,14 @@ impl ChangesDialog {
         }
     }
 
-    fn take_diff(&mut self, ui: &mut Ui, diff: GitDiff) {
-        let about = match () {
-            _ if diff.binary => tr!("This file is no text").into(),
-            _ if diff.lines.is_empty() => tr!("There is nothing to show").into(),
-            _ if diff.more => tr!("Only the start is shown").into(),
-            _ => {
-                let count = |kind| diff.lines.iter().filter(|line| line.kind == kind).count();
-                let (new, old) = (count(DiffKind::Added), count(DiffKind::Removed));
-                format!("+{new} −{old}")
-            }
-        };
-        ui.set_text(at(&self.about), &about);
-        self.diff = diff.lines;
-    }
-
     fn refuse(&mut self, ui: &mut Ui, why: &str) {
         self.queue.clear();
         let first = why.lines().next().unwrap_or_default();
         self.note = (first.into(), true);
         self.refused = why.lines().nth(1).is_some();
         if self.refused {
-            let lines = why.lines().map(|text| DiffLine {
-                kind: DiffKind::Same,
-                old: None,
-                new: None,
-                text: text.into(),
-            });
-            self.diff = lines.collect();
+            self.page.say(ui, why);
             self.wants_diff = false;
-            ui.set_text(at(&self.about), "");
         }
     }
 
@@ -449,7 +382,6 @@ impl ChangesDialog {
 
     fn fill(&mut self, ui: &mut Ui) {
         self.files.set_count(self.changes.files.len());
-        self.lines.set_count(self.diff.len());
         self.fill_head(ui);
         self.fill_bar(ui);
         let title = match (&self.selected, self.refused) {
@@ -457,7 +389,7 @@ impl ChangesDialog {
             (Some(path), _) => path,
             (None, _) => "",
         };
-        ui.set_text(at(&self.file), title);
+        self.page.call(ui, title);
     }
 
     fn fill_head(&self, ui: &mut Ui) {
@@ -546,7 +478,7 @@ impl Utility for ChangesDialog {
     fn show(&mut self, ui: &mut Ui, finding: Finding) {
         match finding {
             Finding::Changes(changes) => self.take(ui, changes),
-            Finding::Diff(diff) => self.take_diff(ui, diff),
+            Finding::Diff(diff) => self.page.show(ui, diff),
             Finding::Refused(why) => self.refuse(ui, &why),
             Finding::Failed(why) => {
                 self.refuse(ui, &why);
@@ -634,7 +566,7 @@ impl Utility for ChangesDialog {
     }
 
     fn settle(&mut self, ui: &mut Ui) {
-        let (kit, files, diff) = (&self.kit, &self.changes.files, &self.diff);
+        let (kit, files) = (&self.kit, &self.changes.files);
         let selected = self.selected.as_deref();
         self.files
             .update(ui, &mut |_| file_cells(kit), &mut |ui, cell| {
@@ -653,12 +585,7 @@ impl Utility for ChangesDialog {
                     });
                 }
             });
-        self.lines
-            .update(ui, &mut |_| line_cells(kit), &mut |ui, cell| {
-                if let Some(line) = diff.get(cell.index) {
-                    cell.state.show(ui, kit, cell.node, line);
-                }
-            });
+        self.page.settle(ui);
     }
 }
 
@@ -687,29 +614,6 @@ impl FileCells {
         let label = format!("{}. {}", file.path, mark.words(false));
         ui.set_access(at(&self.press), |a| a.label = Some(label.clone()));
         label
-    }
-}
-
-impl LineCells {
-    fn show(&self, ui: &mut Ui, kit: &Kit, node: NodeId, line: &DiffLine) {
-        let number = |number: Option<usize>| number.map_or(String::new(), |n| n.to_string());
-        ui.set_text(at(&self.old), &number(line.old));
-        ui.set_text(at(&self.new), &number(line.new));
-        ui.set_text(at(&self.text), &shown(&line.text));
-        let (text, bg) = match line.kind {
-            DiffKind::Part => (kit.colors.dim, kit.colors.segment),
-            DiffKind::Same => (kit.colors.text, Color::TRANSPARENT),
-            DiffKind::Added => (kit.colors.text, kit.colors.good.opacity(0.14)),
-            DiffKind::Removed => (kit.colors.text, kit.colors.danger.opacity(0.14)),
-        };
-        ui.set_text_color(at(&self.text), text);
-        ui.set_bg(node, bg);
-        let says = match line.kind {
-            DiffKind::Added => tr!("Added: {line}", line = line.text),
-            DiffKind::Removed => tr!("Removed: {line}", line = line.text),
-            _ => line.text.clone(),
-        };
-        ui.set_access(node, |a| a.label = Some(says));
     }
 }
 
@@ -743,19 +647,6 @@ fn name_of(path: &str) -> (&str, &str) {
     let inside = path.strip_suffix('/').unwrap_or(path);
     let start = inside.rfind('/').map_or(0, |slash| slash + 1);
     (&path[start..], &path[..start])
-}
-
-fn shown(text: &str) -> String {
-    let mut shown = String::with_capacity(text.len());
-    for letter in text.chars() {
-        match letter {
-            '\t' => shown.push_str("\u{a0}\u{a0}\u{a0}\u{a0}"),
-            ' ' => shown.push('\u{a0}'),
-            letter if letter.is_control() => shown.push('\u{fffd}'),
-            letter => shown.push(letter),
-        }
-    }
-    shown
 }
 
 fn file_cells(kit: &Kit) -> (El, FileCells) {
@@ -816,36 +707,6 @@ fn file_cells(kit: &Kit) -> (El, FileCells) {
     (el, cells)
 }
 
-fn line_cells(kit: &Kit) -> (El, LineCells) {
-    let cells = LineCells {
-        old: Slot::default(),
-        new: Slot::default(),
-        text: Slot::default(),
-    };
-    let number = |slot: &Slot| {
-        text("")
-            .slot(slot)
-            .w(44.)
-            .flex_shrink_0()
-            .whitespace_nowrap()
-            .text_right()
-            .text_color(kit.colors.dim)
-            .access_hidden()
-    };
-    let el = div()
-        .role(Role::ListItem)
-        .flex_row()
-        .items_center()
-        .gap(6.)
-        .pr(12.)
-        .font_family(&MarkdownStyle::new(&kit.widgets).mono)
-        .text_size(SMALL)
-        .child(number(&cells.old))
-        .child(number(&cells.new))
-        .child(line("").slot(&cells.text).flex_1().pl(8.).access_hidden());
-    (el, cells)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -855,13 +716,5 @@ mod tests {
         assert_eq!(name_of("a"), ("a", ""));
         assert_eq!(name_of("one/two/a b"), ("a b", "one/two/"));
         assert_eq!(name_of("one/new/"), ("new/", "one/"));
-    }
-
-    #[test]
-    fn a_line_keeps_its_room_and_shows_no_control_characters() {
-        assert_eq!(
-            shown("\ta \u{1b}"),
-            "\u{a0}\u{a0}\u{a0}\u{a0}a\u{a0}\u{fffd}"
-        );
     }
 }
