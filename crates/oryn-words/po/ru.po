@@ -1432,6 +1432,10 @@ msgid "Search in all folders below…"
 msgstr "Искать во всех вложенных папках…"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Show the files of all folders below"
+msgstr "Показать файлы всех вложенных папок"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "Save the search…"
 msgstr "Сохранить поиск…"
 
@@ -4007,6 +4011,10 @@ msgid "Nothing is left of what was found"
 msgstr "Из найденного ничего не осталось"
 
 #: crates/oryn-ui/src/results.rs
+msgid "There are no files here"
+msgstr "Здесь нет файлов"
+
+#: crates/oryn-ui/src/results.rs
 msgid "Nothing was found"
 msgstr "Ничего не найдено"
 
@@ -4167,6 +4175,10 @@ msgstr "Расшифровать"
 #: crates/oryn-ui/src/seal_dialog.rs
 msgid "A file with a private key"
 msgstr "Файл с закрытым ключом"
+
+#: crates/oryn-ui/src/search.rs
+msgid "All files in {folder}"
+msgstr "Все файлы в «{folder}»"
 
 #: crates/oryn-ui/src/search.rs
 msgid "Search: {words}"

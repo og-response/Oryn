@@ -51,6 +51,7 @@ use crate::update::{GitHubUpdates, UpdateSource};
 use crate::utilities::DiskUtilities;
 
 const MOST: usize = 10_000;
+const MOST_LISTED: usize = 100_000;
 
 pub fn run() -> ! {
     let can_look = std::env::var_os("ORYN_NO_UPDATE_CHECK").is_none();
@@ -354,10 +355,20 @@ fn change_favourites(
 
 fn find(search: &Search) -> Result<Hunt, String> {
     let root = PathBuf::from(&search.folder);
-    let finder = Finder::new(FindQuery {
-        limit: MOST,
-        ..kept("", search).query()?
-    })?;
+    let query = match search.all {
+        true => FindQuery {
+            root: root.clone(),
+            hidden: search.hidden,
+            limit: MOST_LISTED,
+            all: true,
+            ..FindQuery::default()
+        },
+        false => FindQuery {
+            limit: MOST,
+            ..kept("", search).query()?
+        },
+    };
+    let finder = Finder::new(query)?;
     Ok(Box::new(move |stop, pass_on| {
         let done = finder.run(stop, |found| pass_on(hit(&found)));
         Searched {
@@ -969,6 +980,13 @@ pub(crate) mod tests {
             ..Search::default()
         };
         assert_eq!(all(text.clone()), ["a/.b/same.txt", "a/same.txt"]);
+        let mut files = Search {
+            all: true,
+            ..Search::default()
+        };
+        assert_eq!(all(files.clone()), ["a/same.txt", "same.txt"]);
+        files.hidden = true;
+        assert_eq!(all(files).len(), 3);
         assert!(all(Search { case: true, ..text }).is_empty());
         #[cfg(unix)]
         {

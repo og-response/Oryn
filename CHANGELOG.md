@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The files of all folders below can be shown in one list again, each with its folder, from the menu of the folder or the list of all commands. (#513)
 - Two panes can be swapped again with Ctrl+U (Cmd+U on macOS), and browsed together with Browse both panes together or apart: a folder entered on one side is entered on the other as well. (#513)
 - Recent, below Home in the sidebar, shows the files you used last and the folders you use often again, with a button that clears both lists. (#509)
 - A long press or a right-click on Back or Forward lists the folders before or after this one again, and a click goes there at once. (#509)

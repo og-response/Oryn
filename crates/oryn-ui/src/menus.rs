@@ -139,15 +139,18 @@ pub(crate) fn packed(kit: &Kit) -> Menu {
         .item(item(tr!("Copy"), Message::Copy { moves: false }))
 }
 
-pub(crate) fn beside_results(kit: &Kit) -> Menu {
-    shown_as(kit, Menu::new(tr!("Results")))
+pub(crate) fn beside_results(kit: &Kit, saves: bool) -> Menu {
+    let menu = shown_as(kit, Menu::new(tr!("Results")))
         .separator()
-        .item(search_item(kit))
-        .item(item(
+        .item(search_item(kit));
+    match saves {
+        true => menu.item(item(
             kit,
             tr!("Save the search…"),
             Message::Saved(SavedAct::Save),
-        ))
+        )),
+        false => menu,
+    }
 }
 
 fn shown_as(kit: &Kit, menu: Menu) -> Menu {
@@ -201,6 +204,10 @@ pub(crate) fn folder(kit: &Kit, state: FolderState) -> Menu {
                 .item(copy_path_item(kit))
                 .item(favourite_item(kit, on, None))
                 .item(search_item(kit))
+                .item(item(
+                    tr!("Show the files of all folders below"),
+                    Message::ListAll,
+                ))
                 .separator(),
             &state,
         )

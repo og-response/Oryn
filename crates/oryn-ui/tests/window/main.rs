@@ -13,6 +13,7 @@ mod folders;
 mod git;
 mod header;
 mod history;
+mod list_all;
 mod look;
 mod marking;
 mod open_with;

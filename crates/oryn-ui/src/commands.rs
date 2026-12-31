@@ -479,6 +479,13 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::OpenSearch,
     ),
     command(
+        "ListAllFiles",
+        later!("Show the files of all folders below"),
+        Glyph::List,
+        &[],
+        || Message::ListAll,
+    ),
+    command(
         "SaveSearch",
         later!("Save the search…"),
         Glyph::Star,

@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use organza::{NodeId, Slot, Ui, div, text};
 use oryn_words::{later, tr, translated};
 
@@ -19,6 +21,7 @@ pub struct Search {
     pub regex: bool,
     pub hidden: bool,
     pub here: bool,
+    pub all: bool,
 }
 
 impl Search {
@@ -27,7 +30,21 @@ impl Search {
         self.text.is_empty() && given.iter().all(|text| text.trim().is_empty())
     }
 
+    pub fn all_in(folder: String, hidden: bool) -> Search {
+        Search {
+            folder,
+            hidden,
+            all: true,
+            ..Search::default()
+        }
+    }
+
     pub(crate) fn label(&self) -> String {
+        if self.all {
+            let name = Path::new(&self.folder).file_name();
+            let name = name.map_or(self.folder.as_str().into(), |name| name.to_string_lossy());
+            return tr!("All files in {folder}", folder = name);
+        }
         tr!("Search: {words}", words = self.words())
     }
 

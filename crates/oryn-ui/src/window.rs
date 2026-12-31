@@ -1209,7 +1209,8 @@ impl Window {
         let favourite = |place: &Place| self.favourite(place).is_some();
         let count = open.selection.count();
         let menu = if open.is_results() && count == 0 {
-            menus::beside_results(kit)
+            let saves = self.can(&Message::Saved(crate::saved::SavedAct::Save));
+            menus::beside_results(kit, saves)
         } else if open.archive.is_some() && count > 0 {
             menus::packed(kit)
         } else if count > 0 {
