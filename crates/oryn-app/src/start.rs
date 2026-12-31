@@ -7,12 +7,14 @@ use oryn_core::compare::{Comparer, Places, Program, check_command, same_content}
 use oryn_core::favorites::Favorites;
 use oryn_core::plain_error::plain_error;
 use oryn_core::saved_searches::SavedSearch;
+use oryn_core::services::origin::SystemMark;
 use oryn_core::settings::{Settings, ToolbarPlace};
 use oryn_core::tools::find::{self, FindQuery, Finder};
 use oryn_core::update::{Plan, Release};
 use oryn_ui::host::{self, Hunt, Look, Newer, Start};
 use oryn_ui::{Hit, Search, Searched, Setting};
 
+use crate::archives::DiskArchives;
 use crate::properties::{examine, permit};
 use crate::read::read;
 use crate::tags::SavedTags;
@@ -55,6 +57,7 @@ fn start(settings: Settings, can_look: bool) -> Start {
         examine: Some(Arc::new(examine)),
         permit: Some(Arc::new(permit)),
         tags: Some(Arc::new(SavedTags::here())),
+        archives: Some(Arc::new(DiskArchives::new(SystemMark))),
         ..Start::default()
     }
 }

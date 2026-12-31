@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use organza_files::FileId;
 
 use super::past::Step;
-use super::{Task, aside_in};
+use super::{Task, archives, aside_in};
 use crate::system::folded;
 
 #[derive(Debug, Default)]
@@ -92,6 +92,26 @@ impl Reach {
                 both.extend((names.len() > 1).then(|| aside_in(folder)));
                 writes(all(&both))
             }
+            Task::Extract(files) => {
+                let new: Vec<_> = files
+                    .iter()
+                    .filter_map(|f| archives::folder_of(f))
+                    .collect();
+                Reach {
+                    reads: all(files),
+                    adds: all(&new),
+                    ..Reach::default()
+                }
+            }
+            Task::Compress { files, name, .. } => {
+                let new = files.first().and_then(|file| file.parent());
+                let new = new.map(|folder| folder.join(name));
+                Reach {
+                    reads: all(files),
+                    adds: Paths::of(new.as_deref()),
+                    ..Reach::default()
+                }
+            }
             Task::Trash(files) | Task::Delete(files) | Task::Permit(files, _) => writes(all(files)),
             Task::Undo(_) => Reach::default(),
         }
@@ -136,6 +156,10 @@ impl Disks {
             Task::Put { files, to, moves } => {
                 let from = files.iter().filter_map(|file| file.parent());
                 Disks::between(from.map(|from| (from, to.as_path())), !moves)
+            }
+            Task::Extract(files) | Task::Compress { files, .. } => {
+                let folders = files.iter().filter_map(|file| file.parent());
+                Disks::between(folders.map(|folder| (folder, folder)), true)
             }
             _ => Disks::default(),
         }

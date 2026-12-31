@@ -4,7 +4,7 @@ use anyhow::{anyhow, Result};
 use sevenz_rust2::{ArchiveEntry, ArchiveReader, EntryDecision, Error, Password};
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{self, Read};
+use std::io::{self, Read, Seek};
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
@@ -14,7 +14,10 @@ const TYPE_MASK: u32 = 0o170000;
 const LINK_TYPE: u32 = 0o120000;
 
 pub(crate) fn open(path: &Path) -> Result<ArchiveReader<File>> {
-    let file = File::open(path)?;
+    open_in(File::open(path)?)
+}
+
+fn open_in<R: Read + Seek>(file: R) -> Result<ArchiveReader<R>> {
     ArchiveReader::new_with_memory_limit(file, Password::empty(), MEMORY_LIMIT_KB)
         .map_err(plain_error)
 }
@@ -45,12 +48,12 @@ pub(crate) fn modified(entry: &ArchiveEntry) -> Option<SystemTime> {
 }
 
 pub(super) fn extract(
-    path: &Path,
+    file: impl Read + Seek,
     root: &SafeRoot,
     out: &mut Landing,
     guard: &Guard,
 ) -> Result<()> {
-    let mut reader = open(path)?;
+    let mut reader = open_in(file)?;
     let mut dates = HashMap::new();
     let mut places = Places::default();
     let mut stopped = None;
@@ -58,7 +61,17 @@ pub(super) fn extract(
         let mut data = guard.stream(data);
         let landed = guard
             .entry()
-            .and_then(|()| land(entry, &mut data, root, out, &mut places, &mut dates))
+            .and_then(|()| {
+                land(
+                    entry,
+                    &mut data,
+                    root,
+                    out,
+                    &mut places,
+                    &mut dates,
+                    guard.limit(),
+                )
+            })
             .and_then(|()| {
                 let drained = io::copy(&mut data, &mut io::sink());
                 guard.check()?;
@@ -87,6 +100,7 @@ fn land(
     out: &mut Landing,
     places: &mut Places,
     dates: &mut HashMap<PathBuf, Option<SystemTime>>,
+    most: u64,
 ) -> Result<()> {
     if entry.is_anti_item() {
         return Ok(());
@@ -99,7 +113,7 @@ fn land(
         return Ok(());
     }
     if entry.is_directory() {
-        out.note(&name, root.create_dir_all(&rel).map(drop));
+        out.note(&name, root.create_dir_all(&rel))?;
         dates.insert(plain(&rel), modified(entry));
     } else if !out.clashes(root, &name, &rel) {
         if is_link(entry) {
@@ -107,14 +121,14 @@ fn land(
                 root.create_dir_all(rel.parent().unwrap_or(Path::new("")))?;
                 Ok(target)
             });
-            out.link(root, &name, &rel, target);
+            out.link(root, &name, &rel, target)?;
         } else {
             #[cfg(unix)]
-            let mode = unix_mode(entry).map(|mode| mode & 0o7777);
+            let mode = unix_mode(entry).map(|mode| mode & super::PERMISSIONS);
             #[cfg(not(unix))]
             let mode: Option<u32> = None;
-            let written = places.write(root, &rel, data, mode, modified(entry));
-            out.note(&name, written);
+            let written = places.write(root, &rel, data, most, mode, modified(entry));
+            out.note(&name, written)?;
         }
     }
     Ok(())

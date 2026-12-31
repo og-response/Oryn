@@ -11,9 +11,10 @@ use crate::delete::DeleteDialog;
 use crate::dialog::{self, Dialog};
 use crate::folder::{Open, Place};
 use crate::format;
-use crate::kind::is_app;
+use crate::kind::{archive_stem, is_app};
 use crate::message::Message;
 use crate::names::{NameDialog, Taken};
+use crate::pack::{self, PackDialog, Packing};
 use crate::properties::ExamineRequest;
 use crate::rename::RenameDialog;
 use crate::rights::RightsPart;
@@ -253,6 +254,16 @@ impl Window {
                 Some(files) => Work::Compare(files),
                 None => return,
             },
+            Message::Extract if are_archives(open) => Work::Extract(open.selected()),
+            Message::Compress if some => match self.packs() {
+                Some((files, stem)) => Work::Compress {
+                    files,
+                    name: pack::whole(&stem, Packing::default().format),
+                    packing: Packing::default(),
+                },
+                None => return self.say_one_folder(ui, "compressed"),
+            },
+            Message::CompressAs if some => return self.ask_how(ui),
             Message::Trash if some => Work::Trash(open.selected()),
             Message::Delete if some => return self.ask_to_delete(ui),
             Message::Properties if some => return self.open_properties(ui),
@@ -399,9 +410,7 @@ impl Window {
         let (open, kit) = (self.pane.open(), &self.parts.kit);
         let folder = open.selected().folder;
         if folder.is_empty() {
-            let words = "Only files of one folder can be renamed together";
-            self.jobs.tell(words.into());
-            return self.show_status(ui);
+            return self.say_one_folder(ui, "renamed");
         }
         // The names in other folders are free here.
         let goes = |entry| open.selection.contains(entry) || open.parent(entry) != folder;
@@ -423,6 +432,32 @@ impl Window {
             }
             None => None,
         };
+    }
+
+    fn say_one_folder(&mut self, ui: &mut Ui, done: &str) {
+        let words = format!("Only files of one folder can be {done} together");
+        self.jobs.tell(words);
+        self.show_status(ui);
+    }
+
+    fn packs(&self) -> Option<(Selected, String)> {
+        let open = self.pane.open();
+        let files = open.selected();
+        let single = open.selection.single();
+        let single = single.map(|entry| open.entries.get(entry as usize));
+        let stem = pack::stem(single.map(|file| (file.name, file.folder)));
+        (!files.folder.is_empty()).then_some((files, stem))
+    }
+
+    fn ask_how(&mut self, ui: &mut Ui) {
+        let Some((files, stem)) = self.packs() else {
+            return self.say_one_folder(ui, "compressed");
+        };
+        let open = self.pane.open();
+        let elsewhere = |entry| open.parent(entry) != files.folder;
+        let taken = Taken::new(&open.entries, self.pane.view.hidden, elsewhere);
+        let dialog = PackDialog::open(ui, &self.parts.kit, files, &stem, taken);
+        self.jobs.dialog = Some(Dialog::Pack(dialog));
     }
 
     fn ask_to_delete(&mut self, ui: &mut Ui) {
@@ -466,6 +501,13 @@ impl Window {
         match (&mut self.jobs.dialog, message) {
             (Some(Dialog::Name(dialog)), Message::Retype) => dialog.show(ui),
             (Some(Dialog::Rename(dialog)), Message::Retype) => dialog.show(ui),
+            (Some(Dialog::Pack(dialog)), Message::Retype) => dialog.show(ui),
+            (Some(Dialog::Pack(dialog)), Message::PackFormat(format)) => {
+                dialog.set_format(ui, format);
+            }
+            (Some(Dialog::Pack(dialog)), Message::PackLevel(level)) => {
+                dialog.set_level(ui, level);
+            }
             (Some(Dialog::Rename(dialog)), Message::Letters(letters)) => {
                 dialog.set_letters(ui, letters);
             }
@@ -502,6 +544,7 @@ impl Window {
         let work = match &mut self.jobs.dialog {
             Some(Dialog::Name(dialog)) => dialog.work(ui),
             Some(Dialog::Rename(dialog)) => dialog.work(),
+            Some(Dialog::Pack(dialog)) => dialog.work(ui).map(Some),
             Some(Dialog::Clash(dialog)) => Ok(Some(dialog.work())),
             Some(Dialog::Delete(dialog)) => Ok(Some(dialog.work())),
             // It stays open until the folder is found.
@@ -559,6 +602,15 @@ impl Window {
 /// Whether files can be put into the folder.
 pub(super) fn can_change(open: &Open) -> bool {
     open.is_here() && open.gone.is_none() && open.is_folder()
+}
+
+pub(super) fn are_archives(open: &Open) -> bool {
+    let mut chosen = open.chosen().peekable();
+    chosen.peek().is_some()
+        && chosen.all(|entry| {
+            let file = open.entries.get(entry as usize);
+            !file.folder && archive_stem(file.name).is_some()
+        })
 }
 
 /// Where the entry is, unless it is a folder.

@@ -8,12 +8,16 @@ use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use super::{KeepTags, Permit, Tagged};
+use super::{Archives, KeepTags, Permit, Tagged};
 use crate::format::number;
 use crate::system::{TRASH, folded};
-use crate::{Change, Choice, Clash, Clashes, Facts, Outcome, Selected, Trouble, Troubles, items};
+use crate::{
+    Change, Choice, Clash, Clashes, Facts, Outcome, Packing, Selected, Trouble, Troubles, items,
+};
 use organza_files::{FileId, Moved};
 
+#[path = "archives.rs"]
+mod archives;
 #[path = "delete.rs"]
 mod delete;
 #[path = "past.rs"]
@@ -52,6 +56,12 @@ pub enum Task {
         folder: PathBuf,
         names: Vec<(String, String)>,
     },
+    Extract(Vec<PathBuf>),
+    Compress {
+        files: Vec<PathBuf>,
+        name: String,
+        packing: Packing,
+    },
     Trash(Vec<PathBuf>),
     Delete(Vec<PathBuf>),
     Permit(Vec<PathBuf>, Change),
@@ -83,6 +93,7 @@ struct Desk {
     notes: Option<Arc<Notes>>,
     permit: Option<Permit>,
     tags: Option<Arc<dyn KeepTags>>,
+    archives: Option<Arc<dyn Archives>>,
 }
 
 struct Progress<'a> {
@@ -193,6 +204,12 @@ impl Desk {
             Task::Put { files, to, moves } => self.put(files, &to, moves),
             Task::NewFolder { folder, name } => self.new_folder(&folder, &name),
             Task::Rename { folder, names } => self.rename(&folder, names),
+            Task::Extract(files) => self.extract(&files),
+            Task::Compress {
+                files,
+                name,
+                packing,
+            } => self.compress(&files, &name, packing),
             Task::Trash(files) => self.throw(&files),
             Task::Delete(files) => self.delete(&files),
             Task::Permit(files, change) => self.permit(&files, change),

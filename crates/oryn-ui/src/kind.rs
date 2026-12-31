@@ -32,6 +32,7 @@ const KNOWN: &[(&str, Color, &str)] = &[
     ("7z", OCHRE, "7-Zip archive"),
     ("app", GREY, "Application"),
     ("bmp", VIOLET, "BMP image"),
+    ("bz2", OCHRE, "Bzip2 archive"),
     ("css", BLUE, "Style sheet"),
     ("csv", GREEN, "CSV table"),
     ("doc", BLUE, "Word document"),
@@ -61,21 +62,44 @@ const KNOWN: &[(&str, Color, &str)] = &[
     ("svg", VIOLET, "SVG image"),
     ("swift", RUST, "Swift source"),
     ("tar", OCHRE, "Tar archive"),
+    ("tbz", OCHRE, "Bzip2 archive"),
+    ("tbz2", OCHRE, "Bzip2 archive"),
+    ("tgz", OCHRE, "Gzip archive"),
     ("tif", VIOLET, "TIFF image"),
     ("tiff", VIOLET, "TIFF image"),
     ("toml", GREY, "TOML text"),
     ("ttc", COAL, "Font"),
     ("ttf", COAL, "Font"),
     ("txt", GREY, "Plain text"),
+    ("txz", OCHRE, "XZ archive"),
+    ("tzst", OCHRE, "Zstandard archive"),
     ("wav", PINK, "Audio"),
     ("webp", VIOLET, "WebP image"),
     ("xls", GREEN, "Excel workbook"),
     ("xlsx", GREEN, "Excel workbook"),
+    ("xz", OCHRE, "XZ archive"),
     ("zip", OCHRE, "ZIP archive"),
+    ("zst", OCHRE, "Zstandard archive"),
 ];
 
 const PICTURES: &[&str] = &[
     "bmp", "gif", "heic", "heif", "jpeg", "jpg", "png", "tif", "tiff", "webp",
+];
+
+const ARCHIVES: [&str; 13] = [
+    ".7z",
+    ".tar",
+    ".tar.bz2",
+    ".tar.gz",
+    ".tar.xz",
+    ".tar.zst",
+    ".tar.zstd",
+    ".tbz",
+    ".tbz2",
+    ".tgz",
+    ".txz",
+    ".tzst",
+    ".zip",
 ];
 
 /// The most letters a symbol has room for.
@@ -117,6 +141,14 @@ pub(crate) fn is_picture(name: &str) -> bool {
     ending(name).is_some_and(|ending| PICTURES.iter().any(|p| p.eq_ignore_ascii_case(ending)))
 }
 
+pub fn archive_stem(name: &str) -> Option<&str> {
+    let stem = |ending: &&str| {
+        let (stem, end) = name.split_at_checked(name.len().checked_sub(ending.len())?)?;
+        (!stem.is_empty() && end.eq_ignore_ascii_case(ending)).then_some(stem)
+    };
+    ARCHIVES.iter().find_map(stem)
+}
+
 /// What follows the last dot. A name that starts with its only dot has none.
 fn ending(name: &str) -> Option<&str> {
     let (stem, ending) = name.rsplit_once('.')?;
@@ -138,6 +170,15 @@ mod tests {
     #[test]
     fn the_table_is_in_order_so_that_it_can_be_searched() {
         assert!(KNOWN.is_sorted_by(|a, b| a.0 < b.0));
+    }
+
+    #[test]
+    fn an_archive_is_told_by_its_whole_ending() {
+        assert_eq!(archive_stem("photos.TAR.gz"), Some("photos"));
+        assert_eq!(archive_stem("v1.2.zip"), Some("v1.2"));
+        for other in [".zip", "zip", "a.gz", "a.zip.txt", "ы", ""] {
+            assert_eq!(archive_stem(other), None, "{other:?}");
+        }
     }
 
     #[test]
