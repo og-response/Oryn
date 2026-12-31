@@ -12,6 +12,7 @@ pub mod duplicates;
 pub mod eject;
 pub mod empty_folders;
 pub mod events;
+mod family;
 pub mod favorites;
 pub mod file_clipboard;
 pub mod file_types;

@@ -1,0 +1,98 @@
+use std::env;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::OnceLock;
+
+const NAME: &str = if cfg!(windows) { "git.exe" } else { "git" };
+const BESIDE_PATH: &[&str] = if cfg!(target_os = "macos") {
+    &["/opt/homebrew/bin", "/usr/local/bin"]
+} else {
+    &[]
+};
+const OF_ANOTHER: [&str; 7] = [
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_NAMESPACE",
+    "GIT_PREFIX",
+];
+
+pub(super) fn program() -> Option<&'static Path> {
+    static FOUND: OnceLock<Option<PathBuf>> = OnceLock::new();
+    FOUND
+        .get_or_init(|| {
+            let path = env::var_os("PATH").unwrap_or_default();
+            let beside = BESIDE_PATH.iter().map(PathBuf::from);
+            find(env::split_paths(&path).chain(beside), works)
+        })
+        .as_deref()
+}
+
+fn find(folders: impl Iterator<Item = PathBuf>, works: impl Fn(&Path) -> bool) -> Option<PathBuf> {
+    let files = folders
+        .filter(|folder| folder.is_absolute())
+        .map(|folder| folder.join(NAME));
+    files.into_iter().find(|file| file.is_file() && works(file))
+}
+
+fn works(file: &Path) -> bool {
+    let asks_to_install = cfg!(target_os = "macos") && file == Path::new("/usr/bin/git");
+    !asks_to_install || has_developer_tools()
+}
+
+fn has_developer_tools() -> bool {
+    let mut ask = Command::new("/usr/bin/xcode-select");
+    ask.arg("-p")
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    ask.status().is_ok_and(|status| status.success())
+}
+
+pub(super) fn quiet(program: &Path, folder: &Path) -> Command {
+    let mut command = Command::new(program);
+    command
+        .current_dir(folder)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .env("LC_ALL", "C")
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GIT_OPTIONAL_LOCKS", "0")
+        .env("GIT_NO_LAZY_FETCH", "1")
+        .env("GIT_ALLOW_PROTOCOL", "none")
+        .args(["-c", "core.fsmonitor=false"])
+        .args(["-c", "safe.bareRepository=explicit"]);
+    for name in OF_ANOTHER {
+        command.env_remove(name);
+    }
+    command
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn takes_the_first_git_that_works_from_whole_paths_only() {
+        let folders = [tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap()];
+        let [first, second] = folders.each_ref().map(|folder| folder.path().to_path_buf());
+        for folder in [&first, &second] {
+            std::fs::write(folder.join(NAME), "").unwrap();
+        }
+        let all = || {
+            [
+                PathBuf::from("."),
+                PathBuf::new(),
+                first.clone(),
+                second.clone(),
+            ]
+        };
+        assert_eq!(find(all().into_iter(), |_| true), Some(first.join(NAME)));
+        let works = |file: &Path| !file.starts_with(&first);
+        assert_eq!(find(all().into_iter(), works), Some(second.join(NAME)));
+        assert_eq!(find(all().into_iter(), |_| false), None);
+    }
+}

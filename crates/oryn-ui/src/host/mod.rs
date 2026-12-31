@@ -4,6 +4,7 @@ mod own;
 mod packed;
 mod picture;
 mod read;
+mod repositories;
 mod search;
 #[cfg(test)]
 mod shed;
@@ -27,9 +28,9 @@ use crate::folder::tag_at;
 use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
 use crate::{
-    Change, Comparer, Draft, Finding, Found, Hit, Job, Mode, OtherPane, Packing, Rewrite, Search,
-    Searched, Seen, Setting, Settings, Shells, ShortcutChange, Shortcuts, Spares, Sum, Tags, Theme,
-    TitleBar, Traits, Troubles, Way, archive_stem,
+    Change, Comparer, Draft, Finding, Found, GitState, Hit, Job, Mode, OtherPane, Packing, Rewrite,
+    Search, Searched, Seen, Setting, Settings, Shells, ShortcutChange, Shortcuts, Spares, Sum,
+    Tags, Theme, TitleBar, Traits, Troubles, Way, archive_stem,
 };
 use browser::Leave;
 use packed::Shelf;
@@ -64,6 +65,7 @@ pub struct Start {
     pub pictures: Option<Arc<dyn KeepPictures>>,
     pub archives: Option<Arc<dyn Archives>>,
     pub utilities: Option<Arc<dyn Utilities>>,
+    pub git: Option<Arc<dyn Repositories>>,
     pub find: Option<Find>,
     pub shortcuts: Shortcuts,
     pub keep_keys: Option<KeepKeys>,
@@ -104,6 +106,12 @@ pub trait Utilities: Send + Sync {
     fn rewrite(&self, file: &Rewrite) -> Result<Rewrite, String>;
 
     fn list(&self, sums: &[Sum]) -> Vec<u8>;
+}
+
+pub trait Repositories: Send + Sync {
+    fn find(&self, folder: &Path) -> Option<PathBuf>;
+
+    fn look(&self, folder: &Path, stop: &AtomicBool) -> Option<GitState>;
 }
 
 pub trait KeepTags: Send + Sync {

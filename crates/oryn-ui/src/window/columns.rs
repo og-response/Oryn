@@ -103,6 +103,10 @@ impl Columns {
         self.before.iter_mut().chain(&mut self.after)
     }
 
+    pub fn opens_mut(&mut self) -> impl Iterator<Item = &mut Open> {
+        self.iter_mut().map(|column| &mut column.open)
+    }
+
     pub fn paths(&self) -> impl Iterator<Item = &str> {
         let here = self.iter().filter(|column| column.open.is_here());
         here.map(|column| column.open.path())

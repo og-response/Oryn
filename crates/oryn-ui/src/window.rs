@@ -5,6 +5,7 @@ mod carry;
 mod columns;
 mod commands;
 mod edit;
+mod git;
 mod jobs;
 mod pane;
 mod path;

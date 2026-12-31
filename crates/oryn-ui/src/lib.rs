@@ -12,6 +12,7 @@ mod dialog;
 mod files;
 mod folder;
 mod format;
+mod git;
 mod header;
 pub mod host;
 mod icons;
@@ -68,6 +69,7 @@ pub use contents::{
 };
 pub use folder::{Crumb, Folder, Place};
 pub use format::items;
+pub use git::{GitMark, GitState};
 pub use kind::archive_stem;
 pub use oryn_words::Language;
 pub use pack::{Format, Level, Packing};
