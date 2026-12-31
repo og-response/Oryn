@@ -207,6 +207,7 @@ impl ShortcutsDialog {
                 self.state = State::Listens(index);
                 self.listens.set(true);
                 self.show_row(ui, index);
+                ui.focus(at(&self.rows[index].key));
                 let words = tr!("Press the new keys, or Escape to leave them as they are");
                 self.note(ui, words, false);
             }
@@ -285,6 +286,8 @@ impl Row {
             .h(28.)
             .px(10.)
             .bg(kit.colors.field)
+            .border(1.)
+            .border_color(kit.colors.line)
             .on_key(move |ui, _, key| {
                 let takes = listens.get() && key.name != "escape";
                 if takes {
@@ -295,11 +298,9 @@ impl Row {
             .child(line("").slot(&self.words).flex_1());
         let remove = tr!("Remove the shortcut of {name}", name = self.name);
         let reset = tr!("Reset the shortcut of {name}", name = self.name);
-        let button = |glyph, label: &str, message| {
-            div()
-                .w(32.)
-                .flex_shrink_0()
-                .child(kit.icon_button(glyph, 14., label, edit(message)))
+        let button = |glyph, label: &str, message, slot: &Slot| {
+            let button = kit.icon_button(glyph, 14., label, edit(message));
+            div().w(32.).flex_shrink_0().child(button.slot(slot))
         };
         div()
             .slot(&self.root)
@@ -313,8 +314,18 @@ impl Row {
             .border_b(1.)
             .border_color(kit.colors.line)
             .child(line(&self.name[..]).flex_1())
-            .child(button(Glyph::Undo, &reset, ShortcutEdit::Reset(index)).slot(&self.reset))
+            .child(button(
+                Glyph::Undo,
+                &reset,
+                ShortcutEdit::Reset(index),
+                &self.reset,
+            ))
             .child(key)
-            .child(button(Glyph::Close, &remove, ShortcutEdit::Remove(index)).slot(&self.remove))
+            .child(button(
+                Glyph::Close,
+                &remove,
+                ShortcutEdit::Remove(index),
+                &self.remove,
+            ))
     }
 }

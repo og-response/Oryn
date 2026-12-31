@@ -219,7 +219,7 @@ impl Palette {
         self.asked.clone()
     }
 
-    pub fn show_often(&mut self, ui: &mut Ui, folders: Vec<String>) {
+    pub fn show_often(&mut self, ui: &mut Ui, folders: Vec<String>) -> bool {
         let late = self.asked.take().map(|often| often.query) != Some(self.query(ui));
         if !late && self.folders != folders {
             self.folders = folders;
@@ -227,6 +227,7 @@ impl Palette {
             self.show(ui);
             self.select(ui, current);
         }
+        late
     }
 
     fn query(&self, ui: &Ui) -> String {
@@ -242,17 +243,14 @@ impl Palette {
                 ..Entry::folder(&query)
             }]
         } else {
-            let folders = self.folders.iter().map(|path| Entry::folder(path));
-            let folders = found(&query, folders.collect());
-            let mut shown = if self.only_folders {
-                Vec::new()
-            } else {
-                found(&query, self.entries.clone())
+            let mut entries = match self.only_folders {
+                true => Vec::new(),
+                false => self.entries.clone(),
             };
             if self.only_folders || !query.is_empty() {
-                shown.extend(folders);
+                entries.extend(self.folders.iter().map(|path| Entry::folder(path)));
             }
-            shown
+            found(&query, entries)
         };
         let list = at(&self.body);
         ui.clear_children(list);

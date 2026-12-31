@@ -49,10 +49,10 @@ impl Window {
             Message::ToggleHidden => !results,
             Message::NewTab => !open.root().is_empty(),
             Message::CloseThisTab => self.pane.tabs.len() > 1,
-            Message::TogglePanes => self.two || self.beside.two_fit,
+            Message::TogglePanes => self.beside.two_fit,
             Message::SwitchPane => self.other.as_ref().is_some_and(|other| other.shown),
-            Message::ToggleSidebar => self.view.sidebar || self.beside.sidebar_fit,
-            Message::ToggleDetails => self.view.details || self.beside.details_fit,
+            Message::ToggleSidebar => self.beside.sidebar_fit,
+            Message::ToggleDetails => self.beside.details_fit,
             Message::ToggleFavourite(None) => open.is_folder() || selected_folder(open).is_some(),
             Message::Run(_) => open.is_folder(),
             Message::OpenPalette { folders } => *folders,
@@ -135,8 +135,10 @@ impl Window {
     pub fn found_often(&mut self, ui: &mut Ui, folders: Vec<String>) {
         self.hear(ui);
         if let Some(palette) = &mut self.palette {
-            palette.show_often(ui, folders);
-            self.ask_often(ui);
+            let late = palette.show_often(ui, folders);
+            if late {
+                self.ask_often(ui);
+            }
         }
     }
 

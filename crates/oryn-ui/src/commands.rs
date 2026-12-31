@@ -220,7 +220,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     ),
     command(
         "GoToPath",
-        later!("Type a path"),
+        later!("Go to a path…"),
         Glyph::Folder,
         &["cmd-l"],
         || Message::TypePath,

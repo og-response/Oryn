@@ -117,7 +117,10 @@ impl Browser {
             Some(commands) => commands.put(before, own),
             None => Err(tr!("This window does not keep them").into()),
         };
-        let Some(before) = before.filter(|_| self.show_commands(ui, kept)) else {
+        if !self.show_commands(ui, kept) {
+            return;
+        }
+        let Some(before) = before else {
             return;
         };
         let name = own.name.trim();

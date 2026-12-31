@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The list of all commands is back. Ctrl+P, or Cmd+P on a Mac, opens a field that finds each command that can be used now, with its keys. A path such as `~/Downloads` goes there, and folders that you open often are found too. Ctrl+J lists only those. (#500)
+- Keyboard shortcuts can be changed again, in Settings. Oryn says when another command has the keys. Your own commands are back there too: a name and a program that gets the selected files, without a shell. They run in the open folder and can be stopped. Shortcuts and commands from 0.0.22 count again. (#501)
 - Oryn speaks Russian. It takes the language of the system, and Language in Settings has another choice, which works at once.
 - Files can be dragged out of the window to other apps, on macOS, Windows and Linux (X11 and Wayland): one or many, and also the results of a search. The other app copies them, or on Windows and Linux may link to them, and they stay where they are. Escape ends the drag, also outside of the window, and files that come back over the window go on as a drag inside Oryn. (#502)
 - Coloured tags are back. Tags… in the menu of the files gives them to the selected files and takes them away. A file shows the colours of its tags after its name, and a click on a tag in the sidebar lists all files that have it, from every folder. Tags go along when Oryn renames or moves a file, and come back with Undo. Those from 0.0.22 are still there. (#475)
@@ -25,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Folders with many small files are copied faster on Windows and Linux, as several files go at a time. It is done where both disks are SSDs or on the network. On a disk that turns, or one that does not say what it is, files still go one by one.
 
 ### Fixed
+- The question before Oryn quits is no longer below the window when another dialog is open.
 - Files of 4 GB and more can be put into a ZIP. (#492)
 - A large archive is no longer refused for unpacking to more than 5 GB or for one file over 2 GB. The limits now grow with the size of the archive. (#492)
 - Extract stops at once when the disk is full, instead of trying every file that is left, and a program from an archive no longer keeps the right to run as its owner. (#492)

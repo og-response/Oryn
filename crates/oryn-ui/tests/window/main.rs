@@ -6,6 +6,7 @@ mod drag;
 mod files;
 mod folders;
 mod header;
+mod palette;
 mod panes;
 mod path;
 mod paths;
