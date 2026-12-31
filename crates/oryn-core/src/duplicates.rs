@@ -3,7 +3,6 @@ use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Mutex, PoisonError};
 
 use walkdir::{DirEntry, WalkDir};
 
@@ -12,11 +11,11 @@ use crate::hidden::{is_hidden, HAS_FLAG};
 use crate::sealed::is_sealed;
 use crate::stamp::Stamp;
 use crate::tools::checksum::{check, open_as, read_chunks};
+use crate::tools::work_queue::on_threads;
 
 const SAMPLE: usize = 16 << 10;
 const SAMPLED: u64 = 3 * SAMPLE as u64;
 const CHUNK: usize = 1 << 20;
-const MOST_WORKERS: usize = 8;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Twin {
@@ -105,7 +104,7 @@ impl Finder<'_> {
                 }
             }
         };
-        let sampled = self.on_threads(candidates, read(Depth::Sample));
+        let sampled = on_threads(candidates, &|| self.stopped(), read(Depth::Sample));
         let sampled = same_content(once_each(in_order(sampled)));
         let (mut known, long): (Vec<_>, Vec<_>) = sampled.into_iter().partition(|k| k.whole);
         let sizes = long.iter().map(|known| known.twin.stamp.size).sum();
@@ -114,7 +113,11 @@ impl Finder<'_> {
             group: known.group,
             path: known.twin.path,
         });
-        known.extend(self.on_threads(long.collect(), read(Depth::Whole)));
+        known.extend(on_threads(
+            long.collect(),
+            &|| self.stopped(),
+            read(Depth::Whole),
+        ));
         if self.stopped() {
             return Ok(None);
         }
@@ -128,22 +131,10 @@ impl Finder<'_> {
         self.stop.load(Ordering::Relaxed)
     }
 
-    fn enters(&self, entry: &DirEntry) -> bool {
-        if entry.depth() == 0 {
-            return true;
-        }
-        if entry.file_type().is_dir() && is_sealed(entry.file_name()) {
-            return false;
-        }
-        let facts = || entry.metadata().ok();
-        let facts = (HAS_FLAG && !self.hidden).then(facts).flatten();
-        self.hidden || !is_hidden(&entry.file_name().to_string_lossy(), facts.as_ref())
-    }
-
     fn same_size(&self, root: &Path, left_out: &AtomicUsize) -> Vec<Candidate> {
         let mut files: Vec<(u64, PathBuf)> = Vec::new();
         let walk = WalkDir::new(root).same_file_system(true).into_iter();
-        for step in walk.filter_entry(|entry| self.enters(entry)) {
+        for step in walk.filter_entry(|entry| enters(entry, self.hidden)) {
             if self.stopped() {
                 return Vec::new();
             }
@@ -214,34 +205,18 @@ impl Finder<'_> {
         })?;
         Ok(read.then(|| hasher.finalize()))
     }
+}
 
-    fn on_threads<T, R>(&self, items: Vec<T>, work: impl Fn(T) -> Option<R> + Sync) -> Vec<R>
-    where
-        T: Send,
-        R: Send,
-    {
-        let cores = std::thread::available_parallelism().map_or(1, usize::from);
-        let workers = cores.min(MOST_WORKERS).min(items.len());
-        let queue = Mutex::new(items.into_iter());
-        let next = || {
-            let mut queue = queue.lock().unwrap_or_else(PoisonError::into_inner);
-            queue.next().filter(|_| !self.stopped())
-        };
-        let done = Mutex::new(Vec::new());
-        std::thread::scope(|scope| {
-            for _ in 0..workers {
-                scope.spawn(|| {
-                    let mut own = Vec::new();
-                    while let Some(item) = next() {
-                        own.extend(work(item));
-                    }
-                    let mut done = done.lock().unwrap_or_else(PoisonError::into_inner);
-                    done.append(&mut own);
-                });
-            }
-        });
-        done.into_inner().unwrap_or_else(PoisonError::into_inner)
+pub(crate) fn enters(entry: &DirEntry, hidden: bool) -> bool {
+    if entry.depth() == 0 {
+        return true;
     }
+    if entry.file_type().is_dir() && is_sealed(entry.file_name()) {
+        return false;
+    }
+    let facts = || entry.metadata().ok();
+    let facts = (HAS_FLAG && !hidden).then(facts).flatten();
+    hidden || !is_hidden(&entry.file_name().to_string_lossy(), facts.as_ref())
 }
 
 fn sample(mut file: File, size: u64) -> io::Result<blake3::Hash> {

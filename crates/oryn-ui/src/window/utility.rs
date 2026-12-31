@@ -8,6 +8,7 @@ use super::pane::Pane;
 use crate::compare::CompareDialog;
 use crate::dialog::Dialog;
 use crate::folder::{Open, Place, Travel};
+use crate::replace::ReplaceDialog;
 use crate::space::SpaceDialog;
 use crate::spares::{SparesDialog, What};
 use crate::sums::{CheckDialog, SumsDialog, is_sum_list};
@@ -56,6 +57,15 @@ impl Window {
             let folder = self.pane.open().path().into();
             let (dialog, job) = SpaceDialog::open(ui, &self.parts.kit, folder);
             self.open_utility(Box::new(dialog), job);
+        }
+    }
+
+    pub(super) fn open_replace(&mut self, ui: &mut Ui) {
+        if self.is_in_folder(ui) {
+            let (kit, open) = (&self.parts.kit, self.pane.open());
+            let folder = (open.label(), open.path().into());
+            let dialog = ReplaceDialog::open(ui, kit, folder, self.pane.view.hidden);
+            self.jobs.dialog = Some(Dialog::Utility(UtilityDialog::new(Box::new(dialog))));
         }
     }
 
@@ -174,6 +184,7 @@ impl Window {
         };
         match then {
             Then::Stay => {}
+            Then::Halt => dialog.halt(),
             Then::Run(job) => {
                 self.lists.ticket += 1;
                 self.jobs.job = Some(dialog.run(self.lists.ticket, job));

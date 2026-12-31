@@ -133,6 +133,10 @@ impl Reach {
                     ..Reach::default()
                 }
             }
+            Task::Rewrite(all) => Reach {
+                writes: Paths::of(all.iter().map(|file| file.path.as_path())),
+                ..Reach::default()
+            },
             Task::KeepSums { folder, name, .. } => Reach {
                 adds: Paths::of([folder.join(name).as_path()]),
                 ..Reach::default()
@@ -153,6 +157,7 @@ impl Reach {
                 ref now,
             } => [Some(before), Some(now)],
             Step::Copied { path, .. } | Step::Folder(path) => [Some(path), None],
+            Step::Rewritten(file) => [Some(&file.path), None],
         };
         let paths = steps.iter().flat_map(both).flatten();
         Reach {

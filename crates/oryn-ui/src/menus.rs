@@ -152,6 +152,7 @@ fn tools(kit: &Kit, menu: Menu, state: &FolderState) -> Menu {
     let item = |title, message| item(kit, title, message);
     menu.item(item(tr!("Find duplicates…"), Message::FindDuplicates))
         .item(item(tr!("Find empty folders…"), Message::FindEmptyFolders))
+        .item(item(tr!("Replace text…"), Message::ReplaceText))
         .item(item(tr!("Disk space…"), Message::DiskSpace))
         .item(item(
             match state.counts {
@@ -203,12 +204,12 @@ mod tests {
         let (of_files, of_folder) = if MAC {
             (
                 "↩ F3 F5 F6 ⌘C F2 ⌘D ⇧⌘K F8 ⌥⌘⌫ ⌘I",
-                "F7 ⌘V ⌘D ⇧⌘F ⇧⌘U ⇧⌘S ⇧⌘D ⌘1 ⌘2 ⌘3 ⌘A ⇧⌘.",
+                "F7 ⌘V ⌘D ⇧⌘F ⇧⌘U ⇧⌘H ⇧⌘S ⇧⌘D ⌘1 ⌘2 ⌘3 ⌘A ⇧⌘.",
             )
         } else {
             (
                 "Enter F3 F5 F6 Ctrl+C Ctrl+X F2 Ctrl+D Ctrl+Shift+K F8 Shift+Delete Alt+Enter",
-                "F7 Ctrl+V Ctrl+D Ctrl+Shift+F Ctrl+Shift+U Ctrl+Shift+S Ctrl+Shift+D Ctrl+1 Ctrl+2 Ctrl+3 Ctrl+A Ctrl+H",
+                "F7 Ctrl+V Ctrl+D Ctrl+Shift+F Ctrl+Shift+U Ctrl+Shift+H Ctrl+Shift+S Ctrl+Shift+D Ctrl+1 Ctrl+2 Ctrl+3 Ctrl+A Ctrl+H",
             )
         };
         let tags = Some(Point::default());

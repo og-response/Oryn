@@ -289,6 +289,13 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::CompareFolders,
     ),
     command(
+        "ShowReplace",
+        later!("Replace text…"),
+        Glyph::Pencil,
+        &["cmd-shift-h"],
+        || Message::ReplaceText,
+    ),
+    command(
         "CalculateFolderSizes",
         later!("Count folder sizes, or stop"),
         Glyph::Sort,

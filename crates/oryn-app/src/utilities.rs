@@ -12,14 +12,16 @@ use oryn_core::duplicates::{self, Progress, Refusal, may_go};
 use oryn_core::empty_folders;
 use oryn_core::folder_compare::{self, Comparer};
 use oryn_core::plain_error::plain_error;
+use oryn_core::replace_text;
 use oryn_core::services::fs_room::{self, Meter};
 use oryn_core::services::fs_size::DirSizeSummary;
 use oryn_core::stamp;
+use oryn_core::text_file;
 use oryn_core::tools::checksum::{self, Algo, Status};
 use oryn_ui::host::Utilities;
 use oryn_ui::{
-    Checked, Couple, Finding, Half, Job, Match, Portion, Seen, Shape, Space, Spares, Stamp, Sum,
-    SumKind, Twin, Verdict, Weight,
+    Checked, Couple, Finding, Half, Job, Match, Portion, Print, Rewrite, Rule, Seen, Shape, Space,
+    Spares, Spot, Spotted, Stamp, Sum, SumKind, Swap, Twin, Verdict, Weight,
 };
 use oryn_words::tr;
 
@@ -44,6 +46,11 @@ impl Utilities for DiskUtilities {
                 Ok(0)
             }
             Job::CompareFolders { folders, contents } => compare(folders, *contents, stop, tell),
+            Job::FindText {
+                folder,
+                hidden,
+                rule,
+            } => find_text(folder, *hidden, rule, stop, tell),
         };
         match done {
             _ if stop.load(Ordering::Relaxed) => {}
@@ -81,12 +88,109 @@ impl Utilities for DiskUtilities {
         }
     }
 
+    fn rewrite(&self, file: &Rewrite) -> Result<Rewrite, String> {
+        match known_edit(file).apply() {
+            Ok(back) => Ok(shown_edit(back)),
+            Err(replace_text::Refusal::Changed) => Err(tr!("it changed since").into()),
+            Err(replace_text::Refusal::Failed(why)) => Err(why),
+        }
+    }
+
     fn list(&self, sums: &[Sum]) -> Vec<u8> {
         let lines = sums.iter().filter_map(|sum| {
             let value = sum.value.as_ref().ok()?;
             Some(checksum::list_line(value, &sum.name))
         });
         lines.flatten().collect()
+    }
+}
+
+fn find_text(
+    folder: &Path,
+    hidden: bool,
+    rule: &Rule,
+    stop: &AtomicBool,
+    tell: &mut Tell,
+) -> io::Result<usize> {
+    let rule = replace_text::Rule {
+        find: rule.find.clone(),
+        replace: rule.replace.clone(),
+        names: rule.names.clone(),
+        case_sensitive: rule.case_sensitive,
+        regex: rule.regex,
+    };
+    let progress = Progress::default();
+    let finder = replace_text::Finder::new(&rule, hidden, &progress, stop);
+    let finder = finder.map_err(io::Error::other)?;
+    let found = meanwhile(
+        || finder.find(folder),
+        || match progress.whole.load(Ordering::Relaxed) {
+            0 => tell(Finding::Seen(progress.files.load(Ordering::Relaxed))),
+            _ => tell_read(&progress.done, &progress.whole, tell),
+        },
+    );
+    let Some(found) = found? else { return Ok(0) };
+    tell(Finding::Spotted {
+        files: found.files.into_iter().map(spotted).collect(),
+        more: found.more,
+    });
+    Ok(found.left_out)
+}
+
+fn spotted(file: replace_text::Match) -> Spotted {
+    let spot = |place: replace_text::Place| Spot {
+        swap: shown_swap(place.swap),
+        line: place.line,
+        before: place.before,
+        old: place.old,
+        after: place.after,
+    };
+    let spots = file.places.map(|(print, places)| {
+        let spots = places.into_iter().map(spot).collect();
+        (shown_print(print), spots)
+    });
+    Spotted {
+        path: file.path,
+        spots,
+    }
+}
+
+fn shown_print(print: text_file::Print) -> Print {
+    Print {
+        len: print.len,
+        hash: print.hash,
+    }
+}
+
+fn shown_swap(swap: replace_text::Swap) -> Swap {
+    Swap {
+        at: swap.at,
+        len: swap.len,
+        text: swap.text,
+    }
+}
+
+fn shown_edit(edit: replace_text::Edit) -> Rewrite {
+    Rewrite {
+        path: edit.path,
+        print: shown_print(edit.print),
+        swaps: edit.swaps.into_iter().map(shown_swap).collect(),
+    }
+}
+
+fn known_edit(file: &Rewrite) -> replace_text::Edit {
+    let swap = |swap: &Swap| replace_text::Swap {
+        at: swap.at,
+        len: swap.len,
+        text: swap.text.clone(),
+    };
+    replace_text::Edit {
+        path: file.path.clone(),
+        print: text_file::Print {
+            len: file.print.len,
+            hash: file.print.hash,
+        },
+        swaps: file.swaps.iter().map(swap).collect(),
     }
 }
 
@@ -752,6 +856,53 @@ mod tests {
             .collect();
         assert_eq!(bytes, [Some(3), None, Some(4)]);
         assert_eq!(told.last(), Some(&Finding::Done { left_out: 0 }));
+    }
+
+    #[test]
+    fn a_text_is_found_replaced_and_put_back() {
+        let room = Room::new(&[("a.txt", "one\nthe cat"), ("b.txt", "dog")]);
+        let rule = |find: &str, regex| Rule {
+            find: find.into(),
+            replace: "cow".into(),
+            regex,
+            ..Rule::default()
+        };
+        let find = |rule| {
+            run(Job::FindText {
+                folder: room.0.path().into(),
+                hidden: false,
+                rule,
+            })
+        };
+        let told = find(rule("cat", false));
+        assert_eq!(told.last(), Some(&Finding::Done { left_out: 0 }));
+        let files = told.iter().find_map(|finding| match finding {
+            Finding::Spotted { files, more: false } => Some(files.clone()),
+            _ => None,
+        });
+        let [file] = &files.expect("the files")[..] else {
+            panic!("one file");
+        };
+        let (print, spots) = file.spots.clone().expect("a text");
+        assert_eq!((spots.len(), spots[0].line), (1, 2));
+        let edit = Rewrite {
+            path: file.path.clone(),
+            print,
+            swaps: vec![spots[0].swap.clone()],
+        };
+        let text = || fs::read_to_string(room.at("a.txt")).expect("a text");
+        let back = DiskUtilities.rewrite(&edit).expect("it is written");
+        assert_eq!(text(), "one\nthe cow");
+        assert_eq!(
+            DiskUtilities.rewrite(&edit),
+            Err("it changed since".to_string())
+        );
+        DiskUtilities.rewrite(&back).expect("it goes back");
+        assert_eq!(text(), "one\nthe cat");
+        fs::remove_file(room.at("a.txt")).expect("it goes");
+        assert!(DiskUtilities.rewrite(&edit).is_err());
+        let why = find(rule("(", true));
+        assert_eq!(why, [Finding::Failed("unclosed group".into())]);
     }
 
     #[test]

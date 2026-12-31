@@ -5,7 +5,7 @@ use std::sync::atomic::AtomicBool;
 use super::tests::{Room, desk};
 use super::*;
 use crate::host::Utilities;
-use crate::{Finding, Job, Seen, SumKind, Twin};
+use crate::{Finding, Job, Rewrite, Seen, SumKind, Twin};
 
 #[derive(Default)]
 struct Pretended(Arc<AtomicBool>);
@@ -24,6 +24,10 @@ impl Utilities for Pretended {
 
     fn is_as_seen(&self, _: &Path, _: Option<Seen>) -> Result<(), String> {
         Ok(())
+    }
+
+    fn rewrite(&self, file: &Rewrite) -> Result<Rewrite, String> {
+        Ok(file.clone())
     }
 
     fn list(&self, sums: &[Sum]) -> Vec<u8> {

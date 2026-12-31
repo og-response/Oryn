@@ -13,8 +13,8 @@ use super::{Archives, KeepTags, Permit, Tagged, Utilities};
 use crate::format::number;
 use crate::system::{folded, trash};
 use crate::{
-    Bring, Change, Choice, Clash, Clashes, Facts, Outcome, Packing, Selected, Spares, Sum, Trouble,
-    Troubles,
+    Bring, Change, Choice, Clash, Clashes, Facts, Outcome, Packing, Rewrite, Selected, Spares, Sum,
+    Trouble, Troubles,
 };
 use organza_files::{FileId, Moved};
 use oryn_words::tr;
@@ -33,6 +33,8 @@ mod permit;
 mod queue;
 #[path = "reach.rs"]
 mod reach;
+#[path = "rewrite.rs"]
+mod rewrite;
 #[path = "spare.rs"]
 mod spare;
 #[path = "sync.rs"]
@@ -75,6 +77,7 @@ pub enum Task {
     Trash(Vec<PathBuf>),
     TrashSpares(Vec<Spares>),
     Sync(Vec<Bring>),
+    Rewrite(Vec<Rewrite>),
     KeepSums {
         folder: PathBuf,
         name: String,
@@ -228,6 +231,7 @@ impl Desk {
             Task::Trash(files) => self.throw(&files, |_| Ok(())),
             Task::TrashSpares(spares) => self.throw_spares(&spares),
             Task::Sync(all) => self.sync(&all),
+            Task::Rewrite(all) => self.rewrite(&all),
             Task::KeepSums { folder, name, sums } => self.keep_sums(&folder, &name, &sums),
             Task::Delete(files) => self.delete(&files),
             Task::Permit(files, change) => self.permit(&files, change),
@@ -791,6 +795,10 @@ mod tests;
 #[cfg(test)]
 #[path = "spare_tests.rs"]
 mod spare_tests;
+
+#[cfg(test)]
+#[path = "rewrite_tests.rs"]
+mod rewrite_tests;
 
 #[cfg(test)]
 #[path = "sync_tests.rs"]

@@ -322,6 +322,10 @@ msgstr "слишком много вложенных папок"
 msgid "a link has no permissions of its own"
 msgstr "у ссылки нет собственных прав доступа"
 
+#: crates/oryn-core/src/replace_text.rs
+msgid "Type the text to look for"
+msgstr "Введите текст, который нужно найти"
+
 #: crates/oryn-core/src/saved_searches.rs
 msgid "Type a name, some text, a size or a date to search for."
 msgstr "Введите имя, текст, размер или дату для поиска."
@@ -446,16 +450,16 @@ msgid "This file is too long to be changed here"
 msgstr "Этот файл слишком большой, чтобы менять его здесь"
 
 #: crates/oryn-core/src/text_file.rs
-msgid "This file has bytes that are no text, so it cannot be changed here"
-msgstr "В этом файле есть байты, которые не являются текстом, поэтому менять его здесь нельзя"
-
-#: crates/oryn-core/src/text_file.rs
 msgid "“{letter}” cannot be written in {encoding}, the encoding of this file"
 msgstr "Символ «{letter}» нельзя записать в кодировке этого файла ({encoding})"
 
 #: crates/oryn-core/src/text_file.rs
 msgid "Writing stopped halfway, and the file is damaged now. The text here is whole. {why}"
 msgstr "Запись прервалась на середине, и файл теперь повреждён. Текст здесь цел. {why}"
+
+#: crates/oryn-core/src/text_file.rs
+msgid "This file has bytes that are no text, so it cannot be changed here"
+msgstr "В этом файле есть байты, которые не являются текстом, поэтому менять его здесь нельзя"
 
 #: crates/oryn-core/src/text_file.rs
 msgid "This file is read-only"
@@ -966,6 +970,10 @@ msgstr "Место на диске…"
 #: crates/oryn-ui/src/commands.rs
 msgid "Compare folders…"
 msgstr "Сравнить папки…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Replace text…"
+msgstr "Заменить текст…"
 
 #: crates/oryn-ui/src/commands.rs
 msgid "Count folder sizes, or stop"
@@ -1682,6 +1690,13 @@ msgstr[1] "Синхронизируются {count} объекта"
 msgstr[2] "Синхронизируется {count} объектов"
 
 #: crates/oryn-ui/src/host/deed.rs
+msgid "Replacing text in {count} file"
+msgid_plural "Replacing text in {count} files"
+msgstr[0] "Замена текста в {count} файле"
+msgstr[1] "Замена текста в {count} файлах"
+msgstr[2] "Замена текста в {count} файлах"
+
+#: crates/oryn-ui/src/host/deed.rs
 msgid "Undoing"
 msgstr "Отмена действия"
 
@@ -1700,6 +1715,10 @@ msgstr "Ничего не распаковано"
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Nothing synced"
 msgstr "Ничего не синхронизировано"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Nothing replaced"
+msgstr "Ничего не заменено"
 
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Nothing undone"
@@ -1748,6 +1767,13 @@ msgstr[1] "Синхронизировано {count} объекта"
 msgstr[2] "Синхронизировано {count} объектов"
 
 #: crates/oryn-ui/src/host/deed.rs
+msgid "Replaced text in {count} file"
+msgid_plural "Replaced text in {count} files"
+msgstr[0] "Текст заменён в {count} файле"
+msgstr[1] "Текст заменён в {count} файлах"
+msgstr[2] "Текст заменён в {count} файлах"
+
+#: crates/oryn-ui/src/host/deed.rs
 msgid "Undone {count} item"
 msgid_plural "Undone {count} items"
 msgstr[0] "Отменено для {count} объекта"
@@ -1788,6 +1814,13 @@ msgid_plural "Synced {done} of {count} items"
 msgstr[0] "Синхронизировано {done} из {count} объекта"
 msgstr[1] "Синхронизировано {done} из {count} объектов"
 msgstr[2] "Синхронизировано {done} из {count} объектов"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Replaced text in {done} of {count} file"
+msgid_plural "Replaced text in {done} of {count} files"
+msgstr[0] "Текст заменён в {done} из {count} файла"
+msgstr[1] "Текст заменён в {done} из {count} файлов"
+msgstr[2] "Текст заменён в {done} из {count} файлов"
 
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Undone {done} of {count} item"
@@ -2658,6 +2691,94 @@ msgstr[0] "{count} объект получил бы занятое или нед
 msgstr[1] "{count} объекта получили бы занятые или недопустимые имена."
 msgstr[2] "{count} объектов получили бы занятые или недопустимые имена."
 
+#: crates/oryn-ui/src/replace.rs
+msgid "Replace text in {folder}"
+msgstr "Замена текста в «{folder}»"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "All files, or *.txt *.md"
+msgstr "Все файлы или *.txt *.md"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "Text to look for"
+msgstr "Что найти"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "Names of the files"
+msgstr "Имена файлов"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "Match case"
+msgstr "Учитывать регистр"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "Regular expression"
+msgstr "Регулярное выражение"
+
+#: crates/oryn-ui/src/replace.rs
+msgctxt "button"
+msgid "Search"
+msgstr "Найти"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "This text is in none of the files"
+msgstr "Такого текста в файлах нет"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "{count} place, {files}"
+msgid_plural "{count} places, {files}"
+msgstr[0] "{count} место, {files}"
+msgstr[1] "{count} места, {files}"
+msgstr[2] "{count} мест, {files}"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "There are more. Replace these, then search again"
+msgstr "Есть и другие. Замените эти и повторите поиск"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "Replace {count} place"
+msgid_plural "Replace {count} places"
+msgstr[0] "Заменить {count} место"
+msgstr[1] "Заменить {count} места"
+msgstr[2] "Заменить {count} мест"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "Tick what should be replaced"
+msgstr "Отметьте, что заменить"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "In {count} file"
+msgid_plural "In {count} files"
+msgstr[0] "В {count} файле"
+msgstr[1] "В {count} файлах"
+msgstr[2] "В {count} файлах"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "Looking at {count} file"
+msgid_plural "Looking at {count} files"
+msgstr[0] "Просмотрен {count} файл"
+msgstr[1] "Просмотрено {count} файла"
+msgstr[2] "Просмотрено {count} файлов"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "Reading, {percent}%"
+msgstr "Чтение, {percent}%"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "{count} place"
+msgid_plural "{count} places"
+msgstr[0] "{count} место"
+msgstr[1] "{count} места"
+msgstr[2] "{count} мест"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "Only some of its places"
+msgstr "Только часть мест в нём"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "Line {line}: {old} becomes {new}"
+msgstr "Строка {line}: {old} станет {new}"
+
 #: crates/oryn-ui/src/results.rs
 msgid "Searching… {words}"
 msgstr "Поиск… {words}"
@@ -2770,10 +2891,6 @@ msgid "Subfolders"
 msgstr "Вложенные папки"
 
 #: crates/oryn-ui/src/search.rs
-msgid "Match case"
-msgstr "Учитывать регистр"
-
-#: crates/oryn-ui/src/search.rs
 msgid "Regular expressions"
 msgstr "Регулярные выражения"
 
@@ -2800,11 +2917,6 @@ msgstr ">10 МБ или 1 МБ..5 МБ"
 #: crates/oryn-ui/src/search.rs
 msgid "7d for a week, or >2026-11-01"
 msgstr "7d за неделю или >2026-11-01"
-
-#: crates/oryn-ui/src/search.rs
-msgctxt "button"
-msgid "Search"
-msgstr "Найти"
 
 #: crates/oryn-ui/src/send.rs
 msgid "It needs a folder."
@@ -3040,13 +3152,6 @@ msgid "Not all of it could be read"
 msgstr "Не всё удалось прочитать"
 
 #: crates/oryn-ui/src/space.rs
-msgid "Looking at {count} file"
-msgid_plural "Looking at {count} files"
-msgstr[0] "Просмотрен {count} файл"
-msgstr[1] "Просмотрено {count} файла"
-msgstr[2] "Просмотрено {count} файлов"
-
-#: crates/oryn-ui/src/space.rs
 msgid "Has another disk, which is not counted"
 msgstr "Здесь другой диск, он не считается"
 
@@ -3234,10 +3339,6 @@ msgstr "Ни с одной не совпадает"
 #: crates/oryn-ui/src/sums.rs
 msgid "Checksums"
 msgstr "Контрольные суммы"
-
-#: crates/oryn-ui/src/sums.rs
-msgid "Reading, {percent}%"
-msgstr "Чтение, {percent}%"
 
 #: crates/oryn-ui/src/sums.rs
 msgid "There are no files in it"

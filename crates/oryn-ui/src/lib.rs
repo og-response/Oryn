@@ -30,6 +30,7 @@ mod programs;
 mod properties;
 mod quick;
 mod rename;
+mod replace;
 mod results;
 mod rights;
 mod search;
@@ -84,8 +85,9 @@ pub use terminal::{Order, Shell, Shells};
 pub use theme::Theme;
 pub use title_bar::TitleBar;
 pub use utility::{
-    Bring, Checked, Couple, Disk, Finding, Half, Job, JobRequest, Match, Portion, Seen, Shape,
-    Space, Spares, Stamp, Sum, SumKind, Twin, Verdict, Weight,
+    Bring, Checked, Couple, Disk, Finding, Half, Job, JobRequest, Match, Portion, Print, Rewrite,
+    Rule, Seen, Shape, Space, Spares, Spot, Spotted, Stamp, Sum, SumKind, Swap, Twin, Verdict,
+    Weight,
 };
 pub use view::{FileView, Mode, OtherPane, RowHeight, View};
 pub use window::{ListRequest, Unfinished, Window};
