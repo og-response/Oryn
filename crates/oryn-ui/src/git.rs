@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use organza::style::Display;
 use organza::{Color, El, FONT_SEMIBOLD, Slot, Ui, text};
@@ -57,11 +57,13 @@ pub struct GitState {
     pub behind: usize,
     pub marks: HashMap<String, GitMark>,
     pub all_new: bool,
+    pub ignored: HashSet<String>,
 }
 
 impl GitState {
     pub(crate) fn mark(&self, name: &str) -> Option<GitMark> {
-        let all = self.all_new.then_some(GitMark::New);
+        let is_new = self.all_new && !self.ignored.contains(name);
+        let all = is_new.then_some(GitMark::New);
         self.marks.get(name).copied().or(all)
     }
 

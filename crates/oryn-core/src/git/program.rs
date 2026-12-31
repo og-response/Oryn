@@ -55,6 +55,13 @@ fn works(_: &Path) -> bool {
     true
 }
 
+pub fn freed(command: &mut Command) -> &mut Command {
+    for name in OF_ANOTHER {
+        command.env_remove(name);
+    }
+    command
+}
+
 pub(super) fn quiet(program: &Path, folder: &Path) -> Command {
     let mut command = Command::new(program);
     command
@@ -69,9 +76,7 @@ pub(super) fn quiet(program: &Path, folder: &Path) -> Command {
         .env("GIT_ALLOW_PROTOCOL", "none")
         .args(["-c", "core.fsmonitor=false"])
         .args(["-c", "safe.bareRepository=explicit"]);
-    for name in OF_ANOTHER {
-        command.env_remove(name);
-    }
+    freed(&mut command);
     command
 }
 

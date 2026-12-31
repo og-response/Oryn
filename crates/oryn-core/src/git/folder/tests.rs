@@ -1,5 +1,6 @@
 use std::fs;
 
+use super::super::program::freed;
 use super::*;
 
 struct Room {
@@ -37,7 +38,9 @@ impl Room {
 
     fn git_in(&self, folder: &str, args: &[&str]) {
         let mut command = Command::new(program().expect("the tests need Git"));
-        command.current_dir(self.path(folder)).args(args);
+        freed(&mut command)
+            .current_dir(self.path(folder))
+            .args(args);
         let done = command.output().unwrap();
         assert!(done.status.success(), "{args:?}: {done:?}");
     }
@@ -138,7 +141,7 @@ fn names_with_special_characters_are_whole() {
     room.commit();
     for name in names {
         room.put(&format!("in {name}/{name}"), "more");
-        let own: String = name.nfc().collect();
+        let own = in_one_spelling(name);
         let own = [(&own[..], Mark::Changed)];
         assert_eq!(room.marks(&format!("in {name}")), right(&own));
     }
@@ -178,7 +181,9 @@ fn a_conflict_is_told_up_to_the_top() {
     room.put("in/a", "three");
     room.commit();
     let mut merge = Command::new(program().unwrap());
-    merge.current_dir(room.path("")).args(["merge", "other"]);
+    freed(&mut merge)
+        .current_dir(room.path(""))
+        .args(["merge", "other"]);
     assert!(!merge.output().unwrap().status.success());
     room.put("in/b", "");
     assert_eq!(room.marks(""), right(&[("in", Mark::Conflict)]));
@@ -235,7 +240,10 @@ fn no_program_that_a_repository_names_is_run() {
     assert_eq!(room.look(""), None);
     assert!(!room.path("ran").exists());
     let mut careless = Command::new(program().unwrap());
-    let ended = careless.current_dir(room.path("")).arg("status").output();
+    let ended = freed(&mut careless)
+        .current_dir(room.path(""))
+        .arg("status")
+        .output();
     assert!(ended.is_ok());
     assert!(room.path("ran").exists(), "without care they are run");
 }
@@ -289,8 +297,66 @@ fn a_name_is_found_in_either_spelling() {
         ..FolderState::default()
     };
     let marks = state.with_both_spellings().marks;
-    assert_eq!(marks.len(), 3);
-    assert!(marks.contains_key("e\u{301}") && marks.contains_key("\u{e9}"));
+    assert_eq!(marks.contains_key("e\u{301}"), HAS_ONE_SPELLING);
+    assert!(marks.contains_key("\u{e9}"));
+}
+
+#[test]
+#[cfg(target_os = "linux")]
+fn two_spellings_are_two_files() {
+    let room = Room::new();
+    let (one, two) = ("in/\u{e9}", "in/e\u{301}");
+    room.git(&["config", "core.precomposeunicode", "false"]);
+    room.put(one, "");
+    room.put(two, "");
+    room.commit();
+    room.put(two, "more");
+    let state = room.look("in").unwrap().with_both_spellings();
+    assert_eq!(state.marks.into_keys().collect::<Vec<_>>(), [&two[3..]]);
+}
+
+#[test]
+fn what_is_ignored_in_a_new_folder_has_no_mark() {
+    let room = Room::new();
+    room.put(".gitignore", "*.log\nbuilt/\n");
+    room.commit();
+    for name in ["a", "x.log", "built/a", "logs/y.log", "sub/z.log", "sub/a"] {
+        room.put(&format!("fresh/{name}"), "");
+    }
+    let state = room.look("fresh").unwrap();
+    assert!(state.all_new && state.marks.is_empty());
+    let mut ignored: Vec<_> = state.ignored.into_iter().collect();
+    ignored.sort();
+    assert_eq!(ignored, ["built", "logs", "x.log"]);
+    assert!(room.look("").unwrap().ignored.is_empty());
+}
+
+#[test]
+fn the_places_that_git_changes_are_known() {
+    let room = Room::new();
+    let places = |folder: &str| {
+        let repository = Repository::of(&room.path(folder)).unwrap();
+        let mut found = Vec::new();
+        for place in repository.places() {
+            found.push(place.canonicalize().unwrap());
+        }
+        found
+    };
+    let right = |names: &[&str]| -> Vec<PathBuf> {
+        let names = names.iter().map(|name| room.path(name));
+        names.map(|path| path.canonicalize().unwrap()).collect()
+    };
+    assert_eq!(places(""), right(&[".git", ".git/refs"]));
+    room.commit();
+    room.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    let origin = ".git/refs/remotes/origin";
+    assert_eq!(places(""), right(&[".git", origin]));
+    room.git(&["worktree", "add", "-q", "-b", "work/one", "side"]);
+    let side = ".git/worktrees/side";
+    assert_eq!(places("side"), right(&[side, origin]));
+    room.git(&["update-ref", "refs/remotes/origin/work/one", "HEAD"]);
+    let work = ".git/refs/remotes/origin/work";
+    assert_eq!(places("side"), right(&[side, work]));
 }
 
 #[test]

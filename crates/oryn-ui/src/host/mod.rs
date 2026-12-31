@@ -109,7 +109,7 @@ pub trait Utilities: Send + Sync {
 }
 
 pub trait Repositories: Send + Sync {
-    fn find(&self, folder: &Path) -> Option<PathBuf>;
+    fn find(&self, folder: &Path) -> Vec<PathBuf>;
 
     fn look(&self, folder: &Path, stop: &AtomicBool) -> Option<GitState>;
 }

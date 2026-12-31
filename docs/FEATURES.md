@@ -215,7 +215,7 @@ In a folder that belongs to a Git repository, a letter after the name of a file 
 - `↑` and `↓` after the branch count the commits to push and to pull, as of the last time that Git fetched. Without a branch, the row has the short name of the commit.
 - Oryn looks again when the open folder changes, or when Git changes its own files, as after a commit in the terminal. A change deeper in the folder shows the next time.
 - Oryn only looks. It runs the `git` that is installed, takes no locks, never goes to the network, and runs no program that a repository names in its settings. Without Git there are no letters.
-- It goes on in the background. In a repository where one look takes more than five seconds, Oryn stops looking.
+- It goes on in the background. When one look at a folder takes more than five seconds, Oryn does not look again while the folder stays open.
 
 ## Updates
 

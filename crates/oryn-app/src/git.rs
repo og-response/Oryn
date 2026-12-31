@@ -8,8 +8,9 @@ use oryn_ui::{GitMark, GitState};
 pub struct DiskRepositories;
 
 impl Repositories for DiskRepositories {
-    fn find(&self, folder: &Path) -> Option<PathBuf> {
-        Some(Repository::of(folder)?.git)
+    fn find(&self, folder: &Path) -> Vec<PathBuf> {
+        let repository = Repository::of(folder);
+        repository.map_or_else(Vec::new, |found| found.places())
     }
 
     fn look(&self, folder: &Path, stop: &AtomicBool) -> Option<GitState> {
@@ -23,6 +24,7 @@ impl Repositories for DiskRepositories {
             behind: state.behind as usize,
             marks: marks.map(|(name, mark)| (name, shown(mark))).collect(),
             all_new: state.all_new,
+            ignored: state.ignored,
         })
     }
 }
@@ -45,7 +47,7 @@ mod tests {
     fn a_folder_without_a_repository_is_not_looked_at() {
         let folder = tempfile::tempdir().expect("a folder");
         let stop = AtomicBool::new(false);
-        assert_eq!(DiskRepositories.find(folder.path()), None);
+        assert_eq!(DiskRepositories.find(folder.path()), [] as [PathBuf; 0]);
         assert_eq!(DiskRepositories.look(folder.path(), &stop), None);
     }
 
@@ -68,13 +70,14 @@ mod tests {
         let room = tempfile::tempdir().expect("a folder");
         let folder = room.path().canonicalize().expect("its path");
         let mut init = std::process::Command::new("git");
-        init.args(["init", "-q", "-b", "main"])
+        oryn_core::git::freed(&mut init)
+            .args(["init", "-q", "-b", "main"])
             .current_dir(room.path());
         assert!(init.status().expect("Git").success());
         std::fs::write(folder.join("a"), "").expect("a file");
         let stop = AtomicBool::new(false);
         let found = DiskRepositories.find(&folder);
-        assert_eq!(found, Some(folder.join(".git")));
+        assert_eq!(found[0], folder.join(".git"));
         let state = DiskRepositories.look(&folder, &stop).expect("its state");
         assert_eq!(state.branch, "main");
         assert_eq!(state.marks.get("a"), Some(&GitMark::New));

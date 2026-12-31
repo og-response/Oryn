@@ -104,7 +104,9 @@ impl Columns {
     }
 
     pub fn opens_mut(&mut self) -> impl Iterator<Item = &mut Open> {
-        self.iter_mut().map(|column| &mut column.open)
+        let left = self.left.iter_mut().map(|(open, _)| open);
+        let columns = self.before.iter_mut().chain(&mut self.after);
+        columns.map(|column| &mut column.open).chain(left)
     }
 
     pub fn paths(&self) -> impl Iterator<Item = &str> {

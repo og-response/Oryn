@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::io::{BufRead, BufReader, Read};
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
@@ -17,6 +17,9 @@ const LONGEST: Duration = Duration::from_secs(10);
 const LOOK_AT_STOP: Duration = Duration::from_millis(25);
 const LONGEST_RECORD: u64 = 64 * 1024;
 const GIT: &str = ".git";
+const LONGEST_LINK: u64 = 16 * 1024;
+const MOST_REMOTES: usize = 4;
+const HAS_ONE_SPELLING: bool = cfg!(target_os = "macos");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mark {
@@ -45,14 +48,20 @@ pub struct FolderState {
     pub behind: u32,
     pub marks: HashMap<String, Mark>,
     pub all_new: bool,
+    pub ignored: HashSet<String>,
 }
 
 impl FolderState {
     pub fn with_both_spellings(mut self) -> FolderState {
-        let names = self.marks.iter().filter(|(name, _)| !name.is_ascii());
-        let names = names.map(|(name, mark)| (name.nfd().collect::<String>(), *mark));
-        let names: Vec<_> = names.collect();
-        self.marks.extend(names);
+        if HAS_ONE_SPELLING {
+            let other = |name: &str| name.nfd().collect::<String>();
+            let marks = self.marks.iter().filter(|(name, _)| !name.is_ascii());
+            let marks: Vec<_> = marks.map(|(name, mark)| (other(name), *mark)).collect();
+            self.marks.extend(marks);
+            let ignored = self.ignored.iter().filter(|name| !name.is_ascii());
+            let ignored: Vec<_> = ignored.map(|name| other(name)).collect();
+            self.ignored.extend(ignored);
+        }
         self
     }
 }
@@ -79,6 +88,39 @@ impl Repository {
         })
     }
 
+    pub fn places(&self) -> Vec<PathBuf> {
+        let common = short(&self.git.join("commondir"));
+        let common = common.map(|link| self.git.join(link.trim()));
+        let common = common.unwrap_or_else(|| self.git.clone());
+        let head = short(&self.git.join("HEAD")).unwrap_or_default();
+        let branch = head.trim().strip_prefix("ref: refs/heads/");
+        let group = branch.and_then(|branch| Path::new(branch).parent());
+        let group = group.unwrap_or(Path::new(""));
+        let refs = common.join("refs");
+        let remotes = refs.join("remotes");
+        let mut names: Vec<_> = std::fs::read_dir(&remotes)
+            .into_iter()
+            .flatten()
+            .filter_map(|remote| Some(remote.ok()?.path()))
+            .take(MOST_REMOTES)
+            .collect();
+        if names.is_empty() {
+            names.push(remotes);
+        }
+        let near = names.into_iter().filter_map(|remote| {
+            let place = remote.join(group);
+            let mut near = place.ancestors().take_while(|near| near.starts_with(&refs));
+            near.find(|near| near.is_dir()).map(Path::to_path_buf)
+        });
+        let mut places = vec![self.git.clone()];
+        for place in near {
+            if !places.contains(&place) {
+                places.push(place);
+            }
+        }
+        places
+    }
+
     pub fn state(&self, folder: &Path, stop: &AtomicBool) -> Option<FolderState> {
         let folder = folder.canonicalize().ok()?;
         let below = folder.strip_prefix(&self.top).ok()?;
@@ -86,41 +128,57 @@ impl Repository {
         let program = program()?;
         let until = Instant::now() + LONGEST;
         let filters = own_filters(program, &folder, until, stop)?;
-        let mut command = quiet(program, &folder);
-        for name in &filters {
-            for (part, value) in [("clean", ""), ("process", ""), ("required", "false")] {
-                command.args(["-c", &format!("filter.{name}.{part}={value}")]);
+        let mut ask = |ignored: &str| {
+            let mut command = quiet(program, &folder);
+            for name in &filters {
+                for (part, value) in [("clean", ""), ("process", ""), ("required", "false")] {
+                    command.args(["-c", &format!("filter.{name}.{part}={value}")]);
+                }
             }
+            command.args([
+                "status",
+                "--porcelain=v2",
+                "--branch",
+                "-z",
+                "--untracked-files=normal",
+                "--ignore-submodules=dirty",
+                "--no-renames",
+                ignored,
+                "--",
+                ".",
+            ]);
+            let code = read(command, until, stop, |record| reader.take(record))?;
+            (code == 0).then_some(reader.state.all_new)
+        };
+        if ask("--ignored=no")? {
+            ask("--ignored=traditional")?;
         }
-        command.args([
-            "status",
-            "--porcelain=v2",
-            "--branch",
-            "-z",
-            "--untracked-files=normal",
-            "--ignore-submodules=dirty",
-            "--no-renames",
-            "--",
-            ".",
-        ]);
-        let code = read(command, until, stop, |record| reader.take(record))?;
-        (code == 0).then_some(reader.state)
+        Some(reader.state)
     }
 }
 
 fn git_folder(top: &Path) -> Option<PathBuf> {
-    const LONGEST_LINK: u64 = 16 * 1024;
     let git = top.join(GIT);
     let facts = git.metadata().ok()?;
     if facts.is_dir() {
         return git.join("HEAD").exists().then_some(git);
     }
-    if !facts.is_file() || facts.len() > LONGEST_LINK {
-        return None;
-    }
-    let link = std::fs::read_to_string(git).ok()?;
+    let link = short(&git)?;
     let there = top.join(link.strip_prefix("gitdir:")?.trim());
     there.join("HEAD").exists().then_some(there)
+}
+
+fn short(file: &Path) -> Option<String> {
+    let facts = file.metadata().ok()?;
+    let is_short = facts.is_file() && facts.len() <= LONGEST_LINK;
+    is_short.then(|| std::fs::read_to_string(file).ok())?
+}
+
+fn in_one_spelling(path: &str) -> String {
+    match HAS_ONE_SPELLING {
+        true => path.nfc().collect(),
+        false => path.into(),
+    }
 }
 
 fn own_filters(
@@ -225,7 +283,7 @@ impl Reader {
             path.push('/');
         }
         Some(Reader {
-            below: path.nfc().collect(),
+            below: in_one_spelling(&path),
             state: FolderState::default(),
         })
     }
@@ -238,6 +296,7 @@ impl Reader {
         match kind {
             "#" => self.head(rest),
             "?" => self.mark(rest, Mark::New),
+            "!" => self.ignore(rest),
             "1" => {
                 if let Some(path) = after(7) {
                     self.mark(path, mark_of(rest));
@@ -274,8 +333,17 @@ impl Reader {
         }
     }
 
+    fn ignore(&mut self, path: &str) {
+        let path = in_one_spelling(path);
+        let name = path.strip_prefix(&self.below).unwrap_or_default();
+        let name = name.strip_suffix('/').unwrap_or(name);
+        if !name.is_empty() && !name.contains('/') {
+            self.state.ignored.insert(name.into());
+        }
+    }
+
     fn mark(&mut self, path: &str, mark: Mark) {
-        let path: String = path.nfc().collect();
+        let path = in_one_spelling(path);
         let Some(rest) = path.strip_prefix(&self.below) else {
             self.state.all_new |=
                 mark == Mark::New && path.ends_with('/') && self.below.starts_with(&path);

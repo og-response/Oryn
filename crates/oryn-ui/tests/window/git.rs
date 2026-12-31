@@ -1,7 +1,7 @@
 use organza::Role;
 use oryn_ui::{GitMark, GitState, Mode};
 
-use crate::stage::{COMMAND, Stage};
+use crate::stage::{COMMAND, Stage, folder};
 
 fn state(marks: &[(&str, GitMark)]) -> Option<GitState> {
     let marks = marks.iter().map(|(name, mark)| (name.to_string(), *mark));
@@ -62,6 +62,29 @@ fn all_files_of_a_new_folder_are_new() {
     assert_eq!(help(&stage, &name), "Git: deleted");
     let other = stage.tiles().remove(1);
     assert_eq!(help(&stage, &other), "Git: not tracked");
+    let git = GitState {
+        all_new: true,
+        ignored: [other.clone()].into(),
+        ..GitState::default()
+    };
+    set(&mut stage, "/home", Some(git));
+    assert_eq!(help(&stage, &other), "");
+    assert_eq!(help(&stage, &name), "Git: not tracked");
+}
+
+#[test]
+fn a_folder_that_is_just_left_hears_of_its_state() {
+    let name = Stage::new(Mode::List).tiles().pop().expect("a file");
+    let mut stage = Stage::new(Mode::Columns);
+    stage.window.visit("/home/Work");
+    stage.frame();
+    let request = stage.window.next_list().expect("a folder to list");
+    let listed = folder("/home/Work", &["x.txt".into()]);
+    let (ui, window) = (&mut stage.ui, &mut stage.window);
+    window.listed(ui, request.ticket, Ok(listed));
+    set(&mut stage, "/home", state(&[(&name, GitMark::Changed)]));
+    stage.settle();
+    assert_eq!(help(&stage, &name), "Git: changed");
 }
 
 #[test]

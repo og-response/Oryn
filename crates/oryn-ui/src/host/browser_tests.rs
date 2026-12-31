@@ -2600,14 +2600,14 @@ fn a_column_counts_as_a_folder_of_the_user_once_it_is_entered() {
 
 #[derive(Default)]
 struct FakeGit {
-    place: Mutex<Option<PathBuf>>,
+    places: Mutex<Vec<PathBuf>>,
     branch: Mutex<Option<String>>,
     looks: AtomicUsize,
 }
 
 impl Repositories for FakeGit {
-    fn find(&self, _: &Path) -> Option<PathBuf> {
-        self.place.lock().expect("a place").clone()
+    fn find(&self, _: &Path) -> Vec<PathBuf> {
+        self.places.lock().expect("the places").clone()
     }
 
     fn look(&self, _: &Path, _: &AtomicBool) -> Option<GitState> {
@@ -2622,7 +2622,7 @@ impl Repositories for FakeGit {
 
 #[test]
 fn a_repository_is_looked_at_with_its_folder_and_again_when_git_changes_it() {
-    let (room, [folder, place]) = folders("git", ["folder", "place"]);
+    let (room, [folder, place, refs]) = folders("git", ["folder", "place", "refs"]);
     let git = Arc::new(FakeGit::default());
     let set = |branch: &str| *git.branch.lock().expect("it") = Some(branch.into());
     set("one");
@@ -2634,14 +2634,26 @@ fn a_repository_is_looked_at_with_its_folder_and_again_when_git_changes_it() {
     assert!(!desk.shows("Git branch"));
     assert_eq!(git.looks.load(Ordering::Relaxed), 0);
 
-    *git.place.lock().expect("it") = Some(PathBuf::from(&place));
+    let go_to = |places: &[&String]| {
+        let places = places.iter().map(PathBuf::from).collect();
+        *git.places.lock().expect("it") = places;
+    };
+    go_to(&[&place]);
     std::fs::write(Path::new(&folder).join("new"), "").expect("a file");
     desk.wait_for("Git branch one");
     set("two");
     std::fs::write(Path::new(&place).join("HEAD"), "").expect("a file");
     desk.wait_for("Git branch two");
 
-    *git.place.lock().expect("it") = None;
+    set("three");
+    go_to(&[&refs]);
+    std::fs::write(Path::new(&folder).join("other"), "").expect("a file");
+    desk.wait_for("Git branch three");
+    set("four");
+    std::fs::write(Path::new(&refs).join("main"), "").expect("a file");
+    desk.wait_for("Git branch four");
+
+    go_to(&[]);
     std::fs::write(Path::new(&folder).join("more"), "").expect("a file");
     wait_until(&mut desk, "it is gone", |desk| !desk.shows("Git branch"));
     drop(room);

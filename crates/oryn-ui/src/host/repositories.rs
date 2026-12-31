@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -12,11 +12,13 @@ const REST: u32 = 9;
 const PAUSE: Duration = Duration::from_millis(100);
 const TOO_SLOW: Duration = Duration::from_secs(5);
 
+type Watches = Vec<(PathBuf, Watching)>;
+
 pub(super) struct Seen {
     path: String,
     stop: Arc<AtomicBool>,
-    found: bool,
-    watch: Option<Watching>,
+    places: Vec<PathBuf>,
+    watches: Watches,
     state: Option<GitState>,
     took: Duration,
 }
@@ -24,7 +26,7 @@ pub(super) struct Seen {
 struct Look {
     path: String,
     stop: Arc<AtomicBool>,
-    watch: Option<Watching>,
+    watches: Watches,
     busy: bool,
     again: bool,
     given_up: bool,
@@ -50,7 +52,7 @@ impl Looks {
             self.all.push(Look {
                 path: path.into(),
                 stop: Arc::default(),
-                watch: None,
+                watches: Vec::new(),
                 busy: false,
                 again: false,
                 given_up: false,
@@ -72,12 +74,10 @@ impl Looks {
         let look = looks.find(|look| Arc::ptr_eq(&look.stop, &seen.stop))?;
         look.busy = false;
         (look.ended, look.took) = (Some(Instant::now()), seen.took);
-        look.given_up = seen.found && seen.state.is_none() && seen.took > TOO_SLOW;
-        match seen.found {
-            true if seen.watch.is_some() => look.watch = seen.watch,
-            true => {}
-            false => look.watch = None,
-        }
+        look.given_up = seen.took > TOO_SLOW;
+        look.watches
+            .retain(|(place, _)| seen.places.contains(place));
+        look.watches.extend(seen.watches);
         if std::mem::take(&mut look.again) {
             look.begin(git, outbox);
         }
@@ -86,7 +86,8 @@ impl Looks {
 
     pub fn look_at_changed(&mut self, git: &Arc<dyn Repositories>, outbox: &Outbox) {
         for look in &mut self.all {
-            if look.watch.as_ref().is_some_and(Watching::take) {
+            let changes = look.watches.iter().filter(|(_, watch)| watch.take());
+            if changes.count() > 0 {
                 look.begin(git, outbox);
             }
         }
@@ -119,18 +120,32 @@ impl Look {
                 .saturating_sub(ended.elapsed())
         });
         let (path, stop, git) = (self.path.clone(), self.stop.clone(), git.clone());
-        let watched = self.watch.is_some();
+        let watched: Vec<_> = self
+            .watches
+            .iter()
+            .map(|(place, _)| place.clone())
+            .collect();
         outbox.start(move |outbox| {
             pause(rest, &stop);
             let folder = Path::new(&path);
-            let found = git.find(folder).filter(|_| !stop.load(Ordering::Relaxed));
-            let watch = found.as_ref().filter(|_| !watched);
-            let watch = watch.and_then(|place| Watching::new(place, outbox.wake));
+            let places = match stop.load(Ordering::Relaxed) {
+                true => Vec::new(),
+                false => git.find(folder),
+            };
+            let new = places.iter().filter(|place| !watched.contains(place));
+            let watches = new.filter_map(|place| {
+                let watch = Watching::new(place, outbox.wake)?;
+                Some((place.clone(), watch))
+            });
+            let watches = watches.collect();
             let begun = Instant::now();
-            let state = found.as_ref().and_then(|_| git.look(folder, &stop));
+            let state = match places.is_empty() {
+                true => None,
+                false => git.look(folder, &stop),
+            };
             Answer::Git(Seen {
-                found: found.is_some(),
-                watch,
+                places,
+                watches,
                 state,
                 took: begun.elapsed(),
                 path,
