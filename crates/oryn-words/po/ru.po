@@ -3459,6 +3459,14 @@ msgid "Before files are deleted for good, Oryn always asks."
 msgstr "Перед удалением навсегда Oryn всегда спрашивает."
 
 #: crates/oryn-ui/src/settings_panel.rs
+msgid "Open folders while dragging"
+msgstr "Открывать папки при перетаскивании"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "When files are held over a folder, so that they can go into one inside it."
+msgstr "Когда файлы держат над папкой, чтобы положить их в папку внутри неё."
+
+#: crates/oryn-ui/src/settings_panel.rs
 msgid "Look for updates"
 msgstr "Проверять обновления"
 
@@ -3817,6 +3825,18 @@ msgstr "по {size}"
 #: crates/oryn-ui/src/spares.rs
 msgid "In this folder"
 msgstr "В этой папке"
+
+#: crates/oryn-ui/src/spring.rs
+msgid "After 0.4 seconds"
+msgstr "Через 0,4 секунды"
+
+#: crates/oryn-ui/src/spring.rs
+msgid "After 0.7 seconds"
+msgstr "Через 0,7 секунды"
+
+#: crates/oryn-ui/src/spring.rs
+msgid "After 1.2 seconds"
+msgstr "Через 1,2 секунды"
 
 #: crates/oryn-ui/src/status.rs
 msgid "Clear"

@@ -1056,6 +1056,7 @@ impl Window {
                 let index = self.pane.files.tiles.tile_at(tile, press.local);
                 self.press(ui, index, press, held);
             }
+            Message::Grab => self.grab(),
             Message::Release => self.release(ui),
             Message::Carry(at) => self.carry(ui, at),
             Message::CarryOut => self.carry_out(ui),
@@ -1670,7 +1671,7 @@ impl App for Window {
         if std::mem::take(&mut self.tabs_moved) {
             self.parts.header.strip.reveal(ui, self.pane.current);
         }
-        self.show_carry(ui);
+        self.show_carry(ui, info.time);
         self.parts.kit.captions.show(ui, ui.window_maximized());
     }
 

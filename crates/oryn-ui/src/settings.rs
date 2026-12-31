@@ -1,6 +1,7 @@
 use oryn_words::{Language, later};
 
 use crate::sidebar::SideGroup;
+use crate::spring::Spring;
 use crate::theme::{Accent, Theme};
 use crate::view::FoldersFirst;
 
@@ -16,6 +17,7 @@ pub struct Settings {
     pub scale: Scale,
     pub folders: FoldersFirst,
     pub removal: Removal,
+    pub spring: Spring,
     pub hidden_groups: Vec<SideGroup>,
     /// Whether Oryn looks for updates. None when it cannot, whatever the user
     /// would choose, as with the environment variable `ORYN_NO_UPDATE_CHECK`.
@@ -54,6 +56,7 @@ impl Settings {
             Setting::Scale(scale) => self.scale = *scale,
             Setting::Folders(folders) => self.folders = *folders,
             Setting::Removal(removal) => self.removal = *removal,
+            Setting::Spring(spring) => self.spring = *spring,
             Setting::Group(group, shown) => {
                 self.hidden_groups.retain(|hidden| hidden != group);
                 if !shown {
@@ -174,6 +177,7 @@ pub enum Setting {
     Scale(Scale),
     Folders(FoldersFirst),
     Removal(Removal),
+    Spring(Spring),
     Group(SideGroup, bool),
     Updates(bool),
     Compare(Comparer),

@@ -89,6 +89,7 @@ pub(crate) enum Message {
         press: PressEvent,
         held: bool,
     },
+    Grab,
     /// The button was let go where it was pressed.
     Release,
     /// The files that a press took hold of are dragged, and are here now.
@@ -309,7 +310,8 @@ impl Message {
     pub fn is_new(&self) -> bool {
         !matches!(
             self,
-            Message::Release
+            Message::Grab
+                | Message::Release
                 | Message::Carry(_)
                 | Message::CarryOut
                 | Message::Over(_)

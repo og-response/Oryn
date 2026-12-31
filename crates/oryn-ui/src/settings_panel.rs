@@ -14,6 +14,7 @@ use crate::kit::{Kit, SMALL, Switch, at, show};
 use crate::message::Message;
 use crate::settings::{Comparer, Removal, Scale, Setting, Settings, ToolbarPlace, Turn};
 use crate::sidebar::SideGroup;
+use crate::spring::Spring;
 use crate::system::trash;
 use crate::theme::{Accent, Theme};
 use crate::view::FoldersFirst;
@@ -42,6 +43,10 @@ const FOLDERS_CHOICES: [(&str, FoldersFirst); 3] = [
 
 const REMOVAL: &str = later!("When you delete files");
 const REMOVAL_ABOUT: &str = later!("Before files are deleted for good, Oryn always asks.");
+
+const SPRING: &str = later!("Open folders while dragging");
+const SPRING_ABOUT: &str =
+    later!("When files are held over a folder, so that they can go into one inside it.");
 
 const UPDATES: &str = later!("Look for updates");
 const UPDATES_ON: &str = later!("When Oryn starts, and every four hours while it is open.");
@@ -142,6 +147,7 @@ pub(crate) struct SettingsPanel {
     scale: Choice<Scale>,
     folders: Choice<FoldersFirst>,
     removal: Choice<Removal>,
+    spring: Choice<Spring>,
     compare: Compare,
     position: Choice<ToolbarPlace>,
     switches: Vec<(Turn, Switch)>,
@@ -174,6 +180,7 @@ impl SettingsPanel {
             scale: Choice::default(),
             folders: Choice::default(),
             removal: Choice::default(),
+            spring: Choice::default(),
             compare: Compare::default(),
             position: Choice::default(),
             switches: Vec::new(),
@@ -293,6 +300,7 @@ impl SettingsPanel {
                     .child(self.folders.el()),
                 option(kit, translated(REMOVAL), translated(REMOVAL_ABOUT))
                     .child(self.removal.el()),
+                option(kit, translated(SPRING), translated(SPRING_ABOUT)).child(self.spring.el()),
                 self.switch(kit, Turn::FolderSizes, FOLDER_SIZES, FOLDER_SIZES_ABOUT),
             ],
             Section::Bars => {
@@ -473,6 +481,14 @@ impl SettingsPanel {
             settings.removal,
             menu(REMOVAL, REMOVAL_ABOUT, 236.),
             |removal| Message::Set(Setting::Removal(removal)),
+        );
+        self.spring.show(
+            ui,
+            &self.kit,
+            &Spring::ALL.map(|(name, spring)| (translated(name), spring)),
+            settings.spring,
+            menu(SPRING, SPRING_ABOUT, 200.),
+            |spring| Message::Set(Setting::Spring(spring)),
         );
     }
 
