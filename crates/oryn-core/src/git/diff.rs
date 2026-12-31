@@ -35,12 +35,22 @@ pub struct Diff {
 
 impl Repository {
     pub fn diff(&self, path: &str, first: bool, stop: &AtomicBool) -> Result<Diff, Trouble> {
+        let what = if first { "--cached" } else { "HEAD" };
+        self.changed(&["diff", "--no-renames", what], &[path], stop)
+    }
+
+    pub(super) fn changed(
+        &self,
+        args: &[&str],
+        paths: &[&str],
+        stop: &AtomicBool,
+    ) -> Result<Diff, Trouble> {
         let look = Look::new(&self.top, stop).ok_or(Trouble::Unread)?;
         let mut command = look.command();
-        command.args(["diff", "--no-color", "--no-ext-diff", "--no-textconv"]);
-        command.args(["--no-renames", "--ignore-submodules=dirty"]);
-        command.arg(if first { "--cached" } else { "HEAD" });
-        command.args(["--", path]);
+        command.args(args);
+        command.args(["--no-color", "--no-ext-diff", "--no-textconv"]);
+        command.arg("--ignore-submodules=dirty");
+        command.arg("--").args(paths);
         let mut reader = Reader::default();
         let code = look.read(command, |out| reader.read(out));
         match code {

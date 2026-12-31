@@ -10,11 +10,13 @@ mod contents;
 mod delete;
 mod details;
 mod dialog;
+mod diff;
 mod files;
 mod folder;
 mod format;
 mod git;
 mod header;
+mod history;
 pub mod host;
 mod icons;
 mod kind;
@@ -71,7 +73,8 @@ pub use contents::{
 pub use folder::{Crumb, Folder, Place};
 pub use format::items;
 pub use git::{
-    DiffKind, DiffLine, GitAct, GitChanges, GitDiff, GitFile, GitHead, GitMark, GitState,
+    DiffKind, DiffLine, GitAct, GitChanges, GitCommit, GitDiff, GitFile, GitHead, GitLines,
+    GitMark, GitPast, GitState, PastAct,
 };
 pub use kind::archive_stem;
 pub use oryn_words::Language;

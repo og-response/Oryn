@@ -26,8 +26,12 @@ pub(super) struct Look<'a> {
 
 impl<'a> Look<'a> {
     pub fn new(folder: &Path, stop: &'a AtomicBool) -> Option<Look<'a>> {
+        Look::within(LONGEST, folder, stop)
+    }
+
+    pub fn within(time: Duration, folder: &Path, stop: &'a AtomicBool) -> Option<Look<'a>> {
         let program = program()?;
-        let until = Instant::now() + LONGEST;
+        let until = Instant::now() + time;
         Some(Look {
             program,
             folder: folder.into(),

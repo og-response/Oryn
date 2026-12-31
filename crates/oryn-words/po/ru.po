@@ -785,18 +785,6 @@ msgid "Close"
 msgstr "Закрыть"
 
 #: crates/oryn-ui/src/changes.rs
-msgid "This file is no text"
-msgstr "Это не текстовый файл"
-
-#: crates/oryn-ui/src/changes.rs
-msgid "There is nothing to show"
-msgstr "Показывать нечего"
-
-#: crates/oryn-ui/src/changes.rs
-msgid "Only the start is shown"
-msgstr "Показано только начало"
-
-#: crates/oryn-ui/src/changes.rs
 msgid "Committed"
 msgstr "Коммит сделан"
 
@@ -907,14 +895,6 @@ msgstr "Переместить «{name}» в Корзину"
 #: crates/oryn-ui/src/changes.rs
 msgid "Discard the changes in “{name}”"
 msgstr "Отменить правки в «{name}»"
-
-#: crates/oryn-ui/src/changes.rs
-msgid "Added: {line}"
-msgstr "Добавлено: {line}"
-
-#: crates/oryn-ui/src/changes.rs
-msgid "Removed: {line}"
-msgstr "Удалено: {line}"
 
 #: crates/oryn-ui/src/clash.rs
 msgid "Keep both"
@@ -1154,6 +1134,10 @@ msgstr "Место на диске…"
 #: crates/oryn-ui/src/commands.rs
 msgid "Compare folders…"
 msgstr "Сравнить папки…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "History of the file…"
+msgstr "История файла…"
 
 #: crates/oryn-ui/src/commands.rs
 msgid "Git…"
@@ -1521,6 +1505,26 @@ msgstr "Программа завершится вместе с Oryn."
 msgid "Quit"
 msgstr "Выйти"
 
+#: crates/oryn-ui/src/diff.rs
+msgid "This file is no text"
+msgstr "Это не текстовый файл"
+
+#: crates/oryn-ui/src/diff.rs
+msgid "There is nothing to show"
+msgstr "Показывать нечего"
+
+#: crates/oryn-ui/src/diff.rs
+msgid "Only the start is shown"
+msgstr "Показано только начало"
+
+#: crates/oryn-ui/src/diff.rs
+msgid "Added: {line}"
+msgstr "Добавлено: {line}"
+
+#: crates/oryn-ui/src/diff.rs
+msgid "Removed: {line}"
+msgstr "Удалено: {line}"
+
 #: crates/oryn-ui/src/files.rs
 msgid "Name"
 msgstr "Имя"
@@ -1685,6 +1689,37 @@ msgid_plural "{count} commits to pull"
 msgstr[0] "{count} коммит нужно получить"
 msgstr[1] "{count} коммита нужно получить"
 msgstr[2] "{count} коммитов нужно получить"
+
+#: crates/oryn-ui/src/history.rs
+msgid "History of “{name}”"
+msgstr "История «{name}»"
+
+#: crates/oryn-ui/src/history.rs
+msgid "Show"
+msgstr "Показать"
+
+#: crates/oryn-ui/src/history.rs
+msgid "Not committed yet"
+msgstr "Ещё не в коммите"
+
+#: crates/oryn-ui/src/history.rs
+msgid "Commits"
+msgstr "Коммиты"
+
+#: crates/oryn-ui/src/history.rs
+msgid "Who wrote each line"
+msgstr "Кто писал строки"
+
+#: crates/oryn-ui/src/history.rs
+msgid "There is no commit of this file yet"
+msgstr "Коммитов с этим файлом ещё нет"
+
+#: crates/oryn-ui/src/history.rs
+msgid "{count} commit"
+msgid_plural "{count} commits"
+msgstr[0] "{count} коммит"
+msgstr[1] "{count} коммита"
+msgstr[2] "{count} коммитов"
 
 #: crates/oryn-ui/src/host/archives.rs
 msgid "This window does not work with archives"
@@ -2626,10 +2661,6 @@ msgstr "Дата"
 #: crates/oryn-ui/src/panels.rs
 msgid "Hide"
 msgstr "Скрыть"
-
-#: crates/oryn-ui/src/panels.rs
-msgid "Show"
-msgstr "Показать"
 
 #: crates/oryn-ui/src/panels.rs
 msgid "Icon size"
@@ -3894,3 +3925,7 @@ msgstr "Чтение…"
 #: crates/oryn-ui/src/window/utility.rs
 msgid "Open a folder to look in it"
 msgstr "Откройте папку, в которой нужно искать"
+
+#: crates/oryn-ui/src/window/utility.rs
+msgid "Select one file of a Git repository first"
+msgstr "Сначала выберите один файл из репозитория Git"
