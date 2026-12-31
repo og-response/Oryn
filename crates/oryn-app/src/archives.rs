@@ -474,7 +474,7 @@ mod tests {
             entry: None,
         };
         let tried = try_password(&locked, &password);
-        assert!(matches!(tried, Finding::Failed(_)), "{tried:?}");
+        assert!(matches!(tried, Finding::Failed(_)));
     }
 
     #[test]

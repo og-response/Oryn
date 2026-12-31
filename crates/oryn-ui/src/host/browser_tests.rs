@@ -2510,9 +2510,9 @@ impl Packed {
 }
 
 impl Desk {
-    fn answer(&mut self, password: &str) {
+    fn answer(&mut self, typed: &str) {
         self.wait_for("Enter the password");
-        self.ui.edit(EditCommand::Insert(password.into()));
+        self.ui.edit(EditCommand::Insert(typed.into()));
         self.ui.edit(EditCommand::Enter);
         self.frame();
     }
