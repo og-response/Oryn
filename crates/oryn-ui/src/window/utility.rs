@@ -4,7 +4,7 @@ use oryn_words::tr;
 use super::Window;
 use super::pane::Pane;
 use crate::dialog::Dialog;
-use crate::folder::{Open, Place};
+use crate::folder::{Open, Place, Travel};
 use crate::space::SpaceDialog;
 use crate::spares::{SparesDialog, What};
 use crate::sums::{CheckDialog, SumsDialog, is_sum_list};
@@ -136,8 +136,13 @@ impl Window {
             }
             Then::Show { folder, name } => {
                 self.close_dialog(ui);
-                self.go_to(ui, Place::At(folder.to_string_lossy().into()));
-                self.pane.tab_mut().picks = name;
+                let folder = Place::At(folder.to_string_lossy().into());
+                if name.is_some() {
+                    self.ask_for(folder, Travel::To);
+                    self.pane.tab_mut().picks = name;
+                } else {
+                    self.go_to(ui, folder);
+                }
                 self.ask_next(ui);
             }
         }

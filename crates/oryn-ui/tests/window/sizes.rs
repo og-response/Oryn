@@ -409,3 +409,27 @@ fn the_first_folder_that_is_made_in_a_folder_is_counted_too() {
     stage.change("/home/Flat", |names| names.insert(0, "New/".into()));
     assert_eq!(paths(&stage.work_for()), ["/home/Flat/New"]);
 }
+
+#[test]
+fn a_file_is_selected_in_a_folder_that_has_a_column_already() {
+    let mut stage = Stage::new(Mode::Columns);
+    stage.click("Photos");
+    stage.settle();
+    let job = stage.weigh();
+    stage.bring(&job, [space()]);
+    stage.press_row("Photos");
+    let inner = stage.work_for();
+    let photos = Space {
+        portions: vec![portion("two.jpg", false, weight(500, 1))],
+        whole: weight(500, 1),
+        disk: None,
+    };
+    stage.bring(&inner, [Finding::Space(photos)]);
+    stage.press_row("two.jpg");
+    stage.settle();
+    assert_eq!(stage.window.path(), Some("/home/Photos"));
+    let list = stage.node(Role::List, "Photos").expect("its column");
+    let selected = stage.tiles_in(&list).into_iter().filter(|n| n.selected);
+    let selected: Vec<_> = selected.map(|n| n.label).collect();
+    assert_eq!(selected, ["two.jpg"]);
+}
