@@ -177,8 +177,8 @@ impl Window {
     }
 
     /// Opens the question of the host unless another dialog is open.
-    fn ask_next(&mut self, ui: &mut Ui) {
-        if self.has_dialog() {
+    pub(super) fn ask_next(&mut self, ui: &mut Ui) {
+        if self.has_dialog() || self.is_editing() {
             return;
         }
         if let Some(clashes) = self.jobs.clashes.take() {
@@ -204,13 +204,15 @@ impl Window {
         if self.close_quit(ui) {
             return self.ask_next(ui);
         }
-        if let Some(Dialog::Clash(_)) = self.close_dialog(ui) {
-            self.jobs.asked.push_back(Work::Settle(None));
+        match self.close_dialog(ui) {
+            Some(Dialog::Clash(_)) => self.jobs.asked.push_back(Work::Settle(None)),
+            Some(Dialog::Unsaved(_)) => self.keep_editing(ui),
+            _ => {}
         }
         self.ask_next(ui);
     }
 
-    fn close_dialog(&mut self, ui: &mut Ui) -> Option<Dialog> {
+    pub(super) fn close_dialog(&mut self, ui: &mut Ui) -> Option<Dialog> {
         let dialog = self.jobs.dialog.take()?;
         ui.close_overlay(dialog.node());
         Some(dialog)
@@ -575,6 +577,11 @@ impl Window {
             return self.jobs.asked.push_back(Work::Quit);
         }
         let work = match &mut self.jobs.dialog {
+            Some(Dialog::Unsaved(dialog)) => {
+                let question = dialog.question;
+                self.close_dialog(ui);
+                return self.answer_unsaved(ui, question);
+            }
             Some(Dialog::Name(dialog)) => dialog.work(ui),
             Some(Dialog::Rename(dialog)) => dialog.work(),
             Some(Dialog::Pack(dialog)) => dialog.work(ui).map(Some),

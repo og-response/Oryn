@@ -54,6 +54,7 @@ F3 or Ctrl+Y, or Quick View in the menu of a file, shows what is in the selected
 
 - The arrows go to the next file and to the one before, and select it. When several files are selected, they go through these, which stay selected.
 - Text and code have line numbers, and code has colours. Oryn finds out the encoding of a text by itself: UTF-8, UTF-16 or an older one such as Windows-1251.
+- E or the Edit button turns a text, code or the source of a Markdown page into a field to write in. Ctrl+S, or Cmd+S on a Mac, saves it, and Escape or Done ends it. Closing Quick View or the window with changes that are not saved asks first. The encoding and the line ends stay as they were, and a letter that the encoding does not have is named instead of written wrong. When another program changed the file in the meantime, Oryn asks before it replaces that. A save that fails, on a full disk for example, leaves the old file as it was. Only a text that is shown whole can be edited, up to 1 MB or 131 KB of a Markdown page, and not in an archive.
 - Pictures are fitted to the window and never enlarged. Their width and height in pixels stand at the top.
 - Markdown is shown as a page. Ctrl+R or R shows its source, and the page again. HTML in it is shown as it is written.
 - A PDF is shown page by page, and only the pages near the view are drawn. The line at the bottom says which page it is.
@@ -109,6 +110,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, the terminal, servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, the tools (find and replace, Git, comparing folders, duplicates, checksums, disk space and the rest), the command palette, all other settings, your own commands and keys, and making and changing tags. Quick View does not edit files yet.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, the terminal, servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, the tools (find and replace, Git, comparing folders, duplicates, checksums, disk space and the rest), the command palette, all other settings, your own commands and keys, and making and changing tags.
 
 Your settings, tags, favourites and saved servers stay on the disk.

@@ -1,9 +1,12 @@
+mod edit;
 mod film;
 mod pages;
 mod paper;
 mod sheets;
 mod sound;
 
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -13,6 +16,7 @@ use organza::{
     PointerButton, Role, Slot, Ui, VirtualList, div, rich_text, span, text,
 };
 use organza_markdown::{CodeColors, MarkdownStyle, markdown};
+use organza_widgets::CodeEditor;
 use oryn_words::tr;
 
 use crate::contents::{Contents, Line, Pages, Paragraph, Tone, Way, within};
@@ -20,7 +24,7 @@ use crate::format;
 use crate::icons::Glyph;
 use crate::kind::Kind;
 use crate::kit::{Kit, TEXT, at, line, show};
-use crate::message::{Message, Reach};
+use crate::message::{Edit, Message, Reach};
 use crate::symbol::{Frame, Symbol};
 use crate::system;
 use film::show as show_film;
@@ -56,6 +60,11 @@ pub(crate) struct QuickView {
     source: Slot,
     bytes: Slot,
     open: Slot,
+    edit: Slot,
+    save: Slot,
+    stop: Slot,
+    is_editing: Rc<Cell<bool>>,
+    panel: Slot,
     top: Slot,
     body: Slot,
     foot: Slot,
@@ -83,12 +92,15 @@ enum Shown {
     Pages(Box<PageViews>),
     Sound(Box<SoundView>),
     Film(Option<ImageId>),
+    Editor(CodeEditor),
 }
 
 impl QuickView {
     pub fn open(ui: &mut Ui, kit: &Kit) -> QuickView {
         let [panel, name, facts, source] = <[Slot; 4]>::default();
         let [bytes, open, top, body, foot] = <[Slot; 5]>::default();
+        let [edit, save, stop] = <[Slot; 3]>::default();
+        let is_editing = Rc::new(Cell::new(false));
         let button = |label: &str, key: &str, message| {
             kit.text_button(label, &system::key(key), message)
                 .text_color(kit.colors.muted)
@@ -122,6 +134,21 @@ impl QuickView {
                     .hidden(),
             )
             .child(button(tr!("Bytes"), "tab", Message::QuickWay(Way::Bytes)).slot(&bytes))
+            .child(
+                button(tr!("Edit"), "e", Message::QuickEdit(Edit::Begin))
+                    .slot(&edit)
+                    .hidden(),
+            )
+            .child(
+                button(tr!("Save"), "cmd-s", Message::QuickEdit(Edit::Save))
+                    .slot(&save)
+                    .hidden(),
+            )
+            .child(
+                button(tr!("Done"), "escape", Message::QuickEdit(Edit::Stop))
+                    .slot(&stop)
+                    .hidden(),
+            )
             .child(button(tr!("Open"), "cmd-o", Message::QuickOpen).slot(&open))
             .child(kit.icon_button(Glyph::Close, 14., tr!("Close"), Message::CloseQuickView));
         let foot_el = line("")
@@ -133,7 +160,7 @@ impl QuickView {
             .border_color(kit.colors.line)
             .text_color(kit.colors.muted)
             .hidden();
-        let inbox = kit.inbox.clone();
+        let (inbox, edits) = (kit.inbox.clone(), is_editing.clone());
         let el = kit
             .panel(tr!("Quick View"), 12.)
             .slot(&panel)
@@ -144,7 +171,11 @@ impl QuickView {
             .flex_col()
             .overflow_hidden()
             .on_key(move |ui, _, key| {
-                let message = for_key(key);
+                let message = if edits.get() {
+                    for_edit_key(key)
+                } else {
+                    for_key(key)
+                };
                 message.inspect(|m| inbox.send(ui, m.clone())).is_some()
             })
             .child(head)
@@ -194,6 +225,11 @@ impl QuickView {
             source,
             bytes,
             open,
+            edit,
+            save,
+            stop,
+            is_editing,
+            panel,
             top,
             body,
             foot,
@@ -243,15 +279,68 @@ impl QuickView {
             ui.clear_children(at(part));
         }
         show(ui, at(&self.top), Display::Block, false);
+        self.complain(ui, None);
         ui.scroll_to(at(&self.body), 0.);
         ui.scroll_to_x(at(&self.body), 0.);
-        self.note(ui, None);
     }
 
     pub fn name(&self, ui: &mut Ui, name: &str, facts: &str) {
         ui.set_text(at(&self.name), name);
         ui.set_text(at(&self.facts), facts);
         show(ui, at(&self.open), Display::Flex, true);
+    }
+
+    pub fn name_facts(&self, ui: &mut Ui, facts: &str) {
+        ui.set_text(at(&self.facts), facts);
+    }
+
+    pub fn offer_edit(&self, ui: &mut Ui, offered: bool) {
+        show(ui, at(&self.edit), Display::Flex, offered);
+    }
+
+    pub fn complain(&self, ui: &mut Ui, why: Option<&str>) {
+        self.note(ui, why);
+        let colors = &self.kit.colors;
+        let color = why.map_or(colors.muted, |_| colors.danger);
+        ui.set_text_color(at(&self.foot), color);
+    }
+
+    pub fn edit(&mut self, ui: &mut Ui, name: &str, text: &str) {
+        let body = at(&self.body);
+        let line = match &self.shown {
+            Shown::Lines { list, lines, .. } => edit::first_line(ui, body, list, lines),
+            _ => 0,
+        };
+        self.clear(ui);
+        let editor = edit::editor(&self.kit, &self.style, name, text);
+        ui.append(body, edit::page(&editor));
+        self.show_editing(ui, true);
+        editor.focus(ui);
+        edit::go_to_line(ui, &editor, line);
+        self.shown = Shown::Editor(editor);
+    }
+
+    pub fn typed_text(&self) -> Option<String> {
+        match &self.shown {
+            Shown::Editor(editor) => Some(editor.text()),
+            _ => None,
+        }
+    }
+
+    pub fn stop_edit(&mut self, ui: &mut Ui) {
+        self.clear(ui);
+        self.show_editing(ui, false);
+        ui.focus(at(&self.panel));
+    }
+
+    fn show_editing(&self, ui: &mut Ui, on: bool) {
+        self.is_editing.set(on);
+        for button in [&self.save, &self.stop] {
+            show(ui, at(button), Display::Flex, on);
+        }
+        for button in [&self.source, &self.bytes, &self.edit, &self.open] {
+            show(ui, at(button), Display::Flex, false);
+        }
     }
 
     pub fn mark(&self, ui: &mut Ui, way: Way, source: bool, bytes: bool) {
@@ -546,6 +635,16 @@ fn color(kit: &Kit, colors: &CodeColors, tone: Tone) -> Option<Color> {
     }
 }
 
+fn for_edit_key(key: &Key) -> Option<Message> {
+    let edit = match key.name.to_lowercase().as_str() {
+        _ if key.option || key.control || key.shift => return None,
+        "s" if key.command => Edit::Save,
+        "escape" if !key.command => Edit::Stop,
+        _ => return None,
+    };
+    Some(Message::QuickEdit(edit))
+}
+
 fn for_key(key: &Key) -> Option<Message> {
     let name = key.name.as_str();
     if key.option || key.control {
@@ -576,6 +675,7 @@ fn for_key(key: &Key) -> Option<Message> {
         "space" => Some(Message::Quick(Act::Play)),
         "tab" => Some(Message::QuickWay(Way::Bytes)),
         "r" => Some(Message::QuickWay(Way::Source)),
+        "e" => Some(Message::QuickEdit(Edit::Begin)),
         "f3" => Some(Message::CloseQuickView),
         _ => None,
     }

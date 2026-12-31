@@ -2,6 +2,7 @@
 //! the parts that show what changed.
 
 mod carry;
+mod edit;
 mod jobs;
 mod pane;
 mod path;
@@ -43,6 +44,7 @@ use crate::tools;
 use crate::view::{FileView, ICON, OtherPane, View};
 use crate::work::Work;
 use carry::Carry;
+use edit::Then;
 use jobs::Jobs;
 use pane::{Pane, Pick};
 use path::TypedPath;
@@ -963,12 +965,13 @@ impl Window {
             Message::TakeIn { goal, files } => self.take_in(ui, &goal, files),
             Message::Step { step, extend } => self.step(ui, step, extend),
             Message::QuickView => self.open_quick(ui),
-            Message::CloseQuickView => self.close_quick(ui),
+            Message::CloseQuickView => self.leave_edit(ui, Then::Close),
             Message::QuickStep { forward } => self.quick_step(ui, forward),
             Message::QuickWay(way) => self.quick_way(ui, way),
             Message::QuickScroll(reach) => self.quick_scroll(ui, reach),
             Message::QuickOpen => self.quick_open(ui),
             Message::Quick(act) => self.quick_act(ui, act),
+            Message::QuickEdit(edit) => self.quick_edit(ui, edit),
             Message::SelectAll => {
                 self.pane.select_all();
                 self.show_selection(ui);
@@ -1355,7 +1358,9 @@ impl Window {
     }
 
     fn show_folder(&mut self, ui: &mut Ui, arrival: Arrival) {
-        self.close_quick(ui);
+        if !self.is_editing() {
+            self.close_quick(ui);
+        }
         self.tabs_moved = true;
         self.show_around(ui);
         self.show_path(ui);

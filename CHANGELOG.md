@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Texts can be edited in Quick View again. E or the Edit button starts it, Ctrl+S or Cmd+S saves, and Escape ends it. The encoding and the line ends stay as they were, a file that another program changed is not replaced without asking, and a save that fails leaves the old file whole. (#505)
+- Closing the window asks first when a text is not saved, or while files are still being copied. Until now only Quit asked. (#505)
 - Quick View shows PDFs and office documents again. A PDF comes page by page, Word, PowerPoint, OpenDocument and RTF documents show their text, and Excel and OpenDocument sheets are tables. A file that is damaged, locked with a password or too large says so. (#503)
 - Quick View plays sound again, with its length and a slider, and shows a picture, the length and the size of a video, with a button that opens it. Sound never starts by itself, and ends when Quick View closes or goes to another file. (#504)
 - PDFs, documents and sound are read by a process of their own with a limit on its memory, so a damaged file, or one made to do harm, cannot end Oryn. (#503, #504)

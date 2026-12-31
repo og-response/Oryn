@@ -78,7 +78,7 @@ pub fn kind_of(path: &Path) -> Kind {
     }
 }
 
-const HEAD: u64 = 4096;
+pub(crate) const HEAD: u64 = 4096;
 
 pub fn looks_text(path: &Path) -> bool {
     let mut head = Vec::new();
@@ -96,7 +96,7 @@ pub fn whole_text(path: &Path) -> std::io::Result<Option<String>> {
     Ok(Some(decode(bytes)))
 }
 
-fn is_text(head: &[u8]) -> bool {
+pub(crate) fn is_text(head: &[u8]) -> bool {
     if Encoding::for_bom(head).is_some() {
         return true;
     }
@@ -149,6 +149,10 @@ fn decode(bytes: Vec<u8>) -> String {
         let text = guess(bytes).decode_without_bom_handling(bytes).0;
         text.into_owned()
     })
+}
+
+pub(crate) fn encoding(bytes: &[u8]) -> (&'static Encoding, usize) {
+    Encoding::for_bom(bytes).unwrap_or_else(|| (guess(bytes), 0))
 }
 
 fn guess(bytes: &[u8]) -> &'static Encoding {

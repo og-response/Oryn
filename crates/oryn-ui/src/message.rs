@@ -123,6 +123,7 @@ pub(crate) enum Message {
     /// Open the file in Quick View.
     QuickOpen,
     Quick(Act),
+    QuickEdit(Edit),
     /// Compare the two selected files.
     CompareFiles,
     /// Ask for the name of a new folder, or for new names for the selected files.
@@ -292,6 +293,15 @@ pub(crate) enum Step {
     PageDown,
     First,
     Last,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Edit {
+    Begin,
+    Typed,
+    Save,
+    Stop,
+    Discard,
 }
 
 /// How far a key scrolls Quick View.

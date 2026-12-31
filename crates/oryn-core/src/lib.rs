@@ -58,6 +58,7 @@ pub mod shown;
 pub mod split_join;
 pub mod spring;
 pub mod stats;
+pub mod text_file;
 pub mod thumbs;
 pub mod tools;
 pub mod trash_view;

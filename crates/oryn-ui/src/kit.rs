@@ -162,6 +162,9 @@ impl Kit {
 
     pub fn veil(&self, space: f32) -> El {
         let veil = div()
+            .absolute()
+            .left(0.)
+            .top(0.)
             .size_full()
             .p(space)
             .pt(self.captions.height().max(space))

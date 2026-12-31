@@ -20,6 +20,7 @@ use oryn_ui::{Hit, Search, Searched, Setting};
 use oryn_words::{Language, tr};
 
 use crate::archives::DiskArchives;
+use crate::draft;
 use crate::pictures::SavedPictures;
 use crate::properties::{examine, permit};
 use crate::read::Reader;
@@ -55,6 +56,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
         },
         set: Some(Box::new(set)),
         read: Some(reader()),
+        edit: Some(Arc::new(draft::open)),
         comparers: Some(Arc::new(|| names(&Places::here().programs()))),
         compare: Some(Arc::new(|files, with| {
             compare(files, &saved_comparer(with), Places::here)

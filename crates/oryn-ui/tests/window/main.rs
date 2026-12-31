@@ -1,6 +1,7 @@
 mod archives;
 mod documents;
 mod drag;
+mod edit;
 mod files;
 mod folders;
 mod header;

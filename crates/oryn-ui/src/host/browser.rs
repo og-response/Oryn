@@ -12,9 +12,10 @@ use crate::folder::{tag_at, tag_path};
 use crate::kind::is_app;
 use crate::system::{MAC, WINDOWS};
 use crate::{
-    Contents, Crumb, ExamineRequest, FileView, Folder, FoundPath, ListRequest, PageRequest,
-    PictureRequest, PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, Search, Searched,
-    Selected, Setting, Settings, SidebarPlace, Tag, Tags, Traits, View, Window, Work,
+    Contents, Crumb, EditRequest, EditTask, Edited, ExamineRequest, FileView, Folder, FoundPath,
+    ListRequest, PageRequest, PictureRequest, PictureTicket, Place, PlaceGroup, PlaceKind,
+    ReadRequest, Search, Searched, Selected, Setting, Settings, SidebarPlace, Tag, Tags, Traits,
+    View, Window, Work,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
@@ -28,8 +29,8 @@ use super::search::Running;
 use super::tagged::tagged;
 use super::work::{News, Task, Worker, why};
 use super::{
-    Archives, Compare, Examine, Find, FindComparers, KeepPictures, KeepTags, Look, Newer, Permit,
-    Pin, Read, Set, Start, note,
+    Archives, Compare, Edit, Examine, Find, FindComparers, KeepPictures, KeepTags, Look, Newer,
+    Permit, Pin, Read, Set, Start, note,
 };
 
 const READS: usize = 2;
@@ -50,6 +51,7 @@ enum Answer {
     Kept,
     Read(u32, Result<Contents, String>),
     Page(PageRequest, Option<Image>),
+    Edited(u32, Result<Edited, String>),
     Found(u32, Result<FoundPath, String>),
     Examined(u32, Result<Traits, String>),
     Searched(u32, Option<Searched>),
@@ -139,6 +141,7 @@ pub struct Browser {
     pub pin: Option<Pin>,
     pub set: Option<Set>,
     pub read: Option<Read>,
+    pub edit: Option<Edit>,
     pub comparers: Option<FindComparers>,
     pub compare: Option<Compare>,
     pub examine: Option<Examine>,
@@ -192,6 +195,7 @@ impl Browser {
             pin: None,
             set: None,
             read: None,
+            edit: None,
             comparers: None,
             compare: None,
             examine: None,
@@ -228,6 +232,7 @@ impl Browser {
         self.pin = start.pin;
         self.set = start.set;
         self.read = start.read;
+        self.edit = start.edit;
         self.comparers = start.comparers;
         self.compare = start.compare;
         self.examine = start.examine;
@@ -472,6 +477,7 @@ impl Browser {
             Work::Set(setting) => return self.set(ui, setting),
             Work::Update => return self.go_on_with_update(ui),
             Work::Quit => return self.leaves = Some(Leave::Quit),
+            Work::Leave => return self.leave(ui),
         };
         self.start(task);
     }
@@ -716,6 +722,32 @@ impl Browser {
         });
     }
 
+    fn edit(&self, request: EditRequest) {
+        let edit = self.edit.clone();
+        self.outbox.start(move |_| {
+            let done = match (request.task, edit) {
+                (EditTask::Save { draft, text, over }, _) => {
+                    draft.save(&text, over).map(Edited::Saved)
+                }
+                (EditTask::Open { folder, file }, Some(edit)) => {
+                    let opened = edit(&Path::new(&folder).join(file));
+                    opened.map(|(draft, text)| Edited::Opened(draft, text))
+                }
+                (EditTask::Open { .. }, None) => {
+                    Err(tr!("This window does not change files").into())
+                }
+            };
+            Answer::Edited(request.ticket, done)
+        });
+    }
+
+    fn leave(&mut self, ui: &mut Ui) {
+        if !self.is_busy() || !self.window.ask_to_quit(ui) {
+            self.leaves = Some(Leave::Quit);
+            ui.request_frame();
+        }
+    }
+
     fn draw(&mut self, request: PageRequest) {
         self.drawing = true;
         self.outbox.start(move |_| {
@@ -777,6 +809,7 @@ impl Browser {
                 self.drawing = false;
                 self.window.page_drawn(ui, &request, image);
             }
+            Answer::Edited(ticket, done) => self.window.edited(ui, ticket, done),
             Answer::Found(ticket, found) => self.window.found(ui, ticket, found),
             Answer::Examined(ticket, found) => self.window.examined(ui, ticket, found),
             Answer::Closed(words) | Answer::Compared(words) => self.window.say(ui, words),
@@ -868,6 +901,9 @@ impl App for Browser {
         {
             self.read(request);
         }
+        if let Some(request) = self.window.next_edit() {
+            self.edit(request);
+        }
         if !self.drawing
             && let Some(request) = self.window.next_page(ui)
         {
@@ -877,7 +913,7 @@ impl App for Browser {
 
     fn key(&mut self, ui: &mut Ui, key: &Key) -> bool {
         if is_quit(key) {
-            if self.is_busy() && self.window.ask_to_quit(ui) {
+            if !self.may_close(ui) {
                 return true;
             }
             if !MAC {
@@ -887,6 +923,10 @@ impl App for Browser {
             }
         }
         self.window.key(ui, key)
+    }
+
+    fn may_close(&mut self, ui: &mut Ui) -> bool {
+        self.window.may_leave(ui) && !(self.is_busy() && self.window.ask_to_quit(ui))
     }
 
     fn closing(&mut self, _: &mut Ui) {

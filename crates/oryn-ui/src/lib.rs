@@ -43,13 +43,14 @@ mod title_bar;
 mod toolbar;
 mod tools;
 mod troubles;
+mod unsaved;
 mod view;
 mod window;
 mod work;
 
 pub use contents::{
-    Contents, Film, Found, Heard, Line, PageRequest, Pages, Paragraph, Player, ReadRequest, Sheet,
-    Sound, Tone, Way,
+    Contents, Draft, EditRequest, EditTask, Edited, Film, Found, Heard, Line, PageRequest, Pages,
+    Paragraph, Player, ReadRequest, Saved, Sheet, Sound, Tone, Way,
 };
 pub use folder::{Crumb, Folder, Place};
 pub use format::items;

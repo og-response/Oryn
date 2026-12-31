@@ -397,6 +397,34 @@ msgstr "Для этого архива нужен пароль."
 msgid "“{file}” needs a password."
 msgstr "Для «{file}» нужен пароль."
 
+#: crates/oryn-core/src/text_file.rs
+msgid "This is not a file that can be changed here"
+msgstr "Этот объект нельзя изменить здесь"
+
+#: crates/oryn-core/src/text_file.rs
+msgid "This file is too long to be changed here"
+msgstr "Этот файл слишком большой, чтобы менять его здесь"
+
+#: crates/oryn-core/src/text_file.rs
+msgid "This file has bytes that are no text, so it cannot be changed here"
+msgstr "В этом файле есть байты, которые не являются текстом, поэтому менять его здесь нельзя"
+
+#: crates/oryn-core/src/text_file.rs
+msgid "“{letter}” cannot be written in {encoding}, the encoding of this file"
+msgstr "Символ «{letter}» нельзя записать в кодировке этого файла ({encoding})"
+
+#: crates/oryn-core/src/text_file.rs
+msgid "Writing stopped halfway, and the file is damaged now. The text here is whole. {why}"
+msgstr "Запись прервалась на середине, и файл теперь повреждён. Текст здесь цел. {why}"
+
+#: crates/oryn-core/src/text_file.rs
+msgid "This file is read-only"
+msgstr "Этот файл доступен только для чтения"
+
+#: crates/oryn-core/src/text_file.rs
+msgid "There is no room left on the disk"
+msgstr "На диске не осталось места"
+
 #: crates/oryn-core/src/tools/filter.rs
 msgid "The first size is bigger than the second."
 msgstr "Первый размер больше второго."
@@ -1065,6 +1093,10 @@ msgstr "Сравнение двух файлов"
 #: crates/oryn-ui/src/host/browser.rs
 msgid "This window does not read files"
 msgstr "Это окно не читает файлы"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "This window does not change files"
+msgstr "Это окно не изменяет файлы"
 
 #: crates/oryn-ui/src/host/browser.rs
 msgid "This window knows no more about files"
@@ -1960,6 +1992,18 @@ msgid "Bytes"
 msgstr "Байты"
 
 #: crates/oryn-ui/src/quick.rs
+msgid "Edit"
+msgstr "Править"
+
+#: crates/oryn-ui/src/quick.rs
+msgid "Save"
+msgstr "Сохранить"
+
+#: crates/oryn-ui/src/quick.rs
+msgid "Done"
+msgstr "Готово"
+
+#: crates/oryn-ui/src/quick.rs
 msgid "{name} is not here any more"
 msgstr "«{name}» здесь больше нет"
 
@@ -2340,10 +2384,6 @@ msgid "Command"
 msgstr "Команда"
 
 #: crates/oryn-ui/src/settings.rs
-msgid "Save"
-msgstr "Сохранить"
-
-#: crates/oryn-ui/src/settings.rs
 msgid "Automatic"
 msgstr "Автоматически"
 
@@ -2506,6 +2546,30 @@ msgstr[2] "Проблемы с {count} объектами"
 msgid "The first {some} are listed"
 msgstr "Показаны первые {some}"
 
+#: crates/oryn-ui/src/unsaved.rs
+msgid "Save the changes to {name}?"
+msgstr "Сохранить изменения в «{name}»?"
+
+#: crates/oryn-ui/src/unsaved.rs
+msgid "What is not saved is lost."
+msgstr "Несохранённое будет потеряно."
+
+#: crates/oryn-ui/src/unsaved.rs
+msgid "Another program changed {name}"
+msgstr "Другая программа изменила «{name}»"
+
+#: crates/oryn-ui/src/unsaved.rs
+msgid "Saving now replaces what it wrote with the text that is here."
+msgstr "Если сохранить сейчас, то, что она записала, заменится текстом отсюда."
+
+#: crates/oryn-ui/src/unsaved.rs
+msgid "Saving now makes the file again."
+msgstr "Если сохранить сейчас, файл будет создан заново."
+
+#: crates/oryn-ui/src/unsaved.rs
+msgid "Do not save"
+msgstr "Не сохранять"
+
 #: crates/oryn-ui/src/view.rs
 msgctxt "rows"
 msgid "Compact"
@@ -2552,6 +2616,18 @@ msgstr "Переместить {what} в «{place}»"
 #: crates/oryn-ui/src/window/carry.rs
 msgid "Copy {what} to {place}"
 msgstr "Копировать {what} в «{place}»"
+
+#: crates/oryn-ui/src/window/edit.rs
+msgid "Not saved"
+msgstr "Не сохранено"
+
+#: crates/oryn-ui/src/window/edit.rs
+msgid "Saved"
+msgstr "Сохранено"
+
+#: crates/oryn-ui/src/window/edit.rs
+msgid "Saving…"
+msgstr "Сохранение…"
 
 #: crates/oryn-ui/src/window/jobs.rs
 msgid "This works in a folder, not in the results of a search. Show in Folder goes to the folder of a file"

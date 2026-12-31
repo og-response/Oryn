@@ -177,6 +177,7 @@ pub enum Work {
     ///
     /// [`Window::ask_to_quit`]: crate::Window::ask_to_quit
     Quit,
+    Leave,
 }
 
 impl Work {
@@ -207,7 +208,8 @@ impl Work {
             | Work::Stop
             | Work::Settle(_)
             | Work::Update
-            | Work::Quit => true,
+            | Work::Quit
+            | Work::Leave => true,
         }
     }
 }
