@@ -186,9 +186,9 @@ impl Browser {
         self.window.say(ui, words);
     }
 
-    pub(super) fn went_to(&self, folder: &str) {
+    pub(super) fn went_to(&self, folder: &Path) {
         if let Some(folders) = self.folders.clone() {
-            let folder = PathBuf::from(folder);
+            let folder = folder.to_path_buf();
             std::thread::spawn(move || folders.visited(&folder));
         }
     }

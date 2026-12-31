@@ -81,6 +81,8 @@ pub struct ListRequest {
     pub place: Place,
     /// Whether the folder is listed again only because it changed.
     pub again: bool,
+    /// Whether it is for a column beside the open folder.
+    pub beside: bool,
 }
 
 /// The folders that the host is still to list.
@@ -89,6 +91,7 @@ struct Lists {
     /// The number of the last listing or picture asked for.
     ticket: u32,
     waiting: VecDeque<ListRequest>,
+    entered: VecDeque<String>,
 }
 
 impl Lists {
@@ -101,6 +104,7 @@ impl Lists {
             ticket: self.ticket,
             place,
             again: false,
+            beside: false,
         });
     }
 
@@ -110,6 +114,7 @@ impl Lists {
             ticket: self.ticket,
             place,
             again,
+            beside: true,
         });
         self.ticket
     }
@@ -595,6 +600,12 @@ impl Window {
     /// The next folder to list.
     pub fn next_list(&mut self) -> Option<ListRequest> {
         self.lists.waiting.pop_front()
+    }
+
+    /// The next folder that the user went to and that is not listed for it, as its
+    /// column has it already.
+    pub fn next_entered(&mut self) -> Option<String> {
+        self.lists.entered.pop_front()
     }
 
     /// The next picture to make. Ask only when there is room to make it: what

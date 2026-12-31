@@ -2484,3 +2484,31 @@ fn a_utility_answers_in_its_dialog_and_one_that_breaks_says_so() {
     desk.wait_for("Something in Oryn went wrong");
     std::fs::remove_dir_all(root).expect("it goes");
 }
+
+#[test]
+fn a_column_counts_as_a_folder_of_the_user_once_it_is_entered() {
+    let (root, [folder]) = folders("often-columns", ["above/one"]);
+    let folder = PathBuf::from(folder);
+    std::fs::write(folder.join("first.txt"), "a").expect("a file");
+    let above = folder.parent().expect("the folder above");
+    let (mut desk, kept) = with_own(&[], &[]);
+    desk.press("cmd-3");
+    desk.browser.window.visit(above.to_string_lossy());
+    desk.wait_for("one");
+    desk.press("down");
+    desk.wait_for("first.txt");
+    desk.press("right");
+    let end = Instant::now() + Duration::from_secs(20);
+    let visits = || {
+        let mut visits = kept.visits.lock().unwrap().clone();
+        visits.retain(|visit| visit.starts_with(&root));
+        visits
+    };
+    while !visits().contains(&folder) {
+        assert!(Instant::now() < end, "it does not count");
+        thread::sleep(Duration::from_millis(2));
+        desk.frame();
+    }
+    assert_eq!(visits(), [above.to_path_buf(), folder.clone()]);
+    let _ = std::fs::remove_dir_all(root);
+}

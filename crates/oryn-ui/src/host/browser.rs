@@ -742,9 +742,10 @@ impl Browser {
                 (None, Some(folder)) => folder,
                 (None, None) => list(&path),
             };
+            let goes_there = !request.again && !request.beside;
             Answer::Listed {
                 ticket: request.ticket,
-                visit: !request.again && tag.is_none() && archive.is_none() && folder.is_ok(),
+                visit: goes_there && tag.is_none() && archive.is_none() && folder.is_ok(),
                 folder,
                 path: name,
                 watch,
@@ -837,7 +838,7 @@ impl Browser {
                 took,
             } => {
                 if visit {
-                    self.went_to(&path);
+                    self.went_to(Path::new(&path));
                 }
                 self.window.listed(ui, ticket, folder);
                 let read = Instant::now();
@@ -950,6 +951,9 @@ impl App for Browser {
         }
         while let Some(request) = self.window.next_list() {
             self.list(request);
+        }
+        while let Some(folder) = self.window.next_entered() {
+            self.went_to(Path::new(&folder));
         }
         while let Some(request) = self.window.next_examine() {
             self.examine(request);
