@@ -2,6 +2,10 @@
 
 Push a `v*` tag that matches the version in `Cargo.toml`. The Release workflow builds every package, signs the checksums and publishes the release.
 
+Before it builds anything, it runs the whole of the Rust app workflow on the tagged commit: lint, tests, packaging and `cargo deny` with `deny.toml`. When one of them fails, nothing is signed or published.
+
+The parsers of files from strangers are fuzzed once a week by the Fuzz workflow. To run one yourself on Linux: `cargo +nightly fuzz run archive` (also `office`, `pdf`, `text`).
+
 ## How an update is trusted
 
 1. Oryn asks GitHub for the latest release by the number of the repository. The number stays the same when the account or the repository is renamed.

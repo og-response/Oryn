@@ -75,8 +75,17 @@ jobs:
               --title "Oryn $TAG" --notes-file notes.md --target "$GITHUB_SHA"
           fi
 
-  build:
+  # Lint, tests, packaging and the dependency check on the tagged commit. Nothing is
+  # built for people, signed or published when one of them fails.
+  checks:
     needs: prepare
+    uses: ./.github/workflows/rust-app.yml
+    permissions:
+      actions: read
+      contents: read
+
+  build:
+    needs: [prepare, checks]
     name: package (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60

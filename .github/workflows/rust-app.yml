@@ -13,6 +13,8 @@ on:
     paths-ignore:
       - "**.md"
   workflow_dispatch:
+  # A release runs all of this first. See release.yml.
+  workflow_call:
 
 concurrency:
   group: rust-app-${{ github.workflow }}-${{ github.ref }}
@@ -38,7 +40,8 @@ jobs:
   # its checks had. Then main skips them, unless its caches need new dependencies.
   checked:
     name: Look for the same files in a pull request
-    if: github.event_name == 'push'
+    # A tag is a push too, but a release is always checked in full.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       actions: read
@@ -239,10 +242,30 @@ jobs:
           SKIP_BUILD: "1"
         run: scripts/package.sh
 
+  dependencies:
+    name: Dependencies (cargo-deny)
+    needs: checked
+    if: ${{ !cancelled() && needs.checked.outputs.same != 'true' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@6e06ae492485e6fb46d19b2658b80975e90a0b9e # nextest
+        with:
+          tool: cargo-deny
+
+      - name: Check the workspace
+        run: cargo deny --locked check
+
+      - name: Check the window
+        run: cargo deny --locked --manifest-path crates/oryn-ui/Cargo.toml check
+
   remember:
     name: Remember the files that were checked
-    needs: [lint, test, window, package]
-    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && !cancelled() && needs.lint.result == 'success' && needs.test.result == 'success' && needs.window.result == 'success' && needs.package.result == 'success' }}
+    needs: [lint, test, window, package, dependencies]
+    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && !cancelled() && needs.lint.result == 'success' && needs.test.result == 'success' && needs.window.result == 'success' && needs.package.result == 'success' && needs.dependencies.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
