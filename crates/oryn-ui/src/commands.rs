@@ -3,6 +3,7 @@ use oryn_words::{later, translated};
 
 use crate::icons::Glyph;
 use crate::message::Message;
+use crate::path_form::PathForm;
 use crate::saved::SavedAct;
 use crate::system::{MAC, WINDOWS};
 use crate::tags_dialog::TagEdit;
@@ -119,6 +120,97 @@ pub(crate) const COMMANDS: &[Command] = &[
         Glyph::Plus,
         &["f7", "cmd-shift-n"],
         || Message::NewFolder,
+    ),
+    command(
+        "NewFile",
+        later!("New file"),
+        Glyph::Documents,
+        &["shift-f7"],
+        || Message::NewFile,
+    ),
+    command(
+        "GroupItems",
+        later!("New folder with the selection"),
+        Glyph::Folder,
+        &[],
+        || Message::Gather,
+    ),
+    command(
+        "DuplicateItems",
+        later!("Duplicate"),
+        Glyph::Copy,
+        &["shift-f5"],
+        || Message::Duplicate,
+    ),
+    command(
+        "CopyPath",
+        later!("Copy the path"),
+        Glyph::Copy,
+        by_system(&["cmd-alt-c"], &["cmd-shift-c"]),
+        || Message::CopyPath(PathForm::Whole),
+    ),
+    command(
+        "CopyName",
+        later!("Copy the name"),
+        Glyph::Copy,
+        &[],
+        || Message::CopyPath(PathForm::Name),
+    ),
+    command(
+        "CopyStem",
+        later!("Copy the name without its ending"),
+        Glyph::Copy,
+        &[],
+        || Message::CopyPath(PathForm::Stem),
+    ),
+    command(
+        "CopyFolderPath",
+        later!("Copy the path of the folder it is in"),
+        Glyph::Copy,
+        &[],
+        || Message::CopyPath(PathForm::Folder),
+    ),
+    command(
+        "CopyQuotedPath",
+        later!("Copy the path in quotes"),
+        Glyph::Copy,
+        &[],
+        || Message::CopyPath(PathForm::Quoted),
+    ),
+    command(
+        "CopyFileUrl",
+        later!("Copy the path as a file URL"),
+        Glyph::Copy,
+        &[],
+        || Message::CopyPath(PathForm::Url),
+    ),
+    command(
+        "CopySlashPath",
+        later!("Copy the path with forward slashes"),
+        Glyph::Copy,
+        &[],
+        || Message::CopyPath(PathForm::Slashes),
+    ),
+    command(
+        "CopyRelativePath",
+        later!("Copy the path from the folder of the other pane"),
+        Glyph::Copy,
+        &[],
+        || Message::CopyPath(PathForm::FromOther),
+    ),
+    command(
+        "MakeLink",
+        later!("Make a link"),
+        Glyph::Forward,
+        &[],
+        || Message::MakeLinks,
+    ),
+    command(
+        "ShowLinkTarget",
+        later!("Show what the link leads to"),
+        Glyph::Forward,
+        &[],
+        || Message::ShowTarget,
     ),
     command(
         "DeleteItems",
@@ -244,6 +336,41 @@ pub(crate) const COMMANDS: &[Command] = &[
         Glyph::Dash,
         &[],
         || Message::ClearSelection,
+    ),
+    command(
+        "ToggleMark",
+        later!("Mark the file and go to the next"),
+        Glyph::Check,
+        &["space", "shift-space"],
+        || Message::MarkFile,
+    ),
+    command(
+        "SelectByMask",
+        later!("Select by a pattern…"),
+        Glyph::Check,
+        by_system(&["cmd-alt-s"], &["alt-s"]),
+        || Message::AskMask { selects: true },
+    ),
+    command(
+        "DeselectByMask",
+        later!("Deselect by a pattern…"),
+        Glyph::Dash,
+        by_system(&["cmd-alt-shift-s"], &["alt-d"]),
+        || Message::AskMask { selects: false },
+    ),
+    command(
+        "SelectByExtension",
+        later!("Select all with the same extension"),
+        Glyph::Check,
+        by_system(&["cmd-alt-e"], &["alt-e"]),
+        || Message::SelectExtension,
+    ),
+    command(
+        "InvertSelection",
+        later!("Invert the selection"),
+        Glyph::Check,
+        by_system(&["cmd-alt-i"], &["alt-i"]),
+        || Message::InvertSelection,
     ),
     command(
         "GoBack",

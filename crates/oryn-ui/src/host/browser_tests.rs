@@ -1231,6 +1231,31 @@ fn a_path_is_taken_as_it_is_typed_and_else_without_what_is_around_it() {
     let _ = std::fs::remove_dir_all(root);
 }
 
+#[cfg(unix)]
+#[test]
+fn a_link_leads_to_a_place_that_is_there() {
+    let (root, [one, two]) = folders("target", ["one", "one/two"]);
+    let real = organza_files::real_path(Path::new(&one)).expect("it is there");
+    let link = |name: &str, to: &str| {
+        let at = root.join(name);
+        std::os::unix::fs::symlink(to, &at).expect("a link");
+        target_of(&at).map(|found| (found.folder, found.file))
+    };
+    let right = Ok((real.clone(), Some("two".to_string())));
+    assert_eq!(link("whole", &two), right);
+    assert_eq!(link("short", "one/two"), right);
+    assert_eq!(link("around", "one/two/../two"), right);
+    let above = real
+        .parent()
+        .map(|above| (above.into(), Some("one".into())));
+    assert_eq!(link("up", "one/two/.."), above.ok_or_else(String::new));
+    assert_eq!(link("disk", "/"), Ok(("/".into(), None)));
+    let why = link("broken", "gone").expect_err("it leads nowhere");
+    assert_eq!(why, "What the link leads to is not there.");
+    assert!(target_of(Path::new(&two)).is_err(), "it is no link");
+    let _ = std::fs::remove_dir_all(root);
+}
+
 /// The folder that is shown for `path`, and the file that is selected in it.
 fn find_shown(path: &str) -> Result<(PathBuf, Option<String>), String> {
     find(path, |path| shown_at(path, None)).map(|found| (found.folder, found.file))
@@ -2286,6 +2311,14 @@ fn nothing_is_done_in_a_folder_that_is_not_known() {
             folder: folder(),
             name: "a".into(),
         },
+        Work::NewFile {
+            folder: folder(),
+            name: "a".into(),
+        },
+        Work::Gather {
+            files: files.clone(),
+            name: "a".into(),
+        },
         Work::Rename {
             folder: "here".into(),
             names: vec![("Cargo.toml".into(), "a".into())],
@@ -2568,7 +2601,7 @@ fn quick_view_asks_for_the_password_of_a_file_that_has_its_own() {
 }
 
 #[test]
-fn a_file_of_a_locked_archive_opens_as_a_copy_that_goes_with_the_window() {
+fn a_file_that_a_locked_archive_does_not_have_is_told_and_the_window_closes() {
     let room = Packed::new("copy");
     let (mut desk, _archives, right) = room.locked();
     let file = Selected {

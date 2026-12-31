@@ -195,10 +195,8 @@ fn copies_of_a_locked_archive_go_when_it_is_left() {
     let rig = room.locks(&[Right, Right]);
     let (zip, usual) = (room.at("a.zip"), || Shelf::at(room.at("usual")));
     let open = || {
-        let shelf = rig.locks.shelf(&zip, usual()).expect("a shelf");
-        let taken = shelf.take(&rig.locks, &room.file()).expect("a file");
-        rig.locks.keep(&zip, taken.place());
-        taken.keep().remove(0)
+        let copies = rig.locks.copy(&[zip.join("a.txt")], usual());
+        copies.expect("an archive").expect("a file").remove(0)
     };
     let first = open();
     assert!(

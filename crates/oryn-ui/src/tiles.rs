@@ -4,7 +4,7 @@ use std::rc::Rc;
 use organza::style::{Dimension, Display, LengthPercentage, LengthPercentageAuto};
 use organza::{
     Color, El, FONT_SEMIBOLD, GridCell, GridShape, Key, KeyModifiers, NodeId, Point, PointerButton,
-    PressEvent, Role, Slot, Ui, VirtualGrid, div, text,
+    PressEvent, Ring, Role, Slot, Ui, VirtualGrid, div, text,
 };
 use oryn_words::tr;
 
@@ -51,6 +51,7 @@ struct Slots {
 }
 
 struct Tile {
+    cursor: bool,
     fill: Color,
     faint: bool,
     symbol: Symbol,
@@ -415,6 +416,7 @@ impl Tile {
         places: bool,
     ) -> (El, Tile) {
         let tile = Tile {
+            cursor: false,
             fill: Color::TRANSPARENT,
             faint: false,
             symbol: Symbol::default(),
@@ -612,6 +614,19 @@ fn show_tags(ui: &mut Ui, cell: &GridCell<Tile>, kit: &Kit, open: &Open, tags: &
 fn mark(ui: &mut Ui, cell: &mut GridCell<Tile>, kit: &Kit, selected: Color, open: &Open) {
     let entry = open.order.get(cell.index);
     let on = entry.is_some_and(|&entry| open.selection.contains(entry));
+    let at = open
+        .selection
+        .cursor
+        .filter(|_| open.selection.is_marking());
+    let here = at.is_some() && at == entry.copied();
+    if std::mem::replace(&mut cell.state.cursor, here) != here {
+        let ring = here.then_some(Ring {
+            color: kit.colors.accent,
+            width: 2.,
+            gap: -2.,
+        });
+        ui.set_paint(cell.node, |paint| paint.ring = ring);
+    }
     let fill = if on { selected } else { Color::TRANSPARENT };
     if std::mem::replace(&mut cell.state.fill, fill) == fill {
         return;

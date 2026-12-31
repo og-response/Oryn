@@ -11,6 +11,7 @@ use organza_files::{Entry, Listing, ListingBuilder, Sort, SortKey, local_time};
 
 use crate::format;
 use crate::git::{GitMark, GitState};
+use crate::mask::extension;
 use crate::message::Step;
 use crate::pattern::Pattern;
 use crate::results::{FoundHit, Results};
@@ -488,6 +489,35 @@ impl Open {
             return Some(self.cursor().map_or(0, |above| above + 1));
         }
         self.cursor()
+    }
+
+    pub fn current(&self) -> Option<u32> {
+        let cursor = self.selection.cursor.filter(|_| !self.selection.gap);
+        cursor.or_else(|| self.selection.single())
+    }
+
+    pub fn fitting(&self, mask: &str) -> Vec<u32> {
+        if mask.is_empty() {
+            return Vec::new();
+        }
+        let mut fits = vec![false; self.entries.len()];
+        for entry in self.ordered(mask) {
+            fits[entry as usize] = true;
+        }
+        let shown = self.order.iter().copied();
+        shown.filter(|&entry| fits[entry as usize]).collect()
+    }
+
+    pub fn same_extension(&self) -> Vec<u32> {
+        let own = |entry: u32| {
+            let file = self.entries.get(entry as usize);
+            extension(file.name).filter(|_| !file.folder)
+        };
+        let Some(wanted) = self.current().and_then(own).map(str::to_lowercase) else {
+            return Vec::new();
+        };
+        let same = |entry: &u32| own(*entry).is_some_and(|own| own.to_lowercase() == wanted);
+        self.order.iter().copied().filter(same).collect()
     }
 
     /// Where the entry stands among those shown.

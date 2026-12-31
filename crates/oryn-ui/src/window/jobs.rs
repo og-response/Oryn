@@ -2,21 +2,23 @@
 //! host for it and shows how it goes.
 
 use std::borrow::Cow;
+use std::path::{Path, PathBuf};
 
 use organza::{NodeId, Ui};
 use oryn_words::{later, tr, translated};
 
-use super::Window;
 use super::utility::single_file;
+use super::{Kit, Window};
 use crate::clash::ClashDialog;
 use crate::delete::DeleteDialog;
 use crate::dialog::{self, Dialog};
 use crate::folder::{Open, Place};
 use crate::kind::{archive_stem, is_app};
 use crate::message::Message;
-use crate::names::{NameDialog, Taken};
+use crate::names::{NameDialog, Taken, split};
 use crate::pack::{self, PackDialog, Packing};
 use crate::parts::{SplitDialog, is_first_part};
+use crate::path_form::PathForm;
 use crate::properties::ExamineRequest;
 use crate::remake::{RemakeDialog, can_remake};
 use crate::rename::RenameDialog;
@@ -64,6 +66,7 @@ pub(super) struct Jobs {
     /// The number of the last folder that the host was to look for, or of the
     /// last search.
     pub ticket: u32,
+    pub target: Option<u32>,
     pub runs: Option<(u32, KnownSearch)>,
     /// A question of the host that waits for the dialog to close.
     clashes: Option<Clashes>,
@@ -319,7 +322,7 @@ impl Window {
         let some = count > 0;
         let work = match message {
             Message::Open => return self.open_selected(ui),
-            Message::NewFolder | Message::Paste { .. } if !open.is_folder() => {
+            Message::NewFolder | Message::NewFile | Message::Paste { .. } if !open.is_folder() => {
                 self.jobs.tell(tr!("Files cannot be put here").into());
                 return self.show_status(ui);
             }
@@ -328,7 +331,27 @@ impl Window {
             Message::Run(name) => return self.run(ui, name),
             Message::StopProgram(number) => Work::StopRun(number),
             Message::ForgetFolders => Work::ForgetFolders,
-            Message::NewFolder => return self.name_folder(ui),
+            Message::NewFolder => return self.name_new(ui, NameDialog::new_folder),
+            Message::NewFile => return self.name_new(ui, NameDialog::new_file),
+            Message::CopyPath(form) => return self.copy_path(ui, form),
+            Message::MakeLinks if some => Work::Link(open.selected()),
+            Message::ShowTarget => return self.ask_target(ui),
+            Message::Gather if some => return self.name_gathering(ui),
+            Message::Duplicate if some => {
+                let files = open.selected();
+                if files.folder.is_empty() {
+                    return self.say_one_folder(
+                        ui,
+                        tr!("Only files of one folder can be duplicated together"),
+                    );
+                }
+                let to = files.folder.clone().into();
+                Work::Send {
+                    files,
+                    moves: false,
+                    to,
+                }
+            }
             Message::Rename => return self.rename_selected(ui),
             Message::Copy { moves } if some => {
                 let words = if moves {
@@ -438,7 +461,7 @@ impl Window {
 
     /// The folder of the other pane, if it is on the screen and can be used. One
     /// that is still opening is the folder that it was asked for.
-    fn beside_folder(&self) -> Option<&str> {
+    pub(super) fn beside_folder(&self) -> Option<&str> {
         let other = self.other.as_ref().filter(|other| other.shown)?;
         other.tab().target()
     }
@@ -539,13 +562,73 @@ impl Window {
         }
     }
 
-    fn name_folder(&mut self, ui: &mut Ui) {
+    fn name_new(&mut self, ui: &mut Ui, ask: fn(&mut Ui, &Kit, &str, Taken) -> NameDialog) {
         let open = self.pane.open();
         if can_change(open) {
             let taken = Taken::new(&open.entries, self.pane.view.hidden, |_| false);
-            let dialog = NameDialog::new_folder(ui, &self.parts.kit, open.path(), taken);
+            let dialog = ask(ui, &self.parts.kit, open.path(), taken);
             self.jobs.dialog = Some(Dialog::Name(dialog));
         }
+    }
+
+    fn copy_path(&mut self, ui: &mut Ui, form: PathForm) {
+        if !self.can(&Message::CopyPath(form)) {
+            return;
+        }
+        let open = self.pane.open();
+        let mut files: Vec<_> = open
+            .chosen()
+            .map(|entry| {
+                let folder = open.entries.get(entry as usize).folder;
+                (open.place_of(entry).path(), folder)
+            })
+            .collect();
+        if files.is_empty() {
+            files.push((open.path().into(), true));
+        }
+        ui.copy_text(&form.all(&files, self.beside_folder().map(Path::new)));
+        self.jobs.tell(form.words(files.len()));
+        self.show_status(ui);
+    }
+
+    fn ask_target(&mut self, ui: &mut Ui) {
+        let Some(link) = single_link(self.pane.open()) else {
+            return;
+        };
+        self.jobs.ticket += 1;
+        self.jobs.target = Some(self.jobs.ticket);
+        self.jobs.ask(Work::FindTarget {
+            ticket: self.jobs.ticket,
+            link,
+        });
+        self.show_status(ui);
+    }
+
+    fn found_target(&mut self, ui: &mut Ui, ticket: u32, found: &Result<FoundPath, String>) {
+        if self.jobs.target.take_if(|own| *own == ticket).is_none() {
+            return;
+        }
+        match found {
+            Ok(found) => self.open_found(ui, found),
+            Err(why) => {
+                self.jobs.tell(why.clone());
+                self.show_status(ui);
+            }
+        }
+    }
+
+    fn name_gathering(&mut self, ui: &mut Ui) {
+        let open = self.pane.open();
+        let files = open.selected();
+        if files.folder.is_empty() {
+            return self.say_one_folder(ui, tr!("Only files of one folder can go into a new one"));
+        }
+        let elsewhere = |entry| open.parent(entry) != files.folder;
+        let taken = Taken::new(&open.entries, self.pane.view.hidden, elsewhere);
+        let chosen = open.chosen().map(|entry| open.entries.get(entry as usize));
+        let stems: Vec<_> = chosen.map(|file| split(file.name, file.folder).0).collect();
+        let dialog = NameDialog::gather(ui, &self.parts.kit, files, &stems, taken);
+        self.jobs.dialog = Some(Dialog::Name(dialog));
     }
 
     fn rename_selected(&mut self, ui: &mut Ui) {
@@ -673,6 +756,7 @@ impl Window {
         self.found_path(ui, ticket, &found);
         self.found_in_palette(ui, ticket, &found);
         self.found_in_utility(ui, ticket, &found);
+        self.found_target(ui, ticket, &found);
         if let Some(Dialog::Send(dialog)) = &mut self.jobs.dialog
             && let Some(work) = dialog.found(ui, ticket, found)
         {
@@ -701,6 +785,7 @@ impl Window {
             (Some(Dialog::Pack(dialog)), Message::Retype) => dialog.show(ui),
             (Some(Dialog::Remake(dialog)), Message::Retype) => dialog.show(ui),
             (Some(Dialog::Remake(dialog)), Message::Reshape(change)) => dialog.reshape(ui, change),
+            (Some(Dialog::Mask(_)), Message::Retype) => self.count_mask(ui),
             (Some(Dialog::Split(dialog)), Message::Retype) => dialog.show(ui),
             (Some(Dialog::Split(dialog)), Message::PartSize(size)) => dialog.set_size(ui, size),
             (Some(Dialog::Pack(dialog)), Message::PackFormat(format)) => {
@@ -765,6 +850,7 @@ impl Window {
                 return self.answer_unsaved(ui, question);
             }
             Some(Dialog::Utility(_)) => return self.press_utility(ui, Press::Confirm),
+            Some(Dialog::Mask(_)) => return self.use_mask(ui),
             Some(Dialog::Name(dialog)) => dialog.work(ui),
             Some(Dialog::Rename(dialog)) => dialog.work(),
             Some(Dialog::Pack(dialog)) => dialog.work(ui).map(Some),
@@ -847,6 +933,12 @@ impl Window {
 /// Whether files can be put into the folder.
 pub(super) fn can_change(open: &Open) -> bool {
     open.is_here() && open.gone.is_none() && open.takes_files()
+}
+
+pub(super) fn single_link(open: &Open) -> Option<PathBuf> {
+    let entry = open.selection.single()?;
+    let is_link = open.archive.is_none() && open.entries.get(entry as usize).link;
+    is_link.then(|| open.place_of(entry).path())
 }
 
 pub(super) fn are_archives(open: &Open) -> bool {

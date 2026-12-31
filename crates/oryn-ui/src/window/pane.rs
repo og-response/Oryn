@@ -35,6 +35,7 @@ pub(super) struct Pane {
 /// How a press or a key changes the selection.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum Pick {
+    Go,
     Only,
     Toggle,
     /// From the anchor to here, in place of the selection or added to it.
@@ -366,6 +367,7 @@ impl Pane {
             return false;
         };
         match pick {
+            Pick::Go => open.selection.go(entry),
             Pick::Only => open.selection.only(&open.entries, entry),
             Pick::Toggle => open.selection.toggle(&open.entries, entry),
             Pick::Range { keep } => {
@@ -379,6 +381,14 @@ impl Pane {
             }
         }
         true
+    }
+
+    pub fn mark_at(&mut self, index: usize) {
+        let open = self.open_mut();
+        open.selection.mark(&open.entries, open.order[index]);
+        if let Some(&next) = open.order.get(index + 1) {
+            open.selection.go(next);
+        }
     }
 
     /// The tile that a step of the arrow keys leads to.

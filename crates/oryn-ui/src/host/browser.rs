@@ -496,6 +496,11 @@ impl Browser {
                 };
                 return self.outbox.start(find);
             }
+            Work::FindTarget { ticket, link } => {
+                return self
+                    .outbox
+                    .start(move |_: &Outbox| Answer::Found(ticket, target_of(&link)));
+            }
             Work::ChooseFolder {
                 ticket,
                 title,
@@ -576,6 +581,15 @@ impl Browser {
             },
             Work::NewFolder { folder, name } => Task::NewFolder {
                 folder: folder.into(),
+                name,
+            },
+            Work::Link(files) => Task::Link(files.paths()),
+            Work::NewFile { folder, name } => Task::NewFile {
+                folder: folder.into(),
+                name,
+            },
+            Work::Gather { files, name } => Task::Gather {
+                files: files.paths(),
                 name,
             },
             Work::Rename { folder, names } => Task::Rename {
@@ -794,16 +808,7 @@ impl Browser {
         let words = files.words();
         let (locks, shelf) = (self.locks(), self.shelf());
         thread::spawn(move || {
-            let packed = locks.and_then(|locks| {
-                let files = packed::inside(&*locks, &paths)?;
-                let _hold = locks.hold(&files.archive);
-                let taken = locks.shelf(&files.archive, shelf);
-                let taken = taken.and_then(|shelf| shelf.take(&*locks, &files));
-                Some(taken.map(|taken| {
-                    locks.keep(&files.archive, taken.place());
-                    taken.keep()
-                }))
-            });
+            let packed = locks.and_then(|locks| locks.copy(&paths, shelf));
             let paths = packed.unwrap_or(Ok(paths));
             let opened =
                 paths.and_then(|paths| organza_files::open(&paths).map_err(|error| why(&error)));
@@ -1317,6 +1322,24 @@ fn shown_at(path: &str, archives: Option<&dyn Archives>) -> Result<FoundPath, St
         return Ok(folder.into());
     };
     let name = own_name(parent, name).map_err(cannot)?;
+    Ok(FoundPath {
+        folder: tidy(parent).map_err(cannot)?,
+        file: Some(name.to_string_lossy().into()),
+    })
+}
+
+fn target_of(link: &Path) -> Result<FoundPath, String> {
+    let cannot = |error| cannot_open(&error, tr!("What the link leads to is not there."));
+    let target = link.read_link().map_err(cannot)?;
+    let target = link.parent().unwrap_or(link).join(target);
+    target.symlink_metadata().map_err(cannot)?;
+    let target = match target.file_name() {
+        Some(_) => target,
+        None => target.canonicalize().map_err(cannot)?,
+    };
+    let Some((name, parent)) = target.file_name().zip(target.parent()) else {
+        return Ok(tidy(&target).map_err(cannot)?.into());
+    };
     Ok(FoundPath {
         folder: tidy(parent).map_err(cannot)?,
         file: Some(name.to_string_lossy().into()),

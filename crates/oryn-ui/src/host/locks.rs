@@ -6,7 +6,7 @@ use std::sync::mpsc::RecvTimeoutError;
 use std::sync::{Arc, Mutex, TryLockError};
 use std::time::Duration;
 
-use super::packed::{Shelf, make_private};
+use super::packed::{Shelf, inside, make_private};
 use super::work::{locked, why};
 use super::{Archives, Inside, Packed, Refusal, Step, Weight};
 use crate::seal::{Solver, Solving};
@@ -107,7 +107,18 @@ impl Locks {
         Ok(folder.map_or(usual, Shelf::at))
     }
 
-    pub fn keep(&self, archive: &Path, place: &Path) {
+    pub fn copy(&self, paths: &[PathBuf], usual: Shelf) -> Option<Result<Vec<PathBuf>, String>> {
+        let files = inside(self, paths)?;
+        let _hold = self.hold(&files.archive);
+        let shelf = self.shelf(&files.archive, usual);
+        let taken = shelf.and_then(|shelf| shelf.take(self, &files));
+        Some(taken.map(|taken| {
+            self.keep(&files.archive, taken.place());
+            taken.keep()
+        }))
+    }
+
+    fn keep(&self, archive: &Path, place: &Path) {
         let mut page = locked(&self.book.page);
         if page.unlocked.iter().any(|unlocked| unlocked == archive) {
             page.copies.push((archive.into(), place.into()));

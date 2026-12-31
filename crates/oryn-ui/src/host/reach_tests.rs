@@ -225,3 +225,18 @@ fn a_join_keeps_every_part_and_the_checksum_where_they_are() {
     }
     assert!(!meet(&join, &rename("/home", "c", "d")));
 }
+
+#[test]
+fn files_that_go_into_a_new_folder_are_waited_for() {
+    let gather = Task::Gather {
+        files: vec!["/home/a".into(), "/home/b".into()],
+        name: "New".into(),
+    };
+    let file = |name: &str| Task::NewFile {
+        folder: "/home".into(),
+        name: name.into(),
+    };
+    assert!(meet(&gather, &new_folder("/home/New", "In")));
+    assert!(meet(&gather, &file("New")) && meet(&gather, &Task::Trash(vec!["/home/a".into()])));
+    assert!(!meet(&gather, &file("c")));
+}

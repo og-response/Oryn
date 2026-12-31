@@ -27,6 +27,7 @@ pub(crate) enum Dialog {
     Name(NameDialog),
     Rename(RenameDialog),
     Pack(PackDialog),
+    Mask(crate::mask::MaskDialog),
     Split(crate::parts::SplitDialog),
     Remake(crate::remake::RemakeDialog),
     Clash(ClashDialog),
@@ -50,6 +51,7 @@ impl Dialog {
             Dialog::Name(dialog) => dialog.node,
             Dialog::Rename(dialog) => dialog.node,
             Dialog::Pack(dialog) => dialog.node,
+            Dialog::Mask(dialog) => dialog.node,
             Dialog::Split(dialog) => dialog.node,
             Dialog::Remake(dialog) => dialog.node,
             Dialog::Clash(dialog) => dialog.node,
@@ -82,6 +84,7 @@ impl Dialog {
         match self {
             Dialog::Name(_)
             | Dialog::Pack(_)
+            | Dialog::Mask(_)
             | Dialog::Split(_)
             | Dialog::Remake(_)
             | Dialog::Delete(_)
