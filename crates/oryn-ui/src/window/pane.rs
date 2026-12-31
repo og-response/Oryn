@@ -163,6 +163,19 @@ impl Pane {
         self.files.refill(ui, &self.tabs[self.current].open);
     }
 
+    pub fn renew_sizes(&mut self, ui: &mut Ui, ended: bool) {
+        let seen = self.cursor_in_view(ui).is_some();
+        let open = &mut self.tabs[self.current].open;
+        let moves = ended && self.view.sort.key == SortKey::Size;
+        if moves {
+            open.arrange_again();
+        }
+        self.files.renew(open.order.len());
+        if moves && seen {
+            self.reveal(ui, self.cursor());
+        }
+    }
+
     /// Something changed in the folder at `path`.
     pub fn changed(&mut self, path: &str) {
         for tab in self.tabs.iter_mut().filter(|tab| tab.open.is_of(path)) {

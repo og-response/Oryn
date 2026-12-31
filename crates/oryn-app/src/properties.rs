@@ -3,13 +3,13 @@
 use std::fs::Metadata;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::UNIX_EPOCH;
 
 use oryn_core::links::link_target;
 use oryn_core::permissions;
 use oryn_core::plain_error::plain_error;
-use oryn_core::services::fs_size::folder_size;
+use oryn_core::services::fs_room::Meter;
 use oryn_ui::host::{Permitted, Tell};
 use oryn_ui::{Change, Rights, RightsKind, Traits};
 #[cfg(windows)]
@@ -65,8 +65,12 @@ pub fn examine(files: &[PathBuf], stop: &AtomicBool, tell: &mut Tell) {
     let mut left = folders.len();
     traits.counting = left > 0;
     tell(Ok(traits.clone()));
+    let meter = Meter {
+        stop,
+        seen: &AtomicU64::new(0),
+    };
     for folder in folders {
-        match folder_size(folder, stop) {
+        match meter.folder(folder) {
             _ if stop.load(Ordering::Relaxed) => return,
             Some(found) => {
                 traits.size += found.bytes;

@@ -33,6 +33,8 @@ mod selection;
 mod send;
 mod settings;
 mod sidebar;
+mod sizes;
+mod space;
 mod spares;
 mod status;
 mod strip;
@@ -69,7 +71,10 @@ pub use sums::is_sum_list;
 pub use tags::{Tag, Tags};
 pub use theme::Theme;
 pub use title_bar::TitleBar;
-pub use utility::{Checked, Finding, Job, JobRequest, Spares, Stamp, Sum, SumKind, Twin, Verdict};
+pub use utility::{
+    Checked, Disk, Finding, Job, JobRequest, Portion, Space, Spares, Stamp, Sum, SumKind, Twin,
+    Verdict, Weight,
+};
 pub use view::{FileView, Mode, OtherPane, RowHeight, View};
 pub use window::{ListRequest, Window};
 pub use work::{

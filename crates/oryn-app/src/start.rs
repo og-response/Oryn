@@ -53,6 +53,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
             toolbar: shown_place(settings.toolbar_place),
             shortcuts: settings.toolbar_shortcuts,
             pane_paths: settings.path_bar_per_pane,
+            folder_sizes: settings.auto_folder_sizes,
         },
         set: Some(Box::new(set)),
         read: Some(reader()),
@@ -96,6 +97,7 @@ fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
         Setting::Toolbar(place) => Settings::save_toolbar_place(file, saved_place(*place)),
         Setting::Shortcuts(on) => Settings::save_toolbar_shortcuts(file, *on),
         Setting::PanePaths(on) => Settings::save_path_bar_per_pane(file, *on),
+        Setting::FolderSizes(on) => Settings::save_auto_folder_sizes(file, *on),
     }
 }
 
@@ -657,6 +659,20 @@ pub(crate) mod tests {
             change_setting(&file, &Setting::PanePaths(on)).expect("it is kept");
             assert_eq!(shown(), on);
             let text = format!("{{\n  \"pathBarPerPane\": {on}\n}}");
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+        }
+    }
+
+    #[test]
+    fn the_sizes_of_folders_are_saved_as_the_old_window_did() {
+        let room = Room::new("folder-sizes");
+        let file = room.0.join("settings.json");
+        let settings = || start(Settings::load_from(&file), [], true).settings;
+        assert!(!settings().folder_sizes);
+        for on in [true, false] {
+            change_setting(&file, &Setting::FolderSizes(on)).expect("it is kept");
+            assert_eq!(settings().folder_sizes, on);
+            let text = format!("{{\n  \"autoFolderSizes\": {on}\n}}");
             assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
         }
     }

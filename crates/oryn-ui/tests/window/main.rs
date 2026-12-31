@@ -13,6 +13,7 @@ mod quick;
 mod search;
 mod send;
 mod settings;
+mod sizes;
 mod stage;
 mod tags;
 mod title_bar;

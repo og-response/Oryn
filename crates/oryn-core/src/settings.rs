@@ -240,6 +240,10 @@ impl Settings {
         json_store::set(path, "pathBarPerPane", &on)
     }
 
+    pub fn save_auto_folder_sizes(path: &Path, on: bool) -> std::io::Result<()> {
+        json_store::set(path, "autoFolderSizes", &on)
+    }
+
     pub fn save(&self) {
         if let Some(p) = Self::path() {
             let _ = self.save_to(&p);
@@ -277,6 +281,8 @@ mod tests {
         };
         on.save_to(&path).unwrap();
         assert!(Settings::load_from(&path).auto_folder_sizes);
+        Settings::save_auto_folder_sizes(&path, false).unwrap();
+        assert!(!Settings::load_from(&path).auto_folder_sizes);
     }
 
     #[test]

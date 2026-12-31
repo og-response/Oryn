@@ -952,6 +952,15 @@ impl Window {
                 };
                 self.set_settings(ui, settings, None);
             }
+            Message::ToggleFolderSizes => {
+                let folder_sizes = !self.settings.folder_sizes;
+                self.jobs.ask(Work::Set(Setting::FolderSizes(folder_sizes)));
+                let settings = Settings {
+                    folder_sizes,
+                    ..self.settings.clone()
+                };
+                self.set_settings(ui, settings, None);
+            }
             Message::Press { tile, press, held } => {
                 let index = self.pane.files.tile_at(tile, press.local);
                 self.press(ui, index, press, held);
@@ -1075,7 +1084,12 @@ impl Window {
             let favourite = open
                 .takes_files()
                 .then(|| favourite(&Place::At(open.path().into())));
-            menus::folder(&kit.inbox, favourite, self.pane.view.hidden)
+            menus::folder(
+                &kit.inbox,
+                favourite,
+                self.pane.view.hidden,
+                open.sizes.is_counting(),
+            )
         };
         kit.menus.open_menu(ui, at, menu);
     }
@@ -1523,6 +1537,7 @@ impl App for Window {
         self.hear(ui);
         self.settle_dialog(ui);
         self.settle_quick(ui, info.time);
+        self.begin_counts();
         let panes = std::iter::once(&mut self.pane).chain(&mut self.other);
         for pane in panes.filter(|pane| pane.shown) {
             pane.settle(ui, &self.tags);

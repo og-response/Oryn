@@ -79,6 +79,7 @@ pub(crate) enum Message {
     ToggleShortcuts,
     /// Give each of two panes a path of its own, or both the one at the top.
     TogglePanePaths,
+    ToggleFolderSizes,
     /// A press on a tile of the files, or beside them. When it is `held`, a
     /// release or a drag follows.
     Press {
@@ -209,6 +210,8 @@ pub(crate) enum Message {
     Checksums,
     FindDuplicates,
     FindEmptyFolders,
+    DiskSpace,
+    CountFolders,
     InUtility(Press),
 }
 
@@ -263,6 +266,7 @@ impl Message {
             Message::OpenTags(_) | Message::ToggleTag(_) | Message::ToggleFavourite(None) => false,
             Message::CompareFiles | Message::OpenSearch => false,
             Message::Checksums | Message::FindDuplicates | Message::FindEmptyFolders => false,
+            Message::DiskSpace | Message::CountFolders => false,
             other => !other.changes_files(),
         }
     }
@@ -435,6 +439,7 @@ fn on_every_system(key: &Key) -> Option<Message> {
         (true, false) if name == "f" => Some(Message::OpenSearch),
         (true, false) if name == "k" => Some(Message::Checksums),
         (true, false) if name == "u" => Some(Message::FindDuplicates),
+        (true, false) if name == "s" => Some(Message::DiskSpace),
         // Where the Finder has it: the files that were copied move here.
         (true, true) if name == "v" && !key.control && !key.shift => Some(Message::Paste { moves }),
         _ => None,
@@ -481,6 +486,7 @@ mod tests {
         assert_eq!(message("cmd-shift-f"), Some(Message::OpenSearch));
         assert_eq!(message("cmd-shift-k"), Some(Message::Checksums));
         assert_eq!(message("cmd-shift-u"), Some(Message::FindDuplicates));
+        assert_eq!(message("cmd-shift-s"), Some(Message::DiskSpace));
         assert_eq!(message("cmd-alt-shift-f"), None);
         for (key, moves) in [("cmd-v", false), ("cmd-alt-v", true)] {
             assert_eq!(message(key), Some(Message::Paste { moves }));

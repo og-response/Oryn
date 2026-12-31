@@ -372,6 +372,10 @@ impl Files {
         ui.set_access(self.list(), |a| a.label = Some(name));
     }
 
+    pub fn renew(&mut self, count: usize) {
+        self.grid.set_count(count);
+    }
+
     /// The files or their order changed.
     pub fn refill(&mut self, ui: &mut Ui, open: &Open) {
         self.grid.set_count(open.order.len());
@@ -779,7 +783,7 @@ fn fill(ui: &mut Ui, cell: &mut GridCell<Tile>, kit: &Kit, open: &Open, pictures
     ui.set_text(at(&tile.name), file.name);
     if let Some([date, size]) = &tile.facts {
         ui.set_text(at(date), &format::modified(file.modified, open.now));
-        ui.set_text(at(size), &format::size(file.size));
+        ui.set_text(at(size), &open.size(entry));
     }
     if let Some(place) = &tile.place {
         ui.set_text(at(place), &open.place(entry));

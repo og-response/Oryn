@@ -120,6 +120,17 @@ Both are in the menu of the open folder, and look in it and in all folders below
 - What you ticked goes to the Trash, and one Undo brings all of it back. Right before each file goes, Oryn looks again: a file that changed since stays, and so does one whose last copy changed or is gone.
 - Hard links to one file are no duplicates, as they take no room of their own. Links are not followed, other disks are left out, and files that are only in the cloud are not downloaded. How many items could not be read is shown.
 
+## Disk space and folder sizes
+
+Disk space…, in the menu of the open folder or with Ctrl+Shift+S (Cmd+Shift+S on macOS), lists the folders and files in it, the largest first, each with its share of the whole. Above them stand the size of the folder and the free room of the disk.
+
+- A click on a folder goes into it, and the arrow at the top leads back. Open this folder closes the dialog and shows the folder in the window. A click on a file shows it in its folder.
+- Count folder sizes, in the same menu, fills in the sizes of the folders in the list, one after the other. Sorting by size then puts the folders in order too. Stop counting folder sizes ends it, and so does leaving the folder.
+- Always count folder sizes in Settings does it in every list. It is off at first, and is the same choice as in the old window.
+- A size is the length of all files in the folder, hidden ones too. Links are not followed. A file with several hard links counts once in each folder, and once in the whole, but on Windows each of them counts.
+- Another disk that is mounted in the folder is not counted, and Disk space says so. `≥` before a size means that not all of it could be read.
+- A size in the list is counted again when the folder itself changes, but not when something changes deeper in it. Count folder sizes brings all of them up to date.
+
 ## Updates
 
 Oryn looks for a newer release on GitHub when it starts, and every four hours while it is open. If GitHub can't be reached, it tries again after five minutes. When there is one, Update to its version stands at the bottom of the window. Click it and go on working: Oryn downloads the build for your system, checks the signature of the release and its SHA-256 checksums, and puts it in place. Then click Restart to update. On macOS it replaces the whole Oryn.app and checks its code signature first. Copies installed by a package manager, such as the `.deb`, are updated from the package manager instead, and the button opens the release page.
@@ -128,6 +139,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, the terminal, servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, some tools (find and replace, Git, comparing folders, disk space and the rest), the command palette, all other settings, your own commands and keys, and making and changing tags. Quick View does not edit files yet.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, the terminal, servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, some tools (find and replace, Git, comparing folders and the rest), the command palette, all other settings, your own commands and keys, and making and changing tags. Quick View does not edit files yet.
 
 Your settings, tags, favourites and saved servers stay on the disk.

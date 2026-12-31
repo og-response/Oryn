@@ -1790,6 +1790,18 @@ msgid "Find empty folders…"
 msgstr "Найти пустые папки…"
 
 #: crates/oryn-ui/src/menus.rs
+msgid "Disk space…"
+msgstr "Место на диске…"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Stop counting folder sizes"
+msgstr "Остановить подсчёт размеров"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Count folder sizes"
+msgstr "Посчитать размеры папок"
+
+#: crates/oryn-ui/src/menus.rs
 msgid "Hide hidden files"
 msgstr "Не показывать скрытые файлы"
 
@@ -2376,6 +2388,14 @@ msgid "With two panes, each has its own path above its files. The search stays a
 msgstr "Если панелей две, у каждой свой путь над файлами. Поиск остаётся сверху."
 
 #: crates/oryn-ui/src/settings.rs
+msgid "Always count folder sizes"
+msgstr "Всегда считать размеры папок"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "The list shows how much is in each folder. In large folders it takes a while."
+msgstr "Список показывает, сколько занимает каждая папка. В больших папках это требует времени."
+
+#: crates/oryn-ui/src/settings.rs
 msgid "Settings"
 msgstr "Настройки"
 
@@ -2419,6 +2439,56 @@ msgstr "Скрыть боковую панель"
 msgid "Places"
 msgstr "Места"
 
+#: crates/oryn-ui/src/space.rs
+msgid "Back"
+msgstr "Назад"
+
+#: crates/oryn-ui/src/space.rs
+msgid "Disk space"
+msgstr "Место на диске"
+
+#: crates/oryn-ui/src/space.rs
+msgid "Looking"
+msgstr "Поиск"
+
+#: crates/oryn-ui/src/space.rs
+msgid "Open this folder"
+msgstr "Открыть эту папку"
+
+#: crates/oryn-ui/src/space.rs
+msgid "{size} in {count} file"
+msgid_plural "{size} in {count} files"
+msgstr[0] "{size} в {count} файле"
+msgstr[1] "{size} в {count} файлах"
+msgstr[2] "{size} в {count} файлах"
+
+#: crates/oryn-ui/src/space.rs
+msgid "{free} of {total} on the disk are free"
+msgstr "На диске свободно {free} из {total}"
+
+#: crates/oryn-ui/src/space.rs
+msgid "Not all of it could be read"
+msgstr "Не всё удалось прочитать"
+
+#: crates/oryn-ui/src/space.rs
+msgid "Looking at {count} file"
+msgid_plural "Looking at {count} files"
+msgstr[0] "Просмотрен {count} файл"
+msgstr[1] "Просмотрено {count} файла"
+msgstr[2] "Просмотрено {count} файлов"
+
+#: crates/oryn-ui/src/space.rs
+msgid "Has another disk, which is not counted"
+msgstr "Здесь другой диск, он не считается"
+
+#: crates/oryn-ui/src/space.rs
+msgid "{files}, not all could be read"
+msgstr "{files}, не всё удалось прочитать"
+
+#: crates/oryn-ui/src/space.rs
+msgid "{files}, without another disk in it"
+msgstr "{files}, без другого диска внутри"
+
 #: crates/oryn-ui/src/spares.rs
 msgid "Duplicates in {folder}"
 msgstr "Дубликаты в «{folder}»"
@@ -2430,10 +2500,6 @@ msgstr "Пустые папки в «{folder}»"
 #: crates/oryn-ui/src/spares.rs
 msgid "Tick"
 msgstr "Отметить"
-
-#: crates/oryn-ui/src/spares.rs
-msgid "Looking"
-msgstr "Поиск"
 
 #: crates/oryn-ui/src/spares.rs
 msgid "There are no duplicates"
@@ -2496,13 +2562,6 @@ msgstr "Отметьте то, что не нужно"
 #: crates/oryn-ui/src/spares.rs
 msgid "It takes {size}"
 msgstr "Занимает {size}"
-
-#: crates/oryn-ui/src/spares.rs
-msgid "Looking at {count} file"
-msgid_plural "Looking at {count} files"
-msgstr[0] "Просмотрен {count} файл"
-msgstr[1] "Просмотрено {count} файла"
-msgstr[2] "Просмотрено {count} файлов"
 
 #: crates/oryn-ui/src/spares.rs
 msgid "Looking at {count} folder"
@@ -2738,10 +2797,6 @@ msgstr "{what} слева"
 #: crates/oryn-ui/src/toolbar.rs
 msgid "{what} on the right"
 msgstr "{what} справа"
-
-#: crates/oryn-ui/src/toolbar.rs
-msgid "Back"
-msgstr "Назад"
 
 #: crates/oryn-ui/src/toolbar.rs
 msgid "Forward"
