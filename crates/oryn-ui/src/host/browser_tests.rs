@@ -9,7 +9,9 @@ use super::super::shed;
 use super::super::state::State;
 use super::super::{Started, Tagged};
 use super::*;
-use crate::{Comparer, Found, Hit, Mode, Pages, Place, RunAt, Tag, ToolbarPlace};
+use crate::{
+    Comparer, Contents, Draft, Found, Hit, Mode, Pages, Place, RunAt, Saved, Tag, ToolbarPlace,
+};
 
 struct Desk {
     ui: Ui,
@@ -682,6 +684,74 @@ fn quit_asks_only_while_there_is_work_and_the_second_time_it_quits() {
     assert!(matches!(desk.browser.leaves, Some(Leave::Quit)));
 }
 
+struct Paper(PathBuf);
+
+impl Draft for Paper {
+    fn save(&self, text: &str, _: bool) -> Result<Saved, String> {
+        std::fs::write(&self.0, text).map_err(|error| error.to_string())?;
+        Ok(Saved::Kept)
+    }
+}
+
+fn editing(room: &Packed) -> Desk {
+    let mut desk = Desk::with(&room.0.join("in/docs"), FileView::default());
+    desk.browser.read = Some(Arc::new(|_, _| {
+        Ok(Found::Contents(Contents::Page {
+            source: "alpha".into(),
+            cut: None,
+        }))
+    }));
+    wait_until(&mut desk, "the folder", listed("a.txt"));
+    desk.press("down");
+    desk.press("f3");
+    desk.wait_for("Edit");
+    desk
+}
+
+#[test]
+fn a_text_is_opened_and_saved_away_from_the_window() {
+    let room = Packed::new("edit");
+    let mut desk = editing(&room);
+    desk.press("e");
+    desk.wait_for("This window does not change files");
+    desk.browser.edit = Some(Arc::new(|path| {
+        let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
+        Ok((Arc::new(Paper(path.into())), text))
+    }));
+    desk.press("e");
+    desk.wait_for("Done");
+    assert!(desk.browser.may_close(&mut desk.ui), "nothing is written");
+    desk.ui.edit(EditCommand::Insert("the ".into()));
+    desk.wait_for("Not saved");
+    assert!(!desk.browser.may_close(&mut desk.ui));
+    desk.wait_for("Save the changes to a.txt?");
+    assert!(desk.press("cmd-q") && desk.browser.leaves.is_none());
+    desk.click("Save");
+    let end = Instant::now() + Duration::from_secs(20);
+    while desk.browser.leaves.is_none() {
+        assert!(Instant::now() < end, "it does not quit");
+        thread::sleep(Duration::from_millis(2));
+        desk.frame();
+    }
+    assert!(matches!(desk.browser.leaves, Some(Leave::Quit)));
+    let written = std::fs::read_to_string(room.0.join("in/docs/a.txt"));
+    assert_eq!(written.expect("the file"), "the alpha");
+}
+
+#[test]
+fn a_window_that_works_asks_before_it_closes() {
+    let mut desk = Desk::new();
+    desk.frame();
+    assert!(desk.browser.may_close(&mut desk.ui));
+    desk.browser.update = Update::Getting;
+    assert!(!desk.browser.may_close(&mut desk.ui));
+    desk.frame();
+    assert!(desk.shows("Quit while Oryn is still working?"));
+    assert!(desk.browser.may_close(&mut desk.ui), "the second time");
+    desk.browser.work(&mut desk.ui, Work::Leave);
+    assert!(desk.browser.leaves.is_some());
+}
+
 struct Busy;
 
 impl crate::Shells for Busy {
@@ -725,6 +795,11 @@ fn a_program_in_the_terminal_is_not_ended_without_a_question() {
     assert!(desk.press("cmd-q"));
     assert!(desk.browser.leaves.is_none());
     assert!(desk.shows("Quit while a program runs in the terminal?"));
+    desk.press("escape");
+    assert!(!desk.browser.may_close(&mut desk.ui), "the button asks too");
+    desk.frame();
+    assert!(desk.shows("Quit while a program runs in the terminal?"));
+    assert!(desk.browser.may_close(&mut desk.ui), "the second time");
 }
 
 #[test]

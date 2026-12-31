@@ -182,7 +182,7 @@ fn files_of_several_folders_are_not_put_into_one_archive() {
     );
 }
 
-fn in_archive() -> Stage {
+pub fn in_archive() -> Stage {
     let mut stage = stage(&["Work/", "a.zip", "b.txt"]);
     let inside = ["docs/", "photo.png", "x.txt", "y.zip"].map(String::from);
     stage.disk.push(("/home/a.zip", inside.into()));

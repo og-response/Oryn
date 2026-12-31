@@ -21,6 +21,41 @@ pub struct ReadRequest {
     pub room: (u32, u32),
 }
 
+#[derive(Clone)]
+pub struct EditRequest {
+    pub ticket: u32,
+    pub task: EditTask,
+}
+
+#[derive(Clone)]
+pub enum EditTask {
+    Open {
+        folder: String,
+        file: String,
+    },
+    Save {
+        draft: Arc<dyn Draft>,
+        text: Arc<str>,
+        over: bool,
+    },
+}
+
+pub enum Edited {
+    Opened(Arc<dyn Draft>, String),
+    Saved(Saved),
+}
+
+pub trait Draft: Send + Sync {
+    fn save(&self, text: &str, over: bool) -> Result<Saved, String>;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Saved {
+    Kept,
+    Changed,
+    Gone,
+}
+
 pub enum Found {
     Contents(Contents),
     Picture(Option<(u32, u32)>),
@@ -51,6 +86,17 @@ pub enum Contents {
 }
 
 impl Contents {
+    pub(crate) fn is_whole_text(&self) -> bool {
+        matches!(
+            self,
+            Contents::Lines {
+                cut: None,
+                bytes: false,
+                ..
+            } | Contents::Page { cut: None, .. }
+        )
+    }
+
     pub(crate) fn fact(&self) -> Option<String> {
         let sides = |(width, height)| format!("{width} × {height}");
         match self {

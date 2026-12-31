@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 use organza::{Image, Ui};
 use oryn_words::tr;
 
+use super::edit::Editing;
 use super::pane::Pick;
 use super::{Window, entered};
 use crate::contents::{Contents, PageRequest, ReadRequest, Way};
@@ -16,9 +17,11 @@ use crate::work::{Selected, Work};
 const SOON: Duration = Duration::from_millis(300);
 
 pub(super) struct Quick {
-    view: QuickView,
-    folder: String,
-    file: String,
+    pub view: QuickView,
+    pub folder: String,
+    pub file: String,
+    pub can_edit: bool,
+    pub editing: Editing,
     index: usize,
     facts: Option<(u64, i64)>,
     way: Way,
@@ -33,6 +36,14 @@ enum State {
     Wanted,
     Asked(u32, Option<Instant>),
     Shown,
+}
+
+impl Quick {
+    fn forbid_edit(&mut self, ui: &mut Ui) {
+        self.can_edit = false;
+        self.editing = Editing::Not;
+        self.view.offer_edit(ui, false);
+    }
 }
 
 impl Window {
@@ -50,6 +61,8 @@ impl Window {
             view: QuickView::open(ui, &self.parts.kit),
             folder: String::new(),
             file: String::new(),
+            can_edit: false,
+            editing: Editing::Not,
             index,
             facts: None,
             way: Way::Whole,
@@ -86,6 +99,7 @@ impl Window {
         quick.way = Way::Whole;
         (quick.source, quick.bytes) = (false, !file.folder);
         quick.facts = Some((file.size, file.modified));
+        quick.forbid_edit(ui);
         quick.view.name(ui, file.name, &facts(open, entry, None));
         quick.view.mark(ui, quick.way, false, quick.bytes);
         if file.folder {
@@ -98,7 +112,7 @@ impl Window {
     }
 
     pub(super) fn quick_step(&mut self, ui: &mut Ui, forward: bool) {
-        let Some(quick) = &self.quick else {
+        let Some(quick) = self.quick.as_ref().filter(|q| !q.editing.is_on()) else {
             return;
         };
         let open = self.pane.open();
@@ -122,7 +136,7 @@ impl Window {
     }
 
     pub(super) fn quick_way(&mut self, ui: &mut Ui, way: Way) {
-        let Some(quick) = &mut self.quick else {
+        let Some(quick) = self.quick.as_mut().filter(|q| !q.editing.is_on()) else {
             return;
         };
         let there = match way {
@@ -134,9 +148,17 @@ impl Window {
             return;
         }
         quick.way = if quick.way == way { Way::Whole } else { way };
+        quick.forbid_edit(ui);
         quick.view.mark(ui, quick.way, quick.source, quick.bytes);
         quick.view.clear(ui);
         quick.state = State::Wanted;
+    }
+
+    pub(super) fn quick_look_again(&mut self, ui: &mut Ui) {
+        if let Some(quick) = &mut self.quick {
+            quick.view.mark(ui, quick.way, quick.source, quick.bytes);
+            quick.state = State::Wanted;
+        }
     }
 
     pub(super) fn quick_scroll(&mut self, ui: &mut Ui, reach: Reach) {
@@ -153,7 +175,8 @@ impl Window {
     }
 
     pub(super) fn quick_open(&mut self, ui: &mut Ui) {
-        let Some(quick) = self.quick.as_ref().filter(|quick| quick.facts.is_some()) else {
+        let can_open = |quick: &&Quick| quick.facts.is_some() && !quick.editing.is_on();
+        let Some(quick) = self.quick.as_ref().filter(can_open) else {
             return;
         };
         let open = self.pane.open();
@@ -179,10 +202,15 @@ impl Window {
             name: quick.file.clone(),
         });
         let place = entry.and_then(|entry| Some((entry, open.index_of(entry)?)));
+        if quick.editing.is_on() {
+            quick.index = place.map_or(quick.index, |(_, index)| index);
+            return;
+        }
         let Some((entry, index)) = place else {
             if quick.facts.take().is_some() {
                 quick.state = State::Shown;
                 (quick.source, quick.bytes) = (false, false);
+                quick.forbid_edit(ui);
                 quick.view.gone(ui, &quick.file);
             }
             return;
@@ -218,7 +246,7 @@ impl Window {
     pub fn next_read(&mut self) -> Option<ReadRequest> {
         let room = self.quick_room();
         let quick = self.quick.as_mut()?;
-        if !matches!(quick.state, State::Wanted) {
+        if !matches!(quick.state, State::Wanted) || quick.editing.is_on() {
             return None;
         }
         self.lists.ticket += 1;
@@ -239,7 +267,9 @@ impl Window {
         let Some(quick) = &mut self.quick else {
             return;
         };
-        if !matches!(quick.state, State::Asked(asked, _) if asked == ticket) {
+        if !matches!(quick.state, State::Asked(asked, _) if asked == ticket)
+            || quick.editing.is_on()
+        {
             return;
         }
         quick.state = State::Shown;
@@ -255,6 +285,8 @@ impl Window {
         quick.bytes = !(is_bytes && quick.way == Way::Whole);
         quick.view.mark(ui, quick.way, quick.source, quick.bytes);
         quick.ticket = ticket;
+        quick.can_edit = contents.is_whole_text() && open.archive.is_none();
+        quick.view.offer_edit(ui, quick.can_edit);
         let fact = contents.fact();
         if let Some(&entry) = open.order.get(quick.index) {
             quick.view.name(ui, &quick.file, &facts(open, entry, fact));

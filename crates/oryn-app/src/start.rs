@@ -24,6 +24,7 @@ use oryn_ui::{Hit, Search, Searched, Setting};
 use oryn_words::{Language, tr};
 
 use crate::archives::DiskArchives;
+use crate::draft;
 use crate::own::{SavedCommands, SavedFolders, keep_keys};
 use crate::pictures::SavedPictures;
 use crate::properties::{examine, permit};
@@ -66,6 +67,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
         commands: Some(Arc::new(SavedCommands::here())),
         folders: SavedFolders::here().map(|kept| Arc::new(kept) as Arc<dyn KeepFolders>),
         read: Some(reader()),
+        edit: Some(Arc::new(draft::open)),
         comparers: Some(Arc::new(|| names(&Places::here().programs()))),
         compare: Some(Arc::new(|files, with| {
             compare(files, &saved_comparer(with), Places::here)

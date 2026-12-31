@@ -990,7 +990,7 @@ fn flush_system_copy(dst: &Path) -> std::io::Result<()> {
 }
 
 #[cfg(unix)]
-fn keep_extra_data(src: &Path, dst: &Path) -> std::io::Result<()> {
+pub(crate) fn keep_extra_data(src: &Path, dst: &Path) -> std::io::Result<()> {
     let names = match xattr::list(src) {
         Ok(names) => names,
         Err(error) => return unstorable(error),

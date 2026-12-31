@@ -644,7 +644,7 @@ pub fn is_harmless(work: &Work) -> bool {
         Work::Search { .. } | Work::FindComparers | Work::Set(_) => true,
         Work::FindOften { .. } | Work::ForgetFolders | Work::SetKeys(_) => true,
         Work::PutCommand { .. } | Work::DropCommand(_) | Work::StopRun(_) => true,
-        Work::Update | Work::Quit | Work::Stop => true,
+        Work::Update | Work::Quit | Work::Leave | Work::Stop => true,
         Work::Run { .. }
         | Work::Copy { .. }
         | Work::Paste { .. }

@@ -2,6 +2,7 @@ mod archives;
 mod columns;
 mod documents;
 mod drag;
+mod edit;
 mod files;
 mod folders;
 mod header;
