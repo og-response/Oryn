@@ -1,6 +1,7 @@
 use organza::{AccessValue, Role, size};
 use oryn_ui::{
-    Accent, FoldersFirst, Mode, Removal, Scale, Setting, Settings, SideGroup, Theme, View, Work,
+    Accent, FoldersFirst, Mode, Removal, Scale, Setting, Settings, SideGroup, SpeedLimit, Theme,
+    View, Work,
 };
 
 use crate::stage::{COMMAND, Stage};
@@ -256,4 +257,28 @@ fn a_window_that_opens_has_the_colours_it_is_given() {
     stage.window.set_settings(&mut stage.ui, settings, None);
     stage.settle();
     assert_eq!(stage.window.view(), view);
+}
+
+#[test]
+fn copies_are_checked_and_slowed_down_when_the_user_says_so() {
+    let mut stage = Stage::new(Mode::List);
+    let works = |stage: &mut Stage| stage.window.next_work();
+    let set = |setting| Some(Work::Set(setting));
+    let settings = Settings {
+        limit: SpeedLimit(30),
+        ..Settings::default()
+    };
+    stage.show_settings(settings);
+    stage.show_section("Files");
+    let switch = stage.node(Role::Switch, "Check copies").expect("a switch");
+    stage.ui.focus(switch.id);
+    stage.key("space");
+    assert_eq!(works(&mut stage), set(Setting::CheckCopies(true)));
+    let menu = stage.node(Role::PopUpButton, "Copy speed").expect("a menu");
+    assert_eq!(menu.value, AccessValue::Text("30 MB per second".into()));
+    stage.ui.focus(menu.id);
+    stage.key("enter");
+    let item = stage.node(Role::MenuItem, "5 MB per second");
+    stage.click_at(item.expect("the item").bounds.center());
+    assert_eq!(works(&mut stage), set(Setting::Limit(SpeedLimit(5))));
 }

@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Copies can be paused, checked and slowed down again. Pause and Continue are beside Stop, and when there are several, Show all lists them with buttons for each. Check copies in Settings reads each copy again and compares it with the original, and a file that is moved to another disk goes only when its copy is the same. Copy speed sets a limit for copies to other disks and servers. What was chosen in 0.0.22 counts again. (#507)
+- Files that could not be copied or moved can be tried again, with Try again beside the reason. (#507)
 - Folders open again while files are dragged and held over them, in every view, in the sidebar and in the path at the top. How long it takes, or never, is in Settings, and what was chosen in 0.0.22 counts again. (#506)
 - Tags can be made, renamed, given another colour and deleted again, with Edit tags… in the Tags panel and among all commands, or from the menu of a tag in the sidebar. A tag with another name stays on its files, and two open windows keep the changes of both. Deleting a tag that files have asks first.
 - The settings of the old window are back, in sections: the theme, the colour, the size of the window, whether folders come first, what happens when files are deleted, and which groups the sidebar has. What was chosen in 0.0.22 counts again. (#506)

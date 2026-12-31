@@ -13,9 +13,10 @@ impl Desk {
             return says(Deed::Sync.nothing().into());
         };
         let mut progress = self.progress(Deed::Sync.doing(all.len()), 0);
+        let times = 1 + u64::from(self.checker().is_some());
         let mut size = |sync: &Bring| match &sync.from {
-            Some(from) if from.seen.shape == Shape::Folder => progress.size(&from.path),
-            Some(from) => from.seen.size,
+            Some(from) if from.seen.shape == Shape::Folder => times * progress.size(&from.path),
+            Some(from) => times * from.seen.size,
             None => 0,
         };
         let sizes: Vec<u64> = all.iter().map(&mut size).collect();

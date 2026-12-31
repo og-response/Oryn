@@ -1979,6 +1979,14 @@ msgstr "Файловая система"
 msgid "Home"
 msgstr "Домашняя папка"
 
+#: crates/oryn-ui/src/host/check.rs
+msgid "the copy of {name} is not the same as the original, so it was removed"
+msgstr "копия {name} не совпадает с оригиналом, поэтому она удалена"
+
+#: crates/oryn-ui/src/host/check.rs
+msgid "it has changed in the meantime"
+msgstr "за это время он изменился"
+
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Copying {count} item to {place}"
 msgid_plural "Copying {count} items to {place}"
@@ -2374,6 +2382,24 @@ msgid "The terminal closed right after its start ({status})"
 msgstr "Терминал закрылся сразу после запуска ({status})"
 
 #: crates/oryn-ui/src/host/work.rs
+msgid "Making {name}"
+msgstr "Создание «{name}»"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "Renaming {count} item"
+msgid_plural "Renaming {count} items"
+msgstr[0] "Переименование {count} объекта"
+msgstr[1] "Переименование {count} объектов"
+msgstr[2] "Переименование {count} объектов"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "Changing {count} item"
+msgid_plural "Changing {count} items"
+msgstr[0] "Изменение {count} объекта"
+msgstr[1] "Изменение {count} объектов"
+msgstr[2] "Изменение {count} объектов"
+
+#: crates/oryn-ui/src/host/work.rs
 msgid "the original could not be removed. {why}"
 msgstr "не удалось удалить оригинал. {why}"
 
@@ -2404,13 +2430,6 @@ msgstr "{why}. Заменённый файл в Корзине"
 #: crates/oryn-ui/src/host/work.rs
 msgid "Made the folder {name}"
 msgstr "Создана папка «{name}»"
-
-#: crates/oryn-ui/src/host/work.rs
-msgid "Renaming {count} item"
-msgid_plural "Renaming {count} items"
-msgstr[0] "Переименование {count} объекта"
-msgstr[1] "Переименование {count} объектов"
-msgstr[2] "Переименование {count} объектов"
 
 #: crates/oryn-ui/src/host/work.rs
 msgid "Renamed {old} to {new}"
@@ -2461,6 +2480,10 @@ msgstr "Последнее действие ещё выполняется. «С�
 #: crates/oryn-ui/src/host/worker.rs
 msgid "Nothing was done: {why}"
 msgstr "Ничего не сделано: {why}"
+
+#: crates/oryn-ui/src/host/worker.rs
+msgid "Paused: {words}"
+msgstr "Пауза. {words}"
 
 #: crates/oryn-ui/src/host/worker.rs
 msgid "{words}. {more} more to do"
@@ -3395,6 +3418,14 @@ msgstr[1] "Копировать {count} объекта в"
 msgstr[2] "Копировать {count} объектов в"
 
 #: crates/oryn-ui/src/settings.rs
+msgid "No limit"
+msgstr "Без ограничений"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "{limit} MB per second"
+msgstr "{limit} МБ в секунду"
+
+#: crates/oryn-ui/src/settings.rs
 msgid "Top"
 msgstr "Сверху"
 
@@ -3465,6 +3496,22 @@ msgstr "Открывать папки при перетаскивании"
 #: crates/oryn-ui/src/settings_panel.rs
 msgid "When files are held over a folder, so that they can go into one inside it."
 msgstr "Когда файлы держат над папкой, чтобы положить их в папку внутри неё."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Check copies"
+msgstr "Проверять копии"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Reads each copy again and compares it with the original. Copying takes longer. A copy that differs is removed."
+msgstr "Читает каждую копию заново и сравнивает с оригиналом. Копирование идёт дольше. Копия с отличиями удаляется."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Copy speed"
+msgstr "Скорость копирования"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "For all copies to another disk or a server together, so that others can use it too."
+msgstr "Общая для всех копий на другой диск или сервер, чтобы им могли пользоваться и другие."
 
 #: crates/oryn-ui/src/settings_panel.rs
 msgid "Look for updates"
@@ -3849,6 +3896,14 @@ msgstr "Терминал"
 #: crates/oryn-ui/src/status.rs
 msgid "Show all"
 msgstr "Показать все"
+
+#: crates/oryn-ui/src/status.rs
+msgid "Try again"
+msgstr "Повторить"
+
+#: crates/oryn-ui/src/status.rs
+msgid "Continue"
+msgstr "Продолжить"
 
 #: crates/oryn-ui/src/status.rs
 msgid "Stop"
@@ -4349,3 +4404,15 @@ msgstr "Откройте папку, в которой нужно искать"
 #: crates/oryn-ui/src/window/utility.rs
 msgid "Select one file of a Git repository first"
 msgstr "Сначала выберите один файл из репозитория Git"
+
+#: crates/oryn-ui/src/works_dialog.rs
+msgid "Work on files"
+msgstr "Работа с файлами"
+
+#: crates/oryn-ui/src/works_dialog.rs
+msgid "Paused"
+msgstr "Пауза"
+
+#: crates/oryn-ui/src/works_dialog.rs
+msgid "Waiting"
+msgstr "Ожидает"

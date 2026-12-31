@@ -563,6 +563,8 @@ fn tab_and_the_wheel_bring_every_option_into_view_in_the_smallest_window() {
             "When you delete files",
             "Open folders while dragging",
             "Always count folder sizes",
+            "Check copies",
+            "Copy speed",
         ],
         &[
             "Favourites",

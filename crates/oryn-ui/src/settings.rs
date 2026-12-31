@@ -1,4 +1,4 @@
-use oryn_words::{Language, later};
+use oryn_words::{Language, later, tr};
 
 use crate::sidebar::SideGroup;
 use crate::spring::Spring;
@@ -18,6 +18,8 @@ pub struct Settings {
     pub folders: FoldersFirst,
     pub removal: Removal,
     pub spring: Spring,
+    pub check_copies: bool,
+    pub limit: SpeedLimit,
     pub hidden_groups: Vec<SideGroup>,
     /// Whether Oryn looks for updates. None when it cannot, whatever the user
     /// would choose, as with the environment variable `ORYN_NO_UPDATE_CHECK`.
@@ -57,6 +59,8 @@ impl Settings {
             Setting::Folders(folders) => self.folders = *folders,
             Setting::Removal(removal) => self.removal = *removal,
             Setting::Spring(spring) => self.spring = *spring,
+            Setting::CheckCopies(on) => self.check_copies = *on,
+            Setting::Limit(limit) => self.limit = *limit,
             Setting::Group(group, shown) => {
                 self.hidden_groups.retain(|hidden| hidden != group);
                 if !shown {
@@ -78,6 +82,7 @@ impl Settings {
             Turn::Shortcuts => Some(self.shortcuts),
             Turn::PanePaths => Some(self.pane_paths),
             Turn::FolderSizes => Some(self.folder_sizes),
+            Turn::CheckCopies => Some(self.check_copies),
             Turn::Group(group) => Some(self.shows(group)),
         }
     }
@@ -89,6 +94,7 @@ impl Settings {
             Turn::Shortcuts => Setting::Shortcuts(on),
             Turn::PanePaths => Setting::PanePaths(on),
             Turn::FolderSizes => Setting::FolderSizes(on),
+            Turn::CheckCopies => Setting::CheckCopies(on),
             Turn::Group(group) => Setting::Group(group, on),
         })
     }
@@ -124,6 +130,32 @@ impl Scale {
 impl Default for Scale {
     fn default() -> Scale {
         Scale(100)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SpeedLimit(pub u32);
+
+impl SpeedLimit {
+    pub(crate) const ALL: [SpeedLimit; 7] = [
+        SpeedLimit(0),
+        SpeedLimit(1),
+        SpeedLimit(5),
+        SpeedLimit(10),
+        SpeedLimit(25),
+        SpeedLimit(50),
+        SpeedLimit(100),
+    ];
+
+    pub fn bytes(self) -> u64 {
+        u64::from(self.0) * 1_000_000
+    }
+
+    pub(crate) fn words(self) -> String {
+        match self.0 {
+            0 => tr!("No limit").into(),
+            limit => tr!("{limit} MB per second", limit = limit),
+        }
     }
 }
 
@@ -178,6 +210,8 @@ pub enum Setting {
     Folders(FoldersFirst),
     Removal(Removal),
     Spring(Spring),
+    CheckCopies(bool),
+    Limit(SpeedLimit),
     Group(SideGroup, bool),
     Updates(bool),
     Compare(Comparer),
@@ -193,5 +227,6 @@ pub(crate) enum Turn {
     Shortcuts,
     PanePaths,
     FolderSizes,
+    CheckCopies,
     Group(SideGroup),
 }

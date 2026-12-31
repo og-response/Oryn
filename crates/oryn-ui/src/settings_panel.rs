@@ -12,7 +12,9 @@ use crate::dialog::{button, title, typed};
 use crate::icons::Glyph;
 use crate::kit::{Kit, SMALL, Switch, at, show};
 use crate::message::Message;
-use crate::settings::{Comparer, Removal, Scale, Setting, Settings, ToolbarPlace, Turn};
+use crate::settings::{
+    Comparer, Removal, Scale, Setting, Settings, SpeedLimit, ToolbarPlace, Turn,
+};
 use crate::sidebar::SideGroup;
 use crate::spring::Spring;
 use crate::system::trash;
@@ -47,6 +49,16 @@ const REMOVAL_ABOUT: &str = later!("Before files are deleted for good, Oryn alwa
 const SPRING: &str = later!("Open folders while dragging");
 const SPRING_ABOUT: &str =
     later!("When files are held over a folder, so that they can go into one inside it.");
+
+const CHECK_COPIES: &str = later!("Check copies");
+const CHECK_COPIES_ABOUT: &str = later!(
+    "Reads each copy again and compares it with the original. Copying takes longer. \
+    A copy that differs is removed."
+);
+
+const LIMIT: &str = later!("Copy speed");
+const LIMIT_ABOUT: &str =
+    later!("For all copies to another disk or a server together, so that others can use it too.");
 
 const UPDATES: &str = later!("Look for updates");
 const UPDATES_ON: &str = later!("When Oryn starts, and every four hours while it is open.");
@@ -148,6 +160,7 @@ pub(crate) struct SettingsPanel {
     folders: Choice<FoldersFirst>,
     removal: Choice<Removal>,
     spring: Choice<Spring>,
+    limit: Choice<SpeedLimit>,
     compare: Compare,
     position: Choice<ToolbarPlace>,
     switches: Vec<(Turn, Switch)>,
@@ -181,6 +194,7 @@ impl SettingsPanel {
             folders: Choice::default(),
             removal: Choice::default(),
             spring: Choice::default(),
+            limit: Choice::default(),
             compare: Compare::default(),
             position: Choice::default(),
             switches: Vec::new(),
@@ -302,6 +316,8 @@ impl SettingsPanel {
                     .child(self.removal.el()),
                 option(kit, translated(SPRING), translated(SPRING_ABOUT)).child(self.spring.el()),
                 self.switch(kit, Turn::FolderSizes, FOLDER_SIZES, FOLDER_SIZES_ABOUT),
+                self.switch(kit, Turn::CheckCopies, CHECK_COPIES, CHECK_COPIES_ABOUT),
+                option(kit, translated(LIMIT), translated(LIMIT_ABOUT)).child(self.limit.el()),
             ],
             Section::Bars => {
                 let groups = SideGroup::ALL;
@@ -489,6 +505,20 @@ impl SettingsPanel {
             settings.spring,
             menu(SPRING, SPRING_ABOUT, 200.),
             |spring| Message::Set(Setting::Spring(spring)),
+        );
+        let mut limits = SpeedLimit::ALL.to_vec();
+        if !limits.contains(&settings.limit) {
+            limits.push(settings.limit);
+        }
+        let words: Vec<String> = limits.iter().map(|limit| limit.words()).collect();
+        let limits: Vec<_> = words.iter().map(String::as_str).zip(limits).collect();
+        self.limit.show(
+            ui,
+            &self.kit,
+            &limits,
+            settings.limit,
+            menu(LIMIT, LIMIT_ABOUT, 200.),
+            |limit| Message::Set(Setting::Limit(limit)),
         );
     }
 

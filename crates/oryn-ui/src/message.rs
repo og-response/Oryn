@@ -170,6 +170,11 @@ pub(crate) enum Message {
     ShowTroubles,
     /// Stop what the host does.
     Stop,
+    Pause(bool),
+    PauseWork(u64, bool),
+    StopWork(u64),
+    ShowWorks,
+    TryAgain,
     /// Go on with the update of Oryn.
     Update,
     /// What stands in a field of the dialog changed.
@@ -281,6 +286,7 @@ impl Message {
                 | Message::Properties
                 | Message::Undo
                 | Message::UndoThis
+                | Message::TryAgain
                 | Message::ChooseTags
                 | Message::Run(_)
         )
@@ -289,7 +295,7 @@ impl Message {
     pub fn works_in_archive(&self) -> bool {
         match self {
             Message::Copy { moves } | Message::Send { moves } => !moves,
-            Message::Undo | Message::UndoThis => true,
+            Message::Undo | Message::UndoThis | Message::TryAgain => true,
             Message::OpenTags(_) | Message::ToggleTag(_) | Message::ToggleFavourite(None) => false,
             Message::CompareFiles | Message::OpenSearch => false,
             Message::Checksums | Message::FindDuplicates | Message::FindEmptyFolders => false,
@@ -316,6 +322,10 @@ impl Message {
                 | Message::CarryOut
                 | Message::Over(_)
                 | Message::ShowTroubles
+                | Message::Pause(_)
+                | Message::PauseWork(..)
+                | Message::StopWork(_)
+                | Message::ShowWorks
                 | Message::TerminalEnded(_)
         )
     }

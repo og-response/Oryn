@@ -21,6 +21,7 @@ use crate::troubles::TroublesDialog;
 use crate::unsaved::UnsavedDialog;
 use crate::utility::UtilityDialog;
 use crate::window::Unfinished;
+use crate::works_dialog::WorksDialog;
 
 pub(crate) enum Dialog {
     Name(NameDialog),
@@ -32,6 +33,7 @@ pub(crate) enum Dialog {
     Send(SendDialog),
     Properties(Box<PropertiesDialog>),
     Troubles(TroublesDialog),
+    Works(WorksDialog),
     Search(SearchDialog),
     Save(SaveDialog),
     Unsaved(UnsavedDialog),
@@ -53,6 +55,7 @@ impl Dialog {
             Dialog::Send(dialog) => dialog.node,
             Dialog::Properties(dialog) => dialog.node,
             Dialog::Troubles(dialog) => dialog.node,
+            Dialog::Works(dialog) => dialog.node,
             Dialog::Search(dialog) => dialog.node,
             Dialog::Save(dialog) => dialog.node,
             Dialog::Unsaved(dialog) => dialog.node,
@@ -81,6 +84,7 @@ impl Dialog {
             | Dialog::Delete(_)
             | Dialog::Send(_)
             | Dialog::Properties(_)
+            | Dialog::Works(_)
             | Dialog::Search(_)
             | Dialog::Save(_)
             | Dialog::Unsaved(_)

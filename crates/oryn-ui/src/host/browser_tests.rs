@@ -2376,6 +2376,14 @@ fn a_press_on_stop_ends_the_work_that_the_row_shows() {
         (desk.browser).work(&mut desk.ui, Work::Permit { files, change });
     }
     desk.wait_for("1 more to do");
+    desk.click("Show all");
+    desk.click("Pause");
+    desk.wait_for("a. Paused");
+    desk.click("Continue");
+    wait_until(&mut desk, "it goes on", |desk| {
+        !desk.shows("Paused: Changing the")
+    });
+    desk.click("Close");
     desk.click("Stop");
     desk.wait_for("Changed the");
     desk.wait_for("Changing the");
@@ -2987,4 +2995,40 @@ fn a_window_that_keeps_no_searches_says_so() {
         assert!(desk.shows("This window does not keep them"));
         desk.press("escape");
     }
+}
+
+#[test]
+fn copies_go_the_way_that_the_settings_say_from_then_on() {
+    let mut desk = Desk::new();
+    let ways = desk.browser.ways.clone();
+    assert!(!ways.checks.load(Ordering::Acquire));
+    let settings = Settings {
+        check_copies: true,
+        limit: crate::SpeedLimit(25),
+        ..only(None)
+    };
+    desk.browser.show_settings(&mut desk.ui, settings);
+    assert!(ways.checks.load(Ordering::Acquire));
+    assert_eq!(ways.limit.rate(), 25_000_000);
+    desk.browser.set = Some(Box::new(|_| Ok(())));
+    desk.browser
+        .set(&mut desk.ui, Setting::Limit(crate::SpeedLimit(0)));
+    assert_eq!(ways.limit.rate(), 0);
+}
+
+#[test]
+fn what_failed_is_put_again() {
+    let mut desk = Desk::new();
+    let (root, [from, to]) = folders("again", ["from", "to"]);
+    let file = PathBuf::from(&from).join("a.txt");
+    std::fs::write(&file, "a").expect("a file");
+    let again = Again {
+        files: vec![file],
+        to: PathBuf::from(&to),
+        moves: false,
+    };
+    desk.browser.work(&mut desk.ui, Work::Again(again));
+    desk.wait_for("Copied 1 item to to");
+    assert!(PathBuf::from(&to).join("a.txt").exists());
+    let _ = std::fs::remove_dir_all(root);
 }

@@ -10,22 +10,26 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::packed::inside;
-use super::{Archives, KeepTags, Parts, Permit, Tagged, Utilities};
+use super::{Archives, CheckCopies, KeepTags, Parts, Permit, Tagged, Utilities};
 use crate::format::number;
 use crate::system::{folded, trash};
 use crate::{
-    Bring, Change, Choice, Clash, Clashes, Facts, Outcome, Packing, Rewrite, Selected, Spares, Sum,
-    Trouble, Troubles,
+    Again, Bring, Change, Choice, Clash, Clashes, Facts, Outcome, Packing, Rewrite, Running,
+    Selected, Spares, Sum, Trouble, Troubles,
 };
 use organza_files::{FileId, Moved};
 use oryn_words::tr;
 
 #[path = "archives.rs"]
 mod archives;
+#[path = "check.rs"]
+mod check;
 #[path = "deed.rs"]
 mod deed;
 #[path = "delete.rs"]
 mod delete;
+#[path = "pace.rs"]
+pub mod pace;
 #[path = "parts.rs"]
 mod parts;
 #[path = "past.rs"]
@@ -48,9 +52,10 @@ pub mod unfinished;
 mod worker;
 
 use deed::Deed;
+use pace::{Pause, Ways};
 use past::{History, Step};
 use unfinished::{Mark, Notes};
-pub use worker::Worker;
+pub use worker::{Tools, Worker};
 
 const QUIET: Duration = Duration::from_millis(250);
 const PACE: Duration = Duration::from_millis(100);
@@ -100,11 +105,72 @@ impl Task {
     fn can_be_undone(&self) -> bool {
         !matches!(self, Task::Delete(_) | Task::Permit(..))
     }
+
+    fn files(&self) -> String {
+        let files = match self {
+            Task::Put { files, .. }
+            | Task::Extract(files)
+            | Task::Compress { files, .. }
+            | Task::Trash(files)
+            | Task::Delete(files)
+            | Task::Permit(files, _) => &files[..],
+            _ => &[],
+        };
+        match files {
+            [] => String::new(),
+            [file] => name_of(file),
+            [file, ..] => format!("{}, …", name_of(file)),
+        }
+    }
+
+    fn words(&self) -> String {
+        match self {
+            Task::Put { files, to, moves } => {
+                let to = &name_of(to);
+                let deed = match moves {
+                    true => Deed::Move { to },
+                    false => Deed::Copy { to },
+                };
+                deed.doing(files.len())
+            }
+            Task::Extract(files) => Deed::Extract { to: None }.doing(files.len()),
+            Task::Split { file, .. } => tr!("Splitting {name}", name = name_of(file)),
+            Task::Join(file) => tr!("Joining {name}", name = name_of(file)),
+            Task::Trash(files) => Deed::Throw.doing(files.len()),
+            Task::TrashSpares(spares) => Deed::Throw.doing(spares.len()),
+            Task::Sync(all) => Deed::Sync.doing(all.len()),
+            Task::Rewrite(all) => Deed::Rewrite.doing(all.len()),
+            Task::Undo(_) => Deed::Undo.doing(1),
+            Task::NewFolder { name, .. }
+            | Task::Compress { name, .. }
+            | Task::KeepSums { name, .. } => tr!("Making {name}", name = name),
+            Task::Rename { names, .. } => tr!(
+                "Renaming {count} item",
+                "Renaming {count} items",
+                count = names.len()
+            ),
+            Task::Delete(files) => tr!(
+                "Deleting {count} item",
+                "Deleting {count} items",
+                count = files.len()
+            ),
+            Task::Permit(files, _) => tr!(
+                "Changing {count} item",
+                "Changing {count} items",
+                count = files.len()
+            ),
+        }
+    }
 }
 
 #[derive(Debug, PartialEq)]
 pub enum News {
-    Working { job: u64, words: String },
+    Working {
+        job: u64,
+        words: String,
+        paused: bool,
+    },
+    Works(Vec<Running>),
     Ask(Clashes),
     Done(Outcome),
 }
@@ -116,6 +182,9 @@ struct Desk {
     tell: Box<dyn Fn(News) + Send>,
     answers: Arc<Answers>,
     stop: Arc<AtomicBool>,
+    pause: Arc<Pause>,
+    ways: Arc<Ways>,
+    checks: Option<Arc<dyn CheckCopies>>,
     trash: fn(&Path) -> io::Result<PathBuf>,
     past: Arc<Mutex<History>>,
     notes: Option<Arc<Notes>>,
@@ -131,6 +200,7 @@ struct Progress<'a> {
     words: String,
     whole: u64,
     done: u64,
+    brought: u64,
     next: Instant,
     percent: Option<u64>,
 }
@@ -149,9 +219,17 @@ impl Progress<'_> {
             (self.desk.tell)(News::Working {
                 job: self.desk.job,
                 words,
+                paused: false,
             });
         }
+        self.desk.pause.wait(&self.desk.stop);
         self.goes_on()
+    }
+
+    fn bring(&mut self, part: u64) -> bool {
+        let new = part.saturating_sub(std::mem::replace(&mut self.brought, part));
+        self.desk.ways.limit.spend(new, &self.desk.stop);
+        self.at(part)
     }
 
     fn size(&mut self, path: &Path) -> u64 {
@@ -256,6 +334,7 @@ impl Desk {
             words,
             whole,
             done: 0,
+            brought: 0,
             next: Instant::now() + QUIET,
             percent: None,
         }
@@ -298,12 +377,16 @@ impl Desk {
         let chosen = files.len();
         let mut progress = self.progress(deed.doing(chosen), 0);
         let writes = |file: &PathBuf| !moves || !is_same_disk(file, to);
-        let mut size = |file| if writes(file) { progress.size(file) } else { 0 };
+        let times = 1 + u64::from(self.checker().is_some());
+        let mut size = |file| match writes(file) {
+            true => times * progress.size(file),
+            false => 0,
+        };
         let sizes: Vec<u64> = files.iter().map(&mut size).collect();
         progress.whole = sizes.iter().sum();
         let _mark = files.iter().any(writes).then(|| self.mark(&[to]));
         let (mut count, mut steps) = (Count::default(), Vec::new());
-        let mut made = Vec::new();
+        let (mut made, mut failed) = (Vec::new(), Vec::new());
         let mut filled = HashSet::new();
         for (file, size) in files.iter().zip(sizes) {
             if !progress.at(0) {
@@ -327,13 +410,21 @@ impl Desk {
                     }
                 }
                 Err(error) if error.kind() == ErrorKind::Interrupted => break,
-                Err(error) => count.fail(file, Some(to), &error),
+                Err(error) => {
+                    count.fail(file, Some(to), &error);
+                    failed.extend(facts(file).is_ok().then(|| file.clone()));
+                }
             }
             progress.done += size;
         }
         let outcome = Outcome {
             words: count.words(deed, chosen),
             made: selected(to, made),
+            again: (!failed.is_empty()).then(|| Again {
+                files: failed,
+                to: to.into(),
+                moves,
+            }),
             troubles: count.troubles,
             ..Outcome::default()
         };
@@ -401,14 +492,7 @@ impl Desk {
         if folder && holds(file, to) {
             return Err(io::Error::other(tr!("a folder cannot go into itself")));
         }
-        let mut put = |target: &Path| {
-            let told = &mut |bytes| progress.at(bytes);
-            if moves {
-                organza_files::relocate(file, target, told)
-            } else {
-                organza_files::copy(file, target, told).map(|()| Moved::Whole)
-            }
-        };
+        let mut put = |target: &Path| self.bring(file, target, moves, progress);
         let target = to.join(name);
         let old = if choice == Choice::Replace && facts(&target).is_ok() {
             if holds(&target, file) {
@@ -473,6 +557,55 @@ impl Desk {
             steps,
             left: None,
         })
+    }
+
+    fn checker(&self) -> Option<&dyn CheckCopies> {
+        let checks = self.ways.checks.load(Ordering::Acquire);
+        self.checks.as_deref().filter(|_| checks)
+    }
+
+    fn bring(
+        &self,
+        file: &Path,
+        target: &Path,
+        moves: bool,
+        progress: &mut Progress,
+    ) -> io::Result<Moved> {
+        let around = target.parent().unwrap_or(target);
+        let limited = !is_same_disk(file, around);
+        progress.brought = 0;
+        let mut brought = 0;
+        let mut told = |bytes| {
+            brought = bytes;
+            match limited {
+                true => progress.bring(bytes),
+                false => progress.at(bytes),
+            }
+        };
+        let Some(checks) = self.checker() else {
+            return match moves {
+                true => organza_files::relocate(file, target, &mut told),
+                false => organza_files::copy(file, target, &mut told).map(|()| Moved::Whole),
+            };
+        };
+        if moves {
+            match organza_files::rename(file, target) {
+                Err(error) if error.kind() == ErrorKind::CrossesDevices => {}
+                done => return done.map(|()| Moved::Whole),
+            }
+        }
+        organza_files::copy(file, target, &mut told)?;
+        let checked = check::check(checks, file, target, &mut |read| {
+            progress.at(brought + read)
+        });
+        match checked {
+            Ok(checked) if moves => Ok(checked.remove()),
+            Ok(_) => Ok(Moved::Whole),
+            Err(error) => {
+                organza_files::delete(target, &mut |_, _| true);
+                Err(error)
+            }
+        }
     }
 
     fn new_folder(&self, folder: &Path, name: &str) -> Outcome {

@@ -654,11 +654,13 @@ pub fn is_harmless(work: &Work) -> bool {
         | Work::PutTag { .. }
         | Work::DropTag(_)
         | Work::StopRun(_) => true,
-        Work::Update | Work::Quit | Work::Leave | Work::Stop => true,
+        Work::Update | Work::Quit | Work::Leave | Work::Stop | Work::Pause(_) => true,
+        Work::PauseWork(..) | Work::StopWork(_) => true,
         Work::Run { .. }
         | Work::Copy { .. }
         | Work::Paste { .. }
         | Work::Put { .. }
+        | Work::Again(_)
         | Work::ChooseFolder { .. }
         | Work::Send { .. }
         | Work::NewFolder { .. }

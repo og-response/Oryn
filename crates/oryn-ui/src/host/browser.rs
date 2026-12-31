@@ -14,7 +14,7 @@ use crate::kind::is_app;
 use crate::saved::search_path;
 use crate::system::{MAC, WINDOWS};
 use crate::{
-    Contents, Crumb, Disk, EditRequest, EditTask, Edited, ExamineRequest, FileView, Finding,
+    Again, Contents, Crumb, Disk, EditRequest, EditTask, Edited, ExamineRequest, FileView, Finding,
     Folder, FoundHit, FoundPath, JobRequest, ListRequest, OwnCommand, PageRequest, PictureRequest,
     PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, SavedSearch, Search, Searched,
     Selected, Setting, Settings, Shortcuts, SideGroup, SidebarPlace, Tag, Tags, Traits, Unfinished,
@@ -34,11 +34,12 @@ use super::read::contents;
 use super::repositories::{Looks, Seen};
 use super::search::Running;
 use super::tagged::tagged;
-use super::work::{News, Task, Worker, why};
+use super::work::pace::Ways;
+use super::work::{News, Task, Tools, Worker, why};
 use super::{
-    Archives, Compare, Edit, Examine, Find, FindComparers, KeepCommands, KeepFolders, KeepKeys,
-    KeepPictures, KeepSearches, KeepTags, Look, Newer, Parts, Permit, Pin, Read, Repositories, Set,
-    Start, Utilities, note,
+    Archives, CheckCopies, Compare, Edit, Examine, Find, FindComparers, KeepCommands, KeepFolders,
+    KeepKeys, KeepPictures, KeepSearches, KeepTags, Look, Newer, Parts, Permit, Pin, Read,
+    Repositories, Set, Start, Utilities, note,
 };
 
 const READS: usize = 2;
@@ -167,6 +168,8 @@ pub struct Browser {
     pub archives: Option<Arc<dyn Archives>>,
     pub utilities: Option<Arc<dyn Utilities>>,
     pub parts: Option<Arc<dyn Parts>>,
+    pub checks: Option<Arc<dyn CheckCopies>>,
+    ways: Arc<Ways>,
     pub git: Option<Arc<dyn Repositories>>,
     looks: Looks,
     tags_asked: u32,
@@ -232,6 +235,8 @@ impl Browser {
             archives: None,
             utilities: None,
             parts: None,
+            checks: None,
+            ways: Arc::default(),
             git: None,
             looks: Looks::default(),
             tags_asked: 0,
@@ -281,6 +286,7 @@ impl Browser {
         self.utilities = start.utilities;
         self.drives.begin(start.drives);
         self.parts = start.parts;
+        self.checks = start.checks;
         self.git = start.git;
         self.find = start.find;
         self.commands = start.commands;
@@ -302,6 +308,7 @@ impl Browser {
 
     pub fn show_settings(&mut self, ui: &mut Ui, settings: Settings) {
         self.settings = settings.clone();
+        self.show_ways();
         self.window.set_settings(ui, settings, None);
         self.show_places(ui);
     }
@@ -313,6 +320,12 @@ impl Browser {
         self.offer(ui, update);
     }
 
+    fn show_ways(&self) {
+        let checks = self.settings.check_copies;
+        self.ways.checks.store(checks, Ordering::Release);
+        self.ways.limit.set(self.settings.limit.bytes());
+    }
+
     fn set(&mut self, ui: &mut Ui, setting: Setting) {
         let kept = match &self.set {
             Some(set) => set(&setting),
@@ -321,6 +334,7 @@ impl Browser {
         let trouble = kept.err();
         if trouble.is_none() {
             self.settings.apply(&setting);
+            self.show_ways();
             match setting {
                 Setting::Language(_) => self.speak(ui),
                 Setting::Updates(on) => self.look_for_updates(ui, on),
@@ -514,6 +528,17 @@ impl Browser {
                 let shown = self.worker.as_ref().zip(self.shown);
                 return shown.into_iter().for_each(|(worker, job)| worker.stop(job));
             }
+            Work::PauseWork(job, on) => {
+                return self.worker.iter().for_each(|w| w.pause(job, on));
+            }
+            Work::StopWork(job) => return self.worker.iter().for_each(|w| w.stop(job)),
+            Work::Pause(on) => {
+                let shown = self.worker.as_ref().zip(self.shown);
+                return shown
+                    .into_iter()
+                    .for_each(|(worker, job)| worker.pause(job, on));
+            }
+            Work::Again(Again { files, to, moves }) => Task::Put { files, to, moves },
             Work::Settle(choices) => {
                 return self.worker.iter().for_each(|w| w.settle(choices.clone()));
             }
@@ -710,24 +735,19 @@ impl Browser {
 
     fn start(&mut self, task: Task) {
         let (outbox, notes) = (&self.outbox, &self.notes);
-        let (permit, tags) = (&self.permit, &self.tags);
-        let (archives, utilities) = (&self.archives, &self.utilities);
-        let parts = &self.parts;
         let worker = self.worker.get_or_insert_with(|| {
+            let tools = Tools {
+                permit: self.permit.clone(),
+                tags: self.tags.clone(),
+                archives: self.archives.clone(),
+                utilities: self.utilities.clone(),
+                parts: self.parts.clone(),
+                checks: self.checks.clone(),
+            };
             let outbox = outbox.clone();
-            let (permit, tags) = (permit.clone(), tags.clone());
-            let (archives, utilities) = (archives.clone(), utilities.clone());
-            Worker::start(
-                notes.clone(),
-                permit,
-                tags,
-                archives,
-                utilities,
-                parts.clone(),
-                move |news| {
-                    outbox.send(Answer::Work(news));
-                },
-            )
+            Worker::start(notes.clone(), tools, self.ways.clone(), move |news| {
+                outbox.send(Answer::Work(news));
+            })
         });
         worker.ask(task);
     }
@@ -1033,10 +1053,14 @@ impl Browser {
                     self.window.set_git(ui, &folder, state);
                 }
             }
-            Answer::Work(News::Working { job, words }) => {
+            Answer::Work(News::Working { job, words, paused }) => {
                 self.working = Some(job);
-                self.window.working(ui, words);
+                match paused {
+                    true => self.window.paused(ui, words),
+                    false => self.window.working(ui, words),
+                }
             }
+            Answer::Work(News::Works(works)) => self.window.set_works(ui, works),
             Answer::Work(News::Ask(clashes)) => self.window.ask(ui, clashes),
             Answer::Work(News::Done(outcome)) => {
                 self.working = None;

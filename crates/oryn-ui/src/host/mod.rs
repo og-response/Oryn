@@ -72,6 +72,7 @@ pub struct Start {
     pub utilities: Option<Arc<dyn Utilities>>,
     pub drives: Option<Arc<dyn Drives>>,
     pub parts: Option<Arc<dyn Parts>>,
+    pub checks: Option<Arc<dyn CheckCopies>>,
     pub git: Option<Arc<dyn Repositories>>,
     pub find: Option<Find>,
     pub shortcuts: Shortcuts,
@@ -114,6 +115,10 @@ pub trait Utilities: Send + Sync {
     fn rewrite(&self, file: &Rewrite) -> Result<Rewrite, String>;
 
     fn list(&self, sums: &[Sum]) -> Vec<u8>;
+}
+
+pub trait CheckCopies: Send + Sync {
+    fn is_same(&self, file: &Path, copy: &Path, step: &mut Step) -> io::Result<bool>;
 }
 
 pub trait Parts: Send + Sync {

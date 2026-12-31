@@ -22,11 +22,13 @@ use oryn_ui::host::{
     self, Hunt, KeepFolders, KeepPictures, Look, Newer, Read, Start, SystemShells,
 };
 use oryn_ui::{
-    Accent, FoldersFirst, Hit, Removal, Scale, Search, Searched, Setting, SideGroup, Spring, Theme,
+    Accent, FoldersFirst, Hit, Removal, Scale, Search, Searched, Setting, SideGroup, SpeedLimit,
+    Spring, Theme,
 };
 use oryn_words::{Language, tr};
 
 use crate::archives::DiskArchives;
+use crate::checks::DiskChecks;
 use crate::draft;
 use crate::drives::DiskDrives;
 use crate::git::DiskRepositories;
@@ -71,6 +73,8 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
                 (true, true) => Removal::AskThenTrash,
                 (true, false) => Removal::Trash,
             },
+            check_copies: settings.verify_copies,
+            limit: SpeedLimit(settings.speed_limit),
             spring: match (settings.spring_loading, settings.spring_delay) {
                 (false, _) => Spring::Never,
                 (true, Delay::Short) => Spring::Short,
@@ -111,6 +115,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
         archives: Some(Arc::new(DiskArchives::new(SystemMark))),
         utilities: Some(Arc::new(DiskUtilities)),
         drives: Some(Arc::new(DiskDrives)),
+        checks: Some(Arc::new(DiskChecks)),
         parts: Some(Arc::new(DiskParts::new(SystemMark))),
         git: Some(Arc::new(DiskRepositories)),
         ..Start::default()
@@ -145,6 +150,8 @@ fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
             Settings::save_confirm_delete(file, *removal == Removal::AskThenTrash)?;
             Settings::save_use_trash(file, true)
         }
+        Setting::CheckCopies(on) => Settings::save_verify_copies(file, *on),
+        Setting::Limit(limit) => Settings::save_speed_limit(file, limit.0),
         Setting::Spring(spring) => {
             let delay = match spring {
                 Spring::Never => None,
@@ -830,6 +837,8 @@ pub(crate) mod tests {
                 Setting::Spring(Spring::Long),
                 r#"{"springDelay":"long","springLoading":true}"#,
             ),
+            (Setting::CheckCopies(true), r#"{"verifyCopies":true}"#),
+            (Setting::Limit(SpeedLimit(25)), r#"{"speedLimit":25}"#),
             (group(false), r#"{"sidebarHidden":["disks"]}"#),
             (group(true), r#"{"sidebarHidden":[]}"#),
         ] {

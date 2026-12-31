@@ -256,6 +256,9 @@ pub(super) fn desk(choices: Option<Vec<Choice>>) -> (Desk, Receiver<News>) {
         job: 1,
         answers: Arc::new(Mutex::new(answers)),
         stop: Arc::default(),
+        pause: Arc::default(),
+        ways: Arc::default(),
+        checks: None,
         trash: to_trash,
         past: Arc::default(),
         notes: None,
@@ -1018,7 +1021,11 @@ fn the_window_hears_of_work_that_takes_long() {
     progress.done = 200;
     progress.at(50);
     let said: Vec<_> = told.try_iter().collect();
-    let working = |words: String| News::Working { job: 1, words };
+    let working = |words: String| News::Working {
+        job: 1,
+        words,
+        paused: false,
+    };
     let right = ["45%", "99%"].map(|n| working(format!("Copying 2 items to Work, {n}")));
     assert_eq!(said, right);
     desk.stop.store(true, Ordering::Release);
@@ -1114,4 +1121,121 @@ fn a_question_about_files_of_many_folders_names_no_single_one() {
     let clashes = clashes.expect("it asks");
     assert_eq!((&clashes.from[..], clashes.count), ("different folders", 2));
     assert!(room.at("Work/b").exists());
+}
+
+struct Reads(Vec<&'static str>);
+
+impl CheckCopies for Reads {
+    fn is_same(&self, file: &Path, copy: &Path, step: &mut crate::host::Step) -> io::Result<bool> {
+        let there = fs::read(copy)?;
+        if !step(there.len() as u64) {
+            return Err(ErrorKind::Interrupted.into());
+        }
+        let broken = self.0.iter().any(|name| file.ends_with(name));
+        Ok(!broken && fs::read(file)? == there)
+    }
+}
+
+fn checks(broken: &[&'static str]) -> (Desk, Receiver<News>) {
+    let (mut desk, told) = desk(Some(vec![Choice::Replace]));
+    desk.checks = Some(Arc::new(Reads(broken.to_vec())));
+    desk.ways.checks.store(true, Ordering::Release);
+    (desk, told)
+}
+
+#[test]
+fn a_copy_that_is_not_the_same_goes_and_can_be_tried_again() {
+    let room = Room::new(&["a", "b/c", "b/d/e", "f", "to/f"]);
+    let (desk, _told) = checks(&["e", "f"]);
+    let outcome = desk.work(room.put(&["a", "b", "f"], "to", false));
+    let differs = "is not the same as the original, so it was removed";
+    let words = format!("Copied 1 of 3 items to to. b: the copy of e {differs}, and 1 more");
+    assert_eq!(outcome.words, words);
+    let there = [
+        "a", "b/", "b/c", "b/d/", "b/d/e", "f", "to/", "to/a=a", "to/f",
+    ];
+    assert_eq!(room.all(), there, "the old file is back");
+    let again = Again {
+        files: room.paths(&["b", "f"]),
+        to: room.at("to"),
+        moves: false,
+    };
+    assert_eq!(outcome.again, Some(again.clone()));
+
+    let (desk, _told) = checks(&[]);
+    let Again { files, to, moves } = again;
+    let outcome = desk.work(Task::Put { files, to, moves });
+    assert_eq!((outcome.troubles.count, outcome.again), (0, None));
+    assert!(room.at("to/b/d/e").exists());
+}
+
+#[test]
+fn a_file_that_has_gone_is_not_tried_again() {
+    let room = Room::new(&["to/"]);
+    let outcome = desk(None).0.work(room.put(&["no"], "to", false));
+    assert_eq!((outcome.troubles.count, outcome.again), (1, None));
+}
+
+#[test]
+fn a_check_can_be_stopped_and_leaves_nothing() {
+    let room = Room::new(&["a", "to/"]);
+    let (desk, _told) = checks(&[]);
+    let check = check::check(&Reads(vec![]), &room.at("a"), &room.at("a"), &mut |_| false);
+    assert_eq!(check.err().map(|e| e.kind()), Some(ErrorKind::Interrupted));
+    desk.stop.store(true, Ordering::Release);
+    desk.work(room.put(&["a"], "to", false));
+    assert_eq!(room.all(), ["a", "to/"]);
+}
+
+#[test]
+fn only_what_was_checked_is_removed() {
+    let room = Room::new(&["from/a", "from/b/c"]);
+    organza_files::copy(&room.at("from"), &room.at("copy"), &mut |_| true).expect("a copy");
+    let look = || {
+        let (from, copy) = (room.at("from"), room.at("copy"));
+        check::check(&Reads(vec![]), &from, &copy, &mut |_| true).expect("it is the same")
+    };
+    let checked = look();
+    room.write("from/new", "from/new");
+    assert!(matches!(checked.remove(), Moved::Left(_)));
+    assert_eq!(fs::read_dir(room.at("from")).expect("it").count(), 1);
+
+    let room = Room::new(&["from/a"]);
+    organza_files::copy(&room.at("from"), &room.at("copy"), &mut |_| true).expect("a copy");
+    let (from, copy) = (room.at("from"), room.at("copy"));
+    let checked = check::check(&Reads(vec![]), &from, &copy, &mut |_| true).expect("the same");
+    room.write("from/a", "longer than before");
+    assert!(matches!(checked.remove(), Moved::Left(_)));
+    assert!(room.at("from/a").exists());
+    fs::remove_file(copy.join("a")).expect("it goes");
+    fs::create_dir(copy.join("a")).expect("a folder");
+    let differs = check::check(&Reads(vec![]), &from, &copy, &mut |_| true);
+    assert!(differs.err().expect("no file").to_string().contains("a"));
+}
+
+#[test]
+fn a_move_to_another_disk_is_checked_before_the_original_goes() {
+    let Ok(other) = tempfile_on("/dev/shm") else {
+        return;
+    };
+    let room = Room::new(&["a", "b/c", "bad"]);
+    if is_same_disk(&room.at("a"), &other) {
+        return fs::remove_dir_all(other).expect("it goes");
+    }
+    let (desk, _told) = checks(&["bad"]);
+    let task = Task::Put {
+        files: room.paths(&["a", "b", "bad"]),
+        to: other.clone(),
+        moves: true,
+    };
+    let outcome = desk.work(task);
+    assert_eq!(outcome.troubles.count, 1, "{}", outcome.words);
+    assert_eq!(room.all(), ["bad"]);
+    assert!(other.join("b/c").exists() && !other.join("bad").exists());
+    fs::remove_dir_all(other).expect("it goes");
+}
+
+fn tempfile_on(disk: &str) -> io::Result<PathBuf> {
+    let folder = Path::new(disk).join(format!("oryn-checks-{}", std::process::id()));
+    fs::create_dir(&folder).map(|()| folder)
 }

@@ -25,7 +25,7 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 - Oryn speaks English and Russian. It takes the language of the system, or the one you choose with Language in Settings, and changes at once. Counts, sizes and dates are written as the language does.
 - Settings opens with its button in the sidebar or with Ctrl+,. Its sections are on the left. Each option works at once, without a restart, and all are saved in the same `settings.json` as before, so what you chose in the old window still counts.
   - Appearance has Language, Theme (as the system, light or dark), Colour, and Size, from 80 % to 150 %, which makes the whole window smaller or larger. A terminal that runs takes the new colours too.
-  - Files has Folders first (always, except when sorted by date, or never), When you delete files (move them to the Trash, ask before that, or delete them permanently), Open folders while dragging (after 0.4, 0.7 or 1.2 seconds, or never) and Always count folder sizes. Before files are deleted permanently, Oryn always asks.
+  - Files has Folders first (always, except when sorted by date, or never), When you delete files (move them to the Trash, ask before that, or delete them permanently), Open folders while dragging (after 0.4, 0.7 or 1.2 seconds, or never), Always count folder sizes, Check copies and Copy speed. Before files are deleted permanently, Oryn always asks.
   - Sidebar and toolbar hides and shows Favourites, the disks, the saved searches and the tags, and has the position of the toolbar, Show shortcuts, and Path bar in each pane. While the disks are hidden, Oryn does not look at them.
   - Programs and keys has Compare files with, [Keyboard shortcuts and Your own commands](#commands-and-keys).
   - Updates has Look for updates.
@@ -93,10 +93,12 @@ Ctrl+3, or Columns in the View panel, shows each folder on the way to the open o
 - Compare files, in the menu of a file, says whether two files are the same, and opens them in another program when they differ. See [below](#comparing-two-files).
 - Ctrl+Z takes back each of these: copy, move, rename, new folder, extract, compress and Trash.
 - A name that is taken is never replaced without asking, and a replaced file goes to the Trash.
-- When something cannot be done with some of the files, the row at the bottom names the first of them and why. Show all lists each one with its reason.
-- Work on files runs in the background and can be stopped. Oryn asks first when you quit while it still works on files.
+- When something cannot be done with some of the files, the row at the bottom names the first of them and why. Show all lists each one with its reason. Try again copies or moves only those that failed.
+- Work on files runs in the background and can be stopped. Pause holds it until Continue, and lets other copies on the same disk go first. Oryn asks first when you quit while it still works on files.
 - On Windows and Linux the small files of a folder are copied several at a time where both disks are SSDs or on the network. A copy is done when the system has all of it, which may write it to the disk a little later, so let the system eject a USB stick before you pull it out. When files are moved to another disk, Oryn waits until they are on it before it removes the originals.
-- Small work does not wait for a large copy: folders are made, files are renamed, moved on the same disk, deleted and put in the Trash while the copy goes on. Only work on the same files and folders waits for it. Copies that share a disk go one after the other, and those between other disks go at the same time. The row at the bottom shows the oldest one and how many more there are, and Stop ends the one that it shows.
+- Small work does not wait for a large copy: folders are made, files are renamed, moved on the same disk, deleted and put in the Trash while the copy goes on. Only work on the same files and folders waits for it. Copies that share a disk go one after the other, and those between other disks go at the same time. The row at the bottom shows the oldest one and how many more there are, and Pause and Stop are for the one that it shows. Show all lists all of them, also those that wait, and each can be paused or stopped there.
+- Check copies in Settings reads each copy again from the disk and compares it with the original, byte by byte. A copy that differs is removed, the file that it was to replace comes back, and a file that is moved to another disk stays where it was. It is off at first, as a copy takes about twice as long.
+- Copy speed in Settings holds all copies to another disk or a server to 1, 5, 10, 25, 50 or 100 MB per second together. A change counts at once, also for a copy that runs. Copies on the same disk go as fast as they can.
 - Ctrl+Z takes back the last thing that is done. While a copy that you started after it goes on, Oryn says so and changes nothing.
 
 ## The terminal
@@ -257,6 +259,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), encryption, some tools, checking files after a copy, a limit on the speed of copies, and F4 for the editor.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), encryption, some tools, and F4 for the editor.
 
 Your settings, tags, favourites and saved servers stay on the disk.

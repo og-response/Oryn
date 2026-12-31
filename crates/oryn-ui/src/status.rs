@@ -20,6 +20,10 @@ const BRANCH: f32 = 220.;
 pub(crate) struct Offers {
     pub undo: bool,
     pub stop: bool,
+    pub pause: bool,
+    pub works: bool,
+    pub go_on: bool,
+    pub again: bool,
     pub troubles: bool,
 }
 
@@ -36,6 +40,10 @@ pub(crate) struct Status {
     delete: Slot,
     undo: Slot,
     stop: Slot,
+    pause: Slot,
+    works: Slot,
+    go_on: Slot,
+    again: Slot,
     stop_search: Slot,
     branch: Slot,
     branch_word: Slot,
@@ -60,6 +68,10 @@ impl Status {
             delete: Slot::default(),
             undo: Slot::default(),
             stop: Slot::default(),
+            pause: Slot::default(),
+            works: Slot::default(),
+            go_on: Slot::default(),
+            again: Slot::default(),
             stop_search: Slot::default(),
             branch: Slot::default(),
             branch_word: Slot::default(),
@@ -179,7 +191,11 @@ impl Status {
                 Message::ShowTroubles,
                 &self.troubles,
             ))
+            .child(offer(tr!("Try again"), Message::TryAgain, &self.again))
             .child(offer(tr!("Undo"), Message::UndoThis, &self.undo))
+            .child(offer(tr!("Show all"), Message::ShowWorks, &self.works))
+            .child(offer(tr!("Pause"), Message::Pause(true), &self.pause))
+            .child(offer(tr!("Continue"), Message::Pause(false), &self.go_on))
             .child(offer(tr!("Stop"), Message::Stop, &self.stop))
             .child(offer(
                 tr!("Stop search"),
@@ -274,6 +290,10 @@ impl Status {
             (&self.troubles, offers.troubles),
             (&self.undo, offers.undo),
             (&self.stop, offers.stop),
+            (&self.pause, offers.pause),
+            (&self.works, offers.works),
+            (&self.go_on, offers.go_on),
+            (&self.again, offers.again),
         ] {
             show(ui, at(slot), Display::Flex, offered);
         }
