@@ -227,6 +227,27 @@ fn bad_keys_and_key_files_are_named() {
 }
 
 #[test]
+fn names_of_key_files_may_hold_commas_and_spaces() {
+    let room = Room::new();
+    let folder = room.0.path();
+    let [one, two] = [(); 2].map(|()| age::x25519::Identity::generate());
+    let public = |key: &age::x25519::Identity| key.to_public().to_string();
+    fs::write(room.at("team"), "not a key").unwrap();
+    fs::write(room.at("team,prod.pub"), public(&two)).unwrap();
+    let sealer = keys(&format!("{}, team,prod.pub, ", public(&one)), folder).unwrap();
+    assert_eq!(sealer.0.len(), 2);
+    let missing = said(keys("team.pub, team,prod.pub", folder));
+    assert!(missing.starts_with("“team.pub” is neither"));
+
+    let secret = |key: &age::x25519::Identity| key.to_string().expose_secret().to_string();
+    fs::write(room.at(" id"), secret(&one)).unwrap();
+    fs::write(room.at("id"), "not a key").unwrap();
+    assert!(with_file(" id", folder).is_ok());
+    fs::write(room.at("id"), secret(&one)).unwrap();
+    assert!(with_file(" id ", folder).is_ok());
+}
+
+#[test]
 fn a_tilde_stands_for_the_home_folder() {
     let home = dirs::home_dir().unwrap();
     assert_eq!(place("~/.ssh/id", Path::new("/a")), home.join(".ssh/id"));

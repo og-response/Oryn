@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 use oryn_words::{later, tr, translated};
 
 use super::archives::{Aside, to_free};
+use super::parts::id_or_back;
 use super::{Count, Deed, Desk, Id, Progress, Step, facts, name_of, says, selected, why};
 use crate::host::Seals;
 use crate::names::split;
@@ -113,7 +114,7 @@ fn turn_one(
     }
     let (stem, ending) = turn.name(file);
     let path = to_free(&aside.0, folder, &stem, &ending).map_err(said)?;
-    let id = Id::of(&path).map_err(said)?;
+    let id = id_or_back(&path, &aside.0).map_err(said)?;
     Ok((path, id))
 }
 

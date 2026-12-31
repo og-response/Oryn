@@ -109,9 +109,14 @@ pub fn sealer(lock: &Lock) -> Result<Sealer, Refusal> {
         }
         Lock::Keys { text, folder } => {
             let mut keys = Vec::new();
-            for item in text.split([',', '\n']).map(str::trim) {
-                if !item.is_empty() {
-                    add_recipients(item, folder, &mut keys)?;
+            for line in text.lines() {
+                let mut rest = line;
+                while !rest.is_empty() {
+                    let (item, left) = first_item(rest, folder);
+                    if !item.is_empty() {
+                        add_recipients(item, folder, &mut keys)?;
+                    }
+                    rest = left;
                 }
             }
             if keys.is_empty() {
@@ -123,6 +128,20 @@ pub fn sealer(lock: &Lock) -> Result<Sealer, Refusal> {
             Ok(Sealer(keys))
         }
     }
+}
+
+fn first_item<'a>(list: &'a str, folder: &Path) -> (&'a str, &'a str) {
+    let (first, left) = list.split_once(',').unwrap_or((list, ""));
+    let first = first.trim();
+    if first.is_empty() || recipient(first).is_some() {
+        return (first, left);
+    }
+    let commas = list.rmatch_indices(',').map(|(at, _)| at);
+    std::iter::once(list.len())
+        .chain(commas)
+        .map(|end| (list[..end].trim(), list.get(end + 1..).unwrap_or("")))
+        .find(|(item, _)| place(item, folder).is_file())
+        .unwrap_or((first, left))
 }
 
 fn add_recipients(
@@ -182,7 +201,12 @@ pub fn unsealer(key: &Key, folder: &Path) -> Result<Unsealer, Refusal> {
             Ok(Unsealer(vec![Box::new(identity)]))
         }
         Key::File(path) => {
-            let path = place(&path.to_string_lossy(), folder);
+            let typed = path.to_string_lossy();
+            let exact = place(&typed, folder);
+            let path = match exact.is_file() {
+                true => exact,
+                false => place(typed.trim(), folder),
+            };
             identities(&key_file(&path)?, &name_of(&path))
         }
     }

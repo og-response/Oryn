@@ -42,7 +42,7 @@ fn with_choice(kit: &Kit, input: El) -> El {
 }
 
 fn select(ui: &mut Ui, field: &Slot) {
-    let end = typed(ui, field).len();
+    let end = ui.input_text(at(field)).map_or(0, str::len);
     ui.focus(at(field));
     ui.set_input_selection(at(field), 0..end);
 }
@@ -423,7 +423,7 @@ impl UnsealDialog {
             _ if text.is_empty() => None,
             KeyKind::Passphrase => Some(Unseal::Passphrase(Secret::new(text))),
             KeyKind::KeyFile => Some(Unseal::KeyFile {
-                path: text.trim().into(),
+                path: text.into(),
                 folder: self.folder.clone(),
             }),
         }
