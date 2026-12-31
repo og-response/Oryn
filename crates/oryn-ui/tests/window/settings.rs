@@ -212,7 +212,7 @@ fn the_key_works_without_the_sidebar_and_the_panel_is_in_the_middle() {
             assert!((middle.x - width / 2.).abs() < 1.);
             assert!((middle.y - height / 2.).abs() < 1.);
             assert!(all.y >= 0., "at {width} it is at {all:?}");
-            assert_eq!(all.w, (width - 40.).min(660.));
+            assert_eq!(all.w, (width - 40.).min(680.));
             stage.key("escape");
         }
     }
