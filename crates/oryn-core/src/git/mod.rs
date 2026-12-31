@@ -1,8 +1,8 @@
 mod ask;
 pub mod diff;
 pub mod folder;
+pub mod history;
 mod program;
-pub mod query;
 #[cfg(test)]
 mod room;
 pub mod work;

@@ -37,7 +37,10 @@ impl Shells for SystemShells {
             .on_exit(move |ui, end| ended(ui, trouble(end, start.elapsed())));
         let shown = terminal.clone();
         let view = View::new(None, move |theme: &Option<Theme>, _| match theme {
-            Some(theme) => Terminal::run(theme, shell()).options(options()).el().flex_1(),
+            Some(theme) => Terminal::run(theme, shell())
+                .options(options())
+                .el()
+                .flex_1(),
             None => shown.el().flex_1(),
         });
         Rc::new(Dressed { terminal, view })

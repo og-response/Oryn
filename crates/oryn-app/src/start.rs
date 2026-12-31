@@ -769,6 +769,77 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn the_look_and_the_ways_of_the_files_are_saved_as_the_old_window_did() {
+        let room = Room::new("look");
+        let file = room.0.join("settings.json");
+        let settings = || start(Settings::load_from(&file), [], true).settings;
+        let first = settings();
+        assert_eq!((first.theme, first.accent), (None, Accent::Blue));
+        assert_eq!(
+            (first.scale, first.removal),
+            (Scale::of(100), Removal::Trash)
+        );
+        assert_eq!(first.folders, FoldersFirst::Always);
+        let group = |shown| Setting::Group(SideGroup::Disks, shown);
+        for (setting, saved) in [
+            (Setting::Theme(Some(Theme::Light)), r#"{"theme":"light"}"#),
+            (Setting::Theme(Some(Theme::Dark)), r#"{"theme":"dark"}"#),
+            (Setting::Theme(None), r#"{"theme":"system"}"#),
+            (Setting::Accent(Accent::Ember), r#"{"tray":2}"#),
+            (Setting::Accent(Accent::Blue), r#"{"tray":0}"#),
+            (Setting::Scale(Scale::of(125)), r#"{"uiScale":125}"#),
+            (
+                Setting::Folders(FoldersFirst::Never),
+                r#"{"foldersOnTop":"never"}"#,
+            ),
+            (
+                Setting::Folders(FoldersFirst::ExceptByDate),
+                r#"{"foldersOnTop":"exceptDate"}"#,
+            ),
+            (
+                Setting::Folders(FoldersFirst::Always),
+                r#"{"foldersOnTop":"always"}"#,
+            ),
+            (Setting::Removal(Removal::ForGood), r#"{"useTrash":false}"#),
+            (
+                Setting::Removal(Removal::AskThenTrash),
+                r#"{"confirmDelete":true,"useTrash":true}"#,
+            ),
+            (
+                Setting::Removal(Removal::Trash),
+                r#"{"confirmDelete":false,"useTrash":true}"#,
+            ),
+            (group(false), r#"{"sidebarHidden":["disks"]}"#),
+            (group(true), r#"{"sidebarHidden":[]}"#),
+        ] {
+            std::fs::write(&file, "{}").expect("a file");
+            change_setting(&file, &setting).expect("it is kept");
+            let text = std::fs::read_to_string(&file).expect("a file");
+            let kept: String = text.split_whitespace().collect();
+            assert_eq!(kept, saved, "{setting:?}");
+            let mut wanted = first.clone();
+            wanted.apply(&setting);
+            assert_eq!(settings(), wanted, "{setting:?}");
+        }
+    }
+
+    #[test]
+    fn each_group_of_the_sidebar_is_hidden_on_its_own() {
+        let room = Room::new("groups");
+        let file = room.0.join("settings.json");
+        std::fs::write(&file, r#"{"sidebarHidden": ["servers"]}"#).expect("a file");
+        for group in SideGroup::ALL {
+            change_setting(&file, &Setting::Group(group, false)).expect("it is kept");
+        }
+        let settings = Settings::load_from(&file);
+        assert_eq!(settings.sidebar_hidden[0], "servers");
+        assert_eq!(
+            start(settings, [], true).settings.hidden_groups,
+            SideGroup::ALL
+        );
+    }
+
+    #[test]
     fn nothing_looks_for_updates_when_the_environment_says_no() {
         let start = start(Settings::default(), [], false);
         assert!(start.updates.is_none());

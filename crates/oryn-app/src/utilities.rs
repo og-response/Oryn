@@ -53,6 +53,7 @@ impl Utilities for DiskUtilities {
                 rule,
             } => find_text(folder, *hidden, rule, stop, tell),
             Job::Git { folder, act } => git::run(folder, act, stop, tell),
+            Job::Past { file, act } => git::look_back(file, act, stop, tell),
         };
         match done {
             _ if stop.load(Ordering::Relaxed) => {}

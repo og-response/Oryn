@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The settings of the old window are back, in sections: the theme, the colour, the size of the window, whether folders come first, what happens when files are deleted, and which groups the sidebar has. What was chosen in 0.0.22 counts again.
+- The history of a file in Git is back. History of the file…, in the menu of a file or with Ctrl+Shift+L (Cmd+Shift+L on macOS), lists the commits that changed it, also under its old name, and what each of them changed. Who wrote each line shows the author and the date beside the lines, and a click leads to the commit.
 - The disks in the sidebar show how full they are again, each with a bar and its free room, such as 57 GB free of 252 GB. The bar is red when less than a tenth is left. Disks that are plugged in or go are noticed while you use the window, not only when you open a folder, and on Linux a home folder on a disk of its own is listed too.
 - Changes can be committed again. Git…, in the menu of the open folder or with Ctrl+Shift+G (Cmd+Shift+G on macOS), lists the changed files of the repository and what has changed in each. A tick puts a file into the next commit. Branches can be changed and made, and commits pulled and pushed. Discard asks first, and a file that Git does not know yet goes to the Trash. (#495)
 - Git is back. In a repository, a letter after the name of a file or a folder says whether it is changed, added, not tracked, deleted or in conflict, and the row at the bottom has the branch, with the commits to push and to pull. It looks in the background, takes no locks, never goes to the network, and runs no program that a repository names. (#495)

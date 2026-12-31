@@ -1173,8 +1173,15 @@ impl Window {
             let two = self.two_files().is_some();
             let tags = (!self.tags.list().is_empty()).then_some(at);
             let folder = folder.as_ref().map(favourite);
-            let trashes = self.settings.removal != Removal::ForGood;
-            menus::files(kit, folder, two, jobs::are_archives(open), tags, trashes)
+            let state = menus::FilesState {
+                favourite: folder,
+                two,
+                archives: jobs::are_archives(open),
+                history: self.can(&Message::OpenHistory),
+                tags,
+                trashes: self.settings.removal != Removal::ForGood,
+            };
+            menus::files(kit, state)
         } else {
             let favourite = open
                 .takes_files()
