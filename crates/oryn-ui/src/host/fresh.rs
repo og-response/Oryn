@@ -28,7 +28,9 @@ impl Desk {
         let (path, done) = loop {
             let path = pasted(folder, number);
             match written(&path, text) {
-                Err(error) if error.kind() == ErrorKind::AlreadyExists => number += 1,
+                Err(error) if error.kind() == ErrorKind::AlreadyExists || path.is_dir() => {
+                    number += 1;
+                }
                 done => break (path, done),
             }
         };
