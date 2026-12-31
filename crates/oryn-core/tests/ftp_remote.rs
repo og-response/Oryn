@@ -1,3 +1,6 @@
+#[path = "common/relay.rs"]
+mod relay;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -751,4 +754,32 @@ fn probing_a_link_keeps_the_working_folder() {
     assert_eq!(names(&session, "nested"), vec!["deep"]);
     assert!(!session.stat(Path::new("/file-link")).unwrap().is_dir);
     assert_eq!(names(&session, "nested"), vec!["deep"]);
+}
+
+#[test]
+fn a_late_ftp_answer_is_never_taken_for_the_next_one() {
+    let root = tempfile::tempdir().unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(root.path(), root.path().join("link")).unwrap();
+    std::fs::write(root.path().join("kept"), "kept").unwrap();
+    std::fs::write(root.path().join("other"), "other").unwrap();
+    let server = test_support::start(root.path(), false);
+    test_support::set_timeout(std::time::Duration::from_millis(500));
+    let late = |call: &dyn Fn(&RemoteSession) -> bool| {
+        let relay = relay::Relay::to(server.profile.port);
+        let mut profile = server.profile.clone();
+        profile.port = relay.port;
+        let session = RemoteSession::connect(&profile).unwrap();
+        assert!(relay.answer_late(|| call(&session)), "it has to fail");
+        let next = session.mkdir(Path::new("/new")).unwrap_err().to_string();
+        assert!(next.contains("closed the connection"), "{next}");
+        assert!(!root.path().join("new").exists());
+    };
+    late(&|session| session.unlink(Path::new("/missing")).is_err());
+    late(&|session| session.stat(Path::new("/link")).is_err());
+    late(&|session| {
+        let (from, to) = (Path::new("/other"), Path::new("/kept"));
+        session.rename(from, to, false).is_err()
+    });
+    assert_eq!(std::fs::read(root.path().join("kept")).unwrap(), b"kept");
 }

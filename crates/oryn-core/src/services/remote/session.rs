@@ -7,11 +7,13 @@ use ssh2::{ErrorCode, MethodType, RenameFlags, Session, Sftp};
 use std::io::{Read, Write};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 use suppaftp::{RustlsConnector, RustlsFtpStream, TlsConnector, TransferStream};
 
 use super::error::{ConnectError, HostKey, LoginFailure};
 use super::ftp;
 use super::known_hosts::{self, Found, KnownHosts};
+use super::line::Line;
 use super::profile::{AuthMethod, Protocol, RemoteProfile};
 use super::tcp;
 
@@ -24,6 +26,9 @@ const CUT_OFF: ErrorCode = ErrorCode::Session(-13);
 const REFUSED: ErrorCode = ErrorCode::Session(-18);
 const KEY_REFUSED: ErrorCode = ErrorCode::Session(-19);
 const RECEIVE_FAILED: ErrorCode = ErrorCode::Session(-43);
+const USE_THE_AGENT: &str =
+    "Oryn cannot read this key on Windows. Add it to the SSH agent and log in with the agent.";
+const AGENT_TIMEOUT: Duration = Duration::from_secs(120);
 const S_IFMT: u32 = 0o170000;
 const S_IFLNK: u32 = 0o120000;
 
@@ -69,7 +74,12 @@ type FtpTransfer = ftp::Paced<TransferStream<<RustlsConnector as TlsConnector>::
 
 /// An FTP file reads the server's transfer reply at end of file, so a transfer the server failed
 /// errors before the caller treats the bytes as complete. Finish it before the next session call.
-pub enum RemoteFile {
+pub struct RemoteFile {
+    line: Line,
+    body: Body,
+}
+
+enum Body {
     Sftp(ssh2::File),
     Ftp(Option<FtpTransfer>),
 }
@@ -77,42 +87,52 @@ pub enum RemoteFile {
 impl RemoteFile {
     pub fn finish(mut self) -> Result<()> {
         self.flush()?;
-        match self {
-            RemoteFile::Sftp(mut file) => Ok(file.close()?),
-            RemoteFile::Ftp(slot) => Ok(slot.map_or(Ok(()), |s| s.into_inner().finish())?),
+        self.close()
+    }
+
+    fn close(&mut self) -> Result<()> {
+        match &mut self.body {
+            Body::Sftp(file) => Ok(self.line.run(|| file.close())?),
+            Body::Ftp(slot) => match slot.take() {
+                Some(transfer) => Ok(self.line.run(|| transfer.into_inner().finish())?),
+                None => Ok(()),
+            },
         }
+    }
+}
+
+impl Drop for RemoteFile {
+    fn drop(&mut self) {
+        let _ = self.close();
     }
 }
 
 impl Read for RemoteFile {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        match self {
-            RemoteFile::Sftp(file) => file.read(buf),
-            RemoteFile::Ftp(slot) => {
-                let n = slot.as_mut().map_or(Ok(0), |stream| stream.read(buf))?;
-                if n == 0 && !buf.is_empty() {
-                    let done = slot.take().map_or(Ok(()), |s| s.into_inner().finish());
-                    done.map_err(std::io::Error::other)?;
-                }
-                Ok(n)
-            }
+        let n = self.line.run(|| match &mut self.body {
+            Body::Sftp(file) => file.read(buf),
+            Body::Ftp(slot) => slot.as_mut().map_or(Ok(0), |stream| stream.read(buf)),
+        })?;
+        if n == 0 && !buf.is_empty() && matches!(self.body, Body::Ftp(_)) {
+            self.close().map_err(std::io::Error::other)?;
         }
+        Ok(n)
     }
 }
 
 impl Write for RemoteFile {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        match self {
-            RemoteFile::Sftp(file) => file.write(buf),
-            RemoteFile::Ftp(slot) => slot.as_mut().map_or(Ok(0), |stream| stream.write(buf)),
-        }
+        self.line.run(|| match &mut self.body {
+            Body::Sftp(file) => file.write(buf),
+            Body::Ftp(slot) => slot.as_mut().map_or(Ok(0), |stream| stream.write(buf)),
+        })
     }
 
     fn flush(&mut self) -> std::io::Result<()> {
-        match self {
-            RemoteFile::Sftp(file) => file.flush(),
-            RemoteFile::Ftp(slot) => slot.as_mut().map_or(Ok(()), |stream| stream.flush()),
-        }
+        self.line.run(|| match &mut self.body {
+            Body::Sftp(file) => file.flush(),
+            Body::Ftp(slot) => slot.as_mut().map_or(Ok(()), |stream| stream.flush()),
+        })
     }
 }
 
@@ -120,6 +140,7 @@ pub struct RemoteSession {
     #[allow(dead_code)]
     pub profile: RemoteProfile,
     link: Link,
+    line: Line,
 }
 
 /// To close is several calls, and each of them waits for a server that is gone.
@@ -148,13 +169,16 @@ impl RemoteSession {
         known_hosts: &Path,
     ) -> Result<Self, ConnectError> {
         if profile.protocol != Protocol::Sftp {
+            let (stream, line) = ftp::connect(profile)?;
             return Ok(Self {
                 profile: profile.clone(),
-                link: Link::Ftp(Mutex::new(ftp::connect(profile)?)),
+                link: Link::Ftp(Mutex::new(stream)),
+                line,
             });
         }
         let mut known = KnownHosts::load(known_hosts, &profile.host, profile.port)?;
         let tcp = tcp::connect(&profile.host, profile.port)?;
+        let line = Line::new(&tcp).context("Failed to keep the connection")?;
 
         let mut session = Session::new().context("Failed to create SSH session")?;
         session.set_timeout(tcp::io_timeout().as_millis() as u32);
@@ -171,6 +195,7 @@ impl RemoteSession {
         Ok(Self {
             profile: profile.clone(),
             link: Link::Sftp { session, sftp },
+            line,
         })
     }
 
@@ -180,75 +205,90 @@ impl RemoteSession {
 
     pub fn list(&self, dir: &Path) -> Result<Listing> {
         match &self.link {
-            Link::Sftp { sftp, .. } => list_sftp(sftp, dir),
-            Link::Ftp(ftp) => ftp::list(&mut ftp.lock(), dir),
+            Link::Sftp { sftp, .. } => list_sftp(&self.line, sftp, dir),
+            Link::Ftp(ftp) => self.line.run(|| ftp::list(&mut ftp.lock(), dir)),
         }
     }
 
     pub fn stat(&self, path: &Path) -> Result<RemoteStat> {
         match &self.link {
-            Link::Sftp { sftp, .. } => Ok(sftp.stat(path)?.into()),
-            Link::Ftp(ftp) => ftp::stat(&mut ftp.lock(), path, true),
+            Link::Sftp { sftp, .. } => Ok(self.line.run(|| sftp.stat(path))?.into()),
+            Link::Ftp(ftp) => self.line.run(|| ftp::stat(&mut ftp.lock(), path, true)),
         }
     }
 
     pub fn lstat(&self, path: &Path) -> Result<RemoteStat> {
         match &self.link {
-            Link::Sftp { sftp, .. } => Ok(sftp.lstat(path)?.into()),
-            Link::Ftp(ftp) => ftp::stat(&mut ftp.lock(), path, false),
+            Link::Sftp { sftp, .. } => Ok(self.line.run(|| sftp.lstat(path))?.into()),
+            Link::Ftp(ftp) => self.line.run(|| ftp::stat(&mut ftp.lock(), path, false)),
         }
     }
 
     pub fn realpath(&self, path: &Path) -> Result<PathBuf> {
         match &self.link {
-            Link::Sftp { sftp, .. } => unpanicked(|| sftp.realpath(path)),
+            Link::Sftp { sftp, .. } => unpanicked(|| self.line.run(|| sftp.realpath(path))),
             Link::Ftp(_) => Ok(path.to_path_buf()),
         }
     }
 
     pub fn readlink(&self, path: &Path) -> Result<PathBuf> {
         match &self.link {
-            Link::Sftp { sftp, .. } => unpanicked(|| sftp.readlink(path)),
+            Link::Sftp { sftp, .. } => unpanicked(|| self.line.run(|| sftp.readlink(path))),
             Link::Ftp(_) => Err(anyhow!("FTP servers do not report link targets")),
         }
     }
 
-    pub fn open(&self, path: &Path) -> Result<RemoteFile> {
-        match &self.link {
-            Link::Sftp { sftp, .. } => Ok(RemoteFile::Sftp(sftp.open(path)?)),
-            Link::Ftp(ftp) => Ok(RemoteFile::Ftp(Some(ftp::Paced::new(
-                ftp.lock().retr_as_stream(ftp::text(path))?,
-            )))),
+    fn file(&self, body: Body) -> RemoteFile {
+        RemoteFile {
+            line: self.line.clone(),
+            body,
         }
     }
 
+    pub fn open(&self, path: &Path) -> Result<RemoteFile> {
+        let body = match &self.link {
+            Link::Sftp { sftp, .. } => Body::Sftp(self.line.run(|| sftp.open(path))?),
+            Link::Ftp(ftp) => {
+                let stream = self
+                    .line
+                    .run(|| ftp.lock().retr_as_stream(ftp::text(path)))?;
+                Body::Ftp(Some(ftp::Paced::new(stream)))
+            }
+        };
+        Ok(self.file(body))
+    }
+
     pub fn create(&self, path: &Path) -> Result<RemoteFile> {
-        match &self.link {
-            Link::Sftp { sftp, .. } => Ok(RemoteFile::Sftp(sftp.create(path)?)),
-            Link::Ftp(ftp) => Ok(RemoteFile::Ftp(Some(ftp::Paced::new(
-                ftp.lock().put_with_stream(ftp::text(path))?,
-            )))),
-        }
+        let body = match &self.link {
+            Link::Sftp { sftp, .. } => Body::Sftp(self.line.run(|| sftp.create(path))?),
+            Link::Ftp(ftp) => {
+                let stream = self
+                    .line
+                    .run(|| ftp.lock().put_with_stream(ftp::text(path)))?;
+                Body::Ftp(Some(ftp::Paced::new(stream)))
+            }
+        };
+        Ok(self.file(body))
     }
 
     pub fn mkdir(&self, path: &Path) -> Result<()> {
         match &self.link {
-            Link::Sftp { sftp, .. } => Ok(sftp.mkdir(path, 0o755)?),
-            Link::Ftp(ftp) => Ok(ftp.lock().mkdir(ftp::text(path))?),
+            Link::Sftp { sftp, .. } => Ok(self.line.run(|| sftp.mkdir(path, 0o755))?),
+            Link::Ftp(ftp) => Ok(self.line.run(|| ftp.lock().mkdir(ftp::text(path)))?),
         }
     }
 
     pub fn unlink(&self, path: &Path) -> Result<()> {
         match &self.link {
-            Link::Sftp { sftp, .. } => Ok(sftp.unlink(path)?),
-            Link::Ftp(ftp) => Ok(ftp.lock().rm(ftp::text(path))?),
+            Link::Sftp { sftp, .. } => Ok(self.line.run(|| sftp.unlink(path))?),
+            Link::Ftp(ftp) => Ok(self.line.run(|| ftp.lock().rm(ftp::text(path)))?),
         }
     }
 
     pub fn rmdir(&self, path: &Path) -> Result<()> {
         match &self.link {
-            Link::Sftp { sftp, .. } => Ok(sftp.rmdir(path)?),
-            Link::Ftp(ftp) => Ok(ftp.lock().rmdir(ftp::text(path))?),
+            Link::Sftp { sftp, .. } => Ok(self.line.run(|| sftp.rmdir(path))?),
+            Link::Ftp(ftp) => Ok(self.line.run(|| ftp.lock().rmdir(ftp::text(path)))?),
         }
     }
 
@@ -260,9 +300,11 @@ impl RemoteSession {
                 } else {
                     RenameFlags::empty()
                 };
-                Ok(sftp.rename(from, to, Some(flags))?)
+                Ok(self.line.run(|| sftp.rename(from, to, Some(flags)))?)
             }
-            Link::Ftp(ftp) => ftp::rename(&mut ftp.lock(), from, to, replace),
+            Link::Ftp(ftp) => self
+                .line
+                .run(|| ftp::rename(&mut ftp.lock(), from, to, replace)),
         }
     }
 }
@@ -322,14 +364,17 @@ fn log_in(session: &Session, profile: &RemoteProfile) -> Result<(), ConnectError
                 .userauth_pubkey_file(user, None, &key, passphrase)
                 .map_err(|e| {
                     let text = format!("SSH public key authentication failed for key {shown}: {e}");
-                    let why = match e.code() {
-                        _ if broken(session, user, &e) => return anyhow!(text).into(),
-                        REFUSED | KEY_REFUSED => LoginFailure::NothingLeft,
-                        _ if !is_encrypted(&file) => LoginFailure::KeyUnreadable,
-                        _ if passphrase.is_none() => LoginFailure::PassphraseNeeded,
-                        _ => LoginFailure::PassphraseWrong,
-                    };
-                    failed(why, text)
+                    if broken(session, user, &e) {
+                        return anyhow!(text).into();
+                    }
+                    let locked = is_encrypted(&file).then_some(passphrase);
+                    match key_failure(e.code(), locked, cfg!(windows)) {
+                        LoginFailure::KeyUnreadable if cfg!(windows) => {
+                            let text = format!("{text}. {USE_THE_AGENT}");
+                            failed(LoginFailure::KeyUnreadable, text)
+                        }
+                        why => failed(why, text),
+                    }
                 })
         }
         AuthMethod::Agent => {
@@ -340,19 +385,38 @@ fn log_in(session: &Session, profile: &RemoteProfile) -> Result<(), ConnectError
             let mut agent = session.agent().map_err(no_agent)?;
             agent.connect().map_err(no_agent)?;
             agent.list_identities().map_err(no_agent)?;
+            let mut refused = 0;
             for identity in agent.identities().map_err(no_agent)? {
-                match agent.userauth(user, &identity) {
+                session.set_timeout(AGENT_TIMEOUT.as_millis() as u32);
+                let answer = agent.userauth(user, &identity);
+                session.set_timeout(tcp::io_timeout().as_millis() as u32);
+                match answer {
                     Ok(()) => return Ok(()),
                     // It says nothing about the other keys, but they cannot be tried any more.
                     Err(e) if broken(session, user, &e) => {
-                        return Err(anyhow!("SSH agent authentication failed: {e}").into())
+                        let text = format!("SSH agent authentication failed: {e}");
+                        if refused == 0 || e.code() == TIMED_OUT {
+                            return Err(anyhow!(text).into());
+                        }
+                        let text = format!("The server hung up after it took none of {refused} keys of the SSH agent. It may allow no more tries. {text}");
+                        return Err(failed(LoginFailure::NothingLeft, text));
                     }
-                    Err(_) => {}
+                    Err(_) => refused += 1,
                 }
             }
             let text = format!("The server took no key of the SSH agent for user {user}");
             Err(failed(LoginFailure::NothingLeft, text))
         }
+    }
+}
+
+fn key_failure(code: ErrorCode, locked: Option<Option<&str>>, windows: bool) -> LoginFailure {
+    match (code, locked) {
+        (REFUSED | KEY_REFUSED, _) => LoginFailure::NothingLeft,
+        _ if windows => LoginFailure::KeyUnreadable,
+        (_, None) => LoginFailure::KeyUnreadable,
+        (_, Some(None)) => LoginFailure::PassphraseNeeded,
+        (_, Some(Some(_))) => LoginFailure::PassphraseWrong,
     }
 }
 
@@ -389,23 +453,24 @@ fn unpanicked<T>(call: impl FnOnce() -> Result<T, ssh2::Error>) -> Result<T> {
 }
 
 /// Whether joining it to a folder leads out of that folder, or it is no name at all. On Windows a
-/// path also takes `\` and `:` for more than a part of a name.
-fn leads_out(name: &str) -> bool {
+/// path also takes `\` for more than a part of a name, and a letter with `:` at its start for a drive.
+pub(super) fn leads_out(name: &str, windows: bool) -> bool {
+    let drive = matches!(name.as_bytes(), [letter, b':', ..] if letter.is_ascii_alphabetic());
     matches!(name, "" | "." | "..")
         || name.contains(['/', '\0'])
-        || (cfg!(windows) && name.contains(['\\', ':']))
+        || (windows && (drive || name.contains('\\')))
 }
 
 /// The names come from the server, so they are looked at before they are joined to `dir`.
-fn list_sftp(sftp: &Sftp, dir: &Path) -> Result<Listing> {
+fn list_sftp(line: &Line, sftp: &Sftp, dir: &Path) -> Result<Listing> {
     let (max_lines, _) = ftp::list_limits();
-    let mut folder = sftp.opendir(dir)?;
+    let mut folder = line.run(|| sftp.opendir(dir))?;
     let mut listing = Listing::default();
     for _ in 0..=max_lines {
-        match catch_unwind(AssertUnwindSafe(|| folder.readdir())) {
+        match catch_unwind(AssertUnwindSafe(|| line.run(|| folder.readdir()))) {
             Ok(Ok((name, stat))) => {
                 let text = name.to_string_lossy();
-                if !leads_out(&text) {
+                if !leads_out(&text, cfg!(windows)) {
                     listing.entries.push((dir.join(&name), stat.into()));
                 } else if !matches!(&*text, "." | "..") {
                     listing.left_out.push(text.into_owned());
@@ -498,14 +563,44 @@ mod tests {
 
     #[test]
     fn names_that_lead_out_of_a_folder_are_known() {
-        for bad in ["", ".", "..", "/x", "../x", "a/b", "nul\0name"] {
-            assert!(leads_out(bad), "{bad:?}");
+        for windows in [false, true] {
+            for bad in ["", ".", "..", "/x", "../x", "a/b", "nul\0name"] {
+                assert!(leads_out(bad, windows), "{bad:?}");
+            }
+            for good in [
+                "a",
+                "..a",
+                "a b",
+                "a\nb",
+                "ünï",
+                "12:30.log",
+                "ab:c",
+                "1:x",
+                ":x",
+            ] {
+                assert!(!leads_out(good, windows), "{good:?}");
+            }
+            for odd in ["a\\b", "C:x", "c:", "z:\\x"] {
+                assert_eq!(leads_out(odd, windows), windows, "{odd:?}");
+            }
         }
-        for good in ["a", "..a", "a b", "a\nb", "ünï"] {
-            assert!(!leads_out(good), "{good:?}");
+    }
+
+    #[test]
+    fn a_key_that_fails_says_what_can_help() {
+        use LoginFailure::*;
+        let other = ErrorCode::Session(-1);
+        for windows in [false, true] {
+            for locked in [None, Some(None), Some(Some("pw"))] {
+                assert_eq!(key_failure(REFUSED, locked, windows), NothingLeft);
+                assert_eq!(key_failure(KEY_REFUSED, locked, windows), NothingLeft);
+            }
         }
-        for odd in ["a\\b", "C:x"] {
-            assert_eq!(leads_out(odd), cfg!(windows), "{odd:?}");
+        assert_eq!(key_failure(other, None, false), KeyUnreadable);
+        assert_eq!(key_failure(other, Some(None), false), PassphraseNeeded);
+        assert_eq!(key_failure(other, Some(Some("pw")), false), PassphraseWrong);
+        for locked in [None, Some(None), Some(Some("pw"))] {
+            assert_eq!(key_failure(other, locked, true), KeyUnreadable);
         }
     }
 

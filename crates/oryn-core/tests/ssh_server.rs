@@ -1,4 +1,6 @@
 mod common;
+#[path = "common/relay.rs"]
+mod relay;
 
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
@@ -17,6 +19,7 @@ use oryn_core::services::remote::{ConnectError, LoginFailure};
 use oryn_core::vfs::VfsRouter;
 
 use common::{fingerprint, keygen, serve, serve_with, start_sshd};
+use relay::Relay;
 
 /// With a known_hosts of its own in `dir`, never that of the user.
 fn connect(profile: &RemoteProfile, dir: &Path) -> Result<RemoteSession, ConnectError> {
@@ -411,4 +414,76 @@ fn two_ports_of_a_host_have_keys_of_their_own() {
         std::fs::read_to_string(&file).unwrap(),
         line(&first, &one) + &line(&second, &two)
     );
+}
+
+#[test]
+fn a_late_answer_is_never_taken_for_the_next_one() {
+    let root = tempfile::tempdir().unwrap();
+    let Some((_sshd, profile)) = start_sshd(root.path()) else {
+        return;
+    };
+    let served = root.path().join("served");
+    for name in ["a", "b"] {
+        std::fs::create_dir_all(served.join(name)).unwrap();
+        std::fs::write(served.join(name).join(name), name).unwrap();
+        std::fs::write(served.join(format!("{name}.txt")), name).unwrap();
+    }
+    test_support::set_timeout(Duration::from_millis(500));
+    let late = |call: &dyn Fn(&RemoteSession, &str) -> anyhow::Result<String>| {
+        let relay = Relay::to(profile.port);
+        let profile = RemoteProfile {
+            port: relay.port,
+            ..profile.clone()
+        };
+        let session = connect(&profile, root.path()).unwrap();
+        let error = relay.answer_late(|| call(&session, "a")).unwrap_err();
+        assert!(!error.to_string().contains("closed the connection"));
+        for _ in 0..2 {
+            let started = Instant::now();
+            let next = call(&session, "b").unwrap_err().to_string();
+            assert!(next.contains("closed the connection"), "{next}");
+            assert!(started.elapsed() < Duration::from_millis(400));
+        }
+    };
+    let read = |session: &RemoteSession, name: &str| {
+        let mut text = String::new();
+        let mut file = session.open(&served.join(format!("{name}.txt")))?;
+        file.read_to_string(&mut text)?;
+        Ok(text)
+    };
+    late(&read);
+    late(&|session, name| {
+        let entries = session.read_dir(&served.join(name))?;
+        Ok(format!("{entries:?}"))
+    });
+    late(&|session, name| {
+        session.unlink(&served.join(format!("{name}.txt")))?;
+        Ok(String::new())
+    });
+    assert!(served.join("b.txt").exists());
+}
+
+#[test]
+fn a_transfer_whose_answer_is_late_fails_and_so_does_all_after_it() {
+    let root = tempfile::tempdir().unwrap();
+    let Some((_sshd, profile)) = start_sshd(root.path()) else {
+        return;
+    };
+    test_support::set_timeout(Duration::from_millis(500));
+    for finish in [false, true] {
+        let relay = Relay::to(profile.port);
+        let profile = RemoteProfile {
+            port: relay.port,
+            ..profile.clone()
+        };
+        let session = connect(&profile, root.path()).unwrap();
+        let mut file = session.create(&root.path().join("sent")).unwrap();
+        file.write_all(b"first").unwrap();
+        relay.answer_late(|| match finish {
+            true => assert!(file.finish().is_err()),
+            false => drop(file),
+        });
+        let next = session.stat(root.path()).unwrap_err().to_string();
+        assert!(next.contains("closed the connection"), "{next}");
+    }
 }

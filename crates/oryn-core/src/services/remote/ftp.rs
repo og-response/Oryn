@@ -1,5 +1,6 @@
 use anyhow::{anyhow, bail, Context, Result};
 use regex::Regex;
+use std::ffi::OsStr;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
@@ -11,8 +12,9 @@ use suppaftp::types::FileType;
 use suppaftp::{FtpError, FtpResult, RustlsConnector, RustlsFtpStream, Status};
 
 use super::error::{ConnectError, LoginFailure};
+use super::line::{Failure, Line};
 use super::profile::{Protocol, RemoteProfile};
-use super::session::{Listing, RemoteStat};
+use super::session::{leads_out, Listing, RemoteStat};
 use super::tcp;
 
 #[cfg(feature = "test-support")]
@@ -94,10 +96,11 @@ impl<S: Write> Write for Paced<S> {
     }
 }
 
-pub fn connect(profile: &RemoteProfile) -> Result<RustlsFtpStream, ConnectError> {
+pub fn connect(profile: &RemoteProfile) -> Result<(RustlsFtpStream, Line), ConnectError> {
     let addr = format!("{}:{}", profile.host, profile.port);
     let timeout = tcp::io_timeout();
     let control = tcp::connect(&profile.host, profile.port)?;
+    let line = Line::new(&control).context("Failed to keep the connection")?;
     let mut stream = RustlsFtpStream::connect_with_stream(control)
         .with_context(|| format!("{addr} did not answer as an FTP server"))?
         .passive_stream_builder(move |data| data_socket(data, timeout));
@@ -114,7 +117,7 @@ pub fn connect(profile: &RemoteProfile) -> Result<RustlsFtpStream, ConnectError>
     stream
         .transfer_type(FileType::Binary)
         .context("The server does not send files as they are")?;
-    Ok(stream)
+    Ok((stream, line))
 }
 
 fn tls_error(host: &str, error: FtpError) -> ConnectError {
@@ -181,7 +184,7 @@ pub fn text(path: &Path) -> String {
 }
 
 pub fn safe_name(name: &str) -> bool {
-    !matches!(name, "" | "." | "..") && !name.contains(['/', '\\', '\0', '\r', '\n'])
+    !leads_out(name, cfg!(windows)) && !name.contains(['\\', '\r', '\n'])
 }
 
 /// The mark after the rights says that a file has more of them, such as an access list.
@@ -293,6 +296,12 @@ pub fn list(stream: &mut RustlsFtpStream, dir: &Path) -> Result<Listing> {
     Ok(listing)
 }
 
+fn find(stream: &mut RustlsFtpStream, dir: &Path, name: &OsStr) -> Result<Option<RemoteStat>> {
+    let entries = list(stream, dir)?.entries.into_iter();
+    let mut named = entries.filter(|(found, _)| found.file_name() == Some(name));
+    Ok(named.next().map(|(_, stat)| stat))
+}
+
 pub fn stat(stream: &mut RustlsFtpStream, path: &Path, follow: bool) -> Result<RemoteStat> {
     let (Some(dir), Some(name)) = (path.parent(), path.file_name()) else {
         return Ok(RemoteStat {
@@ -300,11 +309,7 @@ pub fn stat(stream: &mut RustlsFtpStream, path: &Path, follow: bool) -> Result<R
             ..RemoteStat::default()
         });
     };
-    let found = list(stream, dir)?
-        .entries
-        .into_iter()
-        .find(|(found, _)| found.file_name() == Some(name))
-        .map(|(_, stat)| stat)
+    let found = find(stream, dir, name)?
         .ok_or_else(|| anyhow!("No such file on the server: {}", text(path)))?;
     if follow && found.link {
         return Ok(RemoteStat {
@@ -319,18 +324,23 @@ pub fn stat(stream: &mut RustlsFtpStream, path: &Path, follow: bool) -> Result<R
 /// which later relative paths depend on.
 fn opens_as_folder(stream: &mut RustlsFtpStream, path: &Path) -> Result<bool> {
     let back = stream.pwd()?;
-    let entered = stream.cwd(text(path)).is_ok();
-    if entered {
-        stream.cwd(back)?;
+    match stream.cwd(text(path)) {
+        Ok(()) => {
+            stream.cwd(back)?;
+            Ok(true)
+        }
+        Err(e) if e.leaves_an_answer_due() => Err(e.into()),
+        Err(_) => Ok(false),
     }
-    Ok(entered)
 }
 
 /// FTP has no rename that refuses to replace, so the target is checked first. A file created
 /// at the target between the check and the rename is replaced.
 pub fn rename(stream: &mut RustlsFtpStream, from: &Path, to: &Path, replace: bool) -> Result<()> {
-    if !replace && stat(stream, to, false).is_ok() {
-        return Err(anyhow!("{} already exists on the server", text(to)));
+    if let (false, Some(dir), Some(name)) = (replace, to.parent(), to.file_name()) {
+        if find(stream, dir, name)?.is_some() {
+            bail!("{} already exists on the server", text(to));
+        }
     }
     Ok(stream.rename(text(from), text(to))?)
 }

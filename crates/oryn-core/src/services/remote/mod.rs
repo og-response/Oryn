@@ -1,6 +1,7 @@
 pub mod error;
 pub mod ftp;
 mod known_hosts;
+mod line;
 pub mod mount;
 pub mod ops;
 pub mod profile;
