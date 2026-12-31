@@ -615,7 +615,6 @@ impl Window {
                 }
                 Ok(None)
             }
-            // It stays open until the host has kept the command.
             Some(Dialog::Programs(dialog)) => match dialog.work(ui) {
                 Ok(Some(work)) => return self.jobs.asked.push_back(work),
                 Ok(None) => Ok(None),
