@@ -57,6 +57,8 @@ impl Selected {
 pub enum Work {
     /// Open the files in the applications that are made for them.
     Open(Selected),
+    CopyContents(Vec<PathBuf>),
+    PasteAsFile(PathBuf),
     SetDate {
         files: Selected,
         at: Moment,
@@ -241,6 +243,7 @@ pub enum Work {
     /// Take back the last thing that was done, if it is the one with this
     /// number: see [`Outcome::undo`].
     Undo(Option<u64>),
+    Redo,
     /// Add a folder to the Favourites in the sidebar, or take it away.
     Pin {
         folder: Place,
@@ -300,6 +303,8 @@ impl Work {
             Work::Copy { files, .. } | Work::Tag { files, .. } => files.is_whole(),
             Work::Link(files) | Work::SetDate { files, .. } => files.is_whole(),
             Work::FindTarget { link, .. } => link.is_absolute(),
+            Work::PasteAsFile(folder) => folder.is_absolute(),
+            Work::CopyContents(files) => files.iter().all(|file| file.is_absolute()),
             Work::Gather { files, .. } => files.is_whole(),
             Work::Send { files, to, .. } => files.is_whole() && to.is_absolute(),
             Work::Put { files, to, .. } => {
@@ -330,6 +335,7 @@ impl Work {
             | Work::Search { .. }
             | Work::FindComparers
             | Work::Undo(_)
+            | Work::Redo
             | Work::Pin { .. }
             | Work::Set(_)
             | Work::Stop

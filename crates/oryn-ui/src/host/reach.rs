@@ -6,7 +6,7 @@ use organza_files::FileId;
 
 use super::past::Step;
 use super::seal::Turn;
-use super::{Task, archives, aside_in, link};
+use super::{Task, archives, aside_in, fresh, link};
 use crate::Spares;
 use crate::parts::{joined, needed};
 use crate::remake::new_name;
@@ -88,6 +88,10 @@ impl Reach {
             }
             Task::NewFolder { folder, name } | Task::NewFile { folder, name } => Reach {
                 adds: Paths::of([folder.join(name).as_path()]),
+                ..Reach::default()
+            },
+            Task::NewText { folder, .. } => Reach {
+                adds: Paths::of([fresh::pasted(folder, 1).as_path()]),
                 ..Reach::default()
             },
             Task::Link(files) => {
@@ -201,7 +205,7 @@ impl Reach {
             },
             Task::Date(files, _) => writes(all(files)),
             Task::Trash(files) | Task::Delete(files) | Task::Permit(files, _) => writes(all(files)),
-            Task::Undo(_) => Reach::default(),
+            Task::Undo(_) | Task::Redo(_) => Reach::default(),
         }
     }
 
@@ -219,12 +223,15 @@ impl Reach {
             &Step::Moved {
                 ref before,
                 ref now,
+                ..
             }
             | &Step::Thrown {
                 ref before,
                 ref now,
             } => [Some(before), Some(now)],
-            Step::Copied { path, .. } | Step::Folder(path) => [Some(path), None],
+            Step::Copied { path, .. } | Step::Folder(path) | Step::NoFolder(path) => {
+                [Some(path), None]
+            }
             Step::Dated { path, .. } => [Some(path), None],
             Step::Rewritten(file) => [Some(&file.path), None],
         };

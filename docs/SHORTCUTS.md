@@ -51,6 +51,7 @@ These are the keys that Oryn starts with. Keyboard shortcuts in Settings changes
 | Ctrl+Shift+G | Cmd+Shift+G | Show what changed in the Git repository, and commit it |
 | Ctrl+Shift+H | Cmd+Shift+H | Replace a text in the files of this folder |
 | Ctrl+Z | Cmd+Z | Undo |
+| Ctrl+Shift+Z | Cmd+Shift+Z | Redo |
 | Ctrl+, | Cmd+, | Settings |
 | Ctrl+Q | Cmd+Q | Quit |
 

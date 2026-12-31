@@ -1,6 +1,9 @@
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
+use oryn_words::tr;
+
+use crate::plain_error::plain_error;
 use crate::preview::{extension, kind_of, Kind};
 
 pub const MAX_TEXT_BYTES: u64 = 10 * 1024 * 1024;
@@ -44,26 +47,23 @@ fn refuse(text: impl Into<String>) -> Plan {
 
 pub fn plan(paths: &[PathBuf]) -> Plan {
     if paths.is_empty() {
-        return refuse("Select a file first.");
+        return refuse(tr!("No file is selected"));
     }
     let mut images = 0;
     for path in paths {
         if path.is_dir() {
-            return refuse("Copy Contents works on files, not folders.");
+            return refuse(tr!("A folder has no text to copy"));
         }
         if image_format(path).is_some() {
             images += 1;
         } else if extension(path) != "svg"
             && !matches!(kind_of(path), Kind::Text | Kind::Markdown | Kind::Code(_))
         {
-            return refuse(format!(
-                "\u{201c}{}\u{201d} is not text or an image.",
-                name_of(path)
-            ));
+            return refuse(not_text(&name_of(path)));
         }
     }
     if images > 0 && paths.len() > 1 {
-        return refuse("Copy Contents works on one image, or on text files.");
+        return refuse(tr!("Choose one picture, or only text files"));
     }
     if let Some(format) = image_format(&paths[0]) {
         return Plan::Image {
@@ -74,6 +74,10 @@ pub fn plan(paths: &[PathBuf]) -> Plan {
     join_texts(paths)
 }
 
+fn not_text(name: &str) -> String {
+    tr!("{name} is not a text", name = name)
+}
+
 enum Probe {
     Text(String),
     TooLarge,
@@ -81,6 +85,9 @@ enum Probe {
 }
 
 fn read_within(path: &Path, budget: u64) -> std::io::Result<Probe> {
+    if !path.metadata()?.is_file() {
+        return Ok(Probe::NotText);
+    }
     let file = std::fs::File::open(path)?;
     if file.metadata()?.len() > budget {
         return Ok(Probe::TooLarge);
@@ -116,12 +123,21 @@ fn join_texts(paths: &[PathBuf]) -> Plan {
                 parts.push((name, text));
             }
             Ok(Probe::TooLarge) => {
-                return refuse(format!("\u{201c}{name}\u{201d} is larger than 10 MB."));
+                return refuse(tr!(
+                    "There are more than 10 MB of text, from {name} on",
+                    name = name
+                ));
             }
             Ok(Probe::NotText) => {
-                return refuse(format!("\u{201c}{name}\u{201d} is not text or an image."));
+                return refuse(not_text(&name));
             }
-            Err(e) => return refuse(format!("Could not read \u{201c}{name}\u{201d}: {e}")),
+            Err(e) => {
+                return refuse(tr!(
+                    "{name} cannot be read: {why}",
+                    name = name,
+                    why = plain_error(&e.to_string())
+                ))
+            }
         }
     }
     let mut text = String::new();
@@ -200,7 +216,7 @@ mod tests {
         fs::write(&big, vec![b'x'; MAX_TEXT_BYTES as usize + 1]).unwrap();
         assert_eq!(
             plan(std::slice::from_ref(&big)),
-            refused("\u{201c}big.txt\u{201d} is larger than 10 MB.")
+            refused("There are more than 10 MB of text, from big.txt on")
         );
         let ok = dir.path().join("ok.txt");
         fs::write(&ok, vec![b'x'; MAX_TEXT_BYTES as usize]).unwrap();
@@ -217,7 +233,7 @@ mod tests {
         }
         assert_eq!(
             plan(&[a, b]),
-            refused("\u{201c}b.txt\u{201d} is larger than 10 MB.")
+            refused("There are more than 10 MB of text, from b.txt on")
         );
     }
 
@@ -231,10 +247,7 @@ mod tests {
         ] {
             let p = dir.path().join("fake.txt");
             fs::write(&p, &bytes).unwrap();
-            assert_eq!(
-                plan(&[p]),
-                refused("\u{201c}fake.txt\u{201d} is not text or an image.")
-            );
+            assert_eq!(plan(&[p]), refused("fake.txt is not a text"));
         }
     }
 
@@ -255,7 +268,7 @@ mod tests {
         fs::write(&b, b"1234").unwrap();
         assert_eq!(
             plan(&[a.clone(), b.clone()]),
-            refused("\u{201c}b.txt\u{201d} is larger than 10 MB.")
+            refused("There are more than 10 MB of text, from b.txt on")
         );
         fs::write(&b, b"123").unwrap();
         assert!(matches!(plan(&[a, b]), Plan::Text { .. }));
@@ -276,7 +289,7 @@ mod tests {
         let dir = tempdir().unwrap();
         assert_eq!(
             plan(&[dir.path().to_path_buf()]),
-            refused("Copy Contents works on files, not folders.")
+            refused("A folder has no text to copy")
         );
     }
 
@@ -285,10 +298,7 @@ mod tests {
         let dir = tempdir().unwrap();
         let p = dir.path().join("blob.bin");
         fs::write(&p, [0u8, 1, 2, 255, 0]).unwrap();
-        assert_eq!(
-            plan(&[p]),
-            refused("\u{201c}blob.bin\u{201d} is not text or an image.")
-        );
+        assert_eq!(plan(&[p]), refused("blob.bin is not a text"));
     }
 
     #[test]
@@ -327,6 +337,16 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn a_pipe_is_refused_and_not_waited_for() {
+        let dir = tempdir().unwrap();
+        let pipe = dir.path().join("pipe.txt");
+        let made = std::process::Command::new("mkfifo").arg(&pipe).status();
+        assert!(made.unwrap().success());
+        assert_eq!(plan(&[pipe]), Plan::Refuse("pipe.txt is not a text".into()));
+    }
+
     #[test]
     fn several_images_or_images_with_text_are_refused() {
         let dir = tempdir().unwrap();
@@ -336,14 +356,14 @@ mod tests {
         for p in [&a, &b, &t] {
             fs::write(p, "x").unwrap();
         }
-        let msg = "Copy Contents works on one image, or on text files.";
+        let msg = "Choose one picture, or only text files";
         assert_eq!(plan(&[a.clone(), b]), refused(msg));
         assert_eq!(plan(&[t, a]), refused(msg));
     }
 
     #[test]
     fn nothing_selected_is_refused() {
-        assert_eq!(plan(&[]), refused("Select a file first."));
+        assert_eq!(plan(&[]), refused("No file is selected"));
     }
 
     #[test]
@@ -351,7 +371,7 @@ mod tests {
         let dir = tempdir().unwrap();
         let p = dir.path().join("gone.txt");
         assert!(
-            matches!(plan(&[p]), Plan::Refuse(m) if m.starts_with("Could not read \u{201c}gone.txt\u{201d}"))
+            matches!(plan(&[p]), Plan::Refuse(m) if m.starts_with("gone.txt cannot be read: "))
         );
     }
 }

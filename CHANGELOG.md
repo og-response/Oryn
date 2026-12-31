@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Redo (Ctrl+Shift+Z, Cmd+Shift+Z on macOS) does again what Undo took back, step by step. (#511)
+- Copied text can be pasted as a new file again, and the text of the selected files can be copied without opening them. Both are in the list of all commands. (#511)
 - The date of files can be changed again, with Change the date… in the list of all commands, and Undo brings the old one back. (#511)
 - Files can be opened in another program with Open with…, which remembers the last programs, and in a text editor with F4. The editor is chosen in Settings, under Programs and keys (#511).
 - ZIP files with a password are back. Compress with password…, in the menu of the files, locks them with AES-256. A ZIP with a password asks for it once when it is opened or extracted, also one from another program or with the older ZipCrypto. Oryn keeps the password in memory only while the archive is open, and deletes the copies that it unpacked when you leave the archive. A wrong password, a damaged file or a stop leaves nothing half made. (#493)

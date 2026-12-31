@@ -673,6 +673,8 @@ pub fn is_harmless(work: &Work) -> bool {
         | Work::NewFile { .. }
         | Work::Link(_)
         | Work::SetDate { .. }
+        | Work::CopyContents(_)
+        | Work::PasteAsFile(_)
         | Work::FindTarget { .. }
         | Work::Gather { .. }
         | Work::Rename { .. }
@@ -690,6 +692,7 @@ pub fn is_harmless(work: &Work) -> bool {
         | Work::Permit { .. }
         | Work::Tag { .. }
         | Work::Undo(_)
+        | Work::Redo
         | Work::Settle(_) => false,
     }
 }
@@ -784,7 +787,7 @@ fn aims_at_results(work: &Work) -> bool {
             let [old, new] = [old, new].map(|name| Path::new(folder).join(name));
             found(&old) && old.parent() == new.parent()
         }),
-        Work::Undo(_) | Work::FindFolder { .. } => true,
+        Work::Undo(_) | Work::Redo | Work::FindFolder { .. } => true,
         work => is_harmless(work),
     }
 }

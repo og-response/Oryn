@@ -40,7 +40,10 @@ impl Window {
             | Message::ClearSelection => count > 0,
             Message::Trash => count > 0 && self.settings.removal != Removal::ForGood,
             Message::ShowInFolder => results && count == 1,
-            Message::Paste { .. } | Message::NewFolder | Message::NewFile => jobs::can_change(open),
+            Message::Paste { .. }
+            | Message::PasteAsFile
+            | Message::NewFolder
+            | Message::NewFile => jobs::can_change(open),
             Message::CopyPath(form) => {
                 let relative = *form == PathForm::FromOther;
                 form.is_offered()
@@ -49,7 +52,9 @@ impl Window {
                     && (!relative || self.beside_folder().is_some())
             }
             Message::MakeLinks | Message::AskDate => count > 0,
-            Message::OpenWith | Message::OpenInEditor => jobs::plain_files(open).next().is_some(),
+            Message::OpenWith | Message::OpenInEditor | Message::CopyContents => {
+                jobs::plain_files(open).next().is_some()
+            }
             Message::ShowTarget => jobs::single_link(open).is_some(),
             Message::Duplicate | Message::Gather => count > 0 && !open.selected().folder.is_empty(),
             Message::Extract => jobs::are_archives(open),

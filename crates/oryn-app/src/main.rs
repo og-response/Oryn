@@ -18,6 +18,7 @@ mod seals;
 mod searches;
 mod start;
 mod tags;
+mod texts;
 mod update;
 mod utilities;
 

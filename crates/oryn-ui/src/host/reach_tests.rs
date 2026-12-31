@@ -109,7 +109,11 @@ fn names_that_change_places_need_the_folder_for_themselves() {
 fn undoing_reaches_both_places_of_each_file() {
     let [before, now] = ["/home/a", "/disk/a"].map(PathBuf::from);
     let steps = [
-        Step::Moved { before, now },
+        Step::Moved {
+            before,
+            now,
+            id: None,
+        },
         Step::Folder("/home/New".into()),
     ];
     let back = Reach::back(&steps);
@@ -135,6 +139,7 @@ fn only_what_is_copied_keeps_disks_busy() {
     let step = Step::Moved {
         before: here.join("a"),
         now: here.join("b"),
+        id: None,
     };
     assert!(Disks::back(&[step]).is_empty(), "one disk needs no copy");
 }
@@ -239,4 +244,10 @@ fn files_that_go_into_a_new_folder_are_waited_for() {
     assert!(meet(&gather, &new_folder("/home/New", "In")));
     assert!(meet(&gather, &file("New")) && meet(&gather, &Task::Trash(vec!["/home/a".into()])));
     assert!(!meet(&gather, &file("c")));
+    let text = || Task::NewText {
+        folder: "/home".into(),
+        text: "a".into(),
+    };
+    assert!(meet(&text(), &text()) && meet(&text(), &file("Pasted text.txt")));
+    assert!(!meet(&text(), &file("c")));
 }

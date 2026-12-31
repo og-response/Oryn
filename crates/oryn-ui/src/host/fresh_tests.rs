@@ -32,6 +32,28 @@ fn a_new_file_never_replaces_one_and_can_be_taken_back() {
 }
 
 #[test]
+fn a_pasted_text_gets_a_free_name_and_can_be_taken_back() {
+    let room = Room::new(&["Pasted text.txt", "Pasted text 2.txt/"]);
+    let before = room.all();
+    let (desk, _) = desk(None);
+    let text = |folder: PathBuf| Task::NewText {
+        folder,
+        text: "héllo\nworld".into(),
+    };
+    let outcome = desk.work(text(room.0.clone()));
+    assert_eq!(outcome.words, "Made the file Pasted text 3.txt");
+    let made = vec!["Pasted text 3.txt".into()];
+    assert_eq!(outcome.made, selected(&room.0, made));
+    let read = fs::read_to_string(room.at("Pasted text 3.txt"));
+    assert_eq!(read.expect("it is there"), "héllo\nworld");
+    desk.work(Task::Undo(outcome.undo));
+    assert_eq!(room.all(), before);
+    let outcome = desk.work(text(room.at("gone")));
+    let words = "Cannot make Pasted text.txt: it is not there any more";
+    assert_eq!((outcome.words.as_str(), outcome.undo), (words, None));
+}
+
+#[test]
 fn files_go_into_a_new_folder_and_come_back_out_of_it() {
     let room = Room::new(&["a.txt", "b.txt", "c.txt", "Set/"]);
     let before = room.all();

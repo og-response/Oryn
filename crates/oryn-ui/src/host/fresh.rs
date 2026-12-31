@@ -1,5 +1,5 @@
 use std::fs::{self, File};
-use std::io::{self, ErrorKind};
+use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
 use oryn_words::tr;
@@ -21,6 +21,23 @@ impl Desk {
             .map(|id| Step::Copied { path, id });
         let words = tr!("Made the file {name}", name = name);
         self.keep_new(folder, name, done, words)
+    }
+
+    pub(super) fn new_text(&self, folder: &Path, text: &str) -> Outcome {
+        let mut number = 1;
+        let (path, done) = loop {
+            let path = pasted(folder, number);
+            match written(&path, text) {
+                Err(error) if error.kind() == ErrorKind::AlreadyExists || path.is_dir() => {
+                    number += 1;
+                }
+                done => break (path, done),
+            }
+        };
+        let name = name_of(&path);
+        let words = tr!("Made the file {name}", name = name);
+        let done = done.map(|id| Step::Copied { path, id });
+        self.keep_new(folder, &name, done, words)
     }
 
     fn keep_new(
@@ -85,6 +102,23 @@ impl Desk {
         };
         self.keep(steps, false, outcome)
     }
+}
+
+pub(super) fn pasted(folder: &Path, number: usize) -> PathBuf {
+    let stem = tr!("Pasted text");
+    folder.join(match number {
+        1 => format!("{stem}.txt"),
+        _ => format!("{stem} {number}.txt"),
+    })
+}
+
+fn written(path: &Path, text: &str) -> io::Result<Id> {
+    let mut file = File::create_new(path)?;
+    let done = file.write_all(text.as_bytes());
+    drop(file);
+    done.and_then(|()| Id::of(path)).inspect_err(|_| {
+        let _ = fs::remove_file(path);
+    })
 }
 
 fn cannot_make(name: &str, error: &io::Error) -> Outcome {

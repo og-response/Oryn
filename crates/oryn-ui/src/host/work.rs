@@ -65,7 +65,7 @@ mod worker;
 
 use deed::Deed;
 use pace::{Pause, Ways};
-use past::{History, Step};
+use past::{History, Step, Way};
 use seal::Turn;
 use unfinished::{Mark, Notes};
 pub use worker::{Tools, Worker};
@@ -87,6 +87,10 @@ pub enum Task {
     },
     Link(Vec<PathBuf>),
     Date(Vec<PathBuf>, Moment),
+    NewText {
+        folder: PathBuf,
+        text: String,
+    },
     NewFile {
         folder: PathBuf,
         name: String,
@@ -132,6 +136,7 @@ pub enum Task {
     Delete(Vec<PathBuf>),
     Permit(Vec<PathBuf>, Change),
     Undo(Option<u64>),
+    Redo(Option<u64>),
 }
 
 impl Task {
@@ -185,11 +190,13 @@ impl Task {
             Task::Sync(all) => Deed::Sync.doing(all.len()),
             Task::Rewrite(all) => Deed::Rewrite.doing(all.len()),
             Task::Undo(_) => Deed::Undo.doing(1),
+            Task::Redo(_) => Deed::Redo.doing(1),
             Task::Gather { files, name } => Deed::Move { to: name }.doing(files.len()),
             Task::NewFolder { name, .. }
             | Task::NewFile { name, .. }
             | Task::Compress { name, .. }
             | Task::KeepSums { name, .. } => tr!("Making {name}", name = name),
+            Task::NewText { .. } => tr!("Making {name}", name = tr!("Pasted text")),
             Task::Rename { names, .. } => tr!(
                 "Renaming {count} item",
                 "Renaming {count} items",
@@ -359,6 +366,7 @@ impl Desk {
             Task::NewFolder { folder, name } => self.new_folder(&folder, &name),
             Task::Link(files) => self.link(&files),
             Task::Date(files, at) => self.set_dates(&files, at),
+            Task::NewText { folder, text } => self.new_text(&folder, &text),
             Task::NewFile { folder, name } => self.new_file(&folder, &name),
             Task::Gather { files, name } => self.gather(&files, &name),
             Task::Rename { folder, names } => self.rename(&folder, names),
@@ -381,7 +389,8 @@ impl Desk {
             Task::KeepSums { folder, name, sums } => self.keep_sums(&folder, &name, &sums),
             Task::Delete(files) => self.delete(&outermost(files)),
             Task::Permit(files, change) => self.permit(&files, change),
-            Task::Undo(number) => self.undo(number),
+            Task::Undo(number) => self.walk(Way::Undo, number),
+            Task::Redo(number) => self.walk(Way::Redo, number),
         }
     }
 
@@ -601,6 +610,7 @@ impl Desk {
             Step::Moved {
                 before: file.into(),
                 now: path.clone(),
+                id: None,
             }
         } else {
             Step::Copied {
@@ -806,6 +816,7 @@ fn rename_all(
             steps.push(Step::Moved {
                 before: old.into(),
                 now: new,
+                id: None,
             });
             io::Result::Ok(())
         };

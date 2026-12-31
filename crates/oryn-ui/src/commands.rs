@@ -97,6 +97,20 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::Paste { moves: false },
     ),
     command(
+        "PasteAsFile",
+        later!("Paste the text as a file"),
+        Glyph::Paste,
+        &[],
+        || Message::PasteAsFile,
+    ),
+    command(
+        "CopyContents",
+        later!("Copy the text of the files"),
+        Glyph::Copy,
+        &[],
+        || Message::CopyContents,
+    ),
+    command(
         "MoveItemsHere",
         later!("Move here what was copied"),
         Glyph::Paste,
@@ -340,6 +354,13 @@ pub(crate) const COMMANDS: &[Command] = &[
     command("Undo", later!("Undo"), Glyph::Undo, &["cmd-z"], || {
         Message::Undo
     }),
+    command(
+        "Redo",
+        later!("Redo"),
+        Glyph::Redo,
+        &["cmd-shift-z"],
+        || Message::Redo,
+    ),
     command(
         "MarkAll",
         later!("Select all"),

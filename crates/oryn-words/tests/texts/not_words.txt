@@ -39,6 +39,7 @@ CompareFiles
 ShowTags
 ShowProperties
 Undo
+Redo
 MarkAll
 ClearSelection
 GoBack
@@ -105,6 +106,8 @@ CopySlashPath
 CopyStem
 MakeLink
 SetDate
+CopyContents
+PasteAsFile
 OpenWith
 OpenInEditor
 ShowLinkTarget

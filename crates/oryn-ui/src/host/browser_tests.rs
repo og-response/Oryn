@@ -738,6 +738,11 @@ fn files_that_are_dragged_go_to_the_folder_and_come_back() {
     assert!(desk.press("cmd-z"));
     desk.wait_for("Undone");
     assert_eq!(is(), (true, false));
+    assert!(desk.press("cmd-shift-z"));
+    desk.wait_for("Redone");
+    assert_eq!(is(), (false, true));
+    assert!(desk.press("cmd-z"));
+    desk.wait_for("Undone");
     put(&mut desk, false, "Copied 1 item to in");
     assert_eq!(is(), (true, true));
     let _ = std::fs::remove_dir_all(folder);
@@ -2060,6 +2065,68 @@ fn files_open_in_another_program_and_in_the_editor_of_the_settings() {
         desk.browser.settings.openers == ["gimp"]
     });
     assert_eq!(*opened.0.lock().expect("the list"), [("gimp".into(), 1)]);
+}
+
+#[test]
+fn the_text_of_files_is_copied_and_a_copied_text_becomes_a_file() {
+    let mut desk = Desk::new();
+    let files = vec![home().join("a.txt")];
+    let copy = || Work::CopyContents(files.clone());
+    desk.browser.work(&mut desk.ui, copy());
+    desk.frame();
+    assert!(desk.shows("This window reads no texts"));
+    desk.browser.work(&mut desk.ui, Work::PasteAsFile(home()));
+    desk.frame();
+    assert!(desk.shows("No text was copied"));
+    desk.browser.texts = Some(Arc::new(|_| Err("a.txt is not a text".into())));
+    desk.browser.work(&mut desk.ui, copy());
+    desk.wait_for("a.txt is not a text");
+    assert_eq!(desk.ui.copied_text(), None);
+    desk.browser.texts = Some(Arc::new(|files| {
+        Ok(Texts {
+            text: "one\ntwo".into(),
+            lines: files.len() + 1,
+        })
+    }));
+    desk.browser.work(&mut desk.ui, copy());
+    desk.wait_for("Copied 2 lines of text");
+    assert_eq!(desk.ui.copied_text().as_deref(), Some("one\ntwo"));
+    let folder = std::env::temp_dir().join(format!("oryn-pasted-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("a folder");
+    let paste = Work::PasteAsFile(folder.clone());
+    desk.browser.work(&mut desk.ui, paste);
+    desk.wait_for("Made the file Pasted text.txt");
+    let read = std::fs::read_to_string(folder.join("Pasted text.txt"));
+    std::fs::remove_dir_all(&folder).expect("it goes");
+    assert_eq!(read.expect("it is there"), "one\ntwo");
+}
+
+#[test]
+fn a_text_that_comes_late_does_not_replace_what_was_copied_after() {
+    let mut desk = Desk::new();
+    let (go, gate) = channel::<()>();
+    let gate = Mutex::new(gate);
+    desk.browser.texts = Some(Arc::new(move |files| {
+        let slow = files[0].ends_with("slow.txt");
+        if slow {
+            let _ = gate.lock().expect("the gate").recv();
+        }
+        let text = if slow { "slow" } else { "quick" }.into();
+        Ok(Texts {
+            text,
+            lines: 1 + usize::from(slow),
+        })
+    }));
+    for name in ["slow.txt", "quick.txt"] {
+        let work = Work::CopyContents(vec![home().join(name)]);
+        desk.browser.work(&mut desk.ui, work);
+    }
+    desk.wait_for("Copied 1 line of text");
+    go.send(()).expect("it waits");
+    std::thread::sleep(Duration::from_millis(100));
+    desk.frame();
+    assert_eq!(desk.ui.copied_text().as_deref(), Some("quick"));
+    assert!(desk.shows("Copied 1 line of text"));
 }
 
 #[test]

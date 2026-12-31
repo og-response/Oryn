@@ -126,6 +126,10 @@ fn undo_takes_back_the_last_thing_that_is_done_but_nothing_before_a_copy_that_go
     assert_eq!(done(&told), "Copied 1 item to Work");
     worker.ask(Task::Undo(None));
     assert!(done(&told).starts_with("Undone. The copy is in the"));
+    for (task, words) in [(Task::Redo(None), "Redone"), (Task::Undo(None), "Undone")] {
+        worker.ask(task);
+        assert!(done(&told).starts_with(words));
+    }
     worker.ask(Task::Undo(None));
     assert_eq!(done(&told), "There is nothing to undo");
     worker.close();
@@ -351,6 +355,13 @@ fn every_work_has_words_for_the_list() {
         (Task::Join("/x/a".into()), "Joining a"),
         (Task::Link(files(1)), "Making 1 link"),
         (
+            Task::NewText {
+                folder: to.clone(),
+                text: "a".into(),
+            },
+            "Making Pasted text",
+        ),
+        (
             Task::NewFile {
                 folder: to.clone(),
                 name: "a.txt".into(),
@@ -373,6 +384,7 @@ fn every_work_has_words_for_the_list() {
         (Task::Sync(vec![]), "Syncing 0 items"),
         (Task::Rewrite(vec![]), "Replacing text in 0 files"),
         (Task::Undo(None), "Undoing"),
+        (Task::Redo(None), "Redoing"),
         (
             Task::NewFolder {
                 folder: to.clone(),
