@@ -696,7 +696,8 @@ fn a_restart_waits_for_the_work() {
         to: folder.join("to"),
         moves: false,
     });
-    desk.go_on();
+    desk.browser.work(&mut desk.ui, Work::Update);
+    desk.ui.prepare();
     assert!(desk.shows("Restart it when that is done"));
     assert!(desk.browser.leaves.is_none());
     desk.browser.closing(&mut desk.ui);
