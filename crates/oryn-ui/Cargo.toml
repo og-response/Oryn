@@ -9,20 +9,20 @@ publish = false
 [workspace]
 
 [dependencies]
-organza = { git = "https://github.com/og-response/organza", rev = "3f3ff2e67916ec97923f8ff5e7448f70b661b5e7" }
-organza-desktop = { git = "https://github.com/og-response/organza", rev = "3f3ff2e67916ec97923f8ff5e7448f70b661b5e7" }
-organza-files = { git = "https://github.com/og-response/organza", rev = "3f3ff2e67916ec97923f8ff5e7448f70b661b5e7" }
-organza-markdown = { git = "https://github.com/og-response/organza", rev = "3f3ff2e67916ec97923f8ff5e7448f70b661b5e7" }
-organza-terminal = { git = "https://github.com/og-response/organza", rev = "3f3ff2e67916ec97923f8ff5e7448f70b661b5e7" }
-organza-widgets = { git = "https://github.com/og-response/organza", rev = "3f3ff2e67916ec97923f8ff5e7448f70b661b5e7" }
+organza = { git = "https://github.com/og-response/organza", rev = "c564e3d958e0e5af6e3b02d9143ee9bd9ae7b0be" }
+organza-desktop = { git = "https://github.com/og-response/organza", rev = "c564e3d958e0e5af6e3b02d9143ee9bd9ae7b0be" }
+organza-files = { git = "https://github.com/og-response/organza", rev = "c564e3d958e0e5af6e3b02d9143ee9bd9ae7b0be" }
+organza-markdown = { git = "https://github.com/og-response/organza", rev = "c564e3d958e0e5af6e3b02d9143ee9bd9ae7b0be" }
+organza-terminal = { git = "https://github.com/og-response/organza", rev = "c564e3d958e0e5af6e3b02d9143ee9bd9ae7b0be" }
+organza-widgets = { git = "https://github.com/og-response/organza", rev = "c564e3d958e0e5af6e3b02d9143ee9bd9ae7b0be" }
 oryn-words = { path = "../oryn-words" }
 zeroize = "1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
-organza-macos = { git = "https://github.com/og-response/organza", rev = "3f3ff2e67916ec97923f8ff5e7448f70b661b5e7" }
+organza-macos = { git = "https://github.com/og-response/organza", rev = "c564e3d958e0e5af6e3b02d9143ee9bd9ae7b0be" }
 
 [dev-dependencies]
-organza-shell = { git = "https://github.com/og-response/organza", rev = "3f3ff2e67916ec97923f8ff5e7448f70b661b5e7" }
+organza-shell = { git = "https://github.com/og-response/organza", rev = "c564e3d958e0e5af6e3b02d9143ee9bd9ae7b0be" }
 
 [profile.release]
 opt-level = 3

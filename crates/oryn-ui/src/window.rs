@@ -24,7 +24,7 @@ use std::path::Path;
 use std::rc::Rc;
 
 use organza::{
-    App, FrameInfo, Image, Key, NodeId, PointerButton, PressEvent, Rect, Size, Slot, Ui, div,
+    App, FrameInfo, Glass, Image, Key, NodeId, PointerButton, PressEvent, Rect, Size, Slot, Ui, div,
 };
 use oryn_words::{Language, tr};
 
@@ -53,6 +53,7 @@ use crate::strip::Label;
 use crate::system::{MAC, folded};
 use crate::tags::{Tags, TagsPanel};
 use crate::terminal::Drawer;
+use crate::theme::Backdrop;
 use crate::title_bar::{Captions, TitleBar};
 use crate::toolbar::{self, PathBar};
 use crate::tools;
@@ -287,7 +288,11 @@ impl Parts {
         let passed: Rc<Cell<Option<NodeId>>> = Rc::default();
         let passes = passed.clone();
         let edge = div().absolute().left(0.).top(0.).w_full().h(gap);
-        let page = page(&kit.colors)
+        let mut ground = page(&kit.colors);
+        if kit.backdrop == Backdrop::Glass {
+            ground = ground.glass(Glass::Window);
+        }
+        let page = ground
             .child(kit.captions.moves_window(edge))
             .child(sidebar.el(places))
             .child(main)
@@ -520,6 +525,7 @@ impl Window {
     }
 
     fn show_scene(&mut self, ui: &mut Ui) {
+        ui.set_dark_glass(self.view.theme.is_dark());
         let (page, picture) = (self.parts.root, &self.settings.picture);
         self.scene.set(ui, page, self.view.skin(), picture);
     }

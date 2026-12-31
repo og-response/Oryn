@@ -47,6 +47,7 @@ pub enum Background {
     None,
     Glow,
     Picture,
+    Glass,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -883,6 +884,8 @@ mod tests {
         assert_eq!(kept(), (Background::Picture, "/sea.jpg".into()));
         Settings::save_background(&path, Background::Glow).unwrap();
         assert_eq!(kept(), (Background::Glow, "/sea.jpg".into()));
+        Settings::save_background(&path, Background::Glass).unwrap();
+        assert_eq!(kept(), (Background::Glass, "/sea.jpg".into()));
         fs::write(&path, r#"{"background": "snow"}"#).unwrap();
         assert_eq!(kept(), (Background::None, String::new()));
     }

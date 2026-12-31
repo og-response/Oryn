@@ -30,6 +30,7 @@ fn main() -> std::io::Result<()> {
             "--mint" => view.theme = Theme::Mint,
             "--whole" => view.layout = Layout::Whole,
             "--glow" => view.backdrop = Backdrop::Glow,
+            "--glass" => view.backdrop = Backdrop::Glass,
             "--list" => files_view.mode = Mode::List,
             "--columns" => files_view.mode = Mode::Columns,
             "--russian" => oryn_words::Language::RUSSIAN.speak(),

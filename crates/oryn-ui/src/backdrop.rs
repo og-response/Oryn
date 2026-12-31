@@ -58,7 +58,7 @@ impl Scene {
     pub fn set(&mut self, ui: &mut Ui, page: Option<NodeId>, skin: Skin, picture: &str) {
         let picture = match skin.backdrop {
             Backdrop::Picture => picture,
-            Backdrop::None | Backdrop::Glow => "",
+            Backdrop::None | Backdrop::Glow | Backdrop::Glass => "",
         };
         if (skin, picture) != (self.skin, &self.picture) {
             (self.skin, self.picture) = (skin, picture.into());
@@ -67,8 +67,12 @@ impl Scene {
             } else {
                 State::Wanted
             };
-            let glow = (skin.backdrop == Backdrop::Glow).then(|| glow(skin));
-            self.replace(ui, glow);
+            let made = match skin.backdrop {
+                Backdrop::Glow => Some(glow(skin)),
+                Backdrop::Glass => Some(veil(skin)),
+                Backdrop::None | Backdrop::Picture => None,
+            };
+            self.replace(ui, made);
         }
         self.show(ui, page);
     }
@@ -142,6 +146,16 @@ fn toned(image: &Image, skin: Skin) -> Image {
     Image {
         pixels: pixels.into(),
         ..*image
+    }
+}
+
+fn veil(skin: Skin) -> Image {
+    let Color { r, g, b, a } = skin.palette().veil(skin.theme.is_dark());
+    let pixel = [r * a, g * a, b * a, a].map(|channel| (channel * 255.).round() as u8);
+    Image {
+        width: 1,
+        height: 1,
+        pixels: pixel.into(),
     }
 }
 
@@ -273,6 +287,24 @@ mod tests {
         assert!(scene.next(WINDOW, PictureTicket(4)).is_some());
         assert_eq!(arrives(&mut ui, &mut scene, 4, None), Some(false));
         assert_eq!(shown(&ui), None);
+    }
+
+    #[test]
+    fn a_veil_of_the_colour_of_the_window_lies_over_the_glass() {
+        for theme in Theme::ALL {
+            let (mut ui, mut scene) = (ui(), Scene::default());
+            let page = Some(ui.root());
+            let glass = skin(theme, Backdrop::Glass);
+            scene.set(&mut ui, page, glass, FILE);
+            assert!(shown(&ui).is_some());
+            assert!(scene.next(WINDOW, PictureTicket(1)).is_none());
+            let veil = veil(glass);
+            let [r, g, b, a] = veil.pixels[..] else {
+                panic!("one pixel");
+            };
+            assert!(a > 100 && a < 200, "{theme:?} {a}");
+            assert!(r <= a && g <= a && b <= a, "{theme:?}");
+        }
     }
 
     #[test]

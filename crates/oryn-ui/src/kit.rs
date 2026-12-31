@@ -8,7 +8,7 @@ use oryn_words::tr;
 use crate::icons::{Glyph, Icons};
 use crate::message::{Inbox, Message};
 use crate::shortcuts::Keymap;
-use crate::theme::{Layout, Palette, SHADOW, Skin, VEIL};
+use crate::theme::{Backdrop, Layout, Palette, SHADOW, Skin, VEIL};
 use crate::title_bar::Captions;
 
 pub(crate) const TEXT: f32 = 13.;
@@ -21,6 +21,7 @@ const OFF: f32 = 0.4;
 pub(crate) struct Kit {
     pub colors: Palette,
     pub layout: Layout,
+    pub backdrop: Backdrop,
     pub icons: Icons,
     pub inbox: Inbox,
     pub keys: Keymap,
@@ -67,6 +68,7 @@ impl Kit {
         Kit {
             colors,
             layout: skin.layout,
+            backdrop: skin.backdrop,
             icons,
             inbox,
             keys,

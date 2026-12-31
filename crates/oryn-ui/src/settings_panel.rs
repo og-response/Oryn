@@ -505,10 +505,15 @@ impl SettingsPanel {
             |layout| Message::Set(Setting::Layout(layout)),
         );
         let empty = settings.picture.is_empty();
+        let offered = |backdrop: &Backdrop| {
+            *backdrop != Backdrop::Glass || ui.has_glass() || settings.backdrop == Backdrop::Glass
+        };
+        let backdrops = Backdrop::ALL.into_iter().filter(offered);
+        let backdrops: Vec<_> = backdrops.map(|b| (b.label(), b)).collect();
         self.backdrop.show(
             ui,
             &self.kit,
-            &Backdrop::ALL.map(|backdrop| (backdrop.label(), backdrop)),
+            &backdrops,
             settings.backdrop,
             menu(BACKDROP, BACKDROP_ABOUT, MENU),
             move |backdrop| match backdrop {
