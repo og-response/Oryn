@@ -208,6 +208,18 @@ fn new_words_replace_those_of_the_menu() {
 }
 
 #[test]
+fn what_the_installer_asks_for_is_done() {
+    let memory = Memory::default();
+    let explorer = explorer(&memory);
+    explorer.apply(Request::AddMenu).unwrap();
+    assert_eq!(explorer.state().unwrap(), chosen(true, false));
+    explorer.apply(Request::OpenFolders).unwrap();
+    assert_eq!(explorer.state().unwrap(), chosen(true, true));
+    explorer.apply(Request::Remove).unwrap();
+    assert_eq!(explorer.state().unwrap(), Chosen::default());
+}
+
+#[test]
 fn the_arguments_of_a_request_are_read() {
     let of = |args: &[&str]| Request::of(args.iter().map(OsString::from));
     assert_eq!(of(&[]), None);
