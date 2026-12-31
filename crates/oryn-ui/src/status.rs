@@ -1,6 +1,8 @@
 //! The row at the bottom: what is in the folder, and what can be done with
 //! the files that are selected.
 
+use std::borrow::Cow;
+
 use organza::style::Display;
 use organza::{Color, El, FONT_SEMIBOLD, Role, Slot, Ui, div, text};
 
@@ -149,7 +151,7 @@ impl Status {
 
     /// Shows what is selected, or how many files there are. What there is to
     /// say comes first: why a folder did not open, or how the work goes.
-    pub fn show(&self, ui: &mut Ui, open: &Open, says: Option<(&str, Offers)>) {
+    pub fn show(&self, ui: &mut Ui, open: &Open, says: Option<(Cow<str>, Offers)>) {
         let (all, count, size) = (
             open.order.len(),
             open.selection.count(),
@@ -162,8 +164,8 @@ impl Status {
                 format::number(all)
             )
         };
-        let words = match says {
-            Some((words, _)) => words.into(),
+        let words = match &says {
+            Some((words, _)) => words.to_string(),
             None if !open.is_here() => String::new(),
             None => {
                 let words = match (count, size) {

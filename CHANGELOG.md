@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Searching in a folder and all folders below it is much faster. Several folders are read at once, and so are the texts of files. In a test on Linux with 180,000 files, a search by name took 0.03 seconds instead of 0.28, and a search for words in 424 MB of texts 0.23 seconds instead of 1.54.
 - Pictures of files show faster. Up to four are made at once instead of two, but no more than two that are very large, to save memory. Oryn keeps those that took a while, so they are there at once the next time. They take up to 256 MB in its own folder, the oldest go first, and only you can open them. In a test on Linux, a grid of 24 large photos was complete 0.50 seconds after the start instead of 0.62, and after 0.24 seconds the second time.
+- A large copy does not hold up other work any more. A folder is made, and files are renamed, deleted or put in the Trash, while it goes on. Only work on the same files waits. Copies between different disks run at the same time, and those that share a disk one after the other. The row at the bottom says how many more there are to do. (#507)
 
 ## [0.1.4] - 2026-12-30
 

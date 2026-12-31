@@ -1,0 +1,140 @@
+use super::*;
+use crate::Change;
+
+fn paths(names: &[&str]) -> Vec<PathBuf> {
+    names.iter().map(PathBuf::from).collect()
+}
+
+fn put(files: &[&str], to: &str, moves: bool) -> Task {
+    Task::Put {
+        files: paths(files),
+        to: to.into(),
+        moves,
+    }
+}
+
+fn new_folder(folder: &str, name: &str) -> Task {
+    Task::NewFolder {
+        folder: folder.into(),
+        name: name.into(),
+    }
+}
+
+fn rename(folder: &str, old: &str, new: &str) -> Task {
+    Task::Rename {
+        folder: folder.into(),
+        names: vec![(old.into(), new.into())],
+    }
+}
+
+fn meet(a: &Task, b: &Task) -> bool {
+    let (a, b) = (Reach::of(a), Reach::of(b));
+    assert_eq!(a.meets(&b), b.meets(&a), "{a:?} {b:?}");
+    a.meets(&b)
+}
+
+#[test]
+fn work_that_has_nothing_to_do_with_a_copy_goes_on_beside_it() {
+    for moves in [false, true] {
+        let copy = put(&["/home/Set", "/home/a"], "/disk/Work", moves);
+        for other in [
+            new_folder("/home", "New"),
+            new_folder("/disk/Work", "New"),
+            rename("/disk/Work", "b", "c"),
+            Task::Trash(paths(&["/home/b", "/home/Set 2", "/disk/Work/b"])),
+            Task::Delete(paths(&["/disk/Other"])),
+            Task::Permit(paths(&["/disk/Work/b"]), Change::default()),
+            put(&["/home/b"], "/disk/Work", false),
+        ] {
+            assert!(!meet(&copy, &other), "{other:?}");
+        }
+    }
+}
+
+#[test]
+fn work_on_the_files_of_a_copy_waits_for_it() {
+    for moves in [false, true] {
+        let copy = put(&["/home/Set", "/home/a"], "/disk/Work", moves);
+        for other in [
+            new_folder("/disk/Work/Set", "New"),
+            rename("/disk", "Work", "Play"),
+            rename("/home", "a", "b"),
+            Task::Trash(paths(&["/home/Set/x"])),
+            Task::Trash(paths(&["/home"])),
+            Task::Delete(paths(&["/disk/Work/a"])),
+            Task::Permit(paths(&["/disk"]), Change::default()),
+            put(&["/other/a"], "/disk/Work", false),
+            put(&["/disk/Work/Set/x"], "/other", false),
+        ] {
+            assert!(meet(&copy, &other), "{other:?}");
+        }
+    }
+}
+
+#[test]
+fn a_folder_can_be_made_where_a_copy_reads_but_not_where_a_move_takes_away() {
+    let inside = new_folder("/home/Set", "New");
+    assert!(!meet(&put(&["/home/Set"], "/disk", false), &inside));
+    assert!(meet(&put(&["/home/Set"], "/disk", true), &inside));
+    let twice = put(&["/home/Set"], "/other", false);
+    assert!(!meet(&put(&["/home/Set"], "/disk", false), &twice));
+}
+
+#[test]
+fn what_goes_into_a_new_folder_waits_until_it_is_made() {
+    let new = new_folder("/home", "New");
+    assert!(meet(&new, &new_folder("/home/New", "In")));
+    assert!(meet(&new, &put(&["/disk/a"], "/home/New", false)));
+    assert!(meet(&new, &put(&["/home/New/a"], "/disk", false)));
+    assert!(!meet(&new, &put(&["/home"], "/disk", false)));
+}
+
+#[test]
+fn capitals_count_only_where_the_system_tells_them_apart() {
+    let (a, b) = (rename("/home", "a", "b"), rename("/home", "A", "c"));
+    assert_eq!(meet(&a, &b), !cfg!(target_os = "linux"));
+}
+
+#[test]
+fn names_that_change_places_need_the_folder_for_themselves() {
+    let swap = |a: &str, b: &str| Task::Rename {
+        folder: "/home".into(),
+        names: vec![(a.into(), b.into()), (b.into(), a.into())],
+    };
+    assert!(meet(&swap("a", "b"), &swap("c", "d")));
+    assert!(!meet(&swap("a", "b"), &rename("/home", "c", "d")));
+}
+
+#[test]
+fn undoing_reaches_both_places_of_each_file() {
+    let [before, now] = ["/home/a", "/disk/a"].map(PathBuf::from);
+    let steps = [
+        Step::Moved { before, now },
+        Step::Folder("/home/New".into()),
+    ];
+    let back = Reach::back(&steps);
+    for name in ["/home/a", "/disk/a", "/home/New/x"] {
+        assert!(back.meets(&Reach::of(&Task::Trash(paths(&[name])))));
+    }
+    assert!(!back.meets(&Reach::of(&Task::Trash(paths(&["/home/b"])))));
+    assert!(!Reach::of(&Task::Undo(None)).meets(&back));
+}
+
+#[test]
+fn only_what_is_copied_keeps_disks_busy() {
+    let here = std::env::temp_dir();
+    let file = here.join("a").to_string_lossy().into_owned();
+    let to = here.to_string_lossy().into_owned();
+    let copy = Disks::of(&put(&[&file], &to, false));
+    assert!(!copy.is_empty() && copy.meets(&copy));
+    let moved = Disks::of(&put(&[&file], &to, true));
+    assert!(moved.is_empty() && !moved.meets(&copy));
+    let gone = here.join("no such folder");
+    assert!(Disks::of(&put(&[&file], &gone.to_string_lossy(), false)).is_empty());
+    assert!(Disks::of(&new_folder(&to, "New")).is_empty());
+    let step = Step::Moved {
+        before: here.join("a"),
+        now: here.join("b"),
+    };
+    assert!(Disks::back(&[step]).is_empty(), "one disk needs no copy");
+}

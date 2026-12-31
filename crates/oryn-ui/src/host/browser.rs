@@ -153,6 +153,8 @@ pub struct Browser {
     update: Update,
     lookout: Option<Lookout>,
     worker: Option<Worker>,
+    working: Option<u64>,
+    shown: Option<u64>,
     outbox: Outbox,
     answers: Receiver<Answer>,
     making: usize,
@@ -202,6 +204,8 @@ impl Browser {
             update: Update::None,
             lookout: None,
             worker: None,
+            working: None,
+            shown: None,
             outbox: Outbox { sender, wake },
             answers,
             making: 0,
@@ -389,7 +393,10 @@ impl Browser {
                 to,
                 moves,
             },
-            Work::Stop => return self.worker.iter().for_each(Worker::stop),
+            Work::Stop => {
+                let shown = self.worker.as_ref().zip(self.shown);
+                return shown.into_iter().for_each(|(worker, job)| worker.stop(job));
+            }
             Work::Settle(choices) => {
                 return self.worker.iter().for_each(|w| w.settle(choices.clone()));
             }
@@ -721,9 +728,13 @@ impl Browser {
                 self.show_places(ui);
             }
             Answer::Tags(number, tags) => self.show_tags(ui, number, tags),
-            Answer::Work(News::Working(words)) => self.window.working(ui, words),
+            Answer::Work(News::Working { job, words }) => {
+                self.working = Some(job);
+                self.window.working(ui, words);
+            }
             Answer::Work(News::Ask(clashes)) => self.window.ask(ui, clashes),
             Answer::Work(News::Done(outcome)) => {
+                self.working = None;
                 self.window.worked(ui, outcome);
                 self.read_tags();
                 for folder in self.watched.iter().filter(|w| w.watch.is_none()) {
@@ -736,6 +747,7 @@ impl Browser {
 
 impl App for Browser {
     fn frame(&mut self, ui: &mut Ui, info: &FrameInfo) {
+        self.shown = self.working;
         while let Ok(answer) = self.answers.try_recv() {
             self.take(ui, answer);
         }

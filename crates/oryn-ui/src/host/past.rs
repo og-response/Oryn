@@ -7,7 +7,7 @@ use crate::system::{self, TRASH};
 use crate::{Outcome, Selected};
 use organza_files::{Moved, relocate, rename};
 
-use super::{Count, Desk, Id, Tagged, facts, name_of, says, selected};
+use super::{Count, Desk, Id, Tagged, facts, locked, name_of, says, selected};
 
 pub const PAST: usize = 50;
 pub const PAST_FILES: usize = 200_000;
@@ -15,24 +15,13 @@ const OF_THE_SYSTEM: [&str; 3] = [".DS_Store", "Thumbs.db", "desktop.ini"];
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Step {
-    Copied {
-        path: PathBuf,
-        id: Id,
-    },
+    Copied { path: PathBuf, id: Id },
     Folder(PathBuf),
-    Moved {
-        before: PathBuf,
-        now: PathBuf,
-    },
-    /// It went to the trash, where it is `now`.
-    Thrown {
-        before: PathBuf,
-        now: PathBuf,
-    },
+    Moved { before: PathBuf, now: PathBuf },
+    Thrown { before: PathBuf, now: PathBuf },
 }
 
 impl Step {
-    /// Where the file was and where it is now, unless the step made it.
     pub fn went(&self) -> Option<(&Path, &Path)> {
         match self {
             Step::Moved { before, now } | Step::Thrown { before, now } => Some((before, now)),
@@ -40,7 +29,6 @@ impl Step {
         }
     }
 
-    /// The same for a file that took its tags along.
     fn moved(&self) -> Option<(PathBuf, PathBuf)> {
         match self {
             Step::Moved { before, now } => Some((before.clone(), now.clone())),
@@ -51,26 +39,48 @@ impl Step {
 
 pub struct Past {
     pub number: u64,
+    pub job: u64,
     pub steps: Vec<Step>,
     pub whole: bool,
     pub tried: bool,
-    /// The tags of what a file took the place of, or none when the tags of the
-    /// files did not go along.
     pub lost: Option<Vec<Tagged>>,
 }
 
+#[derive(Default)]
+pub struct History {
+    count: u64,
+    pub past: Vec<Past>,
+}
+
+impl History {
+    pub fn last(&self) -> Option<&Past> {
+        self.past.last()
+    }
+
+    fn add(&mut self, past: Past) -> Option<u64> {
+        let number = past.number;
+        self.past.push(past);
+        let mut files: usize = self.past.iter().map(|past| past.steps.len()).sum();
+        while self.past.len() > 1 && (self.past.len() > PAST || files > PAST_FILES) {
+            files -= self.past.remove(0).steps.len();
+        }
+        Some(number)
+    }
+}
+
 impl Desk {
-    /// Keeps the steps of a work, so that it can be undone. The tags of the files go
-    /// along with them, and the outcome says so when they cannot.
-    pub(super) fn keep(&mut self, steps: Vec<Step>, whole: bool, mut outcome: Outcome) -> Outcome {
+    pub(super) fn keep(&self, steps: Vec<Step>, whole: bool, mut outcome: Outcome) -> Outcome {
         if steps.is_empty() {
             return outcome;
         }
+        let mut history = locked(&self.past);
         let lost = self.take_tags_along(&steps);
         let lost = lost.map_err(|why| say_tags_stayed(&mut outcome, &why));
-        self.count += 1;
-        outcome.undo = self.keep_past(Past {
-            number: self.count,
+        history.count += 1;
+        let number = history.count;
+        outcome.undo = history.add(Past {
+            number,
+            job: self.job,
             steps,
             whole,
             tried: false,
@@ -87,7 +97,6 @@ impl Desk {
         }
     }
 
-    /// Has the tags go back with the files of these steps, which were undone in this order.
     fn take_tags_back(&self, past: &mut Past, undone: &[Step], outcome: &mut Outcome) {
         let (Some(tags), Some(lost)) = (&self.tags, &mut past.lost) else {
             return;
@@ -107,32 +116,25 @@ impl Desk {
         }
     }
 
-    fn keep_past(&mut self, past: Past) -> Option<u64> {
-        let number = past.number;
-        self.past.push(past);
-        let mut files: usize = self.past.iter().map(|past| past.steps.len()).sum();
-        while self.past.len() > 1 && (self.past.len() > PAST || files > PAST_FILES) {
-            files -= self.past.remove(0).steps.len();
-        }
-        Some(number)
-    }
-
-    pub(super) fn undo(&mut self, number: Option<u64>) -> Outcome {
-        let last = self.past.last().map(|past| past.number);
+    pub(super) fn undo(&self, number: Option<u64>) -> Outcome {
+        let mut history = locked(&self.past);
+        let last = history.last().map(|past| past.number);
         if number.is_some() && last != number {
             let key = system::key("cmd-z");
             return says(format!(
                 "Something else was done after that. {key} takes it back first"
             ));
         }
-        match self.past.pop() {
+        let past = history.past.pop();
+        drop(history);
+        match past {
             None => says("There is nothing to undo".into()),
             Some(past) if past.whole => self.undo_names(past),
             Some(past) => self.undo_steps(past),
         }
     }
 
-    fn undo_names(&mut self, mut past: Past) -> Outcome {
+    fn undo_names(&self, mut past: Past) -> Outcome {
         let all = past.steps.len();
         let mut progress = self.progress("Undoing".into(), all as u64);
         let (mut undone, mut failed) = (Vec::new(), None);
@@ -180,7 +182,7 @@ impl Desk {
         outcome
     }
 
-    fn undo_steps(&mut self, mut past: Past) -> Outcome {
+    fn undo_steps(&self, mut past: Past) -> Outcome {
         let steps = std::mem::take(&mut past.steps);
         let all = steps.len();
         let mut progress = self.progress("Undoing".into(), 0);
@@ -256,12 +258,12 @@ impl Desk {
         outcome
     }
 
-    fn keep_again(&mut self, mut past: Past) -> Option<u64> {
+    fn keep_again(&self, mut past: Past) -> Option<u64> {
         if past.steps.is_empty() || past.tried {
             return None;
         }
         past.tried = true;
-        self.keep_past(past)
+        locked(&self.past).add(past)
     }
 
     fn throw_copy(&self, path: &Path, id: &Id) -> io::Result<()> {
