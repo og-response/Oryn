@@ -152,6 +152,7 @@ pub struct Seen {
     pub shape: Shape,
     pub size: u64,
     pub modified: i128,
+    pub inside: u64,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -183,6 +184,7 @@ pub struct Bring {
     pub from: Option<Half>,
     pub to: PathBuf,
     pub there: Option<Seen>,
+    pub missing: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -462,6 +462,7 @@ fn shown_seen(seen: folder_compare::Seen) -> Seen {
         },
         size: seen.size,
         modified: seen.modified,
+        inside: seen.inside,
     }
 }
 
@@ -474,6 +475,7 @@ fn known_seen(seen: Seen) -> folder_compare::Seen {
         },
         size: seen.size,
         modified: seen.modified,
+        inside: seen.inside,
     }
 }
 

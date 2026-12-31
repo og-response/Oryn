@@ -28,6 +28,7 @@ fn seen(shape: Shape, size: u64) -> Seen {
         shape,
         size,
         modified: DAY * 19_000,
+        inside: 0,
     }
 }
 
@@ -98,7 +99,13 @@ fn sync(stage: &mut Stage, count: usize) -> Vec<(Option<String>, String)> {
         panic!("no sync");
     };
     let bring = |bring: Bring| {
+        let missing = bring.missing.map(|path| slashes(&path));
         let from = bring.from.map(|half| slashes(&half.path));
+        assert_eq!(from.is_none(), missing.is_some());
+        if let Some(missing) = missing {
+            assert_ne!(missing, slashes(&bring.to));
+            assert!(["/home/right", "/home/Photos/gone"].contains(&&*missing));
+        }
         (from, slashes(&bring.to))
     };
     all.into_iter().map(bring).collect()
@@ -127,6 +134,7 @@ fn the_folders_of_both_panes_are_compared_and_each_difference_is_told() {
         contents: false,
     };
     assert_eq!(job.job, right);
+    assert!(stage.node(Role::Button, "Cancel").is_some());
     stage.bring(&job, [Finding::Seen(3)]);
     assert!(stage.says("Looking at 3 items"));
     let whole = 200;
@@ -167,7 +175,7 @@ fn to_the_right_only_older_files_are_replaced_until_it_is_to_be_the_same() {
     };
     tick(
         &mut stage,
-        &format!("What is only on the right goes to the {trash}"),
+        &format!("Make it like the left, extra files go to the {trash}"),
     );
     assert_eq!(ticked(&stage), ["new", "differs", "left", "old", "right"]);
     assert!(stage.says(&format!("1 new, 3 replaced, 1 to the {trash}")));
@@ -221,7 +229,7 @@ fn to_the_left_a_file_goes_where_its_folder_is_written_otherwise() {
     };
     tick(
         &mut stage,
-        &format!("What is only on the left goes to the {trash}"),
+        &format!("Make it like the right, extra files go to the {trash}"),
     );
     let right = [
         went("/home/Photos/work/a", "/home/Work/a"),
@@ -269,6 +277,8 @@ fn a_comparison_that_fails_says_why() {
     let mut stage = two();
     let job = begin(&mut stage);
     stage.bring(&job, [Finding::Failed("one folder is in the other".into())]);
+    assert!(stage.says("one folder is in the other"));
+    tick(&mut stage, "Show the same files");
     assert!(stage.says("one folder is in the other"));
     stage.press_named("Close");
     assert!(!stage.is_asked());

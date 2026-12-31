@@ -45,6 +45,7 @@ fn seen(path: &Path) -> Option<Seen> {
         },
         size: facts.size,
         modified: 0,
+        inside: 0,
     })
 }
 
@@ -53,6 +54,7 @@ fn bring(room: &Room, from: &str, to: &str) -> Bring {
     Bring {
         from: seen(&from).map(|seen| Half { path: from, seen }),
         there: seen(&to),
+        missing: None,
         to,
     }
 }
@@ -62,6 +64,7 @@ fn gone(room: &Room, path: &str) -> Bring {
     Bring {
         from: None,
         there: seen(&to),
+        missing: None,
         to,
     }
 }
@@ -125,6 +128,21 @@ fn a_file_that_came_meanwhile_is_not_replaced() {
     let outcome = able().work(Task::Sync(all));
     assert_eq!(outcome.words, "Nothing synced. a: it changed since");
     assert!(room.all().contains(&"r/a=mine".into()));
+}
+
+#[test]
+fn a_file_whose_twin_came_meanwhile_is_not_thrown() {
+    let room = Room::new(&["l/", "r/a"]);
+    let sync = Bring {
+        missing: Some(room.at("l/a")),
+        ..gone(&room, "r/a")
+    };
+    room.write("l/a", "mine");
+    let outcome = able().work(Task::Sync(vec![sync.clone()]));
+    assert_eq!(outcome.words, "Nothing synced. a: it changed since");
+    std::fs::remove_file(room.at("l/a")).unwrap();
+    let outcome = able().work(Task::Sync(vec![sync]));
+    assert_eq!(outcome.words, "Synced 1 item");
 }
 
 #[test]

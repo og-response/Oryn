@@ -23,7 +23,7 @@ use oryn_core::preview::{
 use oryn_ui::{Contents, Found, Line, Tone, Way};
 use oryn_words::tr;
 
-const TEXT: usize = 1 << 20;
+pub const TEXT: usize = 1 << 20;
 const PAGE: usize = 128 << 10;
 const BYTES: usize = 256 << 10;
 const PICTURE: u64 = 256 << 20;
@@ -83,7 +83,7 @@ impl Reader {
     }
 }
 
-fn here(path: &Path, facts: io::Result<Metadata>) -> Result<Metadata, String> {
+pub fn here(path: &Path, facts: io::Result<Metadata>) -> Result<Metadata, String> {
     let facts = facts.map_err(plain)?;
     if state_of(path, &facts) == CloudState::Placeholder {
         return Err(tr!("This file is only in the cloud. Open it to download it.").into());

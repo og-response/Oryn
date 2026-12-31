@@ -8,7 +8,7 @@ use oryn_ui::{
 use crate::search::{begin, bring, end, hit, is_harmless, places, results, select, tabs, works};
 use crate::stage::{COMMAND, SHIFT, Stage};
 
-fn lines(texts: &[&str]) -> Contents {
+pub fn lines(texts: &[&str]) -> Contents {
     let line = |(index, text): (usize, &&str)| Line {
         mark: (index + 1).to_string(),
         parts: vec![(Tone::Plain, text.to_string())],
@@ -20,7 +20,7 @@ fn lines(texts: &[&str]) -> Contents {
     }
 }
 
-fn bytes() -> Contents {
+pub fn bytes() -> Contents {
     let line = Line {
         mark: "00000000".into(),
         parts: vec![(Tone::Plain, "ff 00".into()), (Tone::Sign, "..".into())],
@@ -32,7 +32,7 @@ fn bytes() -> Contents {
     }
 }
 
-fn page(source: &str) -> Contents {
+pub fn page(source: &str) -> Contents {
     Contents::Page {
         source: source.into(),
         cut: None,
@@ -602,7 +602,7 @@ fn no_button_of_quick_view_changes_a_result() {
     let view = stage.view().expect("Quick View").id;
     let mut buttons = stage.ui.access_tree();
     buttons.retain(|n| n.role == Role::Button && stage.is_in(n, view));
-    assert_eq!(buttons.len(), 4, "Source, Bytes, Open and Close");
+    assert_eq!(buttons.len(), 5, "Edit, Source, Bytes, Open and Close");
     for button in buttons {
         let mut stage = open();
         stage.click_at(button.bounds.center());

@@ -68,7 +68,9 @@ impl Desk {
 fn may_sync<'a>(utilities: &dyn Utilities, sync: &'a Bring) -> Result<(), (&'a Path, String)> {
     let from = sync.from.as_ref();
     let from = from.map(|from| (from.path.as_path(), Some(from.seen)));
-    let mut sides = from.into_iter().chain([(sync.to.as_path(), sync.there)]);
+    let missing = sync.missing.iter().map(|path| (path.as_path(), None));
+    let there = [(sync.to.as_path(), sync.there)];
+    let mut sides = from.into_iter().chain(there).chain(missing);
     sides.try_for_each(|(path, seen)| {
         let seen = utilities.is_as_seen(path, seen);
         seen.map_err(|why| (path, why))

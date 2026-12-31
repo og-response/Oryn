@@ -27,8 +27,8 @@ use crate::folder::tag_at;
 use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
 use crate::{
-    Change, Comparer, Finding, Found, Hit, Job, Mode, OtherPane, Packing, Search, Searched, Seen,
-    Setting, Settings, Shells, ShortcutChange, Shortcuts, Spares, Sum, Tags, Theme, TitleBar,
+    Change, Comparer, Draft, Finding, Found, Hit, Job, Mode, OtherPane, Packing, Search, Searched,
+    Seen, Setting, Settings, Shells, ShortcutChange, Shortcuts, Spares, Sum, Tags, Theme, TitleBar,
     Traits, Troubles, Way, archive_stem,
 };
 use browser::Leave;
@@ -55,6 +55,7 @@ pub struct Start {
     pub settings: Settings,
     pub set: Option<Set>,
     pub read: Option<Read>,
+    pub edit: Option<Edit>,
     pub comparers: Option<FindComparers>,
     pub compare: Option<Compare>,
     pub examine: Option<Examine>,
@@ -84,6 +85,8 @@ pub type FindComparers = Arc<dyn Fn() -> Vec<String> + Send + Sync>;
 pub type Compare = Arc<dyn Fn(&[PathBuf; 2], &Comparer) -> String + Send + Sync>;
 
 pub type Read = Arc<dyn Fn(&Path, Way) -> Result<Found, String> + Send + Sync>;
+
+pub type Edit = Arc<dyn Fn(&Path) -> Result<(Arc<dyn Draft>, String), String> + Send + Sync>;
 
 pub type Examine = Arc<dyn Fn(&[PathBuf], &AtomicBool, &mut Tell) + Send + Sync>;
 pub type Tell<'a> = dyn FnMut(Result<Traits, String>) + 'a;
@@ -302,6 +305,10 @@ impl App for Program {
 
     fn key(&mut self, ui: &mut Ui, key: &Key) -> bool {
         self.browser.key(ui, key)
+    }
+
+    fn may_close(&mut self, ui: &mut Ui) -> bool {
+        self.browser.may_close(ui)
     }
 
     fn closing(&mut self, ui: &mut Ui) {

@@ -9,6 +9,8 @@ mod lanes;
 mod occupant;
 pub mod sink;
 
+#[cfg(all(unix, not(target_os = "macos")))]
+pub(crate) use engine::keep_extra_data;
 pub use engine::{is_newer, CopyError, CopyStats, FileFailure, OverwritePolicy, MISMATCH};
 use engine::{should_copy_instead_of_rename, CopyEngine};
 use sink::ProgressSink;

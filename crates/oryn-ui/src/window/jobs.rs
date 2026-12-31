@@ -188,7 +188,7 @@ impl Window {
 
     /// Opens the question of the host unless another dialog is open.
     pub(super) fn ask_next(&mut self, ui: &mut Ui) {
-        if self.has_dialog() {
+        if self.has_dialog() || self.is_editing() {
             return;
         }
         if let Some(clashes) = self.jobs.clashes.take() {
@@ -222,8 +222,10 @@ impl Window {
         {
             return;
         }
-        if let Some(Dialog::Clash(_)) = self.close_dialog(ui) {
-            self.jobs.asked.push_back(Work::Settle(None));
+        match self.close_dialog(ui) {
+            Some(Dialog::Clash(_)) => self.jobs.asked.push_back(Work::Settle(None)),
+            Some(Dialog::Unsaved(_)) => self.keep_editing(ui),
+            _ => {}
         }
         self.ask_next(ui);
     }
@@ -615,6 +617,11 @@ impl Window {
             return self.jobs.asked.push_back(Work::Quit);
         }
         let work = match &mut self.jobs.dialog {
+            Some(Dialog::Unsaved(dialog)) => {
+                let question = dialog.question;
+                self.close_dialog(ui);
+                return self.answer_unsaved(ui, question);
+            }
             Some(Dialog::Utility(_)) => return self.press_utility(ui, Press::Confirm),
             Some(Dialog::Name(dialog)) => dialog.work(ui),
             Some(Dialog::Rename(dialog)) => dialog.work(),

@@ -219,6 +219,7 @@ pub enum Work {
     ///
     /// [`Window::ask_to_quit`]: crate::Window::ask_to_quit
     Quit,
+    Leave,
 }
 
 impl Work {
@@ -259,6 +260,7 @@ impl Work {
             | Work::Settle(_)
             | Work::Update
             | Work::Quit
+            | Work::Leave
             | Work::FindOften { .. }
             | Work::ForgetFolders
             | Work::SetKeys(_)

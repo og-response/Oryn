@@ -109,6 +109,7 @@ pub(crate) struct CompareDialog {
     way: Option<Way>,
     mirror: bool,
     ended: bool,
+    trouble: String,
     items: Vec<Item>,
     lines: Vec<u32>,
     summary: Slot,
@@ -201,6 +202,7 @@ impl CompareDialog {
             way: None,
             mirror: false,
             ended: false,
+            trouble: String::new(),
             items: Vec::new(),
             lines: Vec::new(),
             summary,
@@ -219,10 +221,10 @@ impl CompareDialog {
 
     fn begin(&mut self, ui: &mut Ui, contents: bool) -> Job {
         (self.contents, self.ended) = (contents, false);
-        self.items = Vec::new();
+        (self.items, self.trouble) = (Vec::new(), String::new());
         ui.set_text(at(&self.summary), tr!("Looking"));
         self.arrange();
-        self.fill(ui, "");
+        self.fill(ui);
         Job::CompareFolders {
             folders: self.folders.clone(),
             contents,
@@ -257,7 +259,7 @@ impl CompareDialog {
             ),
         };
         ui.set_text(at(&self.summary), &words);
-        self.fill(ui, "");
+        self.fill(ui);
         self.bar.focus(ui);
     }
 
@@ -297,7 +299,7 @@ impl CompareDialog {
         counts
     }
 
-    fn fill(&mut self, ui: &mut Ui, trouble: &str) {
+    fn fill(&mut self, ui: &mut Ui) {
         let kit = &self.kit;
         self.rows.set_count(self.lines.len());
         let by = [
@@ -317,11 +319,11 @@ impl CompareDialog {
         self.mirror_tick.show(ui, kit, ticked(self.mirror));
         let mirror = match self.way {
             Some(Way::Right) => tr!(
-                "What is only on the right goes to the {trash}",
+                "Make it like the left, extra files go to the {trash}",
                 trash = trash()
             ),
             Some(Way::Left) => tr!(
-                "What is only on the left goes to the {trash}",
+                "Make it like the right, extra files go to the {trash}",
                 trash = trash()
             ),
             _ => String::new(),
@@ -330,10 +332,11 @@ impl CompareDialog {
         self.mirror_tick.name(ui, &mirror);
         let some = self.ended && self.differences() > 0;
         show(ui, at(&self.options), Display::Flex, some);
-        self.bar.offer_cancel(ui, some);
+        self.bar.offer_cancel(ui, some || !self.ended);
         if self.ended && !some {
-            let bad = !trouble.is_empty();
-            return self.bar.show(ui, kit, tr!("Close"), true, trouble, bad);
+            let bad = !self.trouble.is_empty();
+            let words = &self.trouble;
+            return self.bar.show(ui, kit, tr!("Close"), true, words, bad);
         }
         let counts = self.counts();
         let note = match (self.way, counts.whole()) {
@@ -370,6 +373,7 @@ impl CompareDialog {
                 from: Some(whole(from, half)),
                 to: to.join(place),
                 there: there.as_ref().map(|there| there.seen),
+                missing: None,
             })
         };
         let (l, r) = (
@@ -380,13 +384,17 @@ impl CompareDialog {
             Act::ToRight => go(l, r),
             Act::ToLeft => go(r, l),
             Act::Throw => {
-                let left = couple.left.as_ref().map(|half| whole(left, half));
-                let right = couple.right.as_ref().map(|half| whole(right, half));
-                let half = left.or(right)?;
+                let (half, other) = match &couple.left {
+                    Some(half) => (whole(left, half), right),
+                    None => (whole(right, couple.right.as_ref()?), left),
+                };
+                let own = couple.left.as_ref().or(couple.right.as_ref())?;
+                let missing = other.join(couple.beside.as_ref().unwrap_or(&own.path));
                 Some(Bring {
                     from: None,
                     to: half.path,
                     there: Some(half.seen),
+                    missing: Some(missing),
                 })
             }
         }
@@ -438,9 +446,9 @@ impl Utility for CompareDialog {
             }
             Finding::Done { left_out } => self.end(ui, left_out),
             Finding::Failed(why) => {
-                self.ended = true;
+                (self.ended, self.trouble) = (true, why);
                 ui.set_text(at(&self.summary), "");
-                self.fill(ui, &why);
+                self.fill(ui);
             }
             _ => {}
         }
@@ -478,7 +486,7 @@ impl Utility for CompareDialog {
             }
             _ => {}
         }
-        self.fill(ui, "");
+        self.fill(ui);
         Then::Stay
     }
 

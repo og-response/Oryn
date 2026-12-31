@@ -1,6 +1,3 @@
-//! What the dialogs have in common: a panel in the middle of the window with a
-//! line of buttons at its bottom.
-
 use organza::style::{Display, LengthPercentageAuto};
 use organza::{Color, El, FONT_SEMIBOLD, NodeId, Overlay, Role, Slot, Ui, div, text, text_input};
 use oryn_words::tr;
@@ -19,10 +16,10 @@ use crate::send::SendDialog;
 use crate::shortcuts_dialog::ShortcutsDialog;
 use crate::theme::DELETE;
 use crate::troubles::TroublesDialog;
+use crate::unsaved::UnsavedDialog;
 use crate::utility::UtilityDialog;
 use crate::window::Unfinished;
 
-/// The dialog that is open.
 pub(crate) enum Dialog {
     Name(NameDialog),
     Rename(RenameDialog),
@@ -33,6 +30,7 @@ pub(crate) enum Dialog {
     Properties(Box<PropertiesDialog>),
     Troubles(TroublesDialog),
     Search(SearchDialog),
+    Unsaved(UnsavedDialog),
     Shortcuts(ShortcutsDialog),
     Programs(ProgramsDialog),
     Utility(UtilityDialog),
@@ -50,6 +48,7 @@ impl Dialog {
             Dialog::Properties(dialog) => dialog.node,
             Dialog::Troubles(dialog) => dialog.node,
             Dialog::Search(dialog) => dialog.node,
+            Dialog::Unsaved(dialog) => dialog.node,
             Dialog::Utility(dialog) => dialog.node(),
             Dialog::Shortcuts(dialog) => dialog.node,
             Dialog::Programs(dialog) => dialog.node,
@@ -65,7 +64,6 @@ impl Dialog {
         }
     }
 
-    /// Brings the rows in view in line with the scroll. It runs in every frame.
     pub fn settle(&mut self, ui: &mut Ui) {
         match self {
             Dialog::Name(_)
@@ -74,6 +72,7 @@ impl Dialog {
             | Dialog::Send(_)
             | Dialog::Properties(_)
             | Dialog::Search(_)
+            | Dialog::Unsaved(_)
             | Dialog::Shortcuts(_)
             | Dialog::Programs(_) => {}
             Dialog::Rename(dialog) => dialog.settle(ui),
@@ -84,16 +83,23 @@ impl Dialog {
     }
 }
 
-/// The line at the bottom: a note, Cancel, and the button that does it.
 #[derive(Default)]
 pub(crate) struct Bar {
     note: Slot,
     cancel: Slot,
     go: Slot,
     word: Slot,
+    other: Option<(&'static str, Message)>,
 }
 
 impl Bar {
+    pub fn with(label: &'static str, message: Message) -> Bar {
+        Bar {
+            other: Some((label, message)),
+            ..Bar::default()
+        }
+    }
+
     fn el(&self, kit: &Kit) -> El {
         let go = blank(kit, "", Message::Confirm)
             .slot(&self.go)
@@ -111,11 +117,11 @@ impl Bar {
             .border_t(1.)
             .border_color(kit.colors.line)
             .child(line("").slot(&self.note).flex_1())
+            .children((self.other.clone()).map(|(label, message)| button(kit, label, message)))
             .child(button(kit, tr!("Cancel"), Message::Cancel).slot(&self.cancel))
             .child(go)
     }
 
-    /// Says what the button does and whether it can. `bad` marks the note as the reason.
     pub fn show(&self, ui: &mut Ui, kit: &Kit, go: &str, works: bool, note: &str, bad: bool) {
         ui.set_text(at(&self.word), go);
         ui.set_access(at(&self.go), |a| a.label = Some(go.into()));
@@ -126,13 +132,11 @@ impl Bar {
         ui.set_text_color(at(&self.note), color);
     }
 
-    /// Gives the button the colour of what cannot be taken back.
     pub fn warn(&self, ui: &mut Ui) {
         ui.set_bg(at(&self.go), DELETE);
         ui.set_hover(at(&self.go), |h| h.bg = Some(DELETE.opacity(0.9)));
     }
 
-    /// Shows Cancel, or leaves it out while the dialog has changed nothing.
     pub fn offer_cancel(&self, ui: &mut Ui, offered: bool) {
         show(ui, at(&self.cancel), Display::Flex, offered);
     }
@@ -142,7 +146,6 @@ impl Bar {
     }
 }
 
-/// A button of a dialog without its colours and its word.
 fn blank(kit: &Kit, label: &str, message: Message) -> El {
     kit.control(label, message)
         .h(34.)
@@ -152,7 +155,6 @@ fn blank(kit: &Kit, label: &str, message: Message) -> El {
         .focus_ring(kit.colors.accent, 2., 2.)
 }
 
-/// A button that is not the one that does what the dialog is for.
 pub(crate) fn button(kit: &Kit, label: &str, message: Message) -> El {
     blank(kit, label, message)
         .bg(kit.colors.field)
@@ -162,8 +164,6 @@ pub(crate) fn button(kit: &Kit, label: &str, message: Message) -> El {
         .child(text(label).whitespace_nowrap())
 }
 
-/// Opens a dialog of at most this size. Without a height it is as high as
-/// `content`. A press beside it closes nothing, as it may hold work.
 pub(crate) fn open(
     ui: &mut Ui,
     kit: &Kit,
@@ -194,14 +194,12 @@ pub(crate) fn open(
         .child(panel);
     let options = Overlay {
         modal: true,
-        // Escape.
         on_dismiss: Some(Box::new(kit.inbox.sends(Message::Cancel))),
         ..Default::default()
     };
     ui.open_overlay(veil, options)
 }
 
-/// Asks whether to quit while the host is still at something.
 pub(crate) fn ask_to_quit(ui: &mut Ui, kit: &Kit, what: Unfinished) -> NodeId {
     let (words, then) = match what {
         Unfinished::Work => (
@@ -234,7 +232,6 @@ pub(crate) fn title(words: &str) -> El {
         .font_weight(FONT_SEMIBOLD)
 }
 
-/// A field to type in.
 pub(crate) fn field(kit: &Kit, label: &str, initial: &str, slot: &Slot) -> El {
     text_input(initial)
         .slot(slot)
@@ -253,7 +250,6 @@ pub(crate) fn field(kit: &Kit, label: &str, initial: &str, slot: &Slot) -> El {
         .on_submit(kit.inbox.sends(Message::Confirm))
 }
 
-/// A control with its name above it.
 pub(crate) fn labelled(kit: &Kit, label: &str, control: El) -> El {
     div()
         .flex_col()
@@ -262,12 +258,10 @@ pub(crate) fn labelled(kit: &Kit, label: &str, control: El) -> El {
         .child(control)
 }
 
-/// Small text that comes second.
 pub(crate) fn note(kit: &Kit, words: &str) -> El {
     line(words).text_size(SMALL).text_color(kit.colors.dim)
 }
 
-/// The text of a field.
 pub(crate) fn typed(ui: &Ui, field: &Slot) -> String {
     ui.input_text(at(field)).unwrap_or_default().to_string()
 }

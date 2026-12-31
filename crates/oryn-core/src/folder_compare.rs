@@ -2,6 +2,7 @@ use std::cmp::Ordering as Order;
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File, Metadata};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -11,6 +12,7 @@ use std::time::UNIX_EPOCH;
 
 use oryn_words::tr;
 use unicode_normalization::UnicodeNormalization;
+use walkdir::WalkDir;
 
 use crate::duplicates::Progress;
 use crate::empty_folders::is_system_file;
@@ -21,18 +23,19 @@ const SAME_TIME: i128 = 2_000_000_000;
 const CHUNK: u64 = 256 << 10;
 const MOST_WORKERS: usize = 8;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
     File,
     Folder,
     Link,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Seen {
     pub kind: Kind,
     pub size: u64,
     pub modified: i128,
+    pub inside: u64,
 }
 
 impl Seen {
@@ -52,6 +55,7 @@ impl Seen {
                 kind,
                 size: 0,
                 modified: 0,
+                inside: 0,
             });
         }
         let modified = match facts.modified().ok()?.duration_since(UNIX_EPOCH) {
@@ -62,13 +66,46 @@ impl Seen {
             kind,
             size: facts.len(),
             modified,
+            inside: 0,
         })
     }
+
+    fn with_inside(self, path: &Path, stopped: &dyn Fn() -> bool) -> Seen {
+        match self.kind {
+            Kind::Folder => Seen {
+                inside: inside(path, stopped),
+                ..self
+            },
+            _ => self,
+        }
+    }
+}
+
+fn inside(folder: &Path, stopped: &dyn Fn() -> bool) -> u64 {
+    let mut sum = 0u64;
+    let walk = WalkDir::new(folder).min_depth(1);
+    for entry in walk.into_iter().take_while(|_| !stopped()) {
+        let mut hasher = DefaultHasher::new();
+        match &entry {
+            Ok(entry) if is_system_file(entry.file_name()) => continue,
+            Ok(entry) => {
+                entry.path().strip_prefix(folder).ok().hash(&mut hasher);
+                let seen = entry.metadata().ok().and_then(|facts| Seen::of(&facts));
+                seen.hash(&mut hasher);
+            }
+            Err(error) => error.path().hash(&mut hasher),
+        }
+        sum = sum.wrapping_add(hasher.finish());
+    }
+    sum
 }
 
 pub fn is_as_seen(path: &Path, seen: Option<Seen>) -> io::Result<bool> {
     match fs::symlink_metadata(path) {
-        Ok(facts) => Ok(seen.is_some() && Seen::of(&facts) == seen),
+        Ok(facts) => {
+            let now = Seen::of(&facts).map(|now| now.with_inside(path, &|| false));
+            Ok(seen.is_some() && now == seen)
+        }
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(seen.is_none()),
         Err(error) => Err(error),
     }
@@ -238,9 +275,15 @@ impl Comparer<'_> {
                 (None, Some(r)) => r.path.file_name().map(|name| pair.left.join(name)),
                 _ => None,
             };
+            let whole = |side: Option<Side>, root: &Path| {
+                side.map(|side| Side {
+                    seen: (side.seen).with_inside(&root.join(&side.path), &|| self.stopped()),
+                    ..side
+                })
+            };
             rows.push(Row {
-                left: l,
-                right: r,
+                left: whole(l, left),
+                right: whole(r, right),
                 beside,
                 state,
             });
@@ -280,6 +323,17 @@ impl Comparer<'_> {
         self.progress.whole.store(whole, Ordering::Relaxed);
         let mut left_out = 0;
         found.rows.retain_mut(|row| {
+            let sides = [(left, &row.left), (right, &row.right)];
+            let sides = sides.into_iter().filter_map(|(root, side)| {
+                let side = side.as_ref().filter(|side| side.seen.kind == Kind::File)?;
+                Some(root.join(&side.path))
+            });
+            let mut closed =
+                sides.filter(|path| !not_downloaded(path) && File::open(path).is_err());
+            if !self.stopped() && closed.next().is_some() {
+                left_out += 1;
+                return false;
+            }
             let (Some(_), Some(l), Some(r)) = (same_size(row), &row.left, &row.right) else {
                 return true;
             };
@@ -542,6 +596,7 @@ mod tests {
             kind: Kind::File,
             size: 0,
             modified: 0,
+            inside: 0,
         });
         let name = |name: &str| (OsString::from(name), seen);
         let (l, r) = (room.path("l"), room.path("r"));
@@ -615,8 +670,14 @@ mod tests {
         let is_as = |path, seen| is_as_seen(&room.path(path), seen).unwrap();
         assert!(is_as("l/a", Some(file.seen)) && is_as("r/a", None));
         assert!(!is_as("l/a", None) && !is_as("r/a", Some(file.seen)));
-        room.put("l/folder/y", "", 0);
+        room.put("l/folder/.DS_Store", "", 0);
         assert!(is_as("l/folder", Some(folder.seen)));
+        room.put("l/folder/x", "", 1);
+        assert!(!is_as("l/folder", Some(folder.seen)));
+        room.put("l/folder/x", "", 0);
+        assert!(is_as("l/folder", Some(folder.seen)));
+        room.put("l/folder/y", "", 0);
+        assert!(!is_as("l/folder", Some(folder.seen)));
         room.put("l/a", "text", 1);
         assert!(!is_as("l/a", Some(file.seen)));
     }
@@ -656,6 +717,8 @@ mod tests {
             for path in ["l/shut/a", "r/shut/b", "l/odd", "l/secret", "r/secret"] {
                 room.put(path, "text", 0);
             }
+            room.put("l/longer", "longer", 0);
+            room.put("r/longer", "text", 0);
             let _odd = UnixListener::bind(room.path("r/odd")).unwrap();
             let permit = |path, mode| {
                 let mode = fs::Permissions::from_mode(mode);
@@ -663,13 +726,14 @@ mod tests {
             };
             permit("r/shut", 0o000);
             permit("r/secret", 0o000);
+            permit("r/longer", 0o000);
             let found = room.compare(true).unwrap().unwrap();
             let is_root = room.path("r/shut").read_dir().is_ok();
             permit("r/shut", 0o755);
             if is_root {
-                assert_eq!((found.rows.len(), found.left_out), (3, 1));
+                assert_eq!((found.rows.len(), found.left_out), (4, 1));
             } else {
-                assert_eq!((found.rows.len(), found.left_out), (0, 3));
+                assert_eq!((found.rows.len(), found.left_out), (0, 4));
             }
         }
     }

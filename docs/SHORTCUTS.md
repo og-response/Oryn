@@ -53,5 +53,7 @@ These are the keys that Oryn starts with. Keyboard shortcuts in Settings changes
 | Shift+Left, Shift+Right | the same | Go 5 seconds back or on in a sound |
 | Tab | Tab | Show the bytes of the file, or go back |
 | R, Ctrl+R | R, Cmd+R | Show the source of a Markdown page, or go back. With Ctrl it works in every keyboard layout |
+| E | E | Edit the text |
+| Ctrl+S | Cmd+S | Save the text, while it is edited |
 | Ctrl+O, Ctrl+Down | Cmd+O, Cmd+Down | Open the file |
-| Esc | Esc | Close |
+| Esc | Esc | Stop editing, or close |
