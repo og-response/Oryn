@@ -2,6 +2,7 @@
 //! what is asked of the host when it is let go.
 
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use organza::{NodeId, Point, PointerButton, PressEvent, Rect, Ui};
 
@@ -35,6 +36,9 @@ struct Taker {
     place: Place,
     label: String,
 }
+
+/// How soon a key that is pressed over a place shows what it does there.
+const LOOK_AGAIN: Duration = Duration::from_millis(50);
 
 impl Window {
     /// A press of the primary button on the tile at `index`. It is `held` until
@@ -216,8 +220,9 @@ impl Window {
         (!stays).then_some(taker)
     }
 
-    /// Shows where the files that are dragged would go. Runs in every frame, as
-    /// nothing says when a key is pressed or the files under the pointer move.
+    /// Shows where the files that are dragged would go. Every move is a frame,
+    /// and so is every [`LOOK_AGAIN`] without one, as nothing says when a key
+    /// is pressed or the files under the pointer move.
     pub(super) fn show_carry(&mut self, ui: &mut Ui) {
         let window = Rect::new(0., 0., self.size.w, self.size.h);
         let is_here = ui.pointer().is_some_and(|at| window.contains(at));
@@ -248,7 +253,7 @@ impl Window {
         let words = words.as_deref().map(|words| (words, self.carry.at));
         self.parts.marks.say(ui, words, self.size);
         if own {
-            ui.request_frame();
+            ui.wake_at(Instant::now() + LOOK_AGAIN);
         }
     }
 }

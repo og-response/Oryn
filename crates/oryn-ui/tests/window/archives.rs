@@ -1,7 +1,7 @@
 use organza::{AccessValue, EditCommand, PointerButton, Role};
 use oryn_ui::{Folder, Format, Level, Mode, Packing, Place, Selected, Work};
 
-use crate::drag::{asked, drag, label, let_go, put};
+use crate::drag::{OUTSIDE, asked, drag, label, let_go, put};
 
 use crate::stage::{COMMAND, Stage, folder};
 

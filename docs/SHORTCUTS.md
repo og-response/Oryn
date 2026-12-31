@@ -21,7 +21,7 @@
 | Ctrl+C, Ctrl+V | Cmd+C, Cmd+V | Copy, paste |
 | Ctrl+X, then Ctrl+V | Cmd+C, then Cmd+Option+V | Move here |
 | Drag, Shift+drag | the same | Copy or move the files to the folder under the pointer |
-| Drag out of the window | the same | Give the files to another app, which copies them or links to them |
+| Drag out of the window | the same | Give the files to another app, which copies them |
 | F2 | F2 | Rename |
 | F7, Ctrl+Shift+N | F7, Cmd+Shift+N | New folder |
 | Ctrl+D | Cmd+D | Add the selected or open folder to the Favourites, or take it away |
