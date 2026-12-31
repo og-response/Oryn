@@ -19,7 +19,7 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 - Select by a pattern… takes a pattern such as `*.png`, or a part of the name, and says how many files fit. Deselect by a pattern…, all with the same extension, and Invert the selection are in the list of commands. Only what is shown is selected, so hidden files and those that the search leaves out stay as they are.
 - Space marks a file and goes to the next one. The arrows then move a frame, and what is marked stays so. Space on a marked file takes the mark away, and Esc ends it.
 - The grid shows pictures, and a side panel shows a picture, size and dates of the selected file.
-- The sidebar shows your home folder, the folders from your Favourites (or Desktop, Documents, Downloads and Pictures when you have none), the disks, and the [tags](#tags) that some file has.
+- The sidebar shows your home folder, the folders from your Favourites (or Desktop, Documents, Downloads and Pictures when you have none), the disks, the [tags](#tags) that some file has, and the [Trash](#the-trash).
 - Each disk in the sidebar has a bar that shows how full it is, and says how much of it is free. The bar is red when less than a tenth is left. It is brought up to date after Oryn copied or deleted something, when files change in the open folder, and while you use the window. A disk of the network that does not answer has no bar and holds up nothing. On Linux a home folder with a disk of its own is listed too, and the mounts of the system are not.
 - Ctrl+D adds the selected folder to your Favourites, or the open one when none is selected, and takes it away again. The menu of a folder does the same, and so does a right click on a favourite in the sidebar.
 - Oryn opens the folder you had open last, or the one you start it with, and the other pane as it was, without its other tabs. A folder refreshes on its own when files change on the disk.
@@ -206,6 +206,16 @@ Both are in the menu of the open folder, and look in it and in all folders below
 - Find empty folders… lists the folders with nothing in them, or with only empty folders. Files that the system makes by itself, `.DS_Store`, `Thumbs.db` and `desktop.ini`, do not count, and go to the Trash with their folder.
 - What you ticked goes to the Trash, and one Undo brings all of it back. Right before each file goes, Oryn looks again: a file that changed since stays, and so does one whose last copy changed or is gone.
 - Hard links to one file are no duplicates, as they take no room of their own. Links are not followed, other disks are left out, and files that are only in the cloud are not downloaded. How many items could not be read is shown.
+
+## The Trash
+
+Trash in the sidebar, or Recycle Bin on Windows, shows what is in it, the newest first: each file and folder with the place it came from, when it was deleted, and its size. Show the Trash, in the list of all commands (Ctrl+P), does the same, and Settings can take it out of the sidebar.
+
+- Tick what you want back and press Restore. Each file goes to its old place, and a folder that is gone by then is made again. When something else has the name by now, Oryn asks whether to replace it, keep both or skip the file, and what is replaced goes to the Trash. Two files that were in the same place both come back, the later one with a number. Undo puts all of it in the Trash again.
+- Delete permanently… deletes what is ticked, and Empty the Trash… all that is listed. Both ask first, as nothing brings the files back.
+- Right before each file, Oryn looks at it again, and leaves it alone when it is not the one that was listed.
+- The Trash of other disks is shown too, but not that of servers.
+- macOS does not tell where a file came from that another app put in the Trash, so Oryn cannot restore it, and says so. It also shows other apps nothing of the Trash until they get Full Disk Access in System Settings. Without it Oryn lists only what it put there itself.
 
 ## Replacing text in files
 

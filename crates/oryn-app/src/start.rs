@@ -44,6 +44,7 @@ use crate::seals::AgeSeals;
 use crate::searches::{SavedSearches, kept};
 use crate::tags::SavedTags;
 use crate::texts;
+use crate::trash::DiskTrash;
 use crate::update::{GitHubUpdates, UpdateSource};
 use crate::utilities::DiskUtilities;
 
@@ -131,6 +132,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
         parts: Some(Arc::new(DiskParts::new(SystemMark))),
         remakes: Some(Arc::new(DiskRemakes::new(SystemMark))),
         dates: Some(Arc::new(DiskDates)),
+        can: Some(Arc::new(DiskTrash)),
         held: Some(Arc::new(texts::read)),
         git: Some(Arc::new(DiskRepositories)),
         ..Start::default()
@@ -208,6 +210,7 @@ fn group_key(group: SideGroup) -> &'static str {
         SideGroup::Disks => "disks",
         SideGroup::Searches => "searches",
         SideGroup::Tags => "tags",
+        SideGroup::Trash => "trash",
     }
 }
 
@@ -625,6 +628,7 @@ pub(crate) mod tests {
                     && start.parts.is_some()
                     && start.remakes.is_some()
                     && start.dates.is_some()
+                    && start.can.is_some()
                     && start.held.is_some()
                     && start.git.is_some()
             );

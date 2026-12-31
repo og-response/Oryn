@@ -575,6 +575,11 @@ fn tab_and_the_wheel_bring_every_option_into_view_in_the_smallest_window() {
             "Disks and servers",
             "Saved searches",
             "Tags",
+            if cfg!(windows) {
+                "Recycle Bin"
+            } else {
+                "Trash"
+            },
             "Position of the toolbar",
             "Show shortcuts",
             "Path bar in each pane",

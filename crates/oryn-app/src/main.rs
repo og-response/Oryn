@@ -19,6 +19,7 @@ mod searches;
 mod start;
 mod tags;
 mod texts;
+mod trash;
 mod update;
 mod utilities;
 

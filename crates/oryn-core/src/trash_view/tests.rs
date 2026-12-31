@@ -100,6 +100,7 @@ fn entry(name: &str, original: Option<&Path>, deleted: i64) -> TrashEntry {
     TrashEntry {
         ident: None,
         id: name.into(),
+        path: name.into(),
         name: name.into(),
         original: original.map(Path::to_path_buf),
         deleted,
@@ -121,6 +122,8 @@ fn a_trashed_file_is_listed_with_its_original_place_and_size() {
     assert!(found.restorable());
     assert!(found.deleted > 0);
     assert!(!file.exists());
+    assert_eq!(fs::read_to_string(&found.path).unwrap(), "hello");
+    assert!(is_whole());
 }
 
 #[test]

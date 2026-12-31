@@ -14,7 +14,7 @@ use super::reach::{Disks, Reach};
 use super::unfinished::Notes;
 use super::{Answers, Desk, News, Task, locked, says, why};
 use crate::host::{
-    Archives, CheckCopies, Dates, KeepTags, Parts, Permit, Remakes, Seals, Utilities,
+    Archives, CheckCopies, Dates, KeepTags, Parts, Permit, Remakes, Seals, TrashCan, Utilities,
 };
 use crate::{Choice, Outcome, Phase, Running};
 use oryn_words::{later, number, tr, translated};
@@ -37,6 +37,7 @@ pub struct Tools {
     pub parts: Option<Arc<dyn Parts>>,
     pub remakes: Option<Arc<dyn Remakes>>,
     pub dates: Option<Arc<dyn Dates>>,
+    pub can: Option<Arc<dyn TrashCan>>,
     pub checks: Option<Arc<dyn CheckCopies>>,
 }
 
@@ -234,6 +235,7 @@ impl Crew {
             parts: self.tools.parts.clone(),
             remakes: self.tools.remakes.clone(),
             dates: self.tools.dates.clone(),
+            can: self.tools.can.clone(),
         }
     }
 }

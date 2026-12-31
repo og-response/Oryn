@@ -391,6 +391,7 @@ impl Window {
             Message::FindEmptyFolders => return self.open_spares(ui, What::Empty),
             Message::DiskSpace => return self.open_space(ui),
             Message::CompareFolders => return self.open_compare(ui),
+            Message::OpenTrash => return self.open_trash(ui),
             Message::OpenGit => return self.open_changes(ui),
             Message::OpenHistory => return self.open_history(ui),
             Message::ReplaceText => return self.open_replace(ui),

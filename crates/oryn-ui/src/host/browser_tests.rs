@@ -205,7 +205,8 @@ fn a_user_who_took_all_folders_out_gets_none() {
     let drives = Board::new("A disk".into(), "/".into()).known;
     let groups = places(Some(&[]), &drives, &[], &[], &[]);
     let titles: Vec<&str> = groups.iter().map(|group| &group.title[..]).collect();
-    assert_eq!(titles, ["", "Disks and servers"]);
+    assert_eq!(titles, ["", "Disks and servers", ""]);
+    assert_eq!(groups[2].places[0].kind, PlaceKind::Trash);
 }
 
 #[test]
@@ -572,7 +573,7 @@ fn the_sidebar_shows_the_tags_that_some_file_has() {
     let list = vec![tag("Red", 1), tag("Green", 2), tag("Blue", 3)];
     let names = ["Blue".to_string(), "Red".to_string()];
     let tags = Tags::new(list, [("/a", &names[..]), ("/b", &names[..1])]);
-    let mut groups = places(None, &[], &[], &tags.used(), &[]);
+    let mut groups = places(None, &[], &[], &tags.used(), &[SideGroup::Trash]);
     let last = groups.pop().expect("a group");
     assert_eq!(last.title, "Tags");
     let shown = last

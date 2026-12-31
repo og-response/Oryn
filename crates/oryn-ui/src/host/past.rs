@@ -128,6 +128,7 @@ pub struct Past {
     pub whole: bool,
     pub tried: bool,
     pub lost: Option<Vec<Tagged>>,
+    restored: bool,
     age: u64,
 }
 
@@ -153,8 +154,14 @@ impl Way {
         }
     }
 
-    fn done(self, copies: usize) -> String {
+    fn done(self, copies: usize, restored: bool) -> String {
         match (self, copies) {
+            (Way::Undo, 1) if restored => {
+                tr!("Undone. The item is back in the {trash}", trash = trash())
+            }
+            (Way::Undo, 2..) if restored => {
+                tr!("Undone. The items are back in the {trash}", trash = trash())
+            }
             (Way::Redo, _) => tr!("Redone").into(),
             (Way::Undo, 0) => tr!("Undone").into(),
             (Way::Undo, 1) => tr!("Undone. The copy is in the {trash}", trash = trash()),
@@ -254,6 +261,20 @@ impl Desk {
         self.keep_done(steps, whole, outcome)
     }
 
+    pub(super) fn keep_restored(&self, steps: Vec<Step>, outcome: Outcome) -> Outcome {
+        let outcome = self.keep(steps, false, outcome);
+        self.mark_restored(&outcome);
+        outcome
+    }
+
+    fn mark_restored(&self, outcome: &Outcome) {
+        let mut history = locked(&self.past);
+        let mut past = history.past.iter_mut();
+        if let Some(past) = past.find(|past| Some(past.number) == outcome.undo) {
+            past.restored = true;
+        }
+    }
+
     fn keep_done(&self, steps: Vec<Step>, whole: bool, mut outcome: Outcome) -> Outcome {
         outcome.went = steps.iter().filter_map(|step| step.way(false)).collect();
         let mut history = locked(&self.past);
@@ -267,6 +288,7 @@ impl Desk {
             whole,
             tried: false,
             lost: lost.ok(),
+            restored: false,
             age: 0,
         });
         outcome
@@ -343,7 +365,7 @@ impl Desk {
         }
         let mut count = Count::default();
         let mut outcome = Outcome {
-            words: way.done(0),
+            words: way.done(0, false),
             ..Outcome::default()
         };
         if let Some((now, before, error)) = failed {
@@ -415,7 +437,7 @@ impl Desk {
         past.steps = left;
         let words = match count.done < all || count.troubles.count > 0 {
             true => count.words(way.deed(), all),
-            false => way.done(copies),
+            false => way.done(copies, past.restored),
         };
         past.tried = past.tried && count.done == 0;
         let outcome = Outcome {
@@ -479,6 +501,9 @@ impl Desk {
             if !turned.is_empty() {
                 locked(&self.past).date_ahead(&turned);
                 outcome = self.keep_done(turned, past.whole, outcome);
+                if past.restored {
+                    self.mark_restored(&outcome);
+                }
             }
             if past.is_kept_again() {
                 locked(&self.past).add_ahead(past);
@@ -497,6 +522,7 @@ impl Desk {
                 whole: past.whole,
                 tried: false,
                 lost: None,
+                restored: past.restored,
                 age: past.age,
             });
         }
@@ -508,7 +534,7 @@ impl Desk {
 
     fn throw_copy(&self, path: &Path, id: &Id) -> io::Result<PathBuf> {
         id.check(path)?;
-        (self.trash)(path)
+        self.throw_away(path)
     }
 
     fn remove_new_folder(&self, path: &Path) -> io::Result<()> {
@@ -520,7 +546,7 @@ impl Desk {
                         return Err(io::Error::other(tr!("there are files in it by now")));
                     }
                 }
-                (self.trash)(path).map(drop)
+                self.throw_away(path).map(drop)
             }
             done => done,
         }

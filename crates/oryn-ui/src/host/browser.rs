@@ -12,7 +12,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use crate::folder::{tag_at, tag_path};
 use crate::kind::is_app;
 use crate::saved::search_path;
-use crate::system::{MAC, WINDOWS};
+use crate::system::{MAC, WINDOWS, trash};
 use crate::{
     Again, Contents, Crumb, Disk, EditRequest, EditTask, Edited, ExamineRequest, FileView, Finding,
     Folder, FoundHit, FoundPath, JobRequest, ListRequest, Locked, OwnCommand, PageRequest,
@@ -40,7 +40,8 @@ use super::work::{News, Pasted, Task, Tools, Worker, why};
 use super::{
     Archives, CheckCopies, Compare, Dates, Edit, Examine, Find, FindComparers, Held, KeepCommands,
     KeepFolders, KeepKeys, KeepPictures, KeepSearches, KeepTags, Look, Newer, Openers, Parts,
-    Permit, Pin, Read, ReadHeld, Remakes, Repositories, Seals, Set, Start, Utilities, note,
+    Permit, Pin, Read, ReadHeld, Remakes, Repositories, Seals, Set, Start, TrashCan, Utilities,
+    note,
 };
 
 const READS: usize = 2;
@@ -178,6 +179,7 @@ pub struct Browser {
     pub parts: Option<Arc<dyn Parts>>,
     pub remakes: Option<Arc<dyn Remakes>>,
     pub dates: Option<Arc<dyn Dates>>,
+    pub can: Option<Arc<dyn TrashCan>>,
     pub held: Option<ReadHeld>,
     copies: u64,
     pub checks: Option<Arc<dyn CheckCopies>>,
@@ -258,6 +260,7 @@ impl Browser {
             parts: None,
             remakes: None,
             dates: None,
+            can: None,
             held: None,
             copies: 0,
             checks: None,
@@ -315,6 +318,7 @@ impl Browser {
         self.parts = start.parts;
         self.remakes = start.remakes;
         self.dates = start.dates;
+        self.can = start.can;
         self.held = start.held;
         self.checks = start.checks;
         self.git = start.git;
@@ -658,6 +662,8 @@ impl Browser {
             Work::Remake { files, how } => Task::Remake(files.paths(), how),
             Work::Trash(files) => Task::Trash(files.paths()),
             Work::TrashSpares(spares) => Task::TrashSpares(spares),
+            Work::Restore(items) => Task::Restore(items),
+            Work::Purge(items) => Task::Purge(items),
             Work::Sync(all) => Task::Sync(all),
             Work::Rewrite(all) => Task::Rewrite(all),
             Work::KeepSums { folder, name, sums } => Task::KeepSums {
@@ -832,6 +838,7 @@ impl Browser {
                 parts: self.parts.clone(),
                 remakes: self.remakes.clone(),
                 dates: self.dates.clone(),
+                can: self.can.clone(),
                 checks: self.checks.clone(),
             };
             let outbox = outbox.clone();
@@ -1611,6 +1618,13 @@ fn places(
             searches.iter().map(of_search).collect(),
         ),
         group(SideGroup::Tags, tags.iter().map(of_tag).collect()),
+        PlaceGroup {
+            title: String::new(),
+            ..group(
+                SideGroup::Trash,
+                vec![place(PlaceKind::Trash, trash(), Path::new(""))],
+            )
+        },
     ];
     groups.retain(|group| !group.places.is_empty());
     groups

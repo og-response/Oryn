@@ -519,6 +519,17 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::OpenGit,
     ),
     command(
+        "ShowTrash",
+        if WINDOWS {
+            later!("Show the Recycle Bin")
+        } else {
+            later!("Show the Trash")
+        },
+        Glyph::Trash,
+        &[],
+        || Message::OpenTrash,
+    ),
+    command(
         "ShowReplace",
         later!("Replace text…"),
         Glyph::Pencil,

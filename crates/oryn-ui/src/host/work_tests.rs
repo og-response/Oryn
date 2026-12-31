@@ -270,6 +270,7 @@ pub(super) fn desk(choices: Option<Vec<Choice>>) -> (Desk, Receiver<News>) {
         parts: None,
         remakes: None,
         dates: None,
+        can: None,
     };
     (desk, told)
 }
@@ -757,7 +758,7 @@ fn a_stop_halfway_keeps_what_is_left() {
     assert!(!delete::remove(&room.at("Set"), &mut count, &mut progress));
     assert_eq!((progress.done, count.troubles.count), (1, 0));
     assert_eq!(room.all().len(), 3, "the folder and two files");
-    let outcome = desk.delete(&room.paths(&["Set"]));
+    let outcome = desk.delete(&room.paths(&["Set"]), |_| Ok(()));
     assert_eq!(outcome.words, "Nothing deleted", "it is stopped by now");
 }
 
