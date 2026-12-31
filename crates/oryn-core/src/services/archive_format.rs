@@ -1,3 +1,4 @@
+use super::deflate::Gzip;
 use std::fs::File;
 use std::io::{self, BufReader, BufWriter, Read, Write};
 
@@ -165,9 +166,9 @@ impl<W: Write> Finish for bzip2::write::BzEncoder<W> {
     }
 }
 
-impl<W: Write> Finish for flate2::write::GzEncoder<W> {
+impl<W: Write> Finish for Gzip<W> {
     fn finish(self: Box<Self>) -> io::Result<()> {
-        (*self).finish()?.flush()
+        (*self).finish()
     }
 }
 
@@ -204,10 +205,7 @@ pub(crate) fn tar_encoder(codec: Codec, level: Level, file: File) -> io::Result<
             out,
             bzip2::Compression::new(level.preset()),
         )),
-        Codec::Gzip => Box::new(flate2::write::GzEncoder::new(
-            out,
-            flate2::Compression::new(level.preset()),
-        )),
+        Codec::Gzip => Box::new(Gzip::new(out, level.preset())?),
         Codec::Xz => {
             let mut options = lzma_rust2::XzOptions::with_preset(level.preset());
             let dict = u64::from(options.lzma_options.dict_size);
