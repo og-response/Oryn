@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - ZIP files with a password are back. Compress with password…, in the menu of the files, locks them with AES-256. A ZIP with a password asks for it once when it is opened or extracted, also one from another program or with the older ZipCrypto. Oryn keeps the password in memory only while the archive is open, and deletes the copies that it unpacked when you leave the archive. A wrong password, a damaged file or a stop leaves nothing half made. (#493)
+
+## [0.2.0] - 2026-12-31
+
+### Added
 - Many pictures can be resized and converted at once again. Resize and convert…, in the menu of pictures, fits PNG, JPEG, WebP, GIF and BMP into a largest size, makes PNG, JPEG or WebP, and removes the place and the camera data. The originals stay, or go to the Trash when they are to be replaced. It works on several cores, can be stopped, and can be taken back with Undo. (#512)
 - Copies can be paused, checked and slowed down again. Pause and Continue are beside Stop, and when there are several, Show all lists them with buttons for each. Check copies in Settings reads each copy again and compares it with the original, and a file that is moved to another disk goes only when its copy is the same. Copy speed sets a limit for copies to other disks and servers. What was chosen in 0.0.22 counts again. (#507)
 - Files that could not be copied or moved can be tried again, with Try again beside the reason. (#507)
@@ -55,13 +59,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Folders with many small files are copied faster on Windows and Linux, as several files go at a time. It is done where both disks are SSDs or on the network. On a disk that turns, or one that does not say what it is, files still go one by one.
 
 ### Fixed
-- The Tags panel closes when another folder opens, so a click in it no longer gives a tag to a file of that folder. (#538)
 - The switch that numbers the files in Rename can be seen in the light theme again.
 - The question before Oryn quits is no longer below the window when another dialog is open.
 - Files of 4 GB and more can be put into a ZIP. (#492)
 - A TAR, TAR.GZ, TAR.XZ or TAR.ZST stays whole when a file in it, such as a log, gets longer while it is compressed. One that gets shorter ends the work with a message instead of a damaged archive.
 - A large archive is no longer refused for unpacking to more than 5 GB or for one file over 2 GB. The limits now grow with the size of the archive. (#492)
 - Extract stops at once when the disk is full, instead of trying every file that is left, and a program from an archive no longer keeps the right to run as its owner. (#492)
+
+### Security
+- On Windows, Oryn takes the libraries it needs only from the system folder. A library of the same name that lies beside the portable program, as in a folder of downloads, is not loaded any more. (#521)
 
 ## [0.1.4] - 2026-12-30
 

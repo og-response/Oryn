@@ -2724,7 +2724,7 @@ dependencies = [
 
 [[package]]
 name = "oryn-app"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "age",
  "anyhow",
@@ -2740,7 +2740,7 @@ dependencies = [
 
 [[package]]
 name = "oryn-core"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "age",
  "anyhow",
@@ -2805,7 +2805,7 @@ dependencies = [
 
 [[package]]
 name = "oryn-ui"
-version = "0.1.4"
+version = "0.2.0"
 dependencies = [
  "organza",
  "organza-desktop",
@@ -2820,7 +2820,7 @@ dependencies = [
 
 [[package]]
 name = "oryn-words"
-version = "0.1.4"
+version = "0.2.0"
 
 [[package]]
 name = "p256"
