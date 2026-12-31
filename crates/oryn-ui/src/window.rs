@@ -1165,12 +1165,15 @@ impl Window {
             let two = self.two_files().is_some();
             let tags = (!self.tags.list().is_empty()).then_some(at);
             let folder = folder.as_ref().map(favourite);
-            let kinds = menus::Kinds {
+            let state = menus::FilesState {
+                favourite: folder,
                 two,
                 archives: jobs::are_archives(open),
                 sealed: jobs::are_sealed(open),
+                history: self.can(&Message::OpenHistory),
+                tags,
             };
-            menus::files(kit, folder, kinds, tags)
+            menus::files(kit, state)
         } else {
             let favourite = open
                 .takes_files()

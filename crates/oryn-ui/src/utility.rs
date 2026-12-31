@@ -9,7 +9,7 @@ use organza::{NodeId, Ui};
 use oryn_words::tr;
 
 use crate::format;
-use crate::git::{GitAct, GitChanges, GitDiff};
+use crate::git::{GitAct, GitChanges, GitDiff, GitLines, GitPast, PastAct};
 use crate::seal::{KeyKind, Seal, Unseal};
 use crate::work::Work;
 
@@ -276,6 +276,10 @@ pub enum Job {
         file: PathBuf,
         with: Unseal,
     },
+    Past {
+        file: PathBuf,
+        act: PastAct,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -293,6 +297,8 @@ pub enum Finding {
     Changes(GitChanges),
     Diff(GitDiff),
     Asks(KeyKind),
+    Past(GitPast),
+    Lines(GitLines),
     Refused(String),
     Done { left_out: usize },
     Failed(String),
@@ -347,6 +353,7 @@ pub(crate) enum Press {
     Confirm,
     TickAll,
     Discard(Row),
+    Line(Row),
     Branches,
     Branch(String),
     NewBranch,

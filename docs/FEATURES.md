@@ -77,10 +77,13 @@ Ctrl+3, or Columns in the View panel, shows each folder on the way to the open o
 - Enter on an archive opens it like a folder: ZIP, 7z, TAR, TAR.GZ, TAR.BZ2, TAR.XZ and TAR.ZST. The files in it open, show in Quick View, and are copied out with copy and paste, with Copy to… or by dragging them. A file that opens from an archive is a copy that can only be read, so changes to it are not lost unnoticed. Nothing in an archive is changed, and an archive in an archive opens in its own program. Names that lead out of the archive are not shown. The files of a ZIP with a password are listed, but cannot be opened yet.
 - Extract here, in the menu of an archive, puts what is in it into a new folder beside it. It takes ZIP, 7z, TAR, TAR.GZ, TAR.BZ2, TAR.XZ and TAR.ZST, one or several at once. Nothing is written outside the new folder: an item whose name or link leads out of it is left out and named, and so are devices and pipes. An archive that is damaged, or unpacks to far more than its size, is refused. Files from a downloaded archive keep the mark that they come from the internet, on macOS and Windows. Archives with a password cannot be extracted yet.
 - Compress, in the menu of the files, makes a ZIP of them. Compress as… asks for the name, for ZIP, TAR.GZ, TAR.XZ or TAR.ZST, and for Fast, Normal or Smallest. A name that is taken gets a number.
+- Encrypt…, in the menu of the files, makes an encrypted copy of each file beside it, in the [age](https://age-encryption.org) format: `plan.txt` gives `plan.txt.age`, and a folder is packed first and gives `Photos.tar.age`. It takes a passphrase, typed twice, or public keys of age or SSH, also from a file such as `id_ed25519.pub`. Oryn does not keep the passphrase, and without it nobody can open the files. The originals stay, so delete them yourself if only the encrypted copy should be left.
+- Decrypt…, in the menu of `.age` files, or Enter on one of them, asks for the passphrase, or for the file with the private key of age or SSH, whichever the file needs. SSH keys that have a passphrase of their own cannot be used. The key is tried on the first file before anything is written. The decrypted file is put beside the encrypted one, which stays, and keeps the mark that it comes from the internet. Files from the age program and from Oryn 0.0.22 open too.
+- A wrong key, a damaged file, a full disk or Stop leaves nothing half made, whether files are encrypted or decrypted. On macOS and Linux only you can read the new files.
 - Both run in the background and can be stopped. What is stopped or fails, for example because the disk is full, leaves nothing half made.
 - Shift+Delete deletes files for good. Oryn asks first, as nothing brings them back. A link goes without what it leads to.
 - Compare files, in the menu of a file, says whether two files are the same, and opens them in another program when they differ. See [below](#comparing-two-files).
-- Ctrl+Z takes back each of these: copy, move, rename, new folder, extract, compress and Trash.
+- Ctrl+Z takes back each of these: copy, move, rename, new folder, extract, compress, encrypt, decrypt and Trash.
 - A name that is taken is never replaced without asking, and a replaced file goes to the Trash.
 - When something cannot be done with some of the files, the row at the bottom names the first of them and why. Show all lists each one with its reason.
 - Work on files runs in the background and can be stopped. Oryn asks first when you quit while it still works on files.
@@ -230,6 +233,12 @@ Git…, in the menu of the open folder or with Ctrl+Shift+G (Cmd+Shift+G on macO
 - Staging, committing, pulling and pushing work as in the terminal, so they run the hooks and filters that the repository is set up with. Do that only in repositories that you trust.
 - At most 10,000 files are listed, and the first 5,000 lines of a change.
 
+History of the file…, in the menu of one file or with Ctrl+Shift+L (Cmd+Shift+L on macOS), lists the commits that changed the file, the newest first. A click on one shows what it changed. What is not committed yet stands above them.
+
+- A file that was renamed is followed to its old name.
+- Who wrote each line shows the author and the date beside the lines as they are now. A click on a line shows the commit it comes from.
+- The window only reads. It lists at most 1,000 commits and the first 10,000 lines.
+
 ## Updates
 
 Oryn looks for a newer release on GitHub when it starts, and every four hours while it is open. If GitHub can't be reached, it tries again after five minutes. When there is one, Update to its version stands at the bottom of the window. Click it and go on working: Oryn downloads the build for your system, checks the signature of the release and its SHA-256 checksums, and puts it in place. Then click Restart to update. On macOS it replaces the whole Oryn.app and checks its code signature first. Copies installed by a package manager, such as the `.deb`, are updated from the package manager instead, and the button opens the release page.
@@ -238,6 +247,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, some tools (the history of a file in Git, and the rest), all other settings, and making and changing tags.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), archives with a password, changing files from the results of a search, saved searches, some tools, all other settings, and making and changing tags.
 
 Your settings, tags, favourites and saved servers stay on the disk.

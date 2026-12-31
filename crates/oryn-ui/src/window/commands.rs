@@ -66,6 +66,7 @@ impl Window {
             | Message::CompareFolders
             | Message::ReplaceText
             | Message::OpenGit => utility::can_look(open),
+            Message::OpenHistory => open.git.is_some() && utility::single_file(open).is_some(),
             Message::Run(_) => open.is_folder(),
             Message::OpenPalette { folders } => *folders,
             _ => true,

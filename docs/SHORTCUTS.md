@@ -7,7 +7,7 @@ These are the keys that Oryn starts with. Keyboard shortcuts in Settings changes
 | Arrows, Page Up, Page Down, Home, End | the same | Move to another file; with Shift, select up to it |
 | Left, Right in columns | the same | Go to the column before, or into the selected folder or archive |
 | Ctrl+A, Esc | Cmd+A, Esc | Select all, select nothing |
-| Enter, Ctrl+Down, Ctrl+O | Enter, Cmd+Down, Cmd+O | Open; an archive opens like a folder |
+| Enter, Ctrl+Down, Ctrl+O | Enter, Cmd+Down, Cmd+O | Open; an archive opens like a folder, an `.age` file asks for its key |
 | F3, Ctrl+Y | F3, Cmd+Y | Open and close Quick View |
 | Backspace, Alt+Up, Ctrl+Up | Cmd+Up | Parent folder |
 | Alt+Left, Alt+Right, Ctrl+[, Ctrl+] | Cmd+Left, Cmd+Right, Cmd+[, Cmd+] | Back, forward |
@@ -39,6 +39,7 @@ These are the keys that Oryn starts with. Keyboard shortcuts in Settings changes
 | Ctrl+Shift+U | Cmd+Shift+U | Find duplicates in this folder and below |
 | Ctrl+Shift+S | Cmd+Shift+S | Disk space: what takes up the room in this folder |
 | Ctrl+Shift+D | Cmd+Shift+D | Compare two folders |
+| Ctrl+Shift+L | Cmd+Shift+L | Show the history of the selected file in Git |
 | Ctrl+Shift+G | Cmd+Shift+G | Show what changed in the Git repository, and commit it |
 | Ctrl+Shift+H | Cmd+Shift+H | Replace a text in the files of this folder |
 | Ctrl+Z | Cmd+Z | Undo |

@@ -94,6 +94,18 @@ msgstr "Стерео"
 msgid "Slide {number}"
 msgstr "Слайд {number}"
 
+#: crates/oryn-app/src/seals.rs
+msgid "Wrong passphrase. Try again."
+msgstr "Неверная парольная фраза. Попробуйте ещё раз."
+
+#: crates/oryn-app/src/seals.rs
+msgid "This key does not open the file."
+msgstr "Этот ключ не подходит к файлу."
+
+#: crates/oryn-app/src/seals.rs
+msgid "The file cannot be decrypted: {why}"
+msgstr "Файл не расшифровать: {why}"
+
 #: crates/oryn-app/src/start.rs
 msgid "There is no folder to keep it in"
 msgstr "Нет папки, где это хранить"
@@ -357,6 +369,66 @@ msgstr "Размер: {why}"
 #: crates/oryn-core/src/saved_searches.rs
 msgid "Modified: {why}"
 msgstr "Дата изменения: {why}"
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "this key does not open it"
+msgstr "этот ключ к нему не подходит"
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "it is damaged or was changed"
+msgstr "он повреждён или изменён"
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "it is not encrypted with age"
+msgstr "он не зашифрован в формате age"
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "its passphrase takes more work to check than Oryn allows"
+msgstr "проверка его парольной фразы требует больше работы, чем допускает Oryn"
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "It needs a public key."
+msgstr "Нужен открытый ключ."
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "These keys cannot be used together."
+msgstr "Эти ключи нельзя использовать вместе."
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "“{text}” is neither a public key nor a file of keys."
+msgstr "«{text}» не открытый ключ и не файл с ключами."
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "“{file}” is not a file of keys."
+msgstr "«{file}» не файл с ключами."
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "Line {number} of “{file}” is not a public key."
+msgstr "Строка {number} в «{file}» не открытый ключ."
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "Oryn cannot use the key in “{file}”. It takes age keys, and SSH keys without a passphrase."
+msgstr "Oryn не может использовать ключ из «{file}». Подходят ключи age и ключи SSH без парольной фразы."
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "“{file}” is no private key of age or SSH."
+msgstr "«{file}» не закрытый ключ age или SSH."
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "“{file}” cannot be read."
+msgstr "«{file}» не прочитать."
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "“{file}” is too large for a file of keys."
+msgstr "«{file}» слишком велик для файла с ключами."
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "it is neither a file nor a folder"
+msgstr "это не файл и не папка"
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "it was stopped"
+msgstr "работа остановлена"
 
 #: crates/oryn-core/src/services/fs_archive.rs
 msgid "No files selected for compression"
@@ -785,18 +857,6 @@ msgid "Close"
 msgstr "Закрыть"
 
 #: crates/oryn-ui/src/changes.rs
-msgid "This file is no text"
-msgstr "Это не текстовый файл"
-
-#: crates/oryn-ui/src/changes.rs
-msgid "There is nothing to show"
-msgstr "Показывать нечего"
-
-#: crates/oryn-ui/src/changes.rs
-msgid "Only the start is shown"
-msgstr "Показано только начало"
-
-#: crates/oryn-ui/src/changes.rs
 msgid "Committed"
 msgstr "Коммит сделан"
 
@@ -907,14 +967,6 @@ msgstr "Переместить «{name}» в Корзину"
 #: crates/oryn-ui/src/changes.rs
 msgid "Discard the changes in “{name}”"
 msgstr "Отменить правки в «{name}»"
-
-#: crates/oryn-ui/src/changes.rs
-msgid "Added: {line}"
-msgstr "Добавлено: {line}"
-
-#: crates/oryn-ui/src/changes.rs
-msgid "Removed: {line}"
-msgstr "Удалено: {line}"
 
 #: crates/oryn-ui/src/clash.rs
 msgid "Keep both"
@@ -1080,6 +1132,14 @@ msgid "Compress as…"
 msgstr "Сжать как…"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Encrypt…"
+msgstr "Зашифровать…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Decrypt…"
+msgstr "Расшифровать…"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "Compare files"
 msgstr "Сравнить файлы"
 
@@ -1154,6 +1214,10 @@ msgstr "Место на диске…"
 #: crates/oryn-ui/src/commands.rs
 msgid "Compare folders…"
 msgstr "Сравнить папки…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "History of the file…"
+msgstr "История файла…"
 
 #: crates/oryn-ui/src/commands.rs
 msgid "Git…"
@@ -1521,6 +1585,26 @@ msgstr "Программа завершится вместе с Oryn."
 msgid "Quit"
 msgstr "Выйти"
 
+#: crates/oryn-ui/src/diff.rs
+msgid "This file is no text"
+msgstr "Это не текстовый файл"
+
+#: crates/oryn-ui/src/diff.rs
+msgid "There is nothing to show"
+msgstr "Показывать нечего"
+
+#: crates/oryn-ui/src/diff.rs
+msgid "Only the start is shown"
+msgstr "Показано только начало"
+
+#: crates/oryn-ui/src/diff.rs
+msgid "Added: {line}"
+msgstr "Добавлено: {line}"
+
+#: crates/oryn-ui/src/diff.rs
+msgid "Removed: {line}"
+msgstr "Удалено: {line}"
+
 #: crates/oryn-ui/src/files.rs
 msgid "Name"
 msgstr "Имя"
@@ -1685,6 +1769,37 @@ msgid_plural "{count} commits to pull"
 msgstr[0] "{count} коммит нужно получить"
 msgstr[1] "{count} коммита нужно получить"
 msgstr[2] "{count} коммитов нужно получить"
+
+#: crates/oryn-ui/src/history.rs
+msgid "History of “{name}”"
+msgstr "История «{name}»"
+
+#: crates/oryn-ui/src/history.rs
+msgid "Show"
+msgstr "Показать"
+
+#: crates/oryn-ui/src/history.rs
+msgid "Not committed yet"
+msgstr "Ещё не в коммите"
+
+#: crates/oryn-ui/src/history.rs
+msgid "Commits"
+msgstr "Коммиты"
+
+#: crates/oryn-ui/src/history.rs
+msgid "Who wrote each line"
+msgstr "Кто писал строки"
+
+#: crates/oryn-ui/src/history.rs
+msgid "There is no commit of this file yet"
+msgstr "Коммитов с этим файлом ещё нет"
+
+#: crates/oryn-ui/src/history.rs
+msgid "{count} commit"
+msgid_plural "{count} commits"
+msgstr[0] "{count} коммит"
+msgstr[1] "{count} коммита"
+msgstr[2] "{count} коммитов"
 
 #: crates/oryn-ui/src/host/archives.rs
 msgid "This window does not work with archives"
@@ -1898,6 +2013,20 @@ msgstr[1] "Распаковка {count} объектов"
 msgstr[2] "Распаковка {count} объектов"
 
 #: crates/oryn-ui/src/host/deed.rs
+msgid "Encrypting {count} item"
+msgid_plural "Encrypting {count} items"
+msgstr[0] "Шифрование {count} объекта"
+msgstr[1] "Шифрование {count} объектов"
+msgstr[2] "Шифрование {count} объектов"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Decrypting {count} file"
+msgid_plural "Decrypting {count} files"
+msgstr[0] "Расшифровка {count} файла"
+msgstr[1] "Расшифровка {count} файлов"
+msgstr[2] "Расшифровка {count} файлов"
+
+#: crates/oryn-ui/src/host/deed.rs
 msgid "Moving {count} item to the {trash}"
 msgid_plural "Moving {count} items to the {trash}"
 msgstr[0] "Перемещение {count} объекта в Корзину"
@@ -1933,6 +2062,14 @@ msgstr "Ничего не перемещено"
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Nothing extracted"
 msgstr "Ничего не распаковано"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Nothing encrypted"
+msgstr "Ничего не зашифровано"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Nothing decrypted"
+msgstr "Ничего не расшифровано"
 
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Nothing synced"
@@ -1973,6 +2110,20 @@ msgid_plural "Extracted {count} items"
 msgstr[0] "Распакован {count} объект"
 msgstr[1] "Распаковано {count} объекта"
 msgstr[2] "Распаковано {count} объектов"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Encrypted {count} item"
+msgid_plural "Encrypted {count} items"
+msgstr[0] "Зашифрован {count} объект"
+msgstr[1] "Зашифровано {count} объекта"
+msgstr[2] "Зашифровано {count} объектов"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Decrypted {count} file"
+msgid_plural "Decrypted {count} files"
+msgstr[0] "Расшифрован {count} файл"
+msgstr[1] "Расшифровано {count} файла"
+msgstr[2] "Расшифровано {count} файлов"
 
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Moved {count} item to the {trash}"
@@ -2022,6 +2173,20 @@ msgid_plural "Extracted {done} of {count} items"
 msgstr[0] "Распаковано {done} из {count} объекта"
 msgstr[1] "Распаковано {done} из {count} объектов"
 msgstr[2] "Распаковано {done} из {count} объектов"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Encrypted {done} of {count} item"
+msgid_plural "Encrypted {done} of {count} items"
+msgstr[0] "Зашифровано {done} из {count} объекта"
+msgstr[1] "Зашифровано {done} из {count} объектов"
+msgstr[2] "Зашифровано {done} из {count} объектов"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Decrypted {done} of {count} file"
+msgid_plural "Decrypted {done} of {count} files"
+msgstr[0] "Расшифровано {done} из {count} файла"
+msgstr[1] "Расшифровано {done} из {count} файлов"
+msgstr[2] "Расшифровано {done} из {count} файлов"
 
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Moved {done} of {count} item to the {trash}"
@@ -2204,6 +2369,14 @@ msgstr[2] "Права доступа изменены у {done} из {count} о�
 msgid "This picture cannot be shown"
 msgstr "Это изображение нельзя показать"
 
+#: crates/oryn-ui/src/host/seal.rs
+msgid "This window does not encrypt files"
+msgstr "Это окно не шифрует файлы"
+
+#: crates/oryn-ui/src/host/seal.rs
+msgid "Decrypted file"
+msgstr "Расшифрованный файл"
+
 #: crates/oryn-ui/src/host/spare.rs
 msgid "Nothing was made"
 msgstr "Ничего не создано"
@@ -2316,6 +2489,10 @@ msgstr "{words}. В очереди ещё {more}"
 #: crates/oryn-ui/src/kind.rs
 msgid "7-Zip archive"
 msgstr "Архив 7-Zip"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Encrypted file"
+msgstr "Зашифрованный файл"
 
 #: crates/oryn-ui/src/kind.rs
 msgid "Application"
@@ -2626,10 +2803,6 @@ msgstr "Дата"
 #: crates/oryn-ui/src/panels.rs
 msgid "Hide"
 msgstr "Скрыть"
-
-#: crates/oryn-ui/src/panels.rs
-msgid "Show"
-msgstr "Показать"
 
 #: crates/oryn-ui/src/panels.rs
 msgid "Icon size"
@@ -3099,6 +3272,88 @@ msgstr "Применить к содержимому"
 #: crates/oryn-ui/src/rights.rs
 msgid "Mixed"
 msgstr "Разные"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Show the passphrase"
+msgstr "Показать парольную фразу"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Encrypt {count} item"
+msgid_plural "Encrypt {count} items"
+msgstr[0] "Зашифровать {count} объект"
+msgstr[1] "Зашифровать {count} объекта"
+msgstr[2] "Зашифровать {count} объектов"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Encrypt with"
+msgstr "Чем зашифровать"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Passphrase"
+msgstr "Парольная фраза"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "The same passphrase again"
+msgstr "Та же парольная фраза ещё раз"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Several words are best. Oryn does not keep the passphrase, and without it nobody can open the files."
+msgstr "Лучше всего несколько слов. Oryn не хранит парольную фразу, и без неё файлы никто не откроет."
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Public keys"
+msgstr "Открытые ключи"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Keys of age or SSH, or files with such keys, with commas between them. Only the private keys that belong to them open the files."
+msgstr "Ключи age или SSH либо файлы с такими ключами, через запятую. Файлы откроют только соответствующие закрытые ключи."
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Encrypted copies are put beside the files, which stay as they are."
+msgstr "Зашифрованные копии появятся рядом с файлами, а сами файлы останутся как есть."
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Checking"
+msgstr "Проверка"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "The two are not the same."
+msgstr "Фразы не совпадают."
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Encrypt"
+msgstr "Зашифровать"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "A file with public keys"
+msgstr "Файл с открытыми ключами"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Decrypt {count} file"
+msgid_plural "Decrypt {count} files"
+msgstr[0] "Расшифровать {count} файл"
+msgstr[1] "Расшифровать {count} файла"
+msgstr[2] "Расшифровать {count} файлов"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Private key"
+msgstr "Закрытый ключ"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "These files are encrypted for a key. Choose the file with the private key of age or SSH."
+msgstr "Файлы зашифрованы для ключа. Выберите файл с закрытым ключом age или SSH."
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "The decrypted files are put beside the encrypted ones, which stay as they are."
+msgstr "Расшифрованные файлы появятся рядом с зашифрованными, а те останутся как есть."
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Decrypt"
+msgstr "Расшифровать"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "A file with a private key"
+msgstr "Файл с закрытым ключом"
 
 #: crates/oryn-ui/src/search.rs
 msgid "Search: {words}"
@@ -3898,3 +4153,7 @@ msgstr "Чтение…"
 #: crates/oryn-ui/src/window/utility.rs
 msgid "Open a folder to look in it"
 msgstr "Откройте папку, в которой нужно искать"
+
+#: crates/oryn-ui/src/window/utility.rs
+msgid "Select one file of a Git repository first"
+msgstr "Сначала выберите один файл из репозитория Git"

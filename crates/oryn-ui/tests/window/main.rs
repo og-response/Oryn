@@ -10,6 +10,7 @@ mod files;
 mod folders;
 mod git;
 mod header;
+mod history;
 mod palette;
 mod panes;
 mod path;

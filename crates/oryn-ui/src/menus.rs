@@ -9,13 +9,17 @@ use crate::message::Message;
 use crate::system::{MAC, trash};
 use crate::view::Mode;
 
-pub(crate) struct Kinds {
+#[derive(Default)]
+pub(crate) struct FilesState {
+    pub favourite: Option<bool>,
     pub two: bool,
     pub archives: bool,
     pub sealed: bool,
+    pub history: bool,
+    pub tags: Option<Point>,
 }
 
-pub(crate) fn files(kit: &Kit, favourite: Option<bool>, kinds: Kinds, tags: Option<Point>) -> Menu {
+pub(crate) fn files(kit: &Kit, state: FilesState) -> Menu {
     let item = |title, message| item(kit, title, message);
     let menu = Menu::new(tr!("Selected files"))
         .item(item(tr!("Open"), Message::Open))
@@ -31,26 +35,31 @@ pub(crate) fn files(kit: &Kit, favourite: Option<bool>, kinds: Kinds, tags: Opti
         menu.item(item(tr!("Cut"), Message::Copy { moves: true }))
     };
     let menu = menu.separator().item(item(tr!("Rename"), Message::Rename));
-    let menu = match tags {
+    let menu = match state.tags {
         Some(at) => menu.item(item(tr!("Tags…"), Message::OpenTags(at))),
         None => menu,
     };
-    let menu = match favourite {
+    let menu = match state.favourite {
         Some(on) => menu.item(favourite_item(kit, on, None)),
         None => menu,
     };
-    let menu = if kinds.two {
+    let menu = if state.two {
         menu.item(item(tr!("Compare files"), Message::CompareFiles))
     } else {
         menu
     };
-    let menu = menu.item(sums_item(kit)).separator();
-    let menu = if kinds.archives {
+    let menu = menu.item(sums_item(kit));
+    let menu = match state.history {
+        true => menu.item(item(tr!("History of the file…"), Message::OpenHistory)),
+        false => menu,
+    };
+    let menu = menu.separator();
+    let menu = if state.archives {
         menu.item(item(tr!("Extract here"), Message::Extract))
     } else {
         menu
     };
-    let seal = match kinds.sealed {
+    let seal = match state.sealed {
         true => item(tr!("Decrypt…"), Message::Decrypt),
         false => item(tr!("Encrypt…"), Message::Encrypt),
     };
@@ -208,22 +217,24 @@ mod tests {
         };
         let (of_files, of_folder) = if MAC {
             (
-                "↩ F3 F5 F6 ⌘C F2 ⌘D ⇧⌘K F8 ⌥⌘⌫ ⌘I",
+                "↩ F3 F5 F6 ⌘C F2 ⌘D ⇧⌘K ⇧⌘L F8 ⌥⌘⌫ ⌘I",
                 "F7 ⌘V ⌘D ⇧⌘F ⇧⌘U ⇧⌘H ⇧⌘S ⇧⌘D ⌘1 ⌘2 ⌘3 ⌘A ⇧⌘.",
             )
         } else {
             (
-                "Enter F3 F5 F6 Ctrl+C Ctrl+X F2 Ctrl+D Ctrl+Shift+K F8 Shift+Delete Alt+Enter",
+                "Enter F3 F5 F6 Ctrl+C Ctrl+X F2 Ctrl+D Ctrl+Shift+K Ctrl+Shift+L F8 Shift+Delete Alt+Enter",
                 "F7 Ctrl+V Ctrl+D Ctrl+Shift+F Ctrl+Shift+U Ctrl+Shift+H Ctrl+Shift+S Ctrl+Shift+D Ctrl+1 Ctrl+2 Ctrl+3 Ctrl+A Ctrl+H",
             )
         };
-        let tags = Some(Point::default());
-        let kinds = Kinds {
+        let state = FilesState {
+            favourite: Some(false),
             two: true,
             archives: true,
             sealed: false,
+            history: true,
+            tags: Some(Point::default()),
         };
-        let menu = files(&kit, Some(false), kinds, tags);
+        let menu = files(&kit, state);
         assert_eq!(keys(menu).join(" "), of_files);
         let state = FolderState {
             favourite: Some(true),

@@ -4,11 +4,13 @@ use std::sync::atomic::AtomicBool;
 
 use oryn_core::git::diff::{Diff, Kind};
 use oryn_core::git::folder::{Head, Mark, Repository};
+use oryn_core::git::history::Commit;
 use oryn_core::git::usual;
 use oryn_core::git::work::{Change, Trouble};
 use oryn_ui::host::Repositories;
 use oryn_ui::{
-    DiffKind, DiffLine, Finding, GitAct, GitChanges, GitDiff, GitFile, GitHead, GitMark, GitState,
+    DiffKind, DiffLine, Finding, GitAct, GitChanges, GitCommit, GitDiff, GitFile, GitHead,
+    GitLines, GitMark, GitPast, GitState, PastAct,
 };
 use oryn_words::tr;
 
@@ -77,6 +79,67 @@ pub fn run(
         more: changes.more,
     }));
     Ok(0)
+}
+
+pub fn look_back(
+    file: &Path,
+    act: &PastAct,
+    stop: &AtomicBool,
+    tell: &mut dyn FnMut(Finding),
+) -> io::Result<usize> {
+    let found = file.parent().and_then(Repository::of);
+    let found = found.and_then(|repository| Some((repository.path_of(file)?, repository)));
+    let Some((path, repository)) = found else {
+        return Err(io::Error::other(tr!("This folder is in no Git repository")));
+    };
+    let found = match act {
+        PastAct::Commits => repository.history(&path, stop).map(|history| {
+            let open = repository.diff(&path, false, stop);
+            let open = open.or_else(|_| repository.diff(&path, true, stop));
+            Finding::Past(GitPast {
+                open: open.map(shown_diff).unwrap_or_default(),
+                commits: history.commits.into_iter().map(shown_commit).collect(),
+                more: history.more,
+            })
+        }),
+        PastAct::Change(commit) => {
+            let change = repository.change_in(&known_commit(commit), stop);
+            change.map(|change| Finding::Diff(shown_diff(change)))
+        }
+        PastAct::Lines => repository.lines(&path, stop).map(|lines| {
+            let commits = lines.commits.into_iter();
+            let commits = commits.map(|commit| {
+                let is_there = !commit.is_none_yet();
+                is_there.then(|| shown_commit(commit))
+            });
+            let lines_of = lines.lines.into_iter();
+            Finding::Lines(GitLines {
+                commits: commits.collect(),
+                lines: lines_of.map(|line| (line.commit, line.text)).collect(),
+                more: lines.more,
+            })
+        }),
+    };
+    tell(found.map_err(|trouble| io::Error::other(words(trouble)))?);
+    Ok(0)
+}
+
+fn shown_commit(commit: Commit) -> GitCommit {
+    GitCommit {
+        id: commit.id,
+        author: commit.author,
+        time: commit.time,
+        subject: commit.subject,
+        path: commit.path,
+    }
+}
+
+fn known_commit(commit: &GitCommit) -> Commit {
+    Commit {
+        id: commit.id.clone(),
+        path: commit.path.clone(),
+        ..Commit::default()
+    }
 }
 
 fn words(trouble: Trouble) -> String {
@@ -240,6 +303,49 @@ mod tests {
             };
             assert_eq!(changes.head.branch, "work");
         }
+    }
+
+    #[test]
+    fn the_past_of_a_file_is_told() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let folder = folder.path();
+        git(folder, &["init", "-q", "-b", "main"]);
+        git(folder, &["config", "core.autocrlf", "false"]);
+        let file = folder.join("a");
+        let stop = AtomicBool::new(false);
+        let look = |act| {
+            let mut told = Vec::new();
+            look_back(&file, &act, &stop, &mut |finding| told.push(finding)).map(|_| told)
+        };
+        let past = || match &look(PastAct::Commits).expect("its past")[..] {
+            [Finding::Past(past)] => past.clone(),
+            other => panic!("{other:?}"),
+        };
+        std::fs::write(&file, "one\n").expect("a file");
+        assert_eq!(past(), GitPast::default());
+        git(folder, &["add", "a"]);
+        assert_eq!((past().open.lines.len(), past().commits.len()), (2, 0));
+        assert!(look(PastAct::Lines).is_err());
+        let who = ["-c", "user.name=A", "-c", "user.email=a@example.com"];
+        let commit = ["-c", "commit.gpgsign=false", "commit", "-q", "-m", "One"];
+        git(folder, &[&who[..], &commit[..]].concat());
+        std::fs::write(&file, "one\ntwo\n").expect("a file");
+        let past = past();
+        assert_eq!(past.commits.len(), 1);
+        assert_eq!(past.commits[0].subject, "One");
+        assert!(!past.open.lines.is_empty());
+        let change = look(PastAct::Change(past.commits[0].clone())).expect("its change");
+        assert!(matches!(&change[..], [Finding::Diff(diff)] if diff.lines.len() == 2));
+        let lines = look(PastAct::Lines).expect("its lines");
+        let [Finding::Lines(lines)] = &lines[..] else {
+            panic!("no lines");
+        };
+        let who = |index: usize| lines.commits[lines.lines[index].0].as_ref();
+        assert_eq!(who(0), Some(&past.commits[0]));
+        assert_eq!((who(1), &lines.lines[1].1[..]), (None, "two"));
+        let elsewhere = tempfile::tempdir().expect("a folder");
+        let file = elsewhere.path().join("a");
+        assert!(look_back(&file, &PastAct::Commits, &stop, &mut |_| {}).is_err());
     }
 
     #[test]

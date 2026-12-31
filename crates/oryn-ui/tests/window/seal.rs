@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use organza::{NodeId, PointerButton, Role};
+use organza::{EditCommand, Motion, NodeId, PointerButton, Role};
 use oryn_ui::{Finding, Job, KeyKind, Mode, Seal, Selected, Unseal, Work};
 
 use crate::sizes::slashes;
@@ -96,16 +96,25 @@ fn files_are_encrypted_when_the_passphrase_was_typed_twice() {
     assert!(stage.is_asked() && stage.window.next_work().is_none());
     let again = field(&stage, "The same passphrase again");
     assert_eq!(stage.ui.focused(), Some(again));
+    let differ = "The two are not the same.";
     stage.type_text("ab");
     stage.frame();
-    assert!(stage.says("The two are not the same."));
+    assert!(!stage.says(differ), "it is right so far");
+    stage.key("enter");
+    stage.frame();
+    assert!(stage.says(differ) && stage.window.next_work().is_none());
+    stage.type_text("d");
+    stage.frame();
+    assert!(stage.says(differ));
+    stage.ui.edit(EditCommand::Delete(Motion::Left));
+    stage.frame();
+    assert!(!stage.says(differ));
     stage.press_named("Encrypt");
     assert!(stage.window.next_work().is_none());
     stage.ui.focus(again);
-    stage.key("end");
     stage.type_text("c");
     stage.frame();
-    assert!(!stage.says("The two are not the same."));
+    assert!(!stage.says(differ));
     stage.key("enter");
     let Some(Work::Encrypt { files, with }) = stage.window.next_work() else {
         panic!("nothing is encrypted");
@@ -123,21 +132,16 @@ fn files_are_encrypted_when_the_passphrase_was_typed_twice() {
 fn the_passphrase_is_hidden_until_the_user_wants_to_see_it() {
     let mut stage = encrypting();
     write(&mut stage, "Passphrase", "abc");
-    let told = |stage: &Stage| {
-        let tree = stage.ui.access_tree();
-        tree.iter()
-            .any(|node| format!("{:?}", node.value).contains("abc"))
-    };
-    assert!(!told(&stage));
+    assert!(!stage.says("abc"));
     let show = |stage: &mut Stage| {
         let tick = stage.node(Role::CheckBox, "Show the passphrase");
         stage.click_at(tick.expect("a tick").bounds.center());
         stage.frame();
     };
     show(&mut stage);
-    assert!(told(&stage));
+    assert!(stage.says("abc"));
     show(&mut stage);
-    assert!(!told(&stage));
+    assert!(!stage.says("abc"));
 }
 
 #[test]

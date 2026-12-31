@@ -21,6 +21,18 @@ fn hint(kit: &Kit, words: &str) -> El {
     text(words).text_size(SMALL).text_color(kit.colors.muted)
 }
 
+fn trouble_line(kit: &Kit, slot: &Slot) -> El {
+    hint(kit, "")
+        .slot(slot)
+        .text_color(kit.colors.danger)
+        .hidden()
+}
+
+fn show_trouble(ui: &mut Ui, slot: &Slot, words: &str) {
+    ui.set_text(at(slot), words);
+    show(ui, at(slot), Display::Block, !words.is_empty());
+}
+
 fn with_choice(kit: &Kit, input: El) -> El {
     div()
         .flex_row()
@@ -94,12 +106,13 @@ pub(crate) struct SealDialog {
     again: Slot,
     keys: Slot,
     reveal: Reveal,
+    trouble: Slot,
     bar: Bar,
 }
 
 impl SealDialog {
     pub fn open(ui: &mut Ui, kit: &Kit, files: Selected, folder: PathBuf) -> SealDialog {
-        let [phrase_part, keys_part, phrase, again, keys] = <[Slot; 5]>::default();
+        let [phrase_part, keys_part, phrase, again, keys, trouble] = <[Slot; 6]>::default();
         let (kinds, reveal, bar) = (Segments::new(2), Reveal::default(), Bar::default());
         let words = tr!(
             "Encrypt {count} item",
@@ -144,7 +157,8 @@ impl SealDialog {
             ))
             .child(div().flex_row().child(choice))
             .child(phrases)
-            .child(public);
+            .child(public)
+            .child(trouble_line(kit, &trouble));
         let node = dialog::open(ui, kit, &words, (WIDTH, None), content, &bar);
         ui.focus(at(&phrase));
         let dialog = SealDialog {
@@ -161,6 +175,7 @@ impl SealDialog {
             again,
             keys,
             reveal,
+            trouble,
             bar,
         };
         dialog.reveal.show(ui, kit);
@@ -183,6 +198,13 @@ impl SealDialog {
         ui.input_text(at(field)).is_none_or(str::is_empty)
     }
 
+    fn differ(&self, ui: &Ui) -> bool {
+        let [phrase, again] = [&self.phrase, &self.again].map(|field| ui.input_text(at(field)));
+        !phrase
+            .unwrap_or_default()
+            .starts_with(again.unwrap_or_default())
+    }
+
     fn fill(&self, ui: &mut Ui, trouble: &str) {
         let by_keys = self.kind == KeyKind::KeyFile;
         let kinds = [(tr!("Passphrase"), !by_keys), (tr!("Public keys"), by_keys)];
@@ -191,15 +213,17 @@ impl SealDialog {
         show(ui, at(&self.phrase_part), Display::Flex, !by_keys);
         show(ui, at(&self.keys_part), Display::Flex, by_keys);
         let with = self.with(ui);
-        let (note, bad) = match self.phase {
-            Phase::Checks => (tr!("Checking"), false),
-            _ if !trouble.is_empty() => (trouble, true),
-            _ if by_keys || with.is_some() || self.is_empty(ui, &self.again) => ("", false),
-            _ => (tr!("The two are not the same."), true),
+        let checks = self.phase == Phase::Checks;
+        let differ = !by_keys && self.differ(ui);
+        let words = match trouble {
+            "" if differ => tr!("The two are not the same."),
+            words => words,
         };
-        let works = with.is_some() && self.phase != Phase::Checks;
+        show_trouble(ui, &self.trouble, words);
+        let note = if checks { tr!("Checking") } else { "" };
+        let works = with.is_some() && !checks;
         self.bar
-            .show(ui, &self.kit, tr!("Encrypt"), works, note, bad);
+            .show(ui, &self.kit, tr!("Encrypt"), works, note, false);
     }
 
     fn confirm(&mut self, ui: &mut Ui) -> Then {
@@ -216,6 +240,9 @@ impl SealDialog {
             None => {
                 if self.kind == KeyKind::Passphrase && !self.is_empty(ui, &self.phrase) {
                     ui.focus(at(&self.again));
+                    if !self.is_empty(ui, &self.again) {
+                        self.fill(ui, tr!("The two are not the same."));
+                    }
                 }
                 Then::Stay
             }
@@ -315,12 +342,13 @@ pub(crate) struct UnsealDialog {
     phrase: Slot,
     file: Slot,
     reveal: Reveal,
+    trouble: Slot,
     bar: Bar,
 }
 
 impl UnsealDialog {
     pub fn open(ui: &mut Ui, kit: &Kit, files: Selected, folder: PathBuf) -> (UnsealDialog, Job) {
-        let [phrase_part, file_part, phrase, file] = <[Slot; 4]>::default();
+        let [phrase_part, file_part, phrase, file, trouble] = <[Slot; 5]>::default();
         let (reveal, bar) = (Reveal::default(), Bar::default());
         let words = tr!(
             "Decrypt {count} file",
@@ -357,7 +385,8 @@ impl UnsealDialog {
                 ),
             ))
             .child(phrases)
-            .child(private);
+            .child(private)
+            .child(trouble_line(kit, &trouble));
         let node = dialog::open(ui, kit, &words, (WIDTH, None), content, &bar);
         ui.focus(at(&phrase));
         let first = files.paths().into_iter().next().unwrap_or_default();
@@ -373,6 +402,7 @@ impl UnsealDialog {
             phrase,
             file,
             reveal,
+            trouble,
             bar,
         };
         dialog.reveal.show(ui, kit);
@@ -404,10 +434,11 @@ impl UnsealDialog {
         show(ui, at(&self.phrase_part), Display::Flex, !by_file);
         show(ui, at(&self.file_part), Display::Flex, by_file);
         let checks = self.phase == Phase::Checks;
-        let note = if checks { tr!("Checking") } else { trouble };
+        show_trouble(ui, &self.trouble, trouble);
+        let note = if checks { tr!("Checking") } else { "" };
         let works = self.phase == Phase::Asks && self.with(ui).is_some();
         self.bar
-            .show(ui, &self.kit, tr!("Decrypt"), works, note, !checks);
+            .show(ui, &self.kit, tr!("Decrypt"), works, note, false);
     }
 }
 

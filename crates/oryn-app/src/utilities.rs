@@ -54,18 +54,10 @@ impl Utilities for DiskUtilities {
                 rule,
             } => find_text(folder, *hidden, rule, stop, tell),
             Job::Git { folder, act } => git::run(folder, act, stop, tell),
-            Job::CheckKeys(with) => {
-                tell(seals::check_keys(with));
-                Ok(0)
-            }
-            Job::AskKey(file) => {
-                tell(seals::ask_key(file));
-                Ok(0)
-            }
-            Job::TryKey { file, with } => {
-                tell(seals::try_key(file, with));
-                Ok(0)
-            }
+            Job::Past { file, act } => git::look_back(file, act, stop, tell),
+            Job::CheckKeys(with) => return tell(seals::check_keys(with)),
+            Job::AskKey(file) => return tell(seals::ask_key(file)),
+            Job::TryKey { file, with } => return tell(seals::try_key(file, with)),
         };
         match done {
             _ if stop.load(Ordering::Relaxed) => {}

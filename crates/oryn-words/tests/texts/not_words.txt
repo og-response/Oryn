@@ -31,6 +31,9 @@ DeletePermanently
 ExtractHere
 CompressZip
 CompressAs
+EncryptFiles
+DecryptFiles
+Secret
 CompareFiles
 ShowTags
 ShowProperties
@@ -75,4 +78,5 @@ CalculateFolderSizes
 ToggleTerminal
  ↔ 
 Git
+ShowFileHistory
 ShowGit
