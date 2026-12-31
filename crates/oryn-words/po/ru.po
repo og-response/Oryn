@@ -14,6 +14,26 @@ msgstr "архив защищён паролем, а Oryn пока не умее
 msgid "There is no such folder in the archive"
 msgstr "В архиве нет такой папки"
 
+#: crates/oryn-app/src/git.rs
+msgid "This folder is in no Git repository"
+msgstr "Эта папка не в репозитории Git"
+
+#: crates/oryn-app/src/git.rs
+msgid "Git is not installed"
+msgstr "Git не установлен"
+
+#: crates/oryn-app/src/git.rs
+msgid "It was stopped"
+msgstr "Остановлено"
+
+#: crates/oryn-app/src/git.rs
+msgid "Git cannot read this repository"
+msgstr "Git не может прочитать этот репозиторий"
+
+#: crates/oryn-app/src/git.rs
+msgid "There is no other repository to push to"
+msgstr "Нет другого репозитория, куда отправить коммиты"
+
 #: crates/oryn-app/src/own.rs
 msgid "There is no folder to keep them in"
 msgstr "Нет папки, где их хранить"
@@ -732,6 +752,170 @@ msgstr "{name} — жёсткая ссылка на файл за предела
 msgid "{name} and {other} would be the same file here, because this disk ignores case"
 msgstr "{name} и {other} здесь стали бы одним файлом, так как диск не различает регистр"
 
+#: crates/oryn-ui/src/changes.rs
+msgid "Pull"
+msgstr "Получить"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Push"
+msgstr "Отправить"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Name of the new branch"
+msgstr "Имя новой ветки"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Create"
+msgstr "Создать"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "All files"
+msgstr "Все файлы"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "What did you change?"
+msgstr "Что вы изменили?"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Message of the commit"
+msgstr "Описание коммита"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Close"
+msgstr "Закрыть"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "This file is no text"
+msgstr "Это не текстовый файл"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "There is nothing to show"
+msgstr "Показывать нечего"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Only the start is shown"
+msgstr "Показано только начало"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Committed"
+msgstr "Коммит сделан"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Pulled"
+msgstr "Получено"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Pushed"
+msgstr "Отправлено"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Oryn does not solve conflicts. Use Git in the terminal"
+msgstr "Oryn не решает конфликты. Сделайте это через Git в терминале"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Cancel"
+msgstr "Отмена"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Branches"
+msgstr "Ветки"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "New branch…"
+msgstr "Новая ветка…"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Git said"
+msgstr "Ответ Git"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Pulling"
+msgstr "Получаю"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Pushing"
+msgstr "Отправляю"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Committing"
+msgstr "Делаю коммит"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Looking"
+msgstr "Поиск"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Nothing has changed"
+msgstr "Изменений нет"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "The first {count} changed file"
+msgid_plural "The first {count} changed files"
+msgstr[0] "Первый {count} изменённый файл"
+msgstr[1] "Первые {count} изменённых файла"
+msgstr[2] "Первые {count} изменённых файлов"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "{count} changed file"
+msgid_plural "{count} changed files"
+msgstr[0] "Изменён {count} файл"
+msgstr[1] "Изменено {count} файла"
+msgstr[2] "Изменено {count} файлов"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "{found}. {count} item has a name that cannot be shown"
+msgid_plural "{found}. {count} items have names that cannot be shown"
+msgstr[0] "{found}. Имя {count} объекта нельзя показать"
+msgstr[1] "{found}. Имена {count} объектов нельзя показать"
+msgstr[2] "{found}. Имена {count} объектов нельзя показать"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Discard the changes in “{name}”? Nothing brings them back"
+msgstr "Отменить правки в «{name}»? Вернуть их будет нельзя"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Discard"
+msgstr "Отменить правки"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Commit"
+msgstr "Сделать коммит"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Commit {count} file"
+msgid_plural "Commit {count} files"
+msgstr[0] "Коммит {count} файла"
+msgstr[1] "Коммит {count} файлов"
+msgstr[2] "Коммит {count} файлов"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "There are conflicts to solve first"
+msgstr "Сначала нужно решить конфликты"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Tick the files that go into the commit"
+msgstr "Отметьте файлы для коммита"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "It changed again after it was ticked"
+msgstr "Файл изменился после того, как его отметили"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Move “{name}” to {trash}"
+msgstr "Переместить «{name}» в Корзину"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Discard the changes in “{name}”"
+msgstr "Отменить правки в «{name}»"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Added: {line}"
+msgstr "Добавлено: {line}"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Removed: {line}"
+msgstr "Удалено: {line}"
+
 #: crates/oryn-ui/src/clash.rs
 msgid "Keep both"
 msgstr "Оставить оба"
@@ -972,6 +1156,10 @@ msgid "Compare folders…"
 msgstr "Сравнить папки…"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Git…"
+msgstr "Git…"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "Replace text…"
 msgstr "Заменить текст…"
 
@@ -1096,10 +1284,6 @@ msgid "Show the same files"
 msgstr "Показать одинаковые"
 
 #: crates/oryn-ui/src/compare.rs
-msgid "Looking"
-msgstr "Поиск"
-
-#: crates/oryn-ui/src/compare.rs
 msgid "Folder on the left"
 msgstr "Папка слева"
 
@@ -1168,10 +1352,6 @@ msgstr "Выберите папку для каждой стороны"
 #: crates/oryn-ui/src/compare.rs
 msgid "Compare"
 msgstr "Сравнить"
-
-#: crates/oryn-ui/src/compare.rs
-msgid "Close"
-msgstr "Закрыть"
 
 #: crates/oryn-ui/src/compare.rs
 msgid "Choose where the files go"
@@ -1320,10 +1500,6 @@ msgstr "Всего {size}"
 #: crates/oryn-ui/src/details.rs
 msgid "Select a file to see its preview, size and dates."
 msgstr "Выберите файл, чтобы увидеть его содержимое, размер и даты."
-
-#: crates/oryn-ui/src/dialog.rs
-msgid "Cancel"
-msgstr "Отмена"
 
 #: crates/oryn-ui/src/dialog.rs
 msgid "Quit while Oryn is still working?"
@@ -2388,10 +2564,6 @@ msgstr "Имя слишком длинное."
 #: crates/oryn-ui/src/names.rs
 msgid "This name is taken."
 msgstr "Это имя занято."
-
-#: crates/oryn-ui/src/names.rs
-msgid "Create"
-msgstr "Создать"
 
 #: crates/oryn-ui/src/pack.rs
 msgctxt "compression"

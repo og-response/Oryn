@@ -214,8 +214,20 @@ In a folder that belongs to a Git repository, a letter after the name of a file 
 - `M` is changed, `A` is added, `?` is not tracked yet, `D` is deleted and `!` is a conflict. A folder has the letter of what is in it, as far below as it may be. What is ignored has none.
 - `↑` and `↓` after the branch count the commits to push and to pull, as of the last time that Git fetched. Without a branch, the row has the short name of the commit.
 - Oryn looks again when the open folder changes, or when Git changes its own files, as after a commit in the terminal. A change deeper in the folder shows the next time.
-- Oryn only looks. It runs the `git` that is installed, takes no locks, never goes to the network, and runs no program that a repository names in its settings. Without Git there are no letters.
+- To look, Oryn runs the `git` that is installed. It takes no locks, never goes to the network, and runs no program that a repository names in its settings. Without Git there are no letters.
 - It goes on in the background. When one look at a folder takes more than five seconds, Oryn does not look again while the folder stays open.
+
+Git…, in the menu of the open folder or with Ctrl+Shift+G (Cmd+Shift+G on macOS), lists all changed files of the repository. A click on a file shows what has changed in it since the last commit.
+
+- A tick puts a file into the next commit, and All files does it for all. A file that changed again after its tick has a line in the box: only what it was then goes into the commit, until you tick it again.
+- Write what you changed and press Commit. When a hook refuses it, its words stand in place of the changes, and your message stays.
+- The arrow beside a file discards its changes since it was ticked, or since the last commit. Nothing brings them back, so Oryn asks first. A file that Git does not know yet goes to the Trash instead, with Undo.
+- The button with the branch lists the 30 branches with the newest commits, and New branch… makes one from here. When a change of the branch would write over your changes, Git refuses and nothing happens.
+- Pull takes the new commits when they go on from yours. When both sides have new ones, Git says so and nothing changes. Push sends yours, and tells Git where a new branch belongs. It never forces.
+- For passwords and keys, Git asks the programs that it is set up with. Oryn has no field for them.
+- Conflicts are shown but not solved here, and there is no commit while there are any.
+- Staging, committing, pulling and pushing work as in the terminal, so they run the hooks and filters that the repository is set up with. Do that only in repositories that you trust.
+- At most 10,000 files are listed, and the first 5,000 lines of a change.
 
 ## Updates
 
@@ -225,6 +237,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, some tools (Git beyond [looking](#git), and the rest), all other settings, and making and changing tags.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, some tools (the history of a file in Git, and the rest), all other settings, and making and changing tags.
 
 Your settings, tags, favourites and saved servers stay on the disk.

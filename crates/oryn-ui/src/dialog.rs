@@ -60,6 +60,7 @@ impl Dialog {
         match self {
             Dialog::Shortcuts(dialog) => dialog.goes_back(ui),
             Dialog::Programs(dialog) => dialog.goes_back(ui),
+            Dialog::Utility(dialog) => dialog.goes_back(ui),
             _ => false,
         }
     }
@@ -87,6 +88,7 @@ impl Dialog {
 pub(crate) struct Bar {
     note: Slot,
     cancel: Slot,
+    cancel_word: Slot,
     go: Slot,
     word: Slot,
     other: Option<(&'static str, Message)>,
@@ -107,6 +109,10 @@ impl Bar {
             .hover_bg(kit.colors.fill.opacity(0.9))
             .text_color(Color::WHITE)
             .child(text("").slot(&self.word).whitespace_nowrap());
+        let word = text(tr!("Cancel")).slot(&self.cancel_word);
+        let cancel = framed(kit, tr!("Cancel"), Message::Cancel)
+            .slot(&self.cancel)
+            .child(word.whitespace_nowrap());
         div()
             .h(62.)
             .flex_shrink_0()
@@ -118,7 +124,7 @@ impl Bar {
             .border_color(kit.colors.line)
             .child(line("").slot(&self.note).flex_1())
             .children((self.other.clone()).map(|(label, message)| button(kit, label, message)))
-            .child(button(kit, tr!("Cancel"), Message::Cancel).slot(&self.cancel))
+            .child(cancel)
             .child(go)
     }
 
@@ -135,6 +141,17 @@ impl Bar {
     pub fn warn(&self, ui: &mut Ui) {
         ui.set_bg(at(&self.go), DELETE);
         ui.set_hover(at(&self.go), |h| h.bg = Some(DELETE.opacity(0.9)));
+    }
+
+    pub fn calm(&self, ui: &mut Ui, kit: &Kit) {
+        let fill = kit.colors.fill;
+        ui.set_bg(at(&self.go), fill);
+        ui.set_hover(at(&self.go), |h| h.bg = Some(fill.opacity(0.9)));
+    }
+
+    pub fn call_cancel(&self, ui: &mut Ui, words: &str) {
+        ui.set_text(at(&self.cancel_word), words);
+        ui.set_access(at(&self.cancel), |a| a.label = Some(words.into()));
     }
 
     pub fn offer_cancel(&self, ui: &mut Ui, offered: bool) {
@@ -156,12 +173,15 @@ fn blank(kit: &Kit, label: &str, message: Message) -> El {
 }
 
 pub(crate) fn button(kit: &Kit, label: &str, message: Message) -> El {
+    framed(kit, label, message).child(text(label).whitespace_nowrap())
+}
+
+fn framed(kit: &Kit, label: &str, message: Message) -> El {
     blank(kit, label, message)
         .bg(kit.colors.field)
         .border(1.)
         .border_color(kit.colors.line)
         .hover_bg(kit.colors.segment)
-        .child(text(label).whitespace_nowrap())
 }
 
 pub(crate) fn open(

@@ -62,7 +62,8 @@ impl Window {
             Message::DiskSpace
             | Message::CountFolders
             | Message::CompareFolders
-            | Message::ReplaceText => utility::can_look(open),
+            | Message::ReplaceText
+            | Message::OpenGit => utility::can_look(open),
             Message::Run(_) => open.is_folder(),
             Message::OpenPalette { folders } => *folders,
             _ => true,

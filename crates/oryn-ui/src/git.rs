@@ -1,4 +1,5 @@
 use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
 
 use organza::style::Display;
 use organza::{Color, El, FONT_SEMIBOLD, Slot, Ui, text};
@@ -19,7 +20,7 @@ pub enum GitMark {
 }
 
 impl GitMark {
-    fn letter(self) -> &'static str {
+    pub(crate) fn letter(self) -> &'static str {
         match self {
             GitMark::New => "?",
             GitMark::Added => "A",
@@ -29,7 +30,7 @@ impl GitMark {
         }
     }
 
-    fn color(self, colors: &Palette) -> Color {
+    pub(crate) fn color(self, colors: &Palette) -> Color {
         match self {
             GitMark::New | GitMark::Added => colors.good,
             GitMark::Changed => colors.accent,
@@ -50,23 +51,16 @@ impl GitMark {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct GitState {
+pub struct GitHead {
     pub branch: String,
     pub detached: bool,
+    pub first: bool,
+    pub upstream: bool,
     pub ahead: usize,
     pub behind: usize,
-    pub marks: HashMap<String, GitMark>,
-    pub all_new: bool,
-    pub ignored: HashSet<String>,
 }
 
-impl GitState {
-    pub(crate) fn mark(&self, name: &str) -> Option<GitMark> {
-        let is_new = self.all_new && !self.ignored.contains(name);
-        let all = is_new.then_some(GitMark::New);
-        self.marks.get(name).copied().or(all)
-    }
-
+impl GitHead {
     pub(crate) fn words(&self) -> String {
         let counts = [(self.ahead, "↑"), (self.behind, "↓")];
         let counts = counts.into_iter().filter(|(count, _)| *count > 0);
@@ -95,6 +89,84 @@ impl GitState {
             ));
         }
         says.join(", ")
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GitFile {
+    pub path: String,
+    pub staged: Option<GitMark>,
+    pub unstaged: Option<GitMark>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GitChanges {
+    pub top: PathBuf,
+    pub head: GitHead,
+    pub branches: Vec<String>,
+    pub files: Vec<GitFile>,
+    pub left_out: usize,
+    pub more: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DiffKind {
+    Part,
+    Same,
+    Added,
+    Removed,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiffLine {
+    pub kind: DiffKind,
+    pub old: Option<usize>,
+    pub new: Option<usize>,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GitDiff {
+    pub lines: Vec<DiffLine>,
+    pub binary: bool,
+    pub more: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum GitAct {
+    Look,
+    Diff {
+        path: String,
+        new: bool,
+        first: bool,
+    },
+    Stage(Vec<String>),
+    Unstage(Vec<String>),
+    Discard(String),
+    Commit(String),
+    Switch {
+        branch: String,
+        create: bool,
+    },
+    Pull,
+    Push {
+        upstream: bool,
+    },
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GitState {
+    pub head: GitHead,
+    pub marks: HashMap<String, GitMark>,
+    pub all_new: bool,
+    pub ignored: HashSet<String>,
+}
+
+impl GitState {
+    pub(crate) fn mark(&self, name: &str) -> Option<GitMark> {
+        let is_new = self.all_new && !self.ignored.contains(name);
+        let all = is_new.then_some(GitMark::New);
+        self.marks.get(name).copied().or(all)
     }
 }
 

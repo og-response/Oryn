@@ -1,12 +1,15 @@
 use organza::Role;
-use oryn_ui::{GitMark, GitState, Mode};
+use oryn_ui::{GitHead, GitMark, GitState, Mode};
 
 use crate::stage::{COMMAND, Stage, folder};
 
 fn state(marks: &[(&str, GitMark)]) -> Option<GitState> {
     let marks = marks.iter().map(|(name, mark)| (name.to_string(), *mark));
     Some(GitState {
-        branch: "main".into(),
+        head: GitHead {
+            branch: "main".into(),
+            ..GitHead::default()
+        },
         marks: marks.collect(),
         ..GitState::default()
     })
@@ -93,17 +96,17 @@ fn the_row_at_the_bottom_has_the_branch_of_the_active_pane() {
     assert!(!has_branch(&stage, "Git branch main"));
     set(&mut stage, "/home", state(&[]));
     assert!(has_branch(&stage, "Git branch main"));
-    let far = GitState {
-        ahead: 2,
-        behind: 1,
-        ..state(&[]).unwrap()
-    };
+    let mut far = state(&[]).unwrap();
+    (far.head.ahead, far.head.behind) = (2, 1);
     set(&mut stage, "/home", Some(far));
     let says = "Git branch main, 2 commits to push, 1 commit to pull";
     assert!(has_branch(&stage, says));
     let detached = GitState {
-        branch: "1a2b3c4".into(),
-        detached: true,
+        head: GitHead {
+            branch: "1a2b3c4".into(),
+            detached: true,
+            ..GitHead::default()
+        },
         ..GitState::default()
     };
     set(&mut stage, "/home", Some(detached));

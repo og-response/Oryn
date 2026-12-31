@@ -231,6 +231,7 @@ pub(crate) enum Message {
     DiskSpace,
     CompareFolders,
     ReplaceText,
+    OpenGit,
     CountFolders,
     InUtility(Press),
 }
@@ -291,7 +292,7 @@ impl Message {
             Message::CompareFiles | Message::OpenSearch => false,
             Message::Checksums | Message::FindDuplicates | Message::FindEmptyFolders => false,
             Message::DiskSpace | Message::CountFolders | Message::CompareFolders => false,
-            Message::ReplaceText => false,
+            Message::ReplaceText | Message::OpenGit => false,
             other => !other.changes_files(),
         }
     }
@@ -441,6 +442,7 @@ mod tests {
         assert_eq!(message("cmd-shift-u"), Some(Message::FindDuplicates));
         assert_eq!(message("cmd-shift-s"), Some(Message::DiskSpace));
         assert_eq!(message("cmd-shift-d"), Some(Message::CompareFolders));
+        assert_eq!(message("cmd-shift-g"), Some(Message::OpenGit));
         assert_eq!(message("cmd-shift-h"), Some(Message::ReplaceText));
         assert_eq!(message("cmd-alt-shift-f"), None);
         for (key, moves) in [("cmd-v", false), ("cmd-alt-v", true)] {

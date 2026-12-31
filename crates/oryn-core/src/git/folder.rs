@@ -1,21 +1,11 @@
 use std::collections::{HashMap, HashSet};
-use std::io::{BufRead, BufReader, Read};
 use std::path::{Component, Path, PathBuf};
-use std::process::Command;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{channel, RecvTimeoutError};
-use std::sync::{Mutex, PoisonError};
-use std::thread;
-use std::time::{Duration, Instant};
+use std::sync::atomic::AtomicBool;
 
 use unicode_normalization::UnicodeNormalization;
 
-use super::program::{program, quiet};
-use crate::family::Family;
+use super::ask::{records, Look};
 
-const LONGEST: Duration = Duration::from_secs(10);
-const LOOK_AT_STOP: Duration = Duration::from_millis(25);
-const LONGEST_RECORD: u64 = 64 * 1024;
 const GIT: &str = ".git";
 const LONGEST_LINK: u64 = 16 * 1024;
 const MOST_REMOTES: usize = 4;
@@ -41,11 +31,45 @@ impl Mark {
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct FolderState {
+pub struct Head {
     pub branch: String,
     pub detached: bool,
+    pub first: bool,
+    pub upstream: bool,
     pub ahead: u32,
     pub behind: u32,
+}
+
+impl Head {
+    pub(super) fn take(&mut self, head: &str) {
+        const SHORT: usize = 7;
+        let Some((name, value)) = head.split_once(' ') else {
+            return;
+        };
+        match name {
+            "branch.oid" => {
+                self.first = value == "(initial)";
+                self.branch = value.chars().take(SHORT).collect();
+            }
+            "branch.head" if value == "(detached)" => self.detached = true,
+            "branch.head" => self.branch = value.into(),
+            "branch.ab" => {
+                self.upstream = true;
+                let mut counts = value.split(' ').map(|count| {
+                    let count = count.trim_start_matches(['+', '-']);
+                    count.parse().unwrap_or(0)
+                });
+                self.ahead = counts.next().unwrap_or(0);
+                self.behind = counts.next().unwrap_or(0);
+            }
+            _ => {}
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct FolderState {
+    pub head: Head,
     pub marks: HashMap<String, Mark>,
     pub all_new: bool,
     pub ignored: HashSet<String>,
@@ -125,16 +149,9 @@ impl Repository {
         let folder = folder.canonicalize().ok()?;
         let below = folder.strip_prefix(&self.top).ok()?;
         let mut reader = Reader::new(below)?;
-        let program = program()?;
-        let until = Instant::now() + LONGEST;
-        let filters = own_filters(program, &folder, until, stop)?;
+        let look = Look::new(&folder, stop)?;
         let mut ask = |ignored: &str| {
-            let mut command = quiet(program, &folder);
-            for name in &filters {
-                for (part, value) in [("clean", ""), ("process", ""), ("required", "false")] {
-                    command.args(["-c", &format!("filter.{name}.{part}={value}")]);
-                }
-            }
+            let mut command = look.command();
             command.args([
                 "status",
                 "--porcelain=v2",
@@ -147,7 +164,9 @@ impl Repository {
                 "--",
                 ".",
             ]);
-            let code = read(command, until, stop, |record| reader.take(record))?;
+            let code = look.read(command, |out| {
+                records(out, &mut |record| reader.take(record))
+            })?;
             (code == 0).then_some(reader.state.all_new)
         };
         if ask("--ignored=no")? {
@@ -181,95 +200,6 @@ fn in_one_spelling(path: &str) -> String {
     }
 }
 
-fn own_filters(
-    program: &Path,
-    folder: &Path,
-    until: Instant,
-    stop: &AtomicBool,
-) -> Option<Vec<String>> {
-    let mut command = quiet(program, folder);
-    command.args(["config", "--show-scope", "--name-only", "-z"]);
-    command.args(["--get-regexp", r"^filter\."]);
-    let (mut own, mut names, mut odd) = (false, Vec::new(), false);
-    let mut is_scope = true;
-    let code = read(command, until, stop, |record| {
-        is_scope = !is_scope;
-        if !is_scope {
-            own = matches!(record, "local" | "worktree");
-        } else if own {
-            let name = record.strip_prefix("filter.");
-            let name = name.and_then(|name| Some(name.rsplit_once('.')?.0));
-            odd |= name.is_none_or(|name| name.contains(['=', '\n', '\u{fffd}']));
-            names.extend(name.map(String::from));
-        }
-    })?;
-    const NONE_FOUND: i32 = 1;
-    if odd || !matches!(code, 0 | NONE_FOUND) {
-        return None;
-    }
-    names.sort_unstable();
-    names.dedup();
-    Some(names)
-}
-
-fn read(
-    mut command: Command,
-    until: Instant,
-    stop: &AtomicBool,
-    mut take: impl FnMut(&str),
-) -> Option<i32> {
-    let mut family = Family::spawn(&mut command).ok()?;
-    let out = family.child.stdout.take()?;
-    let family = Mutex::new(family);
-    let kill = || {
-        let mut family = family.lock().unwrap_or_else(PoisonError::into_inner);
-        family.kill();
-    };
-    let (done, wait) = channel::<()>();
-    let whole = thread::scope(|scope| {
-        let guard = scope.spawn(|| {
-            let wait = wait;
-            loop {
-                match wait.recv_timeout(LOOK_AT_STOP) {
-                    Err(RecvTimeoutError::Timeout) => {}
-                    _ => return true,
-                }
-                if stop.load(Ordering::Relaxed) || Instant::now() > until {
-                    kill();
-                    return false;
-                }
-            }
-        });
-        let read = records(BufReader::new(out), &mut take);
-        if read.is_none() {
-            kill();
-        }
-        drop(done);
-        guard.join().unwrap_or(false) && read.is_some()
-    });
-    let family = family.into_inner();
-    let mut family = family.unwrap_or_else(PoisonError::into_inner);
-    let status = family.child.wait().ok()?;
-    status.code().filter(|_| whole)
-}
-
-fn records(mut out: impl BufRead, take: &mut impl FnMut(&str)) -> Option<()> {
-    let mut record = Vec::new();
-    loop {
-        record.clear();
-        let read = out
-            .by_ref()
-            .take(LONGEST_RECORD)
-            .read_until(0, &mut record)
-            .ok()?;
-        if read == 0 {
-            return Some(());
-        }
-        record.pop_if(|last| *last == 0)?;
-        take(&String::from_utf8_lossy(&record));
-    }
-}
-
 struct Reader {
     below: String,
     state: FolderState,
@@ -294,7 +224,7 @@ impl Reader {
         };
         let after = |count: usize| rest.splitn(count + 1, ' ').nth(count);
         match kind {
-            "#" => self.head(rest),
+            "#" => self.state.head.take(rest),
             "?" => self.mark(rest, Mark::New),
             "!" => self.ignore(rest),
             "1" => {
@@ -306,28 +236,6 @@ impl Reader {
                 if let Some(path) = after(9) {
                     self.mark(path, Mark::Conflict);
                 }
-            }
-            _ => {}
-        }
-    }
-
-    fn head(&mut self, head: &str) {
-        const SHORT: usize = 7;
-        let state = &mut self.state;
-        let Some((name, value)) = head.split_once(' ') else {
-            return;
-        };
-        match name {
-            "branch.oid" => state.branch = value.chars().take(SHORT).collect(),
-            "branch.head" if value == "(detached)" => state.detached = true,
-            "branch.head" => state.branch = value.into(),
-            "branch.ab" => {
-                let mut counts = value.split(' ').map(|count| {
-                    let count = count.trim_start_matches(['+', '-']);
-                    count.parse().unwrap_or(0)
-                });
-                state.ahead = counts.next().unwrap_or(0);
-                state.behind = counts.next().unwrap_or(0);
             }
             _ => {}
         }
@@ -369,7 +277,7 @@ impl Reader {
     }
 }
 
-fn mark_of(states: &str) -> Mark {
+pub(super) fn mark_of(states: &str) -> Mark {
     let mut states = states.chars();
     match (states.next(), states.next()) {
         (_, Some('D')) => Mark::Deleted,
