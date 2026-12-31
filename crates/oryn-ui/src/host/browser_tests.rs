@@ -750,6 +750,56 @@ fn a_window_that_works_asks_before_it_closes() {
     assert!(desk.browser.leaves.is_some());
 }
 
+struct Busy;
+
+impl crate::Shells for Busy {
+    fn start(&self, _: crate::Order) -> std::rc::Rc<dyn crate::Shell> {
+        std::rc::Rc::new(Busy)
+    }
+}
+
+impl crate::Shell for Busy {
+    fn el(&self) -> organza::El {
+        div()
+    }
+
+    fn focus(&self, _: &mut Ui) {}
+
+    fn go_to(&self, _: &mut Ui, _: &Path) -> bool {
+        false
+    }
+
+    fn runs_program(&self) -> bool {
+        true
+    }
+}
+
+#[test]
+fn a_program_in_the_terminal_is_not_ended_without_a_question() {
+    let mut desk = Desk::new();
+    let start = Start {
+        shells: Some(std::rc::Rc::new(Busy)),
+        settings: only(Some(true)),
+        ..Start::default()
+    };
+    desk.browser.begin(&mut desk.ui, start);
+    desk.browser.update = Update::Ready("/Oryn.app".into());
+    desk.press("f9");
+    desk.browser.go_on_with_update(&mut desk.ui);
+    desk.frame();
+    assert!(desk.shows("Restart Oryn when it has ended"));
+    assert!(desk.browser.leaves.is_none());
+    assert!(matches!(desk.browser.update, Update::Ready(_)));
+    assert!(desk.press("cmd-q"));
+    assert!(desk.browser.leaves.is_none());
+    assert!(desk.shows("Quit while a program runs in the terminal?"));
+    desk.press("escape");
+    assert!(!desk.browser.may_close(&mut desk.ui), "the button asks too");
+    desk.frame();
+    assert!(desk.shows("Quit while a program runs in the terminal?"));
+    assert!(desk.browser.may_close(&mut desk.ui), "the second time");
+}
+
 #[test]
 fn a_restart_waits_for_the_work() {
     let mut desk = Desk::new();

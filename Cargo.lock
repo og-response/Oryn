@@ -2710,6 +2710,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "organza-terminal"
+version = "0.1.0"
+source = "git+https://github.com/og-response/organza?rev=4db209be1f3677da784542b62a48c896c00b9d8e#4db209be1f3677da784542b62a48c896c00b9d8e"
+dependencies = [
+ "organza",
+ "organza-shell",
+ "organza-widgets",
+]
+
+[[package]]
 name = "organza-web"
 version = "0.1.0"
 source = "git+https://github.com/og-response/organza?rev=4db209be1f3677da784542b62a48c896c00b9d8e#4db209be1f3677da784542b62a48c896c00b9d8e"
@@ -2825,6 +2835,7 @@ dependencies = [
  "organza-files",
  "organza-macos",
  "organza-markdown",
+ "organza-terminal",
  "organza-widgets",
  "oryn-words",
 ]

@@ -16,6 +16,7 @@ use crate::theme::DELETE;
 use crate::troubles::TroublesDialog;
 use crate::unsaved::UnsavedDialog;
 use crate::utility::UtilityDialog;
+use crate::window::Unfinished;
 
 pub(crate) enum Dialog {
     Name(NameDialog),
@@ -182,12 +183,24 @@ pub(crate) fn open(
     ui.open_overlay(veil, options)
 }
 
-pub(crate) fn ask_to_quit(ui: &mut Ui, kit: &Kit) -> NodeId {
-    let words = tr!("Quit while Oryn is still working?");
+pub(crate) fn ask_to_quit(ui: &mut Ui, kit: &Kit, what: Unfinished) -> NodeId {
+    let (words, then) = match what {
+        Unfinished::Work => (
+            tr!("Quit while Oryn is still working?"),
+            tr!("The work stops. What is done by then stays."),
+        ),
+        Unfinished::Program => (
+            tr!("Quit while a program runs in the terminal?"),
+            tr!("The program ends with Oryn."),
+        ),
+    };
     let bar = Bar::default();
-    let content = div().flex_col().gap(8.).p(22.).child(title(words)).child(
-        text(tr!("The work stops. What is done by then stays.")).text_color(kit.colors.muted),
-    );
+    let content = div()
+        .flex_col()
+        .gap(8.)
+        .p(22.)
+        .child(title(words))
+        .child(text(then).text_color(kit.colors.muted));
     let node = open(ui, kit, words, (440., None), content, &bar);
     bar.show(ui, kit, tr!("Quit"), true, "", false);
     bar.focus(ui);

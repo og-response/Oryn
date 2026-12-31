@@ -13,11 +13,15 @@ organza = { git = "https://github.com/og-response/organza", rev = "4db209be1f367
 organza-desktop = { git = "https://github.com/og-response/organza", rev = "4db209be1f3677da784542b62a48c896c00b9d8e" }
 organza-files = { git = "https://github.com/og-response/organza", rev = "4db209be1f3677da784542b62a48c896c00b9d8e" }
 organza-markdown = { git = "https://github.com/og-response/organza", rev = "4db209be1f3677da784542b62a48c896c00b9d8e" }
+organza-terminal = { git = "https://github.com/og-response/organza", rev = "4db209be1f3677da784542b62a48c896c00b9d8e" }
 organza-widgets = { git = "https://github.com/og-response/organza", rev = "4db209be1f3677da784542b62a48c896c00b9d8e" }
 oryn-words = { path = "../oryn-words" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 organza-macos = { git = "https://github.com/og-response/organza", rev = "4db209be1f3677da784542b62a48c896c00b9d8e" }
+
+[dev-dependencies]
+organza-shell = { git = "https://github.com/og-response/organza", rev = "4db209be1f3677da784542b62a48c896c00b9d8e" }
 
 [profile.release]
 opt-level = 3
