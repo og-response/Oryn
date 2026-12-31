@@ -480,6 +480,24 @@ fn a_change_while_the_files_are_listed_is_not_lost_with_a_step() {
 }
 
 #[test]
+fn a_change_is_not_lost_while_the_next_folder_is_on_its_way() {
+    let mut stage = deep("/home");
+    stage.click("a.jpg");
+    stage.send_key("up");
+    stage.send_key("right");
+    let request = stage.window.next_list().expect("the folder below");
+    let home = stage.disk.iter_mut().find(|(p, _)| *p == "/home");
+    home.expect("the folder").1.push("new.txt".into());
+    stage.window.changed("/home");
+    let work = folder("/home/Work", &["2026/".into()]);
+    let ticket = request.ticket;
+    stage.window.listed(&mut stage.ui, ticket, Ok(work));
+    stage.settle();
+    assert_eq!(stage.window.path(), Some("/home/Work"));
+    assert!(tiles(&stage, "home").contains(&"new.txt".to_string()));
+}
+
+#[test]
 fn a_search_ends_when_another_column_is_entered() {
     let mut stage = deep("/home/Work/2026");
     stage.key_with("f", COMMAND);

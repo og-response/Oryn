@@ -525,7 +525,7 @@ pub(crate) struct Tab {
 pub(crate) struct Arrival {
     pub offset: f32,
     pub cursor: Option<usize>,
-    pub left: Option<Open>,
+    pub left: Option<(Open, bool)>,
 }
 
 impl Tab {
@@ -635,7 +635,8 @@ impl Tab {
                 return None;
             }
         };
-        (self.trouble, self.stale) = (None, false);
+        self.trouble = None;
+        let was_stale = std::mem::take(&mut self.stale);
         let mut open = Open::new(folder, arrangement);
         let stop = match travel {
             Travel::Back => self.back.pop(),
@@ -678,7 +679,7 @@ impl Tab {
         Some(Arrival {
             offset,
             cursor,
-            left: Some(left),
+            left: Some((left, was_stale)),
         })
     }
 }

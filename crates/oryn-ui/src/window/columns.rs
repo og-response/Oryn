@@ -84,7 +84,7 @@ impl Column {
 pub(super) struct Columns {
     before: Vec<Column>,
     after: Option<Column>,
-    left: Option<Open>,
+    left: Option<(Open, bool)>,
     last_list: Option<Instant>,
     pressed: bool,
     still_until: Option<Instant>,
@@ -118,8 +118,8 @@ impl Columns {
         self.iter().any(|column| column.asked == Some(ticket))
     }
 
-    pub fn leave(&mut self, open: Option<Open>) {
-        self.left = open;
+    pub fn leave(&mut self, left: Option<(Open, bool)>) {
+        self.left = left;
     }
 
     pub fn press(&mut self) {
@@ -263,16 +263,17 @@ impl Pane {
         }
         let mut left = columns.left.take();
         let mut add = |ui: &mut Ui, index, label: &str, place: Place| {
-            let is_it = |left: &mut Open| {
+            let is_it = |(left, _): &mut (Open, bool)| {
                 left.is_folder() && left.gone.is_none() && Path::new(left.path()) == place.path()
             };
+            let (open, stale) = left.take_if(is_it).unwrap_or_default();
             let mut column = Column {
                 place: place.clone(),
                 label: label.into(),
-                open: left.take_if(is_it).unwrap_or_default(),
+                open,
                 tiles: files.add_column(ui, index, view),
                 asked: None,
-                stale: false,
+                stale,
                 leads_to: None,
             };
             column.open.rest();
