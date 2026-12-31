@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Files from a downloaded archive keep the mark that they come from the internet, on macOS and Windows. (#492)
 
 ### Changed
+- On Windows the window has no title bar of the system above its own header any more. The buttons that minimize, maximize and close it are at the right end of the header. The empty places of the header still move the window, a double click there maximizes it, and a right click there or Alt+Space opens the menu of the window.
+- The name in the sidebar is drawn anew, with the logo as its first letter.
 - A large copy does not hold up other work any more. A folder is made, and files are renamed, deleted or put in the Trash, while it goes on. Only work on the same files waits. Copies between different disks run at the same time, and those that share a disk one after the other. The row at the bottom says how many more there are to do. (#507)
 - Folders with many small files are copied faster on Windows and Linux, as several files go at a time. It is done where both disks are SSDs or on the network. On a disk that turns, or one that does not say what it is, files still go one by one.
 

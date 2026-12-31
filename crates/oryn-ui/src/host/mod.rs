@@ -20,7 +20,7 @@ use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
 use crate::{
     Change, Comparer, Found, Hit, Mode, OtherPane, Packing, Search, Searched, Setting, Settings,
-    Tags, Theme, Traits, Troubles, Way,
+    Tags, Theme, TitleBar, Traits, Troubles, Way,
 };
 use browser::Leave;
 use state::State;
@@ -159,8 +159,8 @@ pub fn run(mut start: Start) -> ! {
         min_size: Some((640., 420.)),
         icon: if MAC { None } else { icon() },
         fit_screen: !MAC,
-        decorations: !MAC,
-        window_buttons: MAC.then_some(WINDOW_BUTTONS),
+        decorations: TitleBar::HERE == TitleBar::System,
+        window_buttons: (TitleBar::HERE == TitleBar::Mac).then_some(WINDOW_BUTTONS),
         ..Default::default()
     };
     organza_desktop::run(options, move |ui| {

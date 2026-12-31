@@ -9,7 +9,6 @@ use crate::dialog::{field, title, typed};
 use crate::icons::Glyph;
 use crate::kit::{Kit, SMALL, Switch, at, enable, show};
 use crate::message::Message;
-use crate::theme::VEIL;
 
 /// The values that the Settings panel shows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -173,13 +172,11 @@ impl SettingsPanel {
                     .hidden(),
             );
         let (inbox, inner) = (kit.inbox.clone(), panel.clone());
-        let veil = div()
-            .size_full()
+        let veil = kit
+            .veil(20.)
             .flex_row()
             .items_center()
             .justify_center()
-            .p(20.)
-            .bg(VEIL)
             .on_press(move |ui, _, press| {
                 let inside = ui.bounds(at(&inner));
                 let beside = !inside.is_some_and(|panel| panel.contains(press.pos));
