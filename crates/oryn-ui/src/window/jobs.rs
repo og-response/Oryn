@@ -107,6 +107,12 @@ impl Jobs {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unfinished {
+    Work,
+    Program,
+}
+
 impl Window {
     /// The next thing to do.
     pub fn next_work(&mut self) -> Option<Work> {
@@ -153,12 +159,12 @@ impl Window {
 
     /// Asks whether to quit although the host is at something. The answer is
     /// [`Work::Quit`], or nothing. Returns false when the question is open already.
-    pub fn ask_to_quit(&mut self, ui: &mut Ui) -> bool {
+    pub fn ask_to_quit(&mut self, ui: &mut Ui, what: Unfinished) -> bool {
         self.hear(ui);
         if self.jobs.quit.is_some() {
             return false;
         }
-        self.jobs.quit = Some(dialog::ask_to_quit(ui, &self.parts.kit));
+        self.jobs.quit = Some(dialog::ask_to_quit(ui, &self.parts.kit, what));
         true
     }
 

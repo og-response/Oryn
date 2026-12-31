@@ -15,6 +15,7 @@ mod send;
 mod settings;
 mod stage;
 mod tags;
+mod terminal;
 mod title_bar;
 mod toolbar;
 mod utilities;

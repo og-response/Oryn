@@ -2,7 +2,8 @@
 
 use organza::{AccessValue, EditCommand, Event, KeyModifiers, PointerButton, Role, point};
 use oryn_ui::{
-    Choice, Clash, Clashes, Facts, Mode, Outcome, Place, Selected, Trouble, Troubles, Work,
+    Choice, Clash, Clashes, Facts, Mode, Outcome, Place, Selected, Trouble, Troubles, Unfinished,
+    Work,
 };
 
 use crate::stage::{COMMAND, SHIFT, Stage, folder};
@@ -727,12 +728,15 @@ fn the_question_whether_to_quit_stands_above_the_others() {
     stage.frame();
     let below = dialog(&stage);
     assert!(below.is_some());
-    assert!(stage.window.ask_to_quit(&mut stage.ui));
-    assert!(!stage.window.ask_to_quit(&mut stage.ui), "it is open");
+    assert!(stage.window.ask_to_quit(&mut stage.ui, Unfinished::Work));
+    assert!(
+        !stage.window.ask_to_quit(&mut stage.ui, Unfinished::Work),
+        "it is open"
+    );
     stage.key("escape");
     assert_eq!(dialog(&stage), below, "the other question still stands");
     assert_eq!(stage.window.next_work(), None);
-    assert!(stage.window.ask_to_quit(&mut stage.ui));
+    assert!(stage.window.ask_to_quit(&mut stage.ui, Unfinished::Work));
     stage.key("enter");
     assert_eq!(stage.window.next_work(), Some(Work::Quit));
 }
