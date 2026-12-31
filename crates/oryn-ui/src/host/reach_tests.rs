@@ -239,4 +239,10 @@ fn files_that_go_into_a_new_folder_are_waited_for() {
     assert!(meet(&gather, &new_folder("/home/New", "In")));
     assert!(meet(&gather, &file("New")) && meet(&gather, &Task::Trash(vec!["/home/a".into()])));
     assert!(!meet(&gather, &file("c")));
+    let text = || Task::NewText {
+        folder: "/home".into(),
+        text: "a".into(),
+    };
+    assert!(meet(&text(), &text()) && meet(&text(), &file("Pasted text.txt")));
+    assert!(!meet(&text(), &file("c")));
 }

@@ -2063,6 +2063,40 @@ fn files_open_in_another_program_and_in_the_editor_of_the_settings() {
 }
 
 #[test]
+fn the_text_of_files_is_copied_and_a_copied_text_becomes_a_file() {
+    let mut desk = Desk::new();
+    let files = vec![home().join("a.txt")];
+    let copy = || Work::CopyContents(files.clone());
+    desk.browser.work(&mut desk.ui, copy());
+    desk.frame();
+    assert!(desk.shows("This window reads no texts"));
+    desk.browser.work(&mut desk.ui, Work::PasteAsFile(home()));
+    desk.frame();
+    assert!(desk.shows("No text was copied"));
+    desk.browser.texts = Some(Arc::new(|_| Err("a.txt is not a text".into())));
+    desk.browser.work(&mut desk.ui, copy());
+    desk.wait_for("a.txt is not a text");
+    assert_eq!(desk.ui.copied_text(), None);
+    desk.browser.texts = Some(Arc::new(|files| {
+        Ok(Texts {
+            text: "one\ntwo".into(),
+            lines: files.len() + 1,
+        })
+    }));
+    desk.browser.work(&mut desk.ui, copy());
+    desk.wait_for("Copied 2 lines of text");
+    assert_eq!(desk.ui.copied_text().as_deref(), Some("one\ntwo"));
+    let folder = std::env::temp_dir().join(format!("oryn-pasted-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).expect("a folder");
+    let paste = Work::PasteAsFile(folder.clone());
+    desk.browser.work(&mut desk.ui, paste);
+    desk.wait_for("Made the file Pasted text.txt");
+    let read = std::fs::read_to_string(folder.join("Pasted text.txt"));
+    std::fs::remove_dir_all(&folder).expect("it goes");
+    assert_eq!(read.expect("it is there"), "one\ntwo");
+}
+
+#[test]
 fn programs_that_come_late_leave_why_a_setting_is_not_kept() {
     let mut desk = Desk::new();
     let (go, gate) = channel::<()>();

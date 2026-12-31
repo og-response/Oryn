@@ -43,6 +43,7 @@ use crate::remakes::DiskRemakes;
 use crate::seals::AgeSeals;
 use crate::searches::{SavedSearches, kept};
 use crate::tags::SavedTags;
+use crate::texts;
 use crate::update::{GitHubUpdates, UpdateSource};
 use crate::utilities::DiskUtilities;
 
@@ -127,6 +128,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
         parts: Some(Arc::new(DiskParts::new(SystemMark))),
         remakes: Some(Arc::new(DiskRemakes::new(SystemMark))),
         dates: Some(Arc::new(DiskDates)),
+        texts: Some(Arc::new(texts::read)),
         git: Some(Arc::new(DiskRepositories)),
         ..Start::default()
     }
@@ -579,6 +581,7 @@ pub(crate) mod tests {
                     && start.parts.is_some()
                     && start.remakes.is_some()
                     && start.dates.is_some()
+                    && start.texts.is_some()
                     && start.git.is_some()
             );
         }

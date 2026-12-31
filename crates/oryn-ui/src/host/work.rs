@@ -87,6 +87,10 @@ pub enum Task {
     },
     Link(Vec<PathBuf>),
     Date(Vec<PathBuf>, Moment),
+    NewText {
+        folder: PathBuf,
+        text: String,
+    },
     NewFile {
         folder: PathBuf,
         name: String,
@@ -190,6 +194,7 @@ impl Task {
             | Task::NewFile { name, .. }
             | Task::Compress { name, .. }
             | Task::KeepSums { name, .. } => tr!("Making {name}", name = name),
+            Task::NewText { .. } => tr!("Making {name}", name = tr!("Pasted text")),
             Task::Rename { names, .. } => tr!(
                 "Renaming {count} item",
                 "Renaming {count} items",
@@ -359,6 +364,7 @@ impl Desk {
             Task::NewFolder { folder, name } => self.new_folder(&folder, &name),
             Task::Link(files) => self.link(&files),
             Task::Date(files, at) => self.set_dates(&files, at),
+            Task::NewText { folder, text } => self.new_text(&folder, &text),
             Task::NewFile { folder, name } => self.new_file(&folder, &name),
             Task::Gather { files, name } => self.gather(&files, &name),
             Task::Rename { folder, names } => self.rename(&folder, names),

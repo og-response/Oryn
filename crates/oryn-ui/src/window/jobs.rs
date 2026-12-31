@@ -345,6 +345,11 @@ impl Window {
                 files if files.is_empty() || !self.can(&message) => return,
                 files => Work::OpenInEditor(files),
             },
+            Message::CopyContents => match plain_files(open).collect::<Vec<_>>() {
+                files if files.is_empty() => return,
+                files => Work::CopyContents(files),
+            },
+            Message::PasteAsFile if can_change(open) => Work::PasteAsFile(open.path().into()),
             Message::Gather if some => return self.name_gathering(ui),
             Message::Duplicate if some => {
                 let files = open.selected();

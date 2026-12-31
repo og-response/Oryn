@@ -351,6 +351,13 @@ fn every_work_has_words_for_the_list() {
         (Task::Join("/x/a".into()), "Joining a"),
         (Task::Link(files(1)), "Making 1 link"),
         (
+            Task::NewText {
+                folder: to.clone(),
+                text: "a".into(),
+            },
+            "Making Pasted text",
+        ),
+        (
             Task::NewFile {
                 folder: to.clone(),
                 name: "a.txt".into(),

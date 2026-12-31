@@ -105,6 +105,8 @@ CopySlashPath
 CopyStem
 MakeLink
 SetDate
+CopyContents
+PasteAsFile
 OpenWith
 OpenInEditor
 ShowLinkTarget

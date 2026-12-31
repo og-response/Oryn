@@ -40,7 +40,7 @@ use super::work::{News, Task, Tools, Worker, why};
 use super::{
     Archives, CheckCopies, Compare, Dates, Edit, Examine, Find, FindComparers, KeepCommands,
     KeepFolders, KeepKeys, KeepPictures, KeepSearches, KeepTags, Look, Newer, Openers, Parts,
-    Permit, Pin, Read, Remakes, Repositories, Seals, Set, Start, Utilities, note,
+    Permit, Pin, Read, ReadTexts, Remakes, Repositories, Seals, Set, Start, Texts, Utilities, note,
 };
 
 const READS: usize = 2;
@@ -75,6 +75,7 @@ pub(super) enum Answer {
     Installed(Newer, Result<PathBuf, String>),
     Comparers(Vec<String>),
     Compared(String),
+    Texts(Result<Texts, String>),
     Opened(Result<Option<Vec<String>>, String>),
     Drives(Vec<(String, PathBuf)>),
     Room(PathBuf, Option<Disk>),
@@ -177,6 +178,7 @@ pub struct Browser {
     pub parts: Option<Arc<dyn Parts>>,
     pub remakes: Option<Arc<dyn Remakes>>,
     pub dates: Option<Arc<dyn Dates>>,
+    pub texts: Option<ReadTexts>,
     pub checks: Option<Arc<dyn CheckCopies>>,
     ways: Arc<Ways>,
     pub git: Option<Arc<dyn Repositories>>,
@@ -249,6 +251,7 @@ impl Browser {
             parts: None,
             remakes: None,
             dates: None,
+            texts: None,
             checks: None,
             ways: Arc::default(),
             git: None,
@@ -304,6 +307,7 @@ impl Browser {
         self.parts = start.parts;
         self.remakes = start.remakes;
         self.dates = start.dates;
+        self.texts = start.texts;
         self.checks = start.checks;
         self.git = start.git;
         self.find = start.find;
@@ -484,6 +488,11 @@ impl Browser {
             Work::OpenWith { files, program } => return self.open_with(ui, files, program),
             Work::OpenInEditor(files) => return self.open_in_editor(ui, files),
             Work::FindComparers => return self.find_comparers(),
+            Work::CopyContents(files) => return self.read_texts(ui, files),
+            Work::PasteAsFile(folder) => match ui.copied_text().filter(|text| !text.is_empty()) {
+                Some(text) => Task::NewText { folder, text },
+                None => return self.window.say(ui, tr!("No text was copied")),
+            },
             Work::Copy { files, moves } => {
                 let files = files.paths();
                 ui.copy_files(&files);
@@ -877,6 +886,28 @@ impl Browser {
             .start(move |_| Answer::Compared(compare(&files, &with)));
     }
 
+    fn read_texts(&mut self, ui: &mut Ui, files: Vec<PathBuf>) {
+        let Some(read) = self.texts.clone() else {
+            return self.window.say(ui, tr!("This window reads no texts"));
+        };
+        self.outbox.start(move |_| Answer::Texts(read(&files)));
+    }
+
+    fn copy_texts(&mut self, ui: &mut Ui, read: Result<Texts, String>) {
+        let words = match read {
+            Ok(read) => {
+                ui.copy_text(&read.text);
+                tr!(
+                    "Copied {count} line of text",
+                    "Copied {count} lines of text",
+                    count = read.lines
+                )
+            }
+            Err(why) => why,
+        };
+        self.window.say(ui, words);
+    }
+
     fn list(&mut self, request: ListRequest) {
         if !request.again {
             self.read_tags();
@@ -1088,6 +1119,7 @@ impl Browser {
             Answer::Examined(ticket, found) => self.window.examined(ui, ticket, found),
             Answer::Finding(ticket, finding) => self.window.finding(ui, ticket, finding),
             Answer::Closed(words) | Answer::Compared(words) => self.window.say(ui, words),
+            Answer::Texts(read) => self.copy_texts(ui, read),
             Answer::Opened(done) => self.opened(ui, done),
             Answer::Comparers(found) => {
                 self.settings.comparers = Some(found.clone());

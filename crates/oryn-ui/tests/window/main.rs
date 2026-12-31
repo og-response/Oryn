@@ -36,6 +36,7 @@ mod spring;
 mod stage;
 mod tags;
 mod terminal;
+mod texts;
 mod title_bar;
 mod toolbar;
 mod utilities;

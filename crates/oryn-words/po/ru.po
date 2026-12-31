@@ -202,6 +202,10 @@ msgstr "Файлы различаются. {then}"
 msgid "No tag named “{name}”."
 msgstr "Нет тега «{name}»."
 
+#: crates/oryn-app/src/texts.rs
+msgid "Only text can be copied out of files"
+msgstr "Скопировать из файлов можно только текст"
+
 #: crates/oryn-app/src/update.rs
 msgid "Oryn can't find its own program file."
 msgstr "Oryn не может найти собственный файл программы."
@@ -257,6 +261,30 @@ msgstr "Нет программы {name}"
 #: crates/oryn-core/src/compare/shared.rs
 msgid "Cannot read {file}: {why}"
 msgstr "Не удалось прочитать {file}: {why}"
+
+#: crates/oryn-core/src/copy_contents.rs
+msgid "No file is selected"
+msgstr "Файл не выбран"
+
+#: crates/oryn-core/src/copy_contents.rs
+msgid "A folder has no text to copy"
+msgstr "В папке нет текста, который можно скопировать"
+
+#: crates/oryn-core/src/copy_contents.rs
+msgid "Choose one picture, or only text files"
+msgstr "Выберите одну картинку или только текстовые файлы"
+
+#: crates/oryn-core/src/copy_contents.rs
+msgid "{name} is not a text"
+msgstr "{name}: это не текст"
+
+#: crates/oryn-core/src/copy_contents.rs
+msgid "There are more than 10 MB of text, from {name} on"
+msgstr "Текста больше 10 МБ, начиная с {name}"
+
+#: crates/oryn-core/src/copy_contents.rs
+msgid "{name} cannot be read: {why}"
+msgstr "{name}: не удалось прочитать, {why}"
 
 #: crates/oryn-core/src/folder_compare.rs
 msgid "it is the same folder on both sides"
@@ -1188,6 +1216,14 @@ msgid "Paste"
 msgstr "Вставить"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Paste the text as a file"
+msgstr "Вставить текст как файл"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the text of the files"
+msgstr "Скопировать текст из файлов"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "Move here what was copied"
 msgstr "Переместить сюда скопированное"
 
@@ -2112,6 +2148,10 @@ msgid "Nothing was done, as the folder is not known"
 msgstr "Ничего не сделано: папка неизвестна"
 
 #: crates/oryn-ui/src/host/browser.rs
+msgid "No text was copied"
+msgstr "Скопированного текста нет"
+
+#: crates/oryn-ui/src/host/browser.rs
 msgid "There are no files to paste"
 msgstr "Нет файлов для вставки"
 
@@ -2150,6 +2190,17 @@ msgstr "Это окно не сравнивает файлы"
 #: crates/oryn-ui/src/host/browser.rs
 msgid "Comparing two files"
 msgstr "Сравнение двух файлов"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "This window reads no texts"
+msgstr "Это окно не читает тексты"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Copied {count} line of text"
+msgid_plural "Copied {count} lines of text"
+msgstr[0] "Скопирована {count} строка текста"
+msgstr[1] "Скопировано {count} строки текста"
+msgstr[2] "Скопировано {count} строк текста"
 
 #: crates/oryn-ui/src/host/browser.rs
 msgid "This window does not read files"
@@ -2569,6 +2620,10 @@ msgstr "Создана папка «{name}»"
 #: crates/oryn-ui/src/host/fresh.rs
 msgid "Made the file {name}"
 msgstr "Создан файл «{name}»"
+
+#: crates/oryn-ui/src/host/fresh.rs
+msgid "Pasted text"
+msgstr "Вставленный текст"
 
 #: crates/oryn-ui/src/host/fresh.rs
 msgid "Cannot make {name}: {why}"

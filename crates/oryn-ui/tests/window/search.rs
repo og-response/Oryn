@@ -673,6 +673,8 @@ pub fn is_harmless(work: &Work) -> bool {
         | Work::NewFile { .. }
         | Work::Link(_)
         | Work::SetDate { .. }
+        | Work::CopyContents(_)
+        | Work::PasteAsFile(_)
         | Work::FindTarget { .. }
         | Work::Gather { .. }
         | Work::Rename { .. }

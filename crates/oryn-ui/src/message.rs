@@ -146,6 +146,8 @@ pub(crate) enum Message {
     Duplicate,
     MakeLinks,
     AskDate,
+    CopyContents,
+    PasteAsFile,
     ShowTarget,
     Rename,
     /// Hold the selected files for Paste, which moves them if `moves`.
@@ -302,6 +304,8 @@ impl Message {
                 | Message::Duplicate
                 | Message::MakeLinks
                 | Message::AskDate
+                | Message::CopyContents
+                | Message::PasteAsFile
                 | Message::Rename
                 | Message::Copy { .. }
                 | Message::Paste { .. }

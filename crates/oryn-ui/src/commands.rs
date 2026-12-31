@@ -97,6 +97,20 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::Paste { moves: false },
     ),
     command(
+        "PasteAsFile",
+        later!("Paste the text as a file"),
+        Glyph::Paste,
+        &[],
+        || Message::PasteAsFile,
+    ),
+    command(
+        "CopyContents",
+        later!("Copy the text of the files"),
+        Glyph::Copy,
+        &[],
+        || Message::CopyContents,
+    ),
+    command(
         "MoveItemsHere",
         later!("Move here what was copied"),
         Glyph::Paste,

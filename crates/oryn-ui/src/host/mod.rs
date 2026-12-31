@@ -82,6 +82,7 @@ pub struct Start {
     pub parts: Option<Arc<dyn Parts>>,
     pub remakes: Option<Arc<dyn Remakes>>,
     pub dates: Option<Arc<dyn Dates>>,
+    pub texts: Option<ReadTexts>,
     pub checks: Option<Arc<dyn CheckCopies>>,
     pub git: Option<Arc<dyn Repositories>>,
     pub find: Option<Find>,
@@ -104,6 +105,14 @@ pub type KeepKeys = Box<dyn Fn(&[ShortcutChange]) -> Result<Shortcuts, String>>;
 pub type FindComparers = Arc<dyn Fn() -> Vec<String> + Send + Sync>;
 
 pub type Compare = Arc<dyn Fn(&[PathBuf; 2], &Comparer) -> String + Send + Sync>;
+
+pub type ReadTexts = Arc<dyn Fn(&[PathBuf]) -> Result<Texts, String> + Send + Sync>;
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Texts {
+    pub text: String,
+    pub lines: usize,
+}
 
 pub type Read = Arc<dyn Fn(&Path, Way) -> Result<Found, String> + Send + Sync>;
 
