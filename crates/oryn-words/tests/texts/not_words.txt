@@ -91,3 +91,6 @@ InvertSelection
 WebP
 SplitFile
 JoinFiles
+DuplicateItems
+GroupItems
+NewFile

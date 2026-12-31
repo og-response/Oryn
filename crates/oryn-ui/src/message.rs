@@ -134,6 +134,9 @@ pub(crate) enum Message {
     CompareFiles,
     /// Ask for the name of a new folder, or for new names for the selected files.
     NewFolder,
+    NewFile,
+    Gather,
+    Duplicate,
     Rename,
     /// Hold the selected files for Paste, which moves them if `moves`.
     Copy {
@@ -283,6 +286,9 @@ impl Message {
         matches!(
             self,
             Message::NewFolder
+                | Message::NewFile
+                | Message::Gather
+                | Message::Duplicate
                 | Message::Rename
                 | Message::Copy { .. }
                 | Message::Paste { .. }

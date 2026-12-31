@@ -667,6 +667,8 @@ pub fn is_harmless(work: &Work) -> bool {
         | Work::Decrypt { .. }
         | Work::Send { .. }
         | Work::NewFolder { .. }
+        | Work::NewFile { .. }
+        | Work::Gather { .. }
         | Work::Rename { .. }
         | Work::Extract(_)
         | Work::Compress { .. }

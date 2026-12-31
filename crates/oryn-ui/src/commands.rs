@@ -121,6 +121,27 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::NewFolder,
     ),
     command(
+        "NewFile",
+        later!("New file"),
+        Glyph::Documents,
+        &["shift-f7"],
+        || Message::NewFile,
+    ),
+    command(
+        "GroupItems",
+        later!("New folder with the selection"),
+        Glyph::Folder,
+        &[],
+        || Message::Gather,
+    ),
+    command(
+        "DuplicateItems",
+        later!("Duplicate"),
+        Glyph::Copy,
+        &["shift-f5"],
+        || Message::Duplicate,
+    ),
+    command(
         "DeleteItems",
         if WINDOWS {
             later!("Move to Recycle Bin")

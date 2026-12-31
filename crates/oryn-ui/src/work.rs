@@ -170,6 +170,14 @@ pub enum Work {
         folder: String,
         name: String,
     },
+    NewFile {
+        folder: String,
+        name: String,
+    },
+    Gather {
+        files: Selected,
+        name: String,
+    },
     /// Give files of a folder other names: each old one with its new one.
     Rename {
         folder: String,
@@ -274,6 +282,7 @@ impl Work {
             Work::Encrypt { files, .. } | Work::Decrypt { files, .. } => files.is_whole(),
             Work::Permit { files, .. } | Work::Remake { files, .. } => files.is_whole(),
             Work::Copy { files, .. } | Work::Tag { files, .. } => files.is_whole(),
+            Work::Gather { files, .. } => files.is_whole(),
             Work::Send { files, to, .. } => files.is_whole() && to.is_absolute(),
             Work::Put { files, to, .. } => {
                 files.iter().all(|file| file.is_absolute()) && to.path().is_absolute()
@@ -291,7 +300,8 @@ impl Work {
             Work::Rewrite(all) => all.iter().all(|file| file.path.is_absolute()),
             Work::KeepSums { folder, .. }
             | Work::Paste { folder, .. }
-            | Work::NewFolder { folder, .. } => whole(folder),
+            | Work::NewFolder { folder, .. }
+            | Work::NewFile { folder, .. } => whole(folder),
             Work::Rename { folder, names } => {
                 let mut both = names.iter().flat_map(|(old, new)| [old, new]);
                 whole(folder) || folder.is_empty() && both.all(|path| whole(path))

@@ -13,6 +13,7 @@ use crate::view::Mode;
 pub(crate) struct FilesState {
     pub favourite: Option<bool>,
     pub two: bool,
+    pub several: bool,
     pub archives: bool,
     pub sealed: bool,
     pub history: bool,
@@ -43,7 +44,14 @@ pub(crate) fn files(kit: &Kit, state: FilesState) -> Menu {
     } else {
         menu.item(item(tr!("Cut"), Message::Copy { moves: true }))
     };
-    let menu = menu.separator().item(item(tr!("Rename"), Message::Rename));
+    let menu = menu
+        .item(item(tr!("Duplicate"), Message::Duplicate))
+        .separator()
+        .item(item(tr!("Rename"), Message::Rename));
+    let menu = match state.several {
+        true => menu.item(item(tr!("New folder with the selection"), Message::Gather)),
+        false => menu,
+    };
     let menu = match state.tags {
         Some(at) => menu.item(item(tr!("Tags…"), Message::OpenTags(at))),
         None => menu,
@@ -158,6 +166,7 @@ pub(crate) fn folder(kit: &Kit, state: FolderState) -> Menu {
         Some(on) => tools(
             kit,
             menu.item(item(tr!("New folder"), Message::NewFolder))
+                .item(item(tr!("New file"), Message::NewFile))
                 .item(item(tr!("Paste"), Message::Paste { moves: false }))
                 .item(favourite_item(kit, on, None))
                 .item(search_item(kit))
@@ -251,18 +260,19 @@ mod tests {
         };
         let (of_files, of_folder) = if MAC {
             (
-                "↩ F3 F5 F6 ⌘C F2 ⌘D ⇧⌘K ⇧⌘L F8 ⌥⌘⌫ ⌘I",
-                "F7 ⌘V ⌘D ⇧⌘F ⇧⌘U ⇧⌘H ⇧⌘S ⇧⌘D ⌘1 ⌘2 ⌘3 ⌘A ⌥⌘S ⇧⌘.",
+                "↩ F3 F5 F6 ⌘C ⇧F5 F2 ⌘D ⇧⌘K ⇧⌘L F8 ⌥⌘⌫ ⌘I",
+                "F7 ⇧F7 ⌘V ⌘D ⇧⌘F ⇧⌘U ⇧⌘H ⇧⌘S ⇧⌘D ⌘1 ⌘2 ⌘3 ⌘A ⌥⌘S ⇧⌘.",
             )
         } else {
             (
-                "Enter F3 F5 F6 Ctrl+C Ctrl+X F2 Ctrl+D Ctrl+Shift+K Ctrl+Shift+L F8 Shift+Delete Alt+Enter",
-                "F7 Ctrl+V Ctrl+D Ctrl+Shift+F Ctrl+Shift+U Ctrl+Shift+H Ctrl+Shift+S Ctrl+Shift+D Ctrl+1 Ctrl+2 Ctrl+3 Ctrl+A Alt+S Ctrl+H",
+                "Enter F3 F5 F6 Ctrl+C Ctrl+X Shift+F5 F2 Ctrl+D Ctrl+Shift+K Ctrl+Shift+L F8 Shift+Delete Alt+Enter",
+                "F7 Shift+F7 Ctrl+V Ctrl+D Ctrl+Shift+F Ctrl+Shift+U Ctrl+Shift+H Ctrl+Shift+S Ctrl+Shift+D Ctrl+1 Ctrl+2 Ctrl+3 Ctrl+A Alt+S Ctrl+H",
             )
         };
         let state = FilesState {
             favourite: Some(false),
             two: true,
+            several: true,
             archives: true,
             sealed: false,
             history: true,

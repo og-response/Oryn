@@ -1180,6 +1180,7 @@ impl Window {
             let state = menus::FilesState {
                 favourite: folder,
                 two,
+                several: count > 1 && self.can(&Message::Gather),
                 archives: jobs::are_archives(open),
                 sealed: jobs::are_sealed(open),
                 history: self.can(&Message::OpenHistory),

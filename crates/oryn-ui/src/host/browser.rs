@@ -573,6 +573,14 @@ impl Browser {
                 folder: folder.into(),
                 name,
             },
+            Work::NewFile { folder, name } => Task::NewFile {
+                folder: folder.into(),
+                name,
+            },
+            Work::Gather { files, name } => Task::Gather {
+                files: files.paths(),
+                name,
+            },
             Work::Rename { folder, names } => Task::Rename {
                 folder: folder.into(),
                 names,

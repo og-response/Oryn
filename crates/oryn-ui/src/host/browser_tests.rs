@@ -2286,6 +2286,14 @@ fn nothing_is_done_in_a_folder_that_is_not_known() {
             folder: folder(),
             name: "a".into(),
         },
+        Work::NewFile {
+            folder: folder(),
+            name: "a".into(),
+        },
+        Work::Gather {
+            files: files.clone(),
+            name: "a".into(),
+        },
         Work::Rename {
             folder: "here".into(),
             names: vec![("Cargo.toml".into(), "a".into())],

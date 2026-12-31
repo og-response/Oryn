@@ -350,6 +350,20 @@ fn every_work_has_words_for_the_list() {
         ),
         (Task::Join("/x/a".into()), "Joining a"),
         (
+            Task::NewFile {
+                folder: to.clone(),
+                name: "a.txt".into(),
+            },
+            "Making a.txt",
+        ),
+        (
+            Task::Gather {
+                files: files(2),
+                name: "Set".into(),
+            },
+            "Moving 2 items to Set",
+        ),
+        (
             Task::Remake(vec!["/x/a.png".into()], Remake::default()),
             "Making 1 picture",
         ),

@@ -6,15 +6,15 @@ use std::borrow::Cow;
 use organza::{NodeId, Ui};
 use oryn_words::{later, tr, translated};
 
-use super::Window;
 use super::utility::single_file;
+use super::{Kit, Window};
 use crate::clash::ClashDialog;
 use crate::delete::DeleteDialog;
 use crate::dialog::{self, Dialog};
 use crate::folder::{Open, Place};
 use crate::kind::{archive_stem, is_app};
 use crate::message::Message;
-use crate::names::{NameDialog, Taken};
+use crate::names::{NameDialog, Taken, split};
 use crate::pack::{self, PackDialog, Packing};
 use crate::parts::{SplitDialog, is_first_part};
 use crate::properties::ExamineRequest;
@@ -298,7 +298,7 @@ impl Window {
         let some = count > 0;
         let work = match message {
             Message::Open => return self.open_selected(ui),
-            Message::NewFolder | Message::Paste { .. } if !open.is_folder() => {
+            Message::NewFolder | Message::NewFile | Message::Paste { .. } if !open.is_folder() => {
                 self.jobs.tell(tr!("Files cannot be put here").into());
                 return self.show_status(ui);
             }
@@ -307,7 +307,24 @@ impl Window {
             Message::Run(name) => return self.run(ui, name),
             Message::StopProgram(number) => Work::StopRun(number),
             Message::ForgetFolders => Work::ForgetFolders,
-            Message::NewFolder => return self.name_folder(ui),
+            Message::NewFolder => return self.name_new(ui, NameDialog::new_folder),
+            Message::NewFile => return self.name_new(ui, NameDialog::new_file),
+            Message::Gather if some => return self.name_gathering(ui),
+            Message::Duplicate if some => {
+                let files = open.selected();
+                if files.folder.is_empty() {
+                    return self.say_one_folder(
+                        ui,
+                        tr!("Only files of one folder can be duplicated together"),
+                    );
+                }
+                let to = files.folder.clone().into();
+                Work::Send {
+                    files,
+                    moves: false,
+                    to,
+                }
+            }
             Message::Rename => return self.rename_selected(ui),
             Message::Copy { moves } if some => {
                 let words = if moves {
@@ -516,13 +533,27 @@ impl Window {
         }
     }
 
-    fn name_folder(&mut self, ui: &mut Ui) {
+    fn name_new(&mut self, ui: &mut Ui, ask: fn(&mut Ui, &Kit, &str, Taken) -> NameDialog) {
         let open = self.pane.open();
         if can_change(open) {
             let taken = Taken::new(&open.entries, self.pane.view.hidden, |_| false);
-            let dialog = NameDialog::new_folder(ui, &self.parts.kit, open.path(), taken);
+            let dialog = ask(ui, &self.parts.kit, open.path(), taken);
             self.jobs.dialog = Some(Dialog::Name(dialog));
         }
+    }
+
+    fn name_gathering(&mut self, ui: &mut Ui) {
+        let open = self.pane.open();
+        let files = open.selected();
+        if files.folder.is_empty() {
+            return self.say_one_folder(ui, tr!("Only files of one folder can go into a new one"));
+        }
+        let elsewhere = |entry| open.parent(entry) != files.folder;
+        let taken = Taken::new(&open.entries, self.pane.view.hidden, elsewhere);
+        let chosen = open.chosen().map(|entry| open.entries.get(entry as usize));
+        let stems: Vec<_> = chosen.map(|file| split(file.name, file.folder).0).collect();
+        let dialog = NameDialog::gather(ui, &self.parts.kit, files, &stems, taken);
+        self.jobs.dialog = Some(Dialog::Name(dialog));
     }
 
     fn rename_selected(&mut self, ui: &mut Ui) {

@@ -86,10 +86,15 @@ impl Reach {
                     ..Reach::default()
                 }
             }
-            Task::NewFolder { folder, name } => Reach {
+            Task::NewFolder { folder, name } | Task::NewFile { folder, name } => Reach {
                 adds: Paths::of([folder.join(name).as_path()]),
                 ..Reach::default()
             },
+            Task::Gather { files, name } => {
+                let new = files.first().and_then(|file| file.parent());
+                let new = new.map(|folder| folder.join(name));
+                writes(Paths::of(files.iter().chain(&new).map(PathBuf::as_path)))
+            }
             Task::Rename { folder, names } => {
                 let both = names.iter().flat_map(|(old, new)| [old, new]);
                 let mut both: Vec<_> = both.map(|name| folder.join(name)).collect();

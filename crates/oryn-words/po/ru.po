@@ -1172,6 +1172,18 @@ msgid "New folder"
 msgstr "Новая папка"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "New file"
+msgstr "Новый файл"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "New folder with the selection"
+msgstr "Новая папка с выбранным"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Duplicate"
+msgstr "Дублировать"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "Move to Recycle Bin"
 msgstr "Переместить в Корзину"
 
@@ -2392,6 +2404,18 @@ msgstr[0] "Удалено {done} из {count} объекта и часть ос�
 msgstr[1] "Удалено {done} из {count} объектов и часть остального"
 msgstr[2] "Удалено {done} из {count} объектов и часть остального"
 
+#: crates/oryn-ui/src/host/fresh.rs
+msgid "Made the folder {name}"
+msgstr "Создана папка «{name}»"
+
+#: crates/oryn-ui/src/host/fresh.rs
+msgid "Made the file {name}"
+msgstr "Создан файл «{name}»"
+
+#: crates/oryn-ui/src/host/fresh.rs
+msgid "Cannot make {name}: {why}"
+msgstr "Не удалось создать «{name}»: {why}"
+
 #: crates/oryn-ui/src/host/own.rs
 msgid "The shortcuts stay as they were. {why}"
 msgstr "Сочетания клавиш остались прежними. {why}"
@@ -2568,10 +2592,6 @@ msgstr "Ничего не создано"
 msgid "Made {name}"
 msgstr "Создан файл «{name}»"
 
-#: crates/oryn-ui/src/host/spare.rs
-msgid "Cannot make {name}: {why}"
-msgstr "Не удалось создать «{name}»: {why}"
-
 #: crates/oryn-ui/src/host/terminal.rs
 msgid "The terminal did not start: {why}"
 msgstr "Терминал не запустился: {why}"
@@ -2625,10 +2645,6 @@ msgstr "{why}. Файл, который он должен был заменит�
 #: crates/oryn-ui/src/host/work.rs
 msgid "{why}. The file that was replaced is in the {trash}"
 msgstr "{why}. Заменённый файл в Корзине"
-
-#: crates/oryn-ui/src/host/work.rs
-msgid "Made the folder {name}"
-msgstr "Создана папка «{name}»"
 
 #: crates/oryn-ui/src/host/work.rs
 msgid "Renamed {old} to {new}"
@@ -3003,6 +3019,10 @@ msgstr "Имя слишком длинное."
 #: crates/oryn-ui/src/names.rs
 msgid "This name is taken."
 msgstr "Это имя занято."
+
+#: crates/oryn-ui/src/names.rs
+msgid "Move there"
+msgstr "Переместить"
 
 #: crates/oryn-ui/src/pack.rs
 msgctxt "compression"
@@ -4707,6 +4727,10 @@ msgid "This does not work in an archive. Copy the files out first"
 msgstr "В архиве это не работает. Сначала скопируйте файлы оттуда"
 
 #: crates/oryn-ui/src/window/jobs.rs
+msgid "Only files of one folder can be duplicated together"
+msgstr "Вместе можно дублировать только файлы одной папки"
+
+#: crates/oryn-ui/src/window/jobs.rs
 msgid "{count} item is ready to move"
 msgid_plural "{count} items are ready to move"
 msgstr[0] "{count} объект готов к перемещению"
@@ -4739,6 +4763,10 @@ msgstr "Выберите один файл, чтобы показать его �
 #: crates/oryn-ui/src/window/jobs.rs
 msgid "Open a folder to search in it"
 msgstr "Откройте папку, чтобы искать в ней"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "Only files of one folder can go into a new one"
+msgstr "В новую папку можно убрать только файлы одной папки"
 
 #: crates/oryn-ui/src/window/jobs.rs
 msgid "Select one file to split"
