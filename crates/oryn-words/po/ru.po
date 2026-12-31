@@ -5436,6 +5436,10 @@ msgstr "Выберите один файл, чтобы разделить его
 msgid "Select pictures of one folder: PNG, JPEG, WebP, GIF or BMP"
 msgstr "Выберите картинки из одной папки: PNG, JPEG, WebP, GIF или BMP"
 
+#: crates/oryn-ui/src/window/jump.rs
+msgid "No name starts with “{word}”"
+msgstr "Нет имени, которое начинается с «{word}»"
+
 #: crates/oryn-ui/src/window/pinned.rs
 msgid "This tab is pinned. Unpin it to close it."
 msgstr "Эта вкладка закреплена. Чтобы закрыть, сначала открепите её."

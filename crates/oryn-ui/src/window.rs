@@ -5,6 +5,7 @@ mod commands;
 mod edit;
 mod git;
 mod jobs;
+mod jump;
 mod pane;
 mod path;
 mod pinned;
@@ -65,6 +66,7 @@ use carry::Carry;
 use edit::Then;
 use jobs::Jobs;
 pub use jobs::Unfinished;
+use jump::Word;
 use pane::{Pane, Pick};
 use path::TypedPath;
 use quick::Quick;
@@ -158,6 +160,7 @@ pub struct Window {
     searches: Vec<KnownSearch>,
     pins_aside: Vec<String>,
     hold: Option<Hold>,
+    word: Word,
     sync: Option<Sync>,
     running: Vec<(u64, String)>,
     drawer: Drawer,
@@ -412,6 +415,7 @@ impl Window {
             searches: Vec::new(),
             pins_aside: Vec::new(),
             hold: None,
+            word: Word::default(),
             sync: None,
             drawer,
             size: ui.viewport(),
@@ -1658,6 +1662,7 @@ impl App for Window {
         self.begin_counts();
         self.settle_terminal(ui, info.time);
         self.settle_steps(ui, info.time);
+        self.settle_word(ui, info.time);
         self.settle_sync(ui);
         let panes = std::iter::once(&mut self.pane).chain(&mut self.other);
         for pane in panes.filter(|pane| pane.shown) {
@@ -1672,7 +1677,11 @@ impl App for Window {
     }
 
     fn key(&mut self, ui: &mut Ui, key: &Key) -> bool {
-        let Some(message) = for_key(&self.parts.kit.keys, key) else {
+        let owner = for_key(&self.parts.kit.keys, key);
+        if (owner.is_none() || self.is_typing()) && self.type_name(ui, key) {
+            return true;
+        }
+        let Some(message) = owner else {
             return false;
         };
         let plain = !(key.command || key.option || key.control);

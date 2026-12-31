@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Letters that are typed in the files go to the next name that starts with them again. (#515)
 - The shelf is back. Files from several folders can be gathered on it with Add to the shelf, in their menu, and then copied or moved to one folder together. Ctrl+Shift+E (Cmd+Shift+E on macOS) opens it. (#513)
 - The files of all folders below can be shown in one list again, each with its folder, from the menu of the folder or the list of all commands. (#513)
 - Two panes can be swapped again with Ctrl+U (Cmd+U on macOS), and browsed together with Browse both panes together or apart: a folder entered on one side is entered on the other as well. (#513)
