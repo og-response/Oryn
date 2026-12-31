@@ -1,4 +1,4 @@
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -7,16 +7,18 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use std::{io, thread};
 
+use super::pace::Ways;
 use super::past::History;
 use super::queue::{Queue, Turn};
 use super::reach::{Disks, Reach};
 use super::unfinished::Notes;
 use super::{Answers, Desk, News, Task, locked, says, why};
-use crate::host::{Archives, KeepTags, Parts, Permit, Remakes, Utilities};
-use crate::{Choice, Outcome};
+use crate::host::{Archives, CheckCopies, KeepTags, Parts, Permit, Remakes, Utilities};
+use crate::{Choice, Outcome, Phase, Running};
 use oryn_words::{later, number, tr, translated};
 
 const HANDS: usize = 64;
+const ROWS: usize = 100;
 const PARTING: Duration = Duration::from_secs(3);
 const BROKEN: &str = later!("It was not finished, as something in Oryn went wrong");
 const UNFINISHED: &str = later!("The last thing is still being done. Stop ends it");
@@ -24,13 +26,14 @@ const UNFINISHED: &str = later!("The last thing is still being done. Stop ends i
 type Tell = dyn Fn(News) + Send + Sync;
 
 #[derive(Clone, Default)]
-pub struct Means {
+pub struct Tools {
     pub permit: Option<Permit>,
     pub tags: Option<Arc<dyn KeepTags>>,
     pub archives: Option<Arc<dyn Archives>>,
     pub utilities: Option<Arc<dyn Utilities>>,
     pub parts: Option<Arc<dyn Parts>>,
     pub remakes: Option<Arc<dyn Remakes>>,
+    pub checks: Option<Arc<dyn CheckCopies>>,
 }
 
 pub struct Worker {
@@ -41,7 +44,8 @@ pub struct Worker {
 impl Worker {
     pub fn start(
         notes: Option<PathBuf>,
-        means: Means,
+        tools: Tools,
+        ways: Arc<Ways>,
         tell: impl Fn(News) + Send + Sync + 'static,
     ) -> Worker {
         let (answers, heard) = channel();
@@ -53,7 +57,8 @@ impl Worker {
             trash: organza_files::trash,
             past: Arc::default(),
             notes: notes.map(Notes::new),
-            means,
+            tools,
+            ways,
         };
         Worker {
             crew: Arc::new(crew),
@@ -81,6 +86,11 @@ impl Worker {
 
     pub fn stop(&self, job: u64) {
         self.crew.queue.stop(job);
+    }
+
+    pub fn pause(&self, job: u64, on: bool) {
+        self.crew.queue.pause(job, on);
+        self.crew.board.pause(job, on, self.crew.queue.waiting());
     }
 
     pub fn close(self) {
@@ -111,13 +121,15 @@ struct Crew {
     trash: fn(&Path) -> io::Result<PathBuf>,
     past: Arc<Mutex<History>>,
     notes: Option<Arc<Notes>>,
-    means: Means,
+    tools: Tools,
+    ways: Arc<Ways>,
 }
 
 impl Crew {
     fn enlist(&self, task: Task) -> bool {
         let mut roster = locked(&self.roster);
         let (number, stop) = self.queue.join(task.can_be_undone());
+        self.board.join(number, (task.words(), task.files()));
         roster.jobs.push_back(Job { number, stop, task });
         let more = roster.hands < HANDS;
         roster.hands += usize::from(more);
@@ -157,6 +169,8 @@ impl Crew {
         if let Some(outcome) = done.unwrap_or_else(|_| Some(says(translated(BROKEN).into()))) {
             turn.end();
             self.board.end(turn.number, outcome, self.queue.waiting());
+        } else {
+            self.board.leave(turn.number);
         }
     }
 
@@ -190,24 +204,28 @@ impl Crew {
 
     fn desk(self: &Arc<Self>, turn: &Turn) -> Desk {
         let crew = self.clone();
-        let means = self.means.clone();
         Desk {
             job: turn.number,
             tell: Box::new(move |news| match news {
-                News::Working { job, words } => crew.board.show(job, words, crew.queue.waiting()),
+                News::Working { job, words, .. } => {
+                    crew.board.show(job, words, crew.queue.waiting())
+                }
                 news => (crew.board.tell)(news),
             }),
             answers: self.answers.clone(),
             stop: turn.stop.clone(),
+            pause: turn.pause(),
+            ways: self.ways.clone(),
+            checks: self.tools.checks.clone(),
             trash: self.trash,
             past: self.past.clone(),
             notes: self.notes.clone(),
-            permit: means.permit,
-            tags: means.tags,
-            archives: means.archives,
-            utilities: means.utilities,
-            parts: means.parts,
-            remakes: means.remakes,
+            permit: self.tools.permit.clone(),
+            tags: self.tools.tags.clone(),
+            archives: self.tools.archives.clone(),
+            utilities: self.tools.utilities.clone(),
+            parts: self.tools.parts.clone(),
+            remakes: self.tools.remakes.clone(),
         }
     }
 }
@@ -220,26 +238,61 @@ struct Board {
 #[derive(Default)]
 struct Works {
     words: BTreeMap<u64, String>,
-    told: Option<(u64, String)>,
+    paused: BTreeSet<u64>,
+    names: BTreeMap<u64, (String, String)>,
+    listed: Vec<Running>,
+    told: Option<(u64, String, bool)>,
 }
 
 impl Works {
+    fn list(&mut self) -> Option<News> {
+        if self.names.len() < 2 && self.listed.is_empty() {
+            return None;
+        }
+        let list = self.names.iter().take(ROWS).map(|(&job, (name, files))| {
+            let words = self.words.get(&job);
+            let stage = match words {
+                _ if self.paused.contains(&job) => Phase::Paused,
+                Some(_) => Phase::Runs,
+                None => Phase::Waits,
+            };
+            let words = words.unwrap_or(name).clone();
+            Running {
+                job,
+                words,
+                files: files.clone(),
+                stage,
+            }
+        });
+        let list = list.collect::<Vec<_>>();
+        if list == self.listed {
+            return None;
+        }
+        self.listed = list.clone();
+        Some(News::Works(list))
+    }
+
     fn news(&mut self, waiting: usize) -> Option<News> {
         let (&job, words) = self.words.first_key_value()?;
+        let paused = self.paused.contains(&job);
+        let words = match paused {
+            true => tr!("Paused: {words}", words = words),
+            false => words.clone(),
+        };
         let words = match self.words.len() - 1 + waiting {
-            0 => words.clone(),
+            0 => words,
             more => tr!(
                 "{words}. {more} more to do",
                 words = words,
                 more = number(more)
             ),
         };
-        let now = Some((job, words.clone()));
+        let now = Some((job, words.clone(), paused));
         if self.told == now {
             return None;
         }
         self.told = now;
-        Some(News::Working { job, words })
+        Some(News::Working { job, words, paused })
     }
 }
 
@@ -251,22 +304,47 @@ impl Board {
         })
     }
 
+    fn join(&self, job: u64, name: (String, String)) {
+        let mut works = locked(&self.works);
+        works.names.insert(job, name);
+        works.list().into_iter().for_each(&self.tell);
+    }
+
+    fn leave(&self, job: u64) {
+        let mut works = locked(&self.works);
+        works.names.remove(&job);
+        works.list().into_iter().for_each(&self.tell);
+    }
+
     fn show(&self, job: u64, words: String, waiting: usize) {
         let mut works = locked(&self.works);
         works.words.insert(job, words);
-        if let Some(news) = works.news(waiting) {
-            (self.tell)(news);
+        let news = works.news(waiting).into_iter().chain(works.list());
+        news.for_each(&self.tell);
+    }
+
+    fn pause(&self, job: u64, on: bool, waiting: usize) {
+        let mut works = locked(&self.works);
+        if !works.words.contains_key(&job) {
+            return;
         }
+        match on {
+            true => works.paused.insert(job),
+            false => works.paused.remove(&job),
+        };
+        let news = works.news(waiting).into_iter().chain(works.list());
+        news.for_each(&self.tell);
     }
 
     fn end(&self, job: u64, outcome: Outcome, waiting: usize) {
         let mut works = locked(&self.works);
         works.words.remove(&job);
+        works.names.remove(&job);
+        works.paused.remove(&job);
         works.told = None;
         (self.tell)(News::Done(outcome));
-        if let Some(news) = works.news(waiting) {
-            (self.tell)(news);
-        }
+        let news = works.news(waiting).into_iter().chain(works.list());
+        news.for_each(&self.tell);
     }
 }
 

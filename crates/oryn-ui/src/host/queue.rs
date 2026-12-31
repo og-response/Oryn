@@ -2,6 +2,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
+use super::pace::Pause;
 use super::reach::{Disks, Reach};
 
 pub const GRACE: Duration = Duration::from_secs(2);
@@ -15,6 +16,7 @@ struct Ticket {
     waits: bool,
     ended: bool,
     stop: Arc<AtomicBool>,
+    pause: Arc<Pause>,
 }
 
 impl Ticket {
@@ -76,6 +78,7 @@ impl Queue {
             waits: true,
             ended: false,
             stop: stop.clone(),
+            pause: Arc::default(),
         });
         (number, stop)
     }
@@ -92,6 +95,14 @@ impl Queue {
         if let Some(ticket) = self.line().find(number) {
             ticket.stop.store(true, Ordering::SeqCst);
         }
+        self.moved.notify_all();
+    }
+
+    pub fn pause(&self, number: u64, on: bool) {
+        if let Some(ticket) = self.line().find(number) {
+            ticket.pause.set(on);
+        }
+        self.moved.notify_all();
     }
 
     pub fn is_busy(&self) -> bool {
@@ -146,6 +157,12 @@ impl Queue {
 }
 
 impl Turn<'_> {
+    pub fn pause(&self) -> Arc<Pause> {
+        let mut line = self.queue.line();
+        let own = line.find(self.number).map(|own| own.pause.clone());
+        own.unwrap_or_default()
+    }
+
     pub fn wait_for_small_ones(&self) -> bool {
         self.queue.wait(|line| {
             let mut before = line.before(self.number);
@@ -172,23 +189,26 @@ impl Turn<'_> {
             ticket.disks = Some(disks.clone());
         }
         queue.moved.notify_all();
-        if !queue.wait(|line| line.before(number).any(|ticket| ticket.reach.is_none())) {
+        let stopped = || self.stop.load(Ordering::SeqCst);
+        let unknown = |line: &Line| line.before(number).any(|ticket| ticket.reach.is_none());
+        if !queue.wait(|line| !stopped() && unknown(line)) {
             return false;
         }
         let met = self.met();
         let goes = queue.wait(|line| {
-            line.before(number).any(|ticket| {
-                let same_disk = || match &ticket.disks {
-                    Some(other) => disks.meets(other),
-                    None => !disks.is_empty() && ticket.is_unknown(),
-                };
-                met.contains(&ticket.number) || same_disk()
-            })
+            !stopped()
+                && line.before(number).any(|ticket| {
+                    let same_disk = || match &ticket.disks {
+                        Some(other) => disks.meets(other),
+                        None => !disks.is_empty() && ticket.is_unknown(),
+                    };
+                    met.contains(&ticket.number) || !ticket.pause.is_on() && same_disk()
+                })
         });
         if let Some(ticket) = queue.line().find(number) {
             ticket.waits = false;
         }
-        goes
+        goes && !stopped()
     }
 
     pub fn end(&self) {

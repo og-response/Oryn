@@ -694,6 +694,23 @@ impl Tab {
         self.stale = self.open.is_here() && !self.open.is_results();
     }
 
+    pub fn tag_renamed(&mut self, from: &str, to: &str) {
+        let (from, path) = (tag_path(from), tag_path(to));
+        if self.open.path() == from {
+            let label = to.into();
+            self.open.trail = vec![Crumb {
+                label,
+                path: path.clone(),
+            }];
+            self.went_stale();
+        }
+        let stops = self.back.iter_mut().chain(&mut self.forward);
+        let paths = stops.map(|stop| &mut stop.path).chain([&mut self.asked]);
+        for old in paths.filter(|old| **old == from) {
+            old.clone_from(&path);
+        }
+    }
+
     /// The path to list again now. A tab asks for one listing at a time.
     pub fn again(&self) -> Option<&str> {
         (self.stale && self.waits.is_none()).then(|| self.open.path())

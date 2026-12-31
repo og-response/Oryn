@@ -9,6 +9,7 @@ use super::pane::Pick;
 use super::{Window, folder_at};
 use crate::carry::{Goal, Hold};
 use crate::folder::{Place, tag_at};
+use crate::spring::Hover;
 use crate::view::Mode;
 use crate::work::Work;
 
@@ -19,6 +20,7 @@ pub(super) struct Carry {
     clicked: bool,
     at: Point,
     over: Option<Goal>,
+    hover: Hover,
     shown: bool,
 }
 
@@ -31,6 +33,10 @@ struct Taker {
 const LOOK_AGAIN: Duration = Duration::from_millis(50);
 
 impl Window {
+    pub(super) fn grab(&mut self) {
+        (self.carry.hold, self.carry.waits) = (None, None);
+    }
+
     pub(super) fn press_tile(&mut self, ui: &mut Ui, index: usize, press: PressEvent, held: bool) {
         debug_assert_eq!(press.button, PointerButton::Primary);
         let open = self.pane.open();
@@ -111,9 +117,9 @@ impl Window {
     }
 
     pub(super) fn put_down(&mut self, goal: &Goal, moves: bool) {
-        let moves = moves && self.pane.open().archive.is_none();
         let taker = self.taker(goal, true);
         if let (Some(to), Some(hold)) = (taker, self.carry.hold.take()) {
+            let moves = moves && !hold.packed;
             self.jobs.ask(Work::Put {
                 files: hold.files.paths(),
                 to: to.place,
@@ -193,18 +199,58 @@ impl Window {
         (!stays).then_some(taker)
     }
 
-    pub(super) fn show_carry(&mut self, ui: &mut Ui) {
+    fn spring_open(&mut self, ui: &mut Ui, own: bool, now: Instant) {
+        let goal = self.carry.over.as_ref();
+        let opens = goal.and_then(|goal| self.opens_at(ui, goal, own));
+        let path = opens.as_ref().map(|(_, place)| place.path());
+        let due = self.carry.hover.is_due(path, self.settings.spring, now);
+        if let Some(next) = self.carry.hover.next() {
+            ui.wake_at(next);
+        }
+        let Some((list, place)) = opens.filter(|_| due) else {
+            return;
+        };
+        if self.activate(ui, list) {
+            self.pane.columns.follow = true;
+            self.go_to(ui, place);
+        }
+    }
+
+    fn opens_at(&self, ui: &Ui, goal: &Goal, own: bool) -> Option<(NodeId, Place)> {
+        let folder = self.taker(goal, false)?;
+        let path = folder.place.path();
+        let hold = self.carry.hold.as_ref();
+        if folder.node != goal.node() || own && hold.is_none_or(|h| h.has(&path)) {
+            return None;
+        }
+        let mut panes = self.panes().filter(|pane| pane.shown);
+        let list = match goal {
+            Goal::Files { list, .. } => *list,
+            Goal::Folder { control, .. } => {
+                let pane = panes.find(|pane| pane.files.holds(ui, *control));
+                pane.unwrap_or(&self.pane).files.list()
+            }
+        };
+        let mut shelves = self.panes().filter_map(|pane| pane.shelf(list));
+        let is_open = shelves.any(|(open, _)| Path::new(open.path()) == path);
+        (!is_open).then_some((list, folder.place))
+    }
+
+    pub(super) fn show_carry(&mut self, ui: &mut Ui, now: Instant) {
         let window = Rect::new(0., 0., self.size.w, self.size.h);
         let is_here = ui.pointer().is_some_and(|at| window.contains(at));
-        let own = ui.dragged().is_some() && is_here;
+        let dragged = ui.dragged().is_some();
+        let own = dragged && is_here && self.carry.hold.is_some();
         self.carry
             .over
             .take_if(|goal| ui.bounds(goal.node()).is_none());
-        let shows = own || self.carry.over.is_some();
+        let shows = own || !dragged && self.carry.over.is_some();
         if !shows && !std::mem::take(&mut self.carry.shown) {
             return;
         }
         self.carry.shown = shows;
+        self.carry.over.take_if(|_| !shows);
+        self.spring_open(ui, own, now);
         let taker = self.carry.over.as_ref();
         let taker = taker.and_then(|goal| self.taker(goal, own));
         let node = taker.as_ref().map(|taker| taker.node);
@@ -212,7 +258,7 @@ impl Window {
         let hold = self.carry.hold.as_ref().filter(|_| own);
         let words = hold.map(|hold| {
             let what = hold.files.words();
-            let moves = ui.modifiers().shift && self.pane.open().archive.is_none();
+            let moves = ui.modifiers().shift && !hold.packed;
             match &taker {
                 Some(to) if moves => {
                     tr!("Move {what} to {place}", what = what, place = to.label)

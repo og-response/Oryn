@@ -5,6 +5,7 @@ use crate::icons::Glyph;
 use crate::message::Message;
 use crate::saved::SavedAct;
 use crate::system::{MAC, WINDOWS};
+use crate::tags_dialog::TagEdit;
 use crate::view::Mode;
 
 pub(crate) struct Command {
@@ -467,6 +468,9 @@ pub(crate) const COMMANDS: &[Command] = &[
         &[],
         || Message::OpenOwnCommands,
     ),
+    command("EditTags", later!("Edit tags…"), Glyph::Tag, &[], || {
+        Message::EditTags(TagEdit::List)
+    }),
     command(
         "ClearFolderHistory",
         later!("Forget the folders that you use often"),

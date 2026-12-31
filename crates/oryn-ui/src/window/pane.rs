@@ -216,6 +216,12 @@ impl Pane {
         }
     }
 
+    pub fn tag_renamed(&mut self, from: &str, to: &str) {
+        for tab in &mut self.tabs {
+            tab.tag_renamed(from, to);
+        }
+    }
+
     /// Keeps how far the tab in front is scrolled.
     pub fn leave_tab(&mut self, ui: &Ui) {
         if self.shown {

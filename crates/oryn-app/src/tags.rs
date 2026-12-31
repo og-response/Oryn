@@ -1,7 +1,8 @@
-use std::path::PathBuf;
+use std::io;
+use std::path::{Path, PathBuf};
 
 use oryn_core::plain_error::plain_error;
-use oryn_core::tools::tag_defs::TagDefs;
+use oryn_core::tools::tag_defs::{TagDef, TagDefs};
 use oryn_core::tools::tags::Tags;
 use oryn_ui::Tag;
 use oryn_ui::host::{KeepTags, Tagged};
@@ -30,7 +31,7 @@ impl SavedTags {
             return Ok(T::default());
         };
         let changed = Tags::change(file, change);
-        let (_, done) = changed.map_err(|error| plain_error(&error.to_string()))?;
+        let (_, done) = changed.map_err(plain)?;
         Ok(done)
     }
 
@@ -51,6 +52,59 @@ impl SavedTags {
     }
 }
 
+impl SavedTags {
+    fn files(&self) -> Result<(&Path, &Path), String> {
+        let files = self.tags.as_deref().zip(self.defs.as_deref());
+        files.ok_or(tr!("There is no folder to keep them in").into())
+    }
+
+    fn change_both(
+        &self,
+        define: impl FnOnce(&mut TagDefs, &Tags) -> Result<(), String>,
+        carry: impl FnOnce(&mut Tags),
+    ) -> Result<oryn_ui::Tags, String> {
+        let (file, defs) = self.files()?;
+        let mut before = None;
+        let changed = Tags::change(file, |tags| {
+            let defined = TagDefs::change(defs, |defs| {
+                let old = defs.clone();
+                define(defs, tags)?;
+                Ok(old)
+            });
+            before = Some(defined.map_err(plain)??);
+            carry(tags);
+            Ok::<(), String>(())
+        });
+        match changed {
+            Ok((tags, done)) => done.map(|()| self.shown(&tags)),
+            Err(error) => {
+                if let Some(before) = before {
+                    let back = TagDefs::change(defs, |defs| {
+                        *defs = before;
+                        Ok(())
+                    });
+                    back.map_err(plain)??;
+                }
+                Err(plain(error))
+            }
+        }
+    }
+}
+
+fn plain(error: io::Error) -> String {
+    plain_error(&error.to_string())
+}
+
+fn define_lost(defs: &mut TagDefs, tags: &Tags, name: &str) {
+    let mut names = tags.files().flat_map(|(_, names)| names);
+    if defs.color(name).is_none() && names.any(|other| other == name) {
+        defs.list.push(TagDef {
+            name: name.into(),
+            color: GRAY,
+        });
+    }
+}
+
 impl KeepTags for SavedTags {
     fn read(&self) -> oryn_ui::Tags {
         let tags = self.tags.as_deref().map(Tags::load_from);
@@ -59,9 +113,41 @@ impl KeepTags for SavedTags {
 
     fn set(&self, files: &[PathBuf], tag: &str, on: bool) -> Result<oryn_ui::Tags, String> {
         let file = (self.tags.as_deref()).ok_or(tr!("There is no folder to keep them in"))?;
-        let changed = Tags::change(file, |tags| tags.set(files, tag, on));
-        let (tags, ()) = changed.map_err(|error| plain_error(&error.to_string()))?;
-        Ok(self.shown(&tags))
+        let changed = Tags::change(file, |tags| {
+            let there = !on || self.shown(tags).list().iter().any(|t| t.name == tag);
+            if there {
+                tags.set(files, tag, on);
+            }
+            there
+        });
+        match changed.map_err(plain)? {
+            (tags, true) => Ok(self.shown(&tags)),
+            _ => Err(tr!("No tag named \u{201c}{name}\u{201d}.", name = tag)),
+        }
+    }
+
+    fn put(&self, before: Option<&str>, tag: &Tag) -> Result<oryn_ui::Tags, String> {
+        let define = |defs: &mut TagDefs, tags: &Tags| {
+            let Some(old) = before else {
+                return defs.add(&tag.name, tag.color);
+            };
+            define_lost(defs, tags, old);
+            defs.recolor(old, tag.color)?;
+            defs.rename(old, &tag.name)
+        };
+        self.change_both(define, |tags| {
+            if let Some(old) = before {
+                tags.rename_tag(old, tag.name.trim());
+            }
+        })
+    }
+
+    fn remove(&self, name: &str) -> Result<oryn_ui::Tags, String> {
+        let define = |defs: &mut TagDefs, _: &Tags| {
+            defs.list.retain(|def| def.name != name);
+            Ok(())
+        };
+        self.change_both(define, |tags| tags.remove_tag(name))
     }
 
     fn go_along(&self, moves: &[(PathBuf, PathBuf)]) -> Result<Vec<Tagged>, String> {
@@ -132,6 +218,81 @@ mod tests {
         assert_eq!(now.expect("it is kept"), right);
     }
 
+    fn tag(name: &str, color: u32) -> Tag {
+        Tag {
+            name: name.into(),
+            color,
+        }
+    }
+
+    fn text(room: &Room, file: &str) -> String {
+        let text = std::fs::read_to_string(room.0.join(file)).expect("the file");
+        text.split_whitespace().collect()
+    }
+
+    #[test]
+    fn a_tag_that_is_changed_or_deleted_takes_its_files_along() {
+        let room = Room::new("edit-tags");
+        let (one, other) = (saved(&room), saved(&room));
+        one.put(None, &tag("Mine", 1)).expect("it is kept");
+        other.put(None, &tag("Theirs", 2)).expect("it is kept");
+        one.set(&["/a".into()], "Mine", true).expect("it is kept");
+        one.set(&["/a".into()], "Red", true).expect("it is kept");
+        let now = one.put(Some("Mine"), &tag("Ours", 3)).expect("it is kept");
+        assert_eq!(colors(&now)[7..], [("Ours", 3), ("Theirs", 2)]);
+        assert_eq!(text(&room, "tags.json"), r#"{"/a":["Ours","Red"]}"#);
+
+        let clash = one.put(Some("Ours"), &tag("theirs", 3));
+        assert!(clash.is_err_and(|why| why.contains("already exists")));
+        assert!(other.put(Some("Mine"), &tag("New", 3)).is_err());
+        let stale = other.set(&["/b".into()], "Mine", true);
+        assert_eq!(stale, Err("No tag named “Mine”.".into()));
+        assert_eq!(text(&room, "tags.json"), r#"{"/a":["Ours","Red"]}"#);
+
+        let now = other.remove("Ours").expect("it is kept");
+        assert_eq!(colors(&now)[7..], [("Theirs", 2)]);
+        assert_eq!(text(&room, "tags.json"), r#"{"/a":["Red"]}"#);
+    }
+
+    #[test]
+    fn a_tag_without_a_colour_can_be_given_one() {
+        let room = Room::new("lost-tag");
+        let saved = saved(&room);
+        std::fs::write(room.0.join("tags.json"), r#"{"/a":["Lost"]}"#).expect("a file");
+        let now = saved.put(Some("Lost"), &tag("Lost", 5));
+        assert_eq!(colors(&now.expect("it is kept")).last(), Some(&("Lost", 5)));
+        std::fs::write(room.0.join("tag_defs.json"), r#"{"list":[]}"#).expect("a file");
+        let now = saved.remove("Lost").expect("it is kept");
+        assert_eq!(colors(&now), []);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_change_that_the_files_cannot_take_leaves_the_tag_as_it_was() {
+        let room = Room::new("half-tag");
+        let saved = SavedTags {
+            tags: Some(room.0.join("tags").join("tags.json")),
+            defs: Some(room.0.join("tag_defs.json")),
+        };
+        saved.set(&["/a".into()], "Red", true).expect("it is kept");
+        let before = saved.read();
+        let folder = room.0.join("tags");
+        let held = |name: &str| {
+            saved.change_both(
+                |defs, _| defs.rename("Red", name),
+                |tags| {
+                    tags.rename_tag("Red", name);
+                    std::fs::rename(&folder, room.0.join("away")).expect("it goes");
+                    std::fs::write(&folder, "").expect("a file");
+                },
+            )
+        };
+        assert!(held("Hot").is_err());
+        std::fs::remove_file(&folder).expect("it goes");
+        std::fs::rename(room.0.join("away"), &folder).expect("it comes back");
+        assert_eq!(saved.read(), before);
+    }
+
     #[test]
     fn the_tags_go_along_with_their_files_one_move_after_the_other() {
         let room = Room::new("moved-tags");
@@ -174,6 +335,8 @@ mod tests {
         assert_eq!(nowhere.go_along(&moves), Ok(Vec::new()), "there are none");
         for saved in [nowhere, in_file] {
             assert!(saved.set(&["/a".into()], "Red", true).is_err());
+            assert!(saved.put(None, &tag("Mine", 1)).is_err());
+            assert!(saved.remove("Red").is_err());
             assert_eq!(saved.read().list().len(), 7);
         }
     }

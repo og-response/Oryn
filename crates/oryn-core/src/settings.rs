@@ -262,6 +262,21 @@ impl Settings {
         json_store::set(path, "confirmDelete", &on)
     }
 
+    pub fn save_verify_copies(path: &Path, on: bool) -> std::io::Result<()> {
+        json_store::set(path, "verifyCopies", &on)
+    }
+
+    pub fn save_speed_limit(path: &Path, limit: u32) -> std::io::Result<()> {
+        json_store::set(path, "speedLimit", &limit)
+    }
+
+    pub fn save_spring(path: &Path, delay: Option<Delay>) -> std::io::Result<()> {
+        if let Some(delay) = delay {
+            json_store::set(path, "springDelay", &delay)?;
+        }
+        json_store::set(path, "springLoading", &delay.is_some())
+    }
+
     pub fn save_sidebar_hidden(path: &Path, group: &str, hidden: bool) -> std::io::Result<()> {
         let mut groups = Self::load_from(path).sidebar_hidden;
         groups.retain(|known| known != group);

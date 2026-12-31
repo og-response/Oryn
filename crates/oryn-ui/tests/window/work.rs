@@ -2,8 +2,8 @@
 
 use organza::{AccessValue, EditCommand, Event, KeyModifiers, PointerButton, Role, point};
 use oryn_ui::{
-    Choice, Clash, Clashes, Facts, Mode, Outcome, Place, Selected, Trouble, Troubles, Unfinished,
-    Work,
+    Again, Choice, Clash, Clashes, Facts, Mode, Outcome, Phase, Place, Running, Selected, Trouble,
+    Troubles, Unfinished, Work,
 };
 
 use crate::stage::{COMMAND, SHIFT, Stage, folder};
@@ -827,4 +827,117 @@ fn what_is_done_beside_a_copy_is_told_with_it_and_can_be_undone() {
     assert_eq!(stage.window.next_work(), Some(Work::Undo(Some(7))));
     assert!(stage.has_text("Copying 2 items, 46%"), "it is read by now");
     assert!(stage.node(Role::Button, "Undo").is_none());
+}
+
+#[test]
+fn work_can_be_paused_and_goes_on() {
+    let mut stage = Stage::new(Mode::List);
+    let shows = |stage: &Stage, label| stage.node(Role::Button, label).is_some();
+    stage.window.working(&mut stage.ui, "Copying 2 items, 45%");
+    stage.frame();
+    assert!(!shows(&stage, "Continue"));
+    stage.click("Pause");
+    assert_eq!(stage.window.next_work(), Some(Work::Pause(true)));
+    stage
+        .window
+        .paused(&mut stage.ui, "Paused: Copying 2 items, 45%");
+    stage.frame();
+    assert!(shows(&stage, "Stop") && !shows(&stage, "Pause"));
+    stage.click("Continue");
+    assert_eq!(stage.window.next_work(), Some(Work::Pause(false)));
+}
+
+#[test]
+fn what_failed_can_be_tried_again_once() {
+    let mut stage = Stage::new(Mode::List);
+    let again = Again {
+        files: vec!["/home/b.txt".into()],
+        to: "/home/Work".into(),
+        moves: true,
+    };
+    let outcome = Outcome {
+        words: "Nothing moved. b.txt: the disk is full".into(),
+        again: Some(again.clone()),
+        ..Outcome::default()
+    };
+    stage.window.worked(&mut stage.ui, outcome);
+    stage.settle();
+    stage.click("Try again");
+    assert_eq!(stage.window.next_work(), Some(Work::Again(again)));
+    stage.settle();
+    assert!(stage.node(Role::Button, "Try again").is_none());
+}
+
+#[test]
+fn all_works_are_in_a_list_where_each_can_be_paused_and_stopped() {
+    let mut stage = Stage::new(Mode::List);
+    let running = |job, words: &str, stage| Running {
+        job,
+        words: words.into(),
+        files: "x.txt".into(),
+        stage,
+    };
+    let mut works = vec![
+        running(3, "Copying 2 items to Work, 45%", Phase::Runs),
+        running(4, "Moving b.txt", Phase::Waits),
+    ];
+    stage.window.working(&mut stage.ui, "Copying 2 items, 45%");
+    stage.window.set_works(&mut stage.ui, works[..1].to_vec());
+    stage.frame();
+    assert!(stage.node(Role::Button, "Show all").is_none());
+    stage.window.set_works(&mut stage.ui, works.clone());
+    stage.frame();
+    stage.click("Show all");
+    assert_eq!(dialog(&stage).as_deref(), Some("Work on files"));
+    assert!(stage.has_text("Moving b.txt") && stage.has_text("x.txt. Waiting"));
+    let press = |stage: &mut Stage, label: &str, last: bool| {
+        let mut tree = stage.ui.access_tree();
+        let list = tree.iter().find(|n| n.label == "Moving b.txt");
+        let top = list.map_or(0., |n| n.bounds.y - 200.);
+        tree.retain(|n| n.role == Role::Button && n.label == label && n.bounds.y > top);
+        tree.retain(|n| n.bounds.y < 700.);
+        let node = if last {
+            tree.pop()
+        } else {
+            tree.into_iter().next()
+        };
+        stage.click_at(node.expect("the button").bounds.center());
+        stage.window.next_work()
+    };
+    let paused = press(&mut stage, "Pause", false);
+    assert_eq!(paused, Some(Work::PauseWork(3, true)));
+    works[0].stage = Phase::Paused;
+    stage.window.set_works(&mut stage.ui, works.clone());
+    stage.frame();
+    assert!(stage.has_text("x.txt. Paused"));
+    let goes_on = press(&mut stage, "Continue", false);
+    assert_eq!(goes_on, Some(Work::PauseWork(3, false)));
+    assert_eq!(press(&mut stage, "Stop", true), Some(Work::StopWork(4)));
+    stage.window.set_works(&mut stage.ui, works[..1].to_vec());
+    stage.frame();
+    assert!(!stage.has_text("Moving b.txt") && dialog(&stage).is_some());
+    stage.window.set_works(&mut stage.ui, Vec::new());
+    stage.frame();
+    assert_eq!(dialog(&stage), None);
+}
+
+#[test]
+fn a_question_comes_in_place_of_the_list_of_works() {
+    let mut stage = Stage::new(Mode::List);
+    let works = [1, 2].map(|job| Running {
+        job,
+        words: format!("Copying {job}"),
+        files: String::new(),
+        stage: Phase::Waits,
+    });
+    stage.window.working(&mut stage.ui, "Copying");
+    stage.window.set_works(&mut stage.ui, works.to_vec());
+    stage.frame();
+    stage.click("Show all");
+    stage.key("escape");
+    assert_eq!(dialog(&stage), None);
+    stage.click("Show all");
+    stage.window.ask(&mut stage.ui, clashes());
+    stage.frame();
+    assert!(dialog(&stage).is_some_and(|label| label != "Work on files"));
 }

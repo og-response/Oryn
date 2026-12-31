@@ -3,17 +3,27 @@ use std::sync::mpsc::Receiver;
 
 use super::super::tests::{Room, to_trash};
 use super::*;
-use crate::Change;
+use crate::{Change, Remake};
 
 fn worker(permit: Option<Permit>) -> (Worker, Receiver<News>) {
+    worker_that_tells(permit, |said| !matches!(said, News::Works(_)))
+}
+
+fn worker_that_tells(permit: Option<Permit>, keeps: fn(&News) -> bool) -> (Worker, Receiver<News>) {
     let (news, told) = channel();
-    let means = Means {
-        permit,
-        ..Means::default()
-    };
-    let mut worker = Worker::start(None, means, move |said| {
-        let _ = news.send(said);
-    });
+    let mut worker = Worker::start(
+        None,
+        Tools {
+            permit,
+            ..Tools::default()
+        },
+        Arc::default(),
+        move |said| {
+            if keeps(&said) {
+                let _ = news.send(said);
+            }
+        },
+    );
     let crew = Arc::get_mut(&mut worker.crew).expect("nothing runs yet");
     crew.trash = to_trash;
     (worker, told)
@@ -129,7 +139,7 @@ fn a_stop_ends_the_work_that_is_shown_and_no_other() {
     let change = |name| Task::Permit(room.paths(&[name]), Change::default());
     let shown = |told: &Receiver<News>| loop {
         match told.recv_timeout(Duration::from_secs(20)).expect("news") {
-            News::Working { job, words } if words.ends_with("1 more to do") => return job,
+            News::Working { job, words, .. } if words.ends_with("1 more to do") => return job,
             _ => {}
         }
     };
@@ -168,6 +178,7 @@ fn the_board_shows_the_oldest_work_and_says_the_same_only_once() {
     let working = |job, words: &str| News::Working {
         job,
         words: words.into(),
+        paused: false,
     };
     board.show(2, "B".into(), 0);
     board.show(1, "A".into(), 1);
@@ -241,4 +252,115 @@ fn work_without_a_thread_is_told_unless_another_thread_can_take_it() {
     assert!(!worker.is_busy());
     worker.ask(make(&room, "c"));
     assert_eq!(done(&told), "Made the folder c");
+}
+
+#[test]
+fn a_paused_copy_waits_and_lets_others_on_the_disk_go() {
+    let (go, waits) = channel::<()>();
+    let waits = Mutex::new(waits);
+    let permit: Permit = Arc::new(move |file: &Path, _, told: &mut crate::host::Permitted| {
+        let _ = locked(&waits).recv_timeout(Duration::from_secs(20));
+        while told(file, None) {
+            thread::sleep(Duration::from_millis(5));
+        }
+    });
+    let (worker, told) = worker(Some(permit));
+    let room = Room::new(&["a"]);
+    worker.pause(7, true);
+    worker.ask(Task::Permit(room.paths(&["a"]), Change::default()));
+    go.send(()).expect("it listens");
+    let next = || match told.recv_timeout(Duration::from_secs(20)).expect("news") {
+        News::Working { words, paused, .. } => (words, paused),
+        other => panic!("{other:?}"),
+    };
+    assert!(!next().1);
+    worker.pause(1, true);
+    let mut said = next();
+    while !said.1 {
+        said = next();
+    }
+    assert!(said.0.starts_with("Paused: "), "{}", said.0);
+    worker.pause(1, false);
+    assert!(!next().1);
+    worker.pause(1, true);
+    worker.stop(1);
+    assert!(matches!(answer(&told), News::Done(_)));
+    worker.close();
+}
+
+#[test]
+fn several_works_are_listed_and_one_that_waits_can_be_left_out() {
+    let (worker, told) = worker_that_tells(None, |said| matches!(said, News::Works(_)));
+    let busy = worker.crew.queue.join(true).0;
+    let turn = worker.crew.queue.turn(busy, Arc::default());
+    let room = Room::new(&["a", "b", "to/"]);
+    turn.claim(Reach::of(&room.put(&["a"], "to", false)));
+    worker.ask(room.put(&["a"], "to", false));
+    worker.ask(room.put(&["a", "b"], "to", true));
+    let next = || match told.recv_timeout(Duration::from_secs(20)).expect("news") {
+        News::Works(list) => list,
+        other => panic!("{other:?}"),
+    };
+    let row = |job, words: &str, files: &str| Running {
+        job,
+        words: words.into(),
+        files: files.into(),
+        stage: Phase::Waits,
+    };
+    let (first, second) = (
+        row(2, "Copying 1 item to to", "a"),
+        row(3, "Moving 2 items to to", "a, …"),
+    );
+    assert_eq!(next(), [first, second.clone()]);
+    worker.stop(2);
+    assert_eq!(next(), [second]);
+    worker.stop(3);
+    assert_eq!(next(), []);
+    drop(turn);
+    worker.close();
+    assert_eq!(room.all(), ["a", "b", "to/"]);
+}
+
+#[test]
+fn every_work_has_words_for_the_list() {
+    let files = |count| vec![PathBuf::from("/x/a"); count];
+    let to = PathBuf::from("/x");
+    for (task, words) in [
+        (Task::Extract(files(2)), "Extracting 2 items"),
+        (
+            Task::Split {
+                file: "/x/a".into(),
+                size: 1,
+            },
+            "Splitting a",
+        ),
+        (Task::Join("/x/a".into()), "Joining a"),
+        (
+            Task::Remake(vec!["/x/a.png".into()], Remake::default()),
+            "Making 1 picture",
+        ),
+        (Task::TrashSpares(vec![]), "Moving 0 items to the"),
+        (Task::Trash(files(1)), "Moving 1 item to the"),
+        (Task::Sync(vec![]), "Syncing 0 items"),
+        (Task::Rewrite(vec![]), "Replacing text in 0 files"),
+        (Task::Undo(None), "Undoing"),
+        (
+            Task::NewFolder {
+                folder: to.clone(),
+                name: "New".into(),
+            },
+            "Making New",
+        ),
+        (
+            Task::Rename {
+                folder: to,
+                names: vec![],
+            },
+            "Renaming 0 items",
+        ),
+        (Task::Delete(files(1)), "Deleting 1 item"),
+        (Task::Permit(files(1), Change::default()), "Changing 1 item"),
+    ] {
+        assert!(task.words().starts_with(words), "{}", task.words());
+    }
 }
