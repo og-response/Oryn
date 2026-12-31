@@ -6,7 +6,7 @@ use organza_files::FileId;
 
 use super::past::Step;
 use super::seal::Turn;
-use super::{Task, archives, aside_in};
+use super::{Task, archives, aside_in, link};
 use crate::Spares;
 use crate::parts::{joined, needed};
 use crate::remake::new_name;
@@ -90,6 +90,14 @@ impl Reach {
                 adds: Paths::of([folder.join(name).as_path()]),
                 ..Reach::default()
             },
+            Task::Link(files) => {
+                let new: Vec<_> = files.iter().map(|file| link::beside(file, 1)).collect();
+                Reach {
+                    reads: all(files),
+                    adds: all(&new),
+                    ..Reach::default()
+                }
+            }
             Task::Gather { files, name } => {
                 let new = files.first().and_then(|file| file.parent());
                 let new = new.map(|folder| folder.join(name));

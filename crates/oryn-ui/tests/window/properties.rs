@@ -1,10 +1,13 @@
 //! Properties of the selected files.
 
+use std::path::Path;
 use std::sync::atomic::Ordering;
 
-use organza::{AccessValue, EditCommand, KeyModifiers, Role};
+use organza::{AccessValue, EditCommand, KeyModifiers, PointerButton, Role};
 use organza_files::{Entry, ListingBuilder};
-use oryn_ui::{Change, ExamineRequest, HIDDEN, Mode, READ_ONLY, Rights, RightsKind, Traits, Work};
+use oryn_ui::{
+    Change, ExamineRequest, FoundPath, HIDDEN, Mode, READ_ONLY, Rights, RightsKind, Traits, Work,
+};
 
 use crate::stage::{COMMAND, Stage, folder};
 
@@ -494,4 +497,43 @@ fn a_change_stays_while_folders_are_counted_and_can_be_cancelled() {
     assert_eq!(stage.mode(), "rwxr-x--x");
     stage.click("Cancel");
     assert_eq!((stage.dialog(), stage.window.next_work()), (None, None));
+}
+
+#[test]
+fn a_link_is_followed_to_what_it_leads_to() {
+    let mut stage = with_a_link();
+    stage.click("a.txt");
+    assert_eq!(stage.window.next_work(), None);
+    let show = |stage: &mut Stage| {
+        let at = stage.middle("link");
+        stage.press_with(PointerButton::Secondary, at);
+        let item = stage.node(Role::MenuItem, "Show what the link leads to");
+        stage.click_at(item.expect("the item").bounds.center());
+        match stage.window.next_work() {
+            Some(Work::FindTarget { ticket, link }) => {
+                assert_eq!(link, Path::new("/links").join("link"));
+                ticket
+            }
+            work => panic!("it does not look: {work:?}"),
+        }
+    };
+    let ticket = show(&mut stage);
+    let why = "What the link leads to is not there.";
+    stage.window.found(&mut stage.ui, ticket, Err(why.into()));
+    stage.frame();
+    assert!(stage.has_text(why));
+    let ticket = show(&mut stage);
+    let found = || {
+        Ok(FoundPath {
+            folder: "/home".into(),
+            file: Some("b.txt".into()),
+        })
+    };
+    stage.window.found(&mut stage.ui, ticket - 1, found());
+    stage.settle();
+    assert_eq!(stage.window.path(), Some("/links"), "it is an old answer");
+    stage.window.found(&mut stage.ui, ticket, found());
+    stage.settle();
+    assert_eq!(stage.window.path(), Some("/home"));
+    assert_eq!(stage.selected(), ["b.txt"]);
 }

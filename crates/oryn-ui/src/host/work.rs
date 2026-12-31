@@ -30,6 +30,8 @@ mod deed;
 mod delete;
 #[path = "fresh.rs"]
 mod fresh;
+#[path = "link.rs"]
+mod link;
 #[path = "pace.rs"]
 pub mod pace;
 #[path = "parts.rs"]
@@ -79,6 +81,7 @@ pub enum Task {
         folder: PathBuf,
         name: String,
     },
+    Link(Vec<PathBuf>),
     NewFile {
         folder: PathBuf,
         name: String,
@@ -138,6 +141,7 @@ impl Task {
             | Task::Encrypt { files, .. }
             | Task::Decrypt { files, .. }
             | Task::Remake(files, _)
+            | Task::Link(files)
             | Task::Gather { files, .. }
             | Task::Trash(files)
             | Task::Delete(files)
@@ -166,6 +170,7 @@ impl Task {
             Task::Decrypt { files, .. } => Deed::Decrypt.doing(files.len()),
             Task::Split { file, .. } => tr!("Splitting {name}", name = name_of(file)),
             Task::Join(file) => tr!("Joining {name}", name = name_of(file)),
+            Task::Link(files) => Deed::Link.doing(files.len()),
             Task::Remake(files, _) => Deed::Remake.doing(files.len()),
             Task::Trash(files) => Deed::Throw.doing(files.len()),
             Task::TrashSpares(spares) => Deed::Throw.doing(spares.len()),
@@ -343,6 +348,7 @@ impl Desk {
         match task {
             Task::Put { files, to, moves } => self.put(files, &to, moves),
             Task::NewFolder { folder, name } => self.new_folder(&folder, &name),
+            Task::Link(files) => self.link(&files),
             Task::NewFile { folder, name } => self.new_file(&folder, &name),
             Task::Gather { files, name } => self.gather(&files, &name),
             Task::Rename { folder, names } => self.rename(&folder, names),

@@ -139,6 +139,8 @@ pub(crate) enum Message {
     CopyPath(PathForm),
     Gather,
     Duplicate,
+    MakeLinks,
+    ShowTarget,
     Rename,
     /// Hold the selected files for Paste, which moves them if `moves`.
     Copy {
@@ -291,6 +293,7 @@ impl Message {
                 | Message::NewFile
                 | Message::Gather
                 | Message::Duplicate
+                | Message::MakeLinks
                 | Message::Rename
                 | Message::Copy { .. }
                 | Message::Paste { .. }
@@ -322,6 +325,7 @@ impl Message {
             Message::CompareFiles | Message::OpenSearch | Message::CopyPath(_) => false,
             Message::Checksums | Message::FindDuplicates | Message::FindEmptyFolders => false,
             Message::DiskSpace | Message::CountFolders | Message::CompareFolders => false,
+            Message::ShowTarget => false,
             Message::ReplaceText | Message::OpenGit | Message::OpenHistory => false,
             other => !other.changes_files(),
         }

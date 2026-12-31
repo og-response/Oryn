@@ -668,6 +668,8 @@ pub fn is_harmless(work: &Work) -> bool {
         | Work::Send { .. }
         | Work::NewFolder { .. }
         | Work::NewFile { .. }
+        | Work::Link(_)
+        | Work::FindTarget { .. }
         | Work::Gather { .. }
         | Work::Rename { .. }
         | Work::Extract(_)

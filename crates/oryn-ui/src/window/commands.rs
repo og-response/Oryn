@@ -47,6 +47,8 @@ impl Window {
                     && (count > 0 || open.is_folder())
                     && (!relative || self.beside_folder().is_some())
             }
+            Message::MakeLinks => count > 0,
+            Message::ShowTarget => jobs::single_link(open).is_some(),
             Message::Duplicate | Message::Gather => count > 0 && !open.selected().folder.is_empty(),
             Message::Extract => jobs::are_archives(open),
             Message::Decrypt => jobs::are_sealed(open),

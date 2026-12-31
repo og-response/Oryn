@@ -1216,6 +1216,14 @@ msgid "Copy the path from the folder of the other pane"
 msgstr "Скопировать путь от папки в другой панели"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Make a link"
+msgstr "Создать ссылку"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show what the link leads to"
+msgstr "Показать, куда ведёт ссылка"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "Move to Recycle Bin"
 msgstr "Переместить в Корзину"
 
@@ -2120,6 +2128,10 @@ msgid "There is no such folder or file."
 msgstr "Такой папки или файла нет."
 
 #: crates/oryn-ui/src/host/browser.rs
+msgid "What the link leads to is not there."
+msgstr "Того, куда ведёт ссылка, нет на месте."
+
+#: crates/oryn-ui/src/host/browser.rs
 msgid "Write the whole path, such as C:\\Work."
 msgstr "Напишите полный путь, например C:\\Work."
 
@@ -2211,6 +2223,13 @@ msgstr[1] "Делаю {count} картинки"
 msgstr[2] "Делаю {count} картинок"
 
 #: crates/oryn-ui/src/host/deed.rs
+msgid "Making {count} link"
+msgid_plural "Making {count} links"
+msgstr[0] "Создание {count} ссылки"
+msgstr[1] "Создание {count} ссылок"
+msgstr[2] "Создание {count} ссылок"
+
+#: crates/oryn-ui/src/host/deed.rs
 msgid "Undoing"
 msgstr "Отмена действия"
 
@@ -2245,6 +2264,10 @@ msgstr "Ничего не заменено"
 #: crates/oryn-ui/src/host/deed.rs
 msgid "No picture was made"
 msgstr "Ни одной картинки не сделано"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "No link was made"
+msgstr "Ни одной ссылки не создано"
 
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Nothing undone"
@@ -2321,6 +2344,13 @@ msgstr[1] "Сделано {count} картинки"
 msgstr[2] "Сделано {count} картинок"
 
 #: crates/oryn-ui/src/host/deed.rs
+msgid "Made {count} link"
+msgid_plural "Made {count} links"
+msgstr[0] "Создана {count} ссылка"
+msgstr[1] "Создано {count} ссылки"
+msgstr[2] "Создано {count} ссылок"
+
+#: crates/oryn-ui/src/host/deed.rs
 msgid "Undone {count} item"
 msgid_plural "Undone {count} items"
 msgstr[0] "Отменено для {count} объекта"
@@ -2391,6 +2421,13 @@ msgstr[1] "Сделано {done} из {count} картинок"
 msgstr[2] "Сделано {done} из {count} картинок"
 
 #: crates/oryn-ui/src/host/deed.rs
+msgid "Made {done} of {count} link"
+msgid_plural "Made {done} of {count} links"
+msgstr[0] "Создано {done} из {count} ссылки"
+msgstr[1] "Создано {done} из {count} ссылок"
+msgstr[2] "Создано {done} из {count} ссылок"
+
+#: crates/oryn-ui/src/host/deed.rs
 msgid "Undone {done} of {count} item"
 msgid_plural "Undone {done} of {count} items"
 msgstr[0] "Отменено для {done} из {count} объекта"
@@ -2447,6 +2484,14 @@ msgstr "Создан файл «{name}»"
 #: crates/oryn-ui/src/host/fresh.rs
 msgid "Cannot make {name}: {why}"
 msgstr "Не удалось создать «{name}»: {why}"
+
+#: crates/oryn-ui/src/host/link.rs
+msgid "{name} link"
+msgstr "{name} — ссылка"
+
+#: crates/oryn-ui/src/host/link.rs
+msgid "Windows makes links only in Developer Mode or for an administrator"
+msgstr "Windows создаёт ссылки только в режиме разработчика или от имени администратора"
 
 #: crates/oryn-ui/src/host/own.rs
 msgid "The shortcuts stay as they were. {why}"

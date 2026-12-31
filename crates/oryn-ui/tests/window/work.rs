@@ -475,6 +475,18 @@ fn a_duplicate_is_a_copy_into_the_same_folder() {
 }
 
 #[test]
+fn links_are_made_from_the_list_of_commands() {
+    let mut stage = Stage::new(Mode::List);
+    stage.click("b.txt");
+    stage.key_with("p", COMMAND);
+    stage.type_text("make a link");
+    stage.key("enter");
+    let right = Work::Link(selected("/home", &["b.txt"]));
+    let mut works = std::iter::from_fn(|| stage.window.next_work());
+    assert!(works.any(|work| work == right));
+}
+
+#[test]
 fn selected_files_go_into_a_new_folder_named_after_what_they_share() {
     let mut stage = Stage::new(Mode::List);
     stage.change("/home", |names| {

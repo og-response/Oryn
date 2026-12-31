@@ -349,6 +349,7 @@ fn every_work_has_words_for_the_list() {
             "Splitting a",
         ),
         (Task::Join("/x/a".into()), "Joining a"),
+        (Task::Link(files(1)), "Making 1 link"),
         (
             Task::NewFile {
                 folder: to.clone(),

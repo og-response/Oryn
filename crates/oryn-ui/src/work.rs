@@ -170,6 +170,11 @@ pub enum Work {
         folder: String,
         name: String,
     },
+    Link(Selected),
+    FindTarget {
+        ticket: u32,
+        link: PathBuf,
+    },
     NewFile {
         folder: String,
         name: String,
@@ -282,6 +287,8 @@ impl Work {
             Work::Encrypt { files, .. } | Work::Decrypt { files, .. } => files.is_whole(),
             Work::Permit { files, .. } | Work::Remake { files, .. } => files.is_whole(),
             Work::Copy { files, .. } | Work::Tag { files, .. } => files.is_whole(),
+            Work::Link(files) => files.is_whole(),
+            Work::FindTarget { link, .. } => link.is_absolute(),
             Work::Gather { files, .. } => files.is_whole(),
             Work::Send { files, to, .. } => files.is_whole() && to.is_absolute(),
             Work::Put { files, to, .. } => {

@@ -1231,6 +1231,31 @@ fn a_path_is_taken_as_it_is_typed_and_else_without_what_is_around_it() {
     let _ = std::fs::remove_dir_all(root);
 }
 
+#[cfg(unix)]
+#[test]
+fn a_link_leads_to_a_place_that_is_there() {
+    let (root, [one, two]) = folders("target", ["one", "one/two"]);
+    let real = organza_files::real_path(Path::new(&one)).expect("it is there");
+    let link = |name: &str, to: &str| {
+        let at = root.join(name);
+        std::os::unix::fs::symlink(to, &at).expect("a link");
+        target_of(&at).map(|found| (found.folder, found.file))
+    };
+    let right = Ok((real.clone(), Some("two".to_string())));
+    assert_eq!(link("whole", &two), right);
+    assert_eq!(link("short", "one/two"), right);
+    assert_eq!(link("around", "one/two/../two"), right);
+    let above = real
+        .parent()
+        .map(|above| (above.into(), Some("one".into())));
+    assert_eq!(link("up", "one/two/.."), above.ok_or_else(String::new));
+    assert_eq!(link("disk", "/"), Ok(("/".into(), None)));
+    let why = link("broken", "gone").expect_err("it leads nowhere");
+    assert_eq!(why, "What the link leads to is not there.");
+    assert!(target_of(Path::new(&two)).is_err(), "it is no link");
+    let _ = std::fs::remove_dir_all(root);
+}
+
 /// The folder that is shown for `path`, and the file that is selected in it.
 fn find_shown(path: &str) -> Result<(PathBuf, Option<String>), String> {
     find(path, |path| shown_at(path, None)).map(|found| (found.folder, found.file))

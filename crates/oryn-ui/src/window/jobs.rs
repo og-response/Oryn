@@ -2,7 +2,7 @@
 //! host for it and shows how it goes.
 
 use std::borrow::Cow;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use organza::{NodeId, Ui};
 use oryn_words::{later, tr, translated};
@@ -64,6 +64,7 @@ pub(super) struct Jobs {
     /// The number of the last folder that the host was to look for, or of the
     /// last search.
     pub ticket: u32,
+    pub target: Option<u32>,
     pub runs: Option<(u32, KnownSearch)>,
     /// A question of the host that waits for the dialog to close.
     clashes: Option<Clashes>,
@@ -312,6 +313,8 @@ impl Window {
             Message::NewFolder => return self.name_new(ui, NameDialog::new_folder),
             Message::NewFile => return self.name_new(ui, NameDialog::new_file),
             Message::CopyPath(form) => return self.copy_path(ui, form),
+            Message::MakeLinks if some => Work::Link(open.selected()),
+            Message::ShowTarget => return self.ask_target(ui),
             Message::Gather if some => return self.name_gathering(ui),
             Message::Duplicate if some => {
                 let files = open.selected();
@@ -565,6 +568,32 @@ impl Window {
         self.show_status(ui);
     }
 
+    fn ask_target(&mut self, ui: &mut Ui) {
+        let Some(link) = single_link(self.pane.open()) else {
+            return;
+        };
+        self.jobs.ticket += 1;
+        self.jobs.target = Some(self.jobs.ticket);
+        self.jobs.ask(Work::FindTarget {
+            ticket: self.jobs.ticket,
+            link,
+        });
+        self.show_status(ui);
+    }
+
+    fn found_target(&mut self, ui: &mut Ui, ticket: u32, found: &Result<FoundPath, String>) {
+        if self.jobs.target.take_if(|own| *own == ticket).is_none() {
+            return;
+        }
+        match found {
+            Ok(found) => self.open_found(ui, found),
+            Err(why) => {
+                self.jobs.tell(why.clone());
+                self.show_status(ui);
+            }
+        }
+    }
+
     fn name_gathering(&mut self, ui: &mut Ui) {
         let open = self.pane.open();
         let files = open.selected();
@@ -692,6 +721,7 @@ impl Window {
         self.found_path(ui, ticket, &found);
         self.found_in_palette(ui, ticket, &found);
         self.found_in_utility(ui, ticket, &found);
+        self.found_target(ui, ticket, &found);
         if let Some(Dialog::Send(dialog)) = &mut self.jobs.dialog
             && let Some(work) = dialog.found(ui, ticket, found)
         {
@@ -868,6 +898,12 @@ impl Window {
 /// Whether files can be put into the folder.
 pub(super) fn can_change(open: &Open) -> bool {
     open.is_here() && open.gone.is_none() && open.takes_files()
+}
+
+pub(super) fn single_link(open: &Open) -> Option<PathBuf> {
+    let entry = open.selection.single()?;
+    let is_link = open.archive.is_none() && open.entries.get(entry as usize).link;
+    is_link.then(|| open.place_of(entry).path())
 }
 
 pub(super) fn are_archives(open: &Open) -> bool {

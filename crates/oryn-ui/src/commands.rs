@@ -199,6 +199,20 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::CopyPath(PathForm::FromOther),
     ),
     command(
+        "MakeLink",
+        later!("Make a link"),
+        Glyph::Forward,
+        &[],
+        || Message::MakeLinks,
+    ),
+    command(
+        "ShowLinkTarget",
+        later!("Show what the link leads to"),
+        Glyph::Forward,
+        &[],
+        || Message::ShowTarget,
+    ),
+    command(
         "DeleteItems",
         if WINDOWS {
             later!("Move to Recycle Bin")

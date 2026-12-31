@@ -15,6 +15,7 @@ pub(crate) struct FilesState {
     pub favourite: Option<bool>,
     pub two: bool,
     pub several: bool,
+    pub leads: bool,
     pub archives: bool,
     pub sealed: bool,
     pub history: bool,
@@ -57,6 +58,13 @@ pub(crate) fn files(kit: &Kit, state: FilesState) -> Menu {
     let menu = match state.tags {
         Some(at) => menu.item(item(tr!("Tags…"), Message::OpenTags(at))),
         None => menu,
+    };
+    let menu = match state.leads {
+        true => menu.item(item(
+            tr!("Show what the link leads to"),
+            Message::ShowTarget,
+        )),
+        false => menu,
     };
     let menu = match state.favourite {
         Some(on) => menu.item(favourite_item(kit, on, None)),
@@ -284,6 +292,7 @@ mod tests {
             favourite: Some(false),
             two: true,
             several: true,
+            leads: true,
             archives: true,
             sealed: false,
             history: true,
