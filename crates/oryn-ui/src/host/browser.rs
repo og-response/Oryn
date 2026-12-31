@@ -25,8 +25,8 @@ use super::search::Running;
 use super::tagged::tagged;
 use super::work::{News, Task, Worker, why};
 use super::{
-    Compare, Examine, Find, FindComparers, KeepPictures, KeepTags, Look, Newer, Permit, Pin, Read,
-    Set, Start, note,
+    Archives, Compare, Examine, Find, FindComparers, KeepPictures, KeepTags, Look, Newer, Permit,
+    Pin, Read, Set, Start, note,
 };
 
 const READS: usize = 2;
@@ -141,6 +141,7 @@ pub struct Browser {
     pub permit: Option<Permit>,
     pub tags: Option<Arc<dyn KeepTags>>,
     pub pictures: Option<Arc<dyn KeepPictures>>,
+    pub archives: Option<Arc<dyn Archives>>,
     tags_asked: u32,
     tags_shown: u32,
     tags_used: Vec<Tag>,
@@ -192,6 +193,7 @@ impl Browser {
             permit: None,
             tags: None,
             pictures: None,
+            archives: None,
             tags_asked: 0,
             tags_shown: 0,
             tags_used: Vec::new(),
@@ -226,6 +228,7 @@ impl Browser {
         self.permit = start.permit;
         self.tags = start.tags;
         self.pictures = start.pictures;
+        self.archives = start.archives;
         self.find = start.find;
         self.show_settings(ui, start.settings);
         if let Some(look) = start.updates {
@@ -426,6 +429,16 @@ impl Browser {
                 folder: folder.into(),
                 names,
             },
+            Work::Extract(files) => Task::Extract(files.paths()),
+            Work::Compress {
+                files,
+                name,
+                packing,
+            } => Task::Compress {
+                files: files.paths(),
+                name,
+                packing,
+            },
             Work::Trash(files) => Task::Trash(files.paths()),
             Work::Delete(files) => Task::Delete(files.paths()),
             Work::Permit { files, change } => Task::Permit(files.paths(), change),
@@ -533,10 +546,11 @@ impl Browser {
 
     fn start(&mut self, task: Task) {
         let (outbox, notes) = (&self.outbox, &self.notes);
-        let (permit, tags) = (&self.permit, &self.tags);
+        let (permit, tags, archives) = (&self.permit, &self.tags, &self.archives);
         let worker = self.worker.get_or_insert_with(|| {
             let outbox = outbox.clone();
-            Worker::start(notes.clone(), permit.clone(), tags.clone(), move |news| {
+            let (permit, tags, archives) = (permit.clone(), tags.clone(), archives.clone());
+            Worker::start(notes.clone(), permit, tags, archives, move |news| {
                 outbox.send(Answer::Work(news));
             })
         });

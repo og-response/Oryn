@@ -1027,7 +1027,8 @@ impl Window {
         } else if count > 0 {
             let two = self.two_files().is_some();
             let tags = (!self.tags.list().is_empty()).then_some(at);
-            menus::files(&kit.inbox, folder.as_ref().map(favourite), two, tags)
+            let folder = folder.as_ref().map(favourite);
+            menus::files(&kit.inbox, folder, two, jobs::are_archives(open), tags)
         } else {
             let favourite = open
                 .is_folder()

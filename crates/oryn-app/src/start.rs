@@ -7,12 +7,14 @@ use oryn_core::compare::{Comparer, Places, Program, check_command, same_content}
 use oryn_core::favorites::Favorites;
 use oryn_core::plain_error::plain_error;
 use oryn_core::saved_searches::SavedSearch;
+use oryn_core::services::origin::SystemMark;
 use oryn_core::settings::{Settings, ToolbarPlace};
 use oryn_core::tools::find::{self, FindQuery, Finder};
 use oryn_core::update::{Plan, Release};
 use oryn_ui::host::{self, Hunt, KeepPictures, Look, Newer, Start};
 use oryn_ui::{Hit, Search, Searched, Setting};
 
+use crate::archives::DiskArchives;
 use crate::pictures::SavedPictures;
 use crate::properties::{examine, permit};
 use crate::read::read;
@@ -54,6 +56,7 @@ fn start(settings: Settings, can_look: bool) -> Start {
         permit: Some(Arc::new(permit)),
         tags: Some(Arc::new(SavedTags::here())),
         pictures: SavedPictures::here().map(|kept| Arc::new(kept) as Arc<dyn KeepPictures>),
+        archives: Some(Arc::new(DiskArchives::new(SystemMark))),
         ..Start::default()
     }
 }

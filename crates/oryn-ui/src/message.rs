@@ -12,6 +12,7 @@ use organza_files::SortKey;
 use crate::carry::Goal;
 use crate::contents::Way;
 use crate::folder::Place;
+use crate::pack::{Format, Level};
 use crate::rename::Letters;
 use crate::search::Flag;
 use crate::settings::{Comparer, ToolbarPlace};
@@ -131,6 +132,11 @@ pub(crate) enum Message {
     Send {
         moves: bool,
     },
+    Extract,
+    Compress,
+    CompressAs,
+    PackFormat(Format),
+    PackLevel(Level),
     Trash,
     /// Show what the selected files are.
     Properties,
@@ -227,6 +233,9 @@ impl Message {
                 | Message::Copy { .. }
                 | Message::Paste { .. }
                 | Message::Send { .. }
+                | Message::Extract
+                | Message::Compress
+                | Message::CompressAs
                 | Message::Trash
                 | Message::Delete
                 | Message::Properties

@@ -1,3 +1,6 @@
+#[path = "common/relay.rs"]
+mod relay;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -9,6 +12,7 @@ use oryn_core::services::remote::ops;
 use oryn_core::services::remote::profile::{Protocol, RemoteProfile};
 use oryn_core::services::remote::session::RemoteSession;
 use oryn_core::services::remote::transfer;
+use oryn_core::services::remote::{ConnectError, LoginFailure};
 use oryn_core::vfs::{VfsRouter, VirtualFileSystem};
 use parking_lot::Mutex;
 
@@ -18,11 +22,26 @@ fn fixture(served: &Path) {
     std::fs::write(served.join("nested/deep/inside.txt"), b"deep bytes").unwrap();
 }
 
-fn connect_err(profile: &RemoteProfile) -> String {
+fn connect_error(profile: &RemoteProfile) -> ConnectError {
     match RemoteSession::connect(profile) {
         Ok(_) => panic!("connected to {}:{}", profile.host, profile.port),
-        Err(e) => format!("{e:#}"),
+        Err(e) => e,
     }
+}
+
+fn why(error: &ConnectError) -> LoginFailure {
+    match error {
+        ConnectError::Login {
+            why,
+            takes_password: true,
+            ..
+        } => *why,
+        other => panic!("{other:?}"),
+    }
+}
+
+fn connect_err(profile: &RemoteProfile) -> String {
+    connect_error(profile).to_string()
 }
 
 fn names(session: &RemoteSession, dir: &str) -> Vec<String> {
@@ -220,7 +239,14 @@ fn a_wrong_password_is_refused() {
         password: Some(test_support::wrong_password()),
         ..server.profile.clone()
     };
-    let err = connect_err(&wrong);
+    let error = connect_error(&wrong);
+    assert_eq!(why(&error), LoginFailure::PasswordRefused);
+    let none = connect_error(&RemoteProfile {
+        password: None,
+        ..server.profile.clone()
+    });
+    assert_eq!(why(&none), LoginFailure::PasswordNeeded);
+    let err = error.to_string();
     assert!(err.contains("FTP login failed"), "{err}");
     assert!(!err.contains(&test_support::wrong_password()), "{err}");
 }
@@ -229,7 +255,12 @@ fn a_wrong_password_is_refused() {
 fn ftps_refuses_an_untrusted_certificate() {
     let root = tempfile::tempdir().unwrap();
     let server = test_support::start(root.path(), true);
-    let err = connect_err(&server.profile);
+    let error = connect_error(&server.profile);
+    assert!(
+        matches!(error, ConnectError::UntrustedServer(_)),
+        "{error:?}"
+    );
+    let err = error.to_string();
     assert!(
         err.contains("Could not open a secure connection to 127.0.0.1"),
         "{err}"
@@ -254,8 +285,10 @@ fn ftps_to_a_server_without_tls_fails_plainly() {
         protocol: Protocol::Ftps,
         ..server.profile.clone()
     };
-    let err = connect_err(&secure);
-    assert!(err.contains("does not offer FTPS"), "{err}");
+    let error = connect_error(&secure);
+    assert!(matches!(error, ConnectError::Other(_)), "{error:?}");
+    let err = error.to_string();
+    assert!(err.contains("may not offer FTPS"), "{err}");
 }
 
 #[test]
@@ -277,6 +310,114 @@ fn an_unreachable_ftp_server_reports_where() {
         ..refused
     };
     assert!(connect_err(&unknown).contains("Failed to resolve address no-such-host.invalid"));
+}
+
+#[test]
+fn a_line_break_never_reaches_a_command() {
+    let root = tempfile::tempdir().unwrap();
+    let server = test_support::start(root.path(), false);
+    fixture(&server.served);
+    let session = RemoteSession::connect(&server.profile).unwrap();
+    for text in [
+        "/x\r\nDELE hello.txt",
+        "/x\nDELE hello.txt",
+        "/x\rDELE hello.txt",
+    ] {
+        let (bad, good) = (Path::new(text), Path::new("/nested"));
+        assert!(session.read_dir(bad).is_err());
+        assert!(session.stat(&bad.join("y")).is_err());
+        assert!(session.open(bad).is_err());
+        assert!(session.create(bad).is_err());
+        assert!(session.mkdir(bad).is_err());
+        assert!(session.unlink(bad).is_err());
+        assert!(session.rmdir(bad).is_err());
+        assert!(session.rename(bad, good, true).is_err());
+        assert!(session.rename(good, bad, true).is_err());
+        // Both would log in if the second line were cut off, and delete if it were sent.
+        let line = text.trim_start_matches("/x");
+        let (user, password) = (test_support::USER, test_support::password());
+        for (username, password) in [
+            (format!("{user}{line}"), password.to_string()),
+            (user.to_string(), format!("{password}{line}")),
+        ] {
+            connect_err(&RemoteProfile {
+                username,
+                password: Some(password),
+                ..server.profile.clone()
+            });
+            assert!(server.served.join("hello.txt").is_file());
+        }
+    }
+    assert_eq!(names(&session, "/"), vec!["nested", "hello.txt"]);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_name_that_is_left_out_is_told() {
+    let root = tempfile::tempdir().unwrap();
+    let server = test_support::start(root.path(), false);
+    let inner = server.served.join("top/inner");
+    std::fs::create_dir_all(&inner).unwrap();
+    std::fs::write(inner.join("a\\b.txt"), "bytes").unwrap();
+    std::fs::write(inner.join("good.txt"), "bytes").unwrap();
+    let id = server.profile.id.clone();
+    let session = RemoteSession::connect(&server.profile).unwrap();
+    mount::mount(&id, "ftp", Arc::new(Mutex::new(session)));
+    let from = mount::remote_path(&id, "/top");
+    let out = root.path().join("out");
+    let copied = VfsRouter::new().copy_dir_out(from.to_str().unwrap(), &out, false, &|| false);
+    let error = copied.unwrap_err().to_string();
+    assert!(error.contains("b.txt"), "{error}");
+    assert!(out.join("inner/good.txt").is_file());
+    let session = mount::session(&id).unwrap();
+    let error = ops::delete_dir_recursive(&session.lock(), "/top").unwrap_err();
+    mount::unmount(&id);
+    assert!(format!("{error:#}").contains("b.txt"), "{error:#}");
+    assert!(
+        inner.join("good.txt").is_file(),
+        "that folder is left whole"
+    );
+}
+
+#[test]
+fn a_name_whose_first_address_is_dead_still_connects() {
+    let root = tempfile::tempdir().unwrap();
+    let server = test_support::start(root.path(), false);
+    // On most systems this name is ::1 first, where the server does not listen.
+    let named = RemoteProfile {
+        host: "localhost".into(),
+        ..server.profile.clone()
+    };
+    assert!(RemoteSession::connect(&named).is_ok());
+}
+
+/// Some servers repeat the command that they do not take.
+#[test]
+fn a_password_that_the_server_repeats_is_not_shown() {
+    use std::io::{BufRead, BufReader, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        socket.write_all(b"220 ready\r\n").unwrap();
+        for line in BufReader::new(socket.try_clone().unwrap()).lines() {
+            let Ok(line) = line else { break };
+            let reply = match line.starts_with("USER") {
+                true => "331 password please\r\n".into(),
+                false => format!("530 {line} is wrong\r\n"),
+            };
+            socket.write_all(reply.as_bytes()).unwrap();
+        }
+    });
+    let error = connect_error(&RemoteProfile {
+        protocol: Protocol::Ftp,
+        host: "127.0.0.1".into(),
+        port,
+        password: Some("hunter2".into()),
+        ..RemoteProfile::default()
+    });
+    assert_eq!(why(&error), LoginFailure::PasswordRefused);
+    assert!(!format!("{error} {error:?}").contains("hunter2"));
 }
 
 fn list_err(session: &RemoteSession) -> String {
@@ -360,6 +501,44 @@ fn a_listing_in_an_unknown_format_is_an_error_not_an_empty_folder() {
         "{err}"
     );
     assert!(err.contains("weird line one"), "{err}");
+}
+
+#[test]
+fn a_line_that_cannot_be_read_is_told() {
+    let root = tempfile::tempdir().unwrap();
+    let port = scripted_ftp(
+        "total 8\r\n\r\n \r\n\
+         -rw-r--r--+ 1 me staff 5 2024-01-02 10:30 good.txt\r\n\
+         -rw-r--r-- 1 me Domain Users 5 Jan  1 10:00 lost.txt\r\n",
+    );
+    let session = RemoteSession::connect(&scripted_profile(port)).unwrap();
+    let listing = ops::list_dir(&session, "/top").unwrap();
+    assert_eq!(listing.items.len(), 1);
+    assert_eq!(
+        listing.left_out,
+        ["-rw-r--r-- 1 me Domain Users 5 Jan  1 10:00 lost.txt"]
+    );
+    mount::mount("odd-lines", "ftp", Arc::new(Mutex::new(session)));
+    let from = mount::remote_path("odd-lines", "/top");
+    let out = root.path().join("out");
+    let copied = VfsRouter::new().copy_dir_out(from.to_str().unwrap(), &out, false, &|| false);
+    mount::unmount("odd-lines");
+    let error = copied.unwrap_err().to_string();
+    assert!(error.contains("lost.txt"), "{error}");
+    assert!(out.join("good.txt").is_file());
+}
+
+#[test]
+fn deleting_folders_without_end_stops_with_an_error() {
+    let port = scripted_ftp("drwxr-xr-x 2 me staff 5 Nov 22 2025 d\r\n");
+    let session = RemoteSession::connect(&scripted_profile(port)).unwrap();
+    let error = ops::delete_dir_recursive(&session, "/top").unwrap_err();
+    let error = format!("{error:#}");
+    assert!(
+        error.ends_with("/d: folders are nested too deep"),
+        "{error}"
+    );
+    assert_eq!(error.matches("/d").count(), 65, "{error}");
 }
 
 #[test]
@@ -575,4 +754,32 @@ fn probing_a_link_keeps_the_working_folder() {
     assert_eq!(names(&session, "nested"), vec!["deep"]);
     assert!(!session.stat(Path::new("/file-link")).unwrap().is_dir);
     assert_eq!(names(&session, "nested"), vec!["deep"]);
+}
+
+#[test]
+fn a_late_ftp_answer_is_never_taken_for_the_next_one() {
+    let root = tempfile::tempdir().unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(root.path(), root.path().join("link")).unwrap();
+    std::fs::write(root.path().join("kept"), "kept").unwrap();
+    std::fs::write(root.path().join("other"), "other").unwrap();
+    let server = test_support::start(root.path(), false);
+    test_support::set_timeout(std::time::Duration::from_millis(500));
+    let late = |call: &dyn Fn(&RemoteSession) -> bool| {
+        let relay = relay::Relay::to(server.profile.port);
+        let mut profile = server.profile.clone();
+        profile.port = relay.port;
+        let session = RemoteSession::connect(&profile).unwrap();
+        assert!(relay.answer_late(|| call(&session)), "it has to fail");
+        let next = session.mkdir(Path::new("/new")).unwrap_err().to_string();
+        assert!(next.contains("closed the connection"), "{next}");
+        assert!(!root.path().join("new").exists());
+    };
+    late(&|session| session.unlink(Path::new("/missing")).is_err());
+    late(&|session| session.stat(Path::new("/link")).is_err());
+    late(&|session| {
+        let (from, to) = (Path::new("/other"), Path::new("/kept"));
+        session.rename(from, to, false).is_err()
+    });
+    assert_eq!(std::fs::read(root.path().join("kept")).unwrap(), b"kept");
 }

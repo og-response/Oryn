@@ -31,12 +31,16 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 - Copy and move with Ctrl+C, Ctrl+X and Ctrl+V, also between Oryn and other apps. What was cut in another app is copied and stays there.
 - Drag files to a folder, to the other pane, to a place in the sidebar or to a folder of the path at the top. A drag copies, and with Shift it moves. While you drag, a label at the pointer says what will happen, and a frame shows where. Escape ends the drag. Files dragged in from another app are copied.
 - Rename one file or several with a preview, make folders, and put files in the Trash, which is the Recycle Bin on Windows.
+- Extract here, in the menu of an archive, puts what is in it into a new folder beside it. It takes ZIP, 7z, TAR, TAR.GZ, TAR.BZ2, TAR.XZ and TAR.ZST, one or several at once. Nothing is written outside the new folder: an item whose name or link leads out of it is left out and named, and so are devices and pipes. An archive that is damaged, or unpacks to far more than its size, is refused. Files from a downloaded archive keep the mark that they come from the internet, on macOS and Windows. Archives with a password cannot be extracted yet.
+- Compress, in the menu of the files, makes a ZIP of them. Compress as… asks for the name, for ZIP, TAR.GZ, TAR.XZ or TAR.ZST, and for Fast, Normal or Smallest. A name that is taken gets a number.
+- Both run in the background and can be stopped. What is stopped or fails, for example because the disk is full, leaves nothing half made.
 - Shift+Delete deletes files for good. Oryn asks first, as nothing brings them back. A link goes without what it leads to.
 - Compare files, in the menu of a file, says whether two files are the same, and opens them in another program when they differ. See [below](#comparing-two-files).
-- Ctrl+Z takes back each of these: copy, move, rename, new folder and Trash.
+- Ctrl+Z takes back each of these: copy, move, rename, new folder, extract, compress and Trash.
 - A name that is taken is never replaced without asking, and a replaced file goes to the Trash.
 - When something cannot be done with some of the files, the row at the bottom names the first of them and why. Show all lists each one with its reason.
 - Work on files runs in the background and can be stopped. Oryn asks first when you quit while it still works on files.
+- On Windows and Linux the small files of a folder are copied several at a time where both disks are SSDs or on the network. A copy is done when the system has all of it, which may write it to the disk a little later, so let the system eject a USB stick before you pull it out. When files are moved to another disk, Oryn waits until they are on it before it removes the originals.
 - Small work does not wait for a large copy: folders are made, files are renamed, moved on the same disk, deleted and put in the Trash while the copy goes on. Only work on the same files and folders waits for it. Copies that share a disk go one after the other, and those between other disks go at the same time. The row at the bottom shows the oldest one and how many more there are, and Stop ends the one that it shows.
 - Ctrl+Z takes back the last thing that is done. While a copy that you started after it goes on, Oryn says so and changes nothing.
 
@@ -96,6 +100,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, the terminal, servers (SFTP, FTPS and FTP), archives, encryption, changing files from the results of a search, saved searches, the tools (find and replace, Git, comparing folders, duplicates, checksums, disk space and the rest), the command palette, all other settings, your own commands and keys, making and changing tags, and dragging files out to other apps. Quick View does not show PDF and office documents yet, plays no sound or video, and does not edit files.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: column view, the terminal, servers (SFTP, FTPS and FTP), opening archives like folders, encryption, changing files from the results of a search, saved searches, the tools (find and replace, Git, comparing folders, duplicates, checksums, disk space and the rest), the command palette, all other settings, your own commands and keys, making and changing tags, and dragging files out to other apps. Quick View does not show PDF and office documents yet, plays no sound or video, and does not edit files.
 
 Your settings, tags, favourites and saved servers stay on the disk.

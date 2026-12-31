@@ -1,4 +1,4 @@
-use super::{each_item, unreadable, Item, Stoppable};
+use super::{each_item, unreadable, Item, Step, Stoppable};
 use crate::services::archive_format::{tar_encoder, Codec, Level};
 use anyhow::Result;
 use std::fs::File;
@@ -10,13 +10,13 @@ pub(super) fn write_tar(
     file: File,
     codec: Codec,
     level: Level,
-    cancelled: &dyn Fn() -> bool,
+    step: Step<'_>,
 ) -> Result<()> {
     let mut builder = tar::Builder::new(tar_encoder(codec, level, file)?);
     builder.follow_symlinks(false);
     builder.mode(HeaderMode::Complete);
 
-    each_item(sources, cancelled, |name, item| {
+    each_item(sources, step, |name, item| {
         match item {
             Item::Dir(path) => builder.append_dir(name, path)?,
             Item::File(path) => {
@@ -25,7 +25,7 @@ pub(super) fn write_tar(
                 let mut header = Header::new_gnu();
                 header.set_metadata_in_mode(&meta, HeaderMode::Complete);
                 builder
-                    .append_data(&mut header, name, Stoppable::new(file, cancelled))
+                    .append_data(&mut header, name, Stoppable::new(file, step))
                     .map_err(|e| unreadable(path, e))?;
             }
             Item::Link(target) => {
