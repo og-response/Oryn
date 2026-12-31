@@ -202,6 +202,10 @@ msgstr "Файлы различаются. {then}"
 msgid "No tag named “{name}”."
 msgstr "Нет тега «{name}»."
 
+#: crates/oryn-app/src/trash.rs
+msgid "it changed since"
+msgstr "с тех пор он изменился"
+
 #: crates/oryn-app/src/update.rs
 msgid "Oryn can't find its own program file."
 msgstr "Oryn не может найти собственный файл программы."
@@ -213,10 +217,6 @@ msgstr "Здесь Oryn не может обновить себя."
 #: crates/oryn-app/src/update.rs
 msgid "can't write {path}"
 msgstr "не удалось записать {path}"
-
-#: crates/oryn-app/src/utilities.rs
-msgid "it changed since"
-msgstr "с тех пор он изменился"
 
 #: crates/oryn-app/src/utilities.rs
 msgid "the file that was to stay changed or is gone"
@@ -1456,6 +1456,14 @@ msgid "Git…"
 msgstr "Git…"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Show the Recycle Bin"
+msgstr "Показать Корзину"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show the Trash"
+msgstr "Показать Корзину"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "Replace text…"
 msgstr "Заменить текст…"
 
@@ -2321,6 +2329,13 @@ msgstr[1] "Перемещение {count} объектов в Корзину"
 msgstr[2] "Перемещение {count} объектов в Корзину"
 
 #: crates/oryn-ui/src/host/deed.rs
+msgid "Restoring {count} item"
+msgid_plural "Restoring {count} items"
+msgstr[0] "Восстанавливается {count} объект"
+msgstr[1] "Восстанавливается {count} объекта"
+msgstr[2] "Восстанавливается {count} объектов"
+
+#: crates/oryn-ui/src/host/deed.rs
 msgid "Syncing {count} item"
 msgid_plural "Syncing {count} items"
 msgstr[0] "Синхронизируется {count} объект"
@@ -2382,6 +2397,10 @@ msgstr "Ничего не зашифровано"
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Nothing decrypted"
 msgstr "Ничего не расшифровано"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Nothing restored"
+msgstr "Ничего не восстановлено"
 
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Nothing synced"
@@ -2459,6 +2478,13 @@ msgid_plural "Moved {count} items to the {trash}"
 msgstr[0] "Перемещён {count} объект в Корзину"
 msgstr[1] "Перемещено {count} объекта в Корзину"
 msgstr[2] "Перемещено {count} объектов в Корзину"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Restored {count} item"
+msgid_plural "Restored {count} items"
+msgstr[0] "Восстановлено: {count} объект"
+msgstr[1] "Восстановлено: {count} объекта"
+msgstr[2] "Восстановлено: {count} объектов"
 
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Synced {count} item"
@@ -2550,6 +2576,13 @@ msgid_plural "Moved {done} of {count} items to the {trash}"
 msgstr[0] "Перемещено {done} из {count} объекта в Корзину"
 msgstr[1] "Перемещено {done} из {count} объектов в Корзину"
 msgstr[2] "Перемещено {done} из {count} объектов в Корзину"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Restored {done} of {count} item"
+msgid_plural "Restored {done} of {count} items"
+msgstr[0] "Восстановлено {done} из {count} объекта"
+msgstr[1] "Восстановлено {done} из {count} объектов"
+msgstr[2] "Восстановлено {done} из {count} объектов"
 
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Synced {done} of {count} item"
@@ -2750,6 +2783,14 @@ msgid "it is another file by now"
 msgstr "теперь это другой файл"
 
 #: crates/oryn-ui/src/host/past.rs
+msgid "Undone. The item is back in the {trash}"
+msgstr "Отменено. Объект снова в Корзине"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "Undone. The items are back in the {trash}"
+msgstr "Отменено. Объекты снова в Корзине"
+
+#: crates/oryn-ui/src/host/past.rs
 msgid "Redone"
 msgstr "Повторено"
 
@@ -2842,6 +2883,14 @@ msgstr[2] "Права доступа изменены у {done} из {count} о�
 #: crates/oryn-ui/src/host/read.rs
 msgid "This picture cannot be shown"
 msgstr "Это изображение нельзя показать"
+
+#: crates/oryn-ui/src/host/restore.rs
+msgid "old places"
+msgstr "прежние места"
+
+#: crates/oryn-ui/src/host/restore.rs
+msgid "there is nothing that can check it"
+msgstr "его нечем проверить"
 
 #: crates/oryn-ui/src/host/seal.rs
 msgid "This window does not encrypt files"
@@ -4414,6 +4463,14 @@ msgid "Tags"
 msgstr "Теги"
 
 #: crates/oryn-ui/src/sidebar.rs
+msgid "Recycle Bin"
+msgstr "Корзина"
+
+#: crates/oryn-ui/src/sidebar.rs
+msgid "Trash"
+msgstr "Корзина"
+
+#: crates/oryn-ui/src/sidebar.rs
 msgid "{free} free of {total}"
 msgstr "Свободно {free} из {total}"
 
@@ -4730,14 +4787,6 @@ msgstr "Отсутствует"
 msgid "Not a line for a file here"
 msgstr "Строка не о файле из этой папки"
 
-#: crates/oryn-ui/src/system.rs
-msgid "Recycle Bin"
-msgstr "Корзина"
-
-#: crates/oryn-ui/src/system.rs
-msgid "Trash"
-msgstr "Корзина"
-
 #: crates/oryn-ui/src/tags_dialog.rs
 msgid "Red"
 msgstr "Красный"
@@ -4932,6 +4981,59 @@ msgstr "Панель инструментов"
 #: crates/oryn-ui/src/tools.rs
 msgid "View: {name}"
 msgstr "Вид: {name}"
+
+#: crates/oryn-ui/src/trash_dialog.rs
+msgid "macOS shows only what Oryn put here. Full Disk Access for Oryn in System Settings shows the rest"
+msgstr "macOS показывает только то, что сюда положил Oryn. Остальное будет видно, если в Системных настройках дать Oryn «Полный доступ к диску»"
+
+#: crates/oryn-ui/src/trash_dialog.rs
+msgid "The system does not let Oryn see all that is here"
+msgstr "Система не даёт Oryn увидеть всё, что здесь лежит"
+
+#: crates/oryn-ui/src/trash_dialog.rs
+msgid "Tick all"
+msgstr "Отметить все"
+
+#: crates/oryn-ui/src/trash_dialog.rs
+msgid "Empty the {trash}…"
+msgstr "Очистить Корзину…"
+
+#: crates/oryn-ui/src/trash_dialog.rs
+msgid "Nothing is here"
+msgstr "Здесь пусто"
+
+#: crates/oryn-ui/src/trash_dialog.rs
+msgid "{items}, the files take {size}"
+msgstr "{items}, файлы занимают {size}"
+
+#: crates/oryn-ui/src/trash_dialog.rs
+msgid "Delete {count} item permanently? Nothing brings it back"
+msgid_plural "Delete {count} items permanently? Nothing brings them back"
+msgstr[0] "Удалить навсегда {count} объект? Вернуть его будет нельзя"
+msgstr[1] "Удалить навсегда {count} объекта? Вернуть их будет нельзя"
+msgstr[2] "Удалить навсегда {count} объектов? Вернуть их будет нельзя"
+
+#: crates/oryn-ui/src/trash_dialog.rs
+msgid "Tick what you want to put back"
+msgstr "Отметьте, что вернуть на место"
+
+#: crates/oryn-ui/src/trash_dialog.rs
+msgid "{count} item stays here, as its old place is unknown"
+msgid_plural "{count} items stay here, as their old places are unknown"
+msgstr[0] "{count} объект останется: его прежнее место неизвестно"
+msgstr[1] "{count} объекта останутся: их прежнее место неизвестно"
+msgstr[2] "{count} объектов останутся: их прежнее место неизвестно"
+
+#: crates/oryn-ui/src/trash_dialog.rs
+msgid "Restore {count} item"
+msgid_plural "Restore {count} items"
+msgstr[0] "Восстановить {count} объект"
+msgstr[1] "Восстановить {count} объекта"
+msgstr[2] "Восстановить {count} объектов"
+
+#: crates/oryn-ui/src/trash_dialog.rs
+msgid "Unknown place"
+msgstr "Место неизвестно"
 
 #: crates/oryn-ui/src/troubles.rs
 msgid "{count} item had problems"

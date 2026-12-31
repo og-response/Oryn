@@ -685,6 +685,8 @@ pub fn is_harmless(work: &Work) -> bool {
         | Work::Remake { .. }
         | Work::Trash(_)
         | Work::TrashSpares(_)
+        | Work::Restore(_)
+        | Work::Purge(_)
         | Work::Sync(_)
         | Work::Rewrite(_)
         | Work::KeepSums { .. }

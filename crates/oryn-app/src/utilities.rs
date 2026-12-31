@@ -27,7 +27,7 @@ use oryn_words::tr;
 
 use crate::drives::room_of;
 use crate::git;
-use crate::{archives, seals};
+use crate::{archives, seals, trash};
 
 const PACE: Duration = Duration::from_millis(100);
 
@@ -42,6 +42,7 @@ impl Utilities for DiskUtilities {
             Job::CheckList(list) => check(list, stop, tell),
             Job::FindCopies { folder, hidden } => find_copies(folder, *hidden, stop, tell),
             Job::FindEmpty { folder, hidden } => find_empty(folder, *hidden, stop, tell),
+            Job::ListTrash => trash::list(tell),
             Job::Weigh(folder) => weigh(folder, stop, tell),
             Job::WeighEach(folders) => {
                 weigh_each(folders, stop, tell);
@@ -241,20 +242,24 @@ fn known_twin(twin: &Twin) -> duplicates::Twin {
 }
 
 fn shown_twin(twin: duplicates::Twin) -> Twin {
+    Twin {
+        path: twin.path,
+        stamp: shown_stamp(twin.stamp),
+    }
+}
+
+pub(crate) fn shown_stamp(stamp: stamp::Stamp) -> Stamp {
     let stamp::Stamp {
         id,
         size,
         modified,
         changed,
-    } = twin.stamp;
-    Twin {
-        path: twin.path,
-        stamp: Stamp {
-            id,
-            size,
-            modified,
-            changed,
-        },
+    } = stamp;
+    Stamp {
+        id,
+        size,
+        modified,
+        changed,
     }
 }
 

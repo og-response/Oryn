@@ -1,5 +1,7 @@
 use std::collections::BTreeMap;
+use std::ffi::{OsStr, OsString};
 use std::fs;
+use std::io::ErrorKind;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
@@ -12,6 +14,7 @@ use crate::services::fs_config::data_dir;
 use crate::services::fs_delete::remove_exact;
 
 static STORE: Mutex<()> = Mutex::new(());
+const OF_DISKS: &str = ".Trashes";
 
 fn secs(time: std::io::Result<std::time::SystemTime>) -> i64 {
     time.ok()
@@ -49,6 +52,30 @@ pub fn root() -> PathBuf {
         .unwrap_or_else(|| dirs::home_dir().unwrap_or_default().join(".Trash"))
 }
 
+fn others() -> Vec<PathBuf> {
+    let user = dirs::home_dir().and_then(|home| fs::metadata(home).ok());
+    let Some(user) = user.filter(|_| std::env::var_os("ORYN_TRASH_DIR").is_none()) else {
+        return Vec::new();
+    };
+    let disks = fs::read_dir("/Volumes").into_iter().flatten().flatten();
+    let trash = |disk: fs::DirEntry| disk.path().join(OF_DISKS).join(user.uid().to_string());
+    disks.map(trash).collect()
+}
+
+fn id_of(path: &Path) -> Option<OsString> {
+    let trash = path.parent()?;
+    if trash == root() {
+        return path.file_name().map(OsStr::to_os_string);
+    }
+    let disks = trash.parent().and_then(Path::file_name);
+    (disks == Some(OsStr::new(OF_DISKS))).then(|| path.into())
+}
+
+pub fn unseen() -> Option<PathBuf> {
+    let error = fs::read_dir(root()).err()?;
+    (error.kind() != ErrorKind::NotFound).then(root)
+}
+
 fn store_path() -> Option<PathBuf> {
     data_dir().ok().map(|dir| dir.join("trash_origins.json"))
 }
@@ -78,6 +105,10 @@ pub fn record(trash_name: &str, original: &Path) {
     };
     let _lock = STORE.lock();
     let mut map = load();
+    map.retain(|name, _| {
+        let there = fs::symlink_metadata(root().join(name));
+        name.contains('/') || !there.is_err_and(|e| e.kind() == ErrorKind::NotFound)
+    });
     map.insert(
         trash_name.to_string(),
         Origin {
@@ -90,12 +121,9 @@ pub fn record(trash_name: &str, original: &Path) {
 }
 
 pub fn note_landed(landed: &Path, original: &Path) {
-    if landed.parent() == Some(root().as_path()) {
+    if let Some(id) = id_of(landed) {
         let original = super::normalized(&std::path::absolute(original).unwrap_or_default());
-        record(
-            &landed.file_name().unwrap_or_default().to_string_lossy(),
-            &original,
-        );
+        record(&id.to_string_lossy(), &original);
     }
 }
 
@@ -119,7 +147,8 @@ fn entry_at(path: &Path, known: Option<&Origin>) -> Result<TrashEntry, String> {
     };
     Ok(TrashEntry {
         ident: Some(ident_of(&meta)),
-        id: trash_name,
+        id: id_of(path).unwrap_or(trash_name),
+        path: path.to_path_buf(),
         name,
         original,
         deleted: known.map_or(modified, |o| o.deleted),
@@ -142,16 +171,32 @@ pub fn drop_recorded() {
 
 pub fn list() -> Result<Vec<TrashEntry>, String> {
     let store = load();
-    let dir = match fs::read_dir(root()) {
-        Ok(dir) => dir,
-        Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => return Ok(recorded(&store)),
+    let mut found = match fs::read_dir(root()) {
+        Ok(dir) => entries_in(dir, &store)?,
+        Err(e) if e.kind() == ErrorKind::PermissionDenied => {
+            let mut own = store.clone();
+            own.retain(|name, _| !name.contains('/'));
+            recorded(&own)
+        }
+        Err(e) if e.kind() == ErrorKind::NotFound => Vec::new(),
         Err(e) => return Err(e.to_string()),
     };
+    for dir in others().iter().filter_map(|trash| fs::read_dir(trash).ok()) {
+        found.extend(entries_in(dir, &store)?);
+    }
+    Ok(found)
+}
+
+fn entries_in(
+    dir: fs::ReadDir,
+    store: &BTreeMap<String, Origin>,
+) -> Result<Vec<TrashEntry>, String> {
     let mut found = Vec::new();
     for item in dir {
         let item = item.map_err(|e| e.to_string())?;
         if item.file_name() != ".DS_Store" {
-            let known = store.get(&*item.file_name().to_string_lossy());
+            let id = id_of(&item.path()).unwrap_or_default();
+            let known = store.get(&*id.to_string_lossy());
             found.push(entry_at(&item.path(), known)?);
         }
     }
@@ -298,6 +343,38 @@ mod tests {
     }
 
     #[test]
+    fn an_item_in_the_trash_of_another_disk_is_known_by_its_whole_path() {
+        let _guard = crate::trash_view::tests::lock();
+        let (fake, data) = isolated();
+        let trash = data.path().join(".Trashes/501");
+        fs::create_dir_all(&trash).unwrap();
+        for folder in [fake.path(), &trash] {
+            fs::write(folder.join("a.txt"), "x").unwrap();
+        }
+        let there = trash.join("a.txt");
+        note_landed(&there, Path::new("/Volumes/Stick/a.txt"));
+        let found = entries_in(fs::read_dir(&trash).unwrap(), &load()).unwrap();
+        assert_eq!((&found[0].path, found[0].restorable()), (&there, true));
+        assert_eq!(found[0].id, there.as_os_str());
+        assert!(!list().unwrap()[0].restorable());
+        purge(&found).unwrap();
+        assert!(!there.exists() && fake.path().join("a.txt").exists());
+    }
+
+    #[test]
+    fn records_of_what_left_the_trash_are_dropped_with_the_next_one() {
+        let _guard = crate::trash_view::tests::lock();
+        let (fake, _data) = isolated();
+        for name in ["old", "new"] {
+            fs::write(fake.path().join(name), "x").unwrap();
+        }
+        record("old", Path::new("/work/old"));
+        fs::remove_file(fake.path().join("old")).unwrap();
+        record("new", Path::new("/work/new"));
+        assert_eq!(load().into_keys().collect::<Vec<_>>(), ["new"]);
+    }
+
+    #[test]
     fn records_written_at_the_same_time_all_survive() {
         let _guard = crate::trash_view::tests::lock();
         let (fake, data) = isolated();
@@ -336,9 +413,11 @@ mod tests {
         record("gone.txt", Path::new("/work/gone.txt"));
         fs::set_permissions(fake.path(), fs::Permissions::from_mode(0o300)).unwrap();
         let found = list();
+        assert!(!crate::trash_view::is_whole());
         fs::set_permissions(fake.path(), fs::Permissions::from_mode(0o700)).unwrap();
         let found = found.unwrap();
         assert_eq!(found.len(), 1, "{found:?}");
+        assert!(crate::trash_view::is_whole());
         assert_eq!(found[0].name, "kept.txt");
         assert_eq!(found[0].size, Some(3));
         assert_eq!(
@@ -346,7 +425,7 @@ mod tests {
             Some(Path::new("/work/kept.txt"))
         );
         std::env::set_var("ORYN_TRASH_DIR", fake.path().join("missing"));
-        assert!(list().is_err());
+        assert!(list().unwrap().is_empty());
     }
 
     #[test]

@@ -71,6 +71,7 @@ mod tiles;
 mod title_bar;
 mod toolbar;
 mod tools;
+mod trash_dialog;
 mod troubles;
 mod unsaved;
 mod utility;
@@ -115,8 +116,8 @@ pub use theme::{Accent, Theme};
 pub use title_bar::TitleBar;
 pub use utility::{
     Bring, Checked, Couple, Disk, Finding, Half, Job, JobRequest, Match, Portion, Print, Rewrite,
-    Rule, Seen, Shape, Space, Spares, Spot, Spotted, Stamp, Sum, SumKind, Swap, Twin, Verdict,
-    Weight,
+    Rule, Seen, Shape, Space, Spares, Spot, Spotted, Stamp, Sum, SumKind, Swap, Thrown, Twin,
+    Verdict, Weight,
 };
 pub use view::{FileView, FoldersFirst, Mode, OtherPane, RowHeight, View};
 pub use window::{ListRequest, Unfinished, Window};

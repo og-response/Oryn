@@ -84,6 +84,7 @@ ToggleTerminal
 Git
 ShowFileHistory
 ShowGit
+ShowTrash
 ResizePictures
 ToggleMark
 SelectByMask

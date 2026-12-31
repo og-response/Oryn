@@ -74,7 +74,7 @@ impl Desk {
             .collect();
         steps.extend(Id::of(&put.path).map(|id| Step::Copied { id, path: put.path }));
         if how.replace && !same {
-            match (self.trash)(file) {
+            match self.throw_away(file) {
                 Ok(now) => steps.push(Step::Thrown {
                     before: file.into(),
                     now,

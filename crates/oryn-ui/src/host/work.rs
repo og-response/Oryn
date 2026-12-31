@@ -11,13 +11,14 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::packed::inside;
 use super::{
-    Archives, CheckCopies, Dates, KeepTags, Parts, Permit, Remakes, Seals, Tagged, Utilities,
+    Archives, CheckCopies, Dates, KeepTags, Parts, Permit, Remakes, Seals, Tagged, TrashCan,
+    Utilities,
 };
 use crate::format::number;
 use crate::system::{folded, trash};
 use crate::{
     Again, Bring, Change, Choice, Clash, Clashes, Facts, Moment, Outcome, Packing, Remake, Rewrite,
-    Running, Seal, Secret, Selected, Spares, Sum, Trouble, Troubles, Unseal,
+    Running, Seal, Secret, Selected, Spares, Sum, Thrown, Trouble, Troubles, Unseal,
 };
 use organza_files::{FileId, Moved};
 use oryn_words::tr;
@@ -51,6 +52,8 @@ mod queue;
 mod reach;
 #[path = "remake.rs"]
 mod remake;
+#[path = "restore.rs"]
+mod restore;
 #[path = "rewrite.rs"]
 mod rewrite;
 #[path = "seal.rs"]
@@ -127,6 +130,8 @@ pub enum Task {
     Remake(Vec<PathBuf>, Remake),
     Trash(Vec<PathBuf>),
     TrashSpares(Vec<Spares>),
+    Restore(Vec<Thrown>),
+    Purge(Vec<Thrown>),
     Sync(Vec<Bring>),
     Rewrite(Vec<Rewrite>),
     KeepSums {
@@ -142,10 +147,13 @@ pub enum Task {
 
 impl Task {
     fn can_be_undone(&self) -> bool {
-        !matches!(self, Task::Delete(_) | Task::Permit(..))
+        !matches!(self, Task::Delete(_) | Task::Purge(_) | Task::Permit(..))
     }
 
     fn files(&self) -> String {
+        if let Task::Restore(items) | Task::Purge(items) = self {
+            return few(items.iter().map(|item| item.name.clone()));
+        }
         let files = match self {
             Task::Put { files, .. }
             | Task::Extract(files)
@@ -161,11 +169,7 @@ impl Task {
             | Task::Permit(files, _) => &files[..],
             _ => &[],
         };
-        match files {
-            [] => String::new(),
-            [file] => name_of(file),
-            [file, ..] => format!("{}, …", name_of(file)),
-        }
+        few(files.iter().map(|file| name_of(file)))
     }
 
     fn words(&self) -> String {
@@ -188,6 +192,7 @@ impl Task {
             Task::Remake(files, _) => Deed::Remake.doing(files.len()),
             Task::Trash(files) => Deed::Throw.doing(files.len()),
             Task::TrashSpares(spares) => Deed::Throw.doing(spares.len()),
+            Task::Restore(items) => Deed::Restore.doing(items.len()),
             Task::Sync(all) => Deed::Sync.doing(all.len()),
             Task::Rewrite(all) => Deed::Rewrite.doing(all.len()),
             Task::Undo(_) => Deed::Undo.doing(1),
@@ -203,11 +208,8 @@ impl Task {
                 "Renaming {count} items",
                 count = names.len()
             ),
-            Task::Delete(files) => tr!(
-                "Deleting {count} item",
-                "Deleting {count} items",
-                count = files.len()
-            ),
+            Task::Delete(files) => delete::doing(files.len()),
+            Task::Purge(items) => delete::doing(items.len()),
             Task::Permit(files, _) => tr!(
                 "Changing {count} item",
                 "Changing {count} items",
@@ -250,6 +252,7 @@ struct Desk {
     parts: Option<Arc<dyn Parts>>,
     remakes: Option<Arc<dyn Remakes>>,
     dates: Option<Arc<dyn Dates>>,
+    can: Option<Arc<dyn TrashCan>>,
 }
 
 struct Progress<'a> {
@@ -385,10 +388,12 @@ impl Desk {
             Task::Remake(files, how) => self.remake(&files, how),
             Task::Trash(files) => self.throw(&outermost(files), |_| Ok(())),
             Task::TrashSpares(spares) => self.throw_spares(&spares),
+            Task::Restore(items) => self.restore(&items),
+            Task::Purge(items) => self.purge(&items),
             Task::Sync(all) => self.sync(&all),
             Task::Rewrite(all) => self.rewrite(&all),
             Task::KeepSums { folder, name, sums } => self.keep_sums(&folder, &name, &sums),
-            Task::Delete(files) => self.delete(&outermost(files)),
+            Task::Delete(files) => self.delete(&outermost(files), |_| Ok(())),
             Task::Permit(files, change) => self.permit(&files, change),
             Task::Undo(number) => self.walk(Way::Undo, number),
             Task::Redo(number) => self.walk(Way::Redo, number),
@@ -520,19 +525,29 @@ impl Desk {
                 });
             }
         }
-        if clashes.is_empty() {
-            return Some(HashMap::new());
+        let choices = self.ask(clashes, (from, name_of(to)), files.len(), moves)?;
+        Some(asked.into_iter().zip(choices).collect())
+    }
+
+    fn ask(
+        &self,
+        files: Vec<Clash>,
+        (from, to): (String, String),
+        count: usize,
+        moves: bool,
+    ) -> Option<Vec<Choice>> {
+        if files.is_empty() {
+            return Some(Vec::new());
         }
         let answers = locked(&self.answers);
         (self.tell)(News::Ask(Clashes {
             moves,
             from,
-            to: name_of(to),
-            count: files.len(),
-            files: clashes,
+            to,
+            count,
+            files,
         }));
-        let choices = answers.recv().ok().flatten()?;
-        Some(asked.into_iter().zip(choices).collect())
+        answers.recv().ok().flatten()
     }
 
     fn put_one(
@@ -568,7 +583,7 @@ impl Desk {
                 )));
             }
             let before = as_written(&target);
-            Some((before, (self.trash)(&target)?))
+            Some((before, self.throw_away(&target)?))
         } else {
             None
         };
@@ -744,7 +759,7 @@ impl Desk {
             if !progress.goes_on() {
                 break;
             }
-            match (self.trash)(file) {
+            match self.throw_away(file) {
                 Ok(now) => {
                     count.done += 1;
                     steps.push(Step::Thrown {
@@ -772,6 +787,14 @@ struct Put {
     path: PathBuf,
     steps: Vec<Step>,
     left: Option<String>,
+}
+
+fn few(mut names: impl Iterator<Item = String>) -> String {
+    let first = names.next().unwrap_or_default();
+    match names.next() {
+        Some(_) => format!("{first}, …"),
+        None => first,
+    }
 }
 
 fn outermost(mut files: Vec<PathBuf>) -> Vec<PathBuf> {
@@ -1027,3 +1050,7 @@ mod sync_tests;
 #[cfg(test)]
 #[path = "again_tests.rs"]
 mod again_tests;
+
+#[cfg(test)]
+#[path = "restore_tests.rs"]
+mod restore_tests;
