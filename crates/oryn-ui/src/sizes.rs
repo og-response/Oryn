@@ -57,7 +57,11 @@ impl Sizes {
 
     pub fn halt(&mut self) {
         (self.wanted, self.halted) = (false, true);
-        self.count = None;
+        self.pause();
+    }
+
+    pub fn pause(&mut self) {
+        self.looked &= self.count.take().is_none();
         for size in &mut self.folders {
             if size.state == State::Counting {
                 size.state = State::Due;

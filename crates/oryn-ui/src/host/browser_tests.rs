@@ -765,6 +765,40 @@ fn folders<const N: usize>(name: &str, inside: [&str; N]) -> (PathBuf, [String; 
     (root, paths)
 }
 
+#[test]
+fn a_folder_whose_column_is_open_can_be_renamed_and_its_files_stay_in_step() {
+    let (root, [folder]) = folders("columns", ["above/one"]);
+    std::fs::write(root.join("above/one/first.txt"), "a").expect("a file");
+    let files = FileView {
+        mode: crate::Mode::Columns,
+        ..FileView::default()
+    };
+    let mut desk = Desk::with(&root.join("above"), files);
+    desk.wait_for("one");
+    desk.press("down");
+    desk.wait_for("first.txt");
+    std::fs::write(root.join("above/one/second.txt"), "b").expect("a file");
+    desk.wait_for("second.txt");
+    let above = Path::new(&folder).parent().expect("the folder above");
+    desk.browser.start(Task::Rename {
+        folder: above.into(),
+        names: vec![("one".into(), "other".into())],
+    });
+    desk.wait_for("Renamed one to other");
+    let end = Instant::now() + Duration::from_secs(20);
+    while !desk.labels().iter().any(|label| label == "other") || !desk.shows("first.txt") {
+        assert!(Instant::now() < end, "no other in {:?}", desk.labels());
+        thread::sleep(Duration::from_millis(2));
+        desk.frame();
+    }
+    desk.press("right");
+    desk.press("down");
+    desk.wait_for("1 of 2 selected");
+    let path = desk.browser.window.path().unwrap_or_default();
+    assert!(path.ends_with("other"), "{path}");
+    let _ = std::fs::remove_dir_all(root);
+}
+
 /// Opens the folder at `path` and selects the file "a.txt" in it.
 fn select_in(desk: &mut Desk, path: &str) {
     desk.browser.window.visit(path);

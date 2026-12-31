@@ -77,7 +77,9 @@ impl Window {
                 && let Some(request) = open.begin_count(&mut self.lists.ticket, always)
             {
                 self.jobs.counts.push_back(request);
-                pane.files.renew(pane.tabs[pane.current].open.order.len());
+                pane.files
+                    .tiles
+                    .renew(pane.tabs[pane.current].open.order.len());
             }
         }
     }

@@ -282,6 +282,31 @@ fn leaving_the_folder_stops_the_count() {
 }
 
 #[test]
+fn a_folder_that_becomes_a_column_beside_goes_on_with_its_count_when_it_is_back() {
+    let mut stage = Stage::new(Mode::List);
+    stage.pick_beside("Count folder sizes");
+    let job = stage.work_for();
+    stage.key_with("3", COMMAND);
+    stage.settle();
+    stage.click("Work");
+    stage.settle();
+    assert!(!job.stop.load(Ordering::Relaxed));
+    stage.bring(&job, [Finding::Weighed(vec![(1, Some(weight(4_000, 1)))])]);
+    stage.key("right");
+    stage.settle();
+    assert_eq!(stage.window.path(), Some("/home/Work"));
+    assert!(job.stop.load(Ordering::Relaxed));
+    assert!(stage.window.next_job().is_none());
+    stage.key("left");
+    stage.settle();
+    assert_eq!(stage.window.path(), Some("/home"));
+    let rest = stage.work_for();
+    assert_eq!(paths(&rest), ["/home/Photos"]);
+    stage.end_count(&rest, vec![(0, Some(weight(9_000, 1)))]);
+    assert!(stage.window.next_job().is_none());
+}
+
+#[test]
 fn the_count_can_be_stopped_and_begun_again() {
     let mut stage = Stage::new(Mode::List);
     stage.set_always(true);
