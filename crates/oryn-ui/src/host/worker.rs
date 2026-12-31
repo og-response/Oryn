@@ -13,7 +13,9 @@ use super::queue::{Queue, Turn};
 use super::reach::{Disks, Reach};
 use super::unfinished::Notes;
 use super::{Answers, Desk, News, Task, locked, says, why};
-use crate::host::{Archives, CheckCopies, KeepTags, Parts, Permit, Remakes, Seals, Utilities};
+use crate::host::{
+    Archives, CheckCopies, Dates, KeepTags, Parts, Permit, Remakes, Seals, Utilities,
+};
 use crate::{Choice, Outcome, Phase, Running};
 use oryn_words::{later, number, tr, translated};
 
@@ -34,6 +36,7 @@ pub struct Tools {
     pub seals: Option<Arc<dyn Seals>>,
     pub parts: Option<Arc<dyn Parts>>,
     pub remakes: Option<Arc<dyn Remakes>>,
+    pub dates: Option<Arc<dyn Dates>>,
     pub checks: Option<Arc<dyn CheckCopies>>,
 }
 
@@ -228,6 +231,7 @@ impl Crew {
             seals: self.tools.seals.clone(),
             parts: self.tools.parts.clone(),
             remakes: self.tools.remakes.clone(),
+            dates: self.tools.dates.clone(),
         }
     }
 }

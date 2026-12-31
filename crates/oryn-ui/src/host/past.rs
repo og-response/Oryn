@@ -2,6 +2,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use crate::system::trash;
 use crate::{Outcome, Rewrite, Selected, Went};
@@ -16,18 +17,32 @@ const OF_THE_SYSTEM: [&str; 3] = [".DS_Store", "Thumbs.db", "desktop.ini"];
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Step {
-    Copied { path: PathBuf, id: Id },
+    Copied {
+        path: PathBuf,
+        id: Id,
+    },
     Folder(PathBuf),
-    Moved { before: PathBuf, now: PathBuf },
-    Thrown { before: PathBuf, now: PathBuf },
+    Moved {
+        before: PathBuf,
+        now: PathBuf,
+    },
+    Thrown {
+        before: PathBuf,
+        now: PathBuf,
+    },
     Rewritten(Rewrite),
+    Dated {
+        path: PathBuf,
+        before: SystemTime,
+        after: SystemTime,
+    },
 }
 
 impl Step {
     pub fn went(&self) -> Option<(&Path, &Path)> {
         match self {
             Step::Moved { before, now } | Step::Thrown { before, now } => Some((before, now)),
-            Step::Copied { .. } | Step::Folder(_) | Step::Rewritten(_) => None,
+            Step::Copied { .. } | Step::Folder(_) | Step::Rewritten(_) | Step::Dated { .. } => None,
         }
     }
 
@@ -229,6 +244,11 @@ impl Desk {
             let done = match &step {
                 Step::Copied { path, id } => self.throw_copy(path, id).inspect(|_| copies += 1),
                 Step::Folder(path) => self.remove_new_folder(path),
+                Step::Dated {
+                    path,
+                    before,
+                    after,
+                } => self.date_back(path, *before, *after),
                 Step::Rewritten(file) => self.rewrite_one(file).map(drop),
                 Step::Moved { before, now } | Step::Thrown { before, now } => {
                     relocate(now, before, &mut |bytes| progress.at(bytes)).map(|moved| {
@@ -250,6 +270,7 @@ impl Desk {
                         }
                         Step::Copied { path, .. }
                         | Step::Folder(path)
+                        | Step::Dated { path, .. }
                         | Step::Rewritten(Rewrite { path, .. }) => (path, None),
                     };
                     if error.kind() != ErrorKind::Interrupted {

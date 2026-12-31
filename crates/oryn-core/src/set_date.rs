@@ -6,6 +6,7 @@ use std::time::SystemTime;
 use chrono::offset::MappedLocalTime;
 use chrono::{DateTime, Local, NaiveDate, NaiveDateTime, NaiveTime, TimeZone, Utc};
 use filetime::FileTime;
+use oryn_words::tr;
 use regex::Regex;
 
 use crate::undo::Change;
@@ -32,11 +33,19 @@ pub fn parse(text: &str) -> Result<NaiveDateTime, String> {
     Ok(day.and_time(clock))
 }
 
+pub fn local(date: (i32, u32, u32), clock: (u32, u32, u32)) -> Result<SystemTime, String> {
+    let day = NaiveDate::from_ymd_opt(date.0, date.1, date.2);
+    let at = day.and_then(|day| day.and_hms_opt(clock.0, clock.1, clock.2));
+    to_time(at.ok_or(tr!("There is no such day"))?, &Local)
+}
+
 pub fn to_time<Tz: TimeZone>(local: NaiveDateTime, zone: &Tz) -> Result<SystemTime, String> {
     let at = match zone.from_local_datetime(&local) {
         MappedLocalTime::Single(at) => at,
         MappedLocalTime::Ambiguous(a, b) => a.min(b),
-        MappedLocalTime::None => return Err("That time is skipped when the clock changes.".into()),
+        MappedLocalTime::None => {
+            return Err(tr!("There is no such time that day, as the clock is put forward").into())
+        }
     };
     Ok(at.into())
 }
@@ -210,7 +219,7 @@ mod tests {
     fn a_time_the_clock_skips_is_refused() {
         assert_eq!(
             to_time(at(2026, 3, 29, 2, 30, 0), &Clocks(true)).unwrap_err(),
-            "That time is skipped when the clock changes."
+            "There is no such time that day, as the clock is put forward"
         );
     }
 

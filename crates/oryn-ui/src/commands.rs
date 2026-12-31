@@ -216,6 +216,13 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::MakeLinks,
     ),
     command(
+        "SetDate",
+        later!("Change the date…"),
+        Glyph::Pencil,
+        &[],
+        || Message::AskDate,
+    ),
+    command(
         "ShowLinkTarget",
         later!("Show what the link leads to"),
         Glyph::Forward,

@@ -92,7 +92,7 @@ pub(crate) fn modified(at: i64, now: i64) -> String {
 /// The year, the month and the day of the month, `days` after 1 January 1970.
 /// The years are counted from 1 March, so a leap day is the last day of one.
 /// See "chrono-Compatible Low-Level Date Algorithms" by Howard Hinnant.
-fn civil(days: i64) -> (i64, i64, i64) {
+pub(crate) fn civil(days: i64) -> (i64, i64, i64) {
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
     let day = z.rem_euclid(146_097);

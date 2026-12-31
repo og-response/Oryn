@@ -25,7 +25,7 @@ use std::process::{Child, Command};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 use organza::{App, FrameInfo, Key, Ui, WindowIcon, WindowOptions};
 use oryn_words::tr;
@@ -35,10 +35,10 @@ use crate::header::WINDOW_BUTTONS;
 use crate::remake::Remake;
 use crate::system::{MAC, WINDOWS};
 use crate::{
-    Change, Comparer, Draft, Finding, Found, GitState, Hit, Job, Locked, Mode, OtherPane, Packing,
-    Rewrite, Seal, Search, Searched, Secret, Seen, Setting, Settings, Shells, ShortcutChange,
-    Shortcuts, Spares, Sum, Tag, Tags, Theme, TitleBar, Traits, Troubles, Unseal, Way,
-    archive_stem,
+    Change, Comparer, Draft, Finding, Found, GitState, Hit, Job, Locked, Mode, Moment, OtherPane,
+    Packing, Rewrite, Seal, Search, Searched, Secret, Seen, Setting, Settings, Shells,
+    ShortcutChange, Shortcuts, Spares, Sum, Tag, Tags, Theme, TitleBar, Traits, Troubles, Unseal,
+    Way, archive_stem,
 };
 use browser::Leave;
 use packed::Shelf;
@@ -81,6 +81,7 @@ pub struct Start {
     pub drives: Option<Arc<dyn Drives>>,
     pub parts: Option<Arc<dyn Parts>>,
     pub remakes: Option<Arc<dyn Remakes>>,
+    pub dates: Option<Arc<dyn Dates>>,
     pub checks: Option<Arc<dyn CheckCopies>>,
     pub git: Option<Arc<dyn Repositories>>,
     pub find: Option<Find>,
@@ -154,6 +155,12 @@ pub trait Parts: Send + Sync {
 pub struct Joined {
     pub parts: usize,
     pub checked: bool,
+}
+
+pub trait Dates: Send + Sync {
+    fn time_of(&self, at: Moment) -> Result<SystemTime, String>;
+
+    fn set(&self, path: &Path, at: SystemTime) -> io::Result<SystemTime>;
 }
 
 pub trait Remakes: Send + Sync {

@@ -14,6 +14,7 @@ pub enum Deed<'a> {
     Rewrite,
     Remake,
     Link,
+    Date,
     Undo,
 }
 
@@ -69,6 +70,11 @@ impl Deed<'_> {
                 count = count,
             ),
             Deed::Link => tr!("Making {count} link", "Making {count} links", count = count),
+            Deed::Date => tr!(
+                "Changing the date of {count} item",
+                "Changing the dates of {count} items",
+                count = count
+            ),
             Deed::Undo => tr!("Undoing").into(),
         }
     }
@@ -92,6 +98,7 @@ impl Deed<'_> {
             Deed::Rewrite => tr!("Nothing replaced"),
             Deed::Remake => tr!("No picture was made"),
             Deed::Link => tr!("No link was made"),
+            Deed::Date => tr!("No date was changed"),
             Deed::Undo => tr!("Nothing undone"),
         }
     }
@@ -149,6 +156,11 @@ impl Deed<'_> {
                 count = count
             ),
             Deed::Link => tr!("Made {count} link", "Made {count} links", count = count),
+            Deed::Date => tr!(
+                "Changed the date of {count} item",
+                "Changed the dates of {count} items",
+                count = count
+            ),
             Deed::Undo => tr!("Undone {count} item", "Undone {count} items", count = count),
         }
     }
@@ -219,6 +231,12 @@ impl Deed<'_> {
                 count = all,
                 done = done,
             ),
+            Deed::Date => tr!(
+                "Changed the date of {done} of {count} item",
+                "Changed the dates of {done} of {count} items",
+                count = all,
+                done = done,
+            ),
             Deed::Undo => tr!(
                 "Undone {done} of {count} item",
                 "Undone {done} of {count} items",
@@ -243,6 +261,13 @@ mod tests {
                 "No link was made",
                 "Made 1 of 3 links",
                 "Made 3 links",
+            ),
+            (
+                Deed::Date,
+                "Changing the dates of 3 items",
+                "No date was changed",
+                "Changed the dates of 1 of 3 items",
+                "Changed the dates of 3 items",
             ),
             (
                 Deed::Copy { to },
