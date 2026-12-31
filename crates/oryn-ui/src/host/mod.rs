@@ -319,7 +319,7 @@ pub fn run(mut start: Start) -> ! {
         start.settings.system_theme = Theme::Light;
     }
     start.settings.theme = start.theme.or(start.settings.theme);
-    (view.theme, view.accent) = start.settings.look();
+    view = view.with(start.settings.skin());
     files.mode = start.mode.unwrap_or(files.mode);
     let folder = first_folder([start.folder.take(), folder, start.last.take()]);
     let other = other.map(with_folder);
@@ -327,7 +327,7 @@ pub fn run(mut start: Start) -> ! {
         title: "Oryn".into(),
         width: 1440.,
         height: 900.,
-        clear: view.theme.window_color(),
+        clear: view.skin().window_color(),
         min_size: Some((640., 420.)),
         icon: if MAC { None } else { icon() },
         fit_screen: !MAC,

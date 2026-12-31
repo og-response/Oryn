@@ -1,31 +1,43 @@
-//! Draws the window on a folder without a screen, into a BMP file:
-//! `picture <folder> <file> [--light] [--list] [--columns]`.
-
 use std::path::Path;
 use std::time::Duration;
 
-use organza::WindowOptions;
+use organza::{Event, Role, WindowOptions, point};
 use organza_desktop::Headless;
 use oryn_ui::host::Browser;
-use oryn_ui::{FileView, Mode, Theme, View};
+use oryn_ui::{Backdrop, FileView, Layout, Mode, Settings, Theme, View};
 
-const SIZE: (u32, u32) = (1440, 900);
-const FRAMES: usize = 120;
+const SIZE: (u32, u32) = (1280, 800);
+const SCALE: u32 = 2;
+const FRAMES: usize = 60;
+const USAGE: &str = "usage: picture <folder> <file> [--list] [--columns] [--whole] [--select=NAME] \
+    [--glow] [--picture=FILE] [--light] [--space] [--currant] [--sand] [--mint] [--russian]";
 
 fn main() -> std::io::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let (options, files): (Vec<_>, Vec<_>) = args.iter().partition(|a| a.starts_with("--"));
     let [folder, file] = files[..] else {
-        eprintln!("usage: picture <folder> <file> [--light] [--list] [--columns]");
+        eprintln!("{USAGE}");
         std::process::exit(2);
     };
     let (mut view, mut files_view) = (View::default(), FileView::default());
+    let (mut select, mut picture) = (None, None);
     for option in options {
         match option.as_str() {
             "--light" => view.theme = Theme::Light,
+            "--space" => view.theme = Theme::Space,
+            "--currant" => view.theme = Theme::Currant,
+            "--sand" => view.theme = Theme::Sand,
+            "--mint" => view.theme = Theme::Mint,
+            "--whole" => view.layout = Layout::Whole,
+            "--glow" => view.backdrop = Backdrop::Glow,
             "--list" => files_view.mode = Mode::List,
             "--columns" => files_view.mode = Mode::Columns,
-            other => eprintln!("{other} is no option"),
+            "--russian" => oryn_words::Language::RUSSIAN.speak(),
+            other => match other.split_once('=') {
+                Some(("--select", name)) => select = Some(name),
+                Some(("--picture", file)) => picture = Some(file.to_string()),
+                _ => eprintln!("{other} is no option"),
+            },
         }
     }
     let folder = organza_files::real_path(Path::new(folder))?;
@@ -34,27 +46,52 @@ fn main() -> std::io::Result<()> {
         height: SIZE.1.into(),
         ..Default::default()
     };
-    let mut app = Headless::new(&options, 1., |ui| {
-        Box::new(Browser::new(ui, &folder, None, view, files_view, || {}))
+    let mut app = Headless::new(&options, SCALE.into(), |ui| {
+        let mut browser = Browser::new(ui, &folder, None, view, files_view, || {});
+        if let Some(picture) = picture {
+            let settings = Settings {
+                theme: Some(view.theme),
+                layout: view.layout,
+                backdrop: Backdrop::Picture,
+                picture,
+                language: Some(oryn_words::Language::spoken()),
+                ..Settings::default()
+            };
+            browser.window.set_settings(ui, settings, None);
+        }
+        Box::new(browser)
     })?;
-    // The folder and its pictures are read on threads.
-    for _ in 0..FRAMES {
-        app.frame();
-        std::thread::sleep(Duration::from_millis(16));
+    settle(&mut app);
+    if let Some(name) = select {
+        let mut tree = app.ui().access_tree().into_iter();
+        let file = tree.find(|n| n.role == Role::ListItem && n.label == name);
+        let pos = file.expect("a file of this name").bounds.center();
+        app.ui().dispatch(Event::MouseMove { pos });
+        app.ui().dispatch(Event::MouseDown { pos });
+        app.ui().dispatch(Event::MouseUp { pos });
+        let pos = point(700., 5.);
+        app.ui().dispatch(Event::MouseMove { pos });
+        settle(&mut app);
     }
     std::fs::write(file, bitmap(&app.pixels()?))
 }
 
-/// A BMP file of BGRA pixels, with the rows from the top.
+fn settle(app: &mut Headless) {
+    for _ in 0..FRAMES {
+        app.frame();
+        std::thread::sleep(Duration::from_millis(16));
+    }
+}
+
 fn bitmap(pixels: &[u8]) -> Vec<u8> {
     const HEADER: u32 = 54;
-    assert_eq!(pixels.len(), (SIZE.0 * SIZE.1 * 4) as usize);
+    let (width, height) = (SIZE.0 * SCALE, SIZE.1 * SCALE);
+    assert_eq!(pixels.len(), (width * height * 4) as usize);
     let size = pixels.len() as u32;
     let mut file = b"BM".to_vec();
-    for number in [HEADER + size, 0, HEADER, 40, SIZE.0, SIZE.1.wrapping_neg()] {
+    for number in [HEADER + size, 0, HEADER, 40, width, height.wrapping_neg()] {
         file.extend(number.to_le_bytes());
     }
-    // One plane of 32 bits a pixel, not packed.
     for number in [1 | 32 << 16, 0, size, 2835, 2835, 0, 0] {
         file.extend(u32::to_le_bytes(number));
     }

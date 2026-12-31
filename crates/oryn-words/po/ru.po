@@ -4259,6 +4259,14 @@ msgid "The colours of the window."
 msgstr "Цвета окна."
 
 #: crates/oryn-ui/src/settings_panel.rs
+msgid "Look of the window"
+msgstr "Вид окна"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Islands are cards with gaps between them."
+msgstr "Острова — это карточки с отступами между ними."
+
+#: crates/oryn-ui/src/settings_panel.rs
 msgid "Colour"
 msgstr "Цвет"
 
@@ -4414,11 +4422,68 @@ msgstr "Как в системе ({language})"
 msgid "As the system"
 msgstr "Как в системе"
 
+#: crates/oryn-ui/src/theme.rs
+msgid "One colour"
+msgstr "Один цвет"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Glow"
+msgstr "Сияние"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Your picture"
+msgstr "Своя картинка"
+
 #: crates/oryn-ui/src/settings_panel.rs
+msgid "Background"
+msgstr "Фон"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "What is behind the files and the sidebar."
+msgstr "Что видно за файлами и боковой панелью."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Choose a picture for the background"
+msgstr "Выбрать картинку для фона"
+
+#: crates/oryn-ui/src/window.rs
+msgid "A picture for the window"
+msgstr "Картинка для окна"
+
+#: crates/oryn-ui/src/window.rs
+msgid "{name} cannot be shown behind the files"
+msgstr "{name}: не получается показать за файлами"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Islands"
+msgstr "Острова"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Without gaps"
+msgstr "Без отступов"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Space"
+msgstr "Космос"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Currant"
+msgstr "Смородина"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Sand"
+msgstr "Песок"
+
+#: crates/oryn-ui/src/theme.rs
+msgctxt "theme"
+msgid "Mint"
+msgstr "Мята"
+
+#: crates/oryn-ui/src/theme.rs
 msgid "Light"
 msgstr "Светлая"
 
-#: crates/oryn-ui/src/settings_panel.rs
+#: crates/oryn-ui/src/theme.rs
 msgid "Dark"
 msgstr "Тёмная"
 

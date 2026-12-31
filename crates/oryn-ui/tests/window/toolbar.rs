@@ -1,5 +1,3 @@
-//! The place of the buttons of the toolbar, and the shortcuts on them.
-
 use organza::{AccessNode, AccessValue, Key, NodeId, Rect, Role, point, size};
 use oryn_ui::{Mode, Setting, Settings, Theme, ToolbarPlace, View, Work};
 
@@ -24,7 +22,6 @@ fn set(stage: &mut Stage, toolbar: ToolbarPlace, shortcuts: bool) {
     stage.settle();
 }
 
-/// The words on a button that are shown.
 fn words(stage: &Stage, node: NodeId) -> Vec<String> {
     let parts = stage.ui.children(node).into_iter();
     let shown = parts.filter(|&part| stage.ui.bounds(part).is_some_and(|b| b.w > 0.));
@@ -32,7 +29,6 @@ fn words(stage: &Stage, node: NodeId) -> Vec<String> {
     words.map(Into::into).collect()
 }
 
-/// A key as the system writes it.
 fn key(name: &str) -> String {
     name.parse::<Key>().expect("a key").label()
 }
@@ -42,7 +38,6 @@ fn resize(stage: &mut Stage, width: f32, height: f32) {
     stage.settle();
 }
 
-/// The buttons of the toolbar that are shown, in the order of a screen reader.
 fn buttons(stage: &Stage) -> Vec<AccessNode> {
     let bar = stage.node(Role::Group, "Toolbar").expect("the toolbar").id;
     let mut tree = stage.ui.access_tree();
@@ -58,7 +53,6 @@ fn overlap(a: Rect, b: Rect) -> bool {
     a.x < b.right() && b.x < a.right() && a.y < b.bottom() && b.y < a.bottom()
 }
 
-/// The box of the search field.
 fn search(stage: &Stage) -> Rect {
     let field = stage.node(Role::TextField, "Search");
     field.expect("the search").bounds
@@ -68,7 +62,6 @@ fn focused(stage: &Stage) -> Option<NodeId> {
     stage.ui.focused()
 }
 
-/// Has all looks of the window in each size, with one pane and with two.
 fn in_every_window(mut check: impl FnMut(&mut Stage, &str)) {
     for (sidebar, panes) in [(true, false), (false, false), (true, true), (false, true)] {
         let mut stage = Stage::new(Mode::List);
@@ -103,7 +96,6 @@ fn only_the_buttons_move_and_they_cover_nothing() {
             set(stage, place, keys);
             let what = format!("{place:?} {window}, shortcuts {keys}");
             let all = stage.ui.viewport();
-            // The list may be longer than the area that it scrolls in.
             let area = stage.ui.parent(stage.files().id);
             let files = area.and_then(|area| stage.ui.bounds(area));
             let files = files.expect("the area of the files");
@@ -112,7 +104,6 @@ fn only_the_buttons_move_and_they_cover_nothing() {
             assert_eq!(shown[0].label, "New folder");
             assert_eq!(shown[1].label, "View: List");
             let now = group(stage, "Path").expect("the path");
-            // Without room for two panes there may be some for the sidebar.
             if group(stage, "Places") == places && !keys {
                 assert_eq!((now.x, now.y), (path.x, path.y), "{what}");
                 assert!(now.w >= path.w, "{what}: {now:?}");
@@ -122,7 +113,7 @@ fn only_the_buttons_move_and_they_cover_nothing() {
             for button in &shown {
                 let b = button.bounds;
                 assert!(b.x >= 0. && b.right() <= all.w, "{what}: {button:?}");
-                assert!(b.bottom() <= all.h - 44., "{what}: {button:?}");
+                assert!(b.bottom() <= all.h - 34., "{what}: {button:?}");
                 let right_place = match place {
                     Top => b.x >= search(stage).right() && b.y < files.y,
                     Bottom => b.y >= files.bottom(),
@@ -154,7 +145,6 @@ fn a_column_is_outermost_and_the_details_give_way_to_it() {
     put(&mut stage, Left);
     let places = group(&stage, "Places").expect("the sidebar");
     assert!(places.right() <= buttons(&stage)[0].bounds.x);
-    // The files, the details and the sidebar have room here, but not a column.
     for (place, room) in [(Top, true), (Bottom, true), (Left, false), (Right, false)] {
         put(&mut stage, place);
         resize(&mut stage, 480. + 268. + 224., 700.);
@@ -253,7 +243,6 @@ fn the_view_panel_follows_when_the_window_changes_its_size() {
     resize(&mut stage, 1000., 600.);
     let panel = stage.node(Role::Dialog, "View").expect("the panel").bounds;
     assert!(panel.right() <= 948. && panel.right() >= 930., "{panel:?}");
-    // The top is built again for the look without a sidebar, which closes the panel.
     resize(&mut stage, 640., 420.);
     assert!(stage.node(Role::Dialog, "View").is_none());
     stage.open_view_panel();
@@ -335,7 +324,6 @@ fn tab_passes_the_resting_pane_beside_a_column() {
         let last = buttons(&stage).pop().expect("a button").id;
         stage.ui.focus(last);
         stage.key("tab");
-        // The titles of the columns come before the files.
         let other = stage.side(if side == "left" { "right" } else { "left" }).id;
         while focused(&stage) != Some(files.id) {
             assert_ne!(focused(&stage), Some(other), "{side}");
@@ -428,7 +416,6 @@ fn the_search_and_the_keyboard_stay_when_the_buttons_move() {
     stage.type_text("jpg");
     assert_eq!(stage.tiles(), ["a.jpg"]);
     stage.key("escape");
-    // A button that had the keyboard is another one now.
     let button = stage.button("Details").id;
     stage.ui.focus(button);
     stage.show_bars();
@@ -511,7 +498,6 @@ const STEPS: [&str; 2] = if cfg!(target_os = "macos") {
     ["alt-left", "alt-right"]
 };
 
-/// The last word on each button of the top and the tools.
 fn keys(stage: &Stage) -> Vec<String> {
     let steps = ["Back", "Forward"].map(|label| stage.node(Role::Button, label).expect(label));
     let all = steps.into_iter().chain(buttons(stage));
@@ -592,7 +578,6 @@ fn shortcuts_at_the_top_give_way_to_the_path() {
         let path = group(&stage, "Path").expect("the path");
         assert!(path.w >= 100., "at {width}: {path:?}");
     }
-    // Without the tools beside it the path has room for them.
     for place in [Bottom, Left, Right] {
         set(&mut stage, place, true);
         let right = [key(STEPS[0]), key(STEPS[1]), key("f7")];

@@ -58,6 +58,10 @@ impl<T: Copy + PartialEq + 'static> Choice<T> {
         }
     }
 
+    pub fn forget(&mut self) {
+        self.shown = None;
+    }
+
     pub fn focus(&self, ui: &mut Ui) {
         if let Some(&menu) = ui.children(at(&self.place)).first() {
             ui.focus(menu);

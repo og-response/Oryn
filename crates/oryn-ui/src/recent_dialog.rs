@@ -200,21 +200,21 @@ impl Utility for RecentDialog {
             .update(ui, &mut |_| cells(kit, true), &mut |ui, cell| {
                 if let Some(Used { path, at }) = files.get(cell.index) {
                     let when = format::date(local_time(*at), now);
-                    cell.state.show(ui, cell.index, path, Some(&when));
+                    cell.state.show(ui, kit, cell.index, path, Some(&when));
                 }
             });
         let folders = &self.folders;
         self.folder_rows
             .update(ui, &mut |_| cells(kit, false), &mut |ui, cell| {
                 if let Some(path) = folders.get(cell.index) {
-                    cell.state.show(ui, cell.index, path, None);
+                    cell.state.show(ui, kit, cell.index, path, None);
                 }
             });
     }
 }
 
 impl Cells {
-    fn show(&self, ui: &mut Ui, index: usize, path: &Path, when: Option<&str>) {
+    fn show(&self, ui: &mut Ui, kit: &Kit, index: usize, path: &Path, when: Option<&str>) {
         self.index.set(index);
         let name = path.file_name().unwrap_or(path.as_os_str());
         let name = name.to_string_lossy();
@@ -223,7 +223,8 @@ impl Cells {
             Some(when) => format!("{when} · {place}"),
             None => place.into_owned(),
         };
-        self.symbol.show(ui, &kind(&name, when.is_none()), None);
+        self.symbol
+            .show(ui, kit, &kind(&name, when.is_none()), None);
         ui.set_text(at(&self.name), &name);
         ui.set_text(at(&self.place), &below);
         ui.set_access(at(&self.press), |a| {

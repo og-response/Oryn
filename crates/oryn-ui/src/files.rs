@@ -178,14 +178,14 @@ impl Files {
             tile: None,
         });
         let (inbox, list, beside) = (kit.inbox.clone(), here.clone(), slots.beside.clone());
-        div()
+        let area = div()
             .slot(&slots.root)
             .relative()
             .flex_1()
             .min_w_0()
             .min_h_0()
             .flex_col()
-            .border_color(kit.colors.line)
+            .overflow_hidden()
             .child(path)
             .child(files)
             .child(edge)
@@ -194,16 +194,14 @@ impl Files {
                     inbox.send(ui, Message::Activate(list));
                 }
                 false
-            })
+            });
+        kit.card(area, kit.colors.card)
     }
 
     pub fn stand(&mut self, ui: &mut Ui, stand: Stand) {
         let root = self.root();
         show(ui, root, Display::Flex, stand != Stand::Hidden);
         let right = matches!(stand, Stand::Beside { right: true, .. });
-        ui.set_style(root, |s| {
-            s.border.left = LengthPercentage::Length(if right { 1. } else { 0. });
-        });
         let beside = matches!(stand, Stand::Beside { .. });
         self.slots.beside.set(beside);
         let side = beside.then_some(if right { Side::Right } else { Side::Left });
@@ -214,7 +212,16 @@ impl Files {
         });
         self.tiles.set_date(ui, date);
         let active = matches!(stand, Stand::Beside { active: true, .. });
-        show(ui, at(&self.slots.edge), Display::Block, active);
+        if self.kit.is_islands() {
+            let colors = &self.kit.colors;
+            let edge = if active { colors.accent } else { colors.line };
+            ui.set_paint(root, |p| p.border_color = edge);
+        } else {
+            ui.set_style(root, |s| {
+                s.border.left = LengthPercentage::Length(if right { 1. } else { 0. });
+            });
+            show(ui, at(&self.slots.edge), Display::Block, active);
+        }
         self.tiles.select_with(match stand {
             Stand::Beside { active: false, .. } => self.kit.colors.resting,
             _ => self.kit.colors.selected,

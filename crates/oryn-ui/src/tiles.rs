@@ -383,7 +383,9 @@ impl Tiles {
         if let Some(cell) = cells.find(|cell| open.order.get(cell.index) == Some(&entry)) {
             let file = open.entries.get(entry as usize);
             let kind = kind(file.name, file.folder);
-            cell.state.symbol.show(ui, &kind, pictures.get(entry));
+            cell.state
+                .symbol
+                .show(ui, &self.kit, &kind, pictures.get(entry));
         }
     }
 }
@@ -560,7 +562,7 @@ fn fill(ui: &mut Ui, cell: &mut GridCell<Tile>, kit: &Kit, open: &Open, pictures
     let file = open.entries.get(entry as usize);
     let tile = &mut cell.state;
     let kind = kind(file.name, file.folder);
-    tile.symbol.show(ui, &kind, pictures.get(entry));
+    tile.symbol.show(ui, kit, &kind, pictures.get(entry));
     ui.set_text(at(&tile.name), file.name);
     if let Some([date, size]) = &tile.facts {
         ui.set_text(at(date), &format::modified(file.modified, open.now));

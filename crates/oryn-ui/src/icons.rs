@@ -1,10 +1,7 @@
-//! The icons of the window, as outlines that take the colour of the text around them.
-
 use organza::{Icon, IconId, Ui};
 
 macro_rules! glyphs {
     ($($name:ident $attributes:ident $body:literal,)*) => {
-        /// An icon by its use.
         #[derive(Clone, Copy, Debug, PartialEq, Eq)]
         pub enum Glyph { $($name,)* }
 
@@ -16,8 +13,6 @@ const THIN: &str = r#"viewBox="0 0 24 24" fill="none" stroke="black" stroke-widt
 const FIRM: &str = r#"viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="2""#;
 const SOLID: &str = r#"viewBox="0 0 24 24" fill="black""#;
 const FOLDER: &str = r#"viewBox="0 0 24 20" fill="black""#;
-const SHEET: &str = r#"viewBox="0 0 24 30" fill="black""#;
-const SHEET_EDGE: &str = r#"viewBox="0 0 24 30" fill="none" stroke="black" stroke-width="0.8""#;
 const HAIR: &str = r#"viewBox="0 0 10 10" fill="none" stroke="black" stroke-width="1""#;
 const MARK: &str = r#"viewBox="203 186 617 617" fill="black""#;
 const LETTERS: &str = r#"viewBox="0 0 32 20" fill="none" stroke="black" stroke-width="2.5""#;
@@ -81,10 +76,11 @@ glyphs! {
     Mark MARK r#"<path d="M648 186H530C360 186 222 324 222 494C222 615 300 745 385 745H395L424 665Q428 656 419 651C367 616 336 558 336 494C336 391 414 308 510 308C523 308 535 310 546 312Q554 314 558 305L576 257Q580 246 592 246H623ZM375 803H493C663 803 801 665 801 495C801 374 723 244 638 244H628L599 324Q595 333 604 338C656 373 687 431 687 495C687 598 609 681 513 681C500 681 488 679 477 677Q469 675 465 684L447 732Q443 743 431 743H400Z"/>"#,
     Letters LETTERS r#"<path d="M2.25 4V15M2.25 9.6C2.25 6.6 4.2 5.1 7.2 5.3M9.6 4L14.3 14.4M18.9 4L13.9 15.6C13.1 17.6 12 18.5 9.9 18.4M22.75 4V15M22.75 9.4C22.75 6.6 24.4 5.2 26.7 5.2C29 5.2 30.45 6.6 30.45 9.2V15"/>"#,
     FolderBack FOLDER r#"<path d="M2 4a2 2 0 0 1 2-2h5l2 2.5h9a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/>"#,
-    FolderFront FOLDER r#"<path d="M2 8.5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/>"#,
-    Sheet SHEET r#"<path d="M4 1h11l8 8v18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z"/>"#,
-    SheetEdge SHEET_EDGE r#"<path d="M4 1h11l8 8v18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z"/>"#,
-    SheetFold SHEET r#"<path d="M15 1v6a2 2 0 0 0 2 2h6z"/>"#,
+    Lines THIN r#"<path d="M4 6h16M4 12h16M4 18h10"/>"#,
+    Table THIN r#"<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M10 4v16"/>"#,
+    Slides THIN r#"<path d="M5 20v-7M12 20V4M19 20V9"/>"#,
+    Code THIN r#"<path d="M8 6l-6 6 6 6M16 6l6 6-6 6"/>"#,
+    Typeface THIN r#"<path d="M4 20l8-16 8 16M7 14h10"/>"#,
     ListDim TILE r#"<path d="M10 12h8v5h-8zM10 23h8v5h-8zM10 34h8v5h-8zM10 45h8v5h-8z"/>"#,
     ListTone TILE r#"<path d="M24 13h40v3H24zM24 24h54v3H24zM24 35h34v3H24zM24 46h46v3H24z"/>"#,
     GridDim TILE r#"<path d="M12 29h16v2H12zM44 29h16v2H44zM76 29h16v2H76zM12 53h16v2H12zM44 53h16v2H44zM76 53h16v2H76z"/>"#,
@@ -93,7 +89,6 @@ glyphs! {
     ColumnsTone TILE r#"<path d="M8 24h21v3H8zM41 24h21v3H41z"/>"#,
 }
 
-/// The icons in the [`Ui`], by [`Glyph`]. Each is drawn into the atlas when it is first shown.
 #[derive(Clone)]
 pub(crate) struct Icons(std::rc::Rc<[Option<IconId>]>);
 

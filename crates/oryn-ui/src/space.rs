@@ -221,7 +221,8 @@ impl Utility for SpaceDialog {
             let name = portion.name.to_string_lossy();
             let (share, percent) = share(portion.weight.bytes, space.whole.bytes);
             let note = note(portion);
-            row.symbol.show(ui, &kind(&name, portion.folder), None);
+            row.symbol
+                .show(ui, &self.kit, &kind(&name, portion.folder), None);
             ui.set_text(at(&row.name), &name);
             ui.set_text(at(&row.note), &note);
             ui.set_text(at(&row.size), &portion.weight.words());

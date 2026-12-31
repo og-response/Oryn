@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The window has a new look. The sidebar, each pane and the details are islands with gaps between them, and the active pane has an edge in the colour that was chosen. The old look is in Settings, under Appearance, as Without gaps.
+- Files have new symbols: a card in the colour of their kind, with a sign for what they are, such as music, a table or an archive.
+- Four new themes: Space, which is black, Currant, Sand and Mint.
+- A soft glow or a picture of yours can be behind the files, with Background in Settings, under Appearance. Oryn makes the picture as dark or as light as words need to be read on it.
 - Recent, below Home in the sidebar, shows the files you used last and the folders you use often again, with a button that clears both lists. (#509)
 - A long press or a right-click on Back or Forward lists the folders before or after this one again, and a click goes there at once. (#509)
 - Tabs can be pinned again, in the menu of a tab. A pinned tab stays at the front, cannot be closed by accident and is there again after a restart, also those from 0.0.22. The menu also closes the other tabs or those to the right. (#509)
