@@ -1,12 +1,11 @@
-//! The top of the window: the tabs, the path and the buttons. The window has
-//! no title bar of the system on macOS, so it is moved from here.
+//! The top of the window: the tabs, the path and the buttons. Where the
+//! window has no title bar of the system, it is moved from here.
 
 use organza::{El, Slot, Ui, div};
 
 use crate::kit::{Kit, at};
 use crate::settings::ToolbarPlace;
 use crate::strip::Strip;
-use crate::system::MAC;
 use crate::toolbar::Toolbar;
 use crate::tools::Tools;
 
@@ -74,8 +73,10 @@ impl Header {
             Look::Capsules => (None, Some(steps)),
         };
         [
-            moves_window(self.strip.el(first)),
-            moves_window(self.toolbar.el(second, self.tools.spot(ToolbarPlace::Top))),
+            self.kit.captions.moves_window(self.strip.el(first)),
+            self.kit
+                .captions
+                .moves_window(self.toolbar.el(second, self.tools.spot(ToolbarPlace::Top))),
         ]
     }
 
@@ -94,11 +95,6 @@ impl Header {
             ui.append(root, row);
         }
     }
-}
-
-/// Has the empty places of a row move the window, where the system has no title bar for that.
-pub(crate) fn moves_window(row: El) -> El {
-    row.when(MAC, El::window_drag)
 }
 
 /// Where a row that is `edge` from the left of the window begins, after the buttons of macOS.

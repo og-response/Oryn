@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use organza::{
     AccessValue, Color, EditCommand, Event, NodeId, PointerButton, Role, WindowCommand, point, size,
 };
-use oryn_ui::{FoundPath, Mode, Outcome, Place, PlaceGroup, Theme, View, Work};
+use oryn_ui::{FoundPath, Mode, Outcome, Place, PlaceGroup, Theme, TitleBar, View, Work};
 
 use crate::stage::{COMMAND, SHIFT, Stage, folder};
 use crate::work::clashes;
@@ -173,7 +173,7 @@ fn a_click_in_the_empty_part_of_the_path_opens_the_field_and_one_on_a_folder_goe
 }
 
 #[test]
-fn the_empty_part_still_moves_the_window_on_macos() {
+fn the_empty_part_still_moves_a_window_without_a_title_bar_of_the_system() {
     let mut stage = Stage::new(Mode::List);
     let from = stage.middle("Type a path");
     stage.ui.take_window_commands();
@@ -183,9 +183,9 @@ fn the_empty_part_still_moves_the_window_on_macos() {
     let moves = stage.ui.take_window_commands();
     stage.ui.dispatch(Event::MouseUp { pos });
     stage.settle();
-    let mac = cfg!(target_os = "macos");
-    assert_eq!(moves.contains(&WindowCommand::Move), mac);
-    if mac {
+    let own = TitleBar::HERE != TitleBar::System;
+    assert_eq!(moves.contains(&WindowCommand::Move), own);
+    if own {
         assert_eq!(field(&stage), None, "a drag is no click");
         stage.click("Type a path");
     }

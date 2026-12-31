@@ -14,7 +14,7 @@ use crate::properties::PropertiesDialog;
 use crate::rename::RenameDialog;
 use crate::search::SearchDialog;
 use crate::send::SendDialog;
-use crate::theme::{DELETE, VEIL};
+use crate::theme::DELETE;
 use crate::troubles::TroublesDialog;
 
 /// The dialog that is open.
@@ -163,13 +163,11 @@ pub(crate) fn open(
         .overflow_hidden()
         .child(content.flex_1().min_h_0())
         .child(bar.el(kit));
-    let veil = div()
-        .size_full()
+    let veil = kit
+        .veil(20.)
         .flex_row()
         .items_center()
         .justify_center()
-        .p(20.)
-        .bg(VEIL)
         .child(panel);
     let options = Overlay {
         modal: true,

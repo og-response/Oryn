@@ -17,6 +17,9 @@ const FIRM: &str = r#"viewBox="0 0 24 24" fill="none" stroke="black" stroke-widt
 const FOLDER: &str = r#"viewBox="0 0 24 20" fill="black""#;
 const SHEET: &str = r#"viewBox="0 0 24 30" fill="black""#;
 const SHEET_EDGE: &str = r#"viewBox="0 0 24 30" fill="none" stroke="black" stroke-width="0.8""#;
+const HAIR: &str = r#"viewBox="0 0 10 10" fill="none" stroke="black" stroke-width="1""#;
+const MARK: &str = r#"viewBox="203 186 617 617" fill="black""#;
+const LETTERS: &str = r#"viewBox="0 0 32 20" fill="none" stroke="black" stroke-width="2.5""#;
 const TILE: &str = r#"viewBox="0 0 104 62" fill="black""#;
 
 glyphs! {
@@ -42,6 +45,12 @@ glyphs! {
     Disk THIN r#"<path d="M4 13l3-8h10l3 8v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM4 13h16M16 16h.01"/>"#,
     Server THIN r#"<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>"#,
     Settings THIN r#"<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>"#,
+    Minimize HAIR r#"<path d="M0 5.5h10"/>"#,
+    Maximize HAIR r#"<rect x="0.5" y="0.5" width="9" height="9" rx="1"/>"#,
+    Restore HAIR r#"<rect x="0.5" y="2.5" width="7" height="7" rx="1"/><path d="M2.5 0.5h5a2 2 0 0 1 2 2v5"/>"#,
+    CloseWindow HAIR r#"<path d="M0.5 0.5l9 9M9.5 0.5l-9 9"/>"#,
+    Mark MARK r#"<path d="M648 186H530C360 186 222 324 222 494C222 615 300 745 385 745H395L424 665Q428 656 419 651C367 616 336 558 336 494C336 391 414 308 510 308C523 308 535 310 546 312Q554 314 558 305L576 257Q580 246 592 246H623ZM375 803H493C663 803 801 665 801 495C801 374 723 244 638 244H628L599 324Q595 333 604 338C656 373 687 431 687 495C687 598 609 681 513 681C500 681 488 679 477 677Q469 675 465 684L447 732Q443 743 431 743H400Z"/>"#,
+    Letters LETTERS r#"<path d="M2.25 4V15M2.25 9.6C2.25 6.6 4.2 5.1 7.2 5.3M9.6 4L14.3 14.4M18.9 4L13.9 15.6C13.1 17.6 12 18.5 9.9 18.4M22.75 4V15M22.75 9.4C22.75 6.6 24.4 5.2 26.7 5.2C29 5.2 30.45 6.6 30.45 9.2V15"/>"#,
     FolderBack FOLDER r#"<path d="M2 4a2 2 0 0 1 2-2h5l2 2.5h9a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/>"#,
     FolderFront FOLDER r#"<path d="M2 8.5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/>"#,
     Sheet SHEET r#"<path d="M4 1h11l8 8v18a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2z"/>"#,
