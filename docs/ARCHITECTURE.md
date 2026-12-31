@@ -1,6 +1,6 @@
 # Oryn architecture
 
-Oryn is a native Rust app. The window is drawn on the GPU with [Organza](https://github.com/og-response/organza), the same on macOS, Windows and Linux, with no WebView, HTML, CSS or JavaScript. The repository is one Cargo workspace with two crates, and a third beside it for the window.
+Oryn is a native Rust app. The window is drawn on the GPU with [Organza](https://github.com/og-response/organza), the same on macOS, Windows and Linux, with no WebView, HTML, CSS or JavaScript. The repository is one Cargo workspace with three crates, and a fourth beside it for the window.
 
 ```mermaid
 graph TD
@@ -13,6 +13,9 @@ graph TD
     Core["crates/oryn-core: settings, favourites, updates, comparing, and the logic of the tools"]
     App --> Ui
     App --> Core
+    Words["crates/oryn-words: the languages of the window"]
+    Ui --> Words
+    Core --> Words
 ```
 
 ## Crates
@@ -31,7 +34,7 @@ The window uses `compare`, `favorites`, `settings`, `tools/tags`, `update` and `
 
 `crates/oryn-app` (edition 2024) is the program. `start.rs` starts the window of `crates/oryn-ui` and gives it the saved favourites and settings, the last folder and the updates, and saves the favourites and settings that the user changes. It also compares two files for the window and opens them in a program. And it searches: the window gets a `find` with `host::Start`, which checks a search and gives back the work, and the host does that on a thread. `tags.rs` keeps the tags of files, which go through `Tags::change`, as that reads their file again before it writes. `update.rs` fetches the updates from GitHub.
 
-`crates/oryn-ui` (edition 2024) is the window. It shows and orders folders, finds names, previews pictures, and copies, moves, renames and trashes files, with Undo, or deletes them for good. The crate stands apart from the workspace, with a `Cargo.lock` of its own, because it needs none of the packages of the other two crates, and nothing but Organza:
+`crates/oryn-ui` (edition 2024) is the window. It shows and orders folders, finds names, previews pictures, and copies, moves, renames and trashes files, with Undo, or deletes them for good. The crate stands apart from the workspace, with a `Cargo.lock` of its own, because it needs none of the packages of `oryn-app` and `oryn-core`, and nothing but Organza and `oryn-words`:
 
 - `window.rs` owns the state, with the tabs and the files of a pane in `window/pane.rs`. `Window::pane` is always the active one, which all around the files belongs to. The other one swaps places with it when it gets active, and stays in memory while it is hidden. The path is a `PathBar` of `toolbar.rs`: the one at the top, or one in each pane, and `Window::path_bar` says which is in use. The parts send it a `Message` and are told what to show; no part knows another.
 - The results of a search (`results.rs`, `window/search.rs`) stand in a tab as a folder does, but each file has a folder of its own. `Open::parent` tells it for every file. `Open::path` is empty for results, `Window::work` refuses each `Message` that changes files there, and a press takes hold of no result to drag it, so nothing happens to a file of the same name in another folder. The host brings the results in batches, and stops the search when `Window::searching` does not name it any more.
@@ -40,6 +43,8 @@ The window uses `compare`, `favorites`, `settings`, `tools/tags`, `update` and `
 - `src/host` is that host. `host::run` runs the window until the user quits. `oryn-app` calls it, and so does `src/bin/oryn-window.rs`, which is for development and is in no release. `browser.rs` answers the window, goes through an update, and asks before it quits while there is work. `work.rs` changes files on a thread of its own, one task at a time. What a task replaces or takes back goes to the Trash. Comparing two files is no such task: `browser.rs` runs it on a thread of its own, so that neither waits for the other. `delete.rs` deletes for good, `past.rs` takes things back, and `unfinished.rs` clears up the copies of a program that was killed.
 - `system.rs` has what differs between the systems in the window: the word for the Trash, how keys are written, and whether "a" and "A" are one name. All that differs below that is in Organza.
 - `cd crates/oryn-ui && cargo run --release --bin oryn-window -- <folder>` opens the window, and `cargo run --release --example measure -- <folder>` times it without one. `cargo run --example picture -- <folder> <file.bmp>` draws it into a file, which CI does on the three systems. `cargo test` runs there too.
+
+`crates/oryn-words` (no dependencies) has the texts of the window in other languages. The English text in the code is the key: `tr!` gives it back as it is, or finds the translation. `build.rs` turns the catalogues in `po/` into sorted tables in the program, so nothing is read or parsed at the start, and a text without holes needs no memory. The language is one value for the whole program. `oryn-app` takes it from the settings or the system, and when the user changes it, `Window::set_settings` builds the window again. The tests read the sources and find each text that cannot be translated.
 
 ## Packaging and releases
 

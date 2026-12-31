@@ -107,6 +107,14 @@ mod tests {
     }
 
     #[test]
+    fn a_name_in_russian_quotes_stays_whole() {
+        assert_eq!(
+            plain_error("«a (os error 2)» не найден (os error 2)"),
+            "«a (os error 2)» не найден"
+        );
+    }
+
+    #[test]
     fn a_name_that_looks_like_the_tail_stays() {
         assert_eq!(
             plain_error(

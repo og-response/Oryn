@@ -19,7 +19,7 @@ See [README.md](README.md#run-from-source) for the Linux system libraries.
 3. Run the quality checks locally before pushing:
 
    ```bash
-   cargo fmt -p oryn-app -p oryn-core --check
+   cargo fmt -p oryn-app -p oryn-core -p oryn-words --check
    cargo clippy --workspace --all-targets -- -D warnings
    cargo test --workspace
    (cd crates/oryn-ui && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test)
@@ -31,15 +31,23 @@ See [README.md](README.md#run-from-source) for the Linux system libraries.
 
 ### Rust
 
-- Run `cargo fmt -p oryn-app -p oryn-core`, and `cargo fmt` in `crates/oryn-ui`, before committing.
+- Run `cargo fmt -p oryn-app -p oryn-core -p oryn-words`, and `cargo fmt` in `crates/oryn-ui`, before committing.
 - All Clippy warnings are treated as errors in CI (`-D warnings`).
 - Prefer `?` and error values over `.unwrap()`, because a panic closes the app.
 - Layering:
   - `crates/oryn-core` holds file services, the VFS, safe file operations and the logic behind search, Git, compare, find and replace, checksums, tags, previews and updates. Put testable logic here.
   - `crates/oryn-ui` holds the window, on [Organza](https://github.com/og-response/organza). Outside `src/host` it reads no disk.
   - `crates/oryn-app` is the program: it starts the window and updates Oryn.
+  - `crates/oryn-words` holds the languages of the window.
 - Run slow work off the UI thread (see `Outbox::start` in `crates/oryn-ui/src/host/browser.rs`).
 - Give every interactive element a role and an accessible label.
+
+### Texts and languages
+
+- Write every text that a person sees in English in `tr!`: `tr!("New folder")`, `tr!("Search in {folder}", folder = name)`, or with a count `tr!("{count} item", "{count} items", count = files)`. In a constant, use `later!("…")`, and `translated(…)` where it is shown. Do not put a sentence together from pieces, because other languages order them in another way.
+- Then run `ORYN_UPDATE_WORDS=1 cargo test -p oryn-words`. It puts the new texts into the catalogues in `crates/oryn-words/po`, where you can fill in the translations you know. A text without a translation is shown in English, so leave it empty rather than guess.
+- `cargo test -p oryn-words` fails on a text that is not in `tr!` and on a translation that lacks a value or a plural form. A string that nobody sees goes into `crates/oryn-words/tests/texts/not_words.txt`.
+- For a new language, copy `po/ru.po`, set `Language` and `Plural-Forms` in its head, empty the translations, and add the language to `GRAMMARS` in `crates/oryn-words/src/language.rs` and its code to `CFBundleLocalizations` in `crates/oryn-app/packaging/macos/Info.plist`.
 
 ## What to Work On
 

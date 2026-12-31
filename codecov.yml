@@ -27,5 +27,6 @@ comment:
 
 ignore:
   - "crates/oryn-app/build.rs"
+  - "crates/oryn-words/build.rs"
   - "**/target/**"
   - "dist/**"

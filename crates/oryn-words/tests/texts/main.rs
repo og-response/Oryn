@@ -40,7 +40,8 @@ fn sources() -> Vec<(String, String)> {
             || file.contains("/test")
             || file.contains("/bin/");
         if file.ends_with(".rs") && !test {
-            files.push((file, fs::read_to_string(&path).expect("a source")));
+            let source = fs::read_to_string(&path).expect("a source");
+            files.push((file, source.replace("\r\n", "\n")));
         }
     }
     files.sort();

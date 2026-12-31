@@ -13,7 +13,7 @@
 
 ## Checklist
 
-- [ ] I ran `cargo fmt -p oryn-app -p oryn-core`, and `cargo fmt` in `crates/oryn-ui`
+- [ ] I ran `cargo fmt -p oryn-app -p oryn-core -p oryn-words`, and `cargo fmt` in `crates/oryn-ui`
 - [ ] I ran `cargo clippy --workspace --all-targets -- -D warnings`
 - [ ] I ran `cargo test --workspace`
 - [ ] I tested the change manually with `cargo run -p oryn-app`

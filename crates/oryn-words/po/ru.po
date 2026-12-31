@@ -1858,11 +1858,11 @@ msgstr "Как есть"
 
 #: crates/oryn-ui/src/rename.rs
 msgid "lower"
-msgstr "строчные"
+msgstr "абв"
 
 #: crates/oryn-ui/src/rename.rs
 msgid "UPPER"
-msgstr "ПРОПИСНЫЕ"
+msgstr "АБВ"
 
 #: crates/oryn-ui/src/rename.rs
 msgid "Rename {count} item"
@@ -2003,7 +2003,7 @@ msgstr "Выбранные ссылки останутся как есть."
 
 #: crates/oryn-ui/src/rights.rs
 msgid "Octal"
-msgstr "Восьмеричные"
+msgstr "Код"
 
 #: crates/oryn-ui/src/rights.rs
 msgid "Apply to the contents"
@@ -2126,7 +2126,7 @@ msgstr "Этот Oryn не проверяет обновления. Так вс�
 
 #: crates/oryn-ui/src/settings.rs
 msgid "Compare files with"
-msgstr "Чем сравнивать файлы"
+msgstr "Сравнение файлов"
 
 #: crates/oryn-ui/src/settings.rs
 msgid "Opens two files that differ."

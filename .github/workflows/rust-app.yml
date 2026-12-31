@@ -91,7 +91,7 @@ jobs:
 
       - name: Format
         if: runner.os == 'Linux'
-        run: cargo fmt -p oryn-app -p oryn-core --check
+        run: cargo fmt -p oryn-app -p oryn-core -p oryn-words --check
 
       - name: Clippy
         run: cargo clippy --locked --workspace --all-targets -- -D warnings

@@ -18,7 +18,7 @@ use crate::{
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
-use oryn_words::{Language, tr};
+use oryn_words::{Language, later, tr, translated};
 
 use super::packed::{self, Shelf, Taken};
 use super::picture::{at_once, bring};
@@ -587,8 +587,8 @@ impl Browser {
                 Some(shelf.take(&*archives, &files))
             });
             let paths = packed.map_or(Ok(paths), |taken| taken.map(Taken::keep));
-            let opened = paths
-                .and_then(|paths| organza_files::open(&paths).map_err(|error| error.to_string()));
+            let opened =
+                paths.and_then(|paths| organza_files::open(&paths).map_err(|error| why(&error)));
             if let Err(why) = opened {
                 outbox.send(Answer::Closed(tr!(
                     "Cannot open {what}: {why}",
@@ -885,8 +885,13 @@ pub fn home() -> PathBuf {
 }
 
 pub fn list(path: &Path) -> Result<Folder, String> {
-    let entries = organza_files::list(path, |_| true)
-        .map_err(|e| tr!("Cannot open {what}: {why}", what = path.display(), why = e))?;
+    let entries = organza_files::list(path, |_| true).map_err(|e| {
+        tr!(
+            "Cannot open {what}: {why}",
+            what = path.display(),
+            why = why(&e)
+        )
+    })?;
     Ok(Folder {
         trail: trail(path),
         entries,
@@ -1041,11 +1046,13 @@ pub fn trail(path: &Path) -> Vec<Crumb> {
     trail
 }
 
+const FILE_SYSTEM: &str = later!("File System");
+
 fn root_name(root: &Path) -> String {
     let own = root.to_string_lossy();
     match own.trim_end_matches(std::path::MAIN_SEPARATOR) {
         "" if MAC => "Macintosh HD".into(),
-        "" => tr!("File System").into(),
+        "" => translated(FILE_SYSTEM).into(),
         own => own.into(),
     }
 }
@@ -1101,7 +1108,11 @@ fn places(pins: Option<&[PathBuf]>, disks: &[(String, PathBuf)], tags: &[Tag]) -
             tr!("Disks and servers"),
             disks
                 .iter()
-                .map(|(name, path)| place(PlaceKind::Disk, name, path))
+                .map(|(name, path)| {
+                    let known = name == FILE_SYSTEM;
+                    let name = if known { translated(FILE_SYSTEM) } else { name };
+                    place(PlaceKind::Disk, name, path)
+                })
                 .collect(),
         ),
         group(tr!("Tags"), tags.iter().map(of_tag).collect()),
