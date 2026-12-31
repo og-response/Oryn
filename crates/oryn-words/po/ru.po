@@ -186,6 +186,18 @@ msgstr ""
 msgid "There is no saved search “{name}” any more"
 msgstr "Сохранённого поиска «{name}» больше нет"
 
+#: crates/oryn-app/src/servers.rs
+msgid "The connection to {server} was lost. Open the folder again to connect again. {why}"
+msgstr ""
+
+#: crates/oryn-app/src/servers.rs
+msgid "Nobody waits for the connection any more"
+msgstr ""
+
+#: crates/oryn-app/src/servers.rs
+msgid "This is a file, not a folder."
+msgstr "Это файл, а не папка."
+
 #: crates/oryn-app/src/start.rs
 msgid "There is no folder to keep it in"
 msgstr "Нет папки, где это хранить"
@@ -831,10 +843,6 @@ msgstr ""
 
 #: crates/oryn-core/src/services/remote/session.rs
 msgid "Failed to retrieve host key from remote server"
-msgstr ""
-
-#: crates/oryn-core/src/services/remote/tcp.rs
-msgid "Nobody waits for the connection any more"
 msgstr ""
 
 #: crates/oryn-core/src/services/remote/tcp.rs
@@ -2586,10 +2594,6 @@ msgstr "Oryn не обновлён. {why}"
 #: crates/oryn-ui/src/host/browser.rs
 msgid "There is no such folder."
 msgstr "Такой папки нет."
-
-#: crates/oryn-ui/src/host/browser.rs
-msgid "This is a file, not a folder."
-msgstr "Это файл, а не папка."
 
 #: crates/oryn-ui/src/host/browser.rs
 msgid "There is no such folder or file."

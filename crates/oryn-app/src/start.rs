@@ -48,6 +48,7 @@ use crate::recent::SavedFiles;
 use crate::remakes::DiskRemakes;
 use crate::seals::AgeSeals;
 use crate::searches::{SavedSearches, kept, root};
+use crate::servers::visit;
 use crate::tags::SavedTags;
 use crate::texts;
 use crate::trash::DiskTrash;
@@ -66,6 +67,7 @@ pub fn run() -> ! {
         pins: pins(),
         pin: Some(Box::new(pin)),
         find: Some(Box::new(find)),
+        visit: Some(visit(host::home().join(".ssh"))),
         ..start(Settings::load(), sys_locale::get_locales(), can_look)
     };
     offer_explorer(&mut start.settings);
