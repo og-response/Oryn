@@ -38,6 +38,7 @@ mod symbol;
 mod system;
 mod tags;
 mod theme;
+mod title_bar;
 mod toolbar;
 mod tools;
 mod troubles;
@@ -56,6 +57,7 @@ pub use settings::{Comparer, Setting, Settings, ToolbarPlace};
 pub use sidebar::{PlaceGroup, PlaceKind, SidebarPlace};
 pub use tags::{Tag, Tags};
 pub use theme::Theme;
+pub use title_bar::TitleBar;
 pub use view::{FileView, Mode, OtherPane, RowHeight, View};
 pub use window::{ListRequest, Window};
 pub use work::{

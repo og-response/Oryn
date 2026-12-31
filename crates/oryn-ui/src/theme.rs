@@ -44,6 +44,7 @@ pub struct Palette {
     pub danger: Color,
     /// The newer one of two files.
     pub good: Color,
+    pub mark: (Color, Color),
 }
 
 /// The two parts of a folder symbol, back and front.
@@ -54,6 +55,8 @@ pub(crate) const HIDDEN_OPACITY: f32 = 0.5;
 pub(crate) const ON_TONE: Color = Color::WHITE;
 /// The fill of the button that deletes for good.
 pub(crate) const DELETE: Color = rgb(0xBE2F2B);
+pub(crate) const CLOSE: Color = rgb(0xC42B1C);
+pub(crate) const CLOSE_PRESSED: Color = rgb(0xB3271C);
 /// The shadow under a panel.
 pub(crate) const SHADOW: Color = Color {
     r: 0.,
@@ -91,6 +94,7 @@ impl Theme {
                 fold: rgb(0xCDD1DE),
                 danger: rgb(0xFF8A84),
                 good: rgb(0x6BD08A),
+                mark: (rgb(0x3B82FF), rgb(0x9B5CFF)),
             },
             Theme::Light => Palette {
                 window: rgb(0xFFFFFF),
@@ -111,6 +115,7 @@ impl Theme {
                 fold: rgb(0xD5D8E3),
                 danger: rgb(0xBE2F2B),
                 good: rgb(0x1C7A3C),
+                mark: (rgb(0x0A5BFF), rgb(0x6A1FFF)),
             },
         }
     }

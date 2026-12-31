@@ -9,14 +9,14 @@ publish = false
 [workspace]
 
 [dependencies]
-organza = { git = "https://github.com/og-response/organza", rev = "9aadaf34bdf3eab23e85ac23e34a283d56eb109b" }
-organza-desktop = { git = "https://github.com/og-response/organza", rev = "9aadaf34bdf3eab23e85ac23e34a283d56eb109b" }
-organza-files = { git = "https://github.com/og-response/organza", rev = "9aadaf34bdf3eab23e85ac23e34a283d56eb109b" }
-organza-markdown = { git = "https://github.com/og-response/organza", rev = "9aadaf34bdf3eab23e85ac23e34a283d56eb109b" }
-organza-widgets = { git = "https://github.com/og-response/organza", rev = "9aadaf34bdf3eab23e85ac23e34a283d56eb109b" }
+organza = { git = "https://github.com/og-response/organza", rev = "f6bf6237e7d1fc521ce92bb17e81c2cc7d72272d" }
+organza-desktop = { git = "https://github.com/og-response/organza", rev = "f6bf6237e7d1fc521ce92bb17e81c2cc7d72272d" }
+organza-files = { git = "https://github.com/og-response/organza", rev = "f6bf6237e7d1fc521ce92bb17e81c2cc7d72272d" }
+organza-markdown = { git = "https://github.com/og-response/organza", rev = "f6bf6237e7d1fc521ce92bb17e81c2cc7d72272d" }
+organza-widgets = { git = "https://github.com/og-response/organza", rev = "f6bf6237e7d1fc521ce92bb17e81c2cc7d72272d" }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-organza-macos = { git = "https://github.com/og-response/organza", rev = "9aadaf34bdf3eab23e85ac23e34a283d56eb109b" }
+organza-macos = { git = "https://github.com/og-response/organza", rev = "f6bf6237e7d1fc521ce92bb17e81c2cc7d72272d" }
 
 [profile.release]
 opt-level = 3

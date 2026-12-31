@@ -308,7 +308,7 @@ impl Window {
     }
 
     fn quick_room(&self) -> (u32, u32) {
-        let room = QuickView::room((self.size.w, self.size.h));
+        let room = QuickView::room(&self.parts.kit, (self.size.w, self.size.h));
         let side = |side: f32| (side * self.scale) as u32;
         (side(room.0).max(1), side(room.1).max(1))
     }

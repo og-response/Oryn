@@ -1,7 +1,7 @@
 //! The top of the window, which is the title bar on macOS.
 
 use organza::{AccessNode, Event, Rect, Role, WindowCommand, point, size};
-use oryn_ui::{Mode, Settings};
+use oryn_ui::{Mode, Settings, TitleBar};
 
 use crate::stage::{COMMAND, Stage};
 
@@ -26,7 +26,7 @@ fn controls(stage: &Stage) -> Vec<AccessNode> {
     let away =
         |n: &AccessNode| n.bounds.right() <= tabs.bounds.x || n.bounds.x >= tabs.bounds.right();
     nodes.retain(|n| n.parent != Some(tabs.id) || !away(n));
-    nodes.retain(|n| n.bounds.y < 96. && !matches!(n.role, Role::Group | Role::Text));
+    nodes.retain(|n| n.bounds.y < 96. && !matches!(n.role, Role::Group | Role::Text | Role::Image));
     nodes.sort_by(|a, b| a.bounds.x.total_cmp(&b.bounds.x));
     nodes
 }
@@ -120,16 +120,16 @@ fn the_controls_are_in_the_window_whatever_its_width() {
 }
 
 #[test]
-fn the_empty_places_at_the_top_move_the_window_on_macos_alone() {
-    let mac = cfg!(target_os = "macos");
+fn the_empty_places_at_the_top_move_the_window_where_the_system_has_no_title_bar() {
+    let own = TitleBar::HERE != TitleBar::System;
     let mut stage = Stage::new(Mode::Grid);
     show_buttons(&mut stage, Some(BUTTONS));
     // Over the sidebar, and beside the tabs.
-    assert_eq!(moves(&mut stage, 90., 6.), mac);
-    assert_eq!(moves(&mut stage, 1100., 24.), mac);
+    assert_eq!(moves(&mut stage, 90., 6.), own);
+    assert_eq!(moves(&mut stage, 900., 24.), own);
     stage.click("Hide sidebar");
-    assert_eq!(moves(&mut stage, 1100., 24.), mac);
-    assert_eq!(moves(&mut stage, 6., 70.), mac);
+    assert_eq!(moves(&mut stage, 900., 24.), own);
+    assert_eq!(moves(&mut stage, 6., 70.), own);
     let button = stage.middle("New tab");
     assert!(!moves(&mut stage, button.x, button.y), "from a button");
     assert!(!moves(&mut stage, 600., 400.), "from the files");

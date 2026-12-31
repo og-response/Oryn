@@ -36,6 +36,7 @@ use crate::sidebar::{self, PlaceGroup, Sidebar};
 use crate::status::Status;
 use crate::system::{MAC, folded};
 use crate::tags::{Tags, TagsPanel};
+use crate::title_bar::{Captions, TitleBar};
 use crate::toolbar::{self, PathBar};
 use crate::tools;
 use crate::view::{FileView, ICON, OtherPane, View};
@@ -335,8 +336,23 @@ impl Parts {
 impl Window {
     /// Builds the window in an empty page. It shows nothing until [`Window::visit`].
     pub fn new(ui: &mut Ui, places: Vec<PlaceGroup>, view: View, files: FileView) -> Window {
+        Window::with_title_bar(ui, TitleBar::HERE, places, view, files)
+    }
+
+    pub fn with_title_bar(
+        ui: &mut Ui,
+        bar: TitleBar,
+        places: Vec<PlaceGroup>,
+        view: View,
+        files: FileView,
+    ) -> Window {
         let (icons, inbox) = (Icons::new(ui), Inbox::default());
-        let kit = Kit::new(view.theme, icons.clone(), inbox.clone());
+        let kit = Kit::new(
+            view.theme,
+            icons.clone(),
+            inbox.clone(),
+            Captions::new(bar, ui.window_maximized()),
+        );
         let settings = Settings::default();
         let beside = Beside::new(&view, &settings, false, ui.viewport());
         let parts = Parts::mount(ui, kit, &places, &beside);
@@ -454,10 +470,11 @@ impl Window {
             other.stand(ui, Stand::Hidden);
         }
         self.view = view;
+        let captions = Captions::new(self.parts.kit.captions.bar(), ui.window_maximized());
         if let Some(root) = self.parts.root {
             ui.remove(root);
         }
-        let kit = Kit::new(view.theme, self.icons.clone(), self.inbox.clone());
+        let kit = Kit::new(view.theme, self.icons.clone(), self.inbox.clone(), captions);
         self.parts = Parts::mount(ui, kit, &self.places, &self.fits_beside());
         self.pane.files = self.parts.mount_files(ui, 0);
         if let Some(other) = &mut self.other {
@@ -1482,6 +1499,7 @@ impl App for Window {
             self.parts.header.strip.reveal(ui, self.pane.current);
         }
         self.show_carry(ui);
+        self.parts.kit.captions.show(ui, ui.window_maximized());
     }
 
     fn key(&mut self, ui: &mut Ui, key: &Key) -> bool {
