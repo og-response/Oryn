@@ -1,5 +1,7 @@
 use organza::style::{AlignItems, Dimension, Display, LengthPercentage};
-use organza::{AccessValue, Color, El, FONT_SEMIBOLD, PointerButton, Role, Slot, Ui, div, text};
+use organza::{
+    AccessValue, Color, El, FONT_SEMIBOLD, Point, PointerButton, Role, Slot, Ui, div, text,
+};
 use oryn_words::tr;
 
 use crate::carry::leads_to;
@@ -8,6 +10,7 @@ use crate::header::{ROW, beside_buttons};
 use crate::icons::Glyph;
 use crate::kit::{Kit, SMALL, at, line, show};
 use crate::message::Message;
+use crate::saved::SavedAct;
 use crate::tags::dot;
 use crate::utility::Disk;
 
@@ -26,6 +29,7 @@ pub enum PlaceKind {
     Folder,
     Disk,
     Server,
+    Search,
     Tag(u32),
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -54,6 +58,7 @@ impl PlaceKind {
             PlaceKind::Folder => Glyph::Folder,
             PlaceKind::Disk => Glyph::Disk,
             PlaceKind::Server => Glyph::Server,
+            PlaceKind::Search => Glyph::Search,
             PlaceKind::Tag(color) => {
                 let place = div().size(ICON).flex_shrink_0().flex_row();
                 return place.items_center().justify_center().child(dot(color));
@@ -277,8 +282,11 @@ impl Sidebar {
         let places = group.places.iter().map(|place| {
             let slot = Slot::default();
             self.places.push((place.path.clone(), slot.clone()));
-            let visit = Message::Visit(place.path.clone());
             let (label, note) = (&place.label, &place.note);
+            let visit = match place.kind {
+                PlaceKind::Search => Message::Saved(SavedAct::Run(label.clone())),
+                _ => Message::Visit(place.path.clone()),
+            };
             let icon = place.kind.icon(kit);
             let item = match place.kind {
                 PlaceKind::Disk => {
@@ -290,16 +298,16 @@ impl Sidebar {
                 _ => item(kit, icon, label, note, &Slot::default(), visit),
             };
             let item = match place.kind {
-                PlaceKind::Server | PlaceKind::Tag(_) => item,
+                PlaceKind::Server | PlaceKind::Search | PlaceKind::Tag(_) => item,
                 _ => leads_to(item, &kit.inbox, &place.label, &place.path),
             };
-            let (inbox, path) = (kit.inbox.clone(), place.path.clone());
-            item.slot(&slot).when(place.pinned, |el| {
+            let (inbox, place) = (kit.inbox.clone(), place.clone());
+            let has_menu = place.pinned || place.kind == PlaceKind::Search;
+            item.slot(&slot).when(has_menu, |el| {
                 el.on_press(move |ui, _, press| {
                     let menu = press.button == PointerButton::Secondary;
                     if menu {
-                        let (path, at) = (path.clone(), press.pos);
-                        inbox.send(ui, Message::PlaceMenu { path, at });
+                        inbox.send(ui, menu_of(&place, press.pos));
                     }
                     menu
                 })
@@ -342,6 +350,15 @@ impl Sidebar {
             });
         }
     }
+}
+
+fn menu_of(place: &SidebarPlace, at: Point) -> Message {
+    if place.kind == PlaceKind::Search {
+        let name = place.label.clone();
+        return Message::Saved(SavedAct::Menu { name, at });
+    }
+    let path = place.path.clone();
+    Message::PlaceMenu { path, at }
 }
 
 fn name(kit: &Kit) -> El {

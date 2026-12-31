@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Files and folders can be encrypted again. Encrypt…, in the menu of the files, puts an encrypted copy beside them in the age format, with a passphrase or with public keys of age or SSH. Decrypt…, or Enter on an `.age` file, asks for the passphrase or the private key and tries it before anything is written. The original always stays, a wrong key, a damaged file or a stop leaves nothing behind, and files from 0.0.22 and from the age program open. (#493)
+- Files can be changed right in the results of a search again: renamed, also many of several folders at once, copied, moved, compressed, tagged, put in the Trash or deleted, and dragged to any folder in sight. The list follows: a file that is renamed stays under its new name, one that goes leaves the list, and Undo brings it back. Files that have gone since the search leave the list too. (#470)
+- Saved searches are back. Save… in the search dialog, or Save the search… in the menu beside the results, keeps a search under a name in the sidebar, where a click searches again. They can be edited, renamed and removed, and those from 0.0.22 are still there. (#514)
 - A large file can be split into parts and joined again. Split into parts…, in the menu of a file, makes parts of 10 MB, 100 MB, 700 MB, the most that a FAT32 disk takes, or any other size, with a checksum beside them. Join the parts, in the menu of the first one, puts them together, and when the checksum is there, keeps the result only if it matches. Both show how far they are, can be stopped, and can be taken back with Undo. (#512)
 - The history of a file in Git is back. History of the file…, in the menu of a file or with Ctrl+Shift+L (Cmd+Shift+L on macOS), lists the commits that changed it, also under its old name, and what each of them changed. Who wrote each line shows the author and the date beside the lines, and a click leads to the commit.
 - The disks in the sidebar show how full they are again, each with a bar and its free room, such as 57 GB free of 252 GB. The bar is red when less than a tenth is left. Disks that are plugged in or go are noticed while you use the window, not only when you open a folder, and on Linux a home folder on a disk of its own is listed too.
@@ -46,6 +48,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Folders with many small files are copied faster on Windows and Linux, as several files go at a time. It is done where both disks are SSDs or on the network. On a disk that turns, or one that does not say what it is, files still go one by one.
 
 ### Fixed
+- The switch that numbers the files in Rename can be seen in the light theme again.
 - The question before Oryn quits is no longer below the window when another dialog is open.
 - Files of 4 GB and more can be put into a ZIP. (#492)
 - A TAR, TAR.GZ, TAR.XZ or TAR.ZST stays whole when a file in it, such as a log, gets longer while it is compressed. One that gets shorter ends the work with a message instead of a damaged archive.

@@ -172,24 +172,23 @@ fn only_what_can_be_done_now_is_listed() {
 }
 
 #[test]
-fn results_of_a_search_offer_nothing_that_changes_files() {
+fn results_of_a_search_offer_what_changes_files_but_nothing_for_a_folder() {
     let mut stage = results(Mode::List);
     programs(&mut stage);
     stage.key_with("a", COMMAND);
     let names = offers(&mut stage);
-    let not = [
+    let not = ["Paste", "New folder", "Zip it", "Show in Folder"];
+    assert_eq!(lists(&names, &not), [false; 4]);
+    let all = [
+        "Open",
+        "Quick View",
         "Rename",
         "Move to…",
         "Copy",
-        "Paste",
-        "New folder",
         "Undo",
         "Delete permanently…",
-        "Zip it",
-        "Show in Folder",
     ];
-    assert_eq!(lists(&names, &not), [false; 9]);
-    assert_eq!(lists(&names, &["Open", "Quick View"]), [true; 2]);
+    assert_eq!(lists(&names, &all), [true; 7]);
     stage.key("home");
     let names = offers(&mut stage);
     assert_eq!(lists(&names, &["Show in Folder"]), [true]);

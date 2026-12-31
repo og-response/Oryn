@@ -11,6 +11,7 @@ mod pane;
 mod path;
 mod properties;
 mod quick;
+mod saved;
 mod search;
 mod tags;
 mod terminal;
@@ -40,6 +41,7 @@ use crate::palette::Palette;
 use crate::panels::ViewPanel;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
 use crate::programs::OwnCommand;
+use crate::saved::KnownSearch;
 use crate::settings::{Comparer, Setting, Settings, SettingsPanel, ToolbarPlace};
 use crate::shortcuts::Keymap;
 use crate::sidebar::{self, PlaceGroup, Sidebar};
@@ -166,6 +168,7 @@ pub struct Window {
     quick: Option<Quick>,
     palette: Option<Palette>,
     programs: Vec<OwnCommand>,
+    searches: Vec<KnownSearch>,
     running: Vec<(u64, String)>,
     drawer: Drawer,
     /// The size of the window at the last frame, and its pixels for a point.
@@ -423,6 +426,7 @@ impl Window {
             palette: None,
             programs: Vec::new(),
             running: Vec::new(),
+            searches: Vec::new(),
             drawer,
             size: ui.viewport(),
             scale: ui.scale(),
@@ -469,8 +473,7 @@ impl Window {
             let focused = ui.focused().is_some();
             self.parts.sidebar.change(ui, &self.places, &places);
             self.places = places;
-            let open = self.pane.open();
-            self.parts.sidebar.mark(ui, open.path());
+            self.mark_place(ui);
             // The place that had the keyboard went.
             if focused && ui.focused().is_none() {
                 self.pane.files.focus(ui);
@@ -1049,7 +1052,7 @@ impl Window {
             Message::Carry(at) => self.carry(ui, at),
             Message::CarryOut => self.carry_out(ui),
             Message::Over(goal) => self.carry_over(goal),
-            Message::PutDown { goal, moves } => self.put_down(ui, &goal, moves),
+            Message::PutDown { goal, moves } => self.put_down(&goal, moves),
             Message::TakeIn { goal, files } => self.take_in(ui, &goal, files),
             Message::Step { step, extend } => self.step(ui, step, extend),
             Message::QuickView => self.open_quick(ui),
@@ -1095,6 +1098,7 @@ impl Window {
             Message::RetypePath => self.retype_path(ui),
             Message::GoToPath => self.go_to_path(ui),
             Message::StopSearch => self.stop_search(ui),
+            Message::Saved(act) => self.act_on_saved(ui, act),
             files => self.work(ui, files),
         }
     }
@@ -1155,9 +1159,7 @@ impl Window {
         let folder = selected_folder(open);
         let favourite = |place: &Place| self.favourite(place).is_some();
         let count = open.selection.count();
-        let menu = if open.is_results() && count > 0 {
-            menus::results(kit, folder.as_ref().map(favourite), count == 1)
-        } else if open.is_results() {
+        let menu = if open.is_results() && count == 0 {
             menus::beside_results(kit)
         } else if open.archive.is_some() && count > 0 {
             menus::packed(kit)
@@ -1174,6 +1176,7 @@ impl Window {
                 single: self.can(&Message::SplitFile),
                 parts: self.can(&Message::JoinFiles),
                 tags,
+                found: open.is_results() && count == 1,
             };
             menus::files(kit, state)
         } else {
@@ -1458,6 +1461,9 @@ impl Window {
     /// Shows the tab in front as it was left.
     fn show_tab(&mut self, ui: &mut Ui) {
         self.close_path(ui);
+        if let Some(results) = &mut self.pane.open_mut().results {
+            results.look_again();
+        }
         let arrival = self.pane.come_back();
         self.show_folder(ui, arrival);
         self.list_again();
@@ -1499,7 +1505,7 @@ impl Window {
         let Header { toolbar, tools, .. } = &self.parts.header;
         toolbar.show_search(ui, open);
         tools.offer_new(ui, open.takes_files());
-        self.parts.sidebar.mark(ui, open.path());
+        self.mark_place(ui);
         // Its entries are of the folder before.
         self.preview.clear(ui);
     }
@@ -1554,10 +1560,6 @@ impl Window {
     fn show_status(&self, ui: &mut Ui) {
         let tab = self.pane.tab();
         let mut says = self.jobs.say();
-        if let Some((_, offers)) = &mut says {
-            // It changes files, which nothing does from here.
-            offers.undo &= !tab.open.is_results();
-        }
         let typed = self.typed.as_ref().and_then(TypedPath::says);
         if let Some(why) = typed.or(tab.trouble.as_deref()) {
             says = Some((why.into(), self.jobs.offers(true)));

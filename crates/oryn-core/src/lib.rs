@@ -15,6 +15,7 @@ pub mod events;
 mod family;
 pub mod favorites;
 pub mod file_clipboard;
+mod file_turn;
 pub mod file_types;
 pub mod flat;
 pub mod folder_compare;

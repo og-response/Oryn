@@ -437,13 +437,13 @@ fn a_file_in_the_list_of_a_tag_gets_its_new_name_in_its_own_folder() {
 }
 
 #[test]
-fn files_of_several_folders_go_together_but_get_no_names_together() {
+fn files_of_several_folders_go_together_and_get_names_together() {
     let mut stage = Stage::red(&[("/x", &["a.txt"]), ("/y", &["a.txt", "c.txt"])]);
     stage.click_tile(0, KeyModifiers::default());
     stage.click_tile(1, COMMAND);
     stage.key("f2");
-    assert!(stage.has_text("Only files of one folder can be renamed together"));
-    assert_eq!(stage.window.next_work(), None);
+    assert!(stage.has_text("Rename 2 items"));
+    stage.key("escape");
 
     stage.key("f8");
     let Some(Work::Trash(files)) = stage.window.next_work() else {

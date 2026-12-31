@@ -159,7 +159,7 @@ impl Desk {
 }
 
 fn pinned(pins: Option<&[PathBuf]>) -> Vec<(PlaceKind, String)> {
-    let groups = places(pins, &[], &[]).into_iter();
+    let groups = places(pins, &[], &[], &[]).into_iter();
     let pinned = groups.filter(|group| group.title == "Favourites");
     let pinned = pinned.flat_map(|group| group.places);
     pinned.map(|p| (p.kind, p.label)).collect()
@@ -195,7 +195,7 @@ fn the_folders_that_are_pinned_stand_in_place_of_the_usual_ones() {
 #[test]
 fn a_user_who_took_all_folders_out_gets_none() {
     let drives = Board::new("A disk".into(), "/".into()).known;
-    let groups = places(Some(&[]), &drives, &[]);
+    let groups = places(Some(&[]), &drives, &[], &[]);
     let titles: Vec<&str> = groups.iter().map(|group| &group.title[..]).collect();
     assert_eq!(titles, ["", "Disks and servers"]);
 }
@@ -517,7 +517,7 @@ fn the_sidebar_shows_the_tags_that_some_file_has() {
     let list = vec![tag("Red", 1), tag("Green", 2), tag("Blue", 3)];
     let names = ["Blue".to_string(), "Red".to_string()];
     let tags = Tags::new(list, [("/a", &names[..]), ("/b", &names[..1])]);
-    let mut groups = places(None, &[], &tags.used());
+    let mut groups = places(None, &[], &[], &tags.used());
     let last = groups.pop().expect("a group");
     assert_eq!(last.title, "Tags");
     let shown = last
@@ -1912,6 +1912,7 @@ fn searches(desk: &mut Desk) -> (Sender<Hit>, Arc<AtomicUsize>) {
             Searched {
                 more: true,
                 unread: 2,
+                gone: false,
             }
         }))
     }));
@@ -2031,21 +2032,74 @@ fn show_in_folder_goes_to_the_very_folder_or_says_that_it_is_gone() {
         send.send(hit).unwrap();
     }
     desk.wait_for("Searching… 2 items");
+    if !WINDOWS {
+        desk.press("home");
+        desk.click("Show in Folder");
+        desk.wait_for("Cannot open");
+        assert!(!desk.shows("b.txt"));
+        assert_eq!(desk.browser.window.path(), Some(&gone[..]));
+        desk.press("cmd-w");
+    }
     desk.press("end");
     desk.click("Show in Folder");
     wait_until(&mut desk, "the folder", |desk| {
         desk.browser.window.path() == Some(&app)
     });
     desk.wait_for("1 of 1 selected");
-    desk.press("cmd-w");
-    desk.press("home");
-    desk.click("Show in Folder");
-    // Windows takes the two for one folder.
-    if !WINDOWS {
-        desk.wait_for("Cannot open");
-        assert!(!desk.shows("b.txt"));
-        assert_eq!(desk.browser.window.path(), Some(&gone[..]));
+    let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn results_get_names_and_leave_with_their_files_until_undo() {
+    let (root, [one, two]) = folders("found", ["one", "two"]);
+    for folder in [&one, &two] {
+        std::fs::write(Path::new(folder).join("report.txt"), "").expect("a file");
     }
+    let mut desk = Desk::with(&root, FileView::default());
+    let (send, _going) = searches(&mut desk);
+    search_for(&mut desk, "report");
+    for parent in [&one, &two] {
+        let hit = Hit {
+            parent: parent.clone(),
+            name: "report.txt".into(),
+            ..Hit::default()
+        };
+        send.send(hit).unwrap();
+    }
+    desk.wait_for("Searching… 2 items");
+    drop(send);
+    wait_until(&mut desk, "the end of the search", |desk| {
+        desk.browser.window.searching().is_none()
+    });
+    desk.press("home");
+    desk.press("f2");
+    desk.ui.edit(EditCommand::SelectAll);
+    desk.ui.edit(EditCommand::Insert("notes.txt".into()));
+    desk.ui.edit(EditCommand::Enter);
+    desk.frame();
+    let there = |folder: &str, name: &str| Path::new(folder).join(name).exists();
+    let is_listed = |desk: &Desk, name: &str| {
+        let mut tree = desk.ui.access_tree().into_iter();
+        tree.any(|n| n.role == Role::ListItem && n.label == name)
+    };
+    wait_until(&mut desk, "the new name", |desk| {
+        is_listed(desk, "notes.txt")
+    });
+    assert!(there(&one, "notes.txt") != there(&two, "notes.txt"));
+    desk.press("cmd-z");
+    wait_until(&mut desk, "the old name", |desk| {
+        !is_listed(desk, "notes.txt")
+    });
+    assert!(there(&one, "report.txt") && there(&two, "report.txt"));
+    std::fs::remove_dir_all(&two).expect("it goes");
+    desk.press("cmd-t");
+    desk.press("cmd-w");
+    wait_until(&mut desk, "one result", |desk| {
+        let tree = desk.ui.access_tree().into_iter();
+        tree.filter(|n| n.role == Role::ListItem && n.label == "report.txt")
+            .count()
+            == 1
+    });
     let _ = std::fs::remove_dir_all(root);
 }
 
@@ -2764,4 +2818,74 @@ fn files_are_encrypted_and_decrypted_and_a_key_is_chosen() {
     assert_eq!(dialog.title.as_deref(), Some("A file with a private key"));
     assert_eq!(dialog.folder.as_deref(), Some(Path::new(&folder)));
     let _ = std::fs::remove_dir_all(root);
+}
+
+#[derive(Default)]
+struct Searches(Mutex<Vec<SavedSearch>>);
+
+impl KeepSearches for Searches {
+    fn read(&self) -> Result<Vec<SavedSearch>, String> {
+        Ok(self.0.lock().unwrap().clone())
+    }
+
+    fn put(&self, before: Option<&str>, search: &SavedSearch) -> Result<Vec<SavedSearch>, String> {
+        let mut list = self.0.lock().unwrap();
+        list.retain(|saved| Some(&saved.name[..]) != before);
+        list.push(search.clone());
+        Ok(list.clone())
+    }
+
+    fn remove(&self, name: &str) -> Result<Vec<SavedSearch>, String> {
+        self.0.lock().unwrap().retain(|saved| saved.name != name);
+        self.read()
+    }
+}
+
+#[test]
+fn saved_searches_stand_in_the_sidebar_and_search_again() {
+    let mut desk = Desk::new();
+    let saved = |name: &str| SavedSearch {
+        name: name.into(),
+        search: Search {
+            folder: std::env::temp_dir().to_string_lossy().into(),
+            name: "x".into(),
+            ..Search::default()
+        },
+    };
+    let kept = Arc::new(Searches::default());
+    kept.0.lock().unwrap().push(saved("Exes"));
+    let start = Start {
+        searches: Some(kept.clone()),
+        ..Start::default()
+    };
+    desk.browser.begin(&mut desk.ui, start);
+    let (send, _) = searches(&mut desk);
+    desk.wait_for("Exes");
+    desk.click("Exes");
+    send.send(hit("first.txt")).unwrap();
+    desk.wait_for("first.txt");
+    let (before, search) = (Some("Exes".into()), saved("Other"));
+    let work = Work::PutSearch { before, search };
+    desk.browser.work(&mut desk.ui, work);
+    desk.frame();
+    assert!(desk.shows("Other") && !desk.shows("Exes"));
+    let work = Work::DropSearch("Other".into());
+    desk.browser.work(&mut desk.ui, work);
+    desk.frame();
+    assert!(!desk.shows("Other") && kept.0.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_window_that_keeps_no_searches_says_so() {
+    let mut desk = Desk::new();
+    let put = Work::PutSearch {
+        before: None,
+        search: SavedSearch::default(),
+    };
+    for work in [put, Work::DropSearch("a".into())] {
+        desk.browser.work(&mut desk.ui, work);
+        desk.frame();
+        assert!(desk.shows("This window does not keep them"));
+        desk.press("escape");
+    }
 }
