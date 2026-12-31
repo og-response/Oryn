@@ -1,17 +1,13 @@
-//! What the context menus hold.
-
 use organza::{Menu, MenuItem, Point};
 use oryn_words::tr;
 
 use crate::folder::Place;
 use crate::kit::Kit;
 use crate::message::Message;
+use crate::saved::SavedAct;
 use crate::system::{MAC, trash};
 use crate::view::Mode;
 
-/// The menu of the selected files. `favourite` says of a single folder whether
-/// it is one of the Favourites, and `two` whether there are two files to compare.
-/// `tags` is where the panel of the tags opens, if there are any.
 pub(crate) fn files(
     kit: &Kit,
     favourite: Option<bool>,
@@ -27,7 +23,6 @@ pub(crate) fn files(
         .item(item(tr!("Copy to…"), Message::Send { moves: false }))
         .item(item(tr!("Move to…"), Message::Send { moves: true }))
         .item(item(tr!("Copy"), Message::Copy { moves: false }));
-    // The Finder has none for files: there Paste says whether they move.
     let menu = if MAC {
         menu
     } else {
@@ -62,8 +57,6 @@ pub(crate) fn files(
         .item(item(tr!("Properties"), Message::Properties))
 }
 
-/// The menu of the selected results of a search. `favourite` is as in [`files`],
-/// and what changes files is left out.
 pub(crate) fn results(kit: &Kit, favourite: Option<bool>, single: bool) -> Menu {
     let item = |title, message| item(kit, title, message);
     let menu = Menu::new(tr!("Selected files"))
@@ -90,11 +83,15 @@ pub(crate) fn packed(kit: &Kit) -> Menu {
         .item(item(tr!("Copy"), Message::Copy { moves: false }))
 }
 
-/// The menu beside the results of a search.
 pub(crate) fn beside_results(kit: &Kit) -> Menu {
     shown_as(kit, Menu::new(tr!("Results")))
         .separator()
         .item(search_item(kit))
+        .item(item(
+            kit,
+            tr!("Save the search…"),
+            Message::Saved(SavedAct::Save),
+        ))
 }
 
 fn shown_as(kit: &Kit, menu: Menu) -> Menu {
@@ -169,12 +166,21 @@ fn tools(kit: &Kit, menu: Menu, state: &FolderState) -> Menu {
         .item(item(tr!("Compare folders…"), Message::CompareFolders))
 }
 
-/// The menu of the favourite with this path in the sidebar.
 pub(crate) fn place(kit: &Kit, path: String) -> Menu {
     Menu::new(tr!("Favourite")).item(favourite_item(kit, true, Some(Place::At(path))))
 }
 
-/// `on` says whether the folder is one of the Favourites now.
+pub(crate) fn saved_search(kit: &Kit, name: &str) -> Menu {
+    let item =
+        |title, act: fn(String) -> SavedAct| item(kit, title, Message::Saved(act(name.into())));
+    Menu::new(tr!("Saved search"))
+        .item(item(tr!("Search", context = "button"), SavedAct::Run))
+        .item(item(tr!("Edit…"), SavedAct::Edit))
+        .item(item(tr!("Rename…"), SavedAct::Rename))
+        .separator()
+        .item(item(tr!("Remove"), SavedAct::Remove).danger())
+}
+
 fn favourite_item(kit: &Kit, on: bool, folder: Option<Place>) -> MenuItem {
     let title = if on {
         tr!("Remove from Favourites")

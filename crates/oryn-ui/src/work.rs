@@ -8,6 +8,7 @@ use crate::format::items;
 use crate::pack::Packing;
 use crate::programs::{OwnCommand, RunAt};
 use crate::rights::Change;
+use crate::saved::SavedSearch;
 use crate::search::Search;
 use crate::settings::Setting;
 use crate::shortcuts::ShortcutChange;
@@ -131,6 +132,11 @@ pub enum Work {
         command: OwnCommand,
     },
     DropCommand(String),
+    PutSearch {
+        before: Option<String>,
+        search: SavedSearch,
+    },
+    DropSearch(String),
     /// Run the command of the user with this name.
     Run {
         name: String,
@@ -268,6 +274,8 @@ impl Work {
             | Work::SetKeys(_)
             | Work::PutCommand { .. }
             | Work::DropCommand(_)
+            | Work::PutSearch { .. }
+            | Work::DropSearch(_)
             | Work::StopRun(_) => true,
             Work::Run { at, .. } => at.folder.is_absolute(),
         }

@@ -1,5 +1,3 @@
-//! What a search has found, for the tab that shows it.
-
 use std::collections::{HashMap, VecDeque};
 use std::path::{MAIN_SEPARATOR, Path};
 
@@ -8,7 +6,6 @@ use oryn_words::tr;
 
 use crate::search::{Hit, Search, Searched};
 
-/// How far a search has come.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum State {
     Searching,
@@ -17,16 +14,12 @@ pub(crate) enum State {
     Done(Searched),
 }
 
-/// The files in a tab are results of a search. Each is in a folder of its own.
 pub(crate) struct Results {
-    /// The number of the search, which the host tells its results by.
     pub ticket: u32,
     pub search: Search,
     pub label: String,
     pub state: State,
-    /// In the order they came.
     hits: Vec<Hit>,
-    /// The hit that each entry of the listing is.
     rows: Vec<u32>,
 }
 
@@ -46,19 +39,16 @@ impl Results {
         self.state == State::Searching
     }
 
-    /// Takes no more results.
     pub fn stop(&mut self) {
         if self.is_searching() {
             self.state = State::Stopped;
         }
     }
 
-    /// The path of the folder that the entry is in.
     pub fn parent(&self, entry: u32) -> &str {
         &self.hits[self.rows[entry as usize] as usize].parent
     }
 
-    /// That path from the searched folder on, which has this path and this label.
     pub fn place(&self, entry: u32, root: &str, label: &str) -> String {
         let parent = self.parent(entry);
         match Path::new(parent).strip_prefix(root) {
@@ -68,12 +58,9 @@ impl Results {
         }
     }
 
-    /// Takes more results. Returns all of them in the order of their names, and
-    /// where each entry of the listing before is in it.
     pub fn add(&mut self, hits: Vec<Hit>) -> (Listing, Vec<Option<u32>>) {
         self.hits.extend(hits);
         let mut found = ListingBuilder::default();
-        // Entries of one name stay in the order they are added in.
         let mut alike: HashMap<(bool, &str), VecDeque<u32>> = HashMap::new();
         for (index, hit) in self.hits.iter().enumerate() {
             found.push(Entry {
@@ -103,13 +90,15 @@ impl Results {
         (entries, moves.collect())
     }
 
-    /// What the row at the bottom says, with `words` for the files.
     pub fn says(&self, words: &str) -> String {
         match self.state {
             State::Searching => tr!("Searching… {words}", words = words),
             State::Stopped => tr!("Stopped early. {words}", words = words),
             State::Failed => tr!("The search failed. {words}", words = words),
-            State::Done(Searched { more, unread }) => {
+            State::Done(Searched { gone: true, .. }) => {
+                tr!("The folder of this search cannot be opened").into()
+            }
+            State::Done(Searched { more, unread, .. }) => {
                 let more = more.then(|| tr!("Too many to show them all").to_string());
                 let unread = (unread > 0).then(|| {
                     tr!(
@@ -124,12 +113,14 @@ impl Results {
         }
     }
 
-    /// What stands in place of the files when there are none.
     pub fn says_empty(&self) -> &'static str {
         match self.state {
             State::Searching => tr!("Searching…"),
             State::Failed => tr!("The search failed"),
             State::Stopped => tr!("Stopped before anything was found"),
+            State::Done(Searched { gone: true, .. }) => {
+                tr!("The folder of this search cannot be opened")
+            }
             State::Done(_) => tr!("Nothing was found"),
         }
     }
@@ -154,7 +145,6 @@ mod tests {
         let mut all: Vec<(String, String)> = Vec::new();
         let mut before = Listing::default();
         for round in 0..20 {
-            // Many of one name, a folder of that name too, and others around them.
             let names = ["same", "same/", "b", "same", "a10", "a9"];
             let names = names.iter().enumerate();
             let hits: Vec<Hit> = names
@@ -180,7 +170,6 @@ mod tests {
             shown.sort();
             right.sort();
             assert_eq!(shown, right);
-            // What is told of an entry is of the file in that folder.
             for (e, entry) in now.iter().enumerate().filter(|(_, e)| !e.folder) {
                 let parent = results.parent(e as u32);
                 let of = results.hits.iter().find(|h| h.parent == parent);

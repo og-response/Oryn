@@ -18,6 +18,7 @@ use crate::pack::{self, PackDialog, Packing};
 use crate::properties::ExamineRequest;
 use crate::rename::RenameDialog;
 use crate::rights::RightsPart;
+use crate::saved::KnownSearch;
 use crate::search::{Search, SearchDialog};
 use crate::send::SendDialog;
 use crate::spares::What;
@@ -56,6 +57,7 @@ pub(super) struct Jobs {
     /// The number of the last folder that the host was to look for, or of the
     /// last search.
     pub ticket: u32,
+    pub runs: Option<(u32, KnownSearch)>,
     /// A question of the host that waits for the dialog to close.
     clashes: Option<Clashes>,
     /// The question whether to quit, which stands above any other dialog.
@@ -226,6 +228,7 @@ impl Window {
         match self.close_dialog(ui) {
             Some(Dialog::Clash(_)) => self.jobs.asked.push_back(Work::Settle(None)),
             Some(Dialog::Unsaved(_)) => self.keep_editing(ui),
+            Some(Dialog::Save(dialog)) => self.search_not_named(ui, dialog),
             _ => {}
         }
         self.ask_next(ui);
@@ -434,7 +437,7 @@ impl Window {
                 ..Search::default()
             },
         };
-        let dialog = SearchDialog::open(ui, &self.parts.kit, open.trail.clone(), search);
+        let dialog = SearchDialog::open(ui, &self.parts.kit, open.trail.clone(), search, None);
         self.jobs.dialog = Some(Dialog::Search(dialog));
     }
 
@@ -443,10 +446,10 @@ impl Window {
     pub fn search_begins(&mut self, ui: &mut Ui, ticket: u32, begins: Result<i64, String>) {
         self.hear(ui);
         let Some(Dialog::Search(dialog)) = &mut self.jobs.dialog else {
-            return;
+            return self.known_search_begins(ui, ticket, begins);
         };
         if dialog.waits.take_if(|waits| *waits == ticket).is_none() {
-            return;
+            return self.known_search_begins(ui, ticket, begins);
         }
         match begins {
             Ok(now) => {
@@ -582,6 +585,7 @@ impl Window {
             }
             (Some(Dialog::Rename(dialog)), Message::Number(on)) => dialog.set_number(ui, on),
             (Some(Dialog::Send(dialog)), Message::Retype) => dialog.retype(ui),
+            (Some(Dialog::Save(dialog)), Message::Retype) => dialog.show(ui, None),
             (Some(Dialog::Search(dialog)), Message::Retype) => dialog.show(ui, None),
             (Some(Dialog::Search(dialog)), Message::Flip(flag)) => dialog.flip(ui, flag),
             (Some(Dialog::Send(dialog)), Message::Browse) => {
@@ -649,6 +653,10 @@ impl Window {
                 Ok(Some(work)) => return self.jobs.asked.push_back(work),
                 Ok(None) => Ok(None),
                 Err(()) => return,
+            },
+            Some(Dialog::Save(dialog)) => match dialog.work(ui) {
+                Ok(Some(work)) => return self.jobs.asked.push_back(work),
+                done => done,
             },
             Some(Dialog::Troubles(_)) => Ok(None),
             // It stays open until the host says that it can be done.

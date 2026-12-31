@@ -11,6 +11,7 @@ mod pane;
 mod path;
 mod properties;
 mod quick;
+mod saved;
 mod search;
 mod tags;
 mod terminal;
@@ -40,6 +41,7 @@ use crate::palette::Palette;
 use crate::panels::ViewPanel;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
 use crate::programs::OwnCommand;
+use crate::saved::KnownSearch;
 use crate::settings::{Comparer, Setting, Settings, SettingsPanel, ToolbarPlace};
 use crate::shortcuts::Keymap;
 use crate::sidebar::{self, PlaceGroup, Sidebar};
@@ -166,6 +168,7 @@ pub struct Window {
     quick: Option<Quick>,
     palette: Option<Palette>,
     programs: Vec<OwnCommand>,
+    searches: Vec<KnownSearch>,
     running: Vec<(u64, String)>,
     drawer: Drawer,
     /// The size of the window at the last frame, and its pixels for a point.
@@ -423,6 +426,7 @@ impl Window {
             palette: None,
             programs: Vec::new(),
             running: Vec::new(),
+            searches: Vec::new(),
             drawer,
             size: ui.viewport(),
             scale: ui.scale(),
@@ -469,8 +473,7 @@ impl Window {
             let focused = ui.focused().is_some();
             self.parts.sidebar.change(ui, &self.places, &places);
             self.places = places;
-            let open = self.pane.open();
-            self.parts.sidebar.mark(ui, open.path());
+            self.mark_place(ui);
             // The place that had the keyboard went.
             if focused && ui.focused().is_none() {
                 self.pane.files.focus(ui);
@@ -1095,6 +1098,7 @@ impl Window {
             Message::RetypePath => self.retype_path(ui),
             Message::GoToPath => self.go_to_path(ui),
             Message::StopSearch => self.stop_search(ui),
+            Message::Saved(act) => self.act_on_saved(ui, act),
             files => self.work(ui, files),
         }
     }
@@ -1489,7 +1493,7 @@ impl Window {
         let Header { toolbar, tools, .. } = &self.parts.header;
         toolbar.show_search(ui, open);
         tools.offer_new(ui, open.takes_files());
-        self.parts.sidebar.mark(ui, open.path());
+        self.mark_place(ui);
         // Its entries are of the folder before.
         self.preview.clear(ui);
     }

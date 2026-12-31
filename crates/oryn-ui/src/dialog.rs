@@ -11,6 +11,7 @@ use crate::pack::PackDialog;
 use crate::programs::ProgramsDialog;
 use crate::properties::PropertiesDialog;
 use crate::rename::RenameDialog;
+use crate::saved::SaveDialog;
 use crate::search::SearchDialog;
 use crate::send::SendDialog;
 use crate::shortcuts_dialog::ShortcutsDialog;
@@ -30,6 +31,7 @@ pub(crate) enum Dialog {
     Properties(Box<PropertiesDialog>),
     Troubles(TroublesDialog),
     Search(SearchDialog),
+    Save(SaveDialog),
     Unsaved(UnsavedDialog),
     Shortcuts(ShortcutsDialog),
     Programs(ProgramsDialog),
@@ -48,6 +50,7 @@ impl Dialog {
             Dialog::Properties(dialog) => dialog.node,
             Dialog::Troubles(dialog) => dialog.node,
             Dialog::Search(dialog) => dialog.node,
+            Dialog::Save(dialog) => dialog.node,
             Dialog::Unsaved(dialog) => dialog.node,
             Dialog::Utility(dialog) => dialog.node(),
             Dialog::Shortcuts(dialog) => dialog.node,
@@ -55,7 +58,6 @@ impl Dialog {
         }
     }
 
-    /// Goes back to the page before, if the dialog shows another one.
     pub fn goes_back(&mut self, ui: &mut Ui) -> bool {
         match self {
             Dialog::Shortcuts(dialog) => dialog.goes_back(ui),
@@ -73,6 +75,7 @@ impl Dialog {
             | Dialog::Send(_)
             | Dialog::Properties(_)
             | Dialog::Search(_)
+            | Dialog::Save(_)
             | Dialog::Unsaved(_)
             | Dialog::Shortcuts(_)
             | Dialog::Programs(_) => {}

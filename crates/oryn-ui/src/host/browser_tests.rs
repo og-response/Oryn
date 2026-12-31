@@ -159,7 +159,7 @@ impl Desk {
 }
 
 fn pinned(pins: Option<&[PathBuf]>) -> Vec<(PlaceKind, String)> {
-    let groups = places(pins, &[], &[]).into_iter();
+    let groups = places(pins, &[], &[], &[]).into_iter();
     let pinned = groups.filter(|group| group.title == "Favourites");
     let pinned = pinned.flat_map(|group| group.places);
     pinned.map(|p| (p.kind, p.label)).collect()
@@ -195,7 +195,7 @@ fn the_folders_that_are_pinned_stand_in_place_of_the_usual_ones() {
 #[test]
 fn a_user_who_took_all_folders_out_gets_none() {
     let drives = Board::new("A disk".into(), "/".into()).known;
-    let groups = places(Some(&[]), &drives, &[]);
+    let groups = places(Some(&[]), &drives, &[], &[]);
     let titles: Vec<&str> = groups.iter().map(|group| &group.title[..]).collect();
     assert_eq!(titles, ["", "Disks and servers"]);
 }
@@ -517,7 +517,7 @@ fn the_sidebar_shows_the_tags_that_some_file_has() {
     let list = vec![tag("Red", 1), tag("Green", 2), tag("Blue", 3)];
     let names = ["Blue".to_string(), "Red".to_string()];
     let tags = Tags::new(list, [("/a", &names[..]), ("/b", &names[..1])]);
-    let mut groups = places(None, &[], &tags.used());
+    let mut groups = places(None, &[], &[], &tags.used());
     let last = groups.pop().expect("a group");
     assert_eq!(last.title, "Tags");
     let shown = last
@@ -1912,6 +1912,7 @@ fn searches(desk: &mut Desk) -> (Sender<Hit>, Arc<AtomicUsize>) {
             Searched {
                 more: true,
                 unread: 2,
+                gone: false,
             }
         }))
     }));
@@ -2716,4 +2717,74 @@ fn a_folder_that_is_left_is_not_looked_at_any_more() {
         desk.browser.looks.is_at_rest(&other)
     });
     assert!(!desk.browser.looks.is_at_rest(&folder));
+}
+
+#[derive(Default)]
+struct Searches(Mutex<Vec<SavedSearch>>);
+
+impl KeepSearches for Searches {
+    fn read(&self) -> Result<Vec<SavedSearch>, String> {
+        Ok(self.0.lock().unwrap().clone())
+    }
+
+    fn put(&self, before: Option<&str>, search: &SavedSearch) -> Result<Vec<SavedSearch>, String> {
+        let mut list = self.0.lock().unwrap();
+        list.retain(|saved| Some(&saved.name[..]) != before);
+        list.push(search.clone());
+        Ok(list.clone())
+    }
+
+    fn remove(&self, name: &str) -> Result<Vec<SavedSearch>, String> {
+        self.0.lock().unwrap().retain(|saved| saved.name != name);
+        self.read()
+    }
+}
+
+#[test]
+fn saved_searches_stand_in_the_sidebar_and_search_again() {
+    let mut desk = Desk::new();
+    let saved = |name: &str| SavedSearch {
+        name: name.into(),
+        search: Search {
+            folder: std::env::temp_dir().to_string_lossy().into(),
+            name: "x".into(),
+            ..Search::default()
+        },
+    };
+    let kept = Arc::new(Searches::default());
+    kept.0.lock().unwrap().push(saved("Exes"));
+    let start = Start {
+        searches: Some(kept.clone()),
+        ..Start::default()
+    };
+    desk.browser.begin(&mut desk.ui, start);
+    let (send, _) = searches(&mut desk);
+    desk.wait_for("Exes");
+    desk.click("Exes");
+    send.send(hit("first.txt")).unwrap();
+    desk.wait_for("first.txt");
+    let (before, search) = (Some("Exes".into()), saved("Other"));
+    let work = Work::PutSearch { before, search };
+    desk.browser.work(&mut desk.ui, work);
+    desk.frame();
+    assert!(desk.shows("Other") && !desk.shows("Exes"));
+    let work = Work::DropSearch("Other".into());
+    desk.browser.work(&mut desk.ui, work);
+    desk.frame();
+    assert!(!desk.shows("Other") && kept.0.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_window_that_keeps_no_searches_says_so() {
+    let mut desk = Desk::new();
+    let put = Work::PutSearch {
+        before: None,
+        search: SavedSearch::default(),
+    };
+    for work in [put, Work::DropSearch("a".into())] {
+        desk.browser.work(&mut desk.ui, work);
+        desk.frame();
+        assert!(desk.shows("This window does not keep them"));
+        desk.press("escape");
+    }
 }

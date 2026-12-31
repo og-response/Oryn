@@ -35,23 +35,23 @@ pub fn hit(parent: &str, name: &str, size: u64) -> Hit {
     }
 }
 
-fn open_panel(stage: &mut Stage) {
+pub fn open_panel(stage: &mut Stage) {
     assert!(stage.key_with("f", COMMAND_SHIFT));
 }
 
-fn panel(stage: &Stage) -> Option<AccessNode> {
+pub fn panel(stage: &Stage) -> Option<AccessNode> {
     let mut tree = stage.ui.access_tree().into_iter();
     tree.find(|n| n.role == Role::Dialog && n.label.starts_with("Search in "))
 }
 
-fn text(stage: &Stage, field: &str) -> String {
+pub fn text(stage: &Stage, field: &str) -> String {
     match stage.node(Role::TextField, field).expect("a field").value {
         AccessValue::Text(text) => text,
         value => panic!("no text: {value:?}"),
     }
 }
 
-fn fill(stage: &mut Stage, field: &str, text: &str) {
+pub fn fill(stage: &mut Stage, field: &str, text: &str) {
     let field = stage.node(Role::TextField, field).expect("a field").id;
     stage.ui.focus(field);
     stage.ui.edit(EditCommand::SelectAll);
@@ -83,7 +83,11 @@ pub fn bring(stage: &mut Stage, ticket: u32, hits: Vec<Hit>) {
 }
 
 pub fn end(stage: &mut Stage, ticket: u32, more: bool, unread: usize) {
-    let how = Some(Searched { more, unread });
+    let how = Some(Searched {
+        more,
+        unread,
+        gone: false,
+    });
     stage.window.searched(&mut stage.ui, ticket, how);
     stage.settle();
 }
@@ -643,7 +647,7 @@ pub fn is_harmless(work: &Work) -> bool {
         ),
         Work::Search { .. } | Work::FindComparers | Work::Set(_) => true,
         Work::FindOften { .. } | Work::ForgetFolders | Work::SetKeys(_) => true,
-        Work::PutCommand { .. } | Work::DropCommand(_) | Work::StopRun(_) => true,
+        Work::PutCommand { .. } | Work::DropCommand(_) | Work::PutSearch { .. } | Work::DropSearch(_) | Work::StopRun(_) => true,
         Work::Update | Work::Quit | Work::Leave | Work::Stop => true,
         Work::Run { .. }
         | Work::Copy { .. }
@@ -1128,6 +1132,7 @@ fn no_button_and_no_menu_offers_to_change_results() {
         "Columns",
         "Select all",
         "Search in all folders below…",
+        "Save the search…",
     ];
     assert_eq!(menu(&mut stage, below), beside);
 }

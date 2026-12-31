@@ -46,6 +46,7 @@ impl Window {
             Message::Forward => tab.next(Travel::Forward).is_some(),
             Message::Up => open.trail.len() > if results { 0 } else { 1 },
             Message::OpenSearch => open.is_folder() || results,
+            Message::Saved(_) => results,
             Message::StopSearch => self.searching().is_some(),
             Message::ToggleHidden => !results,
             Message::NewTab => !open.root().is_empty(),

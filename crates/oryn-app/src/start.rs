@@ -11,7 +11,6 @@ use oryn_core::helper::Helpers;
 use oryn_core::keymap;
 use oryn_core::media::frames::{FrameStore, system_source};
 use oryn_core::plain_error::plain_error;
-use oryn_core::saved_searches::SavedSearch;
 use oryn_core::services::origin::SystemMark;
 use oryn_core::settings::{Settings, ToolbarPlace};
 use oryn_core::thumbs::{CAP_BYTES, Cache};
@@ -31,6 +30,7 @@ use crate::own::{SavedCommands, SavedFolders, keep_keys};
 use crate::pictures::SavedPictures;
 use crate::properties::{examine, permit};
 use crate::read::Reader;
+use crate::searches::{SavedSearches, kept};
 use crate::tags::SavedTags;
 use crate::update::{GitHubUpdates, UpdateSource};
 use crate::utilities::DiskUtilities;
@@ -67,6 +67,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
         set: Some(Box::new(set)),
         keep_keys: Some(Box::new(keep_keys)),
         commands: Some(Arc::new(SavedCommands::here())),
+        searches: Some(Arc::new(SavedSearches::here())),
         folders: SavedFolders::here().map(|kept| Arc::new(kept) as Arc<dyn KeepFolders>),
         read: Some(reader()),
         edit: Some(Arc::new(draft::open)),
@@ -226,29 +227,17 @@ fn change_favourites(
 }
 
 fn find(search: &Search) -> Result<Hunt, String> {
-    let here = search.here;
-    let search = search.clone();
-    let search = SavedSearch {
-        name: String::new(),
-        root: search.folder.into(),
-        name_query: search.name,
-        content: search.text,
-        size: search.size,
-        modified: search.modified,
-        case: search.case,
-        regex: search.regex,
-        hidden: search.hidden,
-    };
+    let root = PathBuf::from(&search.folder);
     let finder = Finder::new(FindQuery {
         limit: MOST,
-        here,
-        ..search.query()?
+        ..kept("", search).query()?
     })?;
     Ok(Box::new(move |stop, pass_on| {
         let done = finder.run(stop, |found| pass_on(hit(&found)));
         Searched {
             more: done.more,
             unread: done.unread,
+            gone: done.unread > 0 && root.read_dir().is_err(),
         }
     }))
 }

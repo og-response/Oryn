@@ -18,6 +18,7 @@ use crate::palette::InPalette;
 use crate::programs::ProgramEdit;
 use crate::quick::Act;
 use crate::rename::Letters;
+use crate::saved::SavedAct;
 use crate::search::Flag;
 use crate::settings::{Comparer, ToolbarPlace};
 use crate::shortcuts::Keymap;
@@ -213,6 +214,7 @@ pub(crate) enum Message {
     StopSearch,
     /// Go to the folder that the selected result is in.
     ShowInFolder,
+    Saved(SavedAct),
     ChooseTags,
     OpenPalette {
         folders: bool,

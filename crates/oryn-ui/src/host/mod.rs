@@ -6,6 +6,7 @@ mod packed;
 mod picture;
 mod read;
 mod repositories;
+mod saved;
 mod search;
 #[cfg(test)]
 mod shed;
@@ -46,6 +47,7 @@ pub use drives::{Drives, drives};
 pub use organza_macos::PageAlloc;
 pub use own::{KeepCommands, KeepFolders, Started};
 pub use picture::{Keep, KeepPictures};
+pub use saved::KeepSearches;
 pub use terminal::SystemShells;
 
 #[derive(Default)]
@@ -73,6 +75,7 @@ pub struct Start {
     pub shortcuts: Shortcuts,
     pub keep_keys: Option<KeepKeys>,
     pub commands: Option<Arc<dyn KeepCommands>>,
+    pub searches: Option<Arc<dyn KeepSearches>>,
     pub folders: Option<Arc<dyn KeepFolders>>,
     pub shells: Option<Rc<dyn Shells>>,
     pub theme: Option<Theme>,
