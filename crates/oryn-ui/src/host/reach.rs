@@ -199,6 +199,7 @@ impl Reach {
                 adds: Paths::of([folder.join(name).as_path()]),
                 ..Reach::default()
             },
+            Task::Date(files, _) => writes(all(files)),
             Task::Trash(files) | Task::Delete(files) | Task::Permit(files, _) => writes(all(files)),
             Task::Undo(_) => Reach::default(),
         }
@@ -224,6 +225,7 @@ impl Reach {
                 ref now,
             } => [Some(before), Some(now)],
             Step::Copied { path, .. } | Step::Folder(path) => [Some(path), None],
+            Step::Dated { path, .. } => [Some(path), None],
             Step::Rewritten(file) => [Some(&file.path), None],
         };
         let paths = steps.iter().flat_map(both).flatten();

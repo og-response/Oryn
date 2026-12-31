@@ -29,6 +29,7 @@ use oryn_words::{Language, tr};
 
 use crate::archives::DiskArchives;
 use crate::checks::DiskChecks;
+use crate::dates::DiskDates;
 use crate::draft;
 use crate::drives::DiskDrives;
 use crate::git::DiskRepositories;
@@ -125,6 +126,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
         checks: Some(Arc::new(DiskChecks)),
         parts: Some(Arc::new(DiskParts::new(SystemMark))),
         remakes: Some(Arc::new(DiskRemakes::new(SystemMark))),
+        dates: Some(Arc::new(DiskDates)),
         git: Some(Arc::new(DiskRepositories)),
         ..Start::default()
     }
@@ -576,6 +578,7 @@ pub(crate) mod tests {
                 start.utilities.is_some()
                     && start.parts.is_some()
                     && start.remakes.is_some()
+                    && start.dates.is_some()
                     && start.git.is_some()
             );
         }

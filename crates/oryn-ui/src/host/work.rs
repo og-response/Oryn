@@ -10,11 +10,13 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::packed::inside;
-use super::{Archives, CheckCopies, KeepTags, Parts, Permit, Remakes, Seals, Tagged, Utilities};
+use super::{
+    Archives, CheckCopies, Dates, KeepTags, Parts, Permit, Remakes, Seals, Tagged, Utilities,
+};
 use crate::format::number;
 use crate::system::{folded, trash};
 use crate::{
-    Again, Bring, Change, Choice, Clash, Clashes, Facts, Outcome, Packing, Remake, Rewrite,
+    Again, Bring, Change, Choice, Clash, Clashes, Facts, Moment, Outcome, Packing, Remake, Rewrite,
     Running, Seal, Secret, Selected, Spares, Sum, Trouble, Troubles, Unseal,
 };
 use organza_files::{FileId, Moved};
@@ -24,6 +26,8 @@ use oryn_words::tr;
 mod archives;
 #[path = "check.rs"]
 mod check;
+#[path = "date.rs"]
+mod date;
 #[path = "deed.rs"]
 mod deed;
 #[path = "delete.rs"]
@@ -82,6 +86,7 @@ pub enum Task {
         name: String,
     },
     Link(Vec<PathBuf>),
+    Date(Vec<PathBuf>, Moment),
     NewFile {
         folder: PathBuf,
         name: String,
@@ -143,6 +148,7 @@ impl Task {
             | Task::Decrypt { files, .. }
             | Task::Remake(files, _)
             | Task::Link(files)
+            | Task::Date(files, _)
             | Task::Gather { files, .. }
             | Task::Trash(files)
             | Task::Delete(files)
@@ -172,6 +178,7 @@ impl Task {
             Task::Split { file, .. } => tr!("Splitting {name}", name = name_of(file)),
             Task::Join(file) => tr!("Joining {name}", name = name_of(file)),
             Task::Link(files) => Deed::Link.doing(files.len()),
+            Task::Date(files, _) => Deed::Date.doing(files.len()),
             Task::Remake(files, _) => Deed::Remake.doing(files.len()),
             Task::Trash(files) => Deed::Throw.doing(files.len()),
             Task::TrashSpares(spares) => Deed::Throw.doing(spares.len()),
@@ -234,6 +241,7 @@ struct Desk {
     seals: Option<Arc<dyn Seals>>,
     parts: Option<Arc<dyn Parts>>,
     remakes: Option<Arc<dyn Remakes>>,
+    dates: Option<Arc<dyn Dates>>,
 }
 
 struct Progress<'a> {
@@ -350,6 +358,7 @@ impl Desk {
             Task::Put { files, to, moves } => self.put(files, &to, moves),
             Task::NewFolder { folder, name } => self.new_folder(&folder, &name),
             Task::Link(files) => self.link(&files),
+            Task::Date(files, at) => self.set_dates(&files, at),
             Task::NewFile { folder, name } => self.new_file(&folder, &name),
             Task::Gather { files, name } => self.gather(&files, &name),
             Task::Rename { folder, names } => self.rename(&folder, names),

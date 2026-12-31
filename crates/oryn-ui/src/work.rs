@@ -3,6 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::date::Moment;
 use crate::folder::Place;
 use crate::format::items;
 use crate::pack::Packing;
@@ -56,6 +57,10 @@ impl Selected {
 pub enum Work {
     /// Open the files in the applications that are made for them.
     Open(Selected),
+    SetDate {
+        files: Selected,
+        at: Moment,
+    },
     OpenWith {
         files: Vec<PathBuf>,
         program: String,
@@ -293,7 +298,7 @@ impl Work {
             Work::Encrypt { files, .. } | Work::Decrypt { files, .. } => files.is_whole(),
             Work::Permit { files, .. } | Work::Remake { files, .. } => files.is_whole(),
             Work::Copy { files, .. } | Work::Tag { files, .. } => files.is_whole(),
-            Work::Link(files) => files.is_whole(),
+            Work::Link(files) | Work::SetDate { files, .. } => files.is_whole(),
             Work::FindTarget { link, .. } => link.is_absolute(),
             Work::Gather { files, .. } => files.is_whole(),
             Work::Send { files, to, .. } => files.is_whole() && to.is_absolute(),

@@ -625,6 +625,14 @@ msgstr "Для этого архива нужен пароль."
 msgid "“{file}” needs a password."
 msgstr "Для «{file}» нужен пароль."
 
+#: crates/oryn-core/src/set_date.rs
+msgid "There is no such day"
+msgstr "Такого дня нет"
+
+#: crates/oryn-core/src/set_date.rs
+msgid "There is no such time that day, as the clock is put forward"
+msgstr "В этот день такого времени нет: часы переводят вперёд"
+
 #: crates/oryn-core/src/text_file.rs
 msgid "This is not a file that can be changed here"
 msgstr "Этот объект нельзя изменить здесь"
@@ -1248,6 +1256,10 @@ msgid "Make a link"
 msgstr "Создать ссылку"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Change the date…"
+msgstr "Изменить дату…"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "Show what the link leads to"
 msgstr "Показать, куда ведёт ссылка"
 
@@ -1697,6 +1709,26 @@ msgid_plural "{count} pages"
 msgstr[0] "{count} страница"
 msgstr[1] "{count} страницы"
 msgstr[2] "{count} страниц"
+
+#: crates/oryn-ui/src/date.rs
+msgid "Type it as 2026-12-31 18:30"
+msgstr "Введите в виде 2026-12-31 18:30"
+
+#: crates/oryn-ui/src/date.rs
+msgid "There is no such time"
+msgstr "Такого времени нет"
+
+#: crates/oryn-ui/src/date.rs
+msgid "Change the date of {what}"
+msgstr "Изменить дату: {what}"
+
+#: crates/oryn-ui/src/date.rs
+msgid "Modified, in the time of this computer"
+msgstr "Дата изменения, по времени этого компьютера"
+
+#: crates/oryn-ui/src/date.rs
+msgid "Change"
+msgstr "Изменить"
 
 #: crates/oryn-ui/src/delete.rs
 msgid "This cannot be undone."
@@ -2262,6 +2294,13 @@ msgstr[1] "Создание {count} ссылок"
 msgstr[2] "Создание {count} ссылок"
 
 #: crates/oryn-ui/src/host/deed.rs
+msgid "Changing the date of {count} item"
+msgid_plural "Changing the dates of {count} items"
+msgstr[0] "Изменение даты {count} объекта"
+msgstr[1] "Изменение дат {count} объектов"
+msgstr[2] "Изменение дат {count} объектов"
+
+#: crates/oryn-ui/src/host/deed.rs
 msgid "Undoing"
 msgstr "Отмена действия"
 
@@ -2300,6 +2339,10 @@ msgstr "Ни одной картинки не сделано"
 #: crates/oryn-ui/src/host/deed.rs
 msgid "No link was made"
 msgstr "Ни одной ссылки не создано"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "No date was changed"
+msgstr "Ни одна дата не изменена"
 
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Nothing undone"
@@ -2383,6 +2426,13 @@ msgstr[1] "Создано {count} ссылки"
 msgstr[2] "Создано {count} ссылок"
 
 #: crates/oryn-ui/src/host/deed.rs
+msgid "Changed the date of {count} item"
+msgid_plural "Changed the dates of {count} items"
+msgstr[0] "Изменена дата {count} объекта"
+msgstr[1] "Изменены даты {count} объектов"
+msgstr[2] "Изменены даты {count} объектов"
+
+#: crates/oryn-ui/src/host/deed.rs
 msgid "Undone {count} item"
 msgid_plural "Undone {count} items"
 msgstr[0] "Отменено для {count} объекта"
@@ -2458,6 +2508,13 @@ msgid_plural "Made {done} of {count} links"
 msgstr[0] "Создано {done} из {count} ссылки"
 msgstr[1] "Создано {done} из {count} ссылок"
 msgstr[2] "Создано {done} из {count} ссылок"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Changed the date of {done} of {count} item"
+msgid_plural "Changed the dates of {done} of {count} items"
+msgstr[0] "Изменена дата {done} из {count} объекта"
+msgstr[1] "Изменены даты {done} из {count} объектов"
+msgstr[2] "Изменены даты {done} из {count} объектов"
 
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Undone {done} of {count} item"
@@ -3407,10 +3464,6 @@ msgstr "Другие диски внутри не учтены"
 #: crates/oryn-ui/src/properties.rs
 msgid "Nothing"
 msgstr "Ничего"
-
-#: crates/oryn-ui/src/properties.rs
-msgid "Change"
-msgstr "Изменить"
 
 #: crates/oryn-ui/src/properties.rs
 msgid "Type three digits from 0 to 7"

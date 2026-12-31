@@ -5,11 +5,13 @@ use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use organza::{NodeId, Ui};
+use organza_files::local_time;
 use oryn_words::{later, tr, translated};
 
 use super::utility::single_file;
 use super::{Kit, Window};
 use crate::clash::ClashDialog;
+use crate::date::DateDialog;
 use crate::delete::DeleteDialog;
 use crate::dialog::{self, Dialog};
 use crate::folder::{Open, Place};
@@ -337,6 +339,7 @@ impl Window {
             Message::CopyPath(form) => return self.copy_path(ui, form),
             Message::MakeLinks if some => Work::Link(open.selected()),
             Message::ShowTarget => return self.ask_target(ui),
+            Message::AskDate if some => return self.ask_date(ui),
             Message::OpenWith => return self.ask_program(ui),
             Message::OpenInEditor => match plain_files(open).collect::<Vec<_>>() {
                 files if files.is_empty() || !self.can(&message) => return,
@@ -607,6 +610,17 @@ impl Window {
         self.jobs.dialog = Some(Dialog::OpenWith(dialog));
     }
 
+    fn ask_date(&mut self, ui: &mut Ui) {
+        let open = self.pane.open();
+        let dates = open
+            .chosen()
+            .map(|entry| open.entries.get(entry as usize).modified);
+        let newest = dates.max().filter(|&date| date != 0);
+        let start = newest.map_or(open.now, local_time);
+        let dialog = DateDialog::open(ui, &self.parts.kit, open.selected(), start);
+        self.jobs.dialog = Some(Dialog::Date(dialog));
+    }
+
     fn ask_target(&mut self, ui: &mut Ui) {
         let Some(link) = single_link(self.pane.open()) else {
             return;
@@ -803,6 +817,7 @@ impl Window {
             (Some(Dialog::Remake(dialog)), Message::Reshape(change)) => dialog.reshape(ui, change),
             (Some(Dialog::OpenWith(dialog)), Message::Retype) => dialog.show(ui),
             (Some(Dialog::OpenWith(dialog)), Message::TakeProgram(line)) => dialog.take(ui, &line),
+            (Some(Dialog::Date(dialog)), Message::Retype) => dialog.show(ui),
             (Some(Dialog::Mask(_)), Message::Retype) => self.count_mask(ui),
             (Some(Dialog::Split(dialog)), Message::Retype) => dialog.show(ui),
             (Some(Dialog::Split(dialog)), Message::PartSize(size)) => dialog.set_size(ui, size),
@@ -870,6 +885,7 @@ impl Window {
             Some(Dialog::Utility(_)) => return self.press_utility(ui, Press::Confirm),
             Some(Dialog::Mask(_)) => return self.use_mask(ui),
             Some(Dialog::Name(dialog)) => dialog.work(ui),
+            Some(Dialog::Date(dialog)) => dialog.work(ui).map(Some),
             Some(Dialog::OpenWith(dialog)) => dialog.work(ui).map(Some),
             Some(Dialog::Rename(dialog)) => dialog.work(),
             Some(Dialog::Pack(dialog)) => dialog.work(ui).map(Some),

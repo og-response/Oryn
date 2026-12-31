@@ -28,6 +28,7 @@ pub(crate) enum Dialog {
     Rename(RenameDialog),
     Pack(PackDialog),
     Mask(crate::mask::MaskDialog),
+    Date(crate::date::DateDialog),
     OpenWith(crate::open_with::OpenWithDialog),
     Split(crate::parts::SplitDialog),
     Remake(crate::remake::RemakeDialog),
@@ -53,6 +54,7 @@ impl Dialog {
             Dialog::Rename(dialog) => dialog.node,
             Dialog::Pack(dialog) => dialog.node,
             Dialog::Mask(dialog) => dialog.node,
+            Dialog::Date(dialog) => dialog.node,
             Dialog::OpenWith(dialog) => dialog.node,
             Dialog::Split(dialog) => dialog.node,
             Dialog::Remake(dialog) => dialog.node,
@@ -87,6 +89,7 @@ impl Dialog {
             Dialog::Name(_)
             | Dialog::Pack(_)
             | Dialog::Mask(_)
+            | Dialog::Date(_)
             | Dialog::OpenWith(_)
             | Dialog::Split(_)
             | Dialog::Remake(_)

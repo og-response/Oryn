@@ -38,9 +38,9 @@ use super::tagged::tagged;
 use super::work::pace::Ways;
 use super::work::{News, Task, Tools, Worker, why};
 use super::{
-    Archives, CheckCopies, Compare, Edit, Examine, Find, FindComparers, KeepCommands, KeepFolders,
-    KeepKeys, KeepPictures, KeepSearches, KeepTags, Look, Newer, Openers, Parts, Permit, Pin, Read,
-    Remakes, Repositories, Seals, Set, Start, Utilities, note,
+    Archives, CheckCopies, Compare, Dates, Edit, Examine, Find, FindComparers, KeepCommands,
+    KeepFolders, KeepKeys, KeepPictures, KeepSearches, KeepTags, Look, Newer, Openers, Parts,
+    Permit, Pin, Read, Remakes, Repositories, Seals, Set, Start, Utilities, note,
 };
 
 const READS: usize = 2;
@@ -176,6 +176,7 @@ pub struct Browser {
     pub seals: Option<Arc<dyn Seals>>,
     pub parts: Option<Arc<dyn Parts>>,
     pub remakes: Option<Arc<dyn Remakes>>,
+    pub dates: Option<Arc<dyn Dates>>,
     pub checks: Option<Arc<dyn CheckCopies>>,
     ways: Arc<Ways>,
     pub git: Option<Arc<dyn Repositories>>,
@@ -247,6 +248,7 @@ impl Browser {
             seals: None,
             parts: None,
             remakes: None,
+            dates: None,
             checks: None,
             ways: Arc::default(),
             git: None,
@@ -301,6 +303,7 @@ impl Browser {
         self.drives.begin(start.drives);
         self.parts = start.parts;
         self.remakes = start.remakes;
+        self.dates = start.dates;
         self.checks = start.checks;
         self.git = start.git;
         self.find = start.find;
@@ -589,6 +592,7 @@ impl Browser {
                 folder: folder.into(),
                 name,
             },
+            Work::SetDate { files, at } => Task::Date(files.paths(), at),
             Work::Link(files) => Task::Link(files.paths()),
             Work::NewFile { folder, name } => Task::NewFile {
                 folder: folder.into(),
@@ -799,6 +803,7 @@ impl Browser {
                 seals: self.seals.clone(),
                 parts: self.parts.clone(),
                 remakes: self.remakes.clone(),
+                dates: self.dates.clone(),
                 checks: self.checks.clone(),
             };
             let outbox = outbox.clone();

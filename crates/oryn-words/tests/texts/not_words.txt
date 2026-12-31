@@ -104,6 +104,7 @@ CopyRelativePath
 CopySlashPath
 CopyStem
 MakeLink
+SetDate
 OpenWith
 OpenInEditor
 ShowLinkTarget

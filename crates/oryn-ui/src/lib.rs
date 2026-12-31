@@ -7,6 +7,7 @@ mod clash;
 mod commands;
 mod compare;
 mod contents;
+mod date;
 mod delete;
 mod details;
 mod dialog;
@@ -83,6 +84,7 @@ pub use contents::{
     Contents, Draft, EditRequest, EditTask, Edited, Film, Found, Heard, Line, PageRequest, Pages,
     Paragraph, Player, ReadRequest, Saved, Sheet, Sound, Tone, Way,
 };
+pub use date::Moment;
 pub use folder::{Crumb, Folder, Place};
 pub use format::items;
 pub use git::{
