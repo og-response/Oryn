@@ -7,6 +7,7 @@ use organza_files::FileId;
 use super::past::Step;
 use super::{Task, archives, aside_in};
 use crate::Spares;
+use crate::parts::joined;
 use crate::system::folded;
 
 #[derive(Debug, Default)]
@@ -113,6 +114,24 @@ impl Reach {
                     ..Reach::default()
                 }
             }
+            Task::Split { file, .. } => {
+                let ending = |ending: &str| {
+                    let mut path = file.clone().into_os_string();
+                    path.push(ending);
+                    PathBuf::from(path)
+                };
+                let new = [ending(".001"), ending(".sha256")];
+                Reach {
+                    reads: Paths::of([file.as_path()]),
+                    adds: all(&new),
+                    ..Reach::default()
+                }
+            }
+            Task::Join(first) => Reach {
+                reads: Paths::of([first.as_path()]),
+                adds: Paths::of(joined(first).as_deref()),
+                ..Reach::default()
+            },
             Task::TrashSpares(spares) => {
                 let goes: Vec<_> = spares.iter().flat_map(Spares::paths).collect();
                 let stays = spares.iter().flat_map(|spares| match spares {
@@ -191,6 +210,10 @@ impl Disks {
                 let folders = files.iter().filter_map(|file| file.parent());
                 Disks::between(folders.map(|folder| (folder, folder)), true)
             }
+            Task::Split { file, .. } | Task::Join(file) => Disks::between(
+                file.parent().map(|folder| (folder, folder)).into_iter(),
+                true,
+            ),
             Task::Sync(all) => {
                 let ways = all.iter().filter_map(|sync| {
                     let from = sync.from.as_ref()?;
