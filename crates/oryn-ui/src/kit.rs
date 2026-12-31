@@ -10,7 +10,7 @@ use oryn_words::tr;
 use crate::icons::{Glyph, Icons};
 use crate::message::{Inbox, Message};
 use crate::shortcuts::Keymap;
-use crate::theme::{Palette, SHADOW, Theme, VEIL};
+use crate::theme::{Accent, Palette, SHADOW, Theme, VEIL};
 use crate::title_bar::Captions;
 
 /// The text size of the window, and of what is smaller.
@@ -35,8 +35,14 @@ pub(crate) struct Kit {
 }
 
 impl Kit {
-    pub fn new(theme: Theme, icons: Icons, inbox: Inbox, keys: Keymap, captions: Captions) -> Kit {
-        let colors = theme.palette();
+    pub fn new(
+        (theme, accent): (Theme, Accent),
+        icons: Icons,
+        inbox: Inbox,
+        keys: Keymap,
+        captions: Captions,
+    ) -> Kit {
+        let colors = theme.palette(accent);
         let base = match theme {
             Theme::Dark => organza_widgets::Theme::dark(),
             Theme::Light => organza_widgets::Theme::light(),
@@ -80,7 +86,7 @@ impl Kit {
         let text = Box::new(organza::text::FakeText::default());
         let mut ui = Ui::new(text, organza::size(100., 100.), 1., div());
         Kit::new(
-            Theme::Dark,
+            Default::default(),
             Icons::new(&mut ui),
             Inbox::default(),
             Keymap::default(),
@@ -443,6 +449,7 @@ mod tests {
     use organza::text::FakeText;
 
     use super::*;
+    use crate::settings::Turn;
     use crate::title_bar::TitleBar;
 
     #[test]
@@ -451,14 +458,14 @@ mod tests {
             let text = Box::new(FakeText::default());
             let mut ui = Ui::new(text, size(200., 100.), 1., div().size_full());
             let kit = Kit::new(
-                theme,
+                (theme, Accent::default()),
                 Icons::new(&mut ui),
                 Inbox::default(),
                 Keymap::default(),
                 Captions::new(TitleBar::HERE, false),
             );
             let switch = Switch::default();
-            let el = switch.el(&kit, "Switch", "", Message::ToggleUpdates);
+            let el = switch.el(&kit, "Switch", "", Message::Turn(Turn::Updates));
             ui.append(ui.root(), el);
             for on in [true, false, true] {
                 switch.show(&mut ui, &kit, on);

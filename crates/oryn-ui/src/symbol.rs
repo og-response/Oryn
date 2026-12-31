@@ -7,7 +7,7 @@ use organza::{El, FONT_BOLD, Fit, ImageFill, ImageId, Slot, Ui, div, text};
 use crate::icons::Glyph;
 use crate::kind::Kind;
 use crate::kit::{Kit, at, show};
-use crate::theme::{FOLDER, ON_TONE};
+use crate::theme::ON_TONE;
 
 /// The view box of a sheet.
 const SHEET: (f32, f32) = (24., 30.);
@@ -49,8 +49,8 @@ impl Symbol {
             .relative()
             .w(folder)
             .h(height)
-            .child(whole(Glyph::FolderBack).text_color(FOLDER.0))
-            .child(whole(Glyph::FolderFront).text_color(FOLDER.1))
+            .child(whole(Glyph::FolderBack).text_color(kit.colors.folder.0))
+            .child(whole(Glyph::FolderFront).text_color(kit.colors.folder.1))
             .hidden();
         let unit = height / SHEET.1;
         let band = div()

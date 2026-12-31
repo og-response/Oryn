@@ -30,6 +30,7 @@ fn the_button_in_the_sidebar_opens_the_settings_and_a_press_beside_them_closes_t
     };
     stage.window.set_settings(&mut stage.ui, settings, None);
     stage.click("Settings");
+    stage.show_section("Updates");
     let panel = stage.node(Role::Dialog, "Settings").expect("the panel");
     assert_eq!(switch(&stage).value, AccessValue::Toggled(false));
     assert!(switch(&stage).help.contains("every four hours"));
@@ -46,6 +47,7 @@ fn the_button_in_the_sidebar_opens_the_settings_and_a_press_beside_them_closes_t
 fn the_switch_asks_for_what_it_shows() {
     let mut stage = Stage::new(Mode::List);
     stage.open_settings(Some(true));
+    stage.show_section("Updates");
     let mut works = Vec::new();
     for on in [false, true] {
         stage.click_at(switch(&stage).bounds.center());
@@ -74,17 +76,21 @@ fn the_keyboard_goes_into_the_settings_stays_there_and_comes_back() {
     for label in [
         "Settings",
         "Close",
+        "Appearance",
+        "Files",
+        "Sidebar and toolbar",
+        "Programs and keys",
+        "Updates",
         "Language",
-        "Look for updates",
-        "Compare files with",
-        "Position",
-        "Show shortcuts",
-        "Path bar in each pane",
-        "Always count folder sizes",
-        "Keyboard shortcuts",
-        "Your own commands",
+        "Theme",
+        "Blue",
+        "Ocean",
+        "Orange",
+        "Green",
+        "Purple",
+        "Grey",
+        "Size",
         "Close",
-        "Language",
     ] {
         assert_eq!(focused(&stage).as_deref(), Some(label));
         stage.key("tab");
@@ -119,7 +125,6 @@ fn a_key_that_is_still_held_from_opening_changes_nothing() {
             stage.key(key);
             assert!(is_open(&stage));
         }
-        assert_eq!(switch(&stage).value, AccessValue::Toggled(true));
         assert_eq!(stage.window.next_work(), Some(Work::FindComparers));
         assert_eq!(stage.window.next_work(), None);
     }
@@ -207,7 +212,7 @@ fn the_key_works_without_the_sidebar_and_the_panel_is_in_the_middle() {
             assert!((middle.x - width / 2.).abs() < 1.);
             assert!((middle.y - height / 2.).abs() < 1.);
             assert!(all.y >= 0., "at {width} it is at {all:?}");
-            assert_eq!(all.w, (width - 40.).min(440.));
+            assert_eq!(all.w, (width - 40.).min(680.));
             stage.key("escape");
         }
     }
@@ -260,6 +265,7 @@ fn another_theme_closes_the_settings_and_keeps_their_values() {
     stage.settle();
     assert!(!is_open(&stage));
     stage.key_with(",", COMMAND);
+    stage.show_section("Updates");
     assert_eq!(switch(&stage).value, AccessValue::Toggled(false));
 }
 
@@ -307,7 +313,7 @@ fn command(stage: &Stage) -> Option<AccessNode> {
 #[test]
 fn the_menu_has_the_programs_that_are_found_and_asks_for_the_one_that_is_picked() {
     let mut stage = Stage::new(Mode::List);
-    stage.show_settings(comparing(Comparer::Automatic));
+    stage.show_programs(comparing(Comparer::Automatic));
     assert_eq!(chosen(&stage), "Automatic (Meld)");
     let items = pick(&mut stage, "VS Code");
     let right = ["Automatic (Meld)", "Meld", "VS Code", "Own command"];
@@ -324,7 +330,7 @@ fn the_menu_has_the_programs_that_are_found_and_asks_for_the_one_that_is_picked(
 #[test]
 fn the_menu_works_with_the_keyboard_and_escape_closes_it_alone() {
     let mut stage = Stage::new(Mode::List);
-    stage.show_settings(comparing(Comparer::Automatic));
+    stage.show_programs(comparing(Comparer::Automatic));
     stage.ui.focus(menu(&stage).id);
     stage.key("down");
     assert_eq!(stage.ui.overlays().len(), 2);
@@ -362,7 +368,7 @@ fn the_menu_says_when_nothing_is_found_and_when_what_was_chosen_is_gone() {
             "Opens two files",
         ),
     ] {
-        stage.show_settings(settings(compare, comparers));
+        stage.show_programs(settings(compare, comparers));
         assert_eq!(chosen(&stage), right);
         let tree = stage.ui.access_tree();
         assert!(tree.iter().any(|n| n.label.contains(about)), "{about}");
@@ -375,7 +381,7 @@ fn programs_that_are_found_while_the_panel_is_open_come_into_the_menu() {
     let mut stage = Stage::new(Mode::List);
     let mut settings = comparing(Comparer::Automatic);
     let found = settings.comparers.take().unwrap();
-    stage.show_settings(settings);
+    stage.show_programs(settings);
     pick(&mut stage, "Own command");
     stage.type_text("mydiff");
     stage.window.set_comparers(&mut stage.ui, found);
@@ -392,7 +398,7 @@ fn programs_that_are_found_leave_an_open_menu_open_and_are_in_the_next_one() {
     let mut stage = Stage::new(Mode::List);
     let mut settings = comparing(Comparer::Automatic);
     let found = settings.comparers.take().unwrap();
-    stage.show_settings(settings);
+    stage.show_programs(settings);
     stage.click_at(menu(&stage).bounds.center());
     let open = stage.ui.overlays();
     assert_eq!(open.len(), 2);
@@ -413,7 +419,7 @@ fn programs_that_are_found_leave_the_words_about_a_change_that_is_not_kept() {
     let mut stage = Stage::new(Mode::List);
     let mut settings = comparing(Comparer::Automatic);
     let found = settings.comparers.take().unwrap();
-    stage.show_settings(settings.clone());
+    stage.show_programs(settings.clone());
     let why = Some("The disk is full");
     stage.window.set_settings(&mut stage.ui, settings, why);
     stage.window.set_comparers(&mut stage.ui, found);
@@ -425,7 +431,7 @@ fn programs_that_are_found_leave_the_words_about_a_change_that_is_not_kept() {
 #[test]
 fn a_command_is_kept_only_when_the_user_says_so() {
     let mut stage = Stage::new(Mode::List);
-    stage.show_settings(comparing(Comparer::Automatic));
+    stage.show_programs(comparing(Comparer::Automatic));
     assert!(command(&stage).is_none());
     pick(&mut stage, "Own command");
     assert_eq!(chosen(&stage), "Own command");
@@ -467,7 +473,7 @@ fn a_command_is_kept_only_when_the_user_says_so() {
 #[test]
 fn the_program_from_before_can_be_picked_in_place_of_a_command() {
     let mut stage = Stage::new(Mode::List);
-    stage.show_settings(comparing(program("Meld")));
+    stage.show_programs(comparing(program("Meld")));
     pick(&mut stage, "Own command");
     pick(&mut stage, "Meld");
     assert!(command(&stage).is_none());
@@ -478,7 +484,7 @@ fn the_program_from_before_can_be_picked_in_place_of_a_command() {
 #[test]
 fn a_program_that_is_not_kept_leaves_the_menu_as_it_was() {
     let mut stage = Stage::new(Mode::List);
-    stage.show_settings(comparing(program("Meld")));
+    stage.show_programs(comparing(program("Meld")));
     pick(&mut stage, "VS Code");
     let why = Some("The disk is full");
     let settings = comparing(program("Meld"));
@@ -494,7 +500,7 @@ fn the_settings_fit_a_small_window() {
         let mut stage = Stage::with_title_bar(bar, Mode::List);
         stage.ui.set_viewport(size(400., 480.), 2.);
         stage.settle();
-        stage.show_settings(comparing(Comparer::Command("a long command ".repeat(20))));
+        stage.show_programs(comparing(Comparer::Command("a long command ".repeat(20))));
         let panel = stage.node(Role::Dialog, "Settings").expect("the panel");
         let save = stage.button("Save");
         let field = command(&stage).expect("the field");
@@ -531,8 +537,8 @@ fn tab_and_the_wheel_bring_every_option_into_view_in_the_smallest_window() {
     stage.ui.set_viewport(size(640., 420.), 2.);
     stage.settle();
     let settings = comparing(Comparer::Command("mydiff".into()));
-    stage.show_settings(settings.clone());
-    let why = "The disk is full. ".repeat(20);
+    stage.show_programs(settings.clone());
+    let why = "The disk is full. ".repeat(60);
     stage
         .window
         .set_settings(&mut stage.ui, settings, Some(&why));
@@ -541,25 +547,50 @@ fn tab_and_the_wheel_bring_every_option_into_view_in_the_smallest_window() {
     let panel = panel.bounds;
     assert!(panel.y >= 20. && panel.bottom() <= 400., "{panel:?}");
     let inside = |b: Rect| b.y >= panel.y && b.bottom() <= panel.bottom();
-    for label in [
-        "Close",
-        "Language",
-        "Look for updates",
-        "Compare files with",
-        "Command",
-        "Position",
-        "Show shortcuts",
-        "Path bar in each pane",
-        "Always count folder sizes",
-        "Keyboard shortcuts",
-        "Your own commands",
-        "Close",
-    ] {
-        stage.key("tab");
-        let mut tree = stage.ui.access_tree().into_iter();
-        let node = tree.find(|n| n.focused).expect("a control");
-        assert_eq!(node.label, label);
-        assert!(inside(node.bounds), "{label}: {:?}", node.bounds);
+    let tabs = [
+        "Appearance",
+        "Files",
+        "Sidebar and toolbar",
+        "Programs and keys",
+        "Updates",
+    ];
+    let options: [&[&str]; 5] = [
+        &[
+            "Language", "Theme", "Blue", "Ocean", "Orange", "Green", "Purple", "Grey", "Size",
+        ],
+        &[
+            "Folders first",
+            "When you delete files",
+            "Always count folder sizes",
+        ],
+        &[
+            "Favourites",
+            "Disks and servers",
+            "Saved searches",
+            "Tags",
+            "Position of the toolbar",
+            "Show shortcuts",
+            "Path bar in each pane",
+        ],
+        &[
+            "Compare files with",
+            "Command",
+            "Keyboard shortcuts",
+            "Your own commands",
+        ],
+        &["Look for updates"],
+    ];
+    for (tab, options) in tabs.into_iter().zip(options) {
+        stage.show_section(tab);
+        let close = stage.button("Close").id;
+        stage.ui.focus(close);
+        for label in tabs.iter().chain(options).chain(&["Close"]) {
+            stage.key("tab");
+            let mut tree = stage.ui.access_tree().into_iter();
+            let node = tree.find(|n| n.focused).expect("a control");
+            assert_eq!(node.label, *label);
+            assert!(inside(node.bounds), "{label}: {:?}", node.bounds);
+        }
     }
     let words = |stage: &Stage| {
         let mut tree = stage.ui.access_tree().into_iter();
@@ -576,15 +607,17 @@ fn tab_and_the_wheel_bring_every_option_into_view_in_the_smallest_window() {
 #[test]
 fn a_command_that_is_not_kept_yet_stays_when_the_toolbar_changes() {
     let mut stage = Stage::new(Mode::List);
-    stage.show_settings(comparing(Comparer::Automatic));
+    stage.show_programs(comparing(Comparer::Automatic));
     pick(&mut stage, "Own command");
     stage.type_text("mydiff");
+    stage.show_section("Sidebar and toolbar");
     let at = stage.node(Role::Switch, "Show shortcuts").expect("it");
     stage.click_at(at.bounds.center());
     let set = Work::Set(Setting::Shortcuts(true));
     assert_eq!(stage.window.next_work(), Some(set));
+    assert_eq!(focused(&stage).as_deref(), Some("Show shortcuts"));
+    stage.show_section("Programs and keys");
     assert_eq!(chosen(&stage), "Own command");
     let typed = AccessValue::Text("mydiff".into());
     assert_eq!(command(&stage).expect("the field").value, typed);
-    assert_eq!(focused(&stage).as_deref(), Some("Show shortcuts"));
 }

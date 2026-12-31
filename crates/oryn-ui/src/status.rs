@@ -11,6 +11,7 @@ use crate::icons::Glyph;
 use crate::kit::{Kit, at, line, show};
 use crate::message::Message;
 use crate::results::Results;
+use crate::settings::Removal;
 use crate::system::trash;
 
 const BRANCH: f32 = 220.;
@@ -31,6 +32,8 @@ pub(crate) struct Status {
     troubles: Slot,
     changes: Slot,
     show: Slot,
+    trash: Slot,
+    delete: Slot,
     undo: Slot,
     stop: Slot,
     stop_search: Slot,
@@ -53,6 +56,8 @@ impl Status {
             troubles: Slot::default(),
             changes: Slot::default(),
             show: Slot::default(),
+            trash: Slot::default(),
+            delete: Slot::default(),
             undo: Slot::default(),
             stop: Slot::default(),
             stop_search: Slot::default(),
@@ -63,6 +68,12 @@ impl Status {
             update: Slot::default(),
             update_word: Slot::default(),
         }
+    }
+
+    pub fn offer_trash(&self, ui: &mut Ui, removal: Removal) {
+        let trashes = removal != Removal::ForGood;
+        show(ui, at(&self.trash), Display::Flex, trashes);
+        show(ui, at(&self.delete), Display::Flex, !trashes);
     }
 
     pub fn el(&self) -> El {
@@ -94,7 +105,15 @@ impl Status {
                         .flex_row()
                         .gap(2.)
                         .child(kit.text_button(tr!("Rename"), "F2", Message::Rename))
-                        .child(kit.text_button(trash(), "F8", Message::Trash)),
+                        .child(
+                            kit.text_button(trash(), "F8", Message::Trash)
+                                .slot(&self.trash),
+                        )
+                        .child(
+                            kit.text_button(tr!("Delete"), "F8", Message::Trash)
+                                .slot(&self.delete)
+                                .hidden(),
+                        ),
                 ),
             )
             .child(

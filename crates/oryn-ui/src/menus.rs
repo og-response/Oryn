@@ -18,6 +18,7 @@ pub(crate) struct FilesState {
     pub single: bool,
     pub parts: bool,
     pub tags: Option<Point>,
+    pub trashes: bool,
     pub found: bool,
 }
 
@@ -81,9 +82,13 @@ pub(crate) fn files(kit: &Kit, state: FilesState) -> Menu {
         true => menu.item(item(tr!("Join the parts"), Message::JoinFiles)),
         false => menu,
     };
-    menu.separator()
-        .item(item(&tr!("Move to {trash}", trash = trash()), Message::Trash).danger())
-        .item(item(tr!("Delete permanently…"), Message::Delete).danger())
+    let menu = menu.separator();
+    let trashing = tr!("Move to {trash}", trash = trash());
+    let menu = match state.trashes {
+        true => menu.item(item(&trashing, Message::Trash).danger()),
+        false => menu,
+    };
+    menu.item(item(tr!("Delete permanently…"), Message::Delete).danger())
         .separator()
         .item(item(tr!("Properties"), Message::Properties))
 }
@@ -247,6 +252,7 @@ mod tests {
             single: true,
             parts: true,
             tags: Some(Point::default()),
+            trashes: true,
             found: false,
         };
         let menu = files(&kit, state);

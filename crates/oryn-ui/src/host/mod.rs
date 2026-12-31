@@ -226,9 +226,10 @@ pub fn run(mut start: Start) -> ! {
         other,
     } = State::load(&file);
     if !organza_desktop::dark_appearance() {
-        view.theme = Theme::Light;
+        start.settings.system_theme = Theme::Light;
     }
-    view.theme = start.theme.unwrap_or(view.theme);
+    start.settings.theme = start.theme.or(start.settings.theme);
+    (view.theme, view.accent) = start.settings.look();
     files.mode = start.mode.unwrap_or(files.mode);
     let folder = first_folder([start.folder.take(), folder, start.last.take()]);
     let other = other.map(with_folder);

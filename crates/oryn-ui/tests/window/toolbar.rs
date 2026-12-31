@@ -346,7 +346,7 @@ fn tab_passes_the_resting_pane_beside_a_column() {
 }
 
 fn menu(stage: &Stage) -> AccessNode {
-    let menu = stage.node(Role::PopUpButton, "Position");
+    let menu = stage.node(Role::PopUpButton, "Position of the toolbar");
     menu.expect("the menu")
 }
 
@@ -363,6 +363,7 @@ fn pick(stage: &mut Stage, item: &str) -> Vec<String> {
 fn the_menu_in_the_settings_moves_the_buttons_at_once() {
     let mut stage = Stage::new(Mode::List);
     stage.open_settings(Some(true));
+    stage.show_section("Sidebar and toolbar");
     let says = |stage: &Stage| menu(stage).value;
     assert_eq!(says(&stage), AccessValue::Text("Top".into()));
     assert!(menu(&stage).help.contains("do not move with them"));
@@ -398,6 +399,7 @@ fn the_menu_in_the_settings_moves_the_buttons_at_once() {
 fn a_place_that_is_not_kept_goes_back() {
     let mut stage = Stage::new(Mode::List);
     stage.open_settings(Some(true));
+    stage.show_section("Sidebar and toolbar");
     pick(&mut stage, "Left");
     let settings = Settings {
         updates: Some(true),
@@ -419,7 +421,7 @@ fn the_search_and_the_keyboard_stay_when_the_buttons_move() {
     stage.type_text(".");
     assert_eq!(stage.tiles().len(), 3);
     let field = focused(&stage);
-    stage.key_with(",", COMMAND);
+    stage.show_bars();
     pick(&mut stage, "Left");
     stage.key("escape");
     assert_eq!(focused(&stage), field);
@@ -429,7 +431,7 @@ fn the_search_and_the_keyboard_stay_when_the_buttons_move() {
     // A button that had the keyboard is another one now.
     let button = stage.button("Details").id;
     stage.ui.focus(button);
-    stage.key_with(",", COMMAND);
+    stage.show_bars();
     pick(&mut stage, "Right");
     stage.key("escape");
     assert_eq!(focused(&stage), Some(stage.files().id));
@@ -442,7 +444,7 @@ fn the_search_goes_on_when_the_new_place_hides_the_sidebar() {
     stage.key_with("f", COMMAND);
     stage.type_text(".");
     assert!(group(&stage, "Places").is_some());
-    stage.key_with(",", COMMAND);
+    stage.show_bars();
     pick(&mut stage, "Left");
     stage.key("escape");
     assert!(group(&stage, "Places").is_none());
@@ -604,6 +606,7 @@ fn shortcuts_at_the_top_give_way_to_the_path() {
 fn the_switch_in_the_settings_shows_the_shortcuts_at_once() {
     let mut stage = Stage::new(Mode::List);
     stage.open_settings(Some(true));
+    stage.show_section("Sidebar and toolbar");
     for on in [true, false] {
         let switch = |stage: &Stage| stage.node(Role::Switch, "Show shortcuts").expect("it");
         assert_eq!(switch(&stage).value, AccessValue::Toggled(!on));

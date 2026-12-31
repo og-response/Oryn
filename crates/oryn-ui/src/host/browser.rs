@@ -17,12 +17,12 @@ use crate::{
     Contents, Crumb, Disk, EditRequest, EditTask, Edited, ExamineRequest, FileView, Finding,
     Folder, FoundHit, FoundPath, JobRequest, ListRequest, OwnCommand, PageRequest, PictureRequest,
     PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, SavedSearch, Search, Searched,
-    Selected, Setting, Settings, Shortcuts, SidebarPlace, Tag, Tags, Traits, Unfinished, View,
-    Window, Work,
+    Selected, Setting, Settings, Shortcuts, SideGroup, SidebarPlace, Tag, Tags, Traits, Unfinished,
+    View, Window, Work,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
-use oryn_words::{Language, later, tr, translated};
+use oryn_words::{later, tr, translated};
 
 use super::again::look_again;
 use super::drives::{Board, Drive};
@@ -213,7 +213,7 @@ impl Browser {
         let home = home();
         let root = home.ancestors().last().unwrap_or(&home);
         let drives = Board::new(root_name(root), root.to_path_buf());
-        let mut window = Window::new(ui, places(pins, &drives.known, &[], &[]), view, files);
+        let mut window = Window::new(ui, places(pins, &drives.known, &[], &[], &[]), view, files);
         window.visit(folder.to_string_lossy());
         let (sender, answers) = channel();
         Browser {
@@ -306,10 +306,10 @@ impl Browser {
     pub fn show_settings(&mut self, ui: &mut Ui, settings: Settings) {
         self.settings = settings.clone();
         self.window.set_settings(ui, settings, None);
+        self.show_places(ui);
     }
 
-    fn speak(&mut self, ui: &mut Ui, language: Option<Language>) {
-        self.settings.language = language;
+    fn speak(&mut self, ui: &mut Ui) {
         self.window.set_settings(ui, self.settings.clone(), None);
         self.show_places(ui);
         let update = std::mem::take(&mut self.update);
@@ -323,14 +323,12 @@ impl Browser {
         };
         let trouble = kept.err();
         if trouble.is_none() {
+            self.settings.apply(&setting);
             match setting {
-                Setting::Language(language) => self.speak(ui, language),
+                Setting::Language(_) => self.speak(ui),
                 Setting::Updates(on) => self.look_for_updates(ui, on),
-                Setting::Compare(with) => self.settings.compare = with,
-                Setting::Toolbar(place) => self.settings.toolbar = place,
-                Setting::Shortcuts(on) => self.settings.shortcuts = on,
-                Setting::PanePaths(on) => self.settings.pane_paths = on,
-                Setting::FolderSizes(on) => self.settings.folder_sizes = on,
+                Setting::Group(..) => self.show_places(ui),
+                _ => {}
             }
         }
         let trouble = trouble.map(|why| tr!("The setting stays as it was. {why}", why = why));
@@ -339,7 +337,6 @@ impl Browser {
     }
 
     fn look_for_updates(&mut self, ui: &mut Ui, on: bool) {
-        self.settings.updates = Some(on);
         if on {
             let now = Instant::now();
             if let Some(next) = self.lookout.as_mut().and_then(|l| l.next.as_mut()) {
@@ -688,6 +685,7 @@ impl Browser {
             &self.drives.known,
             &self.saved,
             &self.tags_used,
+            &self.settings.hidden_groups,
         );
         self.window.set_places(ui, places);
     }
@@ -1043,7 +1041,9 @@ impl App for Browser {
                 self.drives.expire();
             }
         }
-        if let Some(next) = self.drives.look(&self.outbox, info.time) {
+        if self.settings.shows(SideGroup::Disks)
+            && let Some(next) = self.drives.look(&self.outbox, info.time)
+        {
             ui.wake_at(next);
         }
         if let Some(git) = &self.git {
@@ -1321,6 +1321,7 @@ fn places(
     drives: &[Drive],
     searches: &[SavedSearch],
     tags: &[Tag],
+    hidden: &[SideGroup],
 ) -> Vec<PlaceGroup> {
     let place = |kind, label: &str, path: &Path| SidebarPlace {
         kind,
@@ -1330,9 +1331,13 @@ fn places(
         room: None,
         pinned: false,
     };
-    let group = |title: &str, places| PlaceGroup {
-        title: title.into(),
-        places,
+    let group = |of: SideGroup, places: Vec<_>| PlaceGroup {
+        title: translated(of.name()).into(),
+        places: if hidden.contains(&of) {
+            Vec::new()
+        } else {
+            places
+        },
     };
     let of_tag = |tag: &Tag| {
         let path = tag_path(&tag.name);
@@ -1358,10 +1363,13 @@ fn places(
         None => usual.iter().map(|(_, path)| pin(path)).collect(),
     };
     let mut groups = vec![
-        group("", vec![place(PlaceKind::Home, tr!("Home"), &home)]),
-        group(tr!("Favourites"), pinned),
+        PlaceGroup {
+            title: String::new(),
+            places: vec![place(PlaceKind::Home, tr!("Home"), &home)],
+        },
+        group(SideGroup::Favourites, pinned),
         group(
-            tr!("Disks and servers"),
+            SideGroup::Disks,
             drives
                 .iter()
                 .map(|Drive { name, path, room }| {
@@ -1375,10 +1383,10 @@ fn places(
                 .collect(),
         ),
         group(
-            tr!("Saved searches"),
+            SideGroup::Searches,
             searches.iter().map(of_search).collect(),
         ),
-        group(tr!("Tags"), tags.iter().map(of_tag).collect()),
+        group(SideGroup::Tags, tags.iter().map(of_tag).collect()),
     ];
     groups.retain(|group| !group.places.is_empty());
     groups

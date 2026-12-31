@@ -11,6 +11,7 @@ mod folders;
 mod git;
 mod header;
 mod history;
+mod look;
 mod palette;
 mod panes;
 mod parts;

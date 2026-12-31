@@ -1,11 +1,13 @@
 //! An open folder, and the tab that shows it.
 
+use std::cell::OnceCell;
+use std::cmp::Reverse;
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
-use organza_files::{Listing, ListingBuilder, Sort, local_time};
+use organza_files::{Entry, Listing, ListingBuilder, Sort, SortKey, local_time};
 
 use crate::format;
 use crate::git::{GitMark, GitState};
@@ -110,6 +112,7 @@ pub(crate) struct Arrangement {
     pub sort: Sort,
     /// Whether those that the system hides are shown.
     pub hidden: bool,
+    pub mixed: bool,
 }
 
 /// A folder in a tab, with what is shown and selected of it. The default is
@@ -142,14 +145,14 @@ pub(crate) struct Open {
     /// How far it was scrolled when its tab went behind another.
     pub offset: f32,
     arrangement: Arrangement,
+    ranks: OnceCell<Vec<u32>>,
     pub sizes: Sizes,
     pub git: Option<Rc<GitState>>,
 }
 
 impl Open {
     pub fn new(folder: Folder, arrangement: Arrangement) -> Open {
-        let order = arranged(&folder.entries, arrangement, "");
-        Open {
+        let mut open = Open {
             trail: folder.trail,
             results: None,
             grew: false,
@@ -158,14 +161,17 @@ impl Open {
             now: local_time(folder.now),
             gone: None,
             archive: folder.archive,
-            order,
+            order: Vec::new(),
             selection: Selection::default(),
             filter: String::new(),
             offset: 0.,
             arrangement,
+            ranks: OnceCell::new(),
             sizes: Sizes::default(),
             git: None,
-        }
+        };
+        open.order = open.ordered("");
+        open
     }
 
     /// The results of a search below the folder at the end of `trail`. None has
@@ -318,6 +324,7 @@ impl Open {
 
     fn take(&mut self, (entries, places): (Listing, Vec<Option<u32>>)) -> Moves {
         let old = std::mem::replace(&mut self.entries, entries);
+        self.ranks.take();
         let moves = Moves { old, places };
         self.show(|entry| moves.to(entry));
         moves
@@ -381,8 +388,33 @@ impl Open {
 
     fn ordered(&self, filter: &str) -> Vec<u32> {
         let mut order = arranged(&self.entries, self.arrangement, filter);
-        self.sizes.arrange(&mut order, self.arrangement.sort);
+        match self.arrangement.mixed {
+            true => self.mix(&mut order),
+            false => self.sizes.arrange(&mut order, self.arrangement.sort),
+        }
         order
+    }
+
+    fn mix(&self, order: &mut [u32]) {
+        let ranks = self.ranks.get_or_init(|| ranks(&self.entries));
+        let Sort { key, descending } = self.arrangement.sort;
+        order.sort_unstable_by_key(|&entry| ranks[entry as usize]);
+        match key {
+            SortKey::Name if descending => order.reverse(),
+            SortKey::Name => {}
+            SortKey::Modified => {
+                sort_by(order, descending, |entry| {
+                    self.entries.get(entry as usize).modified
+                });
+            }
+            SortKey::Size => sort_by(order, descending, |entry| {
+                let file = self.entries.get(entry as usize);
+                match file.folder {
+                    true => self.sizes.bytes(entry),
+                    false => file.size,
+                }
+            }),
+        }
     }
 
     /// Shows what the entries are now. `to` says where one is that was shown before.
@@ -428,6 +460,7 @@ impl Open {
         }
         self.now = now;
         let old = std::mem::replace(&mut self.entries, entries);
+        self.ranks.take();
         let old_parents = std::mem::replace(&mut self.parents, parents);
         let places = if old_parents.is_empty() {
             old.places_in(&self.entries)
@@ -465,7 +498,7 @@ impl Open {
 
 /// The entries to show, in their order.
 fn arranged(entries: &Listing, arrangement: Arrangement, filter: &str) -> Vec<u32> {
-    let Arrangement { sort, hidden } = arrangement;
+    let Arrangement { sort, hidden, .. } = arrangement;
     let mut order = entries.order(sort, filter);
     if let Some(pattern) = Pattern::new(filter) {
         // A name may have a real `*` or `?`, and is found by a part of it as well.
@@ -480,6 +513,29 @@ fn arranged(entries: &Listing, arrangement: Arrangement, filter: &str) -> Vec<u3
         order.retain(|&entry| !entries.get(entry as usize).hidden);
     }
     order
+}
+
+fn sort_by<K: Ord>(order: &mut [u32], descending: bool, key: impl Fn(u32) -> K) {
+    match descending {
+        true => order.sort_by_key(|&entry| Reverse(key(entry))),
+        false => order.sort_by_key(|&entry| key(entry)),
+    }
+}
+
+fn ranks(entries: &Listing) -> Vec<u32> {
+    let mut all = ListingBuilder::default();
+    for (size, entry) in (0..).zip(entries.iter()) {
+        all.push(Entry {
+            folder: false,
+            size,
+            ..entry
+        });
+    }
+    let mut ranks = vec![0; entries.len()];
+    for (rank, entry) in (0..).zip(all.build().iter()) {
+        ranks[entry.size as usize] = rank;
+    }
+    ranks
 }
 
 /// Where each of the `old` entries is now, when they are of many folders: a name
@@ -783,6 +839,37 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn folders_stand_among_the_files_in_every_sort() {
+        let sorted = |key, descending| Arrangement {
+            sort: Sort { key, descending },
+            hidden: true,
+            mixed: true,
+        };
+        let names = |open: &Open| {
+            let name = |&entry: &u32| open.entries.get(entry as usize).name.to_string();
+            open.order.iter().map(name).collect::<Vec<_>>().join(" ")
+        };
+        let list = ["c", "b10/", "b9", "a/"];
+        let mut open = Open::new(folder(&list), sorted(SortKey::Name, false));
+        for (key, descending, right) in [
+            (SortKey::Name, false, "a b9 b10 c"),
+            (SortKey::Name, true, "c b10 b9 a"),
+            (SortKey::Modified, false, "c b10 b9 a"),
+            (SortKey::Modified, true, "a b9 b10 c"),
+            (SortKey::Size, false, "a b10 c b9"),
+            (SortKey::Size, true, "b9 a b10 c"),
+        ] {
+            open.arrange(sorted(key, descending));
+            assert_eq!(names(&open), right, "{key:?} {descending}");
+        }
+        open.arrange(sorted(SortKey::Name, false));
+        open.refresh(Ok(folder(&["c", "b10/", "b9", "a/", "b"])));
+        assert_eq!(names(&open), "a b b9 b10 c");
+        open.filter("b".into());
+        assert_eq!(names(&open), "b b9 b10");
+    }
+
+    #[test]
     fn files_of_many_folders_know_where_they_are() {
         let folders: [(&str, &[&str]); 3] = [
             ("/b", &["x", "z"]),
@@ -873,6 +960,7 @@ pub(crate) mod tests {
             names.collect::<Vec<_>>().join(" ")
         };
         let all = Arrangement {
+            mixed: false,
             hidden: true,
             sort: Sort {
                 key: SortKey::Size,

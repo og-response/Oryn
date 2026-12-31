@@ -20,7 +20,8 @@ use crate::quick::Act;
 use crate::rename::Letters;
 use crate::saved::SavedAct;
 use crate::search::Flag;
-use crate::settings::{Comparer, ToolbarPlace};
+use crate::settings::{Comparer, Setting, Turn};
+use crate::settings_panel::Section;
 use crate::shortcuts::Keymap;
 use crate::shortcuts_dialog::ShortcutEdit;
 use crate::utility::Press;
@@ -69,23 +70,17 @@ pub(crate) enum Message {
     ClosePanel,
     OpenSettings,
     CloseSettings,
-    /// Look for updates of Oryn, or stop that.
-    ToggleUpdates,
+    Section(Section),
+    Set(Setting),
+    Turn(Turn),
     /// Compare files with this, or show the field for a command of the user.
     CompareWith(Comparer),
     OwnCommand,
     /// The command in the field changed, or is to be kept.
     TypeCommand,
     KeepCommand,
-    /// Put the buttons of the toolbar there.
     /// Another language, or that of the system.
     Speak(Option<Language>),
-    PlaceToolbar(ToolbarPlace),
-    /// Show the shortcuts on those buttons, or no longer.
-    ToggleShortcuts,
-    /// Give each of two panes a path of its own, or both the one at the top.
-    TogglePanePaths,
-    ToggleFolderSizes,
     /// A press on a tile of the files, or beside them. When it is `held`, a
     /// release or a drag follows.
     Press {
