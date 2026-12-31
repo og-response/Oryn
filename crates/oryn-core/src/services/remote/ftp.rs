@@ -132,7 +132,7 @@ fn tls_error(host: &str, error: FtpError) -> ConnectError {
         _ => false,
     };
     if untrusted {
-        return ConnectError::UntrustedCertificate(format!("{failed} The server certificate is not trusted or does not match the host name. The password was not sent."));
+        return ConnectError::UntrustedServer(format!("{failed} The server certificate is not trusted or does not match the host name. The password was not sent."));
     }
     anyhow!("{failed} The server may not offer FTPS. The password was not sent.").into()
 }

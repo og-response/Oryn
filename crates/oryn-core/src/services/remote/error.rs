@@ -46,7 +46,7 @@ pub enum ConnectError {
         text: String,
     },
     /// The certificate of an FTPS server is not trusted, or is for another name.
-    UntrustedCertificate(String),
+    UntrustedServer(String),
     Other(anyhow::Error),
 }
 
@@ -71,7 +71,7 @@ impl fmt::Display for ConnectError {
                     None => f.write_str(" It is not the key that was accepted for this server."),
                 }
             }
-            Self::Login { text, .. } | Self::UntrustedCertificate(text) => f.write_str(text),
+            Self::Login { text, .. } | Self::UntrustedServer(text) => f.write_str(text),
             Self::Other(error) => write!(f, "{error:#}"),
         }
     }

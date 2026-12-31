@@ -257,7 +257,7 @@ fn ftps_refuses_an_untrusted_certificate() {
     let server = test_support::start(root.path(), true);
     let error = connect_error(&server.profile);
     assert!(
-        matches!(error, ConnectError::UntrustedCertificate(_)),
+        matches!(error, ConnectError::UntrustedServer(_)),
         "{error:?}"
     );
     let err = error.to_string();
