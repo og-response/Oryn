@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{sync_channel, SyncSender};
 use std::thread;
+use std::time::{Duration, Instant};
 
 use regex::{Regex, RegexBuilder};
 use unicode_normalization::{is_nfc_quick, IsNormalized, UnicodeNormalization};
@@ -18,6 +19,7 @@ use crate::tools::work_queue::{Queue, Turn};
 
 const MAX_CONTENT_BYTES: u64 = 20 * 1024 * 1024;
 const HITS_AT_ONCE: usize = 256;
+const HITS_WAIT: Duration = Duration::from_millis(100);
 const WAITING_BATCHES: usize = 16;
 const WAITING_TEXTS: usize = 256;
 const MIN_WORKERS: usize = 2;
@@ -256,10 +258,16 @@ impl Finder {
             Ok(entries) => entries,
             Err(error) => return usize::from(is_root || !is_gone(&error)),
         };
-        let (mut unread, mut batch) = (0, Vec::new());
+        let (mut unread, mut batch, mut sent) = (0, Vec::new(), Instant::now());
         for entry in entries {
             if stopped() {
                 break;
+            }
+            if !batch.is_empty() && (batch.len() >= HITS_AT_ONCE || sent.elapsed() >= HITS_WAIT) {
+                if hits.send(mem::take(&mut batch)).is_err() {
+                    break;
+                }
+                sent = Instant::now();
             }
             let looked = entry.and_then(|entry| Ok((entry.file_type()?, entry)));
             let (kind, entry) = match looked {
@@ -303,9 +311,6 @@ impl Finder {
             };
             if self.content.is_none() {
                 batch.push(hit);
-                if batch.len() == HITS_AT_ONCE && hits.send(mem::take(&mut batch)).is_err() {
-                    break;
-                }
             } else if kind.is_file() && size <= MAX_CONTENT_BYTES {
                 let in_cloud = meta
                     .as_ref()
@@ -342,7 +347,7 @@ mod tests {
     use crate::tools::filter::{parse_modified_at, parse_size};
     use chrono::{DateTime, Local, TimeZone};
     use std::path::Path;
-    use std::time::{Duration, UNIX_EPOCH};
+    use std::time::UNIX_EPOCH;
 
     fn run(q: &FindQuery) -> Vec<String> {
         let mut v = Vec::new();

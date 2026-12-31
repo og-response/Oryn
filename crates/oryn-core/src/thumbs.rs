@@ -121,15 +121,16 @@ impl Cache {
     pub fn put(&self, key: &Key, png: &[u8]) -> io::Result<()> {
         make_private(&self.dir)?;
         let path = self.path_of(key);
-        let replaced = fs::metadata(&path).map_or(0, |m| m.len());
         let write = WRITES.fetch_add(1, Ordering::Relaxed);
         let tmp = path.with_extension(format!("{}-{write}.tmp", std::process::id()));
-        let written = fs::write(&tmp, png).and_then(|()| fs::rename(&tmp, &path));
+        let written = fs::write(&tmp, png);
+        let mut totals = TOTALS.lock();
+        let replaced = fs::metadata(&path).map_or(0, |m| m.len());
+        let written = written.and_then(|()| fs::rename(&tmp, &path));
         if let Err(error) = written {
             let _ = fs::remove_file(&tmp);
             return Err(error);
         }
-        let mut totals = TOTALS.lock();
         let known = totals.get(&self.dir).filter(|t| t.writes < COUNT_AGAIN);
         let mut total = match known {
             Some(known) => Total {
