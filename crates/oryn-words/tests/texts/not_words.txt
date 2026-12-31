@@ -61,6 +61,8 @@ ToggleHidden
 NewTab
 CloseTab
 ReopenTab
+GoBackTo
+GoForwardTo
 PinTab
 UnpinTab
 BackToPinnedFolder

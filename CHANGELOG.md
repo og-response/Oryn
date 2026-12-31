@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- A long press or a right-click on Back or Forward lists the folders before or after this one again, and a click goes there at once. (#509)
 - Tabs can be pinned again, in the menu of a tab. A pinned tab stays at the front, cannot be closed by accident and is there again after a restart, also those from 0.0.22. The menu also closes the other tabs or those to the right. (#509)
 - Ctrl+Shift+T (Cmd+Shift+T on macOS) opens the last closed tab again, with its history and at its old place. When its folder is gone, the nearest one above it opens, and a closed search is done again. (#509)
 - The Trash is back in the sidebar, as the Recycle Bin on Windows. It shows what is in it, where each file came from and when it was deleted. Restore puts the ticked files back, makes a folder again that is gone, asks when a name is taken, and can be taken back with Undo. Delete permanently and Empty the Trash ask first. (#508)

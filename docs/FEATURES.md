@@ -5,6 +5,7 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 ## The window
 
 - Tabs, a list, a grid and [columns](#columns), sorting, and a search by name in the open folder.
+- Hold Back or Forward for half a second, or right-click it, to see up to 15 folders before or after this one, the nearest first. A click goes there at once, and the folders between stay in the history. Go back to… and Go forward to… in the list of all commands open the same lists.
 - A tab can be pinned, in its menu (a right-click) or in the list of all commands. It goes to the front of the tabs, shows a pin and has no button to close it, and it is there again when Oryn starts, on its side when there are two panes. A pinned tab can go to other folders and keeps its name; Back to the pinned folder returns. It is listed only when you come to it. If its folder is gone, for example on a disk that is not connected, the nearest folder above opens and the tab stays pinned. The tabs that were pinned in 0.0.22 are there too.
 - The menu of a tab also closes the other tabs, or those to the right, and leaves the pinned ones.
 - Ctrl+Shift+T (Cmd+Shift+T on macOS) opens the last closed tab again, at its old place and with the folders for Back and Forward, how far it was scrolled and the file you were on. If its folder is gone, the nearest folder above it opens. A closed search is done again. Each pane remembers its last 20 closed tabs until Oryn is closed.

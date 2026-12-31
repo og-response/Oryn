@@ -16,6 +16,7 @@ mod quick;
 mod saved;
 mod search;
 mod select;
+mod steps;
 mod tags;
 mod terminal;
 mod utility;
@@ -66,6 +67,7 @@ pub use jobs::Unfinished;
 use pane::{Pane, Pick};
 use path::TypedPath;
 use quick::Quick;
+use steps::Hold;
 
 /// The least width that the files get, in one pane and in each of two. What
 /// stands beside them gives way.
@@ -176,6 +178,7 @@ pub struct Window {
     programs: Vec<OwnCommand>,
     searches: Vec<KnownSearch>,
     pins_aside: Vec<String>,
+    hold: Option<Hold>,
     running: Vec<(u64, String)>,
     drawer: Drawer,
     /// The size of the window at the last frame, and its pixels for a point.
@@ -436,6 +439,7 @@ impl Window {
             running: Vec::new(),
             searches: Vec::new(),
             pins_aside: Vec::new(),
+            hold: None,
             drawer,
             size: ui.viewport(),
             scale: ui.scale(),
@@ -946,6 +950,9 @@ impl Window {
             Message::Visit(path) => self.visit(path),
             Message::Back => self.travel(Travel::Back),
             Message::Forward => self.travel(Travel::Forward),
+            Message::HoldStep(held) => self.hold_step(ui, held),
+            Message::ListSteps(travel) => self.list_steps(ui, travel),
+            Message::GoSteps(travel, count) => self.go_steps(travel, count),
             Message::Up => {
                 let open = self.pane.open();
                 // Above results is the folder that was searched.
@@ -1710,6 +1717,7 @@ impl App for Window {
         self.settle_quick(ui, info.time);
         self.begin_counts();
         self.settle_terminal(ui, info.time);
+        self.settle_steps(ui, info.time);
         let panes = std::iter::once(&mut self.pane).chain(&mut self.other);
         for pane in panes.filter(|pane| pane.shown) {
             pane.settle(ui, &self.tags, info.time);

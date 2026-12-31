@@ -1,6 +1,7 @@
 use organza_files::SortKey;
 use oryn_words::{later, translated};
 
+use crate::folder::Travel;
 use crate::icons::Glyph;
 use crate::message::Message;
 use crate::path_form::PathForm;
@@ -427,6 +428,20 @@ pub(crate) const COMMANDS: &[Command] = &[
             &["alt-right", "cmd-]", "cmd-right"],
         ),
         || Message::Forward,
+    ),
+    command(
+        "GoBackTo",
+        later!("Go back to…"),
+        Glyph::Back,
+        &[],
+        || Message::ListSteps(Travel::Back),
+    ),
+    command(
+        "GoForwardTo",
+        later!("Go forward to…"),
+        Glyph::Forward,
+        &[],
+        || Message::ListSteps(Travel::Forward),
     ),
     command(
         "GoParent",

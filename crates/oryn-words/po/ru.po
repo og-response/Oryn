@@ -1404,6 +1404,14 @@ msgid "Forward"
 msgstr "Вперёд"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Go back to…"
+msgstr "Вернуться к…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Go forward to…"
+msgstr "Перейти вперёд к…"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "Parent folder"
 msgstr "Папка выше"
 
@@ -3314,6 +3322,14 @@ msgstr "Открепить вкладку"
 #: crates/oryn-ui/src/menus.rs
 msgid "Close the tab"
 msgstr "Закрыть вкладку"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Folders after this one"
+msgstr "Следующие папки"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Folders before this one"
+msgstr "Предыдущие папки"
 
 #: crates/oryn-ui/src/menus.rs
 msgid "Saved search"

@@ -1,7 +1,7 @@
 use organza::{Menu, MenuItem, Point};
 use oryn_words::tr;
 
-use crate::folder::{Place, tag_at};
+use crate::folder::{Place, Travel, tag_at};
 use crate::kit::Kit;
 use crate::message::Message;
 use crate::path_form::PathForm;
@@ -280,6 +280,16 @@ pub(crate) fn tab(
         true => add(menu.separator(), ends),
         false => menu,
     }
+}
+
+pub(crate) fn steps(kit: &Kit, travel: Travel, names: &[String]) -> Menu {
+    let title = match travel {
+        Travel::Forward => tr!("Folders after this one"),
+        _ => tr!("Folders before this one"),
+    };
+    let steps = names.iter().enumerate();
+    let steps = steps.map(|(count, name)| item(kit, name, Message::GoSteps(travel, count)));
+    steps.fold(Menu::new(title), Menu::item)
 }
 
 pub(crate) fn saved_search(kit: &Kit, name: &str) -> Menu {

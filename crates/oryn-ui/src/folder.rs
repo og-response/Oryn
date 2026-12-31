@@ -662,6 +662,7 @@ pub(crate) struct Tab {
     pub picks: Option<String>,
     pub seek: Option<Seek>,
     pub pin: Option<String>,
+    pub skips: usize,
     back: Vec<Stop>,
     forward: Vec<Stop>,
     /// The listing the tab waits for.
@@ -729,7 +730,7 @@ impl Tab {
         self.stale =
             travel != Travel::Stay && (self.stale || matches!(self.waits, Some((_, Travel::Stay))));
         self.waits = Some((ticket, travel));
-        (self.picks, self.seek) = (None, None);
+        (self.picks, self.seek, self.skips) = (None, None, 0);
     }
 
     /// The path of the open folder, or of the one that was searched, or of the
@@ -806,12 +807,17 @@ impl Tab {
 
     /// Where Back or Forward leads.
     pub fn next(&self, travel: Travel) -> Option<Place> {
+        let path = self.steps(travel).next()?;
+        Some(Place::At(path.into()))
+    }
+
+    pub fn steps(&self, travel: Travel) -> impl Iterator<Item = &str> {
         let stops = match travel {
-            Travel::Back => &self.back,
-            Travel::Forward => &self.forward,
-            Travel::To | Travel::Stay => return None,
+            Travel::Back => &self.back[..],
+            Travel::Forward => &self.forward[..],
+            Travel::To | Travel::Stay => &[],
         };
-        stops.last().map(|stop| Place::At(stop.path.clone()))
+        stops.iter().rev().map(|stop| &stop.path[..])
     }
 
     /// Takes the answer the tab waited for. A folder that could not be read
@@ -824,14 +830,15 @@ impl Tab {
     ) -> Option<Arrival> {
         let (_, travel) = self.waits.take()?;
         let picks = self.picks.take();
+        let skips = std::mem::take(&mut self.skips);
         let folder = match folder {
             Ok(folder) => folder,
             Err(why) => {
                 self.trouble = Some(why);
                 // The next step goes past it.
                 match travel {
-                    Travel::Back => drop(self.back.pop()),
-                    Travel::Forward => drop(self.forward.pop()),
+                    Travel::Back => drop(self.back.remove(self.back.len() - 1 - skips)),
+                    Travel::Forward => drop(self.forward.remove(self.forward.len() - 1 - skips)),
                     Travel::To | Travel::Stay => {}
                 }
                 return None;
@@ -840,9 +847,16 @@ impl Tab {
         self.trouble = None;
         let was_stale = std::mem::take(&mut self.stale);
         let mut open = Open::new(folder, arrangement);
+        let mut passed = Vec::new();
         let stop = match travel {
-            Travel::Back => self.back.pop(),
-            Travel::Forward => self.forward.pop(),
+            Travel::Back => {
+                passed = self.back.split_off(self.back.len() - skips);
+                self.back.pop()
+            }
+            Travel::Forward => {
+                passed = self.forward.split_off(self.forward.len() - skips);
+                self.forward.pop()
+            }
             Travel::To | Travel::Stay => {
                 // The same folder again is no step.
                 if self.open.path() != open.path() {
@@ -864,9 +878,10 @@ impl Tab {
             .filter(|_| travel == Travel::To)
             .and_then(|left| step_below(open.path(), &left.path))
             .map(here);
+        let passed = passed.into_iter().rev();
         match travel {
-            Travel::Back => self.forward.extend(left),
-            Travel::Forward => self.back.extend(left),
+            Travel::Back => self.forward.extend(left.into_iter().chain(passed)),
+            Travel::Forward => self.back.extend(left.into_iter().chain(passed)),
             Travel::To | Travel::Stay => self
                 .back
                 .extend(left.filter(|left| left.path != open.path())),

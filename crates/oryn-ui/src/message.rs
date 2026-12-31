@@ -12,7 +12,7 @@ use oryn_words::Language;
 
 use crate::carry::Goal;
 use crate::contents::Way;
-use crate::folder::Place;
+use crate::folder::{Place, Travel};
 use crate::pack::{Format, Level};
 use crate::palette::InPalette;
 use crate::path_form::PathForm;
@@ -38,6 +38,9 @@ pub(crate) enum Message {
     Visit(String),
     Back,
     Forward,
+    HoldStep(Option<Travel>),
+    ListSteps(Travel),
+    GoSteps(Travel, usize),
     /// Go to the folder that holds this one.
     Up,
     NewTab,

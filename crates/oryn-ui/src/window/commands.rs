@@ -68,6 +68,7 @@ impl Window {
             | Message::MarkFile
             | Message::AskMask { selects: true } => !open.order.is_empty(),
             Message::Back => tab.next(Travel::Back).is_some(),
+            Message::ListSteps(travel) => tab.next(*travel).is_some(),
             Message::Forward => tab.next(Travel::Forward).is_some(),
             Message::Up => open.trail.len() > if results { 0 } else { 1 },
             Message::OpenSearch => open.is_folder() || results,
