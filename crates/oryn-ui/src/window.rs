@@ -1172,6 +1172,7 @@ impl Window {
                 history: self.can(&Message::OpenHistory),
                 single: self.can(&Message::SplitFile),
                 parts: self.can(&Message::JoinFiles),
+                pictures: self.can(&Message::RemakePictures),
                 tags,
             };
             menus::files(kit, state)

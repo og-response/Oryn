@@ -17,6 +17,7 @@ pub(crate) struct FilesState {
     pub history: bool,
     pub single: bool,
     pub parts: bool,
+    pub pictures: bool,
     pub tags: Option<Point>,
 }
 
@@ -69,6 +70,10 @@ pub(crate) fn files(kit: &Kit, state: FilesState) -> Menu {
     };
     let menu = match state.parts {
         true => menu.item(item(tr!("Join the parts"), Message::JoinFiles)),
+        false => menu,
+    };
+    let menu = match state.pictures {
+        true => menu.item(item(tr!("Resize and convert…"), Message::RemakePictures)),
         false => menu,
     };
     menu.separator()
@@ -240,6 +245,7 @@ mod tests {
             history: true,
             single: true,
             parts: true,
+            pictures: true,
             tags: Some(Point::default()),
         };
         let menu = files(&kit, state);

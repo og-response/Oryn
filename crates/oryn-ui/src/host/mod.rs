@@ -27,6 +27,7 @@ use organza::{App, FrameInfo, Key, Ui, WindowIcon, WindowOptions};
 
 use crate::folder::tag_at;
 use crate::header::WINDOW_BUTTONS;
+use crate::remake::Remake;
 use crate::system::{MAC, WINDOWS};
 use crate::{
     Change, Comparer, Draft, Finding, Found, GitState, Hit, Job, Mode, OtherPane, Packing, Rewrite,
@@ -69,6 +70,7 @@ pub struct Start {
     pub utilities: Option<Arc<dyn Utilities>>,
     pub drives: Option<Arc<dyn Drives>>,
     pub parts: Option<Arc<dyn Parts>>,
+    pub remakes: Option<Arc<dyn Remakes>>,
     pub git: Option<Arc<dyn Repositories>>,
     pub find: Option<Find>,
     pub shortcuts: Shortcuts,
@@ -130,6 +132,17 @@ pub trait Parts: Send + Sync {
 pub struct Joined {
     pub parts: usize,
     pub checked: bool,
+}
+
+pub trait Remakes: Send + Sync {
+    fn remake(
+        &self,
+        files: &[PathBuf],
+        how: Remake,
+        to: &Path,
+        stop: &AtomicBool,
+        tell: &mut dyn FnMut(usize, Result<(), String>),
+    );
 }
 
 pub trait Repositories: Send + Sync {

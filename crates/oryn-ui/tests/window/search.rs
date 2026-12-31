@@ -657,6 +657,7 @@ pub fn is_harmless(work: &Work) -> bool {
         | Work::Compress { .. }
         | Work::Split { .. }
         | Work::Join(_)
+        | Work::Remake { .. }
         | Work::Trash(_)
         | Work::TrashSpares(_)
         | Work::Sync(_)

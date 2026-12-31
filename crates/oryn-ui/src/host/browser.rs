@@ -31,11 +31,11 @@ use super::read::contents;
 use super::repositories::{Looks, Seen};
 use super::search::Running;
 use super::tagged::tagged;
-use super::work::{News, Task, Worker, why};
+use super::work::{Means, News, Task, Worker, why};
 use super::{
     Archives, Compare, Edit, Examine, Find, FindComparers, KeepCommands, KeepFolders, KeepKeys,
-    KeepPictures, KeepTags, Look, Newer, Parts, Permit, Pin, Read, Repositories, Set, Start,
-    Utilities, note,
+    KeepPictures, KeepTags, Look, Newer, Parts, Permit, Pin, Read, Remakes, Repositories, Set,
+    Start, Utilities, note,
 };
 
 const READS: usize = 2;
@@ -162,6 +162,7 @@ pub struct Browser {
     pub archives: Option<Arc<dyn Archives>>,
     pub utilities: Option<Arc<dyn Utilities>>,
     pub parts: Option<Arc<dyn Parts>>,
+    pub remakes: Option<Arc<dyn Remakes>>,
     pub git: Option<Arc<dyn Repositories>>,
     looks: Looks,
     tags_asked: u32,
@@ -225,6 +226,7 @@ impl Browser {
             archives: None,
             utilities: None,
             parts: None,
+            remakes: None,
             git: None,
             looks: Looks::default(),
             tags_asked: 0,
@@ -272,6 +274,7 @@ impl Browser {
         self.utilities = start.utilities;
         self.drives.begin(start.drives);
         self.parts = start.parts;
+        self.remakes = start.remakes;
         self.git = start.git;
         self.find = start.find;
         self.commands = start.commands;
@@ -535,6 +538,7 @@ impl Browser {
             },
             Work::Split { file, size } => Task::Split { file, size },
             Work::Join(first) => Task::Join(first),
+            Work::Remake { files, how } => Task::Remake(files.paths(), how),
             Work::Trash(files) => Task::Trash(files.paths()),
             Work::TrashSpares(spares) => Task::TrashSpares(spares),
             Work::Sync(all) => Task::Sync(all),
@@ -650,25 +654,19 @@ impl Browser {
     }
 
     fn start(&mut self, task: Task) {
-        let (outbox, notes) = (&self.outbox, &self.notes);
-        let (permit, tags) = (&self.permit, &self.tags);
-        let (archives, utilities) = (&self.archives, &self.utilities);
-        let parts = &self.parts;
         let worker = self.worker.get_or_insert_with(|| {
-            let outbox = outbox.clone();
-            let (permit, tags) = (permit.clone(), tags.clone());
-            let (archives, utilities) = (archives.clone(), utilities.clone());
-            Worker::start(
-                notes.clone(),
-                permit,
-                tags,
-                archives,
-                utilities,
-                parts.clone(),
-                move |news| {
-                    outbox.send(Answer::Work(news));
-                },
-            )
+            let outbox = self.outbox.clone();
+            let means = Means {
+                permit: self.permit.clone(),
+                tags: self.tags.clone(),
+                archives: self.archives.clone(),
+                utilities: self.utilities.clone(),
+                parts: self.parts.clone(),
+                remakes: self.remakes.clone(),
+            };
+            Worker::start(self.notes.clone(), means, move |news| {
+                outbox.send(Answer::Work(news));
+            })
         });
         worker.ask(task);
     }

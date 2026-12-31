@@ -10,6 +10,7 @@ pub enum Deed<'a> {
     Throw,
     Sync,
     Rewrite,
+    Remake,
     Undo,
 }
 
@@ -49,6 +50,11 @@ impl Deed<'_> {
                 "Replacing text in {count} files",
                 count = count,
             ),
+            Deed::Remake => tr!(
+                "Making {count} picture",
+                "Making {count} pictures",
+                count = count,
+            ),
             Deed::Undo => tr!("Undoing").into(),
         }
     }
@@ -68,6 +74,7 @@ impl Deed<'_> {
             Deed::Extract { .. } => tr!("Nothing extracted"),
             Deed::Sync => tr!("Nothing synced"),
             Deed::Rewrite => tr!("Nothing replaced"),
+            Deed::Remake => tr!("No picture was made"),
             Deed::Undo => tr!("Nothing undone"),
         }
     }
@@ -108,6 +115,11 @@ impl Deed<'_> {
                 "Replaced text in {count} file",
                 "Replaced text in {count} files",
                 count = count,
+            ),
+            Deed::Remake => tr!(
+                "Made {count} picture",
+                "Made {count} pictures",
+                count = count
             ),
             Deed::Undo => tr!("Undone {count} item", "Undone {count} items", count = count),
         }
@@ -152,6 +164,12 @@ impl Deed<'_> {
             Deed::Rewrite => tr!(
                 "Replaced text in {done} of {count} file",
                 "Replaced text in {done} of {count} files",
+                count = all,
+                done = done,
+            ),
+            Deed::Remake => tr!(
+                "Made {done} of {count} picture",
+                "Made {done} of {count} pictures",
                 count = all,
                 done = done,
             ),
@@ -207,6 +225,13 @@ mod tests {
                 "Nothing replaced",
                 "Replaced text in 1 of 3 files",
                 "Replaced text in 3 files",
+            ),
+            (
+                Deed::Remake,
+                "Making 3 pictures",
+                "No picture was made",
+                "Made 1 of 3 pictures",
+                "Made 3 pictures",
             ),
             (
                 Deed::Undo,
