@@ -1,8 +1,10 @@
-use super::{unreadable, Cancelled, Step, Stoppable};
+use super::{unreadable, Cancelled, Step, Stoppable, LARGE_FILE};
+use crate::services::archive_format::Level;
+use crate::services::deflate::Blocks;
 use anyhow::{anyhow, Result};
 use std::collections::VecDeque;
 use std::fs::File;
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
@@ -41,6 +43,7 @@ enum Next {
 
 pub(super) struct Crew<'a> {
     zip: ZipWriter<File>,
+    out: File,
     step: Step<'a>,
     jobs: Sender<Job>,
     signals: Halt,
@@ -51,7 +54,11 @@ pub(super) struct Crew<'a> {
 }
 
 impl<'a> Crew<'a> {
-    pub(super) fn start<'s>(scope: &'s Scope<'s, '_>, file: File, step: Step<'a>) -> Crew<'a> {
+    pub(super) fn start<'s>(
+        scope: &'s Scope<'s, '_>,
+        file: File,
+        step: Step<'a>,
+    ) -> Result<Crew<'a>> {
         let threads = thread::available_parallelism().map_or(1, |n| n.get().min(MOST_THREADS));
         let (jobs, next) = channel::<Job>();
         let (next, signals) = (Arc::new(Mutex::new(next)), Arc::<Signals>::default());
@@ -67,7 +74,8 @@ impl<'a> Crew<'a> {
                     .send(pack(&job.name, &job.path, job.options, &signals));
             });
         }
-        Crew {
+        Ok(Crew {
+            out: file.try_clone()?,
             zip: ZipWriter::new(file),
             step,
             jobs,
@@ -76,7 +84,38 @@ impl<'a> Crew<'a> {
             files: 0,
             bytes: 0,
             most: threads * AHEAD,
+        })
+    }
+
+    pub(super) fn add_large(
+        &mut self,
+        name: &str,
+        path: &Path,
+        options: SimpleFileOptions,
+        level: Level,
+    ) -> Result<()> {
+        let mut file = File::open(path).map_err(|e| unreadable(path, e))?;
+        let zip64 = file.metadata()?.len() >= LARGE_FILE;
+        self.caught_up()?
+            .start_file(name, options.large_file(zip64))?;
+        let mut blocks = Blocks::new(&self.out, level.preset());
+        let mut buffer = vec![0; 256 * 1024];
+        loop {
+            let count = file.read(&mut buffer).map_err(|e| unreadable(path, e))?;
+            if !(self.step)(count as u64) {
+                return Err(anyhow!(Cancelled));
+            }
+            if count == 0 {
+                break;
+            }
+            blocks.write_all(&buffer[..count])?;
         }
+        let (size, crc) = blocks.finish()?;
+        if !zip64 && size > u64::from(u32::MAX) {
+            return Err(anyhow!("{} grew while it was read", path.display()));
+        }
+        unsafe { self.zip.set_file_metadata(size, crc)? };
+        Ok(())
     }
 
     pub(super) fn add_file(
@@ -251,7 +290,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let zip = File::create(tmp.path().join("a.zip")).unwrap();
         thread::scope(|scope| {
-            let mut crew = Crew::start(scope, zip, &|_| true);
+            let mut crew = Crew::start(scope, zip, &|_| true).unwrap();
             assert!(crew.has_room(u64::MAX), "one file always goes");
             (crew.files, crew.bytes) = (1, MOST_BYTES - 1);
             assert!(crew.has_room(1) && !crew.has_room(2));
@@ -285,5 +324,29 @@ mod tests {
         let error = compress_stepwise(&[src], &zip, Packing::default(), &stop).unwrap_err();
         assert!(error.is::<Cancelled>());
         assert!(!zip.exists());
+    }
+
+    #[test]
+    fn a_large_file_can_be_stopped_and_needs_to_be_readable() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("large.bin");
+        let large = File::create(&path).unwrap();
+        large.set_len(SMALL_FILE * 3).unwrap();
+        let zip = tmp.path().join("a.zip");
+        let read = Cell::new(0);
+        let stop = |bytes| {
+            read.set(read.get() + bytes);
+            read.get() <= SMALL_FILE
+        };
+        let files = std::slice::from_ref(&path);
+        let error = compress_stepwise(files, &zip, Packing::default(), &stop).unwrap_err();
+        assert!(error.is::<Cancelled>());
+        assert!(!zip.exists() && read.get() < SMALL_FILE * 2);
+        thread::scope(|scope| {
+            let mut crew = Crew::start(scope, File::create(&zip).unwrap(), &|_| true).unwrap();
+            let options = SimpleFileOptions::default();
+            let gone = crew.add_large("a", &tmp.path().join("gone"), options, Level::Fast);
+            assert!(gone.unwrap_err().to_string().starts_with("Cannot read"));
+        });
     }
 }
