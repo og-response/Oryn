@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use organza::Ui;
 use oryn_words::tr;
 
@@ -11,6 +13,7 @@ use crate::spares::{SparesDialog, What};
 use crate::sums::{CheckDialog, SumsDialog, is_sum_list};
 use crate::utility::{Finding, Job, JobRequest, Press, Then, Utility, UtilityDialog};
 use crate::view::Mode;
+use crate::work::FoundPath;
 
 impl Window {
     pub(super) fn open_sums(&mut self, ui: &mut Ui) {
@@ -60,24 +63,23 @@ impl Window {
         if !self.is_in_folder(ui) {
             return;
         }
-        let Some(sides) = self.two_folders() else {
-            let words = tr!("Open a folder in each of the two panes to compare them");
-            self.jobs.tell(words.into());
-            return self.show_status(ui);
-        };
-        let (folders, now) = (sides.map(|open| open.path().into()), sides[0].now);
+        let (folders, now) = (self.two_folders(), self.pane.open().now);
         let (dialog, job) = CompareDialog::open(ui, &self.parts.kit, folders, now);
         self.open_utility(Box::new(dialog), job);
     }
 
-    pub(super) fn two_folders(&self) -> Option<[&Open; 2]> {
-        let here = self.pane.open();
-        let there = self.other.as_ref().filter(|other| other.shown)?.open();
-        let sides = match self.right {
+    fn two_folders(&self) -> [PathBuf; 2] {
+        let here = PathBuf::from(self.pane.open().path());
+        let Some(other) = self.other.as_ref().filter(|other| other.shown) else {
+            return [here, PathBuf::new()];
+        };
+        let there = Some(other.open()).filter(|open| can_look(open));
+        let there = there.map(|open| PathBuf::from(open.path()));
+        let there = there.filter(|there| *there != here).unwrap_or_default();
+        match self.right {
             true => [there, here],
             false => [here, there],
-        };
-        sides.iter().all(|open| can_look(open)).then_some(sides)
+        }
     }
 
     pub(super) fn count_folders(&mut self, ui: &mut Ui) {
@@ -136,10 +138,12 @@ impl Window {
         }
     }
 
-    fn open_utility(&mut self, utility: Box<dyn Utility>, job: Job) {
+    fn open_utility(&mut self, utility: Box<dyn Utility>, job: impl Into<Option<Job>>) {
         let mut dialog = UtilityDialog::new(utility);
-        self.lists.ticket += 1;
-        self.jobs.job = Some(dialog.run(self.lists.ticket, job));
+        if let Some(job) = job.into() {
+            self.lists.ticket += 1;
+            self.jobs.job = Some(dialog.run(self.lists.ticket, job));
+        }
         self.jobs.dialog = Some(Dialog::Utility(dialog));
     }
 
@@ -147,11 +151,37 @@ impl Window {
         let Some(Dialog::Utility(dialog)) = &mut self.jobs.dialog else {
             return;
         };
-        match dialog.press(ui, press) {
+        let then = dialog.press(ui, press);
+        self.go_on(ui, then);
+    }
+
+    pub(super) fn found_in_utility(
+        &mut self,
+        ui: &mut Ui,
+        ticket: u32,
+        found: &Result<FoundPath, String>,
+    ) {
+        if let Some(Dialog::Utility(dialog)) = &mut self.jobs.dialog {
+            let found = found.as_ref().map(|found| found.folder.clone());
+            let then = dialog.found(ui, ticket, found.map_err(String::clone));
+            self.go_on(ui, then);
+        }
+    }
+
+    fn go_on(&mut self, ui: &mut Ui, then: Then) {
+        let Some(Dialog::Utility(dialog)) = &mut self.jobs.dialog else {
+            return;
+        };
+        match then {
             Then::Stay => {}
             Then::Run(job) => {
                 self.lists.ticket += 1;
                 self.jobs.job = Some(dialog.run(self.lists.ticket, job));
+            }
+            Then::Seek(field, seek) => {
+                self.jobs.ticket += 1;
+                dialog.seek(self.jobs.ticket, field);
+                self.jobs.ask(seek.work(self.jobs.ticket));
             }
             Then::Ask(work) => self.jobs.ask(work),
             Then::Close(work) => {

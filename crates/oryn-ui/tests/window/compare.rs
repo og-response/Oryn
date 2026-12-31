@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use organza::{AccessNode, AccessValue, KeyModifiers, Role};
+use organza::{AccessNode, AccessValue, KeyModifiers, NodeId, Role};
 use oryn_ui::{
     Bring, Couple, Finding, Half, Job, JobRequest, Match, Mode, Place, Seen, Shape, Work,
 };
@@ -115,13 +115,164 @@ fn went(from: &str, to: &str) -> (Option<String>, String) {
     ((!from.is_empty()).then(|| from.into()), to.into())
 }
 
+fn field(stage: &Stage, side: &str) -> NodeId {
+    stage.node(Role::TextField, side).expect(side).id
+}
+
+fn select(stage: &mut Stage) {
+    let field = stage.ui.focused().expect("a field");
+    let end = stage.ui.input_text(field).unwrap_or_default().len();
+    stage.ui.set_input_selection(field, 0..end);
+}
+
+fn paths(stage: &Stage) -> [String; 2] {
+    let text = |side| stage.ui.input_text(field(stage, side)).unwrap_or_default();
+    ["Left", "Right"].map(|side| text(side).to_string())
+}
+
+fn looks_for(stage: &mut Stage, right: &str) -> u32 {
+    let Some(Work::FindFolder { ticket, path, .. }) = stage.window.next_work() else {
+        panic!("it does not look for {right}");
+    };
+    assert_eq!(path, right);
+    ticket
+}
+
+fn chooses(stage: &mut Stage, side: usize, right: &str, from: &str) -> u32 {
+    let tree = stage.ui.access_tree().into_iter();
+    let mut buttons: Vec<_> = tree.filter(|n| n.label == "Choose…").collect();
+    buttons.sort_by(|a, b| a.bounds.y.total_cmp(&b.bounds.y));
+    stage.click_at(buttons[side].bounds.center());
+    stage.frame();
+    let Some(Work::ChooseFolder {
+        ticket,
+        title,
+        start,
+        ..
+    }) = stage.window.next_work()
+    else {
+        panic!("it does not ask the system");
+    };
+    assert_eq!((&title[..], &start[..]), (right, from));
+    ticket
+}
+
+fn answer(stage: &mut Stage, ticket: u32, found: Result<&str, &str>) {
+    let found = found.map(|path| PathBuf::from(path).into());
+    stage
+        .window
+        .found(&mut stage.ui, ticket, found.map_err(String::from));
+    stage.settle();
+}
+
+fn compares(stage: &mut Stage) -> [String; 2] {
+    match stage.work_for().job {
+        Job::CompareFolders { folders, .. } => folders.map(|folder| slashes(&folder)),
+        job => panic!("{job:?}"),
+    }
+}
+
 #[test]
-fn it_takes_two_folders() {
+fn one_pane_leaves_the_right_side_to_be_typed() {
     let mut stage = Stage::new(Mode::List);
     stage.key_with("d", KEY);
-    assert!(!stage.is_asked());
+    assert!(stage.is_asked() && stage.window.next_job().is_none());
+    assert_eq!(paths(&stage), ["/home", ""]);
+    assert!(stage.says("Choose a folder on each side"));
+    let right = field(&stage, "Right");
+    assert_eq!(stage.ui.focused(), Some(right));
+    stage.key("enter");
+    assert_eq!(stage.window.next_work(), None);
+    stage.type_text("~/Photos");
+    stage.key("enter");
+    let ticket = looks_for(&mut stage, "~/Photos");
+    assert!(stage.says("Looking for the folder…"));
+    stage.key("enter");
+    assert_eq!(stage.window.next_work(), None, "it looks already");
+    answer(&mut stage, ticket, Err("There is no such folder."));
+    assert!(stage.says("There is no such folder."));
+    stage.type_text("2");
+    assert!(!stage.says("There is no such folder."));
+    stage.key("enter");
+    let ticket = looks_for(&mut stage, "~/Photos2");
+    answer(&mut stage, ticket, Ok("/home/Photos2"));
+    assert_eq!(compares(&mut stage), ["/home", "/home/Photos2"]);
+    assert_eq!(paths(&stage), ["/home", "/home/Photos2"]);
+}
+
+#[test]
+fn two_panes_with_one_folder_leave_the_other_side_to_be_chosen() {
+    let mut stage = Stage::new(Mode::List);
+    stage.key_with("\\", COMMAND);
+    stage.key_with("d", KEY);
+    assert_eq!(paths(&stage), ["/home", ""]);
     assert!(stage.window.next_job().is_none());
-    assert!(stage.says("Open a folder in each of the two panes to compare them"));
+    stage.key("escape");
+    stage.key("tab");
+    stage.key_with("d", KEY);
+    assert_eq!(paths(&stage), ["", "/home"]);
+}
+
+#[test]
+fn another_folder_is_chosen_and_compared_from_the_start() {
+    let mut stage = compared();
+    stage.press_named("To the right");
+    assert!(stage.node(Role::Button, "Sync 2 items").is_some());
+    let ticket = chooses(&mut stage, 1, "Folder on the right", "/home/Photos");
+    answer(&mut stage, ticket, Err(""));
+    assert!(stage.node(Role::Button, "Sync 2 items").is_some());
+    let ticket = chooses(&mut stage, 0, "Folder on the left", "/home");
+    answer(&mut stage, ticket, Ok("/work"));
+    let job = stage.work_for();
+    assert!(matches!(&job.job, Job::CompareFolders { folders, .. }
+        if folders.each_ref().map(|f| slashes(f)) == ["/work", "/home/Photos"]));
+    stage.bring(&job, [found(), Finding::Done { left_out: 0 }]);
+    assert!(stage.says("Choose where the files go"));
+    stage.press_named("To the right");
+    let went = sync(&mut stage, 2);
+    assert!(
+        went.iter()
+            .all(|(from, _)| from.as_ref().unwrap().starts_with("/work/"))
+    );
+}
+
+#[test]
+fn nothing_is_synced_while_the_folders_are_not_those_compared() {
+    let mut stage = compared();
+    stage.press_named("To the right");
+    let [left, right] = ["Left", "Right"].map(|side| field(&stage, side));
+    for (field, text) in [(left, "/a"), (right, "/b")] {
+        stage.ui.focus(field);
+        select(&mut stage);
+        stage.type_text(text);
+    }
+    assert!(stage.node(Role::Button, "Sync 2 items").is_none());
+    stage.key("enter");
+    let ticket = looks_for(&mut stage, "/a");
+    answer(&mut stage, ticket, Ok("/a"));
+    let ticket = looks_for(&mut stage, "/b");
+    answer(&mut stage, ticket, Err("There is no such folder."));
+    stage.ui.focus(right);
+    select(&mut stage);
+    stage.type_text("/home/Photos");
+    assert!(stage.node(Role::Button, "To the right").is_none());
+    stage.key("enter");
+    assert_eq!(compares(&mut stage), ["/a", "/home/Photos"]);
+}
+
+#[test]
+fn an_answer_for_a_path_typed_before_is_of_no_use() {
+    let mut stage = compared();
+    stage.ui.focus(field(&stage, "Left"));
+    stage.type_text("x");
+    stage.key("enter");
+    let Some(Work::FindFolder { ticket, .. }) = stage.window.next_work() else {
+        panic!("it does not look");
+    };
+    stage.type_text("y");
+    answer(&mut stage, ticket, Ok("/x"));
+    assert!(stage.window.next_job().is_none());
+    assert!(paths(&stage)[0].contains('y'));
 }
 
 #[test]

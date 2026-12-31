@@ -120,7 +120,6 @@ pub(crate) struct FolderState {
     pub favourite: Option<bool>,
     pub hidden: bool,
     pub counts: bool,
-    pub beside: bool,
 }
 
 pub(crate) fn folder(kit: &Kit, state: FolderState) -> Menu {
@@ -151,8 +150,7 @@ pub(crate) fn folder(kit: &Kit, state: FolderState) -> Menu {
 
 fn tools(kit: &Kit, menu: Menu, state: &FolderState) -> Menu {
     let item = |title, message| item(kit, title, message);
-    let menu = menu
-        .item(item(tr!("Find duplicates…"), Message::FindDuplicates))
+    menu.item(item(tr!("Find duplicates…"), Message::FindDuplicates))
         .item(item(tr!("Find empty folders…"), Message::FindEmptyFolders))
         .item(item(tr!("Disk space…"), Message::DiskSpace))
         .item(item(
@@ -161,11 +159,8 @@ fn tools(kit: &Kit, menu: Menu, state: &FolderState) -> Menu {
                 false => tr!("Count folder sizes"),
             },
             Message::CountFolders,
-        ));
-    if state.beside {
-        return menu.item(item(tr!("Compare folders…"), Message::CompareFolders));
-    }
-    menu
+        ))
+        .item(item(tr!("Compare folders…"), Message::CompareFolders))
 }
 
 /// The menu of the favourite with this path in the sidebar.
@@ -223,7 +218,6 @@ mod tests {
             favourite: Some(true),
             hidden: false,
             counts: false,
-            beside: true,
         };
         assert_eq!(keys(folder(&kit, state)).join(" "), of_folder);
     }

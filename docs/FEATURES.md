@@ -174,7 +174,7 @@ Both are in the menu of the open folder, and look in it and in all folders below
 
 ## Comparing and syncing folders
 
-With two panes open, Compare folders…, in the menu of the open folder or with Ctrl+Shift+D (Cmd+Shift+D on macOS), compares the folder of the left pane with the one of the right pane, and all folders below them. It lists what is only on one side, what is newer on one side and what is different. Nothing changes until you press Sync.
+Compare folders…, in the menu of the open folder or with Ctrl+Shift+D (Cmd+Shift+D on macOS), compares two folders and all folders below them. It starts with the folders of the two panes, or with the open folder on the left when there is one pane. Each side has a field for its path and Choose…, which opens the folder dialog of the system. After a change, Oryn compares again. It lists what is only on one side, what is newer on one side and what is different. Nothing changes until you press Sync.
 
 - Size and date is quick: two files are the same when their sizes are equal and their dates are at most two seconds apart, as some disks keep dates no closer than that. Contents reads both files to the end.
 - To the right, To the left and Both ways choose where the files go. Each row then says what will happen to it, and has a tick. Both ways copies what one side does not have and puts the newer file over the older one. Files whose dates do not say which is newer stay as they are.

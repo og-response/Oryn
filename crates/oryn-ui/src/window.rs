@@ -1174,7 +1174,6 @@ impl Window {
                     favourite,
                     hidden: self.pane.view.hidden,
                     counts: open.sizes.is_counting(),
-                    beside: self.two_folders().is_some(),
                 },
             )
         };

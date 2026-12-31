@@ -5,7 +5,7 @@ use organza::{El, GridShape, NodeId, Role, Slot, Ui, VirtualGrid, div, text};
 use organza_files::local_time;
 use oryn_words::tr;
 
-use crate::dialog::{self, Bar, title};
+use crate::dialog::{self, Bar, title, typed};
 use crate::folder::Place;
 use crate::format;
 use crate::kind::kind;
@@ -14,7 +14,8 @@ use crate::message::Message;
 use crate::symbol::{Frame, Symbol};
 use crate::system::trash;
 use crate::utility::{
-    Bring, Couple, Finding, Half, Job, Match, Press, Row, Seen, Shape, Then, Utility, Way, percent,
+    Bring, Couple, Finding, Half, Job, Match, Press, Row, Seek, Seen, Shape, Then, Utility, Way,
+    percent,
 };
 use crate::work::Work;
 
@@ -82,6 +83,36 @@ impl Counts {
     }
 }
 
+struct Side {
+    folder: PathBuf,
+    field: Slot,
+    shown: String,
+}
+
+impl Side {
+    fn new(folder: PathBuf) -> Side {
+        Side {
+            folder,
+            field: Slot::default(),
+            shown: String::new(),
+        }
+    }
+
+    fn is_edited(&self, ui: &Ui) -> bool {
+        typed(ui, &self.field) != self.shown
+    }
+
+    fn is_empty(&self, ui: &Ui) -> bool {
+        typed(ui, &self.field).trim().is_empty()
+    }
+
+    fn set(&mut self, ui: &mut Ui, folder: PathBuf) {
+        ui.set_input_text(at(&self.field), &folder.to_string_lossy());
+        self.shown = typed(ui, &self.field);
+        self.folder = folder;
+    }
+}
+
 struct Item {
     couple: Couple,
     ticked: bool,
@@ -102,7 +133,9 @@ struct Cells {
 pub(crate) struct CompareDialog {
     kit: Kit,
     node: NodeId,
-    folders: [PathBuf; 2],
+    sides: [Side; 2],
+    seeks: bool,
+    changed: bool,
     now: i64,
     contents: bool,
     same: bool,
@@ -124,23 +157,36 @@ pub(crate) struct CompareDialog {
 }
 
 impl CompareDialog {
-    pub fn open(ui: &mut Ui, kit: &Kit, folders: [PathBuf; 2], now: i64) -> (CompareDialog, Job) {
+    pub fn open(
+        ui: &mut Ui,
+        kit: &Kit,
+        folders: [PathBuf; 2],
+        now: i64,
+    ) -> (CompareDialog, Option<Job>) {
+        let mut sides = folders.map(Side::new);
         let [summary, options, mirrors, body] = <[Slot; 4]>::default();
         let (by, ways, bar) = (Segments::new(2), Segments::new(3), Bar::default());
         let (same_tick, mirror_tick) = (Tick::default(), Tick::default());
         let words = tr!("Compare folders");
         let send = |press| Message::InUtility(press);
-        let place = |side: &str, folder: &Path| {
+        let place = |index: usize, words: &str| {
+            let side = &sides[index];
+            let initial = side.folder.to_string_lossy();
+            let input = dialog::field(kit, words, &initial, &side.field);
+            let choose = dialog::button(kit, tr!("Choose…"), send(Press::Browse(index)));
             div()
                 .flex_row()
-                .gap(8.)
+                .items_center()
+                .gap(10.)
                 .child(
-                    line(side)
+                    line(words)
                         .w(56.)
                         .flex_shrink_0()
-                        .text_color(kit.colors.muted),
+                        .text_color(kit.colors.muted)
+                        .access_hidden(),
                 )
-                .child(line(folder.to_string_lossy()).flex_1())
+                .child(div().flex_1().min_w_0().child(input))
+                .child(choose.h(32.))
         };
         let row = || div().flex_row().items_center().gap(14.).pt(8.);
         let choices = div()
@@ -163,13 +209,13 @@ impl CompareDialog {
         let head = div()
             .flex_shrink_0()
             .flex_col()
-            .gap(4.)
+            .gap(8.)
             .px(22.)
             .pt(22.)
             .pb(14.)
             .child(title(words))
-            .child(place(tr!("Left"), &folders[0]))
-            .child(place(tr!("Right"), &folders[1]))
+            .child(place(0, tr!("Left")))
+            .child(place(1, tr!("Right")))
             .child(
                 row()
                     .child(by.el(
@@ -190,12 +236,16 @@ impl CompareDialog {
         let list = kit.widgets.scroll_area(div().slot(&body).relative());
         let content = div().flex_col().child(head).child(list.h(ROWS).min_h_0());
         let node = dialog::open(ui, kit, words, (WIDTH, None), content, &bar);
-        bar.focus(ui);
+        for side in &mut sides {
+            side.shown = typed(ui, &side.field);
+        }
         let rows = VirtualGrid::new(at(&body), GridShape::rows(ROW).padding(12., 0., 0.));
         let mut dialog = CompareDialog {
             kit: kit.clone(),
             node,
-            folders,
+            sides,
+            seeks: false,
+            changed: false,
             now,
             contents: false,
             same: false,
@@ -215,20 +265,70 @@ impl CompareDialog {
             rows,
             bar,
         };
-        let job = dialog.begin(ui, false);
+        let job = dialog.begin(ui);
+        if job.is_some() {
+            dialog.bar.focus(ui);
+        }
         (dialog, job)
     }
 
-    fn begin(&mut self, ui: &mut Ui, contents: bool) -> Job {
-        (self.contents, self.ended) = (contents, false);
+    fn begin(&mut self, ui: &mut Ui) -> Option<Job> {
+        let empty = |side: &Side| side.folder.as_os_str().is_empty();
+        let empty = self.sides.iter().position(empty);
         (self.items, self.trouble) = (Vec::new(), String::new());
-        ui.set_text(at(&self.summary), tr!("Looking"));
+        (self.ended, self.changed) = (empty.is_some(), false);
+        let words = match empty {
+            Some(_) => "",
+            None => tr!("Looking"),
+        };
+        ui.set_text(at(&self.summary), words);
         self.arrange();
         self.fill(ui);
-        Job::CompareFolders {
-            folders: self.folders.clone(),
-            contents,
+        if let Some(empty) = empty {
+            ui.focus(at(&self.sides[empty].field));
+            return None;
         }
+        Some(Job::CompareFolders {
+            folders: self.sides.each_ref().map(|side| side.folder.clone()),
+            contents: self.contents,
+        })
+    }
+
+    fn is_open(&self, ui: &Ui) -> bool {
+        let open = |side: &Side| side.is_edited(ui) || side.is_empty(ui);
+        self.changed || self.sides.iter().any(open)
+    }
+
+    fn seek(&mut self, ui: &mut Ui) -> Then {
+        if self.seeks || self.sides.iter().any(|side| side.is_empty(ui)) {
+            return Then::Stay;
+        }
+        let Some(index) = self.sides.iter().position(|side| side.is_edited(ui)) else {
+            return self.begin(ui).map_or(Then::Stay, Then::Run);
+        };
+        self.seeks = true;
+        let field = &self.sides[index].field;
+        ui.focus(at(field));
+        Then::Seek(index, Seek::At(typed(ui, field)))
+    }
+
+    fn browse(&mut self, index: usize) -> Then {
+        self.seeks = true;
+        let title = match index {
+            0 => tr!("Folder on the left"),
+            _ => tr!("Folder on the right"),
+        };
+        let [own, other] = [index, 1 - index].map(|index| &self.sides[index].folder);
+        let start = match own.as_os_str().is_empty() {
+            true => other,
+            false => own,
+        };
+        let seek = Seek::Chosen {
+            title: title.into(),
+            button: tr!("Choose").into(),
+            start: start.to_string_lossy().into(),
+        };
+        Then::Seek(index, seek)
     }
 
     fn differences(&self) -> usize {
@@ -260,7 +360,13 @@ impl CompareDialog {
         };
         ui.set_text(at(&self.summary), &words);
         self.fill(ui);
-        self.bar.focus(ui);
+        let typing = self
+            .sides
+            .iter()
+            .any(|side| ui.focused() == Some(at(&side.field)));
+        if !typing {
+            self.bar.focus(ui);
+        }
     }
 
     fn arrange(&mut self) {
@@ -330,9 +436,20 @@ impl CompareDialog {
         };
         show(ui, at(&self.mirrors), Display::Flex, !mirror.is_empty());
         self.mirror_tick.name(ui, &mirror);
-        let some = self.ended && self.differences() > 0;
+        let open = self.is_open(ui);
+        let some = self.ended && !open && self.differences() > 0;
         show(ui, at(&self.options), Display::Flex, some);
-        self.bar.offer_cancel(ui, some || !self.ended);
+        self.bar.offer_cancel(ui, open || some || !self.ended);
+        if open {
+            let empty = self.sides.iter().any(|side| side.is_empty(ui));
+            let (note, bad) = match (self.seeks, empty) {
+                (true, _) => (tr!("Looking for the folder…"), false),
+                (_, true) => (tr!("Choose a folder on each side"), false),
+                _ => (&self.trouble[..], true),
+            };
+            let works = !self.seeks && !empty;
+            return self.bar.show(ui, kit, tr!("Compare"), works, note, bad);
+        }
         if self.ended && !some {
             let bad = !self.trouble.is_empty();
             let words = &self.trouble;
@@ -360,7 +477,7 @@ impl CompareDialog {
     fn bring(&self, item: &Item) -> Option<Bring> {
         let act = self.act(item)?;
         let couple = &item.couple;
-        let [left, right] = &self.folders;
+        let [left, right] = self.sides.each_ref().map(|side| &side.folder);
         let whole = |folder: &Path, half: &Half| Half {
             path: folder.join(&half.path),
             seen: half.seen,
@@ -404,7 +521,7 @@ impl CompareDialog {
         let couple = self.item(row).map(|i| &self.items[i].couple);
         let files = couple.and_then(|couple| {
             let halves = [couple.left.as_ref()?, couple.right.as_ref()?];
-            let [left, right] = &self.folders;
+            let [left, right] = self.sides.each_ref().map(|side| &side.folder);
             let [l, r] = halves.map(|half| &half.path);
             Some([left.join(l), right.join(r)])
         });
@@ -457,7 +574,8 @@ impl Utility for CompareDialog {
     fn press(&mut self, ui: &mut Ui, press: Press) -> Then {
         match press {
             Press::Contents(contents) if contents != self.contents => {
-                return Then::Run(self.begin(ui, contents));
+                self.contents = contents;
+                return self.begin(ui).map_or(Then::Stay, Then::Run);
             }
             Press::Same => {
                 self.same = !self.same;
@@ -476,6 +594,24 @@ impl Utility for CompareDialog {
                 }
             }
             Press::Open(row) => return self.compare(&row),
+            Press::Retype => {
+                self.seeks = false;
+                self.trouble.clear();
+            }
+            Press::Browse(index) => {
+                if !self.seeks {
+                    let then = self.browse(index);
+                    self.fill(ui);
+                    return then;
+                }
+            }
+            Press::Confirm if self.is_open(ui) => {
+                let then = self.seek(ui);
+                if !matches!(then, Then::Run(_)) {
+                    self.fill(ui);
+                }
+                return then;
+            }
             Press::Confirm if self.ended && self.differences() == 0 => return Then::Close(None),
             Press::Confirm => {
                 let ticked = self.items.iter().filter(|item| item.ticked);
@@ -488,6 +624,32 @@ impl Utility for CompareDialog {
         }
         self.fill(ui);
         Then::Stay
+    }
+
+    fn found(&mut self, ui: &mut Ui, field: usize, found: Result<PathBuf, String>) -> Then {
+        self.seeks = false;
+        match found {
+            Ok(folder) => {
+                self.sides[field].set(ui, folder);
+                (self.changed, self.way, self.mirror) = (true, None, false);
+                let then = self.seek(ui);
+                let empty = self.sides.iter().find(|side| side.is_empty(ui));
+                match empty {
+                    Some(side) => ui.focus(at(&side.field)),
+                    None if matches!(then, Then::Run(_)) => self.bar.focus(ui),
+                    None => {}
+                }
+                self.fill(ui);
+                then
+            }
+            Err(why) => {
+                if self.is_open(ui) {
+                    self.trouble = why;
+                }
+                self.fill(ui);
+                Then::Stay
+            }
+        }
     }
 
     fn settle(&mut self, ui: &mut Ui) {

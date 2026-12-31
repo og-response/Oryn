@@ -262,6 +262,7 @@ pub(crate) enum Press {
     Same,
     Go(Way),
     Mirror,
+    Browse(usize),
     Enter(Row),
     Leave,
     Retype,
@@ -273,11 +274,44 @@ pub(crate) enum Then {
     Stay,
     Run(Job),
     Ask(Work),
+    Seek(usize, Seek),
     Close(Option<Work>),
     Show {
         folder: PathBuf,
         name: Option<String>,
     },
+}
+
+#[derive(Debug, PartialEq)]
+pub(crate) enum Seek {
+    At(String),
+    Chosen {
+        title: String,
+        button: String,
+        start: String,
+    },
+}
+
+impl Seek {
+    pub fn work(self, ticket: u32) -> Work {
+        match self {
+            Seek::At(path) => Work::FindFolder {
+                ticket,
+                path,
+                opens: false,
+            },
+            Seek::Chosen {
+                title,
+                button,
+                start,
+            } => Work::ChooseFolder {
+                ticket,
+                title,
+                button,
+                start,
+            },
+        }
+    }
 }
 
 pub(crate) trait Utility {
@@ -287,6 +321,10 @@ pub(crate) trait Utility {
 
     fn press(&mut self, ui: &mut Ui, press: Press) -> Then;
 
+    fn found(&mut self, _ui: &mut Ui, _field: usize, _found: Result<PathBuf, String>) -> Then {
+        Then::Stay
+    }
+
     fn settle(&mut self, ui: &mut Ui);
 }
 
@@ -294,6 +332,7 @@ pub(crate) struct UtilityDialog {
     utility: Box<dyn Utility>,
     ticket: u32,
     stop: Arc<AtomicBool>,
+    sought: Option<(u32, usize)>,
 }
 
 impl UtilityDialog {
@@ -302,6 +341,7 @@ impl UtilityDialog {
             utility,
             ticket: 0,
             stop: Arc::default(),
+            sought: None,
         }
     }
 
@@ -329,7 +369,21 @@ impl UtilityDialog {
     }
 
     pub fn press(&mut self, ui: &mut Ui, press: Press) -> Then {
+        if press == Press::Retype {
+            self.sought = None;
+        }
         self.utility.press(ui, press)
+    }
+
+    pub fn seek(&mut self, ticket: u32, field: usize) {
+        self.sought = Some((ticket, field));
+    }
+
+    pub fn found(&mut self, ui: &mut Ui, ticket: u32, found: Result<PathBuf, String>) -> Then {
+        match self.sought.take_if(|(sought, _)| *sought == ticket) {
+            Some((_, field)) => self.utility.found(ui, field, found),
+            None => Then::Stay,
+        }
     }
 
     pub fn settle(&mut self, ui: &mut Ui) {

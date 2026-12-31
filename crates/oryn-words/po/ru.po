@@ -1068,6 +1068,10 @@ msgid "Compare folders"
 msgstr "Сравнение папок"
 
 #: crates/oryn-ui/src/compare.rs
+msgid "Choose…"
+msgstr "Выбрать…"
+
+#: crates/oryn-ui/src/compare.rs
 msgid "Left"
 msgstr "Слева"
 
@@ -1086,6 +1090,18 @@ msgstr "Показать одинаковые"
 #: crates/oryn-ui/src/compare.rs
 msgid "Looking"
 msgstr "Поиск"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Folder on the left"
+msgstr "Папка слева"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Folder on the right"
+msgstr "Папка справа"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Choose"
+msgstr "Выбрать"
 
 #: crates/oryn-ui/src/compare.rs
 msgid "The folders are the same"
@@ -1132,6 +1148,18 @@ msgstr "Сделать как слева, лишнее в Корзину"
 #: crates/oryn-ui/src/compare.rs
 msgid "Make it like the right, extra files go to the {trash}"
 msgstr "Сделать как справа, лишнее в Корзину"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Looking for the folder…"
+msgstr "Поиск папки…"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Choose a folder on each side"
+msgstr "Выберите папку для каждой стороны"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Compare"
+msgstr "Сравнить"
 
 #: crates/oryn-ui/src/compare.rs
 msgid "Close"
@@ -1222,10 +1250,6 @@ msgstr "Папка"
 #: crates/oryn-ui/src/compare.rs
 msgid "Link"
 msgstr "Ссылка"
-
-#: crates/oryn-ui/src/compare.rs
-msgid "Compare"
-msgstr "Сравнить"
 
 #: crates/oryn-ui/src/contents.rs
 msgid "{count} page"
@@ -2783,14 +2807,6 @@ msgid "Search"
 msgstr "Найти"
 
 #: crates/oryn-ui/src/send.rs
-msgid "Choose…"
-msgstr "Выбрать…"
-
-#: crates/oryn-ui/src/send.rs
-msgid "Looking for the folder…"
-msgstr "Поиск папки…"
-
-#: crates/oryn-ui/src/send.rs
 msgid "It needs a folder."
 msgstr "Нужна папка."
 
@@ -3559,7 +3575,3 @@ msgstr "Чтение…"
 #: crates/oryn-ui/src/window/utility.rs
 msgid "Open a folder to look in it"
 msgstr "Откройте папку, в которой нужно искать"
-
-#: crates/oryn-ui/src/window/utility.rs
-msgid "Open a folder in each of the two panes to compare them"
-msgstr "Чтобы сравнить папки, откройте по папке в каждой из двух панелей"
