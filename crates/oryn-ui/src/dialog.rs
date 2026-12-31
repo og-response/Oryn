@@ -15,6 +15,7 @@ use crate::saved::SaveDialog;
 use crate::search::SearchDialog;
 use crate::send::SendDialog;
 use crate::shortcuts_dialog::ShortcutsDialog;
+use crate::tags_dialog::TagsDialog;
 use crate::theme::DELETE;
 use crate::troubles::TroublesDialog;
 use crate::unsaved::UnsavedDialog;
@@ -36,6 +37,7 @@ pub(crate) enum Dialog {
     Unsaved(UnsavedDialog),
     Shortcuts(ShortcutsDialog),
     Programs(ProgramsDialog),
+    Tags(TagsDialog),
     Utility(UtilityDialog),
 }
 
@@ -57,6 +59,7 @@ impl Dialog {
             Dialog::Utility(dialog) => dialog.node(),
             Dialog::Shortcuts(dialog) => dialog.node,
             Dialog::Programs(dialog) => dialog.node,
+            Dialog::Tags(dialog) => dialog.node,
         }
     }
 
@@ -64,6 +67,7 @@ impl Dialog {
         match self {
             Dialog::Shortcuts(dialog) => dialog.goes_back(ui),
             Dialog::Programs(dialog) => dialog.goes_back(ui),
+            Dialog::Tags(dialog) => dialog.goes_back(ui),
             Dialog::Utility(dialog) => dialog.goes_back(ui),
             _ => false,
         }
@@ -81,7 +85,8 @@ impl Dialog {
             | Dialog::Save(_)
             | Dialog::Unsaved(_)
             | Dialog::Shortcuts(_)
-            | Dialog::Programs(_) => {}
+            | Dialog::Programs(_)
+            | Dialog::Tags(_) => {}
             Dialog::Rename(dialog) => dialog.settle(ui),
             Dialog::Clash(dialog) => dialog.settle(ui),
             Dialog::Troubles(dialog) => dialog.settle(ui),

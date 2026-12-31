@@ -162,6 +162,10 @@ msgstr "Не удалось запустить {name}: {why}"
 msgid "The files differ. {then}"
 msgstr "Файлы различаются. {then}"
 
+#: crates/oryn-app/src/tags.rs
+msgid "No tag named “{name}”."
+msgstr "Нет тега «{name}»."
+
 #: crates/oryn-app/src/update.rs
 msgid "Oryn can't find its own program file."
 msgstr "Oryn не может найти собственный файл программы."
@@ -615,10 +619,6 @@ msgid_plural "You can have up to {count} tags."
 msgstr[0] "Можно создать не больше {count} тега."
 msgstr[1] "Можно создать не больше {count} тегов."
 msgstr[2] "Можно создать не больше {count} тегов."
-
-#: crates/oryn-core/src/tools/tag_defs.rs
-msgid "No tag named “{name}”."
-msgstr "Нет тега «{name}»."
 
 #: crates/oryn-core/src/tools/tag_defs.rs
 msgid "Enter a tag name."
@@ -1286,6 +1286,10 @@ msgstr "Сочетания клавиш"
 #: crates/oryn-ui/src/commands.rs
 msgid "Your own commands"
 msgstr "Свои команды"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Edit tags…"
+msgstr "Изменить теги…"
 
 #: crates/oryn-ui/src/commands.rs
 msgid "Forget the folders that you use often"
@@ -2663,6 +2667,18 @@ msgid "Count folder sizes"
 msgstr "Посчитать размеры папок"
 
 #: crates/oryn-ui/src/menus.rs
+msgid "Tag"
+msgstr "Тег"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Change…"
+msgstr "Изменить…"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Delete…"
+msgstr "Удалить…"
+
+#: crates/oryn-ui/src/menus.rs
 msgid "Favourite"
 msgstr "Избранная папка"
 
@@ -3550,10 +3566,6 @@ msgstr "Спросить и переместить в Корзину"
 msgid "Delete permanently"
 msgstr "Удалить навсегда"
 
-#: crates/oryn-ui/src/settings_panel.rs
-msgid "Change…"
-msgstr "Изменить…"
-
 #: crates/oryn-ui/src/settings_panel/compare.rs
 msgid "Oryn is looking for programs."
 msgstr "Oryn ищет программы."
@@ -3967,29 +3979,92 @@ msgstr "Корзина"
 msgid "Trash"
 msgstr "Корзина"
 
-#: crates/oryn-ui/src/theme.rs
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Red"
+msgstr "Красный"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Orange"
+msgstr "Оранжевый"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Yellow"
+msgstr "Жёлтый"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Green"
+msgstr "Зелёный"
+
+#: crates/oryn-ui/src/tags_dialog.rs
 msgid "Blue"
 msgstr "Синий"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Purple"
+msgstr "Фиолетовый"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Grey"
+msgstr "Серый"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Pink"
+msgstr "Розовый"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Light blue"
+msgstr "Голубой"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Indigo"
+msgstr "Индиго"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Brown"
+msgstr "Коричневый"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Mint"
+msgstr "Мятный"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Edit tags"
+msgstr "Изменение тегов"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "There are no tags."
+msgstr "Тегов нет."
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Add a tag"
+msgstr "Добавить тег"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Change the tag"
+msgstr "Изменение тега"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "New tag"
+msgstr "Новый тег"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "{count} file loses it. The file itself stays."
+msgid_plural "{count} files lose it. The files themselves stay."
+msgstr[0] "Его потеряет {count} файл. Сами файлы останутся."
+msgstr[1] "Его потеряют {count} файла. Сами файлы останутся."
+msgstr[2] "Его потеряют {count} файлов. Сами файлы останутся."
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Delete the tag “{name}”?"
+msgstr "Удалить тег «{name}»?"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "No files"
+msgstr "Нет файлов"
 
 #: crates/oryn-ui/src/theme.rs
 msgid "Ocean"
 msgstr "Морской"
-
-#: crates/oryn-ui/src/theme.rs
-msgid "Orange"
-msgstr "Оранжевый"
-
-#: crates/oryn-ui/src/theme.rs
-msgid "Green"
-msgstr "Зелёный"
-
-#: crates/oryn-ui/src/theme.rs
-msgid "Purple"
-msgstr "Фиолетовый"
-
-#: crates/oryn-ui/src/theme.rs
-msgid "Grey"
-msgstr "Серый"
 
 #: crates/oryn-ui/src/tiles.rs
 msgid "This folder cannot be read"

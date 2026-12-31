@@ -56,6 +56,7 @@ mod sums;
 mod symbol;
 mod system;
 mod tags;
+mod tags_dialog;
 mod terminal;
 mod theme;
 mod tiles;

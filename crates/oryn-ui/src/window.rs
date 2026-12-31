@@ -1046,6 +1046,7 @@ impl Window {
             Message::InPalette(message) => self.in_palette(ui, message),
             Message::OpenShortcuts => self.open_shortcuts(ui),
             Message::OpenOwnCommands => self.open_programs(ui),
+            Message::EditTags(edit) => self.edit_tags(ui, edit),
             Message::ChooseTags => {
                 let files = ui.bounds(self.pane.files.root()).unwrap_or_default();
                 self.open_tags(ui, files.center());
@@ -1494,6 +1495,7 @@ impl Window {
         if !self.is_editing() {
             self.close_quick(ui);
         }
+        self.close_tags(ui);
         self.tabs_moved = true;
         self.show_around(ui);
         self.show_path(ui);

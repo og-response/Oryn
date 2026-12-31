@@ -844,6 +844,14 @@ impl KeepTags for Along {
         Err("The worker gives no tags".into())
     }
 
+    fn put(&self, _: Option<&str>, _: &crate::Tag) -> Result<crate::Tags, String> {
+        Err("The disk is full".into())
+    }
+
+    fn remove(&self, _: &str) -> Result<crate::Tags, String> {
+        Err("The disk is full".into())
+    }
+
     fn go_along(&self, moves: &[(PathBuf, PathBuf)]) -> Result<Vec<Tagged>, String> {
         self.hear(moves)?;
         let lost = moves.iter().map(|(_, to)| to.join("lost"));

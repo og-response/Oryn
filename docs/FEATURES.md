@@ -162,7 +162,9 @@ Tags… in the menu of the files opens a small panel with every tag and its colo
 - In such a list a file can do what it can in its own folder. Nothing can be pasted or dropped into the list itself.
 - A file keeps its tags when Oryn renames or moves it, and so does all that is in a folder. Ctrl+Z brings them back with it, and also those of a file that was replaced. A copy starts without tags, and one that replaces a file has the tags of that file. When another program moves a file, its tags stay behind.
 - Tags are saved in the same `tags.json` and `tag_defs.json` as before, so those that you gave in the old window are still there. Each change reads the file again first, so two open windows keep the changes of both. If the tags cannot be saved, Oryn says so.
-- There are no tags on servers yet, and tags cannot be made, renamed or removed here yet. The tags of Finder are others.
+- Edit tags…, at the bottom of the panel and in the list of Ctrl+P, lists all tags with how many files have each. There a tag is made, gets another name or one of twelve colours, or is deleted. The menu of a tag in the sidebar does the last two for that one.
+- A tag with another name stays on its files, and an open list of its files goes along. Deleting a tag that files have asks first and says how many lose it; the files themselves stay. There can be up to 30 tags, and two cannot differ only in capital letters.
+- There are no tags on servers yet. The tags of Finder are others.
 
 ## Checksums
 
@@ -254,6 +256,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), encryption, some tools, checking files after a copy, a limit on the speed of copies, F4 for the editor, and making and changing tags.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), encryption, some tools, checking files after a copy, a limit on the speed of copies, and F4 for the editor.
 
 Your settings, tags, favourites and saved servers stay on the disk.

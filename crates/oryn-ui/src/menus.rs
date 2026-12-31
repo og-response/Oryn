@@ -1,11 +1,12 @@
 use organza::{Menu, MenuItem, Point};
 use oryn_words::tr;
 
-use crate::folder::Place;
+use crate::folder::{Place, tag_at};
 use crate::kit::Kit;
 use crate::message::Message;
 use crate::saved::SavedAct;
 use crate::system::{MAC, trash};
+use crate::tags_dialog::TagEdit;
 use crate::view::Mode;
 
 #[derive(Default)]
@@ -181,6 +182,12 @@ fn tools(kit: &Kit, menu: Menu, state: &FolderState) -> Menu {
 }
 
 pub(crate) fn place(kit: &Kit, path: String) -> Menu {
+    if let Some(tag) = tag_at(&path) {
+        let edit = |title, edit| item(kit, title, Message::EditTags(edit));
+        return Menu::new(tr!("Tag"))
+            .item(edit(tr!("Change…"), TagEdit::Change(tag.into())))
+            .item(edit(tr!("Delete…"), TagEdit::Remove(tag.into())));
+    }
     Menu::new(tr!("Favourite")).item(favourite_item(kit, true, Some(Place::At(path))))
 }
 

@@ -495,6 +495,13 @@ impl Browser {
                 return self.put_search(ui, before.as_deref(), &search);
             }
             Work::DropSearch(name) => return self.drop_search(ui, &name),
+            Work::PutTag { before, tag } => {
+                return self.put_tag(ui, before.as_deref(), &tag);
+            }
+            Work::DropTag(name) => {
+                self.change_tags(ui, |tags| tags.remove(&name));
+                return;
+            }
             Work::Run { name, at } => return self.run_own(ui, name, at),
             Work::StopRun(number) => return self.stop_run(number),
             Work::Search { ticket, search } => return self.search(ui, ticket, &search),
@@ -634,8 +641,42 @@ impl Browser {
                 self.tags_asked += 1;
                 self.show_tags(ui, self.tags_asked, tags);
             }
-            Err(why) => (self.window).say(ui, tr!("The tags stay as they were. {why}", why = why)),
+            Err(why) => {
+                (self.window).say(ui, tr!("The tags stay as they were. {why}", why = why));
+                self.read_tags();
+            }
         }
+    }
+
+    fn put_tag(&mut self, ui: &mut Ui, before: Option<&str>, tag: &Tag) {
+        let kept = self.change_tags(ui, |tags| tags.put(before, tag));
+        if let Some(before) = before.filter(|_| kept) {
+            self.window.tag_renamed(ui, before, &tag.name);
+        }
+    }
+
+    fn change_tags(
+        &mut self,
+        ui: &mut Ui,
+        change: impl FnOnce(&dyn KeepTags) -> Result<Tags, String>,
+    ) -> bool {
+        let changed = match &self.tags {
+            Some(tags) => change(&**tags),
+            None => Err(tr!("This window does not keep them").into()),
+        };
+        let trouble = match changed {
+            Ok(tags) => {
+                self.tags_asked += 1;
+                self.show_tags(ui, self.tags_asked, tags);
+                None
+            }
+            Err(why) => {
+                self.read_tags();
+                Some(why)
+            }
+        };
+        self.window.tag_kept(ui, trouble.as_deref());
+        trouble.is_none()
     }
 
     fn read_tags(&mut self) {

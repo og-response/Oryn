@@ -12,6 +12,7 @@ use crate::saved::SavedSearch;
 use crate::search::Search;
 use crate::settings::Setting;
 use crate::shortcuts::ShortcutChange;
+use crate::tags::Tag;
 use crate::utility::{Bring, Rewrite, Spares, Sum};
 
 /// Files and folders of one folder, by their names. Those of more than one have
@@ -137,6 +138,11 @@ pub enum Work {
         search: SavedSearch,
     },
     DropSearch(String),
+    PutTag {
+        before: Option<String>,
+        tag: Tag,
+    },
+    DropTag(String),
     /// Run the command of the user with this name.
     Run {
         name: String,
@@ -285,6 +291,8 @@ impl Work {
             | Work::DropCommand(_)
             | Work::PutSearch { .. }
             | Work::DropSearch(_)
+            | Work::PutTag { .. }
+            | Work::DropTag(_)
             | Work::StopRun(_) => true,
             Work::Run { at, .. } => at.folder.is_absolute(),
         }

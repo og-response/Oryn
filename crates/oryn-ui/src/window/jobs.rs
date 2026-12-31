@@ -640,6 +640,11 @@ impl Window {
                 let work = dialog.edit(ui, edit);
                 self.jobs.asked.extend(work);
             }
+            (Some(Dialog::Tags(dialog)), Message::Retype) => dialog.retype(ui),
+            (Some(Dialog::Tags(dialog)), Message::EditTags(edit)) => {
+                let work = dialog.edit(ui, edit);
+                self.jobs.asked.extend(work);
+            }
             _ => {}
         }
     }
@@ -683,6 +688,11 @@ impl Window {
             Some(Dialog::Save(dialog)) => match dialog.work(ui) {
                 Ok(Some(work)) => return self.jobs.asked.push_back(work),
                 done => done,
+            },
+            Some(Dialog::Tags(dialog)) => match dialog.work(ui) {
+                Ok(Some(work)) => return self.jobs.asked.push_back(work),
+                Ok(None) => Ok(None),
+                Err(()) => return,
             },
             Some(Dialog::Troubles(_)) => Ok(None),
             // It stays open until the host says that it can be done.

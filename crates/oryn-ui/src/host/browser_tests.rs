@@ -418,6 +418,14 @@ impl KeepTags for RedFiles {
         Ok(RedFiles::tags(&red))
     }
 
+    fn put(&self, _: Option<&str>, _: &Tag) -> Result<Tags, String> {
+        Err("The disk is full".into())
+    }
+
+    fn remove(&self, _: &str) -> Result<Tags, String> {
+        Err("The disk is full".into())
+    }
+
     fn go_along(&self, moves: &[(PathBuf, PathBuf)]) -> Result<Vec<Tagged>, String> {
         let mut red = self.0.lock().expect("the files");
         for (from, to) in moves {
@@ -600,6 +608,90 @@ fn a_tag_goes_from_the_sidebar_with_its_last_file() {
     desk.frame();
     let tree = desk.ui.access_tree();
     assert!(!tree.iter().any(|n| n.label == "Tags" || n.label == "Red"));
+    std::fs::remove_dir_all(room).expect("the test folder goes");
+}
+
+struct OneTag(Mutex<Option<Tag>>, PathBuf);
+
+impl OneTag {
+    fn tags(&self) -> Tags {
+        let tag = self.0.lock().expect("the tag").clone();
+        let names: Vec<String> = tag.iter().map(|tag| tag.name.clone()).collect();
+        let file = self.1.to_string_lossy();
+        Tags::new(tag.into_iter().collect(), [(&file[..], &names[..])])
+    }
+}
+
+impl KeepTags for OneTag {
+    fn read(&self) -> Tags {
+        self.tags()
+    }
+
+    fn set(&self, _: &[PathBuf], _: &str, _: bool) -> Result<Tags, String> {
+        Ok(self.tags())
+    }
+
+    fn put(&self, before: Option<&str>, tag: &Tag) -> Result<Tags, String> {
+        assert!(before.is_some());
+        *self.0.lock().expect("the tag") = Some(tag.clone());
+        Ok(self.tags())
+    }
+
+    fn remove(&self, _: &str) -> Result<Tags, String> {
+        *self.0.lock().expect("the tag") = None;
+        Ok(self.tags())
+    }
+
+    fn go_along(&self, _: &[(PathBuf, PathBuf)]) -> Result<Vec<Tagged>, String> {
+        Ok(Vec::new())
+    }
+
+    fn go_back(&self, _: &[(PathBuf, PathBuf)], _: &[Tagged]) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+#[test]
+fn the_list_of_a_tag_goes_along_when_it_is_renamed_and_empties_when_it_is_deleted() {
+    let (room, [folder]) = folders("rename-tag", ["folder"]);
+    let file = Path::new(&folder).join("a");
+    std::fs::write(&file, "").expect("a file");
+    let tag = |name: &str| Tag {
+        name: name.into(),
+        color: 1,
+    };
+    let put = |name: &str, new: &str| Work::PutTag {
+        before: Some(name.into()),
+        tag: tag(new),
+    };
+    let mut desk = Desk::with(Path::new("tag:Red"), FileView::default());
+    desk.browser.work(&mut desk.ui, put("Red", "Hot"));
+    desk.frame();
+    assert!(desk.shows("The tags stay as they were. This window does not keep them"));
+    desk.browser.tags = Some(Arc::<RedFiles>::default());
+    desk.browser.work(&mut desk.ui, Work::DropTag("Red".into()));
+    desk.frame();
+    assert!(desk.shows("The tags stay as they were. The disk is full"));
+
+    desk.browser.tags = Some(Arc::new(OneTag(Mutex::new(Some(tag("Red"))), file)));
+    desk.browser.window.visit("/");
+    wait_until(&mut desk, "the folder", |desk| {
+        desk.browser.window.path() == Some("/")
+    });
+    desk.browser.window.visit("tag:Red");
+    let has = |desk: &mut Desk, help: &str| {
+        wait_until(desk, help, |desk| {
+            let tree = desk.ui.access_tree();
+            tree.iter()
+                .any(|n| n.role == Role::ListItem && n.help.starts_with(help))
+        });
+    };
+    has(&mut desk, "Tags: Red");
+    desk.browser.work(&mut desk.ui, put("Red", "Hot"));
+    has(&mut desk, "Tags: Hot");
+    assert_eq!(desk.browser.window.path(), Some("tag:Hot"));
+    desk.browser.work(&mut desk.ui, Work::DropTag("Hot".into()));
+    desk.wait_for("No files have this tag");
     std::fs::remove_dir_all(room).expect("the test folder goes");
 }
 

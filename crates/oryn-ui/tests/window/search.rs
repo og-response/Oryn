@@ -651,6 +651,8 @@ pub fn is_harmless(work: &Work) -> bool {
         | Work::DropCommand(_)
         | Work::PutSearch { .. }
         | Work::DropSearch(_)
+        | Work::PutTag { .. }
+        | Work::DropTag(_)
         | Work::StopRun(_) => true,
         Work::Update | Work::Quit | Work::Leave | Work::Stop => true,
         Work::Run { .. }

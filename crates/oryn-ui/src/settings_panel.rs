@@ -77,7 +77,6 @@ const OWN_ABOUT: &str = later!("Programs to start with the selected files.");
 const GROUPS_ABOUT: &str = later!("In the sidebar.");
 
 const MENU: f32 = 200.;
-const SWATCH: f32 = 26.;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) enum Section {
@@ -348,17 +347,9 @@ impl SettingsPanel {
     fn colours(&self, kit: &Kit) -> El {
         let swatches = Accent::ALL.into_iter().zip(&self.swatches);
         let swatches = swatches.map(|(accent, slot)| {
-            kit.control(accent.label(), Message::Set(Setting::Accent(accent)))
+            let message = Message::Set(Setting::Accent(accent));
+            kit.swatch(accent.label(), accent.swatch(), message)
                 .slot(slot)
-                .size(SWATCH)
-                .rounded_full()
-                .border(3.)
-                .border_color(kit.colors.panel)
-                .bg(accent.swatch())
-                .hover_bg(accent.swatch())
-                .focus_ring(kit.colors.accent, 2., 2.)
-                .justify_center()
-                .text_color(Color::WHITE)
         });
         let swatches = div()
             .role(Role::Group)
@@ -442,13 +433,7 @@ impl SettingsPanel {
         );
         self.accent = settings.accent;
         for (accent, slot) in Accent::ALL.into_iter().zip(&self.swatches) {
-            let on = accent == settings.accent;
-            ui.set_access(at(slot), |a| a.value = AccessValue::Toggled(on));
-            let ring = match on {
-                true => self.kit.colors.text,
-                false => self.kit.colors.panel,
-            };
-            ui.set_paint(at(slot), |p| p.border_color = ring);
+            (self.kit).choose_swatch(ui, at(slot), accent == settings.accent);
         }
         let scales = Scale::ALL.map(|scale| (format!("{} %", scale.percent()), scale));
         let scales: Vec<_> = scales

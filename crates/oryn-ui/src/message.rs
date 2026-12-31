@@ -24,6 +24,7 @@ use crate::settings::{Comparer, Setting, Turn};
 use crate::settings_panel::Section;
 use crate::shortcuts::Keymap;
 use crate::shortcuts_dialog::ShortcutEdit;
+use crate::tags_dialog::TagEdit;
 use crate::utility::Press;
 use crate::view::{Mode, RowHeight};
 use crate::work::Choice;
@@ -225,6 +226,7 @@ pub(crate) enum Message {
     Shortcut(ShortcutEdit),
     OpenOwnCommands,
     Program(ProgramEdit),
+    EditTags(TagEdit),
     Checksums,
     FindDuplicates,
     FindEmptyFolders,

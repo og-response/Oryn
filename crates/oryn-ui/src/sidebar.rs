@@ -41,6 +41,13 @@ pub struct SidebarPlace {
     pub room: Option<Disk>,
     pub pinned: bool,
 }
+
+impl SidebarPlace {
+    fn has_menu(&self) -> bool {
+        self.pinned || matches!(self.kind, PlaceKind::Search | PlaceKind::Tag(_))
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PlaceGroup {
     pub title: String,
@@ -328,8 +335,7 @@ impl Sidebar {
                 _ => leads_to(item, &kit.inbox, &place.label, &place.path),
             };
             let (inbox, place) = (kit.inbox.clone(), place.clone());
-            let has_menu = place.pinned || place.kind == PlaceKind::Search;
-            item.slot(&slot).when(has_menu, |el| {
+            item.slot(&slot).when(place.has_menu(), |el| {
                 el.on_press(move |ui, _, press| {
                     let menu = press.button == PointerButton::Secondary;
                     if menu {
