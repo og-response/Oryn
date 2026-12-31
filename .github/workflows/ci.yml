@@ -67,7 +67,7 @@ jobs:
 
       - name: Test & Coverage
         if: steps.changed.outputs.code == 'true'
-        run: cargo llvm-cov nextest --profile ci --workspace --no-fail-fast --lcov --output-path rust-coverage.lcov
+        run: cargo llvm-cov nextest --profile ci --workspace --no-fail-fast --failure-mode all --lcov --output-path rust-coverage.lcov
 
       - name: Upload coverage to Codecov
         if: steps.changed.outputs.code == 'true'
