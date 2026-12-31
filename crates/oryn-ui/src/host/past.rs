@@ -4,7 +4,7 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use crate::system::trash;
-use crate::{Outcome, Selected};
+use crate::{Outcome, Rewrite, Selected};
 use organza_files::{Moved, relocate, rename};
 use oryn_words::tr;
 
@@ -20,13 +20,14 @@ pub enum Step {
     Folder(PathBuf),
     Moved { before: PathBuf, now: PathBuf },
     Thrown { before: PathBuf, now: PathBuf },
+    Rewritten(Rewrite),
 }
 
 impl Step {
     pub fn went(&self) -> Option<(&Path, &Path)> {
         match self {
             Step::Moved { before, now } | Step::Thrown { before, now } => Some((before, now)),
-            Step::Copied { .. } | Step::Folder(_) => None,
+            Step::Copied { .. } | Step::Folder(_) | Step::Rewritten(_) => None,
         }
     }
 
@@ -211,6 +212,7 @@ impl Desk {
             let done = match &step {
                 Step::Copied { path, id } => self.throw_copy(path, id).inspect(|_| copies += 1),
                 Step::Folder(path) => self.remove_new_folder(path),
+                Step::Rewritten(file) => self.rewrite_one(file).map(drop),
                 Step::Moved { before, now } | Step::Thrown { before, now } => {
                     relocate(now, before, &mut |bytes| progress.at(bytes)).map(|moved| {
                         if let Moved::Left(error) = moved {
@@ -229,7 +231,9 @@ impl Desk {
                         Step::Moved { before, now } | Step::Thrown { before, now } => {
                             (now, before.parent())
                         }
-                        Step::Copied { path, .. } | Step::Folder(path) => (path, None),
+                        Step::Copied { path, .. }
+                        | Step::Folder(path)
+                        | Step::Rewritten(Rewrite { path, .. }) => (path, None),
                     };
                     if error.kind() != ErrorKind::Interrupted {
                         count.fail(path, folder, &error);

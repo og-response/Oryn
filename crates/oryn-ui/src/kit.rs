@@ -359,6 +359,10 @@ impl Tick {
         ui.set_access(at(&self.row), |a| a.label = Some(label.into()));
     }
 
+    pub fn help(&self, ui: &mut Ui, words: &str) {
+        ui.set_access(at(&self.row), |a| a.help = Some(words.into()));
+    }
+
     pub fn show(&self, ui: &mut Ui, kit: &Kit, ticked: Ticked) {
         let (yes, partly) = (ticked == Ticked::Yes, ticked == Ticked::Partly);
         show(ui, at(&self.whole), Display::Block, yes);

@@ -169,7 +169,7 @@ fn a_change_that_comes_while_the_file_is_written_counts() {
     let room = Room::new();
     let path = room.file("a.txt", "one\n");
     let disk = Box::new(Raced(path.clone()));
-    let (mut file, _) = TextFile::open_on(disk, &path, MAX).unwrap();
+    let (mut file, ..) = TextFile::open_on(disk, &path, MAX).unwrap();
     assert_eq!(file.save("mine\n", false), Ok(Saved::Changed));
     assert_eq!(fs::read_to_string(&path).unwrap(), "raced");
     assert_eq!(room.names(), ["a.txt"]);
@@ -217,7 +217,7 @@ fn a_full_disk_leaves_the_file_as_it_was() {
     fs::remove_file(&path).unwrap();
     let path = room.file("c.txt", "one\n");
     let writes = Cell::new(1);
-    let (mut file, _) = TextFile::open_on(Box::new(Full { writes }), &path, MAX).unwrap();
+    let (mut file, ..) = TextFile::open_on(Box::new(Full { writes }), &path, MAX).unwrap();
     fs::remove_file(&path).unwrap();
     assert_eq!(file.save("two", true).unwrap_err(), no_room);
     assert!(!path.exists());
@@ -240,7 +240,7 @@ fn a_file_with_two_names_keeps_both() {
 fn a_file_that_cannot_be_replaced_is_written_in_its_place() {
     let room = Room::new();
     let path = room.file("a.txt", "one\n");
-    let (mut file, _) = TextFile::open_on(Box::new(Unmovable), &path, MAX).unwrap();
+    let (mut file, ..) = TextFile::open_on(Box::new(Unmovable), &path, MAX).unwrap();
     assert_eq!(file.save("two\n", false), Ok(Saved::Kept));
     assert_eq!(fs::read_to_string(&path).unwrap(), "two\n");
     assert_eq!(room.names(), ["a.txt"]);
@@ -366,7 +366,7 @@ mod unix {
 fn a_replacement_that_stops_halfway_leaves_the_new_text() {
     let room = Room::new();
     let path = room.file("a.txt", "old");
-    let (mut file, _) = TextFile::open_on(Box::new(Halfway), &path, MAX).unwrap();
+    let (mut file, ..) = TextFile::open_on(Box::new(Halfway), &path, MAX).unwrap();
     assert_eq!(file.save("new", false), Ok(Saved::Kept));
     assert_eq!(fs::read(&path).unwrap(), b"new");
     assert_eq!(room.names(), ["a.txt"]);

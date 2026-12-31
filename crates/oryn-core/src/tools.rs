@@ -5,6 +5,5 @@ pub mod launch;
 pub mod repo;
 pub mod tag_defs;
 pub mod tags;
-pub mod textreplace;
 pub mod wildcard;
 pub(crate) mod work_queue;

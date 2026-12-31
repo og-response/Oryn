@@ -5,7 +5,7 @@ use super::reach::{Disks, Reach};
 use super::tests::{Room, desk};
 use super::*;
 use crate::host::Utilities;
-use crate::{Bring, Finding, Half, Job, Seen, Shape, Sum};
+use crate::{Bring, Finding, Half, Job, Rewrite, Seen, Shape, Sum};
 
 struct Looks;
 
@@ -21,6 +21,10 @@ impl Utilities for Looks {
             true => Ok(()),
             false => Err("it changed since".into()),
         }
+    }
+
+    fn rewrite(&self, file: &Rewrite) -> Result<Rewrite, String> {
+        Ok(file.clone())
     }
 
     fn list(&self, _: &[Sum]) -> Vec<u8> {

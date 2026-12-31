@@ -1,5 +1,7 @@
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 
+const MOST_WORKERS: usize = 8;
+
 struct State<T> {
     waiting: Vec<T>,
     busy: usize,
@@ -89,6 +91,38 @@ impl<T> Drop for Turn<'_, T> {
             self.queue.changed.notify_all();
         }
     }
+}
+
+pub fn on_threads<T, R>(
+    items: Vec<T>,
+    stopped: &(dyn Fn() -> bool + Sync),
+    work: impl Fn(T) -> Option<R> + Sync,
+) -> Vec<R>
+where
+    T: Send,
+    R: Send,
+{
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    let workers = cores.min(MOST_WORKERS).min(items.len());
+    let queue = Mutex::new(items.into_iter());
+    let next = || {
+        let mut queue = queue.lock().unwrap_or_else(PoisonError::into_inner);
+        queue.next().filter(|_| !stopped())
+    };
+    let done = Mutex::new(Vec::new());
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(|| {
+                let mut own = Vec::new();
+                while let Some(item) = next() {
+                    own.extend(work(item));
+                }
+                let mut done = done.lock().unwrap_or_else(PoisonError::into_inner);
+                done.append(&mut own);
+            });
+        }
+    });
+    done.into_inner().unwrap_or_else(PoisonError::into_inner)
 }
 
 #[cfg(test)]

@@ -2542,6 +2542,10 @@ impl Utilities for Pretended {
         Ok(())
     }
 
+    fn rewrite(&self, file: &crate::Rewrite) -> Result<crate::Rewrite, String> {
+        Ok(file.clone())
+    }
+
     fn list(&self, _: &[crate::Sum]) -> Vec<u8> {
         Vec::new()
     }

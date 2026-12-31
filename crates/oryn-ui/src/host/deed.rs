@@ -9,6 +9,7 @@ pub enum Deed<'a> {
     Extract { to: Option<&'a str> },
     Throw,
     Sync,
+    Rewrite,
     Undo,
 }
 
@@ -43,6 +44,11 @@ impl Deed<'_> {
                 "Syncing {count} items",
                 count = count,
             ),
+            Deed::Rewrite => tr!(
+                "Replacing text in {count} file",
+                "Replacing text in {count} files",
+                count = count,
+            ),
             Deed::Undo => tr!("Undoing").into(),
         }
     }
@@ -61,6 +67,7 @@ impl Deed<'_> {
             Deed::Move { .. } | Deed::Throw => tr!("Nothing moved"),
             Deed::Extract { .. } => tr!("Nothing extracted"),
             Deed::Sync => tr!("Nothing synced"),
+            Deed::Rewrite => tr!("Nothing replaced"),
             Deed::Undo => tr!("Nothing undone"),
         }
     }
@@ -97,6 +104,11 @@ impl Deed<'_> {
                 trash = trash(),
             ),
             Deed::Sync => tr!("Synced {count} item", "Synced {count} items", count = count),
+            Deed::Rewrite => tr!(
+                "Replaced text in {count} file",
+                "Replaced text in {count} files",
+                count = count,
+            ),
             Deed::Undo => tr!("Undone {count} item", "Undone {count} items", count = count),
         }
     }
@@ -134,6 +146,12 @@ impl Deed<'_> {
             Deed::Sync => tr!(
                 "Synced {done} of {count} item",
                 "Synced {done} of {count} items",
+                count = all,
+                done = done,
+            ),
+            Deed::Rewrite => tr!(
+                "Replaced text in {done} of {count} file",
+                "Replaced text in {done} of {count} files",
                 count = all,
                 done = done,
             ),
@@ -182,6 +200,13 @@ mod tests {
                 "Nothing synced",
                 "Synced 1 of 3 items",
                 "Synced 3 items",
+            ),
+            (
+                Deed::Rewrite,
+                "Replacing text in 3 files",
+                "Nothing replaced",
+                "Replaced text in 1 of 3 files",
+                "Replaced text in 3 files",
             ),
             (
                 Deed::Undo,
