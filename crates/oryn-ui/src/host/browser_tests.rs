@@ -2487,14 +2487,14 @@ fn a_utility_answers_in_its_dialog_and_one_that_breaks_says_so() {
 
 #[test]
 fn a_column_counts_as_a_folder_of_the_user_once_it_is_entered() {
-    let (root, [folder]) = folders("often-columns", ["above/one"]);
+    let (root, [folder]) = folders("often-columns", ["above/entered-later"]);
     let folder = PathBuf::from(folder);
     std::fs::write(folder.join("first.txt"), "a").expect("a file");
     let above = folder.parent().expect("the folder above");
     let (mut desk, kept) = with_own(&[], &[]);
     desk.press("cmd-3");
     desk.browser.window.visit(above.to_string_lossy());
-    desk.wait_for("one");
+    desk.wait_for("entered-later");
     desk.press("down");
     desk.wait_for("first.txt");
     desk.press("right");
