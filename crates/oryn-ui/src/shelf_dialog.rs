@@ -246,7 +246,7 @@ impl Cells {
         };
         let colors = &kit.colors;
         self.symbol
-            .show(ui, &kind(&name, item.there == Some(true)), None);
+            .show(ui, kit, &kind(&name, item.there == Some(true)), None);
         ui.set_text(at(&self.name), &name);
         ui.set_text(at(&self.place), &below);
         let color = if gone { colors.danger } else { colors.dim };
