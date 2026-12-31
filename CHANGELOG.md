@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Many pictures can be resized and converted at once again. Resize and convert…, in the menu of pictures, fits PNG, JPEG, WebP, GIF and BMP into a largest size, makes PNG, JPEG or WebP, and removes the place and the camera data. The originals stay, or go to the Trash when they are to be replaced. It works on several cores, can be stopped, and can be taken back with Undo. (#512)
 - Copies can be paused, checked and slowed down again. Pause and Continue are beside Stop, and when there are several, Show all lists them with buttons for each. Check copies in Settings reads each copy again and compares it with the original, and a file that is moved to another disk goes only when its copy is the same. Copy speed sets a limit for copies to other disks and servers. What was chosen in 0.0.22 counts again. (#507)
 - Files that could not be copied or moved can be tried again, with Try again beside the reason. (#507)
 - Folders open again while files are dragged and held over them, in every view, in the sidebar and in the path at the top. How long it takes, or never, is in Settings, and what was chosen in 0.0.22 counts again. (#506)

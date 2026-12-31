@@ -7,6 +7,7 @@ use crate::folder::Place;
 use crate::format::items;
 use crate::pack::Packing;
 use crate::programs::{OwnCommand, RunAt};
+use crate::remake::Remake;
 use crate::rights::Change;
 use crate::saved::SavedSearch;
 use crate::search::Search;
@@ -179,6 +180,10 @@ pub enum Work {
         size: u64,
     },
     Join(PathBuf),
+    Remake {
+        files: Selected,
+        how: Remake,
+    },
     Trash(Selected),
     TrashSpares(Vec<Spares>),
     Sync(Vec<Bring>),
@@ -252,7 +257,7 @@ impl Work {
         match self {
             Work::Open(files) | Work::Trash(files) | Work::Delete(files) => files.is_whole(),
             Work::Extract(files) | Work::Compress { files, .. } => files.is_whole(),
-            Work::Permit { files, .. } => files.is_whole(),
+            Work::Permit { files, .. } | Work::Remake { files, .. } => files.is_whole(),
             Work::Copy { files, .. } | Work::Tag { files, .. } => files.is_whole(),
             Work::Send { files, to, .. } => files.is_whole() && to.is_absolute(),
             Work::Put { files, to, .. } => {

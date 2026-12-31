@@ -17,6 +17,7 @@ use crate::pack::{Format, Level};
 use crate::palette::InPalette;
 use crate::programs::ProgramEdit;
 use crate::quick::Act;
+use crate::remake::Reshape;
 use crate::rename::Letters;
 use crate::saved::SavedAct;
 use crate::search::Flag;
@@ -151,6 +152,8 @@ pub(crate) enum Message {
     SplitFile,
     PartSize(u64),
     JoinFiles,
+    RemakePictures,
+    Reshape(Reshape),
     PackFormat(Format),
     PackLevel(Level),
     Trash,
@@ -281,6 +284,7 @@ impl Message {
                 | Message::CompressAs
                 | Message::SplitFile
                 | Message::JoinFiles
+                | Message::RemakePictures
                 | Message::Trash
                 | Message::Delete
                 | Message::Properties

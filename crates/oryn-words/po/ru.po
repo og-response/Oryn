@@ -130,6 +130,14 @@ msgstr "Стерео"
 msgid "Slide {number}"
 msgstr "Слайд {number}"
 
+#: crates/oryn-app/src/remakes.rs
+msgid "it is too large. At most {side} pixels a side fit"
+msgstr "она слишком большая. Сторона может быть не больше {side} пикселей"
+
+#: crates/oryn-app/src/remakes.rs
+msgid "it is damaged or no picture that Oryn can read"
+msgstr "файл повреждён или это не картинка, которую Oryn умеет читать"
+
 #: crates/oryn-app/src/searches.rs
 msgid "There is no saved search “{name}” any more"
 msgstr "Сохранённого поиска «{name}» больше нет"
@@ -1120,6 +1128,10 @@ msgid "Join the parts"
 msgstr "Собрать из частей"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Resize and convert pictures…"
+msgstr "Изменить размер и формат картинок…"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "Compare files"
 msgstr "Сравнить файлы"
 
@@ -2030,6 +2042,13 @@ msgstr[1] "Замена текста в {count} файлах"
 msgstr[2] "Замена текста в {count} файлах"
 
 #: crates/oryn-ui/src/host/deed.rs
+msgid "Making {count} picture"
+msgid_plural "Making {count} pictures"
+msgstr[0] "Делаю {count} картинку"
+msgstr[1] "Делаю {count} картинки"
+msgstr[2] "Делаю {count} картинок"
+
+#: crates/oryn-ui/src/host/deed.rs
 msgid "Undoing"
 msgstr "Отмена действия"
 
@@ -2052,6 +2071,10 @@ msgstr "Ничего не синхронизировано"
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Nothing replaced"
 msgstr "Ничего не заменено"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "No picture was made"
+msgstr "Ни одной картинки не сделано"
 
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Nothing undone"
@@ -2107,6 +2130,13 @@ msgstr[1] "Текст заменён в {count} файлах"
 msgstr[2] "Текст заменён в {count} файлах"
 
 #: crates/oryn-ui/src/host/deed.rs
+msgid "Made {count} picture"
+msgid_plural "Made {count} pictures"
+msgstr[0] "Сделана {count} картинка"
+msgstr[1] "Сделано {count} картинки"
+msgstr[2] "Сделано {count} картинок"
+
+#: crates/oryn-ui/src/host/deed.rs
 msgid "Undone {count} item"
 msgid_plural "Undone {count} items"
 msgstr[0] "Отменено для {count} объекта"
@@ -2154,6 +2184,13 @@ msgid_plural "Replaced text in {done} of {count} files"
 msgstr[0] "Текст заменён в {done} из {count} файла"
 msgstr[1] "Текст заменён в {done} из {count} файлов"
 msgstr[2] "Текст заменён в {done} из {count} файлов"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Made {done} of {count} picture"
+msgid_plural "Made {done} of {count} pictures"
+msgstr[0] "Сделано {done} из {count} картинки"
+msgstr[1] "Сделано {done} из {count} картинок"
+msgstr[2] "Сделано {done} из {count} картинок"
 
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Undone {done} of {count} item"
@@ -2658,6 +2695,10 @@ msgid "Selected files"
 msgstr "Выбранные файлы"
 
 #: crates/oryn-ui/src/menus.rs
+msgid "Resize and convert…"
+msgstr "Изменить размер и формат…"
+
+#: crates/oryn-ui/src/menus.rs
 msgid "Results"
 msgstr "Результаты"
 
@@ -3082,6 +3123,45 @@ msgstr "Пауза"
 #: crates/oryn-ui/src/quick/sound.rs
 msgid "Play"
 msgstr "Играть"
+
+#: crates/oryn-ui/src/remake.rs
+msgid "Resize and convert {count} picture"
+msgid_plural "Resize and convert {count} pictures"
+msgstr[0] "Размер и формат {count} картинки"
+msgstr[1] "Размер и формат {count} картинок"
+msgstr[2] "Размер и формат {count} картинок"
+
+#: crates/oryn-ui/src/remake.rs
+msgid "Largest size, such as 1920 or 1920×1080. Empty keeps it"
+msgstr "Наибольший размер: 1920 или 1920×1080. Пусто — оставить как есть"
+
+#: crates/oryn-ui/src/remake.rs
+msgid "Quality of a JPEG"
+msgstr "Качество JPEG"
+
+#: crates/oryn-ui/src/remake.rs
+msgid "Remove the place and the camera data"
+msgstr "Убрать место съёмки и данные камеры"
+
+#: crates/oryn-ui/src/remake.rs
+msgid "Replace the originals, which go to the {trash}"
+msgstr "Заменить исходные файлы, они уйдут в Корзину"
+
+#: crates/oryn-ui/src/remake.rs
+msgid "Type a size such as 1920 or 1920×1080."
+msgstr "Введите размер, например 1920 или 1920×1080."
+
+#: crates/oryn-ui/src/remake.rs
+msgid "Nothing would change."
+msgstr "Ничего не изменится."
+
+#: crates/oryn-ui/src/remake.rs
+msgid "As it is"
+msgstr "Как есть"
+
+#: crates/oryn-ui/src/remake.rs
+msgid "Resize and convert"
+msgstr "Изменить"
 
 #: crates/oryn-ui/src/rename.rs
 msgid "As is"
@@ -4388,6 +4468,10 @@ msgstr "Откройте папку, чтобы искать в ней"
 #: crates/oryn-ui/src/window/jobs.rs
 msgid "Select one file to split"
 msgstr "Выберите один файл, чтобы разделить его"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "Select pictures of one folder: PNG, JPEG, WebP, GIF or BMP"
+msgstr "Выберите картинки из одной папки: PNG, JPEG, WebP, GIF или BMP"
 
 #: crates/oryn-ui/src/window/quick.rs
 msgid "Reading…"

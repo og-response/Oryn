@@ -3,7 +3,7 @@ use std::sync::mpsc::Receiver;
 
 use super::super::tests::{Room, to_trash};
 use super::*;
-use crate::Change;
+use crate::{Change, Remake};
 
 fn worker(permit: Option<Permit>) -> (Worker, Receiver<News>) {
     worker_that_tells(permit, |said| !matches!(said, News::Works(_)))
@@ -335,6 +335,10 @@ fn every_work_has_words_for_the_list() {
             "Splitting a",
         ),
         (Task::Join("/x/a".into()), "Joining a"),
+        (
+            Task::Remake(vec!["/x/a.png".into()], Remake::default()),
+            "Making 1 picture",
+        ),
         (Task::TrashSpares(vec![]), "Moving 0 items to the"),
         (Task::Trash(files(1)), "Moving 1 item to the"),
         (Task::Sync(vec![]), "Syncing 0 items"),

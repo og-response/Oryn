@@ -28,6 +28,7 @@ pub(crate) enum Dialog {
     Rename(RenameDialog),
     Pack(PackDialog),
     Split(crate::parts::SplitDialog),
+    Remake(crate::remake::RemakeDialog),
     Clash(ClashDialog),
     Delete(DeleteDialog),
     Send(SendDialog),
@@ -50,6 +51,7 @@ impl Dialog {
             Dialog::Rename(dialog) => dialog.node,
             Dialog::Pack(dialog) => dialog.node,
             Dialog::Split(dialog) => dialog.node,
+            Dialog::Remake(dialog) => dialog.node,
             Dialog::Clash(dialog) => dialog.node,
             Dialog::Delete(dialog) => dialog.node,
             Dialog::Send(dialog) => dialog.node,
@@ -81,6 +83,7 @@ impl Dialog {
             Dialog::Name(_)
             | Dialog::Pack(_)
             | Dialog::Split(_)
+            | Dialog::Remake(_)
             | Dialog::Delete(_)
             | Dialog::Send(_)
             | Dialog::Properties(_)

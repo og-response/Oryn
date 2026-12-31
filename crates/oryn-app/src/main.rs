@@ -11,6 +11,7 @@ mod parts;
 mod pictures;
 mod properties;
 mod read;
+mod remakes;
 mod searches;
 mod start;
 mod tags;

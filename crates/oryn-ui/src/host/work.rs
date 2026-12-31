@@ -10,12 +10,12 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::packed::inside;
-use super::{Archives, CheckCopies, KeepTags, Parts, Permit, Tagged, Utilities};
+use super::{Archives, CheckCopies, KeepTags, Parts, Permit, Remakes, Tagged, Utilities};
 use crate::format::number;
 use crate::system::{folded, trash};
 use crate::{
-    Again, Bring, Change, Choice, Clash, Clashes, Facts, Outcome, Packing, Rewrite, Running,
-    Selected, Spares, Sum, Trouble, Troubles,
+    Again, Bring, Change, Choice, Clash, Clashes, Facts, Outcome, Packing, Remake, Rewrite,
+    Running, Selected, Spares, Sum, Trouble, Troubles,
 };
 use organza_files::{FileId, Moved};
 use oryn_words::tr;
@@ -40,6 +40,8 @@ mod permit;
 mod queue;
 #[path = "reach.rs"]
 mod reach;
+#[path = "remake.rs"]
+mod remake;
 #[path = "rewrite.rs"]
 mod rewrite;
 #[path = "spare.rs"]
@@ -87,6 +89,7 @@ pub enum Task {
         size: u64,
     },
     Join(PathBuf),
+    Remake(Vec<PathBuf>, Remake),
     Trash(Vec<PathBuf>),
     TrashSpares(Vec<Spares>),
     Sync(Vec<Bring>),
@@ -111,6 +114,7 @@ impl Task {
             Task::Put { files, .. }
             | Task::Extract(files)
             | Task::Compress { files, .. }
+            | Task::Remake(files, _)
             | Task::Trash(files)
             | Task::Delete(files)
             | Task::Permit(files, _) => &files[..],
@@ -136,6 +140,7 @@ impl Task {
             Task::Extract(files) => Deed::Extract { to: None }.doing(files.len()),
             Task::Split { file, .. } => tr!("Splitting {name}", name = name_of(file)),
             Task::Join(file) => tr!("Joining {name}", name = name_of(file)),
+            Task::Remake(files, _) => Deed::Remake.doing(files.len()),
             Task::Trash(files) => Deed::Throw.doing(files.len()),
             Task::TrashSpares(spares) => Deed::Throw.doing(spares.len()),
             Task::Sync(all) => Deed::Sync.doing(all.len()),
@@ -193,6 +198,7 @@ struct Desk {
     archives: Option<Arc<dyn Archives>>,
     utilities: Option<Arc<dyn Utilities>>,
     parts: Option<Arc<dyn Parts>>,
+    remakes: Option<Arc<dyn Remakes>>,
 }
 
 struct Progress<'a> {
@@ -317,6 +323,7 @@ impl Desk {
             } => self.compress(&files, &name, packing),
             Task::Split { file, size } => self.split(&file, size),
             Task::Join(first) => self.join(&first),
+            Task::Remake(files, how) => self.remake(&files, how),
             Task::Trash(files) => self.throw(&outermost(files), |_| Ok(())),
             Task::TrashSpares(spares) => self.throw_spares(&spares),
             Task::Sync(all) => self.sync(&all),

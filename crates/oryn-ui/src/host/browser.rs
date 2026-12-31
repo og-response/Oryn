@@ -38,7 +38,7 @@ use super::work::pace::Ways;
 use super::work::{News, Task, Tools, Worker, why};
 use super::{
     Archives, CheckCopies, Compare, Edit, Examine, Find, FindComparers, KeepCommands, KeepFolders,
-    KeepKeys, KeepPictures, KeepSearches, KeepTags, Look, Newer, Parts, Permit, Pin, Read,
+    KeepKeys, KeepPictures, KeepSearches, KeepTags, Look, Newer, Parts, Permit, Pin, Read, Remakes,
     Repositories, Set, Start, Utilities, note,
 };
 
@@ -168,6 +168,7 @@ pub struct Browser {
     pub archives: Option<Arc<dyn Archives>>,
     pub utilities: Option<Arc<dyn Utilities>>,
     pub parts: Option<Arc<dyn Parts>>,
+    pub remakes: Option<Arc<dyn Remakes>>,
     pub checks: Option<Arc<dyn CheckCopies>>,
     ways: Arc<Ways>,
     pub git: Option<Arc<dyn Repositories>>,
@@ -235,6 +236,7 @@ impl Browser {
             archives: None,
             utilities: None,
             parts: None,
+            remakes: None,
             checks: None,
             ways: Arc::default(),
             git: None,
@@ -286,6 +288,7 @@ impl Browser {
         self.utilities = start.utilities;
         self.drives.begin(start.drives);
         self.parts = start.parts;
+        self.remakes = start.remakes;
         self.checks = start.checks;
         self.git = start.git;
         self.find = start.find;
@@ -579,6 +582,7 @@ impl Browser {
             },
             Work::Split { file, size } => Task::Split { file, size },
             Work::Join(first) => Task::Join(first),
+            Work::Remake { files, how } => Task::Remake(files.paths(), how),
             Work::Trash(files) => Task::Trash(files.paths()),
             Work::TrashSpares(spares) => Task::TrashSpares(spares),
             Work::Sync(all) => Task::Sync(all),
@@ -742,6 +746,7 @@ impl Browser {
                 archives: self.archives.clone(),
                 utilities: self.utilities.clone(),
                 parts: self.parts.clone(),
+                remakes: self.remakes.clone(),
                 checks: self.checks.clone(),
             };
             let outbox = outbox.clone();

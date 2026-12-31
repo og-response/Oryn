@@ -177,6 +177,13 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::JoinFiles,
     ),
     command(
+        "ResizePictures",
+        later!("Resize and convert pictures…"),
+        Glyph::Pictures,
+        &[],
+        || Message::RemakePictures,
+    ),
+    command(
         "CompareFiles",
         later!("Compare files"),
         Glyph::Panes,

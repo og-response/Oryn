@@ -1183,6 +1183,7 @@ impl Window {
                 history: self.can(&Message::OpenHistory),
                 single: self.can(&Message::SplitFile),
                 parts: self.can(&Message::JoinFiles),
+                pictures: self.can(&Message::RemakePictures),
                 tags,
                 trashes: self.settings.removal != Removal::ForGood,
                 found: open.is_results() && count == 1,
