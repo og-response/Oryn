@@ -161,9 +161,27 @@ impl<R: Registry> Explorer<R> {
         self.put(self.noted()?.menu, Some(on))
     }
 
-    /// Takes back all that was chosen.
+    /// Takes back all that was chosen. What another copy of the program has put there stays,
+    /// as long as that copy is still on the disk.
     pub fn remove(&self) -> io::Result<()> {
+        if self.another_copy_has_it()? {
+            return Ok(());
+        }
         self.put(false, Some(false))
+    }
+
+    fn another_copy_has_it(&self) -> io::Result<bool> {
+        let ours = self.command()?.to_lowercase();
+        for class in &CLASSES {
+            let Some(kept) = self.registry.read(&command_key(class), "")? else {
+                continue;
+            };
+            let other = kept.text.to_lowercase() != ours;
+            if other && program_of(&kept.text).is_some_and(Path::is_file) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Writes the words of the menu and the place of the program again, when there is
@@ -259,10 +277,9 @@ impl<R: Registry> Explorer<R> {
 
     fn take_over(&self, class: &Class, before: &str) -> io::Result<()> {
         let shell = shell_key(class);
-        if self.is_default(class)? {
-            return Ok(());
-        }
+        // Read once, so that what is noted is what was looked at.
         match self.registry.read(&shell, "")? {
+            Some(value) if is_verb(&value) => return Ok(()),
             Some(value) => self.registry.write(NOTES, before, &value)?,
             None => self.registry.delete_value(NOTES, before)?,
         }
@@ -289,6 +306,12 @@ impl<R: Registry> Explorer<R> {
 
 fn is_verb(value: &Value) -> bool {
     value.text.eq_ignore_ascii_case(VERB)
+}
+
+/// The program that a command of Oryn starts, which is the part in the first quotes.
+fn program_of(command: &str) -> Option<&Path> {
+    let (program, _) = command.strip_prefix('"')?.split_once('"')?;
+    Some(Path::new(program))
 }
 
 fn quoted(program: &Path) -> io::Result<String> {

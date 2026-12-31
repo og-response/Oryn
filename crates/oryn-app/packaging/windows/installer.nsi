@@ -58,7 +58,16 @@ SectionEnd
 
 Section "Uninstall"
   ; Gives folders back to what opened them before, while the program is still there.
-  ExecWait '"$INSTDIR\Oryn.exe" --oryn-explorer remove'
+  IfFileExists "$INSTDIR\Oryn.exe" 0 explorer_done
+  ClearErrors
+  ExecWait '"$INSTDIR\Oryn.exe" --oryn-explorer remove' $0
+  IfErrors explorer_failed
+  StrCmp $0 "0" explorer_done
+explorer_failed:
+  ; A silent uninstall stops here, so that the program stays to try again.
+  MessageBox MB_OKCANCEL|MB_ICONEXCLAMATION "Oryn could not give folders back to Explorer. Uninstall anyway?" /SD IDCANCEL IDOK explorer_done
+  Abort
+explorer_done:
   Delete "$INSTDIR\Oryn.exe"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"

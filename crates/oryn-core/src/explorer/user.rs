@@ -228,7 +228,8 @@ impl Registry for CurrentUser {
         // SAFETY: the path ends with a zero.
         let deleted = unsafe { RegDeleteKeyW(HKEY_CURRENT_USER, PCWSTR(path.as_ptr())) };
         match deleted {
-            // A key that got something in between stays.
+            // A key that got a key below it in between stays. A value written in between
+            // goes with the key, as Windows has no call that deletes only an empty one.
             ERROR_ACCESS_DENIED => Ok(()),
             error => gone(error),
         }

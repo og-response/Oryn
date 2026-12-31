@@ -196,6 +196,23 @@ fn another_copy_of_the_program_counts_as_not_chosen_and_takes_over_when_asked() 
 }
 
 #[test]
+fn a_copy_that_is_removed_leaves_what_another_copy_has() {
+    let memory = used();
+    // A program that is on the disk stands for the other copy.
+    let there = std::env::current_exe().unwrap();
+    let other = Explorer::new(&memory, there, "Open in Oryn");
+    other.set_menu(true).unwrap();
+    other.set_opens(true).unwrap();
+    let before = memory.0.borrow().clone();
+    explorer(&memory).remove().unwrap();
+    assert_eq!(*memory.0.borrow(), before);
+    other.remove().unwrap();
+    assert_eq!(other.state().unwrap(), Chosen::default());
+    let folders = r"Software\Classes\Directory\shell";
+    assert_eq!(text(&memory, folders, "").as_deref(), Some("open"));
+}
+
+#[test]
 fn new_words_replace_those_of_the_menu() {
     let memory = Memory::default();
     explorer(&memory).renew().unwrap();

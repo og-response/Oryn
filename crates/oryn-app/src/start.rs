@@ -67,6 +67,7 @@ pub fn run() -> ! {
         ..start(Settings::load(), sys_locale::get_locales(), can_look)
     };
     offer_explorer(&mut start.settings);
+    start.reread = Some(Box::new(offer_explorer));
     host::run(start)
 }
 

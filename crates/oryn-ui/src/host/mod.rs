@@ -66,6 +66,7 @@ pub struct Start {
     pub updates: Option<Look>,
     pub settings: Settings,
     pub set: Option<Set>,
+    pub reread: Option<Reread>,
     pub read: Option<Read>,
     pub edit: Option<Edit>,
     pub comparers: Option<FindComparers>,
@@ -102,6 +103,9 @@ pub struct Start {
 pub type Pin = Box<dyn Fn(&Path, bool, &[PathBuf]) -> Result<Vec<PathBuf>, String>>;
 
 pub type Set = Box<dyn Fn(&Setting) -> Result<(), String>>;
+
+/// Reads again what the system keeps, after a change of one choice may have changed more.
+pub type Reread = Box<dyn Fn(&mut Settings)>;
 
 pub type KeepKeys = Box<dyn Fn(&[ShortcutChange]) -> Result<Shortcuts, String>>;
 

@@ -40,7 +40,7 @@ use super::work::{News, Pasted, Task, Tools, Worker, why};
 use super::{
     Archives, CheckCopies, Compare, Dates, Edit, Examine, Find, FindComparers, Held, KeepCommands,
     KeepFiles, KeepFolders, KeepKeys, KeepPictures, KeepSearches, KeepTabs, KeepTags, Look, Newer,
-    Openers, Parts, Permit, Pin, Read, ReadHeld, Remakes, Repositories, Seals, Set, Start,
+    Openers, Parts, Permit, Pin, Read, ReadHeld, Remakes, Repositories, Reread, Seals, Set, Start,
     TrashCan, Utilities, note,
 };
 
@@ -163,6 +163,7 @@ pub struct Browser {
     pub leaves: Option<Leave>,
     pub pin: Option<Pin>,
     pub set: Option<Set>,
+    pub reread: Option<Reread>,
     pub read: Option<Read>,
     pub edit: Option<Edit>,
     pub comparers: Option<FindComparers>,
@@ -246,6 +247,7 @@ impl Browser {
             leaves: None,
             pin: None,
             set: None,
+            reread: None,
             read: None,
             edit: None,
             comparers: None,
@@ -306,6 +308,7 @@ impl Browser {
     pub fn begin(&mut self, ui: &mut Ui, start: Start) {
         self.pin = start.pin;
         self.set = start.set;
+        self.reread = start.reread;
         self.read = start.read;
         self.edit = start.edit;
         self.comparers = start.comparers;
@@ -379,6 +382,11 @@ impl Browser {
                 Setting::Language(_) => self.speak(ui),
                 Setting::Updates(on) => self.look_for_updates(ui, on),
                 Setting::Group(..) => self.show_places(ui),
+                Setting::ExplorerMenu(_) | Setting::OpensFolders(_) => {
+                    if let Some(reread) = &self.reread {
+                        reread(&mut self.settings);
+                    }
+                }
                 _ => {}
             }
         }
