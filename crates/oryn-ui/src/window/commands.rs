@@ -52,7 +52,7 @@ impl Window {
                     && (count > 0 || open.is_folder())
                     && (!relative || self.beside_folder().is_some())
             }
-            Message::MakeLinks | Message::AskDate => count > 0,
+            Message::MakeLinks | Message::AskDate | Message::PutOnShelf => count > 0,
             Message::OpenWith | Message::OpenInEditor | Message::CopyContents => {
                 jobs::plain_files(open).next().is_some()
             }

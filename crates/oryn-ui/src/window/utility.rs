@@ -4,6 +4,7 @@ use organza::Ui;
 use oryn_words::tr;
 
 use super::Window;
+use super::jobs::can_change;
 use super::pane::Pane;
 use crate::changes::ChangesDialog;
 use crate::compare::CompareDialog;
@@ -14,6 +15,7 @@ use crate::recent_dialog::RecentDialog;
 use crate::replace::ReplaceDialog;
 use crate::seal::{Locked, Solver};
 use crate::seal_dialog::{SealDialog, UnsealDialog};
+use crate::shelf_dialog::ShelfDialog;
 use crate::space::SpaceDialog;
 use crate::spares::{SparesDialog, What};
 use crate::sums::{CheckDialog, SumsDialog, is_sum_list};
@@ -119,6 +121,32 @@ impl Window {
         let now = self.pane.open().now;
         let (dialog, job) = RecentDialog::open(ui, &self.parts.kit, now);
         self.open_utility(Box::new(dialog), job);
+    }
+
+    pub(super) fn open_shelf(&mut self, ui: &mut Ui) {
+        let (kit, open) = (&self.parts.kit, self.pane.open());
+        let to = can_change(open).then(|| (open.label().into(), open.path().into()));
+        let (dialog, job) = ShelfDialog::open(ui, kit, self.shelf.clone(), to);
+        self.open_utility(Box::new(dialog), job);
+    }
+
+    pub(super) fn put_on_shelf(&mut self, ui: &mut Ui) {
+        let open = self.pane.open();
+        let added = self.shelf.add(open.files(open.chosen()).paths());
+        self.jobs.tell(match added {
+            0 => tr!("They are on the shelf already").into(),
+            _ => tr!(
+                "{count} item is on the shelf now",
+                "{count} items are on the shelf now",
+                count = self.shelf.len(),
+            ),
+        });
+        self.show_shelf(ui);
+        self.show_status(ui);
+    }
+
+    pub(super) fn show_shelf(&mut self, ui: &mut Ui) {
+        self.set_places(ui, self.places.clone());
     }
 
     pub(super) fn open_history(&mut self, ui: &mut Ui) {
@@ -227,6 +255,7 @@ impl Window {
             return;
         };
         let then = dialog.press(ui, press);
+        self.show_shelf(ui);
         self.go_on(ui, then);
     }
 

@@ -560,6 +560,20 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::OpenRecent,
     ),
     command(
+        "ShowShelf",
+        later!("Show the shelf"),
+        Glyph::Shelf,
+        &["cmd-shift-e"],
+        || Message::OpenShelf,
+    ),
+    command(
+        "AddToShelf",
+        later!("Add to the shelf"),
+        Glyph::Shelf,
+        &[],
+        || Message::PutOnShelf,
+    ),
+    command(
         "ShowReplace",
         later!("Replace text…"),
         Glyph::Pencil,

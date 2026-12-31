@@ -83,7 +83,9 @@ pub(crate) fn files(kit: &Kit, state: FilesState) -> Menu {
     } else {
         menu
     };
-    let menu = menu.item(sums_item(kit));
+    let menu = menu
+        .item(item(tr!("Add to the shelf"), Message::PutOnShelf))
+        .item(sums_item(kit));
     let menu = match state.history {
         true => menu.item(item(tr!("History of the file…"), Message::OpenHistory)),
         false => menu,

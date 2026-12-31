@@ -47,6 +47,7 @@ use crate::programs::OwnCommand;
 use crate::saved::KnownSearch;
 use crate::settings::{Removal, Setting, Settings, ToolbarPlace};
 use crate::settings_panel::{Held, Section, SettingsPanel};
+use crate::shelf::Shelf;
 use crate::shortcuts::Keymap;
 use crate::sidebar::{self, PlaceGroup, Sidebar};
 use crate::status::Status;
@@ -131,6 +132,7 @@ pub struct Window {
     icons: Icons,
     inbox: Inbox,
     places: Vec<PlaceGroup>,
+    shelf: Shelf,
     tags: Tags,
     view: View,
     parts: Parts,
@@ -388,6 +390,7 @@ impl Window {
             icons,
             inbox,
             places,
+            shelf: Shelf::default(),
             tags: Tags::default(),
             view,
             tabs_moved: true,
@@ -454,6 +457,7 @@ impl Window {
     }
 
     pub fn set_places(&mut self, ui: &mut Ui, places: Vec<PlaceGroup>) {
+        let places = self.shelf.beside(places);
         if places != self.places {
             let focused = ui.focused().is_some();
             self.parts.sidebar.change(ui, &self.places, &places);

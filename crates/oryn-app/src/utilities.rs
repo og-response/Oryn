@@ -44,6 +44,14 @@ impl Utilities for DiskUtilities {
             Job::FindEmpty { folder, hidden } => find_empty(folder, *hidden, stop, tell),
             Job::ListTrash => trash::list(tell),
             Job::ListRecent => recent::list(tell),
+            Job::LookFor(files) => {
+                let look = |path: &PathBuf| {
+                    let there = path.symlink_metadata().is_ok();
+                    (path.clone(), there.then(|| path.is_dir()))
+                };
+                tell(Finding::LookedFor(files.iter().map(look).collect()));
+                Ok(0)
+            }
             Job::Weigh(folder) => weigh(folder, stop, tell),
             Job::WeighEach(folders) => {
                 weigh_each(folders, stop, tell);
@@ -632,6 +640,18 @@ mod tests {
             told.push(finding);
         });
         told
+    }
+
+    #[test]
+    fn files_on_the_shelf_are_looked_for() {
+        let room = Room::new(&[("a.txt", "a"), ("folder/b.txt", "b")]);
+        let paths = ["a.txt", "folder", "gone"].map(|name| room.at(name));
+        let there = [Some(false), Some(true), None];
+        let right = paths.iter().cloned().zip(there).collect();
+        assert_eq!(
+            run(Job::LookFor(paths.to_vec())),
+            [Finding::LookedFor(right), Finding::Done { left_out: 0 }]
+        );
     }
 
     fn sums(told: &[Finding]) -> Vec<Sum> {

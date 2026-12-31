@@ -1480,6 +1480,14 @@ msgid "Show recent files and folders"
 msgstr "Показать недавние файлы и папки"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Show the shelf"
+msgstr "Показать полку"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Add to the shelf"
+msgstr "Добавить на полку"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "Replace text…"
 msgstr "Заменить текст…"
 
@@ -4514,6 +4522,42 @@ msgstr "Программа"
 msgid "Save the text editor"
 msgstr "Сохранить текстовый редактор"
 
+#: crates/oryn-ui/src/shelf.rs
+msgid "Shelf"
+msgstr "Полка"
+
+#: crates/oryn-ui/src/shelf_dialog.rs
+msgid "Move here"
+msgstr "Переместить сюда"
+
+#: crates/oryn-ui/src/shelf_dialog.rs
+msgid "Clear the shelf"
+msgstr "Очистить полку"
+
+#: crates/oryn-ui/src/shelf_dialog.rs
+msgid "Put files here with Add to the shelf in their menu"
+msgstr "Добавляйте файлы через их меню: «Добавить на полку»"
+
+#: crates/oryn-ui/src/shelf_dialog.rs
+msgid "Open a folder first, to put them there"
+msgstr "Чтобы положить их, сначала откройте папку"
+
+#: crates/oryn-ui/src/shelf_dialog.rs
+msgid "They go to “{folder}”"
+msgstr "Они попадут в «{folder}»"
+
+#: crates/oryn-ui/src/shelf_dialog.rs
+msgid "Copy here"
+msgstr "Скопировать сюда"
+
+#: crates/oryn-ui/src/shelf_dialog.rs
+msgid "No longer in {folder}"
+msgstr "Больше нет в {folder}"
+
+#: crates/oryn-ui/src/shelf_dialog.rs
+msgid "Take {name} off the shelf"
+msgstr "Убрать «{name}» с полки"
+
 #: crates/oryn-ui/src/shortcuts.rs
 msgid "This key quits Oryn"
 msgstr "Эта клавиша закрывает Oryn"
@@ -5415,6 +5459,17 @@ msgstr "В другой панели нет папки «{name}»"
 #: crates/oryn-ui/src/window/utility.rs
 msgid "Open a folder to look in it"
 msgstr "Откройте папку, в которой нужно искать"
+
+#: crates/oryn-ui/src/window/utility.rs
+msgid "They are on the shelf already"
+msgstr "Они уже на полке"
+
+#: crates/oryn-ui/src/window/utility.rs
+msgid "{count} item is on the shelf now"
+msgid_plural "{count} items are on the shelf now"
+msgstr[0] "На полке {count} объект"
+msgstr[1] "На полке {count} объекта"
+msgstr[2] "На полке {count} объектов"
 
 #: crates/oryn-ui/src/window/utility.rs
 msgid "Select one file of a Git repository first"

@@ -70,7 +70,9 @@ BackToPinnedFolder
 CloseOtherTabs
 CloseTabsRight
 TogglePanes
+AddToShelf
 ListAllFiles
+ShowShelf
 SwapPanes
 SwitchPane
 SyncPanes

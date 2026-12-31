@@ -156,6 +156,7 @@ impl Window {
         self.jobs.made = outcome.made.clone();
         self.jobs.undo = outcome.undo;
         self.follow(&std::mem::take(&mut outcome.went));
+        self.show_shelf(ui);
         self.jobs.again = outcome.again.take();
         self.jobs.troubles = std::mem::take(&mut outcome.troubles);
         self.jobs.done = Some(outcome);
@@ -394,6 +395,8 @@ impl Window {
             Message::CompareFolders => return self.open_compare(ui),
             Message::OpenTrash => return self.open_trash(ui),
             Message::OpenRecent => return self.open_recent(ui),
+            Message::OpenShelf => return self.open_shelf(ui),
+            Message::PutOnShelf if some => return self.put_on_shelf(ui),
             Message::OpenGit => return self.open_changes(ui),
             Message::OpenHistory => return self.open_history(ui),
             Message::ReplaceText => return self.open_replace(ui),
