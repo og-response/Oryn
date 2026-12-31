@@ -27,7 +27,7 @@ use oryn_words::tr;
 
 use crate::drives::room_of;
 use crate::git;
-use crate::seals;
+use crate::{archives, seals};
 
 const PACE: Duration = Duration::from_millis(100);
 
@@ -57,6 +57,9 @@ impl Utilities for DiskUtilities {
             Job::Past { file, act } => git::look_back(file, act, stop, tell),
             Job::CheckKeys(with) => return tell(seals::check_keys(with)),
             Job::AskKey(file) => return tell(seals::ask_key(file)),
+            Job::Unlock { locked, password } => {
+                return tell(archives::try_password(locked, password));
+            }
             Job::TryKey { file, with } => return tell(seals::try_key(file, with)),
         };
         match done {

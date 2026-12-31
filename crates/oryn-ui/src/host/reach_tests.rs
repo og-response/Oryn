@@ -144,6 +144,7 @@ fn compress(files: &[&str], name: &str) -> Task {
         files: paths(files),
         name: name.into(),
         packing: Packing::default(),
+        password: None,
     }
 }
 

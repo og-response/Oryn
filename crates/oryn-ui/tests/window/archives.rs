@@ -17,6 +17,7 @@ fn compress(names: &[&str], name: &str, packing: Packing) -> Option<Work> {
         files: files(names),
         name: name.into(),
         packing,
+        password: None,
     })
 }
 

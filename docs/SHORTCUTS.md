@@ -11,7 +11,7 @@ These are the keys that Oryn starts with. Keyboard shortcuts in Settings changes
 | Alt+S, Alt+D | Cmd+Option+S, Cmd+Option+Shift+S | Select or deselect by a pattern such as `*.png` |
 | Alt+E | Cmd+Option+E | Select all files with the extension of the current one |
 | Alt+I | Cmd+Option+I | Invert the selection |
-| Enter, Ctrl+Down, Ctrl+O | Enter, Cmd+Down, Cmd+O | Open; an archive opens like a folder, an `.age` file asks for its key |
+| Enter, Ctrl+Down, Ctrl+O | Enter, Cmd+Down, Cmd+O | Open; an archive opens like a folder, and a ZIP with a password asks for it; an `.age` file asks for its key |
 | F3, Ctrl+Y | F3, Cmd+Y | Open and close Quick View |
 | Backspace, Alt+Up, Ctrl+Up | Cmd+Up | Parent folder |
 | Alt+Left, Alt+Right, Ctrl+[, Ctrl+] | Cmd+Left, Cmd+Right, Cmd+[, Cmd+] | Back, forward |

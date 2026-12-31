@@ -10,7 +10,7 @@ use crate::programs::{OwnCommand, RunAt};
 use crate::remake::Remake;
 use crate::rights::Change;
 use crate::saved::SavedSearch;
-use crate::seal::{Seal, Unseal};
+use crate::seal::{Seal, Secret, Unseal};
 use crate::search::Search;
 use crate::settings::Setting;
 use crate::shortcuts::ShortcutChange;
@@ -193,6 +193,7 @@ pub enum Work {
         files: Selected,
         name: String,
         packing: Packing,
+        password: Option<Secret>,
     },
     Encrypt {
         files: Selected,

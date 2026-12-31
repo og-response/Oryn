@@ -62,13 +62,8 @@ pub fn remember(archive: &Path, password: &str) {
     }
 }
 
-pub fn keep_only(open: &[PathBuf]) -> Vec<PathBuf> {
-    KEYS.lock()
-        .extract_if(.., |(archive, ..)| {
-            !open.iter().any(|path| path.starts_with(&*archive))
-        })
-        .map(|(archive, ..)| archive)
-        .collect()
+pub fn forget(archive: &Path) {
+    KEYS.lock().retain(|(path, ..)| path != archive);
 }
 
 pub(crate) fn keys(archive: &Path) -> Passwords {
@@ -91,32 +86,40 @@ pub fn needs_password(archive: &Path) -> bool {
 }
 
 pub(crate) fn still_locked<R: Read + Seek>(zip: &ZipArchive<R>, archive: &Path) -> bool {
-    locked_entry(zip).is_some() && keys(archive).is_empty()
+    keys(archive).is_empty() && locked_entry(zip).is_some()
 }
 
-pub fn unlocks(locked: &Locked, password: &str) -> Result<bool> {
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fit {
+    Opens,
+    Wrong,
+    WrongOrDamaged,
+}
+
+pub fn unlocks(locked: &Locked, password: &str) -> Result<Fit> {
     let mut zip = ZipArchive::new(File::open(&locked.archive)?)?;
     let index = match &locked.entry {
         Some(entry) => Some(zip.index_for_name(entry).ok_or(ZipError::FileNotFound)?),
         None => locked_entry(&zip),
     };
-    Ok(index.is_none_or(|index| reads(&mut zip, index, password)))
+    Ok(index.map_or(Fit::Opens, |index| {
+        fit(&mut zip, index, password, CHECK_BYTES)
+    }))
 }
 
 const CHECK_BYTES: u64 = 64 * 1024 * 1024;
 
 fn reads<R: Read + Seek>(zip: &mut ZipArchive<R>, index: usize, password: &str) -> bool {
-    reads_within(zip, index, password, CHECK_BYTES)
+    fit(zip, index, password, CHECK_BYTES) == Fit::Opens
 }
 
-fn reads_within<R: Read + Seek>(
-    zip: &mut ZipArchive<R>,
-    index: usize,
-    password: &str,
-    budget: u64,
-) -> bool {
-    zip.by_index_decrypt(index, password.as_bytes())
-        .is_ok_and(|file| io::copy(&mut file.take(budget), &mut io::sink()).is_ok())
+fn fit<R: Read + Seek>(zip: &mut ZipArchive<R>, index: usize, password: &str, budget: u64) -> Fit {
+    let read = match zip.by_index_decrypt(index, password.as_bytes()) {
+        Err(ZipError::InvalidPassword) => return Fit::Wrong,
+        Err(error) => Err(io::Error::from(error)),
+        Ok(file) => io::copy(&mut file.take(budget), &mut io::sink()),
+    };
+    read.map_or(Fit::WrongOrDamaged, |_| Fit::Opens)
 }
 
 fn locked_entry<R: Read + Seek>(zip: &ZipArchive<R>) -> Option<usize> {
@@ -265,10 +268,10 @@ pub(crate) mod tests {
             let password = made_up();
             locked_zip(&zip, cipher, &password);
             assert!(needs_password(&zip));
-            assert!(unlocks(&whole(&zip), &password).unwrap());
+            assert_eq!(unlocks(&whole(&zip), &password).unwrap(), Fit::Opens);
             for wrong in [format!("{password}x"), String::new(), made_up()] {
                 assert!(
-                    !unlocks(&whole(&zip), &wrong).unwrap(),
+                    unlocks(&whole(&zip), &wrong).unwrap() != Fit::Opens,
                     "{cipher:?} took a wrong password"
                 );
             }
@@ -289,12 +292,12 @@ pub(crate) mod tests {
 
         assert!(!needs_password(&zip));
         assert!(!needs_password(&tar));
-        assert!(unlocks(&whole(&zip), &made_up()).unwrap());
+        assert_eq!(unlocks(&whole(&zip), &made_up()).unwrap(), Fit::Opens);
         assert!(unlocks(&whole(&tmp.path().join("gone.zip")), &made_up()).is_err());
     }
 
     #[test]
-    fn remembered_passwords_stay_only_while_a_path_inside_their_archive_is_open() {
+    fn an_archive_keeps_its_passwords_until_they_are_forgotten() {
         let _serial = serial();
         let tmp = tempfile::tempdir().unwrap();
         let zip = tmp.path().join("kept.zip");
@@ -309,17 +312,11 @@ pub(crate) mod tests {
         let kept: Vec<String> = keys(&zip).iter().map(|key| key.to_string()).collect();
         assert_eq!(kept, [first, second]);
 
-        assert_eq!(
-            keep_only(&[zip.join("docs"), tmp.path().to_path_buf()]),
-            std::slice::from_ref(&other)
-        );
+        forget(&other);
         assert_eq!(keys(&zip).len(), 2);
         assert!(keys(&other).is_empty());
 
-        assert_eq!(
-            keep_only(&[tmp.path().to_path_buf()]),
-            std::slice::from_ref(&zip)
-        );
+        forget(&zip);
         assert!(keys(&zip).is_empty());
         assert!(needs_password(&zip));
     }
@@ -353,7 +350,7 @@ pub(crate) mod tests {
         let kept: Vec<String> = keys(&zip).iter().map(|key| key.to_string()).collect();
         assert_eq!(kept, [new]);
         assert_eq!(read_entry(&zip, 2).unwrap(), b"secret words");
-        keep_only(&[]);
+        forget(&zip);
     }
 
     #[test]
@@ -372,12 +369,12 @@ pub(crate) mod tests {
             Some("small.txt")
         );
 
-        assert!(unlocks(&whole(&zip), &small).unwrap());
+        assert_eq!(unlocks(&whole(&zip), &small).unwrap(), Fit::Opens);
         remember(&zip, &small);
         assert_eq!(read_entry(&zip, 0).unwrap(), b"small words");
         assert_eq!(locked_by(read_entry(&zip, 1).unwrap_err()), big_entry);
-        assert!(!unlocks(&big_entry, &small).unwrap());
-        assert!(unlocks(&big_entry, &big).unwrap());
+        assert_ne!(unlocks(&big_entry, &small).unwrap(), Fit::Opens);
+        assert_eq!(unlocks(&big_entry, &big).unwrap(), Fit::Opens);
 
         remember(&zip, &big);
         assert_eq!(read_entry(&zip, 0).unwrap(), b"small words");
@@ -387,7 +384,7 @@ pub(crate) mod tests {
             ..big_entry
         };
         assert!(unlocks(&gone, &big).is_err());
-        keep_only(&[]);
+        forget(&zip);
     }
 
     #[test]
@@ -417,8 +414,8 @@ pub(crate) mod tests {
         locked_zip(&path, Cipher::Aes256, &password);
         let mut zip = ZipArchive::new(File::open(&path).unwrap()).unwrap();
         let index = zip.index_for_name("big.txt").unwrap();
-        assert!(reads_within(&mut zip, index, &password, 16));
-        assert!(!reads_within(&mut zip, index, &made_up(), 16));
+        assert_eq!(fit(&mut zip, index, &password, 16), Fit::Opens);
+        assert_ne!(fit(&mut zip, index, &made_up(), 16), Fit::Opens);
     }
 
     #[test]

@@ -255,6 +255,13 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::CompressAs,
     ),
     command(
+        "CompressWithPassword",
+        later!("Compress with password…"),
+        Glyph::Lock,
+        &[],
+        || Message::CompressLocked,
+    ),
+    command(
         "EncryptFiles",
         later!("Encrypt…"),
         Glyph::Lock,
