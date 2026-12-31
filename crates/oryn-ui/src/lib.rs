@@ -2,6 +2,7 @@
 #![deny(clippy::print_stderr)]
 
 mod carry;
+mod changes;
 mod clash;
 mod commands;
 mod compare;
@@ -69,7 +70,9 @@ pub use contents::{
 };
 pub use folder::{Crumb, Folder, Place};
 pub use format::items;
-pub use git::{GitMark, GitState};
+pub use git::{
+    DiffKind, DiffLine, GitAct, GitChanges, GitDiff, GitFile, GitHead, GitMark, GitState,
+};
 pub use kind::archive_stem;
 pub use oryn_words::Language;
 pub use pack::{Format, Level, Packing};

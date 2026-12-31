@@ -258,8 +258,8 @@ impl Status {
         let searches = open.results.as_ref().is_some_and(Results::is_searching);
         show(ui, at(&self.stop_search), Display::Flex, searches);
         if let Some(git) = &open.git {
-            ui.set_text(at(&self.branch_word), &git.words());
-            ui.set_access(at(&self.branch), |a| a.label = Some(git.says()));
+            ui.set_text(at(&self.branch_word), &git.head.words());
+            ui.set_access(at(&self.branch), |a| a.label = Some(git.head.says()));
         }
         show(ui, at(&self.branch), Display::Flex, open.git.is_some());
         let offers = says.map_or(Offers::default(), |(_, offers)| offers);

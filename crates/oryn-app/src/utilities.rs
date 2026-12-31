@@ -26,6 +26,8 @@ use oryn_ui::{
 };
 use oryn_words::tr;
 
+use crate::git;
+
 const PACE: Duration = Duration::from_millis(100);
 
 type Tell<'a> = dyn FnMut(Finding) + 'a;
@@ -50,6 +52,7 @@ impl Utilities for DiskUtilities {
                 hidden,
                 rule,
             } => find_text(folder, *hidden, rule, stop, tell),
+            Job::Git { folder, act } => git::run(folder, act, stop, tell),
         };
         match done {
             _ if stop.load(Ordering::Relaxed) => {}

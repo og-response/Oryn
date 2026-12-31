@@ -1175,6 +1175,7 @@ impl Window {
                     favourite,
                     hidden: self.pane.view.hidden,
                     counts: open.sizes.is_counting(),
+                    git: open.git.is_some(),
                 },
             )
         };

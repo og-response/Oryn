@@ -289,6 +289,13 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::CompareFolders,
     ),
     command(
+        "ShowGit",
+        later!("Git…"),
+        Glyph::Branch,
+        &["cmd-shift-g"],
+        || Message::OpenGit,
+    ),
+    command(
         "ShowReplace",
         later!("Replace text…"),
         Glyph::Pencil,

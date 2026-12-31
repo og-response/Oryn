@@ -3,6 +3,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 
+use crate::paths::clean_verbatim_path;
+
 const NAME: &str = if cfg!(windows) { "git.exe" } else { "git" };
 const BESIDE_PATH: &[&str] = if cfg!(target_os = "macos") {
     &["/opt/homebrew/bin", "/usr/local/bin"]
@@ -55,6 +57,13 @@ fn works(_: &Path) -> bool {
     true
 }
 
+pub fn usual(folder: &Path) -> PathBuf {
+    match folder.to_str() {
+        Some(path) => clean_verbatim_path(path).into(),
+        None => folder.into(),
+    }
+}
+
 pub fn freed(command: &mut Command) -> &mut Command {
     for name in OF_ANOTHER {
         command.env_remove(name);
@@ -62,21 +71,36 @@ pub fn freed(command: &mut Command) -> &mut Command {
     command
 }
 
-pub(super) fn quiet(program: &Path, folder: &Path) -> Command {
+fn plain(program: &Path, folder: &Path) -> Command {
     let mut command = Command::new(program);
     command
-        .current_dir(folder)
+        .current_dir(usual(folder))
         .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
         .env("LC_ALL", "C")
         .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GIT_LITERAL_PATHSPECS", "1");
+    freed(&mut command);
+    command
+}
+
+pub(super) fn acting(program: &Path, folder: &Path) -> Command {
+    let mut command = plain(program, folder);
+    command
+        .env("GIT_EDITOR", ":")
+        .env("SSH_ASKPASS_REQUIRE", "force");
+    command
+}
+
+pub(super) fn quiet(program: &Path, folder: &Path) -> Command {
+    let mut command = plain(program, folder);
+    command
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
         .env("GIT_OPTIONAL_LOCKS", "0")
         .env("GIT_NO_LAZY_FETCH", "1")
         .env("GIT_ALLOW_PROTOCOL", "none")
         .args(["-c", "core.fsmonitor=false"])
         .args(["-c", "safe.bareRepository=explicit"]);
-    freed(&mut command);
     command
 }
 

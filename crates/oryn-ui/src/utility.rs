@@ -9,6 +9,7 @@ use organza::{NodeId, Ui};
 use oryn_words::tr;
 
 use crate::format;
+use crate::git::{GitAct, GitChanges, GitDiff};
 use crate::work::Work;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
@@ -257,6 +258,10 @@ pub enum Job {
         hidden: bool,
         rule: Rule,
     },
+    Git {
+        folder: PathBuf,
+        act: GitAct,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -271,6 +276,9 @@ pub enum Finding {
     Weighed(Vec<(usize, Option<Weight>)>),
     Compared(Vec<Couple>),
     Spotted { files: Vec<Spotted>, more: bool },
+    Changes(GitChanges),
+    Diff(GitDiff),
+    Refused(String),
     Done { left_out: usize },
     Failed(String),
 }
@@ -320,6 +328,13 @@ pub(crate) enum Press {
     Leave,
     Retype,
     Confirm,
+    TickAll,
+    Discard(Row),
+    Branches,
+    Branch(String),
+    NewBranch,
+    Pull,
+    Push,
 }
 
 #[derive(Debug, PartialEq)]
@@ -379,6 +394,18 @@ pub(crate) trait Utility {
         Then::Stay
     }
 
+    fn next(&mut self, _ui: &mut Ui) -> Then {
+        Then::Stay
+    }
+
+    fn renew(&mut self, _ui: &mut Ui) -> Then {
+        Then::Stay
+    }
+
+    fn goes_back(&mut self, _ui: &mut Ui) -> bool {
+        false
+    }
+
     fn settle(&mut self, ui: &mut Ui);
 }
 
@@ -422,8 +449,17 @@ impl UtilityDialog {
         ticket == self.ticket
     }
 
-    pub fn show(&mut self, ui: &mut Ui, finding: Finding) {
+    pub fn show(&mut self, ui: &mut Ui, finding: Finding) -> Then {
         self.utility.show(ui, finding);
+        self.utility.next(ui)
+    }
+
+    pub fn renew(&mut self, ui: &mut Ui) -> Then {
+        self.utility.renew(ui)
+    }
+
+    pub fn goes_back(&mut self, ui: &mut Ui) -> bool {
+        self.utility.goes_back(ui)
     }
 
     pub fn press(&mut self, ui: &mut Ui, press: Press) -> Then {

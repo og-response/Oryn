@@ -294,7 +294,7 @@ mod tests {
         let keys = keymap(&[
             ("oryn::RenameItem", &["f12"]),
             ("oryn::NewTab", &[]),
-            ("oryn::ShowGit", &["f3"]),
+            ("oryn::OfAnotherVersion", &["f3"]),
             ("run:Zip", &["f7", "no key"]),
         ]);
         assert_eq!(keys.message(&key("f12")), Some(Message::Rename));

@@ -1,4 +1,5 @@
 mod archives;
+mod changes;
 mod columns;
 mod compare;
 mod documents;
