@@ -634,3 +634,33 @@ fn a_command_that_is_not_kept_yet_stays_when_the_toolbar_changes() {
     let typed = AccessValue::Text("mydiff".into());
     assert_eq!(command(&stage).expect("the field").value, typed);
 }
+
+#[test]
+fn explorer_has_its_switches_only_where_there_is_one() {
+    let labels = ["Open in Oryn in Explorer", "Open folders with Oryn"];
+    let mut stage = Stage::new(Mode::List);
+    stage.open_settings(None);
+    stage.show_section("Programs and keys");
+    for label in labels {
+        assert!(stage.node(Role::Switch, label).is_none(), "{label}");
+    }
+    stage.click("Close");
+
+    let settings = Settings {
+        explorer_menu: Some(false),
+        opens_folders: Some(true),
+        ..Settings::default()
+    };
+    stage.window.set_settings(&mut stage.ui, settings, None);
+    stage.click("Settings");
+    stage.show_section("Programs and keys");
+    while stage.window.next_work().is_some() {}
+    let wanted = [Setting::ExplorerMenu(true), Setting::OpensFolders(false)];
+    for (label, setting) in labels.into_iter().zip(wanted) {
+        let switch = stage.node(Role::Switch, label).expect("the switch");
+        stage.ui.focus(switch.id);
+        assert!(stage.send_key("space"));
+        stage.settle();
+        assert_eq!(stage.window.next_work(), Some(Work::Set(setting)));
+    }
+}

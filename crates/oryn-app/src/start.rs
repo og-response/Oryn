@@ -6,6 +6,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use oryn_core::compare::{Comparer, Places, Program, check_command, same_content};
+use oryn_core::explorer::folder_argument;
 use oryn_core::favorites::Favorites;
 use oryn_core::helper::Helpers;
 use oryn_core::keymap;
@@ -33,6 +34,8 @@ use crate::checks::DiskChecks;
 use crate::dates::DiskDates;
 use crate::draft;
 use crate::drives::DiskDrives;
+#[cfg(windows)]
+use crate::explorer;
 use crate::git::DiskRepositories;
 use crate::openers::SystemOpeners;
 use crate::own::{SavedCommands, SavedFolders, SavedTabs, keep_keys};
@@ -54,15 +57,29 @@ const MOST: usize = 10_000;
 
 pub fn run() -> ! {
     let can_look = std::env::var_os("ORYN_NO_UPDATE_CHECK").is_none();
-    host::run(Start {
+    let folder = std::env::args_os().nth(1).map(folder_argument);
+    let mut start = Start {
         shortcuts: keymap::load(),
-        folder: std::env::args_os().nth(1).map(PathBuf::from),
+        folder,
         pins: pins(),
         pin: Some(Box::new(pin)),
         find: Some(Box::new(find)),
         ..start(Settings::load(), sys_locale::get_locales(), can_look)
-    })
+    };
+    offer_explorer(&mut start.settings);
+    host::run(start)
 }
+
+/// Read here and not in `start`, so that the tests stay away from the keys of the system.
+#[cfg(windows)]
+fn offer_explorer(settings: &mut oryn_ui::Settings) {
+    let chosen = explorer::state();
+    settings.explorer_menu = chosen.map(|chosen| chosen.menu);
+    settings.opens_folders = chosen.map(|chosen| chosen.opens);
+}
+
+#[cfg(not(windows))]
+fn offer_explorer(_: &mut oryn_ui::Settings) {}
 
 fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look: bool) -> Start {
     Start {
@@ -108,6 +125,8 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
             shortcuts: settings.toolbar_shortcuts,
             pane_paths: settings.path_bar_per_pane,
             folder_sizes: settings.auto_folder_sizes,
+            explorer_menu: None,
+            opens_folders: None,
         },
         set: Some(Box::new(set)),
         keep_keys: Some(Box::new(keep_keys)),
@@ -152,8 +171,22 @@ fn reader() -> Read {
 }
 
 fn set(setting: &Setting) -> Result<(), String> {
+    #[cfg(windows)]
+    match setting {
+        Setting::ExplorerMenu(on) => return explorer::set_menu(*on),
+        Setting::OpensFolders(on) => return explorer::set_opens(*on),
+        _ => {}
+    }
     let file = Settings::path().ok_or(tr!("There is no folder to keep it in"))?;
-    change_setting(&file, setting).map_err(|error| plain_error(&error.to_string()))
+    change_setting(&file, setting).map_err(|error| plain_error(&error.to_string()))?;
+    #[cfg(windows)]
+    if let Setting::Language(chosen) = setting {
+        chosen
+            .unwrap_or_else(|| Language::first_of(sys_locale::get_locales()))
+            .speak();
+        explorer::renew();
+    }
+    Ok(())
 }
 
 fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
@@ -205,6 +238,10 @@ fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
         Setting::Shortcuts(on) => Settings::save_toolbar_shortcuts(file, *on),
         Setting::PanePaths(on) => Settings::save_path_bar_per_pane(file, *on),
         Setting::FolderSizes(on) => Settings::save_auto_folder_sizes(file, *on),
+        // The system keeps these, not the file.
+        Setting::ExplorerMenu(_) | Setting::OpensFolders(_) => {
+            Err(io::ErrorKind::Unsupported.into())
+        }
     }
 }
 

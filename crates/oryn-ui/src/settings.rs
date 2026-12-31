@@ -31,6 +31,10 @@ pub struct Settings {
     pub shortcuts: bool,
     pub pane_paths: bool,
     pub folder_sizes: bool,
+    /// Whether the menu of folders in Explorer has Oryn. None where there is no Explorer.
+    pub explorer_menu: Option<bool>,
+    /// Whether Oryn is what opens folders in Explorer. None where there is no Explorer.
+    pub opens_folders: Option<bool>,
 }
 
 impl Settings {
@@ -81,6 +85,8 @@ impl Settings {
             Setting::Shortcuts(on) => self.shortcuts = *on,
             Setting::PanePaths(on) => self.pane_paths = *on,
             Setting::FolderSizes(on) => self.folder_sizes = *on,
+            Setting::ExplorerMenu(on) => self.explorer_menu = Some(*on),
+            Setting::OpensFolders(on) => self.opens_folders = Some(*on),
         }
     }
 
@@ -92,6 +98,8 @@ impl Settings {
             Turn::FolderSizes => Some(self.folder_sizes),
             Turn::CheckCopies => Some(self.check_copies),
             Turn::Group(group) => Some(self.shows(group)),
+            Turn::ExplorerMenu => self.explorer_menu,
+            Turn::OpensFolders => self.opens_folders,
         }
     }
 
@@ -104,6 +112,8 @@ impl Settings {
             Turn::FolderSizes => Setting::FolderSizes(on),
             Turn::CheckCopies => Setting::CheckCopies(on),
             Turn::Group(group) => Setting::Group(group, on),
+            Turn::ExplorerMenu => Setting::ExplorerMenu(on),
+            Turn::OpensFolders => Setting::OpensFolders(on),
         })
     }
 }
@@ -223,6 +233,8 @@ pub enum Setting {
     Shortcuts(bool),
     PanePaths(bool),
     FolderSizes(bool),
+    ExplorerMenu(bool),
+    OpensFolders(bool),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -233,4 +245,6 @@ pub(crate) enum Turn {
     FolderSizes,
     CheckCopies,
     Group(SideGroup),
+    ExplorerMenu,
+    OpensFolders,
 }

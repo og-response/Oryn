@@ -101,6 +101,15 @@ const KEYS_ABOUT: &str = later!("Which key does what.");
 const OWN: &str = later!("Your own commands");
 const OWN_ABOUT: &str = later!("Programs to start with the selected files.");
 
+const EXPLORER: &str = later!("Open in Oryn in Explorer");
+const EXPLORER_ABOUT: &str =
+    later!("In the menu of folders and drives. Windows 11 has it under Show more options.");
+
+const OPENS: &str = later!("Open folders with Oryn");
+const OPENS_ABOUT: &str = later!(
+    "A double click on a folder or a drive opens Oryn. Turning it off brings back what was before."
+);
+
 const GROUPS_ABOUT: &str = later!("In the sidebar.");
 
 const MENU: f32 = 200.;
@@ -358,20 +367,29 @@ impl SettingsPanel {
                 ]);
                 options
             }
-            Section::Programs => vec![
-                self.compare.el(kit),
-                self.editor.el(kit),
-                option(kit, translated(KEYS), translated(KEYS_ABOUT)).child(opens(
-                    kit,
-                    KEYS,
-                    Message::OpenShortcuts,
-                )),
-                option(kit, translated(OWN), translated(OWN_ABOUT)).child(opens(
-                    kit,
-                    OWN,
-                    Message::OpenOwnCommands,
-                )),
-            ],
+            Section::Programs => {
+                let mut options = vec![
+                    self.compare.el(kit),
+                    self.editor.el(kit),
+                    option(kit, translated(KEYS), translated(KEYS_ABOUT)).child(opens(
+                        kit,
+                        KEYS,
+                        Message::OpenShortcuts,
+                    )),
+                    option(kit, translated(OWN), translated(OWN_ABOUT)).child(opens(
+                        kit,
+                        OWN,
+                        Message::OpenOwnCommands,
+                    )),
+                ];
+                if settings.explorer_menu.is_some() {
+                    options.push(self.switch(kit, Turn::ExplorerMenu, EXPLORER, EXPLORER_ABOUT));
+                }
+                if settings.opens_folders.is_some() {
+                    options.push(self.switch(kit, Turn::OpensFolders, OPENS, OPENS_ABOUT));
+                }
+                options
+            }
             Section::Updates => vec![match settings.updates {
                 Some(_) => self.switch(kit, Turn::Updates, UPDATES, UPDATES_ON),
                 None => option(kit, translated(UPDATES), translated(NO_UPDATES)),
