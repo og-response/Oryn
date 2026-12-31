@@ -1,130 +1,22 @@
-use std::net::{TcpListener, TcpStream};
+mod common;
+
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use oryn_core::batch::Progress;
 use oryn_core::services::fs_transfer::sink::ProgressSink;
 use oryn_core::services::fs_transfer::OverwritePolicy;
 use oryn_core::services::remote::mount;
 use oryn_core::services::remote::ops;
-use oryn_core::services::remote::profile::{self, AuthMethod, RemoteProfile};
+use oryn_core::services::remote::profile::{self, RemoteProfile};
 use oryn_core::services::remote::session::RemoteSession;
 use oryn_core::services::remote::transfer;
 use oryn_core::vfs::{VfsRouter, VirtualFileSystem, CLOSED};
 use parking_lot::Mutex;
 
-struct Sshd {
-    child: Child,
-}
-
-impl Drop for Sshd {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
-fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
-}
-
-fn keygen(dir: &Path, name: &str) -> PathBuf {
-    let key = dir.join(name);
-    let status = Command::new("ssh-keygen")
-        .args(["-q", "-t", "ed25519", "-N", "", "-f"])
-        .arg(&key)
-        .status()
-        .unwrap();
-    assert!(status.success());
-    key
-}
-
-fn host_fingerprint(host_pub: &Path) -> String {
-    let out = Command::new("ssh-keygen")
-        .args(["-lf"])
-        .arg(host_pub)
-        .args(["-E", "sha256"])
-        .output()
-        .unwrap();
-    String::from_utf8_lossy(&out.stdout)
-        .split_whitespace()
-        .find_map(|t| t.strip_prefix("SHA256:"))
-        .unwrap()
-        .to_string()
-}
-
-fn start_sshd(dir: &Path) -> Option<(Sshd, RemoteProfile)> {
-    let sshd = Path::new("/usr/sbin/sshd");
-    if !sshd.exists() || Command::new("ssh-keygen").arg("-V").output().is_err() {
-        eprintln!("skipped: sshd or ssh-keygen is not available on this machine");
-        return None;
-    }
-    let host = keygen(dir, "host");
-    let user = keygen(dir, "user");
-    std::fs::copy(dir.join("user.pub"), dir.join("auth")).unwrap();
-    let port = free_port();
-    let config = dir.join("sshd_config");
-    std::fs::write(
-        &config,
-        format!(
-            "Port {port}\nListenAddress 127.0.0.1\nHostKey {}\nPidFile {}\nAuthorizedKeysFile {}\nStrictModes no\nUsePAM no\nPasswordAuthentication no\nSubsystem sftp internal-sftp\n",
-            host.display(),
-            dir.join("pid").display(),
-            dir.join("auth").display(),
-        ),
-    )
-    .unwrap();
-    let child = Command::new(sshd)
-        .arg("-D")
-        .arg("-f")
-        .arg(&config)
-        .arg("-E")
-        .arg(dir.join("sshd.log"))
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
-    let mut server = Sshd { child };
-    let started = Instant::now();
-    loop {
-        if TcpStream::connect(("127.0.0.1", port)).is_ok() {
-            break;
-        }
-        if started.elapsed() > Duration::from_secs(5)
-            || server.child.try_wait().ok().flatten().is_some()
-        {
-            eprintln!("skipped: sshd did not start within 5 seconds");
-            return None;
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
-    let username = String::from_utf8_lossy(&Command::new("id").arg("-un").output().unwrap().stdout)
-        .trim()
-        .to_string();
-    let profile = RemoteProfile {
-        id: "itest-server".into(),
-        name: "Test server".into(),
-        host: "127.0.0.1".into(),
-        port,
-        username,
-        auth_type: AuthMethod::Key,
-        key_path: Some(user.to_string_lossy().into_owned()),
-        expected_fingerprint: Some(format!(
-            "SHA256:{}",
-            host_fingerprint(&dir.join("host.pub"))
-        )),
-        ..RemoteProfile::default()
-    };
-    Some((server, profile))
-}
+use common::start_sshd;
 
 fn fixture(served: &Path) {
     std::fs::create_dir_all(served.join("nested/deep")).unwrap();
@@ -138,6 +30,9 @@ fn profiles_get_ids_and_a_mounted_server_folder_copies_out() {
     std::env::set_var("HOME", root.path().join("home"));
     std::env::set_var("ORYN_DATA_DIR", root.path().join("data"));
     profiles_get_ids_and_keep_them();
+    a_saved_key_goes_when_the_address_changes();
+    saved_servers_are_never_lost();
+    what_a_newer_oryn_saved_is_kept();
     mounted_server_folder_copies_out(root.path());
     browsing_and_copy_edge_cases(&root.path().join("browse"));
     upload_edge_cases(&root.path().join("upload-edges"));
@@ -410,6 +305,113 @@ fn profiles_get_ids_and_keep_them() {
     let read_only = profile::load_profiles().expect("loading must not fail when saving fails");
     assert!(!read_only[0].id.is_empty());
     set_mode(&path, 0o600);
+}
+
+fn a_saved_key_goes_when_the_address_changes() {
+    let mut server = RemoteProfile {
+        id: "pinned".into(),
+        host: "one.example".into(),
+        expected_fingerprint: Some("SHA256:abc".into()),
+        ..RemoteProfile::default()
+    };
+    let mut saved = |change: fn(&mut RemoteProfile)| {
+        change(&mut server);
+        let all = profile::save_profile(server.clone()).unwrap();
+        let saved = all.into_iter().find(|p| p.id == "pinned").unwrap();
+        saved.expected_fingerprint
+    };
+    assert!(saved(|_| {}).is_some());
+    assert!(saved(|p| p.expected_fingerprint = None).is_some());
+    let back = |p: &mut RemoteProfile| {
+        p.host = "two.example".into();
+        p.expected_fingerprint = Some("SHA256:abc".into());
+    };
+    assert!(saved(back).is_none());
+}
+
+/// Every way to save fails, and the file stays as it is.
+fn assert_not_saved_over(path: &Path) {
+    let before = std::fs::read(path).ok();
+    assert!(profile::load_profiles().is_err());
+    assert!(profile::save_profile(RemoteProfile::default()).is_err());
+    assert!(profile::delete_profile("pinned").is_err());
+    assert_eq!(std::fs::read(path).ok(), before);
+}
+
+fn saved_servers_are_never_lost() {
+    let path = profile::get_profiles_file_path().unwrap();
+    let whole = std::fs::read(&path).unwrap();
+    let bad = path.with_file_name("remote_profiles.json.bad");
+    std::fs::write(&bad, "an earlier one").unwrap();
+    // The second is what another Oryn that is saving right now may leave for a moment.
+    for damaged in [r#"[{"id":"a","name":"Box","password":"kept"#, "", "{}"] {
+        std::fs::write(&path, damaged).unwrap();
+        assert_not_saved_over(&path);
+    }
+    assert_eq!(std::fs::read_to_string(&bad).unwrap(), "an earlier one");
+    std::fs::remove_file(&bad).unwrap();
+    std::fs::write(&path, whole).unwrap();
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{symlink, PermissionsExt};
+        profile::save_profile(RemoteProfile::default()).unwrap();
+        let mode = |path: &Path| path.metadata().unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&path), 0o600, "only the user may read passwords");
+        set_mode(&path, 0o000);
+        if std::fs::read(&path).is_err() {
+            assert_not_saved_over(&path);
+        }
+        set_mode(&path, 0o600);
+
+        let real = path.with_file_name("linked.json");
+        std::fs::rename(&path, &real).unwrap();
+        symlink(&real, &path).unwrap();
+        let count = profile::load_profiles().unwrap().len();
+        profile::save_profile(RemoteProfile::default()).unwrap();
+        assert!(path.symlink_metadata().unwrap().is_symlink());
+        assert_eq!(profile::load_profiles().unwrap().len(), count + 1);
+        assert_eq!(mode(&real), 0o600);
+
+        let away = path.with_file_name("away.json");
+        std::fs::rename(&real, &away).unwrap();
+        assert_not_saved_over(&path);
+        assert!(path.symlink_metadata().unwrap().is_symlink());
+        assert!(!real.exists());
+        std::fs::remove_file(&path).unwrap();
+        std::fs::rename(&away, &path).unwrap();
+    }
+
+    let names: Vec<_> = std::fs::read_dir(path.parent().unwrap())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(names, ["remote_profiles.json"], "no other files are left");
+}
+
+fn what_a_newer_oryn_saved_is_kept() {
+    let path = profile::get_profiles_file_path().unwrap();
+    let nas = r#"{"id":"nas","protocol":"Smb","share": [1.50, "x"],"password":"kept"}"#;
+    let own = r#"{"id":"own","name":"Box","host":"h","port":22,"username":"u","auth_type":"Agent","password":"p","zeta":123456789012345678901234567890,"huge":1e999,"alpha":1.10,"ask":true}"#;
+    std::fs::write(&path, format!("[{nas},{own}]")).unwrap();
+    let mut listed = profile::load_profiles().unwrap();
+    assert_eq!(listed.len(), 1);
+    let mut server = listed.remove(0);
+    server.name = "renamed".into();
+    server.password = None;
+    assert_eq!(profile::save_profile(server).unwrap().len(), 1);
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains(nas), "{text}");
+    let unknown = r#""zeta":123456789012345678901234567890,"huge":1e999,"alpha":1.10,"ask":true"#;
+    assert!(text.contains(unknown), "{text}");
+    assert!(text.contains("renamed") && !text.contains("Box"), "{text}");
+    assert!(
+        !text.contains(r#""p""#),
+        "a password that is taken away goes"
+    );
+    assert!(profile::delete_profile("own").unwrap().is_empty());
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains(nas) && !text.contains("renamed"), "{text}");
 }
 
 #[cfg(unix)]

@@ -10,6 +10,8 @@ use crate::services::fs_vfs::DirListing;
 use crate::vfs::types::FileItem;
 
 const WHOLE_FILE: u64 = u64::MAX - 1;
+/// How deep work on a whole folder goes, as a server can show folders that never end.
+pub(crate) const MAX_DEPTH: usize = 64;
 
 pub struct RemoteEntry {
     pub path: PathBuf,
@@ -18,18 +20,24 @@ pub struct RemoteEntry {
     pub item: FileItem,
 }
 
-pub fn list_entries(session: &RemoteSession, remote_path: &str) -> Result<Vec<RemoteEntry>> {
+pub struct RemoteFolder {
+    pub entries: Vec<RemoteEntry>,
+    /// As in [`Listing`](super::session::Listing): what the server has besides `entries`.
+    pub left_out: Vec<String>,
+}
+
+pub fn list_entries(session: &RemoteSession, remote_path: &str) -> Result<RemoteFolder> {
     let norm_path = if remote_path.is_empty() {
         "/"
     } else {
         remote_path
     };
-    let entries = session
-        .read_dir(Path::new(norm_path))
+    let listing = session
+        .list(Path::new(norm_path))
         .with_context(|| format!("Failed to read remote directory: {}", norm_path))?;
 
-    let mut out = Vec::with_capacity(entries.len());
-    for (path, stat) in entries {
+    let mut out = Vec::with_capacity(listing.entries.len());
+    for (path, stat) in listing.entries {
         let filename = match path.file_name() {
             Some(name) => name.to_string_lossy().to_string(),
             None => continue,
@@ -61,7 +69,10 @@ pub fn list_entries(session: &RemoteSession, remote_path: &str) -> Result<Vec<Re
             },
         });
     }
-    Ok(out)
+    Ok(RemoteFolder {
+        entries: out,
+        left_out: listing.left_out,
+    })
 }
 
 pub fn sort_items(items: &mut [FileItem]) {
@@ -73,15 +84,15 @@ pub fn sort_items(items: &mut [FileItem]) {
 }
 
 pub fn list_dir(session: &RemoteSession, remote_path: &str) -> Result<DirListing> {
-    let mut file_items: Vec<FileItem> = list_entries(session, remote_path)?
-        .into_iter()
-        .map(|entry| entry.item)
-        .collect();
+    let folder = list_entries(session, remote_path)?;
+    let mut file_items: Vec<FileItem> =
+        folder.entries.into_iter().map(|entry| entry.item).collect();
     sort_items(&mut file_items);
 
     Ok(DirListing {
         ok: true,
         items: file_items,
+        left_out: folder.left_out,
     })
 }
 
@@ -102,25 +113,42 @@ pub fn delete_file(session: &RemoteSession, remote_path: &str) -> Result<()> {
 }
 
 pub fn delete_dir_recursive(session: &RemoteSession, remote_path: &str) -> Result<()> {
+    delete_dir(session, remote_path, 0)
+}
+
+fn delete_dir(session: &RemoteSession, remote_path: &str, depth: usize) -> Result<()> {
+    if depth > MAX_DEPTH {
+        bail!("{remote_path}: folders are nested too deep");
+    }
     let path = Path::new(remote_path);
-    if let Ok(entries) = session.read_dir(path) {
-        for (sub_path, stat) in entries {
+    let mut inside = None;
+    if let Ok(listing) = session.list(path) {
+        if !listing.left_out.is_empty() {
+            bail!(
+                "{remote_path} has files that Oryn cannot work with, so nothing in it was deleted: {:?}",
+                listing.left_out
+            );
+        }
+        for (sub_path, stat) in listing.entries {
             let fname = sub_path.file_name().unwrap_or_default().to_string_lossy();
             if fname == "." || fname == ".." {
                 continue;
             }
-            let sub_path_str = sub_path.to_string_lossy().to_string();
+            let sub_path_str = super::ftp::text(&sub_path);
             if stat.is_dir {
-                let _ = delete_dir_recursive(session, &sub_path_str);
+                if let Err(e) = delete_dir(session, &sub_path_str, depth + 1) {
+                    inside.get_or_insert(e);
+                }
             } else {
                 let _ = session.unlink(&sub_path);
             }
         }
     }
-    session
-        .rmdir(path)
-        .with_context(|| format!("Failed to remove remote directory: {}", remote_path))?;
-    Ok(())
+    // What stayed inside says more than that the folder is not empty.
+    session.rmdir(path).map_err(|e| {
+        let what = format!("Failed to remove remote directory: {remote_path}");
+        inside.unwrap_or_else(|| e.context(what))
+    })
 }
 
 pub fn download_file(

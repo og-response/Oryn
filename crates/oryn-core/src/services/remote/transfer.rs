@@ -86,6 +86,7 @@ pub fn conflicts(id: &str, dir: &str, names: &[String]) -> Result<Vec<String>> {
     let session = mount::session(id).ok_or_else(|| anyhow!(CLOSED))?;
     let guard = session.lock();
     let existing: HashSet<String> = ops::list_entries(&guard, dir)?
+        .entries
         .into_iter()
         .map(|entry| entry.item.base)
         .collect();
@@ -100,6 +101,7 @@ pub fn clashes(id: &str, dir: &str, sources: &[PathBuf]) -> Result<Vec<Clash>> {
     let session = mount::session(id).ok_or_else(|| anyhow!(CLOSED))?;
     let guard = session.lock();
     let existing: HashMap<String, Facts> = ops::list_entries(&guard, dir)?
+        .entries
         .into_iter()
         .map(|entry| {
             let facts = Facts {
@@ -204,7 +206,7 @@ pub fn remove(id: &str, paths: &[String]) -> Vec<(String, String)> {
             Err(err) => Err(err),
         };
         if let Err(err) = result {
-            failed.push((path.clone(), err.to_string()));
+            failed.push((path.clone(), format!("{err:#}")));
         }
     }
     failed
@@ -213,8 +215,9 @@ pub fn remove(id: &str, paths: &[String]) -> Vec<(String, String)> {
 impl Uploader<'_> {
     fn list(&self, dir: &str) -> Result<Names, String> {
         let session = self.session.lock();
-        let entries = ops::list_entries(&session, dir).map_err(|e| e.to_string())?;
-        Ok(entries
+        let folder = ops::list_entries(&session, dir).map_err(|e| e.to_string())?;
+        Ok(folder
+            .entries
             .into_iter()
             .map(|entry| (entry.item.base, (entry.item.is_dir, entry.modified)))
             .collect())

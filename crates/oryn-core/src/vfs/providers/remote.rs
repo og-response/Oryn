@@ -6,14 +6,13 @@ use std::sync::Arc;
 
 use crate::fs_safe::SafeRoot;
 use crate::services::remote::mount;
-use crate::services::remote::ops;
+use crate::services::remote::ops::{self, MAX_DEPTH};
 use crate::services::remote::session::{RemoteSession, RemoteStat};
 use crate::vfs::types::{ArchiveEntry, FileItem, VirtualFileSystem};
 
 pub const CLOSED: &str =
     "The connection to this server was closed. Open it again from the SFTP tool.";
 
-const MAX_DEPTH: usize = 64;
 const WHOLE_FILE: u64 = u64::MAX - 1;
 const LIBSSH2_FX_NO_SUCH_FILE: i32 = 2;
 
@@ -63,14 +62,18 @@ impl Walk<'_> {
                 .push(format!("{prefix}: folders are nested too deep"));
             return;
         }
-        let entries = match session.read_dir(dir) {
-            Ok(entries) => entries,
+        let listing = match session.list(dir) {
+            Ok(listing) => listing,
             Err(e) => {
                 self.failures.push(format!("{prefix}: {e}"));
                 return;
             }
         };
-        let named = entries.into_iter().filter_map(|(path, stat)| {
+        for name in &listing.left_out {
+            self.failures
+                .push(format!("{prefix}: Oryn cannot work with {name:?}"));
+        }
+        let named = listing.entries.into_iter().filter_map(|(path, stat)| {
             let name = path.file_name()?.to_string_lossy().into_owned();
             Some((path, stat, name))
         });
@@ -183,7 +186,7 @@ impl VirtualFileSystem for RemoteProvider {
         let session = mounted(&id)?;
         let guard = session.lock();
         let mut items = Vec::new();
-        for entry in ops::list_entries(&guard, &dir)? {
+        for entry in ops::list_entries(&guard, &dir)?.entries {
             let mut item = entry.item;
             if entry.link {
                 let Ok(target) = guard.stat(&entry.path) else {
