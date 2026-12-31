@@ -1,0 +1,436 @@
+use organza_files::SortKey;
+use oryn_words::{later, translated};
+
+use crate::icons::Glyph;
+use crate::message::Message;
+use crate::system::{MAC, WINDOWS};
+use crate::view::Mode;
+
+pub(crate) struct Command {
+    pub id: &'static str,
+    name: &'static str,
+    pub glyph: Glyph,
+    pub keys: &'static [&'static str],
+    pub message: fn() -> Message,
+}
+
+impl Command {
+    pub fn name(&self) -> &'static str {
+        translated(self.name)
+    }
+
+    pub fn english(&self) -> &'static str {
+        self.name
+    }
+}
+
+const fn command(
+    id: &'static str,
+    name: &'static str,
+    glyph: Glyph,
+    keys: &'static [&'static str],
+    message: fn() -> Message,
+) -> Command {
+    Command {
+        id,
+        name,
+        glyph,
+        keys,
+        message,
+    }
+}
+
+const fn by_system<T: Copy>(mac: T, other: T) -> T {
+    if MAC { mac } else { other }
+}
+
+pub(crate) const COMMANDS: &[Command] = &[
+    command(
+        "OpenEntry",
+        later!("Open"),
+        Glyph::Open,
+        &["enter", "cmd-down", "cmd-o"],
+        || Message::Open,
+    ),
+    command(
+        "QuickLook",
+        later!("Quick View"),
+        Glyph::Eye,
+        &["f3", "cmd-y"],
+        || Message::QuickView,
+    ),
+    command(
+        "ShowInFolder",
+        later!("Show in Folder"),
+        Glyph::Folder,
+        &[],
+        || Message::ShowInFolder,
+    ),
+    command("CopyItems", later!("Copy"), Glyph::Copy, &["cmd-c"], || {
+        Message::Copy { moves: false }
+    }),
+    command(
+        "CutItems",
+        later!("Cut"),
+        Glyph::Cut,
+        by_system(&[], &["cmd-x"]),
+        || Message::Copy { moves: true },
+    ),
+    command(
+        "PasteItems",
+        later!("Paste"),
+        Glyph::Paste,
+        &["cmd-v"],
+        || Message::Paste { moves: false },
+    ),
+    command(
+        "MoveItemsHere",
+        later!("Move here what was copied"),
+        Glyph::Paste,
+        &["cmd-alt-v"],
+        || Message::Paste { moves: true },
+    ),
+    command(
+        "CopyToOther",
+        later!("Copy to…"),
+        Glyph::Copy,
+        &["f5"],
+        || Message::Send { moves: false },
+    ),
+    command(
+        "MoveToOther",
+        later!("Move to…"),
+        Glyph::Forward,
+        &["f6"],
+        || Message::Send { moves: true },
+    ),
+    command(
+        "RenameItem",
+        later!("Rename"),
+        Glyph::Pencil,
+        &["f2"],
+        || Message::Rename,
+    ),
+    command(
+        "NewFolder",
+        later!("New folder"),
+        Glyph::Plus,
+        &["f7", "cmd-shift-n"],
+        || Message::NewFolder,
+    ),
+    command(
+        "DeleteItems",
+        if WINDOWS {
+            later!("Move to Recycle Bin")
+        } else {
+            later!("Move to Trash")
+        },
+        Glyph::Trash,
+        by_system(&["f8", "cmd-backspace"], &["f8", "delete", "cmd-backspace"]),
+        || Message::Trash,
+    ),
+    command(
+        "DeletePermanently",
+        later!("Delete permanently…"),
+        Glyph::Close,
+        by_system(
+            &["cmd-alt-backspace", "shift-f8"],
+            &["shift-delete", "shift-f8"],
+        ),
+        || Message::Delete,
+    ),
+    command(
+        "ExtractHere",
+        later!("Extract here"),
+        Glyph::Archive,
+        &[],
+        || Message::Extract,
+    ),
+    command(
+        "CompressZip",
+        later!("Compress"),
+        Glyph::Archive,
+        &[],
+        || Message::Compress,
+    ),
+    command(
+        "CompressAs",
+        later!("Compress as…"),
+        Glyph::Archive,
+        &[],
+        || Message::CompressAs,
+    ),
+    command(
+        "CompareFiles",
+        later!("Compare files"),
+        Glyph::Panes,
+        &[],
+        || Message::CompareFiles,
+    ),
+    command(
+        "ShowChecksums",
+        later!("Checksums…"),
+        Glyph::Check,
+        &["cmd-shift-k"],
+        || Message::Checksums,
+    ),
+    command("ShowTags", later!("Tags…"), Glyph::Tag, &[], || {
+        Message::ChooseTags
+    }),
+    command(
+        "ShowProperties",
+        later!("Properties"),
+        Glyph::Info,
+        by_system(&["cmd-i"], &["alt-enter", "cmd-i"]),
+        || Message::Properties,
+    ),
+    command("Undo", later!("Undo"), Glyph::Undo, &["cmd-z"], || {
+        Message::Undo
+    }),
+    command(
+        "MarkAll",
+        later!("Select all"),
+        Glyph::Check,
+        &["cmd-a"],
+        || Message::SelectAll,
+    ),
+    command(
+        "ClearSelection",
+        later!("Select nothing"),
+        Glyph::Dash,
+        &[],
+        || Message::ClearSelection,
+    ),
+    command(
+        "GoBack",
+        later!("Back"),
+        Glyph::Back,
+        by_system(&["cmd-[", "cmd-left"], &["alt-left", "cmd-[", "cmd-left"]),
+        || Message::Back,
+    ),
+    command(
+        "GoForward",
+        later!("Forward"),
+        Glyph::Forward,
+        by_system(
+            &["cmd-]", "cmd-right"],
+            &["alt-right", "cmd-]", "cmd-right"],
+        ),
+        || Message::Forward,
+    ),
+    command(
+        "GoParent",
+        later!("Parent folder"),
+        Glyph::Folder,
+        by_system(&["cmd-up"], &["backspace", "alt-up", "cmd-up"]),
+        || Message::Up,
+    ),
+    command(
+        "GoToPath",
+        later!("Go to a path…"),
+        Glyph::Folder,
+        &["cmd-l"],
+        || Message::TypePath,
+    ),
+    command(
+        "JumpToFolder",
+        later!("Go to a folder that you use often"),
+        Glyph::Folder,
+        &["cmd-j"],
+        || Message::OpenPalette { folders: true },
+    ),
+    command(
+        "FocusSearch",
+        later!("Search in this folder"),
+        Glyph::Search,
+        &["cmd-f"],
+        || Message::FocusFilter,
+    ),
+    command(
+        "ShowSearch",
+        later!("Search in all folders below…"),
+        Glyph::Search,
+        &["cmd-shift-f"],
+        || Message::OpenSearch,
+    ),
+    command(
+        "StopSearch",
+        later!("Stop the search"),
+        Glyph::Stop,
+        &[],
+        || Message::StopSearch,
+    ),
+    command(
+        "ShowDuplicates",
+        later!("Find duplicates…"),
+        Glyph::Copy,
+        &["cmd-shift-u"],
+        || Message::FindDuplicates,
+    ),
+    command(
+        "ShowEmptyFolders",
+        later!("Find empty folders…"),
+        Glyph::Folder,
+        &[],
+        || Message::FindEmptyFolders,
+    ),
+    command(
+        "ViewList",
+        later!("Show as a list"),
+        Glyph::List,
+        &["cmd-1"],
+        || Message::Show(Mode::List),
+    ),
+    command(
+        "ViewGrid",
+        later!("Show as a grid"),
+        Glyph::Grid,
+        &["cmd-2"],
+        || Message::Show(Mode::Grid),
+    ),
+    command(
+        "ViewColumns",
+        later!("Show as columns"),
+        Glyph::Columns,
+        &["cmd-3"],
+        || Message::Show(Mode::Columns),
+    ),
+    command(
+        "SortByName",
+        later!("Sort by name"),
+        Glyph::Sort,
+        &[],
+        || Message::Sort(SortKey::Name),
+    ),
+    command(
+        "SortByDate",
+        later!("Sort by date"),
+        Glyph::Sort,
+        &[],
+        || Message::Sort(SortKey::Modified),
+    ),
+    command(
+        "SortBySize",
+        later!("Sort by size"),
+        Glyph::Sort,
+        &[],
+        || Message::Sort(SortKey::Size),
+    ),
+    command(
+        "ToggleHidden",
+        later!("Show or hide hidden files"),
+        Glyph::Eye,
+        by_system(&["cmd-shift-."], &["cmd-h"]),
+        || Message::ToggleHidden,
+    ),
+    command("NewTab", later!("New tab"), Glyph::Plus, &["cmd-t"], || {
+        Message::NewTab
+    }),
+    command(
+        "CloseTab",
+        later!("Close this tab"),
+        Glyph::Close,
+        &["cmd-w"],
+        || Message::CloseThisTab,
+    ),
+    command(
+        "TogglePanes",
+        later!("Two panes or one"),
+        Glyph::Panes,
+        &["cmd-\\"],
+        || Message::TogglePanes,
+    ),
+    command(
+        "SwitchPane",
+        later!("Go to the other pane"),
+        Glyph::Panes,
+        &[],
+        || Message::SwitchPane,
+    ),
+    command(
+        "ToggleTerminal",
+        later!("Open or close the terminal"),
+        Glyph::Terminal,
+        by_system(&["ctrl-`", "f9"], &["cmd-`", "f9"]),
+        || Message::ToggleTerminal,
+    ),
+    command(
+        "ToggleSidebar",
+        later!("Show or hide the sidebar"),
+        Glyph::Sidebar,
+        &["cmd-b"],
+        || Message::ToggleSidebar,
+    ),
+    command(
+        "TogglePreviewPanel",
+        later!("Show or hide the details"),
+        Glyph::Details,
+        &[],
+        || Message::ToggleDetails,
+    ),
+    command(
+        "AddFavorite",
+        later!("Add to Favourites, or remove"),
+        Glyph::Star,
+        &["cmd-d"],
+        || Message::ToggleFavourite(None),
+    ),
+    command(
+        "OpenSettings",
+        later!("Settings"),
+        Glyph::Settings,
+        &["cmd-,"],
+        || Message::OpenSettings,
+    ),
+    command(
+        "OpenShortcuts",
+        later!("Keyboard shortcuts"),
+        Glyph::Keyboard,
+        &[],
+        || Message::OpenShortcuts,
+    ),
+    command(
+        "OpenOwnCommands",
+        later!("Your own commands"),
+        Glyph::Run,
+        &[],
+        || Message::OpenOwnCommands,
+    ),
+    command(
+        "ClearFolderHistory",
+        later!("Forget the folders that you use often"),
+        Glyph::Close,
+        &[],
+        || Message::ForgetFolders,
+    ),
+    command(
+        "OpenPalette",
+        later!("All commands"),
+        Glyph::Command,
+        &["cmd-p", "cmd-shift-p"],
+        || Message::OpenPalette { folders: false },
+    ),
+];
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use organza::Key;
+
+    use super::*;
+
+    #[test]
+    fn every_command_has_a_name_an_id_and_keys_of_its_own() {
+        let (mut ids, mut names, mut keys) = (HashSet::new(), HashSet::new(), HashSet::new());
+        for command in COMMANDS {
+            assert!(ids.insert(command.id), "{}", command.id);
+            assert!(names.insert(command.english()), "{}", command.english());
+            for key in command.keys {
+                let read = key.parse::<Key>().map(|key| key.to_string());
+                let read = read.expect("a key");
+                assert!(keys.insert(read), "{key} of {}", command.id);
+            }
+        }
+    }
+}

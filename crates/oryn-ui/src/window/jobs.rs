@@ -205,6 +205,9 @@ impl Window {
     /// Closes all dialogs and does nothing of what they are for.
     pub(super) fn cancel_all(&mut self, ui: &mut Ui) {
         self.close_quit(ui);
+        if let Some(dialog) = &mut self.jobs.dialog {
+            dialog.goes_back(ui);
+        }
         self.cancel(ui);
     }
 
@@ -212,6 +215,11 @@ impl Window {
     pub(super) fn cancel(&mut self, ui: &mut Ui) {
         if self.close_quit(ui) {
             return self.ask_next(ui);
+        }
+        if let Some(dialog) = &mut self.jobs.dialog
+            && dialog.goes_back(ui)
+        {
+            return;
         }
         if let Some(Dialog::Clash(_)) = self.close_dialog(ui) {
             self.jobs.asked.push_back(Work::Settle(None));
@@ -257,6 +265,9 @@ impl Window {
             }
             Message::ShowInFolder => return self.show_in_folder(ui),
             Message::OpenSearch => return self.ask_what(ui),
+            Message::Run(name) => return self.run(ui, name),
+            Message::StopProgram(number) => Work::StopRun(number),
+            Message::ForgetFolders => Work::ForgetFolders,
             Message::NewFolder => return self.name_folder(ui),
             Message::Rename => return self.rename_selected(ui),
             Message::Copy { moves } if some => {
@@ -528,6 +539,7 @@ impl Window {
         // The user may have cancelled it or typed something else before it.
         self.hear(ui);
         self.found_path(ui, ticket, &found);
+        self.found_in_palette(ui, ticket, &found);
         if let Some(Dialog::Send(dialog)) = &mut self.jobs.dialog
             && let Some(work) = dialog.found(ui, ticket, found)
         {
@@ -579,6 +591,16 @@ impl Window {
             (Some(Dialog::Properties(dialog)), Message::Retype) => {
                 dialog.change(ui, RightsPart::retype);
             }
+            (Some(Dialog::Shortcuts(dialog)), Message::Retype) => dialog.filter(ui),
+            (Some(Dialog::Shortcuts(dialog)), Message::Shortcut(edit)) => {
+                let changes = dialog.edit(ui, edit);
+                self.set_keys(changes);
+            }
+            (Some(Dialog::Programs(dialog)), Message::Retype) => dialog.retype(ui),
+            (Some(Dialog::Programs(dialog)), Message::Program(edit)) => {
+                let work = dialog.edit(ui, edit);
+                self.jobs.asked.extend(work);
+            }
             _ => {}
         }
     }
@@ -602,6 +624,17 @@ impl Window {
                 return self.jobs.asked.extend(work);
             }
             Some(Dialog::Properties(dialog)) => dialog.work(),
+            Some(Dialog::Shortcuts(dialog)) => {
+                if let Some(changes) = dialog.take(ui) {
+                    return self.set_keys(changes);
+                }
+                Ok(None)
+            }
+            Some(Dialog::Programs(dialog)) => match dialog.work(ui) {
+                Ok(Some(work)) => return self.jobs.asked.push_back(work),
+                Ok(None) => Ok(None),
+                Err(()) => return,
+            },
             Some(Dialog::Troubles(_)) => Ok(None),
             // It stays open until the host says that it can be done.
             Some(Dialog::Search(dialog)) => {

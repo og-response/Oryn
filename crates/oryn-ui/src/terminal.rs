@@ -3,7 +3,7 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use organza::style::{Dimension, Display};
-use organza::{El, NodeId, Role, Slot, Ui, div};
+use organza::{El, Key, NodeId, Role, Slot, Ui, div};
 use oryn_words::tr;
 
 use crate::kit::{Kit, at, show};
@@ -35,6 +35,7 @@ pub type Ended = Box<dyn Fn(&mut Ui, Option<String>)>;
 pub struct Order<'a> {
     pub folder: Option<&'a Path>,
     pub theme: organza_widgets::Theme,
+    pub closes: Box<dyn Fn(&Key) -> bool>,
     pub close: Box<dyn Fn(&mut Ui)>,
     pub ended: Ended,
 }
@@ -91,6 +92,7 @@ impl Drawer {
         let Some(shells) = &self.shells else { return };
         if self.shell.is_none() {
             let (close, ended) = (kit.inbox.clone(), kit.inbox.clone());
+            let keys = kit.keys.clone();
             let shell = shells.start(Order {
                 folder: folder.map(Path::new),
                 theme: organza_widgets::Theme {
@@ -99,6 +101,7 @@ impl Drawer {
                     radius: 0.,
                     ..kit.widgets.clone()
                 },
+                closes: Box::new(move |key| keys.message(key) == Some(Message::ToggleTerminal)),
                 close: Box::new(move |ui| close.send(ui, Message::ToggleTerminal)),
                 ended: Box::new(move |ui, why| ended.send(ui, Message::TerminalEnded(why))),
             });

@@ -123,7 +123,6 @@ impl Frecency {
         let mut hits: Vec<(f64, &Entry)> = self
             .entries
             .iter()
-            .filter(|e| e.path.is_dir())
             .filter_map(|e| {
                 let quality = if text.is_empty() {
                     1
@@ -134,9 +133,11 @@ impl Frecency {
             })
             .collect();
         hits.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.path.cmp(&b.1.path)));
-        hits.into_iter()
+        let paths = hits.into_iter().map(|(_, e)| &e.path);
+        paths
+            .filter(|path| path.is_dir())
             .take(limit)
-            .map(|(_, e)| e.path.clone())
+            .cloned()
             .collect()
     }
 

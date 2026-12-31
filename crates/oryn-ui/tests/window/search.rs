@@ -642,8 +642,11 @@ pub fn is_harmless(work: &Work) -> bool {
             |file| matches!(file, Place::Inside { parent, .. } if parent.starts_with("/home/")),
         ),
         Work::Search { .. } | Work::FindComparers | Work::Set(_) => true,
+        Work::FindOften { .. } | Work::ForgetFolders | Work::SetKeys(_) => true,
+        Work::PutCommand { .. } | Work::DropCommand(_) | Work::StopRun(_) => true,
         Work::Update | Work::Quit | Work::Stop => true,
-        Work::Copy { .. }
+        Work::Run { .. }
+        | Work::Copy { .. }
         | Work::Paste { .. }
         | Work::Put { .. }
         | Work::ChooseFolder { .. }

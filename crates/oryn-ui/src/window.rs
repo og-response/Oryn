@@ -3,6 +3,7 @@
 
 mod carry;
 mod columns;
+mod commands;
 mod jobs;
 mod pane;
 mod path;
@@ -33,9 +34,12 @@ use crate::kind::{archive_stem, is_app, is_picture};
 use crate::kit::{Kit, at, page};
 use crate::menus;
 use crate::message::{Inbox, Message, Step, for_key};
+use crate::palette::Palette;
 use crate::panels::ViewPanel;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
+use crate::programs::OwnCommand;
 use crate::settings::{Comparer, Setting, Settings, SettingsPanel, ToolbarPlace};
+use crate::shortcuts::Keymap;
 use crate::sidebar::{self, PlaceGroup, Sidebar};
 use crate::status::Status;
 use crate::system::{MAC, folded};
@@ -77,6 +81,8 @@ pub struct ListRequest {
     pub place: Place,
     /// Whether the folder is listed again only because it changed.
     pub again: bool,
+    /// Whether it is for a column beside the open folder.
+    pub beside: bool,
 }
 
 /// The folders that the host is still to list.
@@ -85,6 +91,7 @@ struct Lists {
     /// The number of the last listing or picture asked for.
     ticket: u32,
     waiting: VecDeque<ListRequest>,
+    entered: VecDeque<String>,
 }
 
 impl Lists {
@@ -97,6 +104,7 @@ impl Lists {
             ticket: self.ticket,
             place,
             again: false,
+            beside: false,
         });
     }
 
@@ -106,6 +114,7 @@ impl Lists {
             ticket: self.ticket,
             place,
             again,
+            beside: true,
         });
         self.ticket
     }
@@ -152,6 +161,9 @@ pub struct Window {
     jobs: Jobs,
     carry: Carry,
     quick: Option<Quick>,
+    palette: Option<Palette>,
+    programs: Vec<OwnCommand>,
+    running: Vec<(u64, String)>,
     drawer: Drawer,
     /// The size of the window at the last frame, and its pixels for a point.
     size: Size,
@@ -375,6 +387,7 @@ impl Window {
             view.theme,
             icons.clone(),
             inbox.clone(),
+            Keymap::default(),
             Captions::new(bar, ui.window_maximized()),
         );
         let settings = Settings::default();
@@ -403,6 +416,9 @@ impl Window {
             jobs: Jobs::default(),
             carry: Carry::default(),
             quick: None,
+            palette: None,
+            programs: Vec::new(),
+            running: Vec::new(),
             drawer,
             size: ui.viewport(),
             scale: ui.scale(),
@@ -503,6 +519,7 @@ impl Window {
         self.close_tags(ui);
         self.close_settings(ui);
         self.close_quick(ui);
+        self.close_palette(ui);
         self.cancel_all(ui);
         self.close_path(ui);
         self.pane.leave_tab(ui);
@@ -516,7 +533,13 @@ impl Window {
         if let Some(root) = self.parts.root {
             ui.remove(root);
         }
-        let kit = Kit::new(view.theme, self.icons.clone(), self.inbox.clone(), captions);
+        let kit = Kit::new(
+            view.theme,
+            self.icons.clone(),
+            self.inbox.clone(),
+            self.parts.kit.keys.clone(),
+            captions,
+        );
         let beside = self.fits_beside();
         self.parts = Parts::mount(ui, kit, &self.places, &beside, &mut self.drawer);
         self.drawer.come_back(ui);
@@ -577,6 +600,12 @@ impl Window {
     /// The next folder to list.
     pub fn next_list(&mut self) -> Option<ListRequest> {
         self.lists.waiting.pop_front()
+    }
+
+    /// The next folder that the user went to and that is not listed for it, as its
+    /// column has it already.
+    pub fn next_entered(&mut self) -> Option<String> {
+        self.lists.entered.pop_front()
     }
 
     /// The next picture to make. Ask only when there is room to make it: what
@@ -911,7 +940,7 @@ impl Window {
             Message::ToggleFavourite(folder) => self.toggle_favourite(ui, folder),
             Message::PlaceMenu { path, at } => {
                 let kit = &self.parts.kit;
-                kit.menus.open_menu(ui, at, menus::place(&kit.inbox, path));
+                kit.menus.open_menu(ui, at, menus::place(kit, path));
             }
             Message::ToggleViewPanel => {
                 let button = self.parts.header.tools.view_anchor();
@@ -963,6 +992,14 @@ impl Window {
                     let with = Comparer::Command(command);
                     self.jobs.ask(Work::Set(Setting::Compare(with)));
                 }
+            }
+            Message::OpenPalette { folders } => self.open_palette(ui, folders),
+            Message::InPalette(message) => self.in_palette(ui, message),
+            Message::OpenShortcuts => self.open_shortcuts(ui),
+            Message::OpenOwnCommands => self.open_programs(ui),
+            Message::ChooseTags => {
+                let files = ui.bounds(self.pane.files.root()).unwrap_or_default();
+                self.open_tags(ui, files.center());
             }
             Message::Speak(language) => self.jobs.ask(Work::Set(Setting::Language(language))),
             Message::PlaceToolbar(toolbar) => {
@@ -1105,21 +1142,21 @@ impl Window {
         let favourite = |place: &Place| self.favourite(place).is_some();
         let count = open.selection.count();
         let menu = if open.is_results() && count > 0 {
-            menus::results(&kit.inbox, folder.as_ref().map(favourite), count == 1)
+            menus::results(kit, folder.as_ref().map(favourite), count == 1)
         } else if open.is_results() {
-            menus::beside_results(&kit.inbox)
+            menus::beside_results(kit)
         } else if open.archive.is_some() && count > 0 {
-            menus::packed(&kit.inbox)
+            menus::packed(kit)
         } else if count > 0 {
             let two = self.two_files().is_some();
             let tags = (!self.tags.list().is_empty()).then_some(at);
             let folder = folder.as_ref().map(favourite);
-            menus::files(&kit.inbox, folder, two, jobs::are_archives(open), tags)
+            menus::files(kit, folder, two, jobs::are_archives(open), tags)
         } else {
             let favourite = open
                 .takes_files()
                 .then(|| favourite(&Place::At(open.path().into())));
-            menus::folder(&kit.inbox, favourite, self.pane.view.hidden)
+            menus::folder(kit, favourite, self.pane.view.hidden)
         };
         kit.menus.open_menu(ui, at, menu);
     }
@@ -1156,6 +1193,7 @@ impl Window {
     }
 
     fn close_overlays(&mut self, ui: &mut Ui) {
+        self.close_palette(ui);
         self.close_panel(ui);
         self.close_tags(ui);
         self.close_settings(ui);
@@ -1590,9 +1628,14 @@ impl App for Window {
     }
 
     fn key(&mut self, ui: &mut Ui, key: &Key) -> bool {
-        let Some(message) = for_key(key) else {
+        let Some(message) = for_key(&self.parts.kit.keys, key) else {
             return false;
         };
+        let plain = !(key.command || key.option || key.control);
+        let types = plain && (key.name.chars().count() == 1 || key.name == "space");
+        if types && ui.focused_input().is_some() {
+            return false;
+        }
         // A press before the key may have opened something.
         self.hear(ui);
         if message == Message::CloseThisTab && self.pane.tabs.len() == 1 {

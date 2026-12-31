@@ -19,12 +19,40 @@ Oryn looks and works the same on macOS 14 and newer, on Windows and on Linux. Th
 - Oryn opens the folder you had open last, or the one you start it with, and the other pane as it was, without its other tabs. A folder refreshes on its own when files change on the disk.
 - Hidden files stay out of sight until you press Ctrl+H, or choose Show in the View panel. They are fainter than the others then, and Oryn remembers the choice. Each of two panes has its own.
 - Oryn speaks English and Russian. It takes the language of the system, or the one you choose with Language in Settings, and changes at once. Counts, sizes and dates are written as the language does.
-- Settings opens with its button in the sidebar or with Ctrl+,. It has Language, Look for updates, Compare files with, Position and Show shortcuts for the toolbar, and Path bar in each pane. Each one works at once, without a restart. They are saved in the same `settings.json` as before, so what you chose in the old window still counts.
+- Settings opens with its button in the sidebar or with Ctrl+,. It has Language, Look for updates, Compare files with, Position and Show shortcuts for the toolbar, and Path bar in each pane, [Keyboard shortcuts and Your own commands](#commands-and-keys). Each one works at once, without a restart. They are saved in the same `settings.json` as before, so what you chose in the old window still counts.
 - Position puts the buttons of the toolbar at the top, in a row under the files, or in a column on the left or right of them. These are New, the view, Two panes and the side panel. The path and the search do not move with them, and nor do Back and Forward. In a column the buttons have an icon and no word, and the View panel opens beside it. The column needs some room, so the side panel, the second pane and the sidebar give way a little earlier.
 - Show shortcuts writes the keys of a command on its button: New, Two panes, Back and Forward. The view and the side panel have none. While all buttons are at the top, a narrow window has no room for the keys and leaves them out. It is off at first.
 - Path bar in each pane puts the path of each of two panes above its files, and the search takes the whole row at the top. A click on a folder opens it in the pane of that path, which gets active. So does a click on the empty part, which opens the field for a path there. Files can be dropped on the folders of both paths, but not on the path of results. A narrow pane leaves out the first folders of a path; the open one and the one it is in always stay. Tab passes the path of the pane that is not active, as it passes its files: go to that pane with Tab in the files, and then to its path with Shift+Tab. A screen reader hears "Path on the left" and "Path on the right". On a Mac these paths do not move the window; the row of the tabs does. With one pane, or in a window that is too narrow for two, the path is at the top as before. It is off at first.
 - On Windows and on a Mac the header is the title bar: its empty places move the window. On Windows the buttons of the window are at the right end of it, and a right click on an empty place, or Alt+Space, opens the menu of the window. On Linux the title bar is the one of your desktop.
 - It is dark or light, as the system is when Oryn starts.
+
+## Commands and keys
+
+Ctrl+P, or All commands in the sidebar, opens a field with every command that can be used now, each with its keys. Type some letters of a name to find it, go through the list with the arrows, and press Enter. Escape closes it.
+
+- A command that cannot be used now is not in the list, such as Paste in the results of a search, or Rename with nothing selected.
+- While the terminal has the keyboard, Ctrl+P goes to the shell. All commands in the sidebar opens the list then.
+- English names find a command in every language of Oryn.
+- A path takes you there, such as `~/Downloads` or the path of a file.
+- The folders that you open often are found by a part of their name or path. Ctrl+J lists them alone, with the ones that you use most at the top. Forget the folders that you use often empties that list.
+
+Keyboard shortcuts in Settings lists the keys of every command. Press the keys of one and then the new ones. When another command has them, Oryn says which one and asks before it takes them. The cross leaves a command without keys, the arrow beside it brings back its first ones, and Reset all does so for every command. A letter needs Ctrl or Alt with it, and the keys that move the cursor or quit Oryn cannot be taken.
+
+Your own commands in Settings start a program with the selected files. Give each one a name and a line such as `zip -r files.zip %s`. They are in the list of Ctrl+P, and can have keys like the others.
+
+| In the line | Stands for |
+| --- | --- |
+| `%f` | the file with the cursor |
+| `%s` | all selected files, each on its own |
+| `%d` | the open folder |
+| `%o` | the folder in the other pane |
+| `%%` | a percent sign |
+
+- The program runs in the open folder of the active pane. Put quotes around what has spaces in it. The files need none: a name with spaces or quotes arrives whole.
+- No shell reads the line, so `~`, `$HOME`, `*` and `|` have no meaning there.
+- The row at the bottom says when it is done, or why it failed. While it runs, Ctrl+P has a command that stops it. A program that still runs when you quit Oryn goes on.
+
+The keys, the commands and the folders are saved in the same `keymap.json`, `commands.json` and `frecency.json` as before, so what you set in the old window counts again. If `commands.json` is damaged, Oryn says so and keeps it as `commands.json.bad`.
 
 ## Columns
 
@@ -65,7 +93,7 @@ Ctrl+` or F9, or Terminal in the row at the bottom, opens a terminal under the f
 
 - It starts in the folder of the active pane, and goes along when you open another folder or go to the other pane. Oryn types the `cd` for that, but only while the shell waits for a command and you have not begun to type one. While a program runs, the shell stays where it is, also when the program has ended; it goes along with the next folder that you open.
 - bash, zsh, fish, ksh and PowerShell go along. Another shell works too, but stays in its folder. So does `dash`, and so does any shell for a folder whose name has a character that would press a key. For the results of a search, for tags and for what is in an archive the shell stays too.
-- All keys go to the shell while it has the keyboard, also F9 while a program runs in it. A click on the files takes the keyboard back, and so does X
+- All keys go to the shell while it has the keyboard, also F9 while a program runs in it. A click on the files takes the keyboard back, and so does Ctrl+Tab. Ctrl+` closes the terminal, also while a program runs in it. Both keys that open it can be changed in [Keyboard shortcuts](#commands-and-keys).
 - Ctrl+Shift+C copies what is selected and Ctrl+Shift+V pastes; on a Mac Cmd+C and Cmd+V. A shell that knows it, such as bash, zsh or fish, does not run several pasted lines before you press Enter.
 - What runs goes on while the terminal is closed. When the shell ends, for example with `exit`, the terminal closes, and the next one starts anew. Ctrl+Q (Cmd+Q on a Mac) asks first while a program runs in it, and a restart for an update waits. The X of the window does not ask yet, and the program ends with the window.
 - On Windows it needs Windows 10 version 1809 or newer, as Oryn itself does now.
@@ -151,6 +179,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, some tools (find and replace, Git, comparing folders, disk space and the rest), the command palette, all other settings, your own commands and keys, and making and changing tags. Quick View does not edit files yet.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP), encryption, changing files from the results of a search, saved searches, some tools (find and replace, Git, comparing folders, disk space and the rest), all other settings, and making and changing tags. Quick View does not edit files yet.
 
 Your settings, tags, favourites and saved servers stay on the disk.

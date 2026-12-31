@@ -1,0 +1,282 @@
+use organza::Ui;
+use oryn_words::tr;
+
+use super::{Window, jobs, selected_folder};
+use crate::commands::COMMANDS;
+use crate::dialog::Dialog;
+use crate::folder::{Place, Travel};
+use crate::icons::Glyph;
+use crate::message::Message;
+use crate::palette::{Entry, InPalette, Palette, Picked};
+use crate::programs::{OwnCommand, ProgramsDialog, RunAt};
+use crate::shortcuts::{ShortcutChange, Shortcuts};
+use crate::shortcuts_dialog::ShortcutsDialog;
+use crate::work::{FoundPath, Work};
+
+impl Window {
+    pub(super) fn can(&self, message: &Message) -> bool {
+        let (tab, open) = (self.pane.tab(), self.pane.open());
+        let results = open.is_results();
+        if open.archive.is_some() && !message.works_in_archive()
+            || results && message.changes_files()
+        {
+            return false;
+        }
+        let count = open.selection.count();
+        match message {
+            Message::Open
+            | Message::QuickView
+            | Message::Copy { .. }
+            | Message::Send { .. }
+            | Message::Rename
+            | Message::Compress
+            | Message::CompressAs
+            | Message::Trash
+            | Message::Delete
+            | Message::Properties
+            | Message::Checksums
+            | Message::ClearSelection => count > 0,
+            Message::ShowInFolder => results && count == 1,
+            Message::Paste { .. } | Message::NewFolder => jobs::can_change(open),
+            Message::Extract => jobs::are_archives(open),
+            Message::CompareFiles => self.two_files().is_some(),
+            Message::ChooseTags => count > 0 && !self.tags.list().is_empty(),
+            Message::SelectAll => !open.order.is_empty(),
+            Message::Back => tab.next(Travel::Back).is_some(),
+            Message::Forward => tab.next(Travel::Forward).is_some(),
+            Message::Up => open.trail.len() > if results { 0 } else { 1 },
+            Message::OpenSearch => open.is_folder() || results,
+            Message::StopSearch => self.searching().is_some(),
+            Message::ToggleHidden => !results,
+            Message::NewTab => !open.root().is_empty(),
+            Message::CloseThisTab => self.pane.tabs.len() > 1,
+            Message::TogglePanes => self.beside.two_fit,
+            Message::SwitchPane => self.other.as_ref().is_some_and(|other| other.shown),
+            Message::ToggleTerminal => self.drawer.is_offered(),
+            Message::ToggleSidebar => self.beside.sidebar_fit,
+            Message::ToggleDetails => self.beside.details_fit,
+            Message::ToggleFavourite(None) => open.is_folder() || selected_folder(open).is_some(),
+            Message::FindDuplicates | Message::FindEmptyFolders => {
+                open.is_here() && open.is_folder()
+            }
+            Message::Run(_) => open.is_folder(),
+            Message::OpenPalette { folders } => *folders,
+            _ => true,
+        }
+    }
+
+    fn entries(&self) -> Vec<Entry> {
+        let keys = &self.parts.kit.keys;
+        let commands = COMMANDS.iter().filter_map(|command| {
+            let message = (command.message)();
+            self.can(&message).then(|| Entry {
+                glyph: command.glyph,
+                name: command.name().into(),
+                english: command.english(),
+                note: String::new(),
+                key: keys.label(&message),
+                message,
+            })
+        });
+        let own = |glyph, name, note, message: Message| Entry {
+            glyph,
+            name,
+            english: "",
+            note,
+            key: keys.label(&message),
+            message,
+        };
+        let running = self.running.iter().map(|(number, name)| {
+            let name = tr!("Stop {name}", name = name);
+            own(
+                Glyph::Stop,
+                name,
+                String::new(),
+                Message::StopProgram(*number),
+            )
+        });
+        let programs = self.programs.iter().filter_map(|program| {
+            let message = Message::Run(program.name.clone());
+            let shown = self.can(&message);
+            shown.then(|| {
+                own(
+                    Glyph::Run,
+                    program.name.clone(),
+                    program.line.clone(),
+                    message,
+                )
+            })
+        });
+        running.chain(commands).chain(programs).collect()
+    }
+
+    pub(super) fn open_palette(&mut self, ui: &mut Ui, folders: bool) {
+        self.close_path(ui);
+        self.close_overlays(ui);
+        let entries = self.entries();
+        let palette = Palette::open(ui, &self.parts.kit, entries, folders);
+        self.palette = Some(palette);
+        self.ask_often(ui);
+    }
+
+    pub(super) fn close_palette(&mut self, ui: &mut Ui) {
+        if let Some(palette) = self.palette.take() {
+            ui.close_overlay(palette.node);
+        }
+    }
+
+    fn ask_often(&mut self, ui: &Ui) {
+        let palette = self.palette.as_mut();
+        if let Some(often) = palette.and_then(|palette| palette.next_often(ui)) {
+            self.jobs.ask(Work::FindOften {
+                query: often.query,
+                most: often.most,
+            });
+        }
+    }
+
+    /// Brings the answer to a [`Work::FindOften`]: the paths of the folders, the
+    /// one that fits best first.
+    pub fn found_often(&mut self, ui: &mut Ui, folders: Vec<String>) {
+        self.hear(ui);
+        if let Some(palette) = &mut self.palette {
+            let late = palette.show_often(ui, folders);
+            if late {
+                self.ask_often(ui);
+            }
+        }
+    }
+
+    pub(super) fn in_palette(&mut self, ui: &mut Ui, message: InPalette) {
+        let Some(palette) = &mut self.palette else {
+            return;
+        };
+        match message {
+            InPalette::Filter => {
+                palette.filter(ui);
+                self.ask_often(ui);
+            }
+            InPalette::Step(step) => palette.step(ui, step),
+            InPalette::Close => self.close_palette(ui),
+            InPalette::Pick(index) => match palette.pick(ui, index) {
+                Some(Picked::Do(message)) => {
+                    self.close_palette(ui);
+                    self.update(ui, message);
+                }
+                Some(Picked::Find(path)) => {
+                    self.jobs.ticket += 1;
+                    palette.looks = Some(self.jobs.ticket);
+                    self.jobs.ask(Work::FindFolder {
+                        ticket: self.jobs.ticket,
+                        path,
+                        opens: true,
+                    });
+                }
+                None => {}
+            },
+        }
+    }
+
+    pub(super) fn found_in_palette(
+        &mut self,
+        ui: &mut Ui,
+        ticket: u32,
+        found: &Result<FoundPath, String>,
+    ) {
+        let Some(palette) = &mut self.palette else {
+            return;
+        };
+        if palette.looks.take_if(|looks| *looks == ticket).is_none() {
+            return;
+        }
+        match found {
+            Ok(found) => {
+                self.close_palette(ui);
+                self.open_found(ui, found);
+            }
+            Err(why) => palette.tell(ui, why),
+        }
+    }
+
+    pub(super) fn open_shortcuts(&mut self, ui: &mut Ui) {
+        self.close_path(ui);
+        let dialog = ShortcutsDialog::open(ui, &self.parts.kit, &self.programs);
+        self.jobs.dialog = Some(Dialog::Shortcuts(dialog));
+    }
+
+    pub(super) fn open_programs(&mut self, ui: &mut Ui) {
+        self.close_path(ui);
+        let dialog = ProgramsDialog::open(ui, &self.parts.kit, self.programs.clone());
+        self.jobs.dialog = Some(Dialog::Programs(dialog));
+    }
+
+    pub(super) fn set_keys(&mut self, changes: Vec<ShortcutChange>) {
+        if !changes.is_empty() {
+            self.jobs.ask(Work::SetKeys(changes));
+        }
+    }
+
+    /// Has the window use these shortcuts, and says why the last change was not kept.
+    pub fn set_shortcuts(&mut self, ui: &mut Ui, saved: Shortcuts, trouble: Option<&str>) {
+        self.hear(ui);
+        if self.parts.kit.keys.set(saved) {
+            self.parts.sidebar.show_keys(ui);
+            self.parts.header.toolbar.show_keys(ui);
+            self.parts.header.tools.show_keys(ui);
+        }
+        if let Some(Dialog::Shortcuts(dialog)) = &mut self.jobs.dialog {
+            dialog.show(ui, trouble);
+        } else if let Some(why) = trouble {
+            self.say(ui, why);
+        }
+    }
+
+    /// Has the window offer these commands of the user, and says why the last
+    /// change was not kept.
+    pub fn set_own_commands(
+        &mut self,
+        ui: &mut Ui,
+        programs: Vec<OwnCommand>,
+        trouble: Option<&str>,
+    ) {
+        self.hear(ui);
+        self.programs = programs;
+        if let Some(Dialog::Programs(dialog)) = &mut self.jobs.dialog {
+            dialog.show(ui, &self.programs, trouble);
+        } else if let Some(why) = trouble {
+            self.say(ui, why);
+        }
+    }
+
+    pub(super) fn run(&mut self, ui: &mut Ui, name: String) {
+        let open = self.pane.open();
+        if !self.programs.iter().any(|program| program.name == name) {
+            self.jobs
+                .tell(tr!("There is no command “{name}” any more", name = name));
+            return self.show_status(ui);
+        }
+        if !open.is_folder() {
+            self.jobs.tell(tr!("Commands run in a folder").into());
+            return self.show_status(ui);
+        }
+        let cursor = self.pane.cursor().and_then(|index| open.order.get(index));
+        let file = cursor
+            .copied()
+            .filter(|&entry| open.selection.contains(entry));
+        let file = file.or_else(|| open.chosen().next());
+        let shown = self.other.as_ref().filter(|other| other.shown);
+        let other = shown.map(|other| other.open()).filter(|o| o.is_folder());
+        let at = RunAt {
+            folder: Place::At(open.path().into()).path(),
+            file: file.map(|entry| open.place_of(entry).path()),
+            selected: open.selected().paths(),
+            other: other.map(|other| other.path().into()),
+        };
+        self.jobs.ask(Work::Run { name, at });
+    }
+
+    /// Shows the programs of the user that run now, each with its number.
+    pub fn set_running(&mut self, running: Vec<(u64, String)>) {
+        self.running = running;
+    }
+}

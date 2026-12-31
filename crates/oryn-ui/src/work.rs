@@ -6,9 +6,11 @@ use std::path::{Path, PathBuf};
 use crate::folder::Place;
 use crate::format::items;
 use crate::pack::Packing;
+use crate::programs::{OwnCommand, RunAt};
 use crate::rights::Change;
 use crate::search::Search;
 use crate::settings::Setting;
+use crate::shortcuts::ShortcutChange;
 use crate::utility::{Spares, Sum};
 
 /// Files and folders of one folder, by their names. Those of more than one have
@@ -106,6 +108,38 @@ pub enum Work {
         ticket: u32,
         search: Search,
     },
+    /// Find the folders that the user goes to often and that fit the query. The
+    /// answer goes to [`Window::found_often`].
+    ///
+    /// [`Window::found_often`]: crate::Window::found_often
+    FindOften {
+        query: String,
+        most: usize,
+    },
+    ForgetFolders,
+    /// Keep these changes of the shortcuts, each with its keys or with none for
+    /// the usual ones. The answer goes to [`Window::set_shortcuts`].
+    ///
+    /// [`Window::set_shortcuts`]: crate::Window::set_shortcuts
+    SetKeys(Vec<ShortcutChange>),
+    /// Keep a command of the user in place of the one with the name `before`. The
+    /// answer goes to [`Window::set_own_commands`].
+    ///
+    /// [`Window::set_own_commands`]: crate::Window::set_own_commands
+    PutCommand {
+        before: Option<String>,
+        command: OwnCommand,
+    },
+    DropCommand(String),
+    /// Run the command of the user with this name.
+    Run {
+        name: String,
+        at: RunAt,
+    },
+    /// Stop the program with this number: see [`Window::set_running`].
+    ///
+    /// [`Window::set_running`]: crate::Window::set_running
+    StopRun(u64),
     /// Copy or move the files to this folder.
     Send {
         files: Selected,
@@ -219,7 +253,14 @@ impl Work {
             | Work::Stop
             | Work::Settle(_)
             | Work::Update
-            | Work::Quit => true,
+            | Work::Quit
+            | Work::FindOften { .. }
+            | Work::ForgetFolders
+            | Work::SetKeys(_)
+            | Work::PutCommand { .. }
+            | Work::DropCommand(_)
+            | Work::StopRun(_) => true,
+            Work::Run { at, .. } => at.folder.is_absolute(),
         }
     }
 }

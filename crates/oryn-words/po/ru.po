@@ -14,6 +14,14 @@ msgstr "архив защищён паролем, а Oryn пока не умее
 msgid "There is no such folder in the archive"
 msgstr "В архиве нет такой папки"
 
+#: crates/oryn-app/src/own.rs
+msgid "There is no folder to keep them in"
+msgstr "Нет папки, где их хранить"
+
+#: crates/oryn-app/src/own.rs
+msgid "There is no command “{name}” any more"
+msgstr "Команды «{name}» больше нет"
+
 #: crates/oryn-app/src/properties.rs
 msgid "{file} (missing)"
 msgstr "{file} (не существует)"
@@ -93,10 +101,6 @@ msgstr "Не удалось запустить {name}: {why}"
 #: crates/oryn-app/src/start.rs
 msgid "The files differ. {then}"
 msgstr "Файлы различаются. {then}"
-
-#: crates/oryn-app/src/start.rs
-msgid "There is no folder to keep them in"
-msgstr "Нет папки, где их хранить"
 
 #: crates/oryn-app/src/update.rs
 msgid "Oryn can't find its own program file."
@@ -624,6 +628,58 @@ msgstr "Oryn не смог скачать подпись."
 msgid "Oryn couldn't download the update."
 msgstr "Oryn не смог скачать обновление."
 
+#: crates/oryn-core/src/user_commands.rs
+msgid "Select a file or folder first."
+msgstr "Сначала выберите файл или папку."
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "This command needs a folder in the other pane."
+msgstr "Этой команде нужна папка в другой панели."
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "Your commands could not be read, so commands.json was kept as commands.json.bad."
+msgstr "Не удалось прочитать ваши команды, поэтому commands.json сохранён как commands.json.bad."
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "commands.json or its folder can be changed by other users, so your commands were not loaded. Make them writable only by you."
+msgstr "Файл commands.json или его папку могут менять другие пользователи, поэтому ваши команды не загружены. Сделайте так, чтобы менять их могли только вы."
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "“{code}” is not a placeholder. Use %f, %s, %d, %o, or %% for a percent sign."
+msgstr "«{code}» здесь не подходит. Можно писать %f, %s, %d, %o, а для знака процента %%."
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "Your commands could not be saved: {why}"
+msgstr "Не удалось сохранить ваши команды: {why}"
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "Could not start “{program}”: {why}"
+msgstr "Не удалось запустить «{program}»: {why}"
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "Stopped “{name}”."
+msgstr "Команда «{name}» остановлена."
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "“{name}” ended with error {code}"
+msgstr "Команда «{name}» завершилась с ошибкой {code}"
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "“{name}” was stopped"
+msgstr "Команда «{name}» была прервана"
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "Your commands could not be read: {why}"
+msgstr "Не удалось прочитать ваши команды: {why}"
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "Enter a command name."
+msgstr "Введите название команды."
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "A command named “{name}” already exists."
+msgstr "Команда «{name}» уже есть."
+
 #: crates/oryn-core/src/vfs/router.rs
 msgid "Unsafe name inside the archive: {name}"
 msgstr "Небезопасное имя внутри архива: {name}"
@@ -730,6 +786,222 @@ msgstr "Новее"
 #: crates/oryn-ui/src/clash.rs
 msgid "What to do"
 msgstr "Что делать"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Open"
+msgstr "Открыть"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Quick View"
+msgstr "Быстрый просмотр"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show in Folder"
+msgstr "Показать в папке"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy"
+msgstr "Копировать"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Cut"
+msgstr "Вырезать"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Paste"
+msgstr "Вставить"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Move here what was copied"
+msgstr "Переместить сюда скопированное"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy to…"
+msgstr "Копировать в…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Move to…"
+msgstr "Переместить в…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Rename"
+msgstr "Переименовать"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "New folder"
+msgstr "Новая папка"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Move to Recycle Bin"
+msgstr "Переместить в Корзину"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Move to Trash"
+msgstr "Переместить в Корзину"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Delete permanently…"
+msgstr "Удалить навсегда…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Extract here"
+msgstr "Распаковать сюда"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Compress"
+msgstr "Сжать"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Compress as…"
+msgstr "Сжать как…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Compare files"
+msgstr "Сравнить файлы"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Checksums…"
+msgstr "Контрольные суммы…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Tags…"
+msgstr "Теги…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Properties"
+msgstr "Свойства"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Undo"
+msgstr "Отменить"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Select all"
+msgstr "Выбрать всё"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Select nothing"
+msgstr "Снять выделение"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Back"
+msgstr "Назад"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Forward"
+msgstr "Вперёд"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Parent folder"
+msgstr "Папка выше"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Go to a path…"
+msgstr "Перейти по пути…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Go to a folder that you use often"
+msgstr "Перейти в частую папку"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Search in this folder"
+msgstr "Искать в этой папке"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Search in all folders below…"
+msgstr "Искать во всех вложенных папках…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Stop the search"
+msgstr "Остановить поиск"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Find duplicates…"
+msgstr "Найти дубликаты…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Find empty folders…"
+msgstr "Найти пустые папки…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show as a list"
+msgstr "Показать списком"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show as a grid"
+msgstr "Показать сеткой"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show as columns"
+msgstr "Показать колонками"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Sort by name"
+msgstr "Упорядочить по имени"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Sort by date"
+msgstr "Упорядочить по дате"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Sort by size"
+msgstr "Упорядочить по размеру"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show or hide hidden files"
+msgstr "Показать или скрыть скрытые файлы"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "New tab"
+msgstr "Новая вкладка"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Close this tab"
+msgstr "Закрыть эту вкладку"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Two panes or one"
+msgstr "Две панели или одна"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Go to the other pane"
+msgstr "Перейти в другую панель"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Open or close the terminal"
+msgstr "Открыть или закрыть терминал"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show or hide the sidebar"
+msgstr "Показать или скрыть боковую панель"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show or hide the details"
+msgstr "Показать или скрыть сведения"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Add to Favourites, or remove"
+msgstr "Добавить в Избранное или убрать"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Settings"
+msgstr "Настройки"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Keyboard shortcuts"
+msgstr "Сочетания клавиш"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Your own commands"
+msgstr "Свои команды"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Forget the folders that you use often"
+msgstr "Забыть частые папки"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "All commands"
+msgstr "Все команды"
 
 #: crates/oryn-ui/src/contents.rs
 msgid "{count} page"
@@ -1290,13 +1562,33 @@ msgstr[0] "Удалено {done} из {count} объекта и часть ос�
 msgstr[1] "Удалено {done} из {count} объектов и часть остального"
 msgstr[2] "Удалено {done} из {count} объектов и часть остального"
 
+#: crates/oryn-ui/src/host/own.rs
+msgid "The shortcuts stay as they were. {why}"
+msgstr "Сочетания клавиш остались прежними. {why}"
+
+#: crates/oryn-ui/src/host/own.rs
+msgid "“{name}” is running"
+msgstr "Команда «{name}» выполняется"
+
+#: crates/oryn-ui/src/host/own.rs
+msgid "“{name}” is done"
+msgstr "Команда «{name}» выполнена"
+
+#: crates/oryn-ui/src/host/own.rs
+msgid "The folders that you use often are forgotten"
+msgstr "Частые папки забыты"
+
+#: crates/oryn-ui/src/host/own.rs
+msgid "The folders are not forgotten. {why}"
+msgstr "Папки не забыты. {why}"
+
 #: crates/oryn-ui/src/host/packed.rs
 msgid "This file has {size}, which is too much to show from an archive. Copy it out first."
 msgstr "Размер файла {size}, это слишком много для просмотра из архива. Сначала скопируйте его оттуда."
 
 #: crates/oryn-ui/src/host/past.rs
-msgid "Something else was done after that. {key} takes it back first"
-msgstr "После этого было сделано ещё что-то. Сначала отмените это: {key}"
+msgid "Something else was done after that. The command Undo takes it back first"
+msgstr "После этого было сделано ещё что-то. Сначала это отменит команда «Отменить»"
 
 #: crates/oryn-ui/src/host/past.rs
 msgid "There is nothing to undo"
@@ -1662,68 +1954,8 @@ msgid "Selected files"
 msgstr "Выбранные файлы"
 
 #: crates/oryn-ui/src/menus.rs
-msgid "Open"
-msgstr "Открыть"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "Quick View"
-msgstr "Быстрый просмотр"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "Copy to…"
-msgstr "Копировать в…"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "Move to…"
-msgstr "Переместить в…"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "Copy"
-msgstr "Копировать"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "Cut"
-msgstr "Вырезать"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "Rename"
-msgstr "Переименовать"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "Tags…"
-msgstr "Теги…"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "Compare files"
-msgstr "Сравнить файлы"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "Extract here"
-msgstr "Распаковать сюда"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "Compress"
-msgstr "Сжать"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "Compress as…"
-msgstr "Сжать как…"
-
-#: crates/oryn-ui/src/menus.rs
 msgid "Move to {trash}"
 msgstr "Переместить в Корзину"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "Delete permanently…"
-msgstr "Удалить навсегда…"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "Properties"
-msgstr "Свойства"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "Show in Folder"
-msgstr "Показать в папке"
 
 #: crates/oryn-ui/src/menus.rs
 msgid "Results"
@@ -1740,34 +1972,6 @@ msgstr "Сетка"
 #: crates/oryn-ui/src/menus.rs
 msgid "Columns"
 msgstr "Колонки"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "Select all"
-msgstr "Выбрать всё"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "Search in all folders below…"
-msgstr "Искать во всех вложенных папках…"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "Checksums…"
-msgstr "Контрольные суммы…"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "New folder"
-msgstr "Новая папка"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "Paste"
-msgstr "Вставить"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "Find duplicates…"
-msgstr "Найти дубликаты…"
-
-#: crates/oryn-ui/src/menus.rs
-msgid "Find empty folders…"
-msgstr "Найти пустые папки…"
 
 #: crates/oryn-ui/src/menus.rs
 msgid "Hide hidden files"
@@ -1859,6 +2063,30 @@ msgstr "Формат"
 msgid "Compression"
 msgstr "Сжатие"
 
+#: crates/oryn-ui/src/palette.rs
+msgid "Type a part of its name, or a whole path"
+msgstr "Введите часть имени или полный путь"
+
+#: crates/oryn-ui/src/palette.rs
+msgid "Type a command, a folder or a path"
+msgstr "Введите команду, папку или путь"
+
+#: crates/oryn-ui/src/palette.rs
+msgid "Folders that you use often"
+msgstr "Частые папки"
+
+#: crates/oryn-ui/src/palette.rs
+msgid "Go to {path}"
+msgstr "Перейти в {path}"
+
+#: crates/oryn-ui/src/palette.rs
+msgid "Folders that you open are listed here"
+msgstr "Здесь появятся папки, которые вы открываете"
+
+#: crates/oryn-ui/src/palette.rs
+msgid "Nothing is found"
+msgstr "Ничего не найдено"
+
 #: crates/oryn-ui/src/panels.rs
 msgid "Date"
 msgstr "Дата"
@@ -1890,6 +2118,54 @@ msgstr "Скрытые файлы"
 #: crates/oryn-ui/src/panels.rs
 msgid "View"
 msgstr "Вид"
+
+#: crates/oryn-ui/src/programs.rs
+msgid "A command starts a program with the selected files. It stands among all commands, and can have a shortcut."
+msgstr "Команда запускает программу с выбранными файлами. Она есть среди всех команд, и ей можно дать сочетание клавиш."
+
+#: crates/oryn-ui/src/programs.rs
+msgid "Add a command"
+msgstr "Добавить команду"
+
+#: crates/oryn-ui/src/programs.rs
+msgid "Done"
+msgstr "Готово"
+
+#: crates/oryn-ui/src/programs.rs
+msgid "Program and what comes after it"
+msgstr "Программа и её параметры"
+
+#: crates/oryn-ui/src/programs.rs
+msgid "the file with the cursor"
+msgstr "файл под курсором"
+
+#: crates/oryn-ui/src/programs.rs
+msgid "all selected files, each on its own"
+msgstr "все выбранные файлы, каждый отдельно"
+
+#: crates/oryn-ui/src/programs.rs
+msgid "the open folder"
+msgstr "открытая папка"
+
+#: crates/oryn-ui/src/programs.rs
+msgid "the folder in the other pane"
+msgstr "папка в другой панели"
+
+#: crates/oryn-ui/src/programs.rs
+msgid "Put a program or a word with spaces in quotes. No shell reads the line."
+msgstr "Программу или параметр с пробелами возьмите в кавычки. Строка не проходит через командную оболочку."
+
+#: crates/oryn-ui/src/programs.rs
+msgid "Save"
+msgstr "Сохранить"
+
+#: crates/oryn-ui/src/programs.rs
+msgid "Change {name}"
+msgstr "Изменить «{name}»"
+
+#: crates/oryn-ui/src/programs.rs
+msgid "Remove {name}"
+msgstr "Удалить «{name}»"
 
 #: crates/oryn-ui/src/properties.rs
 msgid "Counting…"
@@ -2360,8 +2636,12 @@ msgid "With two panes, each has its own path above its files. The search stays a
 msgstr "Если панелей две, у каждой свой путь над файлами. Поиск остаётся сверху."
 
 #: crates/oryn-ui/src/settings.rs
-msgid "Settings"
-msgstr "Настройки"
+msgid "Which key does what."
+msgstr "Какая клавиша что делает."
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Programs to start with the selected files."
+msgstr "Программы, которые запускаются с выбранными файлами."
 
 #: crates/oryn-ui/src/settings.rs
 msgid "As the system ({language})"
@@ -2370,10 +2650,6 @@ msgstr "Как в системе ({language})"
 #: crates/oryn-ui/src/settings.rs
 msgid "Command"
 msgstr "Команда"
-
-#: crates/oryn-ui/src/settings.rs
-msgid "Save"
-msgstr "Сохранить"
 
 #: crates/oryn-ui/src/settings.rs
 msgid "Automatic"
@@ -2394,6 +2670,66 @@ msgstr "{program} (не найдена)"
 #: crates/oryn-ui/src/settings.rs
 msgid "Own command"
 msgstr "Своя команда"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Change…"
+msgstr "Изменить…"
+
+#: crates/oryn-ui/src/shortcuts.rs
+msgid "This key quits Oryn"
+msgstr "Эта клавиша закрывает Oryn"
+
+#: crates/oryn-ui/src/shortcuts.rs
+msgid "Oryn cannot use this key"
+msgstr "Эту клавишу использовать нельзя"
+
+#: crates/oryn-ui/src/shortcuts.rs
+msgid "Hold Command, Option or Control with it"
+msgstr "Нажмите её вместе с Command, Option или Control"
+
+#: crates/oryn-ui/src/shortcuts.rs
+msgid "Hold Ctrl or Alt with it"
+msgstr "Нажмите её вместе с Ctrl или Alt"
+
+#: crates/oryn-ui/src/shortcuts.rs
+msgid "This key moves the cursor"
+msgstr "Эта клавиша двигает курсор"
+
+#: crates/oryn-ui/src/shortcuts_dialog.rs
+msgid "Search for a command"
+msgstr "Найти команду"
+
+#: crates/oryn-ui/src/shortcuts_dialog.rs
+msgid "Reset all"
+msgstr "Сбросить все"
+
+#: crates/oryn-ui/src/shortcuts_dialog.rs
+msgid "Press the keys"
+msgstr "Нажмите клавиши"
+
+#: crates/oryn-ui/src/shortcuts_dialog.rs
+msgid "None"
+msgstr "Нет"
+
+#: crates/oryn-ui/src/shortcuts_dialog.rs
+msgid "Shortcut of {name}: {key}"
+msgstr "Сочетание для «{name}»: {key}"
+
+#: crates/oryn-ui/src/shortcuts_dialog.rs
+msgid "Press the new keys, or Escape to leave them as they are"
+msgstr "Нажмите новые клавиши или Escape, чтобы оставить прежние"
+
+#: crates/oryn-ui/src/shortcuts_dialog.rs
+msgid "{key} is taken by “{name}”"
+msgstr "{key} уже занято командой «{name}»"
+
+#: crates/oryn-ui/src/shortcuts_dialog.rs
+msgid "Remove the shortcut of {name}"
+msgstr "Убрать сочетание для «{name}»"
+
+#: crates/oryn-ui/src/shortcuts_dialog.rs
+msgid "Reset the shortcut of {name}"
+msgstr "Сбросить сочетание для «{name}»"
 
 #: crates/oryn-ui/src/sidebar.rs
 msgid "Hide sidebar"
@@ -2531,10 +2867,6 @@ msgid "Show all"
 msgstr "Показать все"
 
 #: crates/oryn-ui/src/status.rs
-msgid "Undo"
-msgstr "Отменить"
-
-#: crates/oryn-ui/src/status.rs
 msgid "Stop"
 msgstr "Стоп"
 
@@ -2549,10 +2881,6 @@ msgstr "Выбрано {some} из {all}"
 #: crates/oryn-ui/src/strip.rs
 msgid "Tabs"
 msgstr "Вкладки"
-
-#: crates/oryn-ui/src/strip.rs
-msgid "New tab"
-msgstr "Новая вкладка"
 
 #: crates/oryn-ui/src/strip.rs
 msgid "Show sidebar"
@@ -2772,14 +3100,6 @@ msgid "{what} on the right"
 msgstr "{what} справа"
 
 #: crates/oryn-ui/src/toolbar.rs
-msgid "Back"
-msgstr "Назад"
-
-#: crates/oryn-ui/src/toolbar.rs
-msgid "Forward"
-msgstr "Вперёд"
-
-#: crates/oryn-ui/src/toolbar.rs
 msgid "Search"
 msgstr "Поиск"
 
@@ -2872,6 +3192,14 @@ msgstr "Переместить {what} в «{place}»"
 #: crates/oryn-ui/src/window/carry.rs
 msgid "Copy {what} to {place}"
 msgstr "Копировать {what} в «{place}»"
+
+#: crates/oryn-ui/src/window/commands.rs
+msgid "Stop {name}"
+msgstr "Остановить «{name}»"
+
+#: crates/oryn-ui/src/window/commands.rs
+msgid "Commands run in a folder"
+msgstr "Команды выполняются в папке"
 
 #: crates/oryn-ui/src/window/jobs.rs
 msgid "This works in a folder, not in the results of a search. Show in Folder goes to the folder of a file"
