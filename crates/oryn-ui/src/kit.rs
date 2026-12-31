@@ -9,7 +9,8 @@ use organza::{
 use crate::icons::{Glyph, Icons};
 use crate::message::{Inbox, Message};
 use crate::system;
-use crate::theme::{Palette, SHADOW, Theme};
+use crate::theme::{Palette, SHADOW, Theme, VEIL};
+use crate::title_bar::Captions;
 
 /// The text size of the window, and of what is smaller.
 pub(crate) const TEXT: f32 = 13.;
@@ -28,10 +29,11 @@ pub(crate) struct Kit {
     pub widgets: organza_widgets::Theme,
     /// How a context menu looks.
     pub menus: organza_widgets::Theme,
+    pub captions: Captions,
 }
 
 impl Kit {
-    pub fn new(theme: Theme, icons: Icons, inbox: Inbox) -> Kit {
+    pub fn new(theme: Theme, icons: Icons, inbox: Inbox, captions: Captions) -> Kit {
         let colors = theme.palette();
         let base = match theme {
             Theme::Dark => organza_widgets::Theme::dark(),
@@ -66,6 +68,7 @@ impl Kit {
             inbox,
             widgets,
             menus,
+            captions,
         }
     }
 
@@ -154,6 +157,15 @@ impl Kit {
             .bg(self.colors.side)
             .border(1.)
             .border_color(self.colors.line)
+    }
+
+    pub fn veil(&self, space: f32) -> El {
+        let veil = div()
+            .size_full()
+            .p(space)
+            .pt(self.captions.height().max(space))
+            .bg(VEIL);
+        self.captions.over(self, veil)
     }
 
     /// A box above the window.
@@ -383,13 +395,19 @@ mod tests {
     use organza::text::FakeText;
 
     use super::*;
+    use crate::title_bar::TitleBar;
 
     #[test]
     fn a_switch_has_its_colour_and_its_knob_on_the_side_of_its_state() {
         for theme in [Theme::Dark, Theme::Light] {
             let text = Box::new(FakeText::default());
             let mut ui = Ui::new(text, size(200., 100.), 1., div().size_full());
-            let kit = Kit::new(theme, Icons::new(&mut ui), Inbox::default());
+            let kit = Kit::new(
+                theme,
+                Icons::new(&mut ui),
+                Inbox::default(),
+                Captions::new(TitleBar::HERE, false),
+            );
             let switch = Switch::default();
             let el = switch.el(&kit, "Switch", "", Message::ToggleUpdates);
             ui.append(ui.root(), el);

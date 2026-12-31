@@ -68,7 +68,7 @@ impl Strip {
                     )
             }
         };
-        row.child(new)
+        kit.captions.end_row(kit, row.child(new))
     }
 
     /// Leaves the buttons of macOS free, which are over the sidebar when there is one.

@@ -5,7 +5,7 @@ use organza::style::{Display, LengthPercentage};
 use organza::{AccessValue, Color, El, FONT_SEMIBOLD, PointerButton, Role, Slot, Ui, div, text};
 
 use crate::carry::leads_to;
-use crate::header::{ROW, beside_buttons, moves_window};
+use crate::header::{ROW, beside_buttons};
 use crate::icons::Glyph;
 use crate::kit::{Kit, SMALL, at, line, show};
 use crate::message::Message;
@@ -108,17 +108,19 @@ impl Sidebar {
             .border_r(1.)
             .border_color(kit.colors.line)
             .text_color(kit.colors.muted)
-            .child(moves_window(
-                div()
-                    .slot(&self.top)
-                    .h(ROW)
-                    .flex_shrink_0()
-                    .flex_row()
-                    .items_center()
-                    .justify_between()
-                    .child(name(&kit))
-                    .child(hide),
-            ))
+            .child(
+                kit.captions.moves_window(
+                    div()
+                        .slot(&self.top)
+                        .h(ROW)
+                        .flex_shrink_0()
+                        .flex_row()
+                        .items_center()
+                        .justify_between()
+                        .child(name(&kit))
+                        .child(hide),
+                ),
+            )
             .child(
                 div()
                     .flex_1()
@@ -217,25 +219,22 @@ impl Sidebar {
     }
 }
 
-/// The name of the app, in the place of the title bar.
 fn name(kit: &Kit) -> El {
+    let (from, to) = kit.colors.mark;
     div()
-        .h(24.)
+        .role(Role::Image)
+        .access_label("Oryn")
         .flex_row()
         .items_center()
-        // The last letter has its space after it, too.
-        .pl(13.)
-        .pr(9.)
-        .rounded(12.)
-        .bg(kit.colors.field)
-        .border(1.)
-        .border_color(kit.colors.line)
+        .flex_shrink_0()
+        .pl(10.)
+        .gap(1.)
+        .child(kit.icon(Glyph::Mark, 19.).text_gradient(160., from, to))
         .child(
-            text("Oryn")
-                .whitespace_nowrap()
-                .text_size(SMALL)
-                .font_weight(FONT_SEMIBOLD)
-                .letter_spacing(4.)
+            kit.shape(Glyph::Letters)
+                .w(35.2)
+                .h(22.)
+                .translate(0., 2.)
                 .text_color(kit.colors.text),
         )
 }

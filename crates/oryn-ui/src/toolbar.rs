@@ -7,7 +7,7 @@ use organza::{
 
 use crate::carry::leads_to;
 use crate::folder::{Crumb, Open};
-use crate::header::{Look, moves_window};
+use crate::header::Look;
 use crate::icons::Glyph;
 use crate::kit::{Kit, at, enable, line, show};
 use crate::message::Message;
@@ -353,7 +353,7 @@ impl PathBar {
             .hover_bg(Color::TRANSPARENT)
             .cursor(Cursor::Text)
             .when(self.side.is_none(), |el| {
-                el.child(moves_window(div().size_full()))
+                el.child(self.kit.captions.moves_window(div().size_full()))
             });
         ui.append(path, empty);
     }

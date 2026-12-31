@@ -20,23 +20,20 @@ use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
 
 use super::packed::{self, Shelf, Taken};
+use super::picture::{at_once, bring};
 use super::read::contents;
 use super::search::Running;
 use super::tagged::tagged;
 use super::work::{News, Task, Worker, why};
 use super::{
-    Archives, Compare, Examine, Find, FindComparers, KeepTags, Look, Newer, Permit, Pin, Read, Set,
-    Start, note,
+    Archives, Compare, Examine, Find, FindComparers, KeepPictures, KeepTags, Look, Newer, Permit,
+    Pin, Read, Set, Start, note,
 };
 
-const PICTURES: usize = 2;
-/// The most files that are read for Quick View at once. One on a slow disk keeps none waiting.
 const READS: usize = 2;
 const REST: u32 = 9;
 const DISKS_LAST: Duration = Duration::from_secs(5);
-/// The wait between two looks for a newer Oryn.
 const LOOK_AGAIN: Duration = Duration::from_secs(4 * 60 * 60);
-/// The wait after a look that failed, as one without a network does.
 const LOOK_SOON: Duration = Duration::from_secs(5 * 60);
 
 enum Answer {
@@ -48,6 +45,7 @@ enum Answer {
         took: Duration,
     },
     Pictured(PictureTicket, Option<Image>),
+    Kept,
     Read(u32, Result<Contents, String>),
     Found(u32, Result<FoundPath, String>),
     Examined(u32, Result<Traits, String>),
@@ -59,7 +57,6 @@ enum Answer {
     Comparers(Vec<String>),
     Compared(String),
     Disks(Vec<(String, PathBuf)>),
-    /// The tags, and the number of the question for them.
     Tags(u32, Tags),
 }
 
@@ -74,7 +71,6 @@ enum Update {
 
 struct Lookout {
     look: Look,
-    /// When to look next, or none while it looks.
     next: Option<Instant>,
 }
 
@@ -145,15 +141,12 @@ pub struct Browser {
     pub examine: Option<Examine>,
     pub permit: Option<Permit>,
     pub tags: Option<Arc<dyn KeepTags>>,
+    pub pictures: Option<Arc<dyn KeepPictures>>,
     pub archives: Option<Arc<dyn Archives>>,
-    /// The number of the last question for the tags, and of the last one whose
-    /// answer is shown: an answer from before that is old.
     tags_asked: u32,
     tags_shown: u32,
-    /// The tags in the sidebar.
     tags_used: Vec<Tag>,
     pub find: Option<Find>,
-    /// The search that goes on.
     search: Option<Running>,
     settings: Settings,
     pins: Option<Vec<PathBuf>>,
@@ -168,6 +161,7 @@ pub struct Browser {
     outbox: Outbox,
     answers: Receiver<Answer>,
     making: usize,
+    making_most: usize,
     reading: usize,
     watched: Vec<Watched>,
 }
@@ -199,6 +193,7 @@ impl Browser {
             examine: None,
             permit: None,
             tags: None,
+            pictures: None,
             archives: None,
             tags_asked: 0,
             tags_shown: 0,
@@ -218,12 +213,12 @@ impl Browser {
             outbox: Outbox { sender, wake },
             answers,
             making: 0,
+            making_most: at_once(),
             reading: 0,
             watched: Vec::new(),
         }
     }
 
-    /// Takes what the program gives the window, but for what it shows first.
     pub fn begin(&mut self, ui: &mut Ui, start: Start) {
         self.pin = start.pin;
         self.set = start.set;
@@ -233,6 +228,7 @@ impl Browser {
         self.examine = start.examine;
         self.permit = start.permit;
         self.tags = start.tags;
+        self.pictures = start.pictures;
         self.archives = start.archives;
         self.find = start.find;
         self.show_settings(ui, start.settings);
@@ -241,7 +237,6 @@ impl Browser {
         }
     }
 
-    /// Starts with these values in the Settings panel.
     pub fn show_settings(&mut self, ui: &mut Ui, settings: Settings) {
         self.settings = settings.clone();
         self.window.set_settings(ui, settings, None);
@@ -267,12 +262,10 @@ impl Browser {
             .set_settings(ui, self.settings.clone(), trouble.as_deref());
     }
 
-    /// Looks at once, or no more. An update that the user has started goes on.
     fn look_for_updates(&mut self, ui: &mut Ui, on: bool) {
         self.settings.updates = Some(on);
         if on {
             let now = Instant::now();
-            // The answer that is on its way counts as well.
             if let Some(next) = self.lookout.as_mut().and_then(|l| l.next.as_mut()) {
                 *next = now;
             }
@@ -286,8 +279,6 @@ impl Browser {
         self.settings.updates == Some(true)
     }
 
-    /// Looks for a newer Oryn in the next frame, and again and again after that,
-    /// while the settings say so.
     pub fn look_for_newer(&mut self, look: Look) {
         let next = Some(Instant::now());
         self.lookout = Some(Lookout { look, next });
@@ -324,7 +315,6 @@ impl Browser {
         }
     }
 
-    /// Whether the user has pressed the button for an update that did not fail.
     fn has_taken_update(&self) -> bool {
         matches!(self.update, Update::Getting | Update::Ready(_))
     }
@@ -469,7 +459,6 @@ impl Browser {
         self.start(task);
     }
 
-    /// Begins a search, which ends the one before.
     fn search(&mut self, ui: &mut Ui, ticket: u32, search: &Search) {
         let hunt = match &self.find {
             Some(find) => find(search),
@@ -480,7 +469,6 @@ impl Browser {
             Err(why) => return self.window.search_begins(ui, ticket, Err(why)),
         };
         self.window.search_begins(ui, ticket, Ok(now()));
-        // The user may have closed the panel by now.
         if self.window.searching() == Some(ticket) {
             let (running, work) = Running::new(ticket, hunt, self.outbox.wake);
             self.search = Some(running);
@@ -488,13 +476,11 @@ impl Browser {
         }
     }
 
-    /// Stops the search if the user has stopped it or closed its tab.
     fn end_unwanted_search(&mut self) {
         let wanted = self.window.searching();
         self.search.take_if(|search| Some(search.ticket) != wanted);
     }
 
-    /// Brings the window what the search has found since the last time.
     fn bring_hits(&mut self, ui: &mut Ui) {
         if let Some(search) = &mut self.search {
             let hits = search.take_when_due(ui, Instant::now());
@@ -542,7 +528,6 @@ impl Browser {
         }
     }
 
-    /// Reads the tags again, which another Oryn may have changed.
     fn read_tags(&mut self) {
         if let Some(tags) = self.tags.clone() {
             self.tags_asked += 1;
@@ -607,7 +592,6 @@ impl Browser {
             .start(move |_| Answer::Comparers(find.map_or_else(Vec::new, |find| find())));
     }
 
-    /// Compares them beside all other work, which may take long.
     fn compare(&mut self, ui: &mut Ui, files: &[Place; 2]) {
         let Some(compare) = self.compare.clone() else {
             return self.window.say(ui, "This window does not compare files");
@@ -639,7 +623,6 @@ impl Browser {
         let name = path.to_string_lossy().to_string();
         let known = self.watched.iter().find(|w| w.path == name);
         let known = known.filter(|_| request.again);
-        // The watch of a pane that was hidden meanwhile has ended.
         let watched = known.is_some_and(|w| w.watch.is_some());
         let rest = known.map_or(Duration::ZERO, |w| {
             (w.took * REST).saturating_sub(w.read.elapsed())
@@ -679,10 +662,13 @@ impl Browser {
 
     fn picture(&mut self, request: PictureRequest) {
         self.making += 1;
-        self.outbox.start(move |_| {
+        let (outbox, kept) = (self.outbox.clone(), self.pictures.clone());
+        thread::spawn(move || {
             let path = Path::new(&request.folder).join(&request.file);
-            let image = organza_desktop::load_image_covering(&path, request.width, request.height);
-            Answer::Pictured(request.ticket, image.ok())
+            let size = (request.width, request.height);
+            let show = |image| outbox.send(Answer::Pictured(request.ticket, image));
+            bring(kept, &path, size, show);
+            outbox.send(Answer::Kept);
         });
     }
 
@@ -750,10 +736,8 @@ impl Browser {
                     }),
                 }
             }
-            Answer::Pictured(ticket, image) => {
-                self.making -= 1;
-                self.window.pictured(ui, ticket, image);
-            }
+            Answer::Pictured(ticket, image) => self.window.pictured(ui, ticket, image),
+            Answer::Kept => self.making -= 1,
             Answer::Read(ticket, contents) => {
                 self.reading -= 1;
                 self.window.read(ui, ticket, contents);
@@ -778,7 +762,6 @@ impl Browser {
                 self.window.say(ui, words);
             }
             Answer::Installed(newer, Err(why)) => {
-                // The user may have turned the switch off meanwhile.
                 let again = if self.looks() {
                     Update::Newer(newer)
                 } else {
@@ -836,7 +819,7 @@ impl App for Browser {
         while let Some(request) = self.window.next_examine() {
             self.examine(request);
         }
-        while self.making < PICTURES
+        while self.making < self.making_most
             && let Some(request) = self.window.next_picture()
         {
             self.picture(request);
@@ -890,20 +873,15 @@ pub fn list(path: &Path) -> Result<Folder, String> {
     })
 }
 
-/// The time in seconds since 1970 in UTC.
 pub fn now() -> i64 {
     let now = SystemTime::now().duration_since(UNIX_EPOCH);
     now.map_or(0, |d| d.as_secs() as i64)
 }
 
-/// What a user means with `path`, as `at` finds it, or why it is nothing. A name
-/// may end in a space, so the path without the spaces around it, and without the
-/// quotes that Windows and terminals copy it with, comes second.
 fn find(path: &str, at: impl Fn(&str) -> Result<FoundPath, String>) -> Result<FoundPath, String> {
     let bare = path.trim();
     let inside = |quote| bare.strip_prefix(quote)?.strip_suffix(quote);
     let bare = inside('"').or_else(|| inside('\'')).unwrap_or(bare);
-    // Windows finds a folder without the space at its end, but no file in it.
     if bare != path
         && !WINDOWS
         && let Ok(found) = at(path)
@@ -913,7 +891,6 @@ fn find(path: &str, at: impl Fn(&str) -> Result<FoundPath, String>) -> Result<Fo
     at(bare)
 }
 
-/// The folder at `path`, or why there is none.
 fn folder_at(path: &str) -> Result<FoundPath, String> {
     let path = whole(path)?;
     let cannot = |error| cannot_open(&error, "There is no such folder.");
@@ -923,15 +900,12 @@ fn folder_at(path: &str) -> Result<FoundPath, String> {
     Ok(tidy(&path).map_err(cannot)?.into())
 }
 
-/// The folder to show for `path`, or why it cannot be shown. For a file, and for
-/// an application, which opens as a file does, it is the folder that it is in.
 fn shown_at(path: &str, archives: Option<&dyn Archives>) -> Result<FoundPath, String> {
     let path = whole(path)?;
     if let Some(found) = archives.and_then(|archives| packed::find(archives, &path)) {
         return found;
     }
     let cannot = |error| cannot_open(&error, "There is no such folder or file.");
-    // A link that leads nowhere is a file of its folder, as in the pane.
     let facts = path.metadata().or_else(|_| path.symlink_metadata());
     let folder = facts.map_err(cannot)?.is_dir();
     let name = path.file_name();
@@ -948,8 +922,6 @@ fn shown_at(path: &str, archives: Option<&dyn Archives>) -> Result<FoundPath, St
     })
 }
 
-/// The path that a user wrote, which has to be whole or to start with ~ for the
-/// home folder.
 fn whole(path: &str) -> Result<PathBuf, String> {
     let in_home = path.strip_prefix('~');
     let in_home = in_home.filter(|rest| rest.is_empty() || rest.starts_with(is_separator));
@@ -974,10 +946,6 @@ fn cannot_open(error: &io::Error, none: &str) -> String {
     }
 }
 
-/// The path of a folder as a pane writes it, so that it is known as the folder
-/// that is open. The names are those on the disk, which most disks of macOS and
-/// Windows find in other capitals too. A path through a link stays so: the names
-/// as far as the link are taken as they are typed.
 fn tidy(folder: &Path) -> io::Result<PathBuf> {
     let folder: PathBuf = folder.components().collect();
     let real = organza_files::real_path(&folder);
@@ -989,7 +957,6 @@ fn tidy(folder: &Path) -> io::Result<PathBuf> {
     if folded(&real) == folded(&folder) {
         return Ok(real);
     }
-    // Below the last link both paths have the same folders.
     let plain = |path: &&Path| path.file_name().is_some() && !path.is_symlink();
     let below = folder.ancestors().take_while(plain).count();
     let start = folder.ancestors().nth(below).unwrap_or(&folder);
@@ -1000,9 +967,6 @@ fn tidy(folder: &Path) -> io::Result<PathBuf> {
     Ok(own)
 }
 
-/// How the folder itself writes the name of a file in it. The disk may find it in
-/// other capitals too, on macOS with its accents apart, and on Windows by its short
-/// name, such as LONGNA~1.TXT.
 fn own_name(folder: &Path, name: &OsStr) -> io::Result<OsString> {
     let file = folder.join(name).symlink_metadata()?;
     let folded = |name: &OsStr| crate::system::folded(&name.to_string_lossy());
@@ -1014,11 +978,9 @@ fn own_name(folder: &Path, name: &OsStr) -> io::Result<OsString> {
         if folded(&entry.file_name()) == folded(name) {
             alike = Some(entry.file_name());
         } else if is_same(&entry, &file) {
-            // It may be another hard link of the file, so it comes second.
             same = Some(entry.file_name());
         }
     }
-    // The real path of a link is that of what it leads to.
     let real = || {
         let path = (!file.is_symlink()).then(|| folder.join(name))?;
         let real = organza_files::real_path(&path).ok()?;
@@ -1065,7 +1027,6 @@ fn root_name(root: &Path) -> String {
     }
 }
 
-/// What stands in the sidebar for a user who has no Favourites of their own.
 fn usual_folders() -> Vec<(PlaceKind, PathBuf)> {
     let usual = [
         (PlaceKind::Desktop, UserFolder::Desktop),

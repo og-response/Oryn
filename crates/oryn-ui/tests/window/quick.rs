@@ -3,7 +3,9 @@
 use std::time::Duration;
 
 use organza::{AccessNode, AccessValue, Image, Role, point, size};
-use oryn_ui::{Contents, Line, Mode, ReadRequest, Settings, Tone, ToolbarPlace, Way, Work};
+use oryn_ui::{
+    Contents, Line, Mode, ReadRequest, Settings, TitleBar, Tone, ToolbarPlace, Way, Work,
+};
 
 use crate::search::{begin, bring, end, hit, is_harmless, places, results, select, tabs, works};
 use crate::stage::{COMMAND, SHIFT, Stage};
@@ -134,7 +136,7 @@ fn the_same_key_opens_and_closes_it_and_the_keyboard_comes_back() {
     let view = stage.view().expect("Quick View").bounds;
     stage.click_at(view.center());
     assert!(stage.view().is_some(), "a press in it");
-    stage.click_at(point(view.x - 10., view.y - 10.));
+    stage.click_at(point(view.x - 10., view.center().y));
     assert!(stage.view().is_none(), "a press beside it");
 }
 
@@ -462,7 +464,7 @@ fn it_closes_when_another_folder_opens_behind_it() {
 fn it_stands_above_the_window_wherever_the_buttons_of_the_toolbar_are() {
     use ToolbarPlace::{Bottom, Left, Right, Top};
     for toolbar in [Top, Bottom, Left, Right] {
-        let mut stage = Stage::new(Mode::List);
+        let mut stage = Stage::with_title_bar(TitleBar::System, Mode::List);
         let settings = Settings {
             toolbar,
             shortcuts: true,

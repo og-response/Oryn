@@ -8,3 +8,4 @@ pub mod tag_defs;
 pub mod tags;
 pub mod textreplace;
 pub mod wildcard;
+mod work_queue;

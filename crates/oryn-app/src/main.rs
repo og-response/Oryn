@@ -2,6 +2,7 @@
 #![deny(clippy::print_stderr)]
 
 mod archives;
+mod pictures;
 mod properties;
 mod read;
 mod start;

@@ -1,7 +1,9 @@
 //! The Settings panel, with the mouse, the keyboard and a screen reader.
 
 use organza::{AccessNode, AccessValue, Event, PointerButton, Rect, Role, point, size};
-use oryn_ui::{Clash, Clashes, Comparer, Facts, Mode, Setting, Settings, Theme, View, Work};
+use oryn_ui::{
+    Clash, Clashes, Comparer, Facts, Mode, Setting, Settings, Theme, TitleBar, View, Work,
+};
 
 use crate::stage::{COMMAND, Stage};
 
@@ -122,7 +124,7 @@ fn a_key_that_is_still_held_from_opening_changes_nothing() {
 fn only_the_main_button_of_the_mouse_closes_the_settings() {
     let mut stage = Stage::new(Mode::List);
     stage.open_settings(Some(true));
-    let pos = point(20., 20.);
+    let pos = point(20., 200.);
     for button in [
         PointerButton::Secondary,
         PointerButton::Back,
@@ -188,7 +190,7 @@ fn the_key_opens_nothing_above_a_dialog_a_panel_or_a_menu() {
 
 #[test]
 fn the_key_works_without_the_sidebar_and_the_panel_is_in_the_middle() {
-    let mut stage = Stage::new(Mode::List);
+    let mut stage = Stage::with_title_bar(TitleBar::System, Mode::List);
     stage.click("Hide sidebar");
     for (width, height) in [(1200., 800.), (640., 420.), (400., 420.)] {
         stage.ui.set_viewport(size(width, height), 2.);

@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Files from a downloaded archive keep the mark that they come from the internet, on macOS and Windows. (#492)
 
 ### Changed
+- Searching in a folder and all folders below it is much faster. Several folders are read at once, and so are the texts of files. In a test on Linux with 180,000 files, a search by name took 0.03 seconds instead of 0.28, and a search for words in 424 MB of texts 0.23 seconds instead of 1.54.
+- Pictures of files show faster. Up to four are made at once instead of two, but no more than two large ones that have to be decoded whole, to save memory. Oryn keeps those that took a while, so they are there at once the next time. They take up to 256 MB in its own folder, the oldest go first, and on macOS and Linux only you can open them. In a test on Linux, a grid of 24 large photos was complete 0.50 seconds after the start instead of 0.62, and after 0.24 seconds the second time.
+- On Windows the window has no title bar of the system above its own header any more. The buttons that minimize, maximize and close it are at the right end of the header. The empty places of the header still move the window, a double click there maximizes it, and a right click there or Alt+Space opens the menu of the window.
+- The name in the sidebar is drawn anew, with the logo as its first letter.
 - A large copy does not hold up other work any more. A folder is made, and files are renamed, deleted or put in the Trash, while it goes on. Only work on the same files waits. Copies between different disks run at the same time, and those that share a disk one after the other. The row at the bottom says how many more there are to do. (#507)
 - Folders with many small files are copied faster on Windows and Linux, as several files go at a time. It is done where both disks are SSDs or on the network. On a disk that turns, or one that does not say what it is, files still go one by one.
 

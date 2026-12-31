@@ -15,7 +15,6 @@ use crate::kit::{Kit, TEXT, at, line, show};
 use crate::message::{Message, Reach};
 use crate::symbol::{Frame, Symbol};
 use crate::system;
-use crate::theme::VEIL;
 
 /// The window that is left around it.
 const AROUND: f32 = 28.;
@@ -143,10 +142,8 @@ impl QuickView {
             )
             .child(foot_el);
         let (inbox, inner) = (kit.inbox.clone(), panel.clone());
-        let veil = div()
-            .size_full()
-            .p(AROUND)
-            .bg(VEIL)
+        let veil = kit
+            .veil(AROUND)
             .on_press(move |ui, _, press| {
                 let inside = ui.bounds(at(&inner));
                 let beside = !inside.is_some_and(|panel| panel.contains(press.pos));
@@ -192,9 +189,10 @@ impl QuickView {
     }
 
     /// The room for a picture in a window of this size, in logical pixels.
-    pub fn room((width, height): (f32, f32)) -> (f32, f32) {
+    pub fn room(kit: &Kit, (width, height): (f32, f32)) -> (f32, f32) {
         let beside = 2. * (AROUND + PAD + 1.);
-        let room = (width - beside, height - beside - HEAD);
+        let above = (kit.captions.height() - AROUND).max(0.);
+        let room = (width - beside, height - beside - above - HEAD);
         (room.0.max(1.), room.1.max(1.))
     }
 
