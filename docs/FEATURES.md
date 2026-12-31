@@ -56,7 +56,7 @@ Ctrl+` or F9, or Terminal in the row at the bottom, opens a terminal under the f
 - bash, zsh, fish, ksh and PowerShell go along. Another shell works too, but stays in its folder. So does `dash`, and so does any shell for a folder whose name has a character that would press a key. For the results of a search, for tags and for what is in an archive the shell stays too.
 - All keys go to the shell while it has the keyboard, also F9 while a program runs in it. A click on the files takes the keyboard back, and so does X
 - Ctrl+Shift+C copies what is selected and Ctrl+Shift+V pastes; on a Mac Cmd+C and Cmd+V. A shell that knows it, such as bash, zsh or fish, does not run several pasted lines before you press Enter.
-- What runs goes on while the terminal is closed. When the shell ends, for example with `exit`, the terminal closes, and the next one starts anew. Oryn asks before it quits or restarts while a program runs in it.
+- What runs goes on while the terminal is closed. When the shell ends, for example with `exit`, the terminal closes, and the next one starts anew. Ctrl+Q (Cmd+Q on a Mac) asks first while a program runs in it, and a restart for an update waits. The X of the window does not ask yet, and the program ends with the window.
 - On Windows it needs Windows 10 version 1809 or newer, as Oryn itself does now.
 - There is one terminal for the window, and none on a server.
 
