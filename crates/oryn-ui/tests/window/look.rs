@@ -157,6 +157,33 @@ fn a_glow_or_a_picture_of_the_user_is_behind_the_files() {
 }
 
 #[test]
+fn glass_is_offered_where_the_system_has_it_and_is_as_dark_as_the_theme() {
+    let mut stage = open("Appearance");
+    let menu = "Background";
+    let button = stage.node(Role::PopUpButton, menu).expect(menu);
+    stage.click_at(button.bounds.center());
+    assert!(stage.node(Role::MenuItem, "Glow").is_some());
+    assert!(stage.node(Role::MenuItem, "Glass").is_none());
+
+    let mut stage = Stage::new(Mode::List);
+    stage.ui.set_native_glass(true);
+    stage.show_settings(Settings::default());
+    stage.show_section("Appearance");
+    assert!(stage.ui.glass_panels().is_empty());
+    assert_eq!(stage.ui.dark_glass(), Some(true));
+    pick(&mut stage, menu, "Glass");
+    let glass = set(Setting::Backdrop(Backdrop::Glass));
+    assert_eq!(stage.window.next_work(), glass);
+    for (item, theme) in [("Light", Theme::Light), ("Space", Theme::Space)] {
+        pick(&mut stage, "Theme", item);
+        assert_eq!(stage.ui.glass_panels().len(), 1);
+        assert_eq!(stage.ui.dark_glass(), Some(theme == Theme::Space));
+    }
+    pick(&mut stage, menu, "One colour");
+    assert!(stage.ui.glass_panels().is_empty());
+}
+
+#[test]
 fn the_theme_of_the_system_counts_until_the_user_chooses_one() {
     let mut stage = Stage::new(Mode::List);
     let light = Settings {

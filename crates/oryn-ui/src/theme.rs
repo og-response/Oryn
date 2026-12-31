@@ -43,16 +43,23 @@ pub enum Backdrop {
     None,
     Glow,
     Picture,
+    Glass,
 }
 
 impl Backdrop {
-    pub const ALL: [Backdrop; 3] = [Backdrop::None, Backdrop::Glow, Backdrop::Picture];
+    pub const ALL: [Backdrop; 4] = [
+        Backdrop::None,
+        Backdrop::Glow,
+        Backdrop::Picture,
+        Backdrop::Glass,
+    ];
 
     pub(crate) fn label(self) -> &'static str {
         match self {
             Backdrop::None => tr!("One colour"),
             Backdrop::Glow => tr!("Glow"),
             Backdrop::Picture => tr!("Your picture"),
+            Backdrop::Glass => tr!("Glass"),
         }
     }
 }
@@ -201,7 +208,8 @@ impl Skin {
         let colors = self.solid();
         match self.backdrop {
             Backdrop::None => colors,
-            Backdrop::Glow | Backdrop::Picture => colors.over_a_picture(self.theme.is_dark()),
+            Backdrop::Glow | Backdrop::Picture => colors.over(self.theme.is_dark(), (0.50, 0.66)),
+            Backdrop::Glass => colors.over(self.theme.is_dark(), (0.62, 0.66)),
         }
     }
 
@@ -241,13 +249,17 @@ impl Skin {
 }
 
 impl Palette {
-    fn over_a_picture(self, dark: bool) -> Palette {
+    pub fn veil(&self, dark: bool) -> Color {
+        self.window.opacity(if dark { 0.55 } else { 0.5 })
+    }
+
+    fn over(self, dark: bool, covers: (f32, f32)) -> Palette {
         let (cover, line, field, resting) = if dark {
             let white = |share| Color::WHITE.opacity(share);
-            (0.50, white(0.12), white(0.08), white(0.11))
+            (covers.0, white(0.12), white(0.08), white(0.11))
         } else {
             let ink = |share| self.text.opacity(share);
-            (0.66, Color::WHITE.opacity(0.7), ink(0.07), ink(0.09))
+            (covers.1, Color::WHITE.opacity(0.7), ink(0.07), ink(0.09))
         };
         let clearer = |color: Color, share| color.lerp(self.text, share);
         Palette {
@@ -411,7 +423,7 @@ mod tests {
         });
         themes.flat_map(|(theme, accent)| {
             let looks = Layout::ALL.into_iter().flat_map(|layout| {
-                let backdrops = [Backdrop::None, Backdrop::Picture];
+                let backdrops = [Backdrop::None, Backdrop::Picture, Backdrop::Glass];
                 backdrops.map(|backdrop| (layout, backdrop))
             });
             looks.map(move |(layout, backdrop)| Skin {
@@ -425,9 +437,21 @@ mod tests {
 
     fn grounds(skin: Skin) -> Vec<Color> {
         let colors = skin.palette();
+        let dark = skin.theme.is_dark();
         let mut grounds = vec![colors.window];
-        if skin.backdrop != Backdrop::None {
-            grounds.extend(Tone::under(&colors, skin.theme.is_dark()).edges());
+        match skin.backdrop {
+            Backdrop::None => {}
+            Backdrop::Glow | Backdrop::Picture => {
+                grounds.extend(Tone::under(&colors, dark).edges());
+            }
+            Backdrop::Glass => {
+                let materials = if dark {
+                    [0x000000, 0x5A5A5A]
+                } else {
+                    [0xC4C4C4, 0xFFFFFF]
+                };
+                grounds.extend(materials.map(|material| on(colors.veil(dark), rgb(material))));
+            }
         }
         grounds
     }

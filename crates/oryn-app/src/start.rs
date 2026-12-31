@@ -247,6 +247,7 @@ fn shown_backdrop(background: Background) -> Backdrop {
         Background::None => Backdrop::None,
         Background::Glow => Backdrop::Glow,
         Background::Picture => Backdrop::Picture,
+        Background::Glass => Backdrop::Glass,
     }
 }
 
@@ -255,6 +256,7 @@ fn saved_backdrop(backdrop: Backdrop) -> Background {
         Backdrop::None => Background::None,
         Backdrop::Glow => Background::Glow,
         Backdrop::Picture => Background::Picture,
+        Backdrop::Glass => Background::Glass,
     }
 }
 
@@ -916,6 +918,10 @@ pub(crate) mod tests {
             (
                 Setting::Backdrop(Backdrop::Picture),
                 r#"{"background":"picture"}"#,
+            ),
+            (
+                Setting::Backdrop(Backdrop::Glass),
+                r#"{"background":"glass"}"#,
             ),
             (
                 Setting::Picture("/sea.jpg".into()),
