@@ -1,6 +1,8 @@
 //! What the user has done, mostly with the selected files. The window asks the
 //! host for it and shows how it goes.
 
+use std::borrow::Cow;
+
 use organza::{NodeId, Ui};
 
 use super::Window;
@@ -66,16 +68,18 @@ impl Jobs {
     }
 
     /// What the row at the bottom says about it, and the button for it.
-    pub fn say(&self) -> Option<(&str, Offers)> {
+    pub fn say(&self) -> Option<(Cow<'_, str>, Offers)> {
         let done = self.done.as_ref().map(|done| &done.words);
-        let words = self.said.as_ref().or(self.doing.as_ref()).or(done)?;
+        let words = match (&self.said, done, &self.doing) {
+            (None, Some(done), Some(doing)) => format!("{done}. {doing}").into(),
+            (said, done, doing) => said.as_ref().or(doing.as_ref()).or(done)?.into(),
+        };
         Some((words, self.offers(false)))
     }
 
     /// The buttons in that row. Other words may stand there, so that these are `hidden`.
     pub fn offers(&self, hidden: bool) -> Offers {
-        let ended = self.said.is_none() && self.doing.is_none();
-        let done = self.done.as_ref().filter(|_| ended);
+        let done = self.done.as_ref().filter(|_| self.said.is_none());
         // The words tell of a single one.
         let told = if hidden { 0 } else { 1 };
         Offers {

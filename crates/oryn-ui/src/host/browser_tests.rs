@@ -1939,3 +1939,31 @@ fn the_next_start_opens_the_folder_and_not_the_results() {
     let state = State::of(&desk.browser.window);
     assert_eq!((state.folder, state.other), (before, None));
 }
+
+#[test]
+fn a_press_on_stop_ends_the_work_that_the_row_shows() {
+    let mut desk = Desk::new();
+    let slow: Permit = Arc::new(|path, _, told| while told(path, Some(Ok(()))) {});
+    desk.browser.permit = Some(slow);
+    let (root, [folder]) = folders("stop", ["it"]);
+    for name in ["a", "b"] {
+        let files = Selected {
+            folder: folder.clone(),
+            names: vec![name.into()],
+        };
+        let change = crate::Change::default();
+        (desk.browser).work(&mut desk.ui, Work::Permit { files, change });
+    }
+    desk.wait_for("1 more to do");
+    desk.click("Stop");
+    desk.wait_for("Changed the");
+    desk.wait_for("Changing the");
+    assert!(desk.browser.is_busy(), "the other one goes on");
+    desk.click("Stop");
+    let end = Instant::now() + Duration::from_secs(20);
+    while desk.browser.is_busy() {
+        assert!(Instant::now() < end, "it does not stop");
+        desk.frame();
+    }
+    let _ = std::fs::remove_dir_all(root);
+}
