@@ -15,9 +15,8 @@ use crate::view::Mode;
 
 /// The width of the column, and of one with shortcuts.
 const COLUMN: [f32; 2] = [52., 68.];
-/// The shortcuts of the buttons that have one.
-const NEW_KEY: &str = "f7";
-const PANES_KEY: &str = "cmd-\\";
+/// What the buttons that show a shortcut do.
+const WITH_KEYS: [Message; 2] = [Message::NewFolder, Message::TogglePanes];
 
 /// How much room the buttons take beside the files, with their shortcuts or without.
 pub(crate) fn column(place: ToolbarPlace, keys: bool) -> f32 {
@@ -166,7 +165,7 @@ impl Tools {
             .slot(&self.new)
             .child(kit.icon(Glyph::Plus, 15.))
             .when(!side, |el| el.child(text(tr!("New")).whitespace_nowrap()))
-            .child(self.key(NEW_KEY, 0));
+            .child(self.key(0));
         let view = self
             .button(tr!("View"), Message::ToggleViewPanel)
             .slot(&self.view)
@@ -176,7 +175,7 @@ impl Tools {
                 el.child(text("").slot(&self.view_word).whitespace_nowrap())
                     .child(kit.icon(Glyph::Down, 12.))
             });
-        let panes_key = self.key(PANES_KEY, 1);
+        let panes_key = self.key(1);
         let panes = if self.look == Look::Plain && !side {
             self.button(tr!("Two panes"), Message::TogglePanes)
                 .child(kit.icon(Glyph::Panes, 17.))
@@ -208,8 +207,8 @@ impl Tools {
     }
 
     /// The shortcut on a button. In a column it is under the icon.
-    fn key(&self, key: &str, at: usize) -> El {
-        let key = self.kit.shortcut(key).slot(&self.keys[at]);
+    fn key(&self, at: usize) -> El {
+        let key = self.kit.shortcut(&WITH_KEYS[at]).slot(&self.keys[at]);
         key.when(is_side(self.place), |el| el.text_size(11.).line_height(14.))
     }
 
@@ -264,6 +263,12 @@ impl Tools {
             show(ui, text, Display::Block, word);
         }
         show(ui, at(&self.details), Display::Flex, details);
+    }
+
+    pub fn show_keys(&self, ui: &mut Ui) {
+        for (key, message) in self.keys.iter().zip(&WITH_KEYS) {
+            ui.set_text(at(key), &self.kit.keys.label(message));
+        }
     }
 
     /// Shows the button for a new folder, which has no place among files of many folders.

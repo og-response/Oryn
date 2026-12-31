@@ -80,6 +80,8 @@ fn the_keyboard_goes_into_the_settings_stays_there_and_comes_back() {
         "Position",
         "Show shortcuts",
         "Path bar in each pane",
+        "Keyboard shortcuts",
+        "Your own commands",
         "Close",
         "Language",
     ] {
@@ -547,6 +549,8 @@ fn tab_and_the_wheel_bring_every_option_into_view_in_the_smallest_window() {
         "Position",
         "Show shortcuts",
         "Path bar in each pane",
+        "Keyboard shortcuts",
+        "Your own commands",
         "Close",
     ] {
         stage.key("tab");

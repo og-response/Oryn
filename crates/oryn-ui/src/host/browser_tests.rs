@@ -1182,7 +1182,7 @@ fn a_window_opens_with_the_panes_of_the_one_before() {
     desk.wait_for("in the right");
     desk.press("cmd-1");
     assert!(!desk.shows(".dot"));
-    desk.press(crate::view::HIDDEN);
+    desk.press(if MAC { "cmd-shift-." } else { "cmd-h" });
     assert!(desk.shows(".dot in the right") && !desk.shows(".dot in the left"));
     // Once with both on the screen, and once with the left one hidden.
     for shown in [true, false] {

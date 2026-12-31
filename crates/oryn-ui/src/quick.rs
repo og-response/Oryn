@@ -14,6 +14,7 @@ use crate::icons::Glyph;
 use crate::kind::Kind;
 use crate::kit::{Kit, TEXT, at, line, show};
 use crate::message::{Message, Reach};
+use crate::shortcuts::Keymap;
 use crate::symbol::{Frame, Symbol};
 use crate::system;
 
@@ -116,7 +117,7 @@ impl QuickView {
             .border_color(kit.colors.line)
             .text_color(kit.colors.muted)
             .hidden();
-        let inbox = kit.inbox.clone();
+        let (inbox, keys) = (kit.inbox.clone(), kit.keys.clone());
         let el = kit
             .panel(tr!("Quick View"), 12.)
             .slot(&panel)
@@ -127,7 +128,7 @@ impl QuickView {
             .flex_col()
             .overflow_hidden()
             .on_key(move |ui, _, key| {
-                let message = for_key(key);
+                let message = for_key(key).or_else(|| closes(&keys, key));
                 message.inspect(|m| inbox.send(ui, m.clone())).is_some()
             })
             .child(head)
@@ -418,6 +419,10 @@ fn color(kit: &Kit, colors: &CodeColors, tone: Tone) -> Option<Color> {
     }
 }
 
+fn closes(keys: &Keymap, key: &Key) -> Option<Message> {
+    (keys.message(key) == Some(Message::QuickView)).then_some(Message::CloseQuickView)
+}
+
 fn for_key(key: &Key) -> Option<Message> {
     if key.shift || key.option || key.control {
         return None;
@@ -425,7 +430,6 @@ fn for_key(key: &Key) -> Option<Message> {
     let name = key.name.as_str();
     if key.command {
         return match name {
-            "y" => Some(Message::CloseQuickView),
             "o" | "down" => Some(Message::QuickOpen),
             // Without Command a layout that is not Latin has another letter there.
             "r" => Some(Message::QuickWay(Way::Source)),
@@ -441,7 +445,6 @@ fn for_key(key: &Key) -> Option<Message> {
         "end" => Some(Message::QuickScroll(Reach::End)),
         "tab" => Some(Message::QuickWay(Way::Bytes)),
         "r" => Some(Message::QuickWay(Way::Source)),
-        "f3" => Some(Message::CloseQuickView),
         _ => None,
     }
 }

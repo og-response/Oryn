@@ -21,11 +21,10 @@ use crate::kit::{Kit, SMALL, at, line, show};
 use crate::message::{Message, Step};
 use crate::pictures::Pictures;
 use crate::symbol::{Frame, Symbol};
-use crate::system;
 use crate::tags::{Dots, Tag, Tags};
 use crate::theme::HIDDEN_OPACITY;
 use crate::toolbar::{PathBar, Side};
-use crate::view::{FileView, HIDDEN, Mode, sort_arrow};
+use crate::view::{FileView, Mode, sort_arrow};
 
 /// How the file area stands in the window.
 #[derive(Clone, Copy, PartialEq)]
@@ -378,7 +377,7 @@ impl Files {
         let empty = open.is_here() && open.order.is_empty();
         show(ui, at(&self.slots.empty), Display::Flex, empty);
         if empty {
-            let hint;
+            let hint: String;
             let (title, hint) = if let Some(why) = &open.gone {
                 (
                     tr!("This folder cannot be read any more").into(),
@@ -398,7 +397,11 @@ impl Files {
                 };
                 (title.into(), "")
             } else {
-                hint = tr!("Press {key} to show them.", key = system::key(HIDDEN));
+                let key = self.kit.keys.label(&Message::ToggleHidden);
+                hint = match &key[..] {
+                    "" => String::new(),
+                    key => tr!("Press {key} to show them.", key = key),
+                };
                 let title = match open.is_folder() {
                     true => tr!("All files in this folder are hidden"),
                     false => tr!("All files with this tag are hidden"),

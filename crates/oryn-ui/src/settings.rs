@@ -6,7 +6,7 @@ use organza::{
 };
 use oryn_words::{Language, later, tr, translated};
 
-use crate::dialog::{field, title, typed};
+use crate::dialog::{button, field, title, typed};
 use crate::icons::Glyph;
 use crate::kit::{Kit, SMALL, Switch, at, enable, show};
 use crate::message::Message;
@@ -109,6 +109,12 @@ const PANE_PATHS: &str = later!("Path bar in each pane");
 const PANE_PATHS_ABOUT: &str =
     later!("With two panes, each has its own path above its files. The search stays at the top.");
 
+const KEYS: &str = later!("Keyboard shortcuts");
+const KEYS_ABOUT: &str = later!("Which key does what.");
+
+const OWN: &str = later!("Your own commands");
+const OWN_ABOUT: &str = later!("Programs to start with the selected files.");
+
 /// The Settings panel, in the middle of the window.
 pub(crate) struct SettingsPanel {
     kit: Kit,
@@ -198,6 +204,20 @@ impl SettingsPanel {
                         Message::TogglePanePaths,
                     ),
                 ),
+            )
+            .child(
+                option(kit, translated(KEYS), translated(KEYS_ABOUT)).child(opens(
+                    kit,
+                    KEYS,
+                    Message::OpenShortcuts,
+                )),
+            )
+            .child(
+                option(kit, translated(OWN), translated(OWN_ABOUT)).child(opens(
+                    kit,
+                    OWN,
+                    Message::OpenOwnCommands,
+                )),
             )
             .child(
                 text("")
@@ -553,6 +573,12 @@ impl<T: Copy + PartialEq + 'static> Choice<T> {
             ui.focus(menu);
         }
     }
+}
+
+fn opens(kit: &Kit, label: &'static str, message: Message) -> El {
+    button(kit, tr!("Change…"), message)
+        .h(32.)
+        .access_label(translated(label))
 }
 
 /// A line of the panel: what is chosen, more about it, and room for the control.

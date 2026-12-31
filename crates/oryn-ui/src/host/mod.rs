@@ -1,4 +1,5 @@
 mod browser;
+mod own;
 mod packed;
 mod picture;
 mod read;
@@ -24,7 +25,7 @@ use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
 use crate::{
     Change, Comparer, Found, Hit, Mode, OtherPane, Packing, Search, Searched, Setting, Settings,
-    Tags, Theme, TitleBar, Traits, Troubles, Way, archive_stem,
+    ShortcutChange, Shortcuts, Tags, Theme, TitleBar, Traits, Troubles, Way, archive_stem,
 };
 use browser::Leave;
 use packed::Shelf;
@@ -36,6 +37,7 @@ pub use organza::Image;
 pub use browser::{Browser, home, list};
 #[cfg(target_os = "macos")]
 pub use organza_macos::PageAlloc;
+pub use own::{KeepCommands, KeepFolders, Started};
 pub use picture::{Keep, KeepPictures};
 
 #[derive(Default)]
@@ -56,6 +58,10 @@ pub struct Start {
     pub pictures: Option<Arc<dyn KeepPictures>>,
     pub archives: Option<Arc<dyn Archives>>,
     pub find: Option<Find>,
+    pub shortcuts: Shortcuts,
+    pub keep_keys: Option<KeepKeys>,
+    pub commands: Option<Arc<dyn KeepCommands>>,
+    pub folders: Option<Arc<dyn KeepFolders>>,
     pub theme: Option<Theme>,
     pub mode: Option<Mode>,
 }
@@ -63,6 +69,8 @@ pub struct Start {
 pub type Pin = Box<dyn Fn(&Path, bool, &[PathBuf]) -> Result<Vec<PathBuf>, String>>;
 
 pub type Set = Box<dyn Fn(&Setting) -> Result<(), String>>;
+
+pub type KeepKeys = Box<dyn Fn(&[ShortcutChange]) -> Result<Shortcuts, String>>;
 
 pub type FindComparers = Arc<dyn Fn() -> Vec<String> + Send + Sync>;
 

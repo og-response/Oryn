@@ -12,14 +12,15 @@ use crate::folder::{tag_at, tag_path};
 use crate::kind::is_app;
 use crate::system::{MAC, WINDOWS};
 use crate::{
-    Contents, Crumb, ExamineRequest, FileView, Folder, FoundPath, ListRequest, PictureRequest,
-    PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, Search, Searched, Selected, Setting,
-    Settings, SidebarPlace, Tag, Tags, Traits, View, Window, Work,
+    Contents, Crumb, ExamineRequest, FileView, Folder, FoundPath, ListRequest, OwnCommand,
+    PictureRequest, PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, Search, Searched,
+    Selected, Setting, Settings, Shortcuts, SidebarPlace, Tag, Tags, Traits, View, Window, Work,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
 use oryn_words::{Language, later, tr, translated};
 
+use super::own::Programs;
 use super::packed::{self, Shelf, Taken};
 use super::picture::{at_once, bring};
 use super::read::contents;
@@ -27,8 +28,8 @@ use super::search::Running;
 use super::tagged::tagged;
 use super::work::{News, Task, Worker, why};
 use super::{
-    Archives, Compare, Examine, Find, FindComparers, KeepPictures, KeepTags, Look, Newer, Permit,
-    Pin, Read, Set, Start, note,
+    Archives, Compare, Examine, Find, FindComparers, KeepCommands, KeepFolders, KeepKeys,
+    KeepPictures, KeepTags, Look, Newer, Permit, Pin, Read, Set, Start, note,
 };
 
 const READS: usize = 2;
@@ -37,9 +38,10 @@ const DISKS_LAST: Duration = Duration::from_secs(5);
 const LOOK_AGAIN: Duration = Duration::from_secs(4 * 60 * 60);
 const LOOK_SOON: Duration = Duration::from_secs(5 * 60);
 
-enum Answer {
+pub(super) enum Answer {
     Listed {
         ticket: u32,
+        visit: bool,
         folder: Result<Folder, String>,
         path: String,
         watch: Option<Watching>,
@@ -59,6 +61,9 @@ enum Answer {
     Compared(String),
     Disks(Vec<(String, PathBuf)>),
     Tags(u32, Tags),
+    Commands(Result<Vec<OwnCommand>, String>),
+    Ran(u64, Option<String>),
+    Often(Vec<String>),
 }
 
 #[derive(Default)]
@@ -80,7 +85,7 @@ pub enum Leave {
     Restart(PathBuf),
 }
 
-struct Watching {
+pub(super) struct Watching {
     changed: Arc<AtomicBool>,
     _watch: Watch,
 }
@@ -113,7 +118,7 @@ struct Watched {
 }
 
 #[derive(Clone)]
-struct Outbox {
+pub(super) struct Outbox {
     sender: Sender<Answer>,
     wake: fn(),
 }
@@ -124,7 +129,7 @@ impl Outbox {
         (self.wake)();
     }
 
-    fn start(&self, work: impl FnOnce(&Outbox) -> Answer + Send + 'static) {
+    pub(super) fn start(&self, work: impl FnOnce(&Outbox) -> Answer + Send + 'static) {
         let outbox = self.clone();
         thread::spawn(move || outbox.send(work(&outbox)));
     }
@@ -148,6 +153,12 @@ pub struct Browser {
     tags_shown: u32,
     tags_used: Vec<Tag>,
     pub find: Option<Find>,
+    pub commands: Option<Arc<dyn KeepCommands>>,
+    pub folders: Option<Arc<dyn KeepFolders>>,
+    pub(super) keep_keys: Option<KeepKeys>,
+    pub(super) shortcuts: Shortcuts,
+    pub(super) own: Vec<OwnCommand>,
+    pub(super) programs: Programs,
     search: Option<Running>,
     settings: Settings,
     pins: Option<Vec<PathBuf>>,
@@ -159,7 +170,7 @@ pub struct Browser {
     worker: Option<Worker>,
     working: Option<u64>,
     shown: Option<u64>,
-    outbox: Outbox,
+    pub(super) outbox: Outbox,
     answers: Receiver<Answer>,
     making: usize,
     making_most: usize,
@@ -200,6 +211,12 @@ impl Browser {
             tags_shown: 0,
             tags_used: Vec::new(),
             find: None,
+            commands: None,
+            folders: None,
+            keep_keys: None,
+            shortcuts: Shortcuts::new(),
+            own: Vec::new(),
+            programs: Programs::default(),
             search: None,
             settings: Settings::default(),
             pins: pins.map(<[_]>::to_vec),
@@ -232,6 +249,12 @@ impl Browser {
         self.pictures = start.pictures;
         self.archives = start.archives;
         self.find = start.find;
+        self.commands = start.commands;
+        self.folders = start.folders;
+        self.keep_keys = start.keep_keys;
+        self.shortcuts = start.shortcuts;
+        self.window.set_shortcuts(ui, self.shortcuts.clone(), None);
+        self.read_commands();
         self.show_settings(ui, start.settings);
         if let Some(look) = start.updates {
             self.look_for_newer(look);
@@ -411,6 +434,15 @@ impl Browser {
                     outbox.send(Answer::Found(ticket, to.ok_or_else(String::new)));
                 });
             }
+            Work::FindOften { query, most } => return self.find_often(query, most),
+            Work::ForgetFolders => return self.forget_folders(ui),
+            Work::SetKeys(changes) => return self.set_keys(ui, &changes),
+            Work::PutCommand { before, command } => {
+                return self.put_command(ui, before.as_deref(), &command);
+            }
+            Work::DropCommand(name) => return self.drop_command(ui, &name),
+            Work::Run { name, at } => return self.run(ui, name, at),
+            Work::StopRun(number) => return self.stop_run(number),
             Work::Search { ticket, search } => return self.search(ui, ticket, &search),
             Work::Send { files, moves, to } => Task::Put {
                 files: files.paths(),
@@ -671,6 +703,7 @@ impl Browser {
             };
             Answer::Listed {
                 ticket: request.ticket,
+                visit: !request.again && tag.is_none() && archive.is_none() && folder.is_ok(),
                 folder,
                 path: name,
                 watch,
@@ -732,11 +765,15 @@ impl Browser {
         match answer {
             Answer::Listed {
                 ticket,
+                visit,
                 folder,
                 path,
                 watch,
                 took,
             } => {
+                if visit {
+                    self.went_to(&path);
+                }
                 self.window.listed(ui, ticket, folder);
                 let read = Instant::now();
                 let tabs = self.window.folders().filter(|f| *f == path).count();
@@ -797,6 +834,11 @@ impl Browser {
                 self.disks = disks;
                 self.show_places(ui);
             }
+            Answer::Commands(commands) => {
+                self.show_commands(ui, commands);
+            }
+            Answer::Ran(number, words) => self.ran(ui, number, words),
+            Answer::Often(folders) => self.window.found_often(ui, folders),
             Answer::Tags(number, tags) => self.show_tags(ui, number, tags),
             Answer::Work(News::Working { job, words }) => {
                 self.working = Some(job);

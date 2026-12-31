@@ -23,6 +23,21 @@ pub fn save(shortcuts: &Shortcuts) {
     let _ = path().map(|p| json_store::save(&p, shortcuts));
 }
 
+pub fn change(
+    path: &Path,
+    changes: &[(String, Option<Vec<String>>)],
+) -> std::io::Result<Shortcuts> {
+    let mut shortcuts: Shortcuts = json_store::read(path, |_| true)?.unwrap_or_default();
+    for (name, keys) in changes {
+        match keys {
+            Some(keys) => shortcuts.insert(name.clone(), keys.clone()),
+            None => shortcuts.remove(name),
+        };
+    }
+    json_store::save(path, &shortcuts)?;
+    Ok(shortcuts)
+}
+
 pub fn pretty(stroke: &str) -> String {
     let (mods, key) = match stroke.rsplit_once('-') {
         Some((mods, "")) => (mods.strip_suffix('-').unwrap_or(mods), "-"),
@@ -74,6 +89,21 @@ mod tests {
         keys.insert("oryn::RefreshPanes".into(), Vec::new());
         json_store::save(&file, &keys).unwrap();
         assert_eq!(load_from(&file), keys);
+    }
+
+    #[test]
+    fn a_change_keeps_all_other_shortcuts() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("keymap.json");
+        let keys = |key: &str| Some(vec![key.to_string()]);
+        change(&file, &[("a".into(), keys("f1")), ("b".into(), keys("f2"))]).unwrap();
+        let now = change(&file, &[("a".into(), None), ("c".into(), Some(Vec::new()))]).unwrap();
+        let right: Shortcuts = [("b".into(), vec!["f2".into()]), ("c".into(), Vec::new())].into();
+        assert_eq!(now, right);
+        assert_eq!(load_from(&file), right);
+        fs::remove_file(&file).unwrap();
+        fs::create_dir(&file).unwrap();
+        assert!(change(&file, &[]).is_err(), "it cannot be read");
     }
 
     #[test]
