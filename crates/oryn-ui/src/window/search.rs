@@ -1,16 +1,13 @@
-//! A search in a folder and in all below it, whose results come into a tab.
-
 use organza::Ui;
 
 use super::Window;
 use super::pane::Pane;
-use crate::folder::{Crumb, Open, Place, Travel};
-use crate::results::{Results, State};
+use crate::folder::{Crumb, Open, Place, Tab, Travel};
+use crate::results::{FoundHit, LookAgain, Results, State};
 use crate::search::{Hit, Search, Searched};
+use crate::work::Went;
 
 impl Window {
-    /// The ticket of the search that goes on. There is one at a time, and it ends
-    /// when its tab closes.
     pub fn searching(&self) -> Option<u32> {
         let mut tabs = self.panes().flat_map(|pane| &pane.tabs);
         tabs.find_map(|tab| {
@@ -19,8 +16,6 @@ impl Window {
         })
     }
 
-    /// Shows a search that has begun: in a tab of its own, or in place of the
-    /// results in front.
     pub(super) fn show_results(
         &mut self,
         ui: &mut Ui,
@@ -43,8 +38,6 @@ impl Window {
         self.show_tab(ui);
     }
 
-    /// Goes to a folder in a tab of its own next to the results in front, and
-    /// selects the file `picks` in it. The tab says why if the folder is gone.
     pub(super) fn open_beside_results(
         &mut self,
         ui: &mut Ui,
@@ -57,10 +50,7 @@ impl Window {
         self.show_tab(ui);
     }
 
-    /// Brings what a search has found since the last time. It does nothing when
-    /// the search was stopped or its tab is closed.
     pub fn hits(&mut self, ui: &mut Ui, ticket: u32, hits: Vec<Hit>) {
-        // What the user did so far is meant for the files on the screen.
         self.hear(ui);
         if let Some(index) = searching_tab(&self.pane, ticket) {
             let quick = self.quick_entry();
@@ -79,7 +69,38 @@ impl Window {
         }
     }
 
-    /// Says that a search has ended on its own, or without `how` that it broke.
+    pub fn next_look(&mut self) -> Option<LookAgain> {
+        let mut tabs = self.panes_mut().flat_map(|pane| &mut pane.tabs);
+        tabs.find_map(|tab| tab.open.results.as_mut()?.next_look())
+    }
+
+    pub fn looked_again(&mut self, ui: &mut Ui, ticket: u32, found: Vec<FoundHit>) {
+        self.hear(ui);
+        if let Some(index) = tab_of(&self.pane, ticket) {
+            let moves = (self.pane).change_results(ui, index, |open| open.looked(found));
+            if let Some(moves) = moves.filter(|_| index == self.pane.current) {
+                let entries = &self.pane.open().entries;
+                self.preview
+                    .carry(ui, |entry| moves.to_same(entry, entries));
+                self.show_selection(ui);
+                self.renew_tags_panel(ui);
+                self.quick_again(ui);
+            }
+        } else if let Some(other) = &mut self.other
+            && let Some(index) = tab_of(other, ticket)
+        {
+            other.change_results(ui, index, |open| open.looked(found));
+        }
+    }
+
+    pub(super) fn follow(&mut self, went: &[Went]) {
+        for tab in self.panes_mut().flat_map(|pane| &mut pane.tabs) {
+            if let Some(results) = &mut tab.open.results {
+                results.follow(went);
+            }
+        }
+    }
+
     pub fn searched(&mut self, ui: &mut Ui, ticket: u32, how: Option<Searched>) {
         self.hear(ui);
         self.end_search(ui, ticket, how.map_or(State::Failed, State::Done));
@@ -98,23 +119,25 @@ impl Window {
                 continue;
             };
             if let Some(results) = &mut pane.tabs[index].open.results {
-                results.state = state;
+                results.end(state);
             }
             pane.show_state(ui);
         }
         self.show_status(ui);
-        // The button that was pressed is gone.
         if ui.focused().is_none() && ui.overlays().is_empty() {
             self.pane.files.focus(ui);
         }
     }
 }
 
-/// The tab of the pane where the search with this ticket goes on.
 fn searching_tab(pane: &Pane, ticket: u32) -> Option<usize> {
-    let results = |i: &usize| pane.tabs[*i].open.results.as_ref();
-    let mut tabs = 0..pane.tabs.len();
-    tabs.find(|i| results(i).is_some_and(|r| r.is_searching() && r.ticket == ticket))
+    let results = |index: &usize| pane.tabs[*index].open.results.as_ref();
+    tab_of(pane, ticket).filter(|index| results(index).is_some_and(Results::is_searching))
+}
+
+fn tab_of(pane: &Pane, ticket: u32) -> Option<usize> {
+    let results = |tab: &Tab| (tab.open.results.as_ref()).is_some_and(|r| r.ticket == ticket);
+    pane.tabs.iter().position(results)
 }
 
 #[cfg(test)]
@@ -126,7 +149,6 @@ mod tests {
     use crate::work::Selected;
     use crate::{FileView, View};
 
-    /// Nothing asks for it so far, as results are not listed again.
     #[test]
     fn new_files_are_not_looked_for_among_results() {
         let text = Box::new(FakeText::default());

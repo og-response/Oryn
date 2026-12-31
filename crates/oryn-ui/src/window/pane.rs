@@ -139,6 +139,15 @@ impl Pane {
     /// where it is on the screen: the file with the cursor if it is in view, or
     /// else the first one, unless the files are not scrolled at all.
     pub fn add_hits(&mut self, ui: &mut Ui, index: usize, hits: Vec<Hit>) -> Option<Moves> {
+        self.change_results(ui, index, |open| open.add(hits))
+    }
+
+    pub fn change_results(
+        &mut self,
+        ui: &mut Ui,
+        index: usize,
+        change: impl FnOnce(&mut Open) -> Option<Moves>,
+    ) -> Option<Moves> {
         let front = index == self.current;
         let first = || {
             let scrolled = self.shown && self.files.tiles.offset(ui) > 0.;
@@ -158,7 +167,7 @@ impl Pane {
             Some((entry, self.files.tiles.depth(ui, index)))
         });
         let tab = &mut self.tabs[index];
-        let moves = tab.open.add(hits)?;
+        let moves = change(&mut tab.open)?;
         tab.open.grew |= !front || !self.shown;
         if front {
             let to = |entry| moves.to_same(entry, &tab.open.entries);

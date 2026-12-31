@@ -31,7 +31,7 @@ pub fn suggest_name(dir: &Path, item: Option<&str>) -> String {
         .unwrap_or_else(|| dir.to_string_lossy().into_owned())
 }
 
-pub(crate) fn check_name<'a>(
+fn check_name<'a>(
     noun: &str,
     name: &str,
     taken: impl Iterator<Item = &'a str>,

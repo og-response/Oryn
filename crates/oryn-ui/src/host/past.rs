@@ -4,7 +4,7 @@ use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use crate::system::trash;
-use crate::{Outcome, Rewrite, Selected};
+use crate::{Outcome, Rewrite, Selected, Went};
 use organza_files::{Moved, relocate, rename};
 use oryn_words::tr;
 
@@ -31,12 +31,26 @@ impl Step {
         }
     }
 
+    fn way(&self, back: bool) -> Option<Went> {
+        let (before, now) = self.went()?;
+        let (from, to) = if back { (now, before) } else { (before, now) };
+        Some(Went {
+            from: from.into(),
+            to: to.into(),
+            thrown: !back && matches!(self, Step::Thrown { .. }),
+        })
+    }
+
     fn moved(&self) -> Option<(PathBuf, PathBuf)> {
         match self {
             Step::Moved { before, now } => Some((before.clone(), now.clone())),
             _ => None,
         }
     }
+}
+
+fn ways_back(steps: &[Step]) -> Vec<Went> {
+    steps.iter().filter_map(|step| step.way(true)).collect()
 }
 
 pub struct Past {
@@ -75,6 +89,7 @@ impl Desk {
         if steps.is_empty() {
             return outcome;
         }
+        outcome.went = steps.iter().filter_map(|step| step.way(false)).collect();
         let mut history = locked(&self.past);
         let lost = self.take_tags_along(&steps);
         let lost = lost.map_err(|why| say_tags_stayed(&mut outcome, &why));
@@ -161,6 +176,7 @@ impl Desk {
             };
             let mut steps = std::mem::take(&mut past.steps);
             steps.reverse();
+            outcome.went = ways_back(&steps);
             self.take_tags_back(&mut past, &steps, &mut outcome);
             return outcome;
         };
@@ -176,6 +192,7 @@ impl Desk {
         let undone: Vec<Step> = undone.map(|i| past.steps.remove(i)).collect();
         let mut outcome = Outcome {
             words: count.words(Deed::Undo, all),
+            went: ways_back(&undone),
             troubles: count.troubles,
             ..Outcome::default()
         };
@@ -255,6 +272,7 @@ impl Desk {
         let mut outcome = Outcome {
             words,
             made: back(&went),
+            went: ways_back(&went),
             troubles: count.troubles,
             ..Outcome::default()
         };

@@ -357,7 +357,7 @@ impl PathBar {
         }
         for (i, crumb) in trail.iter().enumerate().skip(hidden) {
             let last = i + 1 == trail.len();
-            ui.append(path, self.crumb(list, crumb, last, !open.is_results()));
+            ui.append(path, self.crumb(list, crumb, last));
             if !last {
                 ui.append(path, self.separator("›"));
             }
@@ -381,15 +381,13 @@ impl PathBar {
         ui.append(path, empty);
     }
 
-    /// A folder of the way. Files can be let go on it if it `takes` them.
-    fn crumb(&self, list: NodeId, crumb: &Crumb, last: bool, takes: bool) -> El {
+    fn crumb(&self, list: NodeId, crumb: &Crumb, last: bool) -> El {
         let colors = &self.kit.colors;
         let el = self.kit.control(
             &crumb.label,
             Message::Visit(crumb.path.clone()).in_pane(list),
         );
-        let to_it = |el| leads_to(el, &self.kit.inbox, &crumb.label, &crumb.path);
-        el.when(takes, to_it)
+        leads_to(el, &self.kit.inbox, &crumb.label, &crumb.path)
             .h(26.)
             .px(8.)
             .min_w_0()
