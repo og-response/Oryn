@@ -2,6 +2,7 @@
 //! the parts that show what changed.
 
 mod carry;
+mod closed;
 mod columns;
 mod commands;
 mod edit;
@@ -692,6 +693,11 @@ impl Window {
         let front = index == self.pane.current;
         let picks = self.pane.tabs[index].picks.clone();
         let arrival = self.pane.arrive(ui, index, folder);
+        if arrival.is_none() && self.seek_above(false, index) {
+            return;
+        }
+        let seek = self.pane.tabs[index].seek.take();
+        self.tell_found(seek);
         // It may have brought the hidden files into view.
         self.show_options(ui);
         match arrival {
@@ -730,12 +736,17 @@ impl Window {
             if in_view {
                 self.select_made_beside(ui);
             }
-        } else if let Some(arrival) = other.arrive(ui, index, folder)
-            && in_view
-        {
-            other.show_folder(ui, arrival);
-            self.show_path_beside(ui);
-            self.list_made();
+        } else if let Some(arrival) = other.arrive(ui, index, folder) {
+            let seek = other.tabs[index].seek.take();
+            if in_view {
+                other.show_folder(ui, arrival);
+                self.show_path_beside(ui);
+                self.list_made();
+            }
+            self.tell_found(seek);
+            self.show_status(ui);
+        } else {
+            self.seek_above(true, index);
         }
         self.list_again_beside();
     }
@@ -963,6 +974,7 @@ impl Window {
             Message::PickTab(_) => {}
             Message::CloseTab(index) => self.close_tab(ui, index),
             Message::CloseThisTab => self.close_tab(ui, self.pane.current),
+            Message::ReopenTab => self.reopen_tab(ui),
             Message::Show(mode) => self.restyle(ui, FileView { mode, ..view }),
             Message::RowHeight(row) => self.restyle(ui, FileView { row, ..view }),
             Message::IconSize(size) => {
@@ -1293,6 +1305,7 @@ impl Window {
         }
         let front = index == self.pane.current;
         self.hold_tab(ui);
+        self.pane.leave_tab(ui);
         self.pane.remove_tab(index);
         if front {
             self.show_tab(ui);

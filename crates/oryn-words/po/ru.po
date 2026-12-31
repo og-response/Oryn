@@ -1508,6 +1508,10 @@ msgid "Close this tab"
 msgstr "Закрыть эту вкладку"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Reopen closed tab"
+msgstr "Открыть закрытую вкладку снова"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "Two panes or one"
 msgstr "Две панели или одна"
 
@@ -5112,6 +5116,10 @@ msgstr "Сюда нельзя поместить файлы"
 #: crates/oryn-ui/src/window/carry.rs
 msgid "Copy {what} to {place}"
 msgstr "Копировать {what} в «{place}»"
+
+#: crates/oryn-ui/src/window/closed.rs
+msgid "{name} cannot be opened any more. This is the nearest folder."
+msgstr "Папку «{name}» больше нельзя открыть. Это ближайшая к ней папка."
 
 #: crates/oryn-ui/src/window/commands.rs
 msgid "Stop {name}"

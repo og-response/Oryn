@@ -75,6 +75,7 @@ impl Window {
             Message::StopSearch => self.searching().is_some(),
             Message::ToggleHidden => !results,
             Message::NewTab => !open.root().is_empty(),
+            Message::ReopenTab => !self.pane.closed.is_empty(),
             Message::CloseThisTab => self.pane.tabs.len() > 1,
             Message::TogglePanes => self.beside.two_fit,
             Message::SwitchPane => self.other.as_ref().is_some_and(|other| other.shown),

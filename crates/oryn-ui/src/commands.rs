@@ -603,6 +603,13 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::CloseThisTab,
     ),
     command(
+        "ReopenTab",
+        later!("Reopen closed tab"),
+        Glyph::Undo,
+        &["cmd-shift-t"],
+        || Message::ReopenTab,
+    ),
+    command(
         "TogglePanes",
         later!("Two panes or one"),
         Glyph::Panes,

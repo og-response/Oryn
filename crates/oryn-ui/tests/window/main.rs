@@ -1,5 +1,6 @@
 mod archives;
 mod changes;
+mod closed;
 mod columns;
 mod compare;
 mod date;

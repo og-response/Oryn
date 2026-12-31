@@ -637,6 +637,12 @@ pub(crate) enum Travel {
     Stay,
 }
 
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Seek {
+    Closed,
+    Above(String),
+}
+
 #[derive(Default)]
 pub(crate) struct Tab {
     pub open: Open,
@@ -646,6 +652,7 @@ pub(crate) struct Tab {
     pub trouble: Option<String>,
     /// The file to select in the folder that was asked for.
     pub picks: Option<String>,
+    pub seek: Option<Seek>,
     back: Vec<Stop>,
     forward: Vec<Stop>,
     /// The listing the tab waits for.
@@ -662,6 +669,29 @@ pub(crate) struct Arrival {
 }
 
 impl Tab {
+    pub fn close(mut self) -> Option<Tab> {
+        let here = if self.open.is_here() {
+            Stop::of(&self.open, self.open.offset)
+        } else {
+            let path = Some(self.asked).filter(|path| !path.is_empty())?;
+            Stop {
+                path,
+                offset: 0.,
+                cursor: None,
+            }
+        };
+        self.forward.push(here);
+        Some(Tab {
+            back: self.back,
+            forward: self.forward,
+            ..Tab::default()
+        })
+    }
+
+    pub fn skip_back(&mut self, path: &str) {
+        self.back.pop_if(|stop| stop.path == path);
+    }
+
     pub fn shift(&mut self, open: Open, stale: bool, offset: f32) -> (Open, bool) {
         let listed = matches!(self.waits.take(), Some((_, Travel::Stay)));
         let was_stale = std::mem::replace(&mut self.stale, stale) || listed;
@@ -677,7 +707,7 @@ impl Tab {
         self.stale =
             travel != Travel::Stay && (self.stale || matches!(self.waits, Some((_, Travel::Stay))));
         self.waits = Some((ticket, travel));
-        self.picks = None;
+        (self.picks, self.seek) = (None, None);
     }
 
     /// The path of the open folder, or of the one that was searched, or of the

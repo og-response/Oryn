@@ -2,6 +2,7 @@ use organza::Ui;
 use oryn_words::tr;
 
 use super::Window;
+use super::closed::Run;
 use crate::dialog::Dialog;
 use crate::menus;
 use crate::saved::{KnownSearch, Naming, SaveDialog, SavedAct, SavedSearch, search_path};
@@ -77,10 +78,7 @@ impl Window {
 
     fn run_search(&mut self, name: &str) {
         if let Some(known) = self.known(name).cloned() {
-            self.jobs.ticket += 1;
-            let (ticket, search) = (self.jobs.ticket, known.saved.search.clone());
-            self.jobs.runs = Some((ticket, known));
-            self.jobs.ask(Work::Search { ticket, search });
+            self.run_known(known, None);
         }
     }
 
@@ -90,11 +88,16 @@ impl Window {
         ticket: u32,
         begins: Result<i64, String>,
     ) {
-        let Some((_, known)) = self.jobs.runs.take_if(|(runs, _)| *runs == ticket) else {
+        let runs = &mut self.jobs.runs;
+        let Some(place) = runs.iter().position(|run| run.ticket == ticket) else {
             return;
         };
+        let Run { known, index, .. } = runs.remove(place);
         match begins {
-            Ok(now) => self.show_results(ui, ticket, known.trail, known.saved.search, now),
+            Ok(now) => {
+                self.make_room(ui, index);
+                self.show_results(ui, ticket, known.trail, known.saved.search, now);
+            }
             Err(why) => self.say(ui, why),
         }
     }

@@ -43,6 +43,7 @@ pub(crate) enum Message {
     PickTab(usize),
     CloseTab(usize),
     CloseThisTab,
+    ReopenTab,
     Show(Mode),
     Sort(SortKey),
     RowHeight(RowHeight),
@@ -287,6 +288,7 @@ impl Message {
                 | Message::FocusFilter
                 | Message::NewTab
                 | Message::CloseThisTab
+                | Message::ReopenTab
                 | Message::Show(_)
                 | Message::ToggleHidden
                 | Message::TogglePanes

@@ -60,6 +60,7 @@ SortBySize
 ToggleHidden
 NewTab
 CloseTab
+ReopenTab
 TogglePanes
 SwitchPane
 ToggleSidebar
