@@ -277,7 +277,9 @@ impl Parts {
         let (escape_to, press_to) = (keyboard.clone(), keyboard.clone());
         let passed: Rc<Cell<Option<NodeId>>> = Rc::default();
         let passes = passed.clone();
+        let edge = div().absolute().left(0.).top(0.).w_full().h(gap);
         let page = page(&kit.colors)
+            .child(kit.captions.moves_window(edge))
             .child(sidebar.el(places))
             .child(main)
             .children(marks.els(&kit))
