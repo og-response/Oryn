@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Oryn speaks Czech too. It takes the language of the system, and Language in Settings has "Čeština".
 - Three more buttons for the toolbar, under Sidebar and toolbar in Settings: browse both panes together, show the files of all folders below, and the shelf. They are off at first, and those that were on in 0.0.22 are there again. (#506)
 - Start in the home folder, in Settings, opens it each time Oryn starts, instead of the folder that was open last. Those who chose it in 0.0.22 have it again. (#506)
 - The dialog for copying and moving has a tick that compares the copies with the originals. It starts as in Settings and can be changed for that one copy or move. (#507)
