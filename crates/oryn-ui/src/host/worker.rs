@@ -1,6 +1,7 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, VecDeque};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::{Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -14,6 +15,7 @@ use super::{Answers, Desk, News, Task, locked, says, why};
 use crate::host::{Archives, KeepTags, Permit};
 use crate::{Choice, Outcome};
 
+const HANDS: usize = 64;
 const PARTING: Duration = Duration::from_secs(3);
 const BROKEN: &str = "It was not finished, as something in Oryn went wrong";
 const UNFINISHED: &str = "The last thing is still being done. Stop ends it";
@@ -36,6 +38,7 @@ impl Worker {
         let (answers, heard) = channel();
         let crew = Crew {
             queue: Queue::default(),
+            roster: Mutex::default(),
             board: Board::new(tell),
             answers: Arc::new(Mutex::new(heard)),
             trash: organza_files::trash,
@@ -52,13 +55,12 @@ impl Worker {
     }
 
     pub fn ask(&self, task: Task) {
-        let (number, stop) = self.crew.queue.join(task.can_be_undone());
-        let (crew, given) = (self.crew.clone(), stop.clone());
-        let work = move || crew.take(&crew.queue.turn(number, given), task);
-        if let Err(error) = thread::Builder::new().spawn(work) {
-            drop(self.crew.queue.turn(number, stop));
-            let words = format!("Nothing was done: {}", why(&error));
-            self.crew.board.end(number, says(words), 0);
+        if self.crew.enlist(task) {
+            let crew = self.crew.clone();
+            let hand = thread::Builder::new().spawn(move || crew.labour());
+            if let Err(error) = hand {
+                self.crew.dismiss(&error);
+            }
         }
     }
 
@@ -82,8 +84,21 @@ impl Worker {
     }
 }
 
+struct Job {
+    number: u64,
+    stop: Arc<AtomicBool>,
+    task: Task,
+}
+
+#[derive(Default)]
+struct Roster {
+    jobs: VecDeque<Job>,
+    hands: usize,
+}
+
 struct Crew {
     queue: Queue,
+    roster: Mutex<Roster>,
     board: Arc<Board>,
     answers: Arc<Answers>,
     trash: fn(&Path) -> io::Result<PathBuf>,
@@ -95,6 +110,43 @@ struct Crew {
 }
 
 impl Crew {
+    fn enlist(&self, task: Task) -> bool {
+        let mut roster = locked(&self.roster);
+        let (number, stop) = self.queue.join(task.can_be_undone());
+        roster.jobs.push_back(Job { number, stop, task });
+        let more = roster.hands < HANDS;
+        roster.hands += usize::from(more);
+        more
+    }
+
+    fn labour(self: &Arc<Self>) {
+        while let Some(Job { number, stop, task }) = self.next() {
+            self.take(&self.queue.turn(number, stop), task);
+        }
+    }
+
+    fn next(&self) -> Option<Job> {
+        let mut roster = locked(&self.roster);
+        let job = roster.jobs.pop_front();
+        roster.hands -= usize::from(job.is_none());
+        job
+    }
+
+    fn dismiss(&self, error: &io::Error) {
+        let mut roster = locked(&self.roster);
+        roster.hands -= 1;
+        if roster.hands > 0 {
+            return;
+        }
+        let jobs = std::mem::take(&mut roster.jobs);
+        drop(roster);
+        for Job { number, stop, .. } in jobs {
+            drop(self.queue.turn(number, stop));
+            let words = format!("Nothing was done: {}", why(error));
+            self.board.end(number, says(words), 0);
+        }
+    }
+
     fn take(self: &Arc<Self>, turn: &Turn, task: Task) {
         let done = catch_unwind(AssertUnwindSafe(|| self.work(turn, task)));
         if let Some(outcome) = done.unwrap_or_else(|_| Some(says(BROKEN.into()))) {

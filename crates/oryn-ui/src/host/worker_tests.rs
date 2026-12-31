@@ -201,3 +201,40 @@ fn nothing_begins_after_the_close() {
     let ended = |said: &News| matches!(said, News::Done(_));
     assert_eq!(told.try_iter().filter(ended).count(), 1, "the first one");
 }
+
+#[test]
+fn a_crowd_of_works_is_done_by_a_few_threads() {
+    let room = room();
+    let (worker, told) = worker(None);
+    let (number, stop) = worker.crew.queue.join(true);
+    let first = worker.crew.queue.turn(number, stop);
+    let all = 3 * HANDS;
+    for i in 0..all {
+        worker.ask(make(&room, &i.to_string()));
+    }
+    let hired = locked(&worker.crew.roster).hands;
+    assert_eq!((hired, worker.crew.queue.waiting()), (HANDS, all + 1));
+    drop(first);
+    let mut words: Vec<_> = (0..all).map(|_| done(&told)).collect();
+    words.sort();
+    let mut right: Vec<_> = (0..all).map(|i| format!("Made the folder {i}")).collect();
+    right.sort();
+    assert_eq!(words, right);
+}
+
+#[test]
+fn work_without_a_thread_is_told_unless_another_thread_can_take_it() {
+    let room = room();
+    let (worker, told) = worker(None);
+    let error = io::Error::other("no more threads");
+    assert!(worker.crew.enlist(make(&room, "a")) && worker.crew.enlist(make(&room, "b")));
+    worker.crew.dismiss(&error);
+    assert!(worker.is_busy() && told.try_recv().is_err());
+    worker.crew.dismiss(&error);
+    for _ in 0..2 {
+        assert_eq!(done(&told), "Nothing was done: no more threads");
+    }
+    assert!(!worker.is_busy());
+    worker.ask(make(&room, "c"));
+    assert_eq!(done(&told), "Made the folder c");
+}
