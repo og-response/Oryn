@@ -54,7 +54,7 @@ impl RemoteFile {
     pub fn finish(mut self) -> Result<()> {
         self.flush()?;
         match self {
-            RemoteFile::Sftp(_) => Ok(()),
+            RemoteFile::Sftp(mut file) => Ok(file.close()?),
             RemoteFile::Ftp(slot) => Ok(slot.map_or(Ok(()), |s| s.into_inner().finish())?),
         }
     }
