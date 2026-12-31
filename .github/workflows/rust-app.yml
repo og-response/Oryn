@@ -234,7 +234,7 @@ jobs:
   remember:
     name: Remember the files that were checked
     needs: [lint, test, window, package]
-    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+    if: ${{ github.event_name == 'pull_request' && !github.event.pull_request.draft && !cancelled() && needs.lint.result == 'success' && needs.test.result == 'success' && needs.window.result == 'success' && needs.package.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout repository
