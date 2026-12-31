@@ -1,6 +1,6 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use crate::table::{RU, Row};
+use crate::table::{CS, RU, Row};
 
 struct Grammar {
     code: &'static str,
@@ -11,7 +11,7 @@ struct Grammar {
     table: &'static [Row],
 }
 
-static GRAMMARS: [Grammar; 2] = [
+static GRAMMARS: [Grammar; 3] = [
     Grammar {
         code: "en",
         name: "English",
@@ -33,6 +33,18 @@ static GRAMMARS: [Grammar; 2] = [
         },
         table: RU,
     },
+    Grammar {
+        code: "cs",
+        name: "Čeština",
+        comma: ',',
+        between_thousands: '\u{a0}',
+        form: |count| match count {
+            1 => 0,
+            2..=4 => 1,
+            _ => 2,
+        },
+        table: CS,
+    },
 ];
 
 static SPOKEN: AtomicUsize = AtomicUsize::new(0);
@@ -43,6 +55,7 @@ pub struct Language(usize);
 impl Language {
     pub const ENGLISH: Language = Language(0);
     pub const RUSSIAN: Language = Language(1);
+    pub const CZECH: Language = Language(2);
 
     pub fn all() -> impl Iterator<Item = Language> {
         (0..GRAMMARS.len()).map(Language)
@@ -118,6 +131,9 @@ mod tests {
         for code in ["ru", "ru-RU", "ru_RU.UTF-8", "RU"] {
             assert_eq!(Language::of_code(code), Some(Language::RUSSIAN), "{code}");
         }
+        for code in ["cs", "cs-CZ", "cs_CZ.UTF-8"] {
+            assert_eq!(Language::of_code(code), Some(Language::CZECH), "{code}");
+        }
         for code in ["", "C", "rus", "xx-RU"] {
             assert_eq!(Language::of_code(code), None, "{code}");
         }
@@ -144,9 +160,11 @@ mod tests {
             [0, 999, 1000, 1_234_567].map(|n| english.number(n)),
             ["0", "999", "1,000", "1,234,567"]
         );
-        assert_eq!(russian.number(1_234_567), "1\u{a0}234\u{a0}567");
+        for language in [russian, Language::CZECH] {
+            assert_eq!(language.number(1_234_567), "1\u{a0}234\u{a0}567");
+            assert_eq!(language.decimal(4.62), "4,6");
+        }
         assert_eq!(english.decimal(4.62), "4.6");
-        assert_eq!(russian.decimal(4.62), "4,6");
     }
 
     #[test]
@@ -162,6 +180,15 @@ mod tests {
         ] {
             for &count in counts {
                 assert_eq!(Language::RUSSIAN.form(count), form, "{count}");
+            }
+        }
+        for (form, counts) in [
+            (0, &[1][..]),
+            (1, &[2, 3, 4]),
+            (2, &[0, 5, 11, 12, 21, 22, 101, 102]),
+        ] {
+            for &count in counts {
+                assert_eq!(Language::CZECH.form(count), form, "{count}");
             }
         }
     }

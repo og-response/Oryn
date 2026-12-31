@@ -35,6 +35,26 @@ fn every_text_follows_the_language_that_is_spoken() {
         (Language::spoken().name(), texts()),
         ("Русский", russian.map(String::from))
     );
+    Language::CZECH.speak();
+    let czech = [
+        "Zrušit",
+        "Velikost",
+        "Hledat ve složce „Work“",
+        "2\u{a0}000\u{a0}položek",
+        "2\u{a0}000 1,5",
+    ];
+    assert_eq!(
+        (Language::spoken().name(), texts()),
+        ("Čeština", czech.map(String::from))
+    );
+    let date = tr!(
+        "{day} {month} {year}, {time}",
+        day = 21,
+        month = translated(later!("Sep")),
+        year = 2026,
+        time = "17:31",
+    );
+    assert_eq!(date, "21.\u{a0}9.\u{a0}2026 17:31");
     Language::ENGLISH.speak();
     assert_eq!(texts(), english.map(String::from));
 }

@@ -1,0 +1,5672 @@
+msgid ""
+msgstr ""
+"Language: cs\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n>=2 && n<=4 ? 1 : 2);\n"
+
+#: crates/oryn-app/src/archives.rs
+msgid "There is no such folder in the archive"
+msgstr "V archivu taková složka není"
+
+#: crates/oryn-app/src/archives.rs
+msgid "Wrong password. Try again."
+msgstr "Nesprávné heslo. Zkuste to znovu."
+
+#: crates/oryn-app/src/archives.rs
+msgid "The password is wrong, or the file is damaged."
+msgstr "Heslo je nesprávné, nebo je soubor poškozený."
+
+#: crates/oryn-app/src/archives.rs
+msgid "The archive cannot be read: {why}"
+msgstr "Archiv nelze přečíst: {why}"
+
+#: crates/oryn-app/src/explorer.rs
+msgid "Open in Oryn"
+msgstr "Otevřít v Orynu"
+
+#: crates/oryn-app/src/git.rs
+msgid "This folder is in no Git repository"
+msgstr "Tato složka není v žádném repozitáři Git"
+
+#: crates/oryn-app/src/git.rs
+msgid "Git is not installed"
+msgstr "Git není nainstalovaný"
+
+#: crates/oryn-app/src/git.rs
+msgid "It was stopped"
+msgstr "Akce byla zastavena"
+
+#: crates/oryn-app/src/git.rs
+msgid "Git cannot read this repository"
+msgstr "Git tento repozitář nedokáže přečíst"
+
+#: crates/oryn-app/src/git.rs
+msgid "There is no other repository to push to"
+msgstr "Pro push není nastavený žádný vzdálený repozitář"
+
+#: crates/oryn-app/src/openers.rs
+msgid "At most {most} files open in the text editor at once"
+msgstr "V textovém editoru lze najednou otevřít nejvýš {most} souborů"
+
+#: crates/oryn-app/src/openers.rs
+msgid "{name} did not open. Is the name right?"
+msgstr "Program „{name}“ se neotevřel. Je název zadaný správně?"
+
+#: crates/oryn-app/src/openers.rs
+msgid "Cannot start {name}: {why}"
+msgstr "Program „{name}“ se nepodařilo spustit: {why}"
+
+#: crates/oryn-app/src/own.rs
+msgid "There is no folder to keep them in"
+msgstr "Není žádná složka, kam by se daly uložit"
+
+#: crates/oryn-app/src/own.rs
+msgid "There is no command “{name}” any more"
+msgstr "Příkaz „{name}“ už neexistuje"
+
+#: crates/oryn-app/src/parts.rs
+msgid "A part needs at least 1 byte."
+msgstr "Část musí mít alespoň 1 bajt."
+
+#: crates/oryn-app/src/parts.rs
+msgid "At most {most} parts can be made. Choose a larger size."
+msgstr "Částí může být nejvýš {most}. Zvolte větší velikost."
+
+#: crates/oryn-app/src/parts.rs
+msgid "Select the first part, the one whose name ends in .001"
+msgstr "Vyberte první část, tedy soubor, jehož název končí na .001"
+
+#: crates/oryn-app/src/parts.rs
+msgid "The file changed meanwhile"
+msgstr "Soubor se mezitím změnil"
+
+#: crates/oryn-app/src/parts.rs
+msgid "“{name}” is there already"
+msgstr "Soubor „{name}“ už tam je"
+
+#: crates/oryn-app/src/parts.rs
+msgid "“{name}” is missing"
+msgstr "Chybí soubor „{name}“"
+
+#: crates/oryn-app/src/parts.rs
+msgid "The result does not match “{name}”. A part may be damaged or missing"
+msgstr "Výsledek neodpovídá součtu v souboru „{name}“. Některá část je možná poškozená nebo chybí"
+
+#: crates/oryn-app/src/parts.rs
+msgid "“{name}” does not list the file"
+msgstr "V souboru „{name}“ tento soubor není uvedený"
+
+#: crates/oryn-app/src/parts.rs
+msgid "“{name}” cannot be read. {why}"
+msgstr "Soubor „{name}“ nelze přečíst. {why}"
+
+#: crates/oryn-app/src/properties.rs
+msgid "{file} (missing)"
+msgstr "{file} (chybí)"
+
+#: crates/oryn-app/src/properties.rs
+msgid "a link stays as it is"
+msgstr "odkaz zůstává beze změny"
+
+#: crates/oryn-app/src/read.rs
+msgid "This is not a file that can be shown"
+msgstr "Tohle není soubor, který by šlo zobrazit"
+
+#: crates/oryn-app/src/read.rs
+msgid "This file is only in the cloud. Open it to download it."
+msgstr "Tento soubor je jen v cloudu. Když ho otevřete, stáhne se."
+
+#: crates/oryn-app/src/read/media.rs
+msgid "Length"
+msgstr "Délka"
+
+#: crates/oryn-app/src/read/media.rs
+msgid "Video"
+msgstr "Video"
+
+#: crates/oryn-app/src/read/media.rs
+msgid "Sound"
+msgstr "Zvuk"
+
+#: crates/oryn-app/src/read/media.rs
+msgid "Sample rate"
+msgstr "Vzorkování"
+
+#: crates/oryn-app/src/read/media.rs
+msgid "Channels"
+msgstr "Kanály"
+
+#: crates/oryn-app/src/read/media.rs
+msgid "{rate} kHz"
+msgstr "{rate} kHz"
+
+#: crates/oryn-app/src/read/media.rs
+msgid "Mono"
+msgstr "Mono"
+
+#: crates/oryn-app/src/read/media.rs
+msgid "Stereo"
+msgstr "Stereo"
+
+#: crates/oryn-app/src/read/papers.rs
+msgid "Slide {number}"
+msgstr "Snímek {number}"
+
+#: crates/oryn-app/src/remakes.rs
+msgid "it is too large. At most {side} pixels a side fit"
+msgstr "obrázek je příliš velký. Strana může mít nejvýš {side} pixelů"
+
+#: crates/oryn-app/src/remakes.rs
+msgid "it is damaged or no picture that Oryn can read"
+msgstr "soubor je poškozený, nebo to není obrázek, který Oryn umí přečíst"
+
+#: crates/oryn-app/src/seals.rs
+msgid "The key cannot be made: {why}"
+msgstr "Klíč se nepodařilo vytvořit: {why}"
+
+#: crates/oryn-app/src/seals.rs
+msgid "Wrong passphrase. Try again."
+msgstr "Nesprávné heslo. Zkuste to znovu."
+
+#: crates/oryn-app/src/seals.rs
+msgid "This key does not open the file."
+msgstr "Tímto klíčem soubor otevřít nelze."
+
+#: crates/oryn-app/src/seals.rs
+msgid "The file cannot be decrypted: {why}"
+msgstr "Soubor nelze dešifrovat: {why}"
+
+#: crates/oryn-app/src/searches.rs
+msgid "There is no saved search “{name}” any more"
+msgstr "Uložené hledání „{name}“ už neexistuje"
+
+#: crates/oryn-app/src/start.rs
+msgid "There is no folder to keep it in"
+msgstr "Není žádná složka, kam by se to dalo uložit"
+
+#: crates/oryn-app/src/start.rs
+msgid "The two files are the same"
+msgstr "Oba soubory jsou stejné"
+
+#: crates/oryn-app/src/start.rs
+msgid "Choose a program to open them with in Settings"
+msgstr "V Nastavení vyberte program, ve kterém se mají otevřít"
+
+#: crates/oryn-app/src/start.rs
+msgid "{name} was not found. Choose a program in Settings"
+msgstr "Program „{name}“ nebyl nalezen. Vyberte jiný v Nastavení"
+
+#: crates/oryn-app/src/start.rs
+msgid "Opening them in {name}"
+msgstr "Otevírají se v programu „{name}“"
+
+#: crates/oryn-app/src/start.rs
+msgid "The files differ. {then}"
+msgstr "Soubory se liší. {then}"
+
+#: crates/oryn-app/src/tags.rs
+msgid "No tag named “{name}”."
+msgstr "Značka „{name}“ neexistuje."
+
+#: crates/oryn-app/src/trash.rs
+msgid "it changed since"
+msgstr "soubor se mezitím změnil"
+
+#: crates/oryn-app/src/update.rs
+msgid "Oryn can't find its own program file."
+msgstr "Oryn nemůže najít svůj vlastní program."
+
+#: crates/oryn-app/src/update.rs
+msgid "Oryn can't update itself here."
+msgstr "Tady se Oryn aktualizovat nemůže."
+
+#: crates/oryn-app/src/update.rs
+msgid "can't write {path}"
+msgstr "do souboru „{path}“ nelze zapisovat"
+
+#: crates/oryn-app/src/utilities.rs
+msgid "the file that was to stay changed or is gone"
+msgstr "soubor, který měl zůstat, se změnil nebo zmizel"
+
+#: crates/oryn-app/src/utilities.rs
+msgid "there is something in it by now"
+msgstr "složka už není prázdná"
+
+#: crates/oryn-app/src/utilities.rs
+msgid "it is not there any more"
+msgstr "už tam není"
+
+#: crates/oryn-app/src/utilities.rs
+msgid "there is no permission for it"
+msgstr "chybí oprávnění"
+
+#: crates/oryn-app/src/utilities.rs
+msgid "it is only in the cloud. Open it to download it"
+msgstr "je jen v cloudu. Když soubor otevřete, stáhne se"
+
+#: crates/oryn-app/src/utilities.rs
+msgid "it changed while it was read"
+msgstr "soubor se během čtení změnil"
+
+#: crates/oryn-core/src/compare/files.rs
+msgid "It is not a file"
+msgstr "Tohle není soubor"
+
+#: crates/oryn-core/src/compare/programs.rs
+msgid "Oryn starts no .cmd or .bat file. Enter the .exe that it is for."
+msgstr "Oryn nespouští soubory .cmd ani .bat. Zadejte soubor .exe, který spouštějí."
+
+#: crates/oryn-core/src/compare/programs.rs
+msgid "There is no program {name}"
+msgstr "Program „{name}“ neexistuje"
+
+#: crates/oryn-core/src/compare/shared.rs
+msgid "Cannot read {file}: {why}"
+msgstr "Soubor „{file}“ nelze přečíst: {why}"
+
+#: crates/oryn-core/src/copy_contents.rs
+msgid "No file is selected"
+msgstr "Není vybraný žádný soubor"
+
+#: crates/oryn-core/src/copy_contents.rs
+msgid "A folder has no text to copy"
+msgstr "Ve složce není text, který by šlo zkopírovat"
+
+#: crates/oryn-core/src/copy_contents.rs
+msgid "Choose one picture, or only text files"
+msgstr "Vyberte jeden obrázek, nebo jen textové soubory"
+
+#: crates/oryn-core/src/copy_contents.rs
+msgid "{name} is not a text"
+msgstr "Soubor „{name}“ není text"
+
+#: crates/oryn-core/src/copy_contents.rs
+msgid "There are more than 10 MB of text, from {name} on"
+msgstr "Text má víc než 10 MB, limit přesáhl soubor „{name}“"
+
+#: crates/oryn-core/src/copy_contents.rs
+msgid "{name} cannot be read: {why}"
+msgstr "Soubor „{name}“ nelze přečíst: {why}"
+
+#: crates/oryn-core/src/folder_compare.rs
+msgid "it is the same folder on both sides"
+msgstr "na obou stranách je stejná složka"
+
+#: crates/oryn-core/src/folder_compare.rs
+msgid "one folder is in the other"
+msgstr "jedna složka leží v té druhé"
+
+#: crates/oryn-core/src/format.rs
+msgid "{size} B"
+msgstr "{size} B"
+
+#: crates/oryn-core/src/format.rs
+msgid "{size} kB"
+msgstr "{size} kB"
+
+#: crates/oryn-core/src/format.rs
+msgid "{size} MB"
+msgstr "{size} MB"
+
+#: crates/oryn-core/src/format.rs
+msgid "{size} GB"
+msgstr "{size} GB"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Failed to open sandbox root {folder}"
+msgstr "Cílovou složku „{folder}“ se nepodařilo otevřít"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Failed to create directory {folder} in sandbox"
+msgstr "Složku „{folder}“ se nepodařilo vytvořit"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Failed to open a folder in the sandbox"
+msgstr "Složku v cíli se nepodařilo otevřít"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Refusing to write an entry with an empty path"
+msgstr "Položka s prázdnou cestou se nezapíše"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Archive entry exceeds maximum extract size ({size})"
+msgstr "Soubor v archivu je větší, než je povoleno ({size})"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Failed to put {file} in place"
+msgstr "Soubor „{file}“ se nepodařilo přesunout na místo"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Failed to create the link {file}"
+msgstr "Odkaz „{file}“ se nepodařilo vytvořit"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Failed to link {file} to {target}"
+msgstr "Pevný odkaz „{file}“ na „{target}“ se nepodařilo vytvořit"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Failed to create {file} in sandbox"
+msgstr "Soubor „{file}“ se nepodařilo vytvořit"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Failed to open {file} in sandbox"
+msgstr "Soubor „{file}“ se nepodařilo otevřít"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Failed to set the date of an entry in the sandbox"
+msgstr "U položky se nepodařilo nastavit datum"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Absolute entry path is not allowed: {path}"
+msgstr "Položka v archivu nesmí mít úplnou cestu: {path}"
+
+#: crates/oryn-core/src/fs_safe.rs
+msgid "Entry path escapes the root via '..': {path}"
+msgstr "Cesta položky vede pomocí „..“ ven ze složky: {path}"
+
+#: crates/oryn-core/src/helper/client.rs
+msgid "This file takes too long to read"
+msgstr "Čtení tohoto souboru trvá příliš dlouho"
+
+#: crates/oryn-core/src/helper/client.rs
+msgid "Oryn was updated. Restart it to see this file."
+msgstr "Oryn se aktualizoval. Restartujte ho, aby šel tento soubor zobrazit."
+
+#: crates/oryn-core/src/helper/client.rs
+msgid "This file cannot be shown. It is damaged, or needs too much memory."
+msgstr "Tento soubor nelze zobrazit. Je poškozený, nebo potřebuje příliš mnoho paměti."
+
+#: crates/oryn-core/src/helper/pdf.rs
+msgid "This file is closed"
+msgstr "Tento soubor je zavřený"
+
+#: crates/oryn-core/src/helper/pdf.rs
+msgid "This page cannot be shown"
+msgstr "Tuto stránku nelze zobrazit"
+
+#: crates/oryn-core/src/helper/sound.rs
+msgid "Oryn cannot play this kind of sound"
+msgstr "Takový zvuk Oryn přehrát neumí"
+
+#: crates/oryn-core/src/helper/sound.rs
+msgid "There is nothing to play sound with on this computer"
+msgstr "V tomto počítači není na čem zvuk přehrát"
+
+#: crates/oryn-core/src/helper/sound.rs
+msgid "This sound can only be played from its beginning"
+msgstr "Tento zvuk lze přehrát jen od začátku"
+
+#: crates/oryn-core/src/json_store.rs
+msgid "{file} is damaged: {why}"
+msgstr "Soubor „{file}“ je poškozený: {why}"
+
+#: crates/oryn-core/src/media/isobmff.rs
+msgid "This file is damaged"
+msgstr "Tento soubor je poškozený"
+
+#: crates/oryn-core/src/media/probe.rs
+msgid "Oryn cannot play this kind of file"
+msgstr "Takový soubor Oryn přehrát neumí"
+
+#: crates/oryn-core/src/office/mod.rs
+msgid "This document is damaged, or is not what its name says"
+msgstr "Tento dokument je poškozený, nebo je něčím jiným, než říká jeho název"
+
+#: crates/oryn-core/src/office/mod.rs
+msgid "This document is locked with a password"
+msgstr "Tento dokument je chráněný heslem"
+
+#: crates/oryn-core/src/office/rtf.rs
+msgid "This document is too large to show"
+msgstr "Tento dokument je na zobrazení příliš velký"
+
+#: crates/oryn-core/src/open_with.rs
+msgid "Enter the name of a program"
+msgstr "Zadejte název programu"
+
+#: crates/oryn-core/src/open_with.rs
+msgid "the text editor"
+msgstr "textový editor"
+
+#: crates/oryn-core/src/pdf.rs
+msgid "This PDF is too large to show"
+msgstr "Toto PDF je na zobrazení příliš velké"
+
+#: crates/oryn-core/src/pdf.rs
+msgid "This PDF is locked with a password"
+msgstr "Toto PDF je chráněné heslem"
+
+#: crates/oryn-core/src/pdf.rs
+msgid "This PDF is damaged, or is not a PDF"
+msgstr "Toto PDF je poškozené, nebo to vůbec není PDF"
+
+#: crates/oryn-core/src/pdf.rs
+msgid "This PDF has too many pages to show"
+msgstr "Toto PDF má na zobrazení příliš mnoho stránek"
+
+#: crates/oryn-core/src/pdf.rs
+msgid "This PDF has no pages"
+msgstr "Toto PDF nemá žádné stránky"
+
+#: crates/oryn-core/src/pdf.rs
+msgid "This page is not there any more"
+msgstr "Tato stránka už neexistuje"
+
+#: crates/oryn-core/src/permissions.rs
+msgid "the folders are nested too deeply"
+msgstr "složky jsou do sebe vnořené příliš hluboko"
+
+#: crates/oryn-core/src/permissions.rs
+msgid "a link has no permissions of its own"
+msgstr "odkaz nemá vlastní oprávnění"
+
+#: crates/oryn-core/src/replace_text.rs
+msgid "Type the text to look for"
+msgstr "Zadejte hledaný text"
+
+#: crates/oryn-core/src/saved_searches.rs
+msgid "Type a name, some text, a size or a date to search for."
+msgstr "Zadejte název, text, velikost nebo datum, které chcete najít."
+
+#: crates/oryn-core/src/saved_searches.rs
+msgid "Size: {why}"
+msgstr "Velikost: {why}"
+
+#: crates/oryn-core/src/saved_searches.rs
+msgid "Modified: {why}"
+msgstr "Změněno: {why}"
+
+#: crates/oryn-core/src/saved_searches.rs
+msgid "Enter a name for the search."
+msgstr "Zadejte název hledání."
+
+#: crates/oryn-core/src/saved_searches.rs
+msgid "A search named “{name}” already exists."
+msgstr "Hledání s názvem „{name}“ už existuje."
+
+#: crates/oryn-core/src/saved_searches.rs
+msgid "That saved search is gone."
+msgstr "Toto uložené hledání už neexistuje."
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "this key does not open it"
+msgstr "tímto klíčem ho otevřít nelze"
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "it is damaged or was changed"
+msgstr "soubor je poškozený, nebo ho někdo změnil"
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "it is not encrypted with age"
+msgstr "soubor není zašifrovaný pomocí age"
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "its passphrase takes more work to check than Oryn allows"
+msgstr "ověření hesla je náročnější, než Oryn dovoluje"
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "It needs a public key."
+msgstr "Zadejte veřejný klíč."
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "Keys that start with age1pq cannot be used together with other keys. Encrypt once for each sort."
+msgstr "Klíče, které začínají na age1pq, nelze použít společně s jinými. Zašifrujte soubory pro každý druh zvlášť."
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "“{text}” is neither a public key nor a file of keys."
+msgstr "„{text}“ není veřejný klíč ani soubor s klíči."
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "“{file}” is not a file of keys."
+msgstr "„{file}“ není soubor s klíči."
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "Line {number} of “{file}” is not a public key."
+msgstr "Řádek {number} v souboru „{file}“ není veřejný klíč."
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "Oryn cannot use the key in “{file}”. It takes age keys, and SSH keys without a passphrase."
+msgstr "Klíč v souboru „{file}“ Oryn použít nemůže. Umí klíče age a klíče SSH bez hesla."
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "“{file}” is no private key of age or SSH."
+msgstr "V souboru „{file}“ není soukromý klíč age ani SSH."
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "“{file}” cannot be read."
+msgstr "Soubor „{file}“ nelze přečíst."
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "“{file}” is too large for a file of keys."
+msgstr "Soubor „{file}“ je na soubor s klíči příliš velký."
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "it is neither a file nor a folder"
+msgstr "není to soubor ani složka"
+
+#: crates/oryn-core/src/services/age_lock.rs
+msgid "it was stopped"
+msgstr "akce byla zastavena"
+
+#: crates/oryn-core/src/services/exactly.rs
+msgid "a file in it was cut while it was read"
+msgstr "některý soubor se během čtení zkrátil"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "No files selected for compression"
+msgstr "Nejsou vybrané žádné soubory ke kompresi"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "Cannot find {file}"
+msgstr "Soubor „{file}“ se nepodařilo najít"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "Archive not found: {file}"
+msgstr "Archiv „{file}“ nebyl nalezen"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "Unsupported archive format: {file}"
+msgstr "Nepodporovaný formát archivu: {file}"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "Not extracted: {files}"
+msgstr "Nerozbaleno: {files}"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "a name that leads out of this folder"
+msgstr "název vede ven z této složky"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "a name this disk cannot store"
+msgstr "takový název nejde na tento disk uložit"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "the same name as {first} on this disk"
+msgstr "název je na tomto disku stejný jako „{first}“"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "a link that points outside this folder"
+msgstr "odkaz vede ven z této složky"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "The disk is full"
+msgstr "Disk je plný"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "a link to a file that was not taken along"
+msgstr "odkaz na soubor, který v archivu není"
+
+#: crates/oryn-core/src/services/fs_archive.rs
+msgid "a special file"
+msgstr "zvláštní soubor"
+
+#: crates/oryn-core/src/services/fs_archive/guard.rs
+msgid "Stopped: the archive holds more than {count} item"
+msgid_plural "Stopped: the archive holds more than {count} items"
+msgstr[0] "Zastaveno: archiv obsahuje víc než {count} položku"
+msgstr[1] "Zastaveno: archiv obsahuje víc než {count} položky"
+msgstr[2] "Zastaveno: archiv obsahuje víc než {count} položek"
+
+#: crates/oryn-core/src/services/fs_archive/guard.rs
+msgid "Stopped: the archive is damaged ({why})"
+msgstr "Zastaveno: archiv je poškozený ({why})"
+
+#: crates/oryn-core/src/services/fs_archive/guard.rs
+msgid "Stopped: the archive unpacks to more than {size}, too much for its size"
+msgstr "Zastaveno: archiv by po rozbalení zabral víc než {size}, což je na jeho velikost příliš"
+
+#: crates/oryn-core/src/services/fs_archive/guard.rs
+msgid "an item header is too large"
+msgstr "hlavička položky je příliš velká"
+
+#: crates/oryn-core/src/services/fs_archive/guard.rs
+msgid "the archive unpacks to too much"
+msgstr "archiv by po rozbalení zabral příliš mnoho místa"
+
+#: crates/oryn-core/src/services/fs_archive/guard.rs
+msgid "the archive ends inside this item"
+msgstr "archiv končí uprostřed této položky"
+
+#: crates/oryn-core/src/services/fs_archive/index.rs
+msgid "it is damaged, or it is not a ZIP archive"
+msgstr "soubor je poškozený, nebo to není archiv ZIP"
+
+#: crates/oryn-core/src/services/fs_archive/sevenz.rs
+msgid "This 7z archive is locked with a password. Oryn can't open locked 7z archives yet."
+msgstr "Tento archiv 7z je chráněný heslem. Takové archivy 7z Oryn zatím otevřít neumí."
+
+#: crates/oryn-core/src/services/fs_archive/sevenz.rs
+msgid "This file is not a 7z archive, or it is damaged."
+msgstr "Tento soubor není archiv 7z, nebo je poškozený."
+
+#: crates/oryn-core/src/services/fs_archive/sevenz.rs
+msgid "Can't read the 7z archive: {why}"
+msgstr "Archiv 7z nelze přečíst: {why}"
+
+#: crates/oryn-core/src/services/fs_archive/zip_crew.rs
+msgid "{file} grew while it was read"
+msgstr "Soubor „{file}“ se během čtení zvětšil"
+
+#: crates/oryn-core/src/services/zip_lock.rs
+msgid "This archive needs a password."
+msgstr "Tento archiv je chráněný heslem."
+
+#: crates/oryn-core/src/services/zip_lock.rs
+msgid "“{file}” needs a password."
+msgstr "Soubor „{file}“ je chráněný heslem."
+
+#: crates/oryn-core/src/set_date.rs
+msgid "There is no such day"
+msgstr "Takový den neexistuje"
+
+#: crates/oryn-core/src/set_date.rs
+msgid "There is no such time that day, as the clock is put forward"
+msgstr "Takový čas v ten den není, hodiny se posouvají dopředu"
+
+#: crates/oryn-core/src/text_file.rs
+msgid "This is not a file that can be changed here"
+msgstr "Tohle není soubor, který by tu šlo upravit"
+
+#: crates/oryn-core/src/text_file.rs
+msgid "This file is too long to be changed here"
+msgstr "Tento soubor je na úpravy příliš dlouhý"
+
+#: crates/oryn-core/src/text_file.rs
+msgid "“{letter}” cannot be written in {encoding}, the encoding of this file"
+msgstr "Znak „{letter}“ nelze zapsat v kódování tohoto souboru ({encoding})"
+
+#: crates/oryn-core/src/text_file.rs
+msgid "Writing stopped halfway, and the file is damaged now. The text here is whole. {why}"
+msgstr "Zápis se přerušil v půlce a soubor je teď poškozený. Text v tomto okně je celý. {why}"
+
+#: crates/oryn-core/src/text_file.rs
+msgid "This file has bytes that are no text, so it cannot be changed here"
+msgstr "V tomto souboru jsou bajty, které nejsou text, takže ho tu nelze upravit"
+
+#: crates/oryn-core/src/text_file.rs
+msgid "This file is read-only"
+msgstr "Tento soubor je jen pro čtení"
+
+#: crates/oryn-core/src/text_file.rs
+msgid "There is no room left on the disk"
+msgstr "Na disku už není místo"
+
+#: crates/oryn-core/src/tools/filter.rs
+msgid "The first size is bigger than the second."
+msgstr "První velikost je větší než druhá."
+
+#: crates/oryn-core/src/tools/filter.rs
+msgid "Nothing is smaller than 0 B."
+msgstr "Nic není menší než 0 B."
+
+#: crates/oryn-core/src/tools/filter.rs
+msgid "Start the size with >, < or >=, or give a range like 1 MB..5 MB."
+msgstr "Začněte znakem >, < nebo >=, nebo zadejte rozsah, třeba 1 MB..5 MB."
+
+#: crates/oryn-core/src/tools/filter.rs
+msgid "Size must be a number, like 10 MB."
+msgstr "Velikost musí být číslo, třeba 10 MB."
+
+#: crates/oryn-core/src/tools/filter.rs
+msgid "Add a unit: B, kB, MB or GB."
+msgstr "Přidejte jednotku: B, kB, MB nebo GB."
+
+#: crates/oryn-core/src/tools/filter.rs
+msgid "Unknown size unit. Use B, kB, MB or GB."
+msgstr "Neznámá jednotka velikosti. Použijte B, kB, MB nebo GB."
+
+#: crates/oryn-core/src/tools/filter.rs
+msgid "Size is too big."
+msgstr "Velikost je příliš velká."
+
+#: crates/oryn-core/src/tools/filter.rs
+msgid "The first date is after the second."
+msgstr "První datum je až po druhém."
+
+#: crates/oryn-core/src/tools/filter.rs
+msgid "Use >2026-11-01, <2026-11-01, 2026-11-01..2026-11-30, or 7d, 24h, 2w."
+msgstr "Zadejte >2026-11-01, <2026-11-01, 2026-11-01..2026-11-30, nebo 7d (dny), 24h (hodiny), 2w (týdny)."
+
+#: crates/oryn-core/src/tools/filter.rs
+msgid "Dates look like 2026-11-01."
+msgstr "Datum pište takto: 2026-11-01."
+
+#: crates/oryn-core/src/tools/find.rs
+msgid "Name: The word is too long"
+msgstr "Název: slovo je příliš dlouhé"
+
+#: crates/oryn-core/src/tools/find.rs
+msgid "Name: Turn off Regular expressions to use * and ? as in *.txt"
+msgstr "Název: chcete-li použít * a ? jako v *.txt, vypněte „Regulární výrazy“"
+
+#: crates/oryn-core/src/tools/find.rs
+msgid "Name: {why}"
+msgstr "Název: {why}"
+
+#: crates/oryn-core/src/tools/find.rs
+msgid "Text: {why}"
+msgstr "Text: {why}"
+
+#: crates/oryn-core/src/tools/launch.rs
+msgid "Missing closing quote."
+msgstr "Chybí koncová uvozovka."
+
+#: crates/oryn-core/src/tools/launch.rs
+msgid "Enter a command."
+msgstr "Zadejte příkaz."
+
+#: crates/oryn-core/src/tools/tag_defs.rs
+msgid "You can have up to {count} tag."
+msgid_plural "You can have up to {count} tags."
+msgstr[0] "Můžete mít nejvýš {count} značku."
+msgstr[1] "Můžete mít nejvýš {count} značky."
+msgstr[2] "Můžete mít nejvýš {count} značek."
+
+#: crates/oryn-core/src/tools/tag_defs.rs
+msgid "Enter a tag name."
+msgstr "Zadejte název značky."
+
+#: crates/oryn-core/src/tools/tag_defs.rs
+msgid "A tag named “{name}” already exists."
+msgstr "Značka „{name}“ už existuje."
+
+#: crates/oryn-core/src/update/checksums.rs
+msgid "The release has no checksum for {file}."
+msgstr "Ve vydání chybí kontrolní součet pro soubor „{file}“."
+
+#: crates/oryn-core/src/update/checksums.rs
+msgid "The download of {file} is damaged. Its checksum doesn't match."
+msgstr "Stažený soubor „{file}“ je poškozený. Nesouhlasí jeho kontrolní součet."
+
+#: crates/oryn-core/src/update/install.rs
+msgid "The download doesn't contain {file}."
+msgstr "Ve staženém souboru chybí soubor „{file}“."
+
+#: crates/oryn-core/src/update/install.rs
+msgid "Oryn.app has no name."
+msgstr "Oryn.app nemá název."
+
+#: crates/oryn-core/src/update/install.rs
+msgid "Oryn can't write to {folder}. Update it from the release page instead."
+msgstr "Oryn nemůže zapisovat do složky „{folder}“. Aktualizujte ho ze stránky vydání."
+
+#: crates/oryn-core/src/update/install.rs
+msgid "The download doesn't contain Oryn.app."
+msgstr "Ve staženém souboru chybí Oryn.app."
+
+#: crates/oryn-core/src/update/install.rs
+msgid "The downloaded Oryn.app is incomplete."
+msgstr "Stažený Oryn.app není úplný."
+
+#: crates/oryn-core/src/update/install.rs
+msgid "Oryn couldn't move the current version aside."
+msgstr "Současnou verzi se nepodařilo odsunout stranou."
+
+#: crates/oryn-core/src/update/install.rs
+msgid "Oryn couldn't put the new version in place."
+msgstr "Novou verzi se nepodařilo přesunout na místo."
+
+#: crates/oryn-core/src/update/install.rs
+msgid "The downloaded Oryn.app failed its code signature check."
+msgstr "Stažený Oryn.app neprošel kontrolou podpisu."
+
+#: crates/oryn-core/src/update/install.rs
+msgid "{program} failed with {status}"
+msgstr "Program „{program}“ selhal ({status})"
+
+#: crates/oryn-core/src/update/install.rs
+msgid "Oryn couldn't replace its own program file."
+msgstr "Oryn nemohl nahradit svůj vlastní program."
+
+#: crates/oryn-core/src/update/install.rs
+msgid "The program has no name."
+msgstr "Program nemá název."
+
+#: crates/oryn-core/src/update/install.rs
+msgid "Oryn can't write to {folder}."
+msgstr "Oryn nemůže zapisovat do složky „{folder}“."
+
+#: crates/oryn-core/src/update/release.rs
+msgid "The answer is not a release."
+msgstr "Odpověď serveru neobsahuje žádné vydání."
+
+#: crates/oryn-core/src/update/signature.rs
+msgid "This copy of Oryn has no release key, so it can't check updates."
+msgstr "Tato kopie Orynu nemá klíč k vydáním, takže nemůže ověřovat aktualizace."
+
+#: crates/oryn-core/src/update/signature.rs
+msgid "The signature of this release is wrong, so Oryn won't install it."
+msgstr "Podpis tohoto vydání nesouhlasí, takže ho Oryn nenainstaluje."
+
+#: crates/oryn-core/src/update/target.rs
+msgid "Oryn can't update itself on this processor."
+msgstr "Na tomto procesoru se Oryn sám aktualizovat nemůže."
+
+#: crates/oryn-core/src/update/target.rs
+msgid "Oryn can't update itself on this system."
+msgstr "V tomto systému se Oryn sám aktualizovat nemůže."
+
+#: crates/oryn-core/src/update/target.rs
+msgid "Oryn updates itself only when it runs from Oryn.app."
+msgstr "Oryn se sám aktualizuje, jen když běží z Oryn.app."
+
+#: crates/oryn-core/src/update/target.rs
+msgid "macOS is running Oryn from a temporary copy. Move Oryn to Applications, open it from there and try again."
+msgstr "macOS spustil Oryn z dočasné kopie. Přesuňte Oryn do Aplikací, otevřete ho odtud a zkuste to znovu."
+
+#: crates/oryn-core/src/update/target.rs
+msgid "Oryn was installed by your package manager. Update it from there."
+msgstr "Oryn byl nainstalován správcem balíčků. Aktualizujte ho tam."
+
+#: crates/oryn-core/src/update/updater.rs
+msgid "This release has no download for your system yet."
+msgstr "Pro váš systém v tomto vydání zatím není nic ke stažení."
+
+#: crates/oryn-core/src/update/updater.rs
+msgid "This release has no checksums, so Oryn can't check the download."
+msgstr "Toto vydání nemá kontrolní součty, takže Oryn nemůže stažený soubor ověřit."
+
+#: crates/oryn-core/src/update/updater.rs
+msgid "This release isn't signed, so Oryn won't install it."
+msgstr "Toto vydání není podepsané, takže ho Oryn nenainstaluje."
+
+#: crates/oryn-core/src/update/updater.rs
+msgid "Oryn couldn't download the checksums."
+msgstr "Kontrolní součty se nepodařilo stáhnout."
+
+#: crates/oryn-core/src/update/updater.rs
+msgid "Oryn couldn't download the signature."
+msgstr "Podpis se nepodařilo stáhnout."
+
+#: crates/oryn-core/src/update/updater.rs
+msgid "Oryn couldn't download the update."
+msgstr "Aktualizaci se nepodařilo stáhnout."
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "Select a file or folder first."
+msgstr "Nejdřív vyberte soubor nebo složku."
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "This command needs a folder in the other pane."
+msgstr "Tento příkaz potřebuje složku ve druhém panelu."
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "Your commands could not be read, so commands.json was kept as commands.json.bad."
+msgstr "Vaše příkazy se nepodařilo přečíst. Soubor commands.json proto zůstal uložený jako commands.json.bad."
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "commands.json or its folder can be changed by other users, so your commands were not loaded. Make them writable only by you."
+msgstr "Soubor commands.json nebo jeho složku mohou měnit i jiní uživatelé, proto se vaše příkazy nenačetly. Povolte zápis do nich jen sobě."
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "“{code}” is not a placeholder. Use %f, %s, %d, %o, or %% for a percent sign."
+msgstr "„{code}“ tu nic neznamená. Použijte %f, %s, %d, %o, nebo %% pro znak procenta."
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "Your commands could not be saved: {why}"
+msgstr "Vaše příkazy se nepodařilo uložit: {why}"
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "Could not start “{program}”: {why}"
+msgstr "Program „{program}“ se nepodařilo spustit: {why}"
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "Stopped “{name}”."
+msgstr "Příkaz „{name}“ byl zastaven."
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "“{name}” ended with error {code}"
+msgstr "Příkaz „{name}“ skončil s chybou {code}"
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "“{name}” was stopped"
+msgstr "Příkaz „{name}“ byl zastaven"
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "Your commands could not be read: {why}"
+msgstr "Vaše příkazy se nepodařilo přečíst: {why}"
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "Enter a command name."
+msgstr "Zadejte název příkazu."
+
+#: crates/oryn-core/src/user_commands.rs
+msgid "A command named “{name}” already exists."
+msgstr "Příkaz „{name}“ už existuje."
+
+#: crates/oryn-core/src/vfs/router.rs
+msgid "Unsafe name inside the archive: {name}"
+msgstr "Nebezpečný název v archivu: {name}"
+
+#: crates/oryn-core/src/vfs/router.rs
+msgid "{name} is a hard link to a file outside this folder"
+msgstr "„{name}“ je pevný odkaz na soubor mimo tuto složku"
+
+#: crates/oryn-core/src/vfs/router.rs
+msgid "{name} and {other} would be the same file here, because this disk ignores case"
+msgstr "„{name}“ a „{other}“ by tu byly jeden soubor, protože tento disk nerozlišuje velká a malá písmena"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Pull"
+msgstr "Pull"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Push"
+msgstr "Push"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Name of the new branch"
+msgstr "Název nové větve"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Create"
+msgstr "Vytvořit"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "All files"
+msgstr "Všechny soubory"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "What did you change?"
+msgstr "Co se změnilo?"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Message of the commit"
+msgstr "Zpráva commitu"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Close"
+msgstr "Zavřít"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Committed"
+msgstr "Commit je hotový"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Pulled"
+msgstr "Pull je hotový"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Pushed"
+msgstr "Push je hotový"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Oryn does not solve conflicts. Use Git in the terminal"
+msgstr "Oryn konflikty neřeší. Použijte Git v terminálu"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Cancel"
+msgstr "Zrušit"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Branches"
+msgstr "Větve"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "New branch…"
+msgstr "Nová větev…"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Git said"
+msgstr "Odpověď Gitu"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Pulling"
+msgstr "Probíhá pull"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Pushing"
+msgstr "Probíhá push"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Committing"
+msgstr "Probíhá commit"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Looking"
+msgstr "Hledá se"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Nothing has changed"
+msgstr "Nic se nezměnilo"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "The first {count} changed file"
+msgid_plural "The first {count} changed files"
+msgstr[0] "První {count} změněný soubor"
+msgstr[1] "První {count} změněné soubory"
+msgstr[2] "Prvních {count} změněných souborů"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "{count} changed file"
+msgid_plural "{count} changed files"
+msgstr[0] "{count} změněný soubor"
+msgstr[1] "{count} změněné soubory"
+msgstr[2] "{count} změněných souborů"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "{found}. {count} item has a name that cannot be shown"
+msgid_plural "{found}. {count} items have names that cannot be shown"
+msgstr[0] "{found}. {count} položka má název, který nelze zobrazit"
+msgstr[1] "{found}. {count} položky mají název, který nelze zobrazit"
+msgstr[2] "{found}. {count} položek má název, který nelze zobrazit"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Discard the changes in “{name}”? Nothing brings them back"
+msgstr "Zahodit změny v souboru „{name}“? Už je nepůjde vrátit"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Discard"
+msgstr "Zahodit"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Commit"
+msgstr "Commitnout"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Commit {count} file"
+msgid_plural "Commit {count} files"
+msgstr[0] "Commitnout ({count} soubor)"
+msgstr[1] "Commitnout ({count} soubory)"
+msgstr[2] "Commitnout ({count} souborů)"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "There are conflicts to solve first"
+msgstr "Nejdřív je potřeba vyřešit konflikty"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Tick the files that go into the commit"
+msgstr "Zaškrtněte soubory, které mají být v commitu"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "It changed again after it was ticked"
+msgstr "Po zaškrtnutí se znovu změnil"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Move “{name}” to {trash}"
+msgstr "Přesunout „{name}“ do Koše"
+
+#: crates/oryn-ui/src/changes.rs
+msgid "Discard the changes in “{name}”"
+msgstr "Zahodit změny v souboru „{name}“"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Keep both"
+msgstr "Nechat obě"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Replace"
+msgstr "Nahradit"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Skip"
+msgstr "Přeskočit"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "1 item is already in {place}"
+msgstr "1 položka už v cíli existuje ({place})"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "{taken} of {count} item is already in {place}"
+msgid_plural "{taken} of {count} items are already in {place}"
+msgstr[0] "V cíli už existuje: {taken} z celkem {count} položky ({place})"
+msgstr[1] "V cíli už existuje: {taken} z celkem {count} položek ({place})"
+msgstr[2] "V cíli už existuje: {taken} z celkem {count} položek ({place})"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Choose what happens to each one."
+msgstr "Vyberte, co s každou z nich udělat."
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Choose what happens to each one. The other one will move as usual."
+msgid_plural "Choose what happens to each one. The other {count} move as usual."
+msgstr[0] "Vyberte, co s každou z nich udělat. Zbývající {count} položka se normálně přesune."
+msgstr[1] "Vyberte, co s každou z nich udělat. Zbývající {count} položky se normálně přesunou."
+msgstr[2] "Vyberte, co s každou z nich udělat. Zbývajících {count} položek se normálně přesune."
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Choose what happens to each one. The other one will copy as usual."
+msgid_plural "Choose what happens to each one. The other {count} copy as usual."
+msgstr[0] "Vyberte, co s každou z nich udělat. Zbývající {count} položka se normálně zkopíruje."
+msgstr[1] "Vyberte, co s každou z nich udělat. Zbývající {count} položky se normálně zkopírují."
+msgstr[2] "Vyberte, co s každou z nich udělat. Zbývajících {count} položek se normálně zkopíruje."
+
+#: crates/oryn-ui/src/clash.rs
+msgid "For all"
+msgstr "Pro všechny"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "For all files"
+msgstr "Pro všechny soubory"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Coming from {place}"
+msgstr "Odkud: {place}"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Already in {place}"
+msgstr "Už v cíli: {place}"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Files with the same name"
+msgstr "Soubory se stejným názvem"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Skip all"
+msgstr "Přeskočit vše"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Move {count} item"
+msgid_plural "Move {count} items"
+msgstr[0] "Přesunout {count} položku"
+msgstr[1] "Přesunout {count} položky"
+msgstr[2] "Přesunout {count} položek"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Copy {count} item"
+msgid_plural "Copy {count} items"
+msgstr[0] "Kopírovat {count} položku"
+msgstr[1] "Kopírovat {count} položky"
+msgstr[2] "Kopírovat {count} položek"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "What is replaced goes to the {trash}."
+msgstr "Nahrazené položky se přesunou do Koše."
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Keep both adds a number to the new name."
+msgstr "„Nechat obě“ přidá k novému názvu číslo."
+
+#: crates/oryn-ui/src/clash.rs
+msgid "Newer"
+msgstr "Novější"
+
+#: crates/oryn-ui/src/clash.rs
+msgid "What to do"
+msgstr "Co udělat"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Open"
+msgstr "Otevřít"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Quick View"
+msgstr "Rychlý náhled"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Open with…"
+msgstr "Otevřít v programu…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Open in the text editor"
+msgstr "Otevřít v textovém editoru"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show in Folder"
+msgstr "Zobrazit ve složce"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy"
+msgstr "Kopírovat"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Cut"
+msgstr "Vyjmout"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Paste"
+msgstr "Vložit"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Paste as a file"
+msgstr "Vložit jako soubor"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the contents of the files"
+msgstr "Kopírovat obsah souborů"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Move here what was copied"
+msgstr "Přesunout sem zkopírované položky"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy to…"
+msgstr "Kopírovat do…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Move to…"
+msgstr "Přesunout do…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Rename"
+msgstr "Přejmenovat"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "New folder"
+msgstr "Nová složka"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "New file"
+msgstr "Nový soubor"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "New folder with the selection"
+msgstr "Nová složka s výběrem"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Duplicate"
+msgstr "Duplikovat"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the path"
+msgstr "Kopírovat cestu"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the name"
+msgstr "Kopírovat název"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the name without its ending"
+msgstr "Kopírovat název bez přípony"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the path of the folder it is in"
+msgstr "Kopírovat cestu k nadřazené složce"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the path in quotes"
+msgstr "Kopírovat cestu v uvozovkách"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the path as a file URL"
+msgstr "Kopírovat cestu jako URL souboru"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the path with forward slashes"
+msgstr "Kopírovat cestu s lomítky (/)"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Copy the path from the folder of the other pane"
+msgstr "Kopírovat cestu relativně ke složce ve druhém panelu"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Make a link"
+msgstr "Vytvořit odkaz"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Change the date…"
+msgstr "Změnit datum…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show what the link leads to"
+msgstr "Zobrazit, na co odkaz vede"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Move to Recycle Bin"
+msgstr "Přesunout do Koše"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Move to Trash"
+msgstr "Přesunout do Koše"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Delete permanently…"
+msgstr "Trvale smazat…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Extract here"
+msgstr "Rozbalit sem"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Compress"
+msgstr "Komprimovat"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Compress as…"
+msgstr "Komprimovat jako…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Compress with password…"
+msgstr "Komprimovat s heslem…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Encrypt…"
+msgstr "Zašifrovat…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Decrypt…"
+msgstr "Dešifrovat…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Split into parts…"
+msgstr "Rozdělit na části…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Join the parts"
+msgstr "Spojit části"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Resize and convert pictures…"
+msgstr "Změnit velikost a formát obrázků…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Compare files"
+msgstr "Porovnat soubory"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Checksums…"
+msgstr "Kontrolní součty…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Tags…"
+msgstr "Značky…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Properties"
+msgstr "Vlastnosti"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Undo"
+msgstr "Zpět"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Redo"
+msgstr "Znovu"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Select all"
+msgstr "Vybrat vše"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Select nothing"
+msgstr "Zrušit výběr"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Mark the file and go to the next"
+msgstr "Vybrat soubor a přejít na další"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Select by a pattern…"
+msgstr "Vybrat podle vzoru…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Deselect by a pattern…"
+msgstr "Zrušit výběr podle vzoru…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Select all with the same extension"
+msgstr "Vybrat vše se stejnou příponou"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Invert the selection"
+msgstr "Obrátit výběr"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Back"
+msgstr "Předchozí složka"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Forward"
+msgstr "Následující složka"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Go back to…"
+msgstr "Vrátit se do složky…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Go forward to…"
+msgstr "Přejít vpřed do složky…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Parent folder"
+msgstr "Nadřazená složka"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Go to a path…"
+msgstr "Přejít na cestu…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Go to a folder that you use often"
+msgstr "Přejít do často používané složky"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Search in this folder"
+msgstr "Hledat v této složce"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Search in all folders below…"
+msgstr "Hledat i ve všech podsložkách…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show the files of all folders below"
+msgstr "Zobrazit soubory ze všech podsložek"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Save the search…"
+msgstr "Uložit hledání…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Stop the search"
+msgstr "Zastavit hledání"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Find duplicates…"
+msgstr "Najít duplikáty…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Find empty folders…"
+msgstr "Najít prázdné složky…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Disk space…"
+msgstr "Místo na disku…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Compare folders…"
+msgstr "Porovnat složky…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "History of the file…"
+msgstr "Historie souboru…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Git…"
+msgstr "Git…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show the Recycle Bin"
+msgstr "Zobrazit Koš"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show the Trash"
+msgstr "Zobrazit Koš"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show recent files and folders"
+msgstr "Zobrazit nedávné soubory a složky"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show the shelf"
+msgstr "Zobrazit odkladiště"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Add to the shelf"
+msgstr "Přidat na odkladiště"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Replace text…"
+msgstr "Nahradit text…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Count folder sizes, or stop"
+msgstr "Spočítat velikosti složek, nebo počítání zastavit"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show as a list"
+msgstr "Zobrazit jako seznam"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show as a grid"
+msgstr "Zobrazit jako mřížku"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show as columns"
+msgstr "Zobrazit jako sloupce"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Sort by name"
+msgstr "Seřadit podle názvu"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Sort by date"
+msgstr "Seřadit podle data"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Sort by size"
+msgstr "Seřadit podle velikosti"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show or hide hidden files"
+msgstr "Zobrazit nebo skrýt skryté soubory"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show or hide the buttons for types"
+msgstr "Zobrazit nebo skrýt tlačítka typů"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Keep a view for this folder, or go back to that of all folders"
+msgstr "Vlastní zobrazení této složky, nebo společné pro všechny složky"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Choose the columns of the list"
+msgstr "Vybrat sloupce seznamu"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "New tab"
+msgstr "Nová karta"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Close this tab"
+msgstr "Zavřít tuto kartu"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Reopen closed tab"
+msgstr "Znovu otevřít zavřenou kartu"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Pin this tab"
+msgstr "Připnout tuto kartu"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Unpin this tab"
+msgstr "Odepnout tuto kartu"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Back to the pinned folder"
+msgstr "Zpět do připnuté složky"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Close the other tabs"
+msgstr "Zavřít ostatní karty"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Close the tabs to the right"
+msgstr "Zavřít karty vpravo"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Two panes or one"
+msgstr "Dva panely nebo jeden"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Go to the other pane"
+msgstr "Přejít do druhého panelu"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Swap the two panes"
+msgstr "Prohodit oba panely"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Browse both panes together or apart"
+msgstr "Procházet oba panely společně, nebo zvlášť"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Open or close the terminal"
+msgstr "Otevřít nebo zavřít terminál"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show or hide the sidebar"
+msgstr "Zobrazit nebo skrýt boční panel"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Show or hide the details"
+msgstr "Zobrazit nebo skrýt podrobnosti"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Add to Favourites, or remove"
+msgstr "Přidat do Oblíbených nebo odebrat"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Settings"
+msgstr "Nastavení"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Keyboard shortcuts"
+msgstr "Klávesové zkratky"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Your own commands"
+msgstr "Vlastní příkazy"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Edit tags…"
+msgstr "Upravit značky…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Forget the folders that you use often"
+msgstr "Vymazat seznam často používaných složek"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "All commands"
+msgstr "Všechny příkazy"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "{count} new"
+msgstr "nové: {count}"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "{count} replaced"
+msgstr "nahrazené: {count}"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "{count} to the {trash}"
+msgstr "do Koše: {count}"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Compare folders"
+msgstr "Porovnání složek"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Choose…"
+msgstr "Vybrat…"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Left"
+msgstr "Vlevo"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Right"
+msgstr "Vpravo"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Compare by"
+msgstr "Porovnávat podle"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Show the same files"
+msgstr "Zobrazit i stejné soubory"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Folder on the left"
+msgstr "Levá složka"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Folder on the right"
+msgstr "Pravá složka"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Choose"
+msgstr "Vybrat"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "The folders are the same"
+msgstr "Složky jsou stejné"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "{count} difference, {same} the same"
+msgid_plural "{count} differences, {same} the same"
+msgstr[0] "{count} rozdíl, stejné: {same}"
+msgstr[1] "{count} rozdíly, stejné: {same}"
+msgstr[2] "{count} rozdílů, stejné: {same}"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "{found}. {count} item could not be read"
+msgid_plural "{found}. {count} items could not be read"
+msgstr[0] "{found}. {count} položku se nepodařilo přečíst"
+msgstr[1] "{found}. {count} položky se nepodařilo přečíst"
+msgstr[2] "{found}. {count} položek se nepodařilo přečíst"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Size and date"
+msgstr "Velikost a datum"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Contents"
+msgstr "Obsah"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "To the right"
+msgstr "Doprava"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "To the left"
+msgstr "Doleva"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Both ways"
+msgstr "Oběma směry"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Make it like the left, extra files go to the {trash}"
+msgstr "Vpravo jako vlevo, soubory navíc do Koše"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Make it like the right, extra files go to the {trash}"
+msgstr "Vlevo jako vpravo, soubory navíc do Koše"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Looking for the folder…"
+msgstr "Hledá se složka…"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Choose a folder on each side"
+msgstr "Na každé straně vyberte složku"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Compare"
+msgstr "Porovnat"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Choose where the files go"
+msgstr "Vyberte, kam se mají soubory kopírovat"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Tick what should go there"
+msgstr "Zaškrtněte, co se má synchronizovat"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Sync"
+msgstr "Synchronizovat"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Sync {count} item"
+msgid_plural "Sync {count} items"
+msgstr[0] "Synchronizovat {count} položku"
+msgstr[1] "Synchronizovat {count} položky"
+msgstr[2] "Synchronizovat {count} položek"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Looking at {count} item"
+msgid_plural "Looking at {count} items"
+msgstr[0] "Prohlíží se {count} položka"
+msgstr[1] "Prohlížejí se {count} položky"
+msgstr[2] "Prohlíží se {count} položek"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Comparing the files, {percent}%"
+msgstr "Porovnávají se soubory, {percent} %"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Stays as it is"
+msgstr "Zůstane beze změny"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "The same"
+msgstr "Shoduje se"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Newer on the left"
+msgstr "Vlevo je novější"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Newer on the right"
+msgstr "Vpravo je novější"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Different"
+msgstr "Liší se"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Only on the left"
+msgstr "Jen vlevo"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Only on the right"
+msgstr "Jen vpravo"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Goes to the right"
+msgstr "Zkopíruje se doprava"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Goes to the left"
+msgstr "Zkopíruje se doleva"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Replaces the one on the right"
+msgstr "Nahradí položku vpravo"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Replaces the one on the left"
+msgstr "Nahradí položku vlevo"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Goes to the {trash}"
+msgstr "Přesune se do Koše"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Folder"
+msgstr "Složka"
+
+#: crates/oryn-ui/src/compare.rs
+msgid "Link"
+msgstr "Odkaz"
+
+#: crates/oryn-ui/src/contents.rs
+msgid "{count} page"
+msgid_plural "{count} pages"
+msgstr[0] "{count} stránka"
+msgstr[1] "{count} stránky"
+msgstr[2] "{count} stránek"
+
+#: crates/oryn-ui/src/date.rs
+msgid "Type it as 2026-12-31 18:30"
+msgstr "Zadejte ho takto: 2026-12-31 18:30"
+
+#: crates/oryn-ui/src/date.rs
+msgid "There is no such time"
+msgstr "Takový čas neexistuje"
+
+#: crates/oryn-ui/src/date.rs
+msgid "Change the date of {what}"
+msgstr "Změnit datum: {what}"
+
+#: crates/oryn-ui/src/date.rs
+msgid "Modified, in the time of this computer"
+msgstr "Datum změny v čase tohoto počítače"
+
+#: crates/oryn-ui/src/date.rs
+msgid "Change"
+msgstr "Změnit"
+
+#: crates/oryn-ui/src/delete.rs
+msgid "This cannot be undone."
+msgstr "Tuto akci nelze vrátit zpět."
+
+#: crates/oryn-ui/src/delete.rs
+msgid "Everything in it is deleted too. This cannot be undone."
+msgstr "Smaže se i celý její obsah. Tuto akci nelze vrátit zpět."
+
+#: crates/oryn-ui/src/delete.rs
+msgid "Everything in the folders is deleted too. This cannot be undone."
+msgstr "Smaže se i celý obsah složek. Tuto akci nelze vrátit zpět."
+
+#: crates/oryn-ui/src/delete.rs
+msgid "Delete permanently?"
+msgstr "Trvale smazat?"
+
+#: crates/oryn-ui/src/delete.rs
+msgid "Delete {what} permanently?"
+msgstr "Trvale smazat {what}?"
+
+#: crates/oryn-ui/src/delete.rs
+msgid "Delete"
+msgstr "Smazat"
+
+#: crates/oryn-ui/src/delete.rs
+msgid "Move to {trash}"
+msgstr "Přesunout do Koše"
+
+#: crates/oryn-ui/src/delete.rs
+msgid "Move to {trash}?"
+msgstr "Přesunout do Koše?"
+
+#: crates/oryn-ui/src/delete.rs
+msgid "Move {what} to {place}"
+msgstr "Přesunout {what} do složky „{place}“"
+
+#: crates/oryn-ui/src/details.rs
+msgid "Size"
+msgstr "Velikost"
+
+#: crates/oryn-ui/src/details.rs
+msgid "Modified"
+msgstr "Změněno"
+
+#: crates/oryn-ui/src/details.rs
+msgid "Where"
+msgstr "Umístění"
+
+#: crates/oryn-ui/src/details.rs
+msgid "Details"
+msgstr "Podrobnosti"
+
+#: crates/oryn-ui/src/details.rs
+msgid "{count} item selected"
+msgid_plural "{count} items selected"
+msgstr[0] "Vybrána {count} položka"
+msgstr[1] "Vybrány {count} položky"
+msgstr[2] "Vybráno {count} položek"
+
+#: crates/oryn-ui/src/details.rs
+msgid "{size} in total"
+msgstr "Celkem {size}"
+
+#: crates/oryn-ui/src/details.rs
+msgid "Select a file to see its preview, size and dates."
+msgstr "Vyberte soubor a uvidíte jeho náhled, velikost a datum změny."
+
+#: crates/oryn-ui/src/dialog.rs
+msgid "Quit while Oryn is still working?"
+msgstr "Ukončit Oryn, i když ještě pracuje?"
+
+#: crates/oryn-ui/src/dialog.rs
+msgid "The work stops. What is done by then stays."
+msgstr "Práce se zastaví. Co je do té doby hotové, zůstane."
+
+#: crates/oryn-ui/src/dialog.rs
+msgid "Quit while a program runs in the terminal?"
+msgstr "Ukončit Oryn, i když v terminálu běží program?"
+
+#: crates/oryn-ui/src/dialog.rs
+msgid "The program ends with Oryn."
+msgstr "Program skončí spolu s Orynem."
+
+#: crates/oryn-ui/src/dialog.rs
+msgid "Quit"
+msgstr "Ukončit"
+
+#: crates/oryn-ui/src/diff.rs
+msgid "This file is no text"
+msgstr "Tento soubor není text"
+
+#: crates/oryn-ui/src/diff.rs
+msgid "There is nothing to show"
+msgstr "Není co zobrazit"
+
+#: crates/oryn-ui/src/diff.rs
+msgid "Only the start is shown"
+msgstr "Zobrazuje se jen začátek"
+
+#: crates/oryn-ui/src/diff.rs
+msgid "Added: {line}"
+msgstr "Přidáno: {line}"
+
+#: crates/oryn-ui/src/diff.rs
+msgid "Removed: {line}"
+msgstr "Odebráno: {line}"
+
+#: crates/oryn-ui/src/extras.rs
+msgid "Browse both panes together"
+msgstr "Procházet oba panely společně"
+
+#: crates/oryn-ui/src/extras.rs
+msgid "Shelf"
+msgstr "Odkladiště"
+
+#: crates/oryn-ui/src/files.rs
+msgid "Name"
+msgstr "Název"
+
+#: crates/oryn-ui/src/files.rs
+msgid "The left pane"
+msgstr "Levý panel"
+
+#: crates/oryn-ui/src/files.rs
+msgid "The left pane, active"
+msgstr "Levý panel, aktivní"
+
+#: crates/oryn-ui/src/files.rs
+msgid "The right pane"
+msgstr "Pravý panel"
+
+#: crates/oryn-ui/src/files.rs
+msgid "The right pane, active"
+msgstr "Pravý panel, aktivní"
+
+#: crates/oryn-ui/src/files.rs
+msgid "Files"
+msgstr "Soubory"
+
+#: crates/oryn-ui/src/files.rs
+msgid "{folder}, files on the left"
+msgstr "{folder}, soubory vlevo"
+
+#: crates/oryn-ui/src/files.rs
+msgid "{folder}, files on the right"
+msgstr "{folder}, soubory vpravo"
+
+#: crates/oryn-ui/src/files.rs
+msgid "Descending"
+msgstr "Sestupně"
+
+#: crates/oryn-ui/src/files.rs
+msgid "Ascending"
+msgstr "Vzestupně"
+
+#: crates/oryn-ui/src/files.rs
+msgid "Show only these types"
+msgstr "Zobrazit jen tyto typy"
+
+#: crates/oryn-ui/src/format.rs
+msgid "{size} TB"
+msgstr "{size} TB"
+
+#: crates/oryn-ui/src/format.rs
+msgid "{size} KB"
+msgstr "{size} kB"
+
+#: crates/oryn-ui/src/format.rs
+msgid "{count} item"
+msgid_plural "{count} items"
+msgstr[0] "{count} položka"
+msgstr[1] "{count} položky"
+msgstr[2] "{count} položek"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Jan"
+msgstr "1"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Feb"
+msgstr "2"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Mar"
+msgstr "3"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Apr"
+msgstr "4"
+
+#: crates/oryn-ui/src/format.rs
+msgid "May"
+msgstr "5"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Jun"
+msgstr "6"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Jul"
+msgstr "7"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Aug"
+msgstr "8"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Sep"
+msgstr "9"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Oct"
+msgstr "10"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Nov"
+msgstr "11"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Dec"
+msgstr "12"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Today, {time}"
+msgstr "Dnes {time}"
+
+#: crates/oryn-ui/src/format.rs
+msgid "Yesterday, {time}"
+msgstr "Včera {time}"
+
+#: crates/oryn-ui/src/format.rs
+msgid "{day} {month}, {time}"
+msgstr "{day}. {month}. {time}"
+
+#: crates/oryn-ui/src/format.rs
+msgid "{day} {month} {year}, {time}"
+msgstr "{day}. {month}. {year} {time}"
+
+#: crates/oryn-ui/src/git.rs
+msgid "Git: not tracked"
+msgstr "Git: nesledováno"
+
+#: crates/oryn-ui/src/git.rs
+msgid "Git: added"
+msgstr "Git: přidáno"
+
+#: crates/oryn-ui/src/git.rs
+msgid "Git: changed"
+msgstr "Git: změněno"
+
+#: crates/oryn-ui/src/git.rs
+msgid "Git: changes inside"
+msgstr "Git: změny uvnitř"
+
+#: crates/oryn-ui/src/git.rs
+msgid "Git: deleted"
+msgstr "Git: smazáno"
+
+#: crates/oryn-ui/src/git.rs
+msgid "Git: conflict"
+msgstr "Git: konflikt"
+
+#: crates/oryn-ui/src/git.rs
+msgid "Git commit {commit}, on no branch"
+msgstr "Git: commit {commit}, mimo větev"
+
+#: crates/oryn-ui/src/git.rs
+msgid "Git branch {branch}"
+msgstr "Git: větev {branch}"
+
+#: crates/oryn-ui/src/git.rs
+msgid "{count} commit to push"
+msgid_plural "{count} commits to push"
+msgstr[0] "{count} commit čeká na push"
+msgstr[1] "{count} commity čekají na push"
+msgstr[2] "{count} commitů čeká na push"
+
+#: crates/oryn-ui/src/git.rs
+msgid "{count} commit to pull"
+msgid_plural "{count} commits to pull"
+msgstr[0] "{count} commit čeká na pull"
+msgstr[1] "{count} commity čekají na pull"
+msgstr[2] "{count} commitů čeká na pull"
+
+#: crates/oryn-ui/src/group.rs
+msgid "Folders"
+msgstr "Složky"
+
+#: crates/oryn-ui/src/group.rs
+msgid "Pictures"
+msgstr "Obrázky"
+
+#: crates/oryn-ui/src/group.rs
+msgid "Videos"
+msgstr "Videa"
+
+#: crates/oryn-ui/src/group.rs
+msgid "Documents"
+msgstr "Dokumenty"
+
+#: crates/oryn-ui/src/group.rs
+msgid "Archives"
+msgstr "Archivy"
+
+#: crates/oryn-ui/src/group.rs
+msgctxt "files"
+msgid "Code"
+msgstr "Kód"
+
+#: crates/oryn-ui/src/history.rs
+msgid "History of “{name}”"
+msgstr "Historie souboru „{name}“"
+
+#: crates/oryn-ui/src/history.rs
+msgid "Show"
+msgstr "Zobrazit"
+
+#: crates/oryn-ui/src/history.rs
+msgid "Not committed yet"
+msgstr "Zatím není v commitu"
+
+#: crates/oryn-ui/src/history.rs
+msgid "Commits"
+msgstr "Commity"
+
+#: crates/oryn-ui/src/history.rs
+msgid "Who wrote each line"
+msgstr "Kdo napsal který řádek"
+
+#: crates/oryn-ui/src/history.rs
+msgid "There is no commit of this file yet"
+msgstr "Tento soubor zatím není v žádném commitu"
+
+#: crates/oryn-ui/src/history.rs
+msgid "{count} commit"
+msgid_plural "{count} commits"
+msgstr[0] "{count} commit"
+msgstr[1] "{count} commity"
+msgstr[2] "{count} commitů"
+
+#: crates/oryn-ui/src/host/archives.rs
+msgid "This window does not work with archives"
+msgstr "Toto okno s archivy nepracuje"
+
+#: crates/oryn-ui/src/host/archives.rs
+msgid "Extracting {name}"
+msgstr "Rozbaluje se „{name}“"
+
+#: crates/oryn-ui/src/host/archives.rs
+msgid "Nothing compressed"
+msgstr "Nic se nezkomprimovalo"
+
+#: crates/oryn-ui/src/host/archives.rs
+msgid "Compressing {count} item to {name}"
+msgid_plural "Compressing {count} items to {name}"
+msgstr[0] "Komprimuje se {count} položka do archivu „{name}“"
+msgstr[1] "Komprimují se {count} položky do archivu „{name}“"
+msgstr[2] "Komprimuje se {count} položek do archivu „{name}“"
+
+#: crates/oryn-ui/src/host/archives.rs
+msgid "Compressed {count} item to {name}"
+msgid_plural "Compressed {count} items to {name}"
+msgstr[0] "Zkomprimována {count} položka do archivu „{name}“"
+msgstr[1] "Zkomprimovány {count} položky do archivu „{name}“"
+msgstr[2] "Zkomprimováno {count} položek do archivu „{name}“"
+
+#: crates/oryn-ui/src/host/archives.rs
+msgid "Nothing compressed. {why}"
+msgstr "Nic se nezkomprimovalo. {why}"
+
+#: crates/oryn-ui/src/host/archives.rs
+msgid "it is not in the archive any more"
+msgstr "v archivu už není"
+
+#: crates/oryn-ui/src/host/archives.rs
+msgid "Archive"
+msgstr "Archiv"
+
+#: crates/oryn-ui/src/host/archives.rs
+msgid "it is no archive"
+msgstr "soubor není archiv"
+
+#: crates/oryn-ui/src/host/archives.rs
+msgid "{name} was not extracted, as {why}"
+msgstr "Položka „{name}“ se nerozbalila: {why}"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "This window does not keep it"
+msgstr "Toto okno nastavení neukládá"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "The setting stays as it was. {why}"
+msgstr "Nastavení zůstalo, jak bylo. {why}"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Update to {version}"
+msgstr "Aktualizovat na {version}"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Restart to update"
+msgstr "Restartovat a aktualizovat"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Getting Oryn {version}. You can go on working"
+msgstr "Stahuje se Oryn {version}. Můžete dál pracovat"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Oryn is still working. Restart it when that is done"
+msgstr "Oryn ještě pracuje. Restartujte ho, až práci dokončí"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "A program runs in the terminal. Restart Oryn when it has ended"
+msgstr "V terminálu běží program. Restartujte Oryn, až skončí"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Nothing was done, as the folder is not known"
+msgstr "Nic se neprovedlo, složka není známá"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "No text or picture was copied"
+msgstr "Není zkopírovaný žádný text ani obrázek"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "There is nothing to paste"
+msgstr "Není co vložit"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "This window does not search"
+msgstr "Toto okno neumí hledat"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "This window does not keep them"
+msgstr "Toto okno je neukládá"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Added {name} to Favourites"
+msgstr "„{name}“ je teď v Oblíbených"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Removed {name} from Favourites"
+msgstr "„{name}“ už není v Oblíbených"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "The Favourites stay as they were. {why}"
+msgstr "Oblíbené zůstaly, jak byly. {why}"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "The tags stay as they were. {why}"
+msgstr "Značky zůstaly, jak byly. {why}"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Cannot open {what}: {why}"
+msgstr "Nepodařilo se otevřít {what}: {why}"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "This window does not compare files"
+msgstr "Toto okno neumí porovnávat soubory"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Comparing two files"
+msgstr "Porovnávají se dva soubory"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "This window reads no files"
+msgstr "Toto okno neumí číst soubory"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Copied {count} line of text"
+msgid_plural "Copied {count} lines of text"
+msgstr[0] "Zkopírován {count} řádek textu"
+msgstr[1] "Zkopírovány {count} řádky textu"
+msgstr[2] "Zkopírováno {count} řádků textu"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Copied a picture of {width} × {height}"
+msgstr "Zkopírován obrázek {width} × {height}"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "This window does not read files"
+msgstr "Toto okno neumí číst soubory"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "This window does not change files"
+msgstr "Toto okno neumí měnit soubory"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "This window knows no more about files"
+msgstr "Víc toho toto okno o souborech neví"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "This window cannot do it"
+msgstr "Toto okno to neumí"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Something in Oryn went wrong"
+msgstr "V Orynu se něco pokazilo"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Oryn {version} is in place. Restart to use it"
+msgstr "Oryn {version} je připravený. Začnete ho používat po restartu"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Oryn is not updated. {why}"
+msgstr "Oryn se neaktualizoval. {why}"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "There is no such folder."
+msgstr "Taková složka neexistuje."
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "This is a file, not a folder."
+msgstr "Tohle je soubor, ne složka."
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "There is no such folder or file."
+msgstr "Taková složka ani soubor neexistuje."
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "What the link leads to is not there."
+msgstr "To, na co odkaz vede, neexistuje."
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Write the whole path, such as C:\\Work."
+msgstr "Zadejte celou cestu, třeba C:\\Work."
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Write the whole path, starting with / or ~."
+msgstr "Zadejte celou cestu, která začíná znakem / nebo ~."
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Cannot open this folder: {why}"
+msgstr "Tuto složku nelze otevřít: {why}"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "File System"
+msgstr "Systém souborů"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Recent"
+msgstr "Nedávné"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Home"
+msgstr "Domovská složka"
+
+#: crates/oryn-ui/src/host/check.rs
+msgid "the copy of {name} is not the same as the original, so it was removed"
+msgstr "kopie „{name}“ se liší od originálu, proto byla odstraněna"
+
+#: crates/oryn-ui/src/host/check.rs
+msgid "it has changed in the meantime"
+msgstr "soubor se mezitím změnil"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Copying {count} item to {place}"
+msgid_plural "Copying {count} items to {place}"
+msgstr[0] "Kopíruje se {count} položka do složky „{place}“"
+msgstr[1] "Kopírují se {count} položky do složky „{place}“"
+msgstr[2] "Kopíruje se {count} položek do složky „{place}“"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Moving {count} item to {place}"
+msgid_plural "Moving {count} items to {place}"
+msgstr[0] "Přesouvá se {count} položka do složky „{place}“"
+msgstr[1] "Přesouvají se {count} položky do složky „{place}“"
+msgstr[2] "Přesouvá se {count} položek do složky „{place}“"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Extracting {count} item"
+msgid_plural "Extracting {count} items"
+msgstr[0] "Rozbaluje se {count} položka"
+msgstr[1] "Rozbalují se {count} položky"
+msgstr[2] "Rozbaluje se {count} položek"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Encrypting {count} item"
+msgid_plural "Encrypting {count} items"
+msgstr[0] "Šifruje se {count} položka"
+msgstr[1] "Šifrují se {count} položky"
+msgstr[2] "Šifruje se {count} položek"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Decrypting {count} file"
+msgid_plural "Decrypting {count} files"
+msgstr[0] "Dešifruje se {count} soubor"
+msgstr[1] "Dešifrují se {count} soubory"
+msgstr[2] "Dešifruje se {count} souborů"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Moving {count} item to the {trash}"
+msgid_plural "Moving {count} items to the {trash}"
+msgstr[0] "Přesouvá se {count} položka do Koše"
+msgstr[1] "Přesouvají se {count} položky do Koše"
+msgstr[2] "Přesouvá se {count} položek do Koše"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Restoring {count} item"
+msgid_plural "Restoring {count} items"
+msgstr[0] "Obnovuje se {count} položka"
+msgstr[1] "Obnovují se {count} položky"
+msgstr[2] "Obnovuje se {count} položek"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Syncing {count} item"
+msgid_plural "Syncing {count} items"
+msgstr[0] "Synchronizuje se {count} položka"
+msgstr[1] "Synchronizují se {count} položky"
+msgstr[2] "Synchronizuje se {count} položek"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Replacing text in {count} file"
+msgid_plural "Replacing text in {count} files"
+msgstr[0] "Nahrazuje se text v {count} souboru"
+msgstr[1] "Nahrazuje se text v celkem {count} souborech"
+msgstr[2] "Nahrazuje se text v celkem {count} souborech"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Making {count} picture"
+msgid_plural "Making {count} pictures"
+msgstr[0] "Vytváří se {count} obrázek"
+msgstr[1] "Vytvářejí se {count} obrázky"
+msgstr[2] "Vytváří se {count} obrázků"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Making {count} link"
+msgid_plural "Making {count} links"
+msgstr[0] "Vytváří se {count} odkaz"
+msgstr[1] "Vytvářejí se {count} odkazy"
+msgstr[2] "Vytváří se {count} odkazů"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Changing the date of {count} item"
+msgid_plural "Changing the dates of {count} items"
+msgstr[0] "Mění se datum {count} položky"
+msgstr[1] "Mění se datum {count} položek"
+msgstr[2] "Mění se datum {count} položek"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Undoing"
+msgstr "Akce se vrací zpět"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Redoing"
+msgstr "Akce se provádí znovu"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Nothing copied"
+msgstr "Nic se nezkopírovalo"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Nothing moved"
+msgstr "Nic se nepřesunulo"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Nothing extracted"
+msgstr "Nic se nerozbalilo"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Nothing encrypted"
+msgstr "Nic se nezašifrovalo"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Nothing decrypted"
+msgstr "Nic se nedešifrovalo"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Nothing restored"
+msgstr "Nic se neobnovilo"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Nothing synced"
+msgstr "Nic se nesynchronizovalo"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Nothing replaced"
+msgstr "Nic se nenahradilo"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "No picture was made"
+msgstr "Nevytvořil se žádný obrázek"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "No link was made"
+msgstr "Nevytvořil se žádný odkaz"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "No date was changed"
+msgstr "Nezměnilo se žádné datum"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Nothing undone"
+msgstr "Nic se nevrátilo zpět"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Nothing redone"
+msgstr "Nic se neprovedlo znovu"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Copied {count} item to {place}"
+msgid_plural "Copied {count} items to {place}"
+msgstr[0] "Zkopírována {count} položka do složky „{place}“"
+msgstr[1] "Zkopírovány {count} položky do složky „{place}“"
+msgstr[2] "Zkopírováno {count} položek do složky „{place}“"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Moved {count} item to {place}"
+msgid_plural "Moved {count} items to {place}"
+msgstr[0] "Přesunuta {count} položka do složky „{place}“"
+msgstr[1] "Přesunuty {count} položky do složky „{place}“"
+msgstr[2] "Přesunuto {count} položek do složky „{place}“"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Extracted {count} item to {place}"
+msgid_plural "Extracted {count} items to {place}"
+msgstr[0] "Rozbalena {count} položka do složky „{place}“"
+msgstr[1] "Rozbaleny {count} položky do složky „{place}“"
+msgstr[2] "Rozbaleno {count} položek do složky „{place}“"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Extracted {count} item"
+msgid_plural "Extracted {count} items"
+msgstr[0] "Rozbalena {count} položka"
+msgstr[1] "Rozbaleny {count} položky"
+msgstr[2] "Rozbaleno {count} položek"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Encrypted {count} item"
+msgid_plural "Encrypted {count} items"
+msgstr[0] "Zašifrována {count} položka"
+msgstr[1] "Zašifrovány {count} položky"
+msgstr[2] "Zašifrováno {count} položek"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Decrypted {count} file"
+msgid_plural "Decrypted {count} files"
+msgstr[0] "Dešifrován {count} soubor"
+msgstr[1] "Dešifrovány {count} soubory"
+msgstr[2] "Dešifrováno {count} souborů"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Moved {count} item to the {trash}"
+msgid_plural "Moved {count} items to the {trash}"
+msgstr[0] "Přesunuta {count} položka do Koše"
+msgstr[1] "Přesunuty {count} položky do Koše"
+msgstr[2] "Přesunuto {count} položek do Koše"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Restored {count} item"
+msgid_plural "Restored {count} items"
+msgstr[0] "Obnovena {count} položka"
+msgstr[1] "Obnoveny {count} položky"
+msgstr[2] "Obnoveno {count} položek"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Synced {count} item"
+msgid_plural "Synced {count} items"
+msgstr[0] "Synchronizována {count} položka"
+msgstr[1] "Synchronizovány {count} položky"
+msgstr[2] "Synchronizováno {count} položek"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Replaced text in {count} file"
+msgid_plural "Replaced text in {count} files"
+msgstr[0] "Text nahrazen v {count} souboru"
+msgstr[1] "Text nahrazen v celkem {count} souborech"
+msgstr[2] "Text nahrazen v celkem {count} souborech"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Made {count} picture"
+msgid_plural "Made {count} pictures"
+msgstr[0] "Vytvořen {count} obrázek"
+msgstr[1] "Vytvořeny {count} obrázky"
+msgstr[2] "Vytvořeno {count} obrázků"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Made {count} link"
+msgid_plural "Made {count} links"
+msgstr[0] "Vytvořen {count} odkaz"
+msgstr[1] "Vytvořeny {count} odkazy"
+msgstr[2] "Vytvořeno {count} odkazů"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Changed the date of {count} item"
+msgid_plural "Changed the dates of {count} items"
+msgstr[0] "Změněno datum {count} položky"
+msgstr[1] "Změněno datum {count} položek"
+msgstr[2] "Změněno datum {count} položek"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Undone {count} item"
+msgid_plural "Undone {count} items"
+msgstr[0] "Vrácena zpět {count} položka"
+msgstr[1] "Vráceny zpět {count} položky"
+msgstr[2] "Vráceno zpět {count} položek"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Redone {count} item"
+msgid_plural "Redone {count} items"
+msgstr[0] "Provedeno znovu: {count} položka"
+msgstr[1] "Provedeno znovu: {count} položky"
+msgstr[2] "Provedeno znovu: {count} položek"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Copied {done} of {count} item to {place}"
+msgid_plural "Copied {done} of {count} items to {place}"
+msgstr[0] "Zkopírováno {done} z celkem {count} položky do složky „{place}“"
+msgstr[1] "Zkopírováno {done} z celkem {count} položek do složky „{place}“"
+msgstr[2] "Zkopírováno {done} z celkem {count} položek do složky „{place}“"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Moved {done} of {count} item to {place}"
+msgid_plural "Moved {done} of {count} items to {place}"
+msgstr[0] "Přesunuto {done} z celkem {count} položky do složky „{place}“"
+msgstr[1] "Přesunuto {done} z celkem {count} položek do složky „{place}“"
+msgstr[2] "Přesunuto {done} z celkem {count} položek do složky „{place}“"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Extracted {done} of {count} item"
+msgid_plural "Extracted {done} of {count} items"
+msgstr[0] "Rozbaleno {done} z celkem {count} položky"
+msgstr[1] "Rozbaleno {done} z celkem {count} položek"
+msgstr[2] "Rozbaleno {done} z celkem {count} položek"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Encrypted {done} of {count} item"
+msgid_plural "Encrypted {done} of {count} items"
+msgstr[0] "Zašifrováno {done} z celkem {count} položky"
+msgstr[1] "Zašifrováno {done} z celkem {count} položek"
+msgstr[2] "Zašifrováno {done} z celkem {count} položek"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Decrypted {done} of {count} file"
+msgid_plural "Decrypted {done} of {count} files"
+msgstr[0] "Dešifrováno {done} z celkem {count} souboru"
+msgstr[1] "Dešifrováno {done} z celkem {count} souborů"
+msgstr[2] "Dešifrováno {done} z celkem {count} souborů"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Moved {done} of {count} item to the {trash}"
+msgid_plural "Moved {done} of {count} items to the {trash}"
+msgstr[0] "Přesunuto {done} z celkem {count} položky do Koše"
+msgstr[1] "Přesunuto {done} z celkem {count} položek do Koše"
+msgstr[2] "Přesunuto {done} z celkem {count} položek do Koše"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Restored {done} of {count} item"
+msgid_plural "Restored {done} of {count} items"
+msgstr[0] "Obnoveno {done} z celkem {count} položky"
+msgstr[1] "Obnoveno {done} z celkem {count} položek"
+msgstr[2] "Obnoveno {done} z celkem {count} položek"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Synced {done} of {count} item"
+msgid_plural "Synced {done} of {count} items"
+msgstr[0] "Synchronizováno {done} z celkem {count} položky"
+msgstr[1] "Synchronizováno {done} z celkem {count} položek"
+msgstr[2] "Synchronizováno {done} z celkem {count} položek"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Replaced text in {done} of {count} file"
+msgid_plural "Replaced text in {done} of {count} files"
+msgstr[0] "Text nahrazen, soubory: {done} z celkem {count}"
+msgstr[1] "Text nahrazen, soubory: {done} z celkem {count}"
+msgstr[2] "Text nahrazen, soubory: {done} z celkem {count}"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Made {done} of {count} picture"
+msgid_plural "Made {done} of {count} pictures"
+msgstr[0] "Vytvořeno {done} z celkem {count} obrázku"
+msgstr[1] "Vytvořeno {done} z celkem {count} obrázků"
+msgstr[2] "Vytvořeno {done} z celkem {count} obrázků"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Made {done} of {count} link"
+msgid_plural "Made {done} of {count} links"
+msgstr[0] "Vytvořeno {done} z celkem {count} odkazu"
+msgstr[1] "Vytvořeno {done} z celkem {count} odkazů"
+msgstr[2] "Vytvořeno {done} z celkem {count} odkazů"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Changed the date of {done} of {count} item"
+msgid_plural "Changed the dates of {done} of {count} items"
+msgstr[0] "Datum změněno u {done} z celkem {count} položky"
+msgstr[1] "Datum změněno u {done} z celkem {count} položek"
+msgstr[2] "Datum změněno u {done} z celkem {count} položek"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Undone {done} of {count} item"
+msgid_plural "Undone {done} of {count} items"
+msgstr[0] "Vráceno zpět {done} z celkem {count} položky"
+msgstr[1] "Vráceno zpět {done} z celkem {count} položek"
+msgstr[2] "Vráceno zpět {done} z celkem {count} položek"
+
+#: crates/oryn-ui/src/host/deed.rs
+msgid "Redone {done} of {count} item"
+msgid_plural "Redone {done} of {count} items"
+msgstr[0] "Provedeno znovu: {done} z celkem {count} položky"
+msgstr[1] "Provedeno znovu: {done} z celkem {count} položek"
+msgstr[2] "Provedeno znovu: {done} z celkem {count} položek"
+
+#: crates/oryn-ui/src/host/delete.rs
+msgid "Deleting {count} item"
+msgid_plural "Deleting {count} items"
+msgstr[0] "Maže se {count} položka"
+msgstr[1] "Mažou se {count} položky"
+msgstr[2] "Maže se {count} položek"
+
+#: crates/oryn-ui/src/host/delete.rs
+msgid "Deleted {count} item"
+msgid_plural "Deleted {count} items"
+msgstr[0] "Smazána {count} položka"
+msgstr[1] "Smazány {count} položky"
+msgstr[2] "Smazáno {count} položek"
+
+#: crates/oryn-ui/src/host/delete.rs
+msgid "Nothing deleted"
+msgstr "Nic se nesmazalo"
+
+#: crates/oryn-ui/src/host/delete.rs
+msgid "Deleted only a part of {count} item"
+msgid_plural "Deleted only a part of {count} items"
+msgstr[0] "{count} položka se smazala jen zčásti"
+msgstr[1] "Žádnou z celkem {count} položek se nepodařilo smazat celou, smazala se jen část obsahu"
+msgstr[2] "Žádnou z celkem {count} položek se nepodařilo smazat celou, smazala se jen část obsahu"
+
+#: crates/oryn-ui/src/host/delete.rs
+msgid "Deleted {done} of {count} item"
+msgid_plural "Deleted {done} of {count} items"
+msgstr[0] "Smazáno {done} z celkem {count} položky"
+msgstr[1] "Smazáno {done} z celkem {count} položek"
+msgstr[2] "Smazáno {done} z celkem {count} položek"
+
+#: crates/oryn-ui/src/host/delete.rs
+msgid "Deleted {done} of {count} item and a part of the rest"
+msgid_plural "Deleted {done} of {count} items and a part of the rest"
+msgstr[0] "Smazáno {done} z celkem {count} položky a část zbytku"
+msgstr[1] "Smazáno {done} z celkem {count} položek a část zbytku"
+msgstr[2] "Smazáno {done} z celkem {count} položek a část zbytku"
+
+#: crates/oryn-ui/src/host/fresh.rs
+msgid "Pasted text"
+msgstr "Vložený text"
+
+#: crates/oryn-ui/src/host/fresh.rs
+msgid "Pasted picture"
+msgstr "Vložený obrázek"
+
+#: crates/oryn-ui/src/host/fresh.rs
+msgid "Made the folder {name}"
+msgstr "Vytvořena složka „{name}“"
+
+#: crates/oryn-ui/src/host/fresh.rs
+msgid "Made the file {name}"
+msgstr "Vytvořen soubor „{name}“"
+
+#: crates/oryn-ui/src/host/fresh.rs
+msgid "Cannot make {name}: {why}"
+msgstr "Soubor „{name}“ se nepodařilo vytvořit: {why}"
+
+#: crates/oryn-ui/src/host/link.rs
+msgid "{name} link"
+msgstr "{name} – odkaz"
+
+#: crates/oryn-ui/src/host/link.rs
+msgid "Windows makes links only in Developer Mode or for an administrator"
+msgstr "Windows dovolí vytvářet odkazy jen správci nebo v režimu pro vývojáře"
+
+#: crates/oryn-ui/src/host/mod.rs
+msgid "it is locked with a password"
+msgstr "archiv je chráněný heslem"
+
+#: crates/oryn-ui/src/host/openers.rs
+msgid "This window opens no other programs"
+msgstr "Toto okno neumí otevírat jiné programy"
+
+#: crates/oryn-ui/src/host/own.rs
+msgid "The shortcuts stay as they were. {why}"
+msgstr "Klávesové zkratky zůstaly, jak byly. {why}"
+
+#: crates/oryn-ui/src/host/own.rs
+msgid "“{name}” is running"
+msgstr "Příkaz „{name}“ běží"
+
+#: crates/oryn-ui/src/host/own.rs
+msgid "“{name}” is done"
+msgstr "Příkaz „{name}“ je hotový"
+
+#: crates/oryn-ui/src/host/own.rs
+msgid "The lists are not cleared. {why}"
+msgstr "Seznamy se nevymazaly. {why}"
+
+#: crates/oryn-ui/src/host/own.rs
+msgid "The pinned tabs will not be here next time. {why}"
+msgstr "Připnuté karty tu příště nebudou. {why}"
+
+#: crates/oryn-ui/src/host/own.rs
+msgid "The folders that you use often are forgotten"
+msgstr "Seznam často používaných složek je vymazaný"
+
+#: crates/oryn-ui/src/host/own.rs
+msgid "The folders are not forgotten. {why}"
+msgstr "Seznam složek se nepodařilo vymazat. {why}"
+
+#: crates/oryn-ui/src/host/packed.rs
+msgid "This file has {size}, which is too much to show from an archive. Copy it out first."
+msgstr "Tento soubor má {size}, a to je na zobrazení z archivu příliš. Nejdřív ho z archivu zkopírujte."
+
+#: crates/oryn-ui/src/host/parts.rs
+msgid "Nothing was split"
+msgstr "Nic se nerozdělilo"
+
+#: crates/oryn-ui/src/host/parts.rs
+msgid "Splitting {name}"
+msgstr "Rozděluje se „{name}“"
+
+#: crates/oryn-ui/src/host/parts.rs
+msgid "Nothing was split. {why}"
+msgstr "Nic se nerozdělilo. {why}"
+
+#: crates/oryn-ui/src/host/parts.rs
+msgid "Split {name} into {count} part"
+msgid_plural "Split {name} into {count} parts"
+msgstr[0] "Soubor „{name}“ je rozdělený na {count} část"
+msgstr[1] "Soubor „{name}“ je rozdělený na {count} části"
+msgstr[2] "Soubor „{name}“ je rozdělený na {count} částí"
+
+#: crates/oryn-ui/src/host/parts.rs
+msgid "Nothing was joined"
+msgstr "Nic se nespojilo"
+
+#: crates/oryn-ui/src/host/parts.rs
+msgid "Joining {name}"
+msgstr "Spojuje se „{name}“"
+
+#: crates/oryn-ui/src/host/parts.rs
+msgid "Nothing was joined. {why}"
+msgstr "Nic se nespojilo. {why}"
+
+#: crates/oryn-ui/src/host/parts.rs
+msgid "Joined {count} part to {name}"
+msgid_plural "Joined {count} parts to {name}"
+msgstr[0] "Spojena {count} část do souboru „{name}“"
+msgstr[1] "Spojeny {count} části do souboru „{name}“"
+msgstr[2] "Spojeno {count} částí do souboru „{name}“"
+
+#: crates/oryn-ui/src/host/parts.rs
+msgid "{words}. The checksum is right"
+msgstr "{words}. Kontrolní součet souhlasí"
+
+#: crates/oryn-ui/src/host/parts.rs
+msgid "{words}. There was no checksum to check it with"
+msgstr "{words}. Kontrolní součet k ověření chyběl"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "it is another file by now"
+msgstr "teď je to už jiný soubor"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "Undone. The item is back in the {trash}"
+msgstr "Vráceno zpět. Položka je zase v Koši"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "Undone. The items are back in the {trash}"
+msgstr "Vráceno zpět. Položky jsou zase v Koši"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "Redone"
+msgstr "Provedeno znovu"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "Undone"
+msgstr "Vráceno zpět"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "Undone. The copy is in the {trash}"
+msgstr "Vráceno zpět. Kopie je v Koši"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "Undone. The copies are in the {trash}"
+msgstr "Vráceno zpět. Kopie jsou v Koši"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "Something else was done after that. The command Undo takes it back first"
+msgstr "Mezitím proběhla další akce. Příkaz „Zpět“ vrátí nejdřív ji"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "There is nothing to redo"
+msgstr "Není co provést znovu"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "There is nothing to undo"
+msgstr "Není co vrátit zpět"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "there are files in it by now"
+msgstr "ve složce už jsou soubory"
+
+#: crates/oryn-ui/src/host/past.rs
+msgid "The tags did not go along. {why}"
+msgstr "Značky se nepřenesly. {why}"
+
+#: crates/oryn-ui/src/host/permit.rs
+msgid "This window does not change attributes"
+msgstr "Toto okno neumí měnit atributy"
+
+#: crates/oryn-ui/src/host/permit.rs
+msgid "This window does not change permissions"
+msgstr "Toto okno neumí měnit oprávnění"
+
+#: crates/oryn-ui/src/host/permit.rs
+msgid "Nothing changed"
+msgstr "Nic se nezměnilo"
+
+#: crates/oryn-ui/src/host/permit.rs
+msgid "Changing the attributes of {count} item"
+msgid_plural "Changing the attributes of {count} items"
+msgstr[0] "Mění se atributy {count} položky"
+msgstr[1] "Mění se atributy {count} položek"
+msgstr[2] "Mění se atributy {count} položek"
+
+#: crates/oryn-ui/src/host/permit.rs
+msgid "Changing the permissions of {count} item"
+msgid_plural "Changing the permissions of {count} items"
+msgstr[0] "Mění se oprávnění {count} položky"
+msgstr[1] "Mění se oprávnění {count} položek"
+msgstr[2] "Mění se oprávnění {count} položek"
+
+#: crates/oryn-ui/src/host/permit.rs
+msgid "Changed the attributes of {count} item"
+msgid_plural "Changed the attributes of {count} items"
+msgstr[0] "Změněny atributy {count} položky"
+msgstr[1] "Změněny atributy {count} položek"
+msgstr[2] "Změněny atributy {count} položek"
+
+#: crates/oryn-ui/src/host/permit.rs
+msgid "Changed the permissions of {count} item"
+msgid_plural "Changed the permissions of {count} items"
+msgstr[0] "Změněna oprávnění {count} položky"
+msgstr[1] "Změněna oprávnění {count} položek"
+msgstr[2] "Změněna oprávnění {count} položek"
+
+#: crates/oryn-ui/src/host/permit.rs
+msgid "Changed the attributes of {done} of {count} item"
+msgid_plural "Changed the attributes of {done} of {count} items"
+msgstr[0] "Atributy změněny u {done} z celkem {count} položky"
+msgstr[1] "Atributy změněny u {done} z celkem {count} položek"
+msgstr[2] "Atributy změněny u {done} z celkem {count} položek"
+
+#: crates/oryn-ui/src/host/permit.rs
+msgid "Changed the permissions of {done} of {count} item"
+msgid_plural "Changed the permissions of {done} of {count} items"
+msgstr[0] "Oprávnění změněna u {done} z celkem {count} položky"
+msgstr[1] "Oprávnění změněna u {done} z celkem {count} položek"
+msgstr[2] "Oprávnění změněna u {done} z celkem {count} položek"
+
+#: crates/oryn-ui/src/host/read.rs
+msgid "This picture cannot be shown"
+msgstr "Tento obrázek nelze zobrazit"
+
+#: crates/oryn-ui/src/host/restore.rs
+msgid "old places"
+msgstr "původní složky"
+
+#: crates/oryn-ui/src/host/restore.rs
+msgid "there is nothing that can check it"
+msgstr "položku není čím ověřit"
+
+#: crates/oryn-ui/src/host/seal.rs
+msgid "This window does not encrypt files"
+msgstr "Toto okno neumí šifrovat soubory"
+
+#: crates/oryn-ui/src/host/seal.rs
+msgid "Decrypted file"
+msgstr "Dešifrovaný soubor"
+
+#: crates/oryn-ui/src/host/spare.rs
+msgid "Nothing was made"
+msgstr "Nic se nevytvořilo"
+
+#: crates/oryn-ui/src/host/spare.rs
+msgid "Made {name}"
+msgstr "Vytvořen soubor „{name}“"
+
+#: crates/oryn-ui/src/host/terminal.rs
+msgid "The terminal did not start: {why}"
+msgstr "Terminál se nespustil: {why}"
+
+#: crates/oryn-ui/src/host/terminal.rs
+msgid "The terminal closed right after its start ({status})"
+msgstr "Terminál se hned po spuštění zavřel ({status})"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "Making {name}"
+msgstr "Vytváří se „{name}“"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "Renaming {count} item"
+msgid_plural "Renaming {count} items"
+msgstr[0] "Přejmenovává se {count} položka"
+msgstr[1] "Přejmenovávají se {count} položky"
+msgstr[2] "Přejmenovává se {count} položek"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "Changing {count} item"
+msgid_plural "Changing {count} items"
+msgstr[0] "Mění se {count} položka"
+msgstr[1] "Mění se {count} položky"
+msgstr[2] "Mění se {count} položek"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "the original could not be removed. {why}"
+msgstr "originál se nepodařilo odstranit. {why}"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "{words}, and {more} more"
+msgstr "{words} (a další: {more})"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "different folders"
+msgstr "různé složky"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "a folder cannot go into itself"
+msgstr "složku nelze vložit do sebe samé"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "it is in the folder it would replace"
+msgstr "leží ve složce, která by se tím nahradila"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "{why}. The file that it was to replace is in the {trash}"
+msgstr "{why}. Soubor, který se měl nahradit, je v Koši"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "{why}. The file that was replaced is in the {trash}"
+msgstr "{why}. Nahrazený soubor je v Koši"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "Renamed {old} to {new}"
+msgstr "„{old}“ se teď jmenuje „{new}“"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "Renamed {count} item"
+msgid_plural "Renamed {count} items"
+msgstr[0] "Přejmenována {count} položka"
+msgstr[1] "Přejmenovány {count} položky"
+msgstr[2] "Přejmenováno {count} položek"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "Nothing renamed"
+msgstr "Nic se nepřejmenovalo"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "{count} item kept a new name"
+msgid_plural "{count} items kept a new name"
+msgstr[0] "Nový název zůstal {count} položce"
+msgstr[1] "Nový název zůstal {count} položkám"
+msgstr[2] "Nový název zůstal {count} položkám"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "the name is taken"
+msgstr "tento název už existuje"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "the disk is full"
+msgstr "disk je plný"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "there is something new in it"
+msgstr "ve složce mezitím něco přibylo"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "the disk cannot be written to"
+msgstr "na disk nelze zapisovat"
+
+#: crates/oryn-ui/src/host/worker.rs
+msgid "It was not finished, as something in Oryn went wrong"
+msgstr "Akce se nedokončila, protože se v Orynu něco pokazilo"
+
+#: crates/oryn-ui/src/host/worker.rs
+msgid "The last thing is still being done. Stop ends it"
+msgstr "Poslední akce ještě probíhá. Ukončíte ji tlačítkem „Zastavit“"
+
+#: crates/oryn-ui/src/host/worker.rs
+msgid "Nothing was done: {why}"
+msgstr "Nic se neprovedlo: {why}"
+
+#: crates/oryn-ui/src/host/worker.rs
+msgid "Paused: {words}"
+msgstr "Pozastaveno: {words}"
+
+#: crates/oryn-ui/src/host/worker.rs
+msgid "{words}. {more} more to do"
+msgstr "{words}. Další ve frontě: {more}"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "7-Zip archive"
+msgstr "Archiv 7-Zip"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Encrypted file"
+msgstr "Zašifrovaný soubor"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Application"
+msgstr "Aplikace"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "BMP image"
+msgstr "Obrázek BMP"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Bzip2 archive"
+msgstr "Archiv Bzip2"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Style sheet"
+msgstr "Šablona stylů"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "CSV table"
+msgstr "Tabulka CSV"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Word document"
+msgstr "Dokument Word"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "GIF image"
+msgstr "Obrázek GIF"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Gzip archive"
+msgstr "Archiv Gzip"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "HEIC photo"
+msgstr "Fotka HEIC"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "HEIF photo"
+msgstr "Fotka HEIF"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "HTML page"
+msgstr "Stránka HTML"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "JPEG photo"
+msgstr "Fotka JPEG"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "JavaScript source"
+msgstr "Kód JavaScript"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "JSON text"
+msgstr "Text JSON"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Keynote presentation"
+msgstr "Prezentace Keynote"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Lock file"
+msgstr "Soubor zámku"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Audio"
+msgstr "Zvuk"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Markdown text"
+msgstr "Text Markdown"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "QuickTime movie"
+msgstr "Video QuickTime"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "MP3 audio"
+msgstr "Zvuk MP3"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "MPEG-4 movie"
+msgstr "Video MPEG-4"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Font"
+msgstr "Písmo"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "PDF document"
+msgstr "Dokument PDF"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "PNG image"
+msgstr "Obrázek PNG"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "PowerPoint presentation"
+msgstr "Prezentace PowerPoint"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Rust source"
+msgstr "Kód Rust"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "SVG image"
+msgstr "Obrázek SVG"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Swift source"
+msgstr "Kód Swift"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Tar archive"
+msgstr "Archiv Tar"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "TIFF image"
+msgstr "Obrázek TIFF"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "TOML text"
+msgstr "Text TOML"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Plain text"
+msgstr "Prostý text"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "XZ archive"
+msgstr "Archiv XZ"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Zstandard archive"
+msgstr "Archiv Zstandard"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "WebP image"
+msgstr "Obrázek WebP"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "Excel workbook"
+msgstr "Sešit Excel"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "ZIP archive"
+msgstr "Archiv ZIP"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "File"
+msgstr "Soubor"
+
+#: crates/oryn-ui/src/kind.rs
+msgid "{kind} file"
+msgstr "Soubor {kind}"
+
+#: crates/oryn-ui/src/kit.rs
+msgid "Only some of the files have it"
+msgstr "Platí jen pro některé soubory"
+
+#: crates/oryn-ui/src/mask.rs
+msgid "Select by a pattern"
+msgstr "Vybrat podle vzoru"
+
+#: crates/oryn-ui/src/mask.rs
+msgid "Deselect by a pattern"
+msgstr "Zrušit výběr podle vzoru"
+
+#: crates/oryn-ui/src/mask.rs
+msgid "A pattern such as *.png, or a part of the name"
+msgstr "Vzor, třeba *.png, nebo část názvu"
+
+#: crates/oryn-ui/src/mask.rs
+msgid "Select"
+msgstr "Vybrat"
+
+#: crates/oryn-ui/src/mask.rs
+msgid "Deselect"
+msgstr "Zrušit výběr"
+
+#: crates/oryn-ui/src/mask.rs
+msgid "{count} item fits"
+msgid_plural "{count} items fit"
+msgstr[0] "Odpovídá {count} položka"
+msgstr[1] "Odpovídají {count} položky"
+msgstr[2] "Odpovídá {count} položek"
+
+#: crates/oryn-ui/src/measures.rs
+msgid "Dimensions"
+msgstr "Rozměry"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Selected files"
+msgstr "Vybrané soubory"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Resize and convert…"
+msgstr "Změnit velikost a formát…"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Results"
+msgstr "Výsledky"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "List"
+msgstr "Seznam"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Grid"
+msgstr "Mřížka"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Columns"
+msgstr "Sloupce"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Hide hidden files"
+msgstr "Skrýt skryté soubory"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Show hidden files"
+msgstr "Zobrazit skryté soubory"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Stop counting folder sizes"
+msgstr "Zastavit počítání velikostí"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Count folder sizes"
+msgstr "Spočítat velikosti složek"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Columns of the list"
+msgstr "Sloupce seznamu"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Tag"
+msgstr "Značka"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Change…"
+msgstr "Změnit…"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Delete…"
+msgstr "Smazat…"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Favourite"
+msgstr "Oblíbená složka"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Tab"
+msgstr "Karta"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Pin the tab"
+msgstr "Připnout kartu"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Unpin the tab"
+msgstr "Odepnout kartu"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Close the tab"
+msgstr "Zavřít kartu"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Folders after this one"
+msgstr "Následující složky"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Folders before this one"
+msgstr "Předchozí složky"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Saved search"
+msgstr "Uložené hledání"
+
+#: crates/oryn-ui/src/menus.rs
+msgctxt "button"
+msgid "Search"
+msgstr "Hledat"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Edit…"
+msgstr "Upravit…"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Rename…"
+msgstr "Přejmenovat…"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Remove"
+msgstr "Odebrat"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Remove from Favourites"
+msgstr "Odebrat z Oblíbených"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Add to Favourites"
+msgstr "Přidat do Oblíbených"
+
+#: crates/oryn-ui/src/names.rs
+msgid "It needs a name."
+msgstr "Zadejte název."
+
+#: crates/oryn-ui/src/names.rs
+msgid "A name cannot have any of / \\ : * ? \" < > | in it."
+msgstr "Název nesmí obsahovat žádný ze znaků / \\ : * ? \" < > |."
+
+#: crates/oryn-ui/src/names.rs
+msgid "A name cannot have a / in it."
+msgstr "Název nesmí obsahovat znak /."
+
+#: crates/oryn-ui/src/names.rs
+msgid "The system keeps this name for itself."
+msgstr "Tento název je vyhrazený systémem."
+
+#: crates/oryn-ui/src/names.rs
+msgid "A name that starts with a dot would hide it."
+msgstr "S tečkou na začátku názvu by se položka skryla."
+
+#: crates/oryn-ui/src/names.rs
+msgid "A name cannot end with a dot or a space."
+msgstr "Název nesmí končit tečkou ani mezerou."
+
+#: crates/oryn-ui/src/names.rs
+msgid "Windows keeps this name for itself."
+msgstr "Tento název je ve Windows vyhrazený."
+
+#: crates/oryn-ui/src/names.rs
+msgid "The name is too long."
+msgstr "Název je příliš dlouhý."
+
+#: crates/oryn-ui/src/names.rs
+msgid "This name is taken."
+msgstr "Tento název už existuje."
+
+#: crates/oryn-ui/src/names.rs
+msgid "Move there"
+msgstr "Přesunout tam"
+
+#: crates/oryn-ui/src/open_with.rs
+msgid "Open {what} with"
+msgstr "Otevřít {what} v programu"
+
+#: crates/oryn-ui/src/open_with.rs
+msgid "Name of the app"
+msgstr "Název aplikace"
+
+#: crates/oryn-ui/src/open_with.rs
+msgid "Program, such as gimp or a path in quotes"
+msgstr "Program, třeba gimp, nebo cesta v uvozovkách"
+
+#: crates/oryn-ui/src/open_with.rs
+msgid "Used before"
+msgstr "Naposledy použité"
+
+#: crates/oryn-ui/src/pack.rs
+msgctxt "compression"
+msgid "Fast"
+msgstr "Rychlá"
+
+#: crates/oryn-ui/src/pack.rs
+msgctxt "compression"
+msgid "Normal"
+msgstr "Normální"
+
+#: crates/oryn-ui/src/pack.rs
+msgctxt "compression"
+msgid "Smallest"
+msgstr "Nejmenší soubor"
+
+#: crates/oryn-ui/src/pack.rs
+msgid "Compress {count} item"
+msgid_plural "Compress {count} items"
+msgstr[0] "Komprimovat {count} položku"
+msgstr[1] "Komprimovat {count} položky"
+msgstr[2] "Komprimovat {count} položek"
+
+#: crates/oryn-ui/src/pack.rs
+msgid "Format"
+msgstr "Formát"
+
+#: crates/oryn-ui/src/pack.rs
+msgid "Compression"
+msgstr "Komprese"
+
+#: crates/oryn-ui/src/palette.rs
+msgid "Type a part of its name, or a whole path"
+msgstr "Zadejte část názvu nebo celou cestu"
+
+#: crates/oryn-ui/src/palette.rs
+msgid "Type a command, a folder or a path"
+msgstr "Zadejte příkaz, složku nebo cestu"
+
+#: crates/oryn-ui/src/palette.rs
+msgid "Folders that you use often"
+msgstr "Často používané složky"
+
+#: crates/oryn-ui/src/palette.rs
+msgid "Go to {path}"
+msgstr "Přejít na {path}"
+
+#: crates/oryn-ui/src/palette.rs
+msgid "Folders that you open are listed here"
+msgstr "Tady uvidíte složky, které otevíráte"
+
+#: crates/oryn-ui/src/palette.rs
+msgid "Nothing is found"
+msgstr "Nic se nenašlo"
+
+#: crates/oryn-ui/src/panels.rs
+msgid "Date"
+msgstr "Datum"
+
+#: crates/oryn-ui/src/panels.rs
+msgid "All folders"
+msgstr "Všechny složky"
+
+#: crates/oryn-ui/src/panels.rs
+msgid "This folder"
+msgstr "Tuto složku"
+
+#: crates/oryn-ui/src/panels.rs
+msgid "Icon size"
+msgstr "Velikost ikon"
+
+#: crates/oryn-ui/src/panels.rs
+msgid "Row height"
+msgstr "Výška řádků"
+
+#: crates/oryn-ui/src/panels.rs
+msgid "Sort by"
+msgstr "Řadit podle"
+
+#: crates/oryn-ui/src/panels.rs
+msgid "View for"
+msgstr "Zobrazení pro"
+
+#: crates/oryn-ui/src/panels.rs
+msgid "View"
+msgstr "Zobrazení"
+
+#: crates/oryn-ui/src/panels.rs
+msgid "Hidden files"
+msgstr "Skryté soubory"
+
+#: crates/oryn-ui/src/panels.rs
+msgid "Buttons for types"
+msgstr "Tlačítka typů"
+
+#: crates/oryn-ui/src/parts.rs
+msgid "Type a size such as 700 MB."
+msgstr "Zadejte velikost, třeba 700 MB."
+
+#: crates/oryn-ui/src/parts.rs
+msgid "The whole file fits into one part."
+msgstr "Celý soubor se vejde do jedné části."
+
+#: crates/oryn-ui/src/parts.rs
+msgid "Split {name}"
+msgstr "Rozdělit „{name}“"
+
+#: crates/oryn-ui/src/parts.rs
+msgid "Common sizes"
+msgstr "Běžné velikosti"
+
+#: crates/oryn-ui/src/parts.rs
+msgid "The parts go beside the file, with a checksum. The file itself stays. FAT32 is 4 GB less one byte, the largest file that such a disk takes."
+msgstr "Části se uloží vedle souboru i s kontrolním součtem. Samotný soubor zůstane. FAT32 znamená 4 GB bez jednoho bajtu, tedy největší soubor, jaký se na takový disk vejde."
+
+#: crates/oryn-ui/src/parts.rs
+msgid "Size of a part"
+msgstr "Velikost části"
+
+#: crates/oryn-ui/src/parts.rs
+msgid "{count} part"
+msgid_plural "{count} parts"
+msgstr[0] "{count} část"
+msgstr[1] "{count} části"
+msgstr[2] "{count} částí"
+
+#: crates/oryn-ui/src/parts.rs
+msgid "Split"
+msgstr "Rozdělit"
+
+#: crates/oryn-ui/src/path_form.rs
+msgid "{count} name copied"
+msgid_plural "{count} names copied"
+msgstr[0] "Zkopírován {count} název"
+msgstr[1] "Zkopírovány {count} názvy"
+msgstr[2] "Zkopírováno {count} názvů"
+
+#: crates/oryn-ui/src/path_form.rs
+msgid "{count} path copied"
+msgid_plural "{count} paths copied"
+msgstr[0] "Zkopírována {count} cesta"
+msgstr[1] "Zkopírovány {count} cesty"
+msgstr[2] "Zkopírováno {count} cest"
+
+#: crates/oryn-ui/src/programs.rs
+msgid "A command starts a program with the selected files. It stands among all commands, and can have a shortcut."
+msgstr "Příkaz spustí program s vybranými soubory. Najdete ho mezi všemi příkazy a můžete mu dát klávesovou zkratku."
+
+#: crates/oryn-ui/src/programs.rs
+msgid "Add a command"
+msgstr "Přidat příkaz"
+
+#: crates/oryn-ui/src/programs.rs
+msgid "Done"
+msgstr "Hotovo"
+
+#: crates/oryn-ui/src/programs.rs
+msgid "Program and what comes after it"
+msgstr "Program a jeho parametry"
+
+#: crates/oryn-ui/src/programs.rs
+msgid "the file with the cursor"
+msgstr "soubor, na kterém je kurzor"
+
+#: crates/oryn-ui/src/programs.rs
+msgid "all selected files, each on its own"
+msgstr "všechny vybrané soubory, každý zvlášť"
+
+#: crates/oryn-ui/src/programs.rs
+msgid "the open folder"
+msgstr "otevřená složka"
+
+#: crates/oryn-ui/src/programs.rs
+msgid "the folder in the other pane"
+msgstr "složka ve druhém panelu"
+
+#: crates/oryn-ui/src/programs.rs
+msgid "Put a program or a word with spaces in quotes. No shell reads the line."
+msgstr "Program nebo slovo s mezerami dejte do uvozovek. Řádek nezpracovává žádný shell."
+
+#: crates/oryn-ui/src/programs.rs
+msgid "Save"
+msgstr "Uložit"
+
+#: crates/oryn-ui/src/programs.rs
+msgid "Change {name}"
+msgstr "Upravit „{name}“"
+
+#: crates/oryn-ui/src/programs.rs
+msgid "Remove {name}"
+msgstr "Odebrat „{name}“"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Counting…"
+msgstr "Počítá se…"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "{count} file"
+msgid_plural "{count} files"
+msgstr[0] "{count} soubor"
+msgstr[1] "{count} soubory"
+msgstr[2] "{count} souborů"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "{count} folder"
+msgid_plural "{count} folders"
+msgstr[0] "{count} složka"
+msgstr[1] "{count} složky"
+msgstr[2] "{count} složek"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "{count} link"
+msgid_plural "{count} links"
+msgstr[0] "{count} odkaz"
+msgstr[1] "{count} odkazy"
+msgstr[2] "{count} odkazů"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "{count} byte"
+msgid_plural "{count} bytes"
+msgstr[0] "{count} bajt"
+msgstr[1] "{count} bajty"
+msgstr[2] "{count} bajtů"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Contains"
+msgstr "Obsahuje"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Leads to"
+msgstr "Vede na"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Created"
+msgstr "Vytvořeno"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Properties of {name}"
+msgstr "Vlastnosti: {name}"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Several folders"
+msgstr "Více složek"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "{size} so far"
+msgstr "Zatím {size}"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "At least {size}"
+msgstr "Nejméně {size}"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Not all of it can be read"
+msgstr "Nepodařilo se přečíst vše"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Other disks in it are not counted"
+msgstr "Jiné disky uvnitř se nepočítají"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Nothing"
+msgstr "Nic"
+
+#: crates/oryn-ui/src/properties.rs
+msgid "Type three digits from 0 to 7"
+msgstr "Zadejte tři číslice od 0 do 7"
+
+#: crates/oryn-ui/src/quick.rs
+msgid "Source"
+msgstr "Zdroj"
+
+#: crates/oryn-ui/src/quick.rs
+msgid "Bytes"
+msgstr "Bajty"
+
+#: crates/oryn-ui/src/quick.rs
+msgid "Edit"
+msgstr "Upravit"
+
+#: crates/oryn-ui/src/quick.rs
+msgid "{name} is not here any more"
+msgstr "„{name}“ už tu není"
+
+#: crates/oryn-ui/src/quick.rs
+msgid "This file is empty"
+msgstr "Tento soubor je prázdný"
+
+#: crates/oryn-ui/src/quick.rs
+msgid "There is no text in this document"
+msgstr "V tomto dokumentu není žádný text"
+
+#: crates/oryn-ui/src/quick.rs
+msgid "This is the beginning of the document"
+msgstr "Tohle je začátek dokumentu"
+
+#: crates/oryn-ui/src/quick.rs
+msgid "There is nothing in this document"
+msgstr "V tomto dokumentu nic není"
+
+#: crates/oryn-ui/src/quick.rs
+msgid "This is the beginning: the first {some} of {all}"
+msgstr "Tohle je jen začátek: {some} z {all}"
+
+#: crates/oryn-ui/src/quick.rs
+msgid "Only the first rows and columns of this sheet are shown"
+msgstr "Zobrazují se jen první řádky a sloupce tohoto listu"
+
+#: crates/oryn-ui/src/quick/film.rs
+msgid "There is no picture of this video"
+msgstr "K tomuto videu není obrázek"
+
+#: crates/oryn-ui/src/quick/film.rs
+msgid "Play opens the video in its own program"
+msgstr "„Přehrát“ otevře video ve výchozím programu"
+
+#: crates/oryn-ui/src/quick/pages.rs
+msgid "Page {number} of {all}"
+msgstr "Stránka {number} z {all}"
+
+#: crates/oryn-ui/src/quick/sheets.rs
+msgid "Sheets"
+msgstr "Listy"
+
+#: crates/oryn-ui/src/quick/sound.rs
+msgid "Position"
+msgstr "Pozice"
+
+#: crates/oryn-ui/src/quick/sound.rs
+msgid "Pause"
+msgstr "Pozastavit"
+
+#: crates/oryn-ui/src/quick/sound.rs
+msgid "Play"
+msgstr "Přehrát"
+
+#: crates/oryn-ui/src/recent_dialog.rs
+msgid "Clear both lists"
+msgstr "Vymazat oba seznamy"
+
+#: crates/oryn-ui/src/recent_dialog.rs
+msgid "Files you used last"
+msgstr "Naposledy použité soubory"
+
+#: crates/oryn-ui/src/recent_dialog.rs
+msgid "Folders you use often"
+msgstr "Často používané složky"
+
+#: crates/oryn-ui/src/recent_dialog.rs
+msgid "Nothing is here"
+msgstr "Nic tu není"
+
+#: crates/oryn-ui/src/recent_dialog.rs
+msgid "Show {name} in its folder"
+msgstr "Zobrazit „{name}“ ve složce"
+
+#: crates/oryn-ui/src/remake.rs
+msgid "Resize and convert {count} picture"
+msgid_plural "Resize and convert {count} pictures"
+msgstr[0] "Změnit velikost a formát {count} obrázku"
+msgstr[1] "Změnit velikost a formát {count} obrázků"
+msgstr[2] "Změnit velikost a formát {count} obrázků"
+
+#: crates/oryn-ui/src/remake.rs
+msgid "Largest size, such as 1920 or 1920×1080. Empty keeps it"
+msgstr "Největší velikost, třeba 1920 nebo 1920×1080. Prázdné pole ji nemění"
+
+#: crates/oryn-ui/src/remake.rs
+msgid "Quality of a JPEG"
+msgstr "Kvalita JPEG"
+
+#: crates/oryn-ui/src/remake.rs
+msgid "Remove the place and the camera data"
+msgstr "Odstranit místo pořízení a údaje o fotoaparátu"
+
+#: crates/oryn-ui/src/remake.rs
+msgid "Replace the originals, which go to the {trash}"
+msgstr "Nahradit originály, ty se přesunou do Koše"
+
+#: crates/oryn-ui/src/remake.rs
+msgid "Type a size such as 1920 or 1920×1080."
+msgstr "Zadejte velikost, třeba 1920 nebo 1920×1080."
+
+#: crates/oryn-ui/src/remake.rs
+msgid "Nothing would change."
+msgstr "Nic by se nezměnilo."
+
+#: crates/oryn-ui/src/remake.rs
+msgid "As it is"
+msgstr "Beze změny"
+
+#: crates/oryn-ui/src/remake.rs
+msgid "Resize and convert"
+msgstr "Změnit"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "As is"
+msgstr "Beze změny"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "lower"
+msgstr "malá"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "UPPER"
+msgstr "VELKÁ"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "Rename {count} item"
+msgid_plural "Rename {count} items"
+msgstr[0] "Přejmenovat {count} položku"
+msgstr[1] "Přejmenovat {count} položky"
+msgstr[2] "Přejmenovat {count} položek"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "Find"
+msgstr "Najít"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "Replace with"
+msgstr "Nahradit čím"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "Add before the name"
+msgstr "Přidat před název"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "Number the files"
+msgstr "Očíslovat soubory"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "Letters"
+msgstr "Písmena"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "Now"
+msgstr "Teď"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "After"
+msgstr "Potom"
+
+#: crates/oryn-ui/src/rename.rs
+msgid "Nothing changes yet."
+msgstr "Zatím se nic nemění."
+
+#: crates/oryn-ui/src/rename.rs
+msgid "Undo brings the old names back."
+msgstr "Původní názvy vrátí příkaz „Zpět“."
+
+#: crates/oryn-ui/src/rename.rs
+msgid "{count} item would get a name that is taken or not allowed."
+msgid_plural "{count} items would get a name that is taken or not allowed."
+msgstr[0] "{count} položka by dostala název, který už existuje nebo není povolený."
+msgstr[1] "{count} položky by dostaly název, který už existuje nebo není povolený."
+msgstr[2] "{count} položek by dostalo název, který už existuje nebo není povolený."
+
+#: crates/oryn-ui/src/replace.rs
+msgid "Replace text in {folder}"
+msgstr "Nahradit text ve složce „{folder}“"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "All files, or *.txt *.md"
+msgstr "Vše, nebo *.txt *.md"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "Text to look for"
+msgstr "Hledaný text"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "Names of the files"
+msgstr "Názvy souborů"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "Match case"
+msgstr "Rozlišovat velikost písmen"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "Regular expression"
+msgstr "Regulární výraz"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "This text is in none of the files"
+msgstr "Tento text není v žádném souboru"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "{count} place, {files}"
+msgid_plural "{count} places, {files}"
+msgstr[0] "{count} výskyt, {files}"
+msgstr[1] "{count} výskyty, {files}"
+msgstr[2] "{count} výskytů, {files}"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "There are more. Replace these, then search again"
+msgstr "Výskytů je víc. Nejdřív nahraďte tyto, pak hledejte znovu"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "Replace {count} place"
+msgid_plural "Replace {count} places"
+msgstr[0] "Nahradit {count} výskyt"
+msgstr[1] "Nahradit {count} výskyty"
+msgstr[2] "Nahradit {count} výskytů"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "Tick what should be replaced"
+msgstr "Zaškrtněte, co se má nahradit"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "In {count} file"
+msgid_plural "In {count} files"
+msgstr[0] "V {count} souboru"
+msgstr[1] "V celkem {count} souborech"
+msgstr[2] "V celkem {count} souborech"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "Looking at {count} file"
+msgid_plural "Looking at {count} files"
+msgstr[0] "Prohlíží se {count} soubor"
+msgstr[1] "Prohlížejí se {count} soubory"
+msgstr[2] "Prohlíží se {count} souborů"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "Reading, {percent}%"
+msgstr "Čte se, {percent} %"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "{count} place"
+msgid_plural "{count} places"
+msgstr[0] "{count} výskyt"
+msgstr[1] "{count} výskyty"
+msgstr[2] "{count} výskytů"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "Only some of its places"
+msgstr "Jen některé výskyty v tomto souboru"
+
+#: crates/oryn-ui/src/replace.rs
+msgid "Line {line}: {old} becomes {new}"
+msgstr "Řádek {line}: „{old}“ se změní na „{new}“"
+
+#: crates/oryn-ui/src/results.rs
+msgid "Searching… {words}"
+msgstr "Hledá se… {words}"
+
+#: crates/oryn-ui/src/results.rs
+msgid "Stopped early. {words}"
+msgstr "Předčasně zastaveno. {words}"
+
+#: crates/oryn-ui/src/results.rs
+msgid "The search failed. {words}"
+msgstr "Hledání selhalo. {words}"
+
+#: crates/oryn-ui/src/results.rs
+msgid "The folder of this search cannot be opened"
+msgstr "Složku tohoto hledání nelze otevřít"
+
+#: crates/oryn-ui/src/results.rs
+msgid "Too many to show them all"
+msgstr "Je jich příliš mnoho, všechny se nezobrazí"
+
+#: crates/oryn-ui/src/results.rs
+msgid "{count} item could not be read"
+msgid_plural "{count} items could not be read"
+msgstr[0] "{count} položku se nepodařilo přečíst"
+msgstr[1] "{count} položky se nepodařilo přečíst"
+msgstr[2] "{count} položek se nepodařilo přečíst"
+
+#: crates/oryn-ui/src/results.rs
+msgid "Searching…"
+msgstr "Hledá se…"
+
+#: crates/oryn-ui/src/results.rs
+msgid "The search failed"
+msgstr "Hledání selhalo"
+
+#: crates/oryn-ui/src/results.rs
+msgid "Stopped before anything was found"
+msgstr "Zastaveno, než se něco našlo"
+
+#: crates/oryn-ui/src/results.rs
+msgid "Nothing is left of what was found"
+msgstr "Z nalezených položek už nic nezbylo"
+
+#: crates/oryn-ui/src/results.rs
+msgid "There are no files here"
+msgstr "Nejsou tu žádné soubory"
+
+#: crates/oryn-ui/src/results.rs
+msgid "Nothing was found"
+msgstr "Nic se nenašlo"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Also set, and kept: {names}"
+msgstr "Zůstane nastaveno i: {names}"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Read-only"
+msgstr "Jen pro čtení"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Hidden"
+msgstr "Skryté"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Attributes"
+msgstr "Atributy"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Owner"
+msgstr "Vlastník"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Group"
+msgstr "Skupina"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Others"
+msgstr "Ostatní"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Read"
+msgstr "Čtení"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Write"
+msgstr "Zápis"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Execute"
+msgstr "Spouštění"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Folders in it get the same permissions. Files in it never gain execute, and links in it stay as they are."
+msgstr "Složky uvnitř dostanou stejná oprávnění. Soubory uvnitř nikdy nezískají právo ke spouštění a odkazy zůstanou beze změny."
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Read-only does not protect what is in a folder."
+msgstr "„Jen pro čtení“ nechrání obsah složky."
+
+#: crates/oryn-ui/src/rights.rs
+msgid "The selected links stay as they are."
+msgstr "Vybrané odkazy zůstanou beze změny."
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Octal"
+msgstr "Číselně"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Apply to the contents"
+msgstr "Použít i na obsah"
+
+#: crates/oryn-ui/src/rights.rs
+msgid "Mixed"
+msgstr "Různé"
+
+#: crates/oryn-ui/src/saved.rs
+msgid "Save the search"
+msgstr "Uložit hledání"
+
+#: crates/oryn-ui/src/saved.rs
+msgid "Rename the search"
+msgstr "Přejmenovat hledání"
+
+#: crates/oryn-ui/src/saved.rs
+msgid "It stands in the sidebar and searches again with one press."
+msgstr "Bude v bočním panelu a jedním kliknutím se spustí znovu."
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Where to keep the new key"
+msgstr "Kam uložit nový klíč"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Encrypt {count} item"
+msgid_plural "Encrypt {count} items"
+msgstr[0] "Zašifrovat {count} položku"
+msgstr[1] "Zašifrovat {count} položky"
+msgstr[2] "Zašifrovat {count} položek"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Encrypt with"
+msgstr "Čím zašifrovat"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Passphrase"
+msgstr "Heslo"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "The same passphrase again"
+msgstr "Stejné heslo znovu"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Show the passphrase"
+msgstr "Zobrazit heslo"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Several words are best. Oryn does not keep the passphrase, and without it nobody can open the files."
+msgstr "Nejlepší je heslo z několika slov. Oryn ho neukládá a bez něj soubory nikdo neotevře."
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Public keys"
+msgstr "Veřejné klíče"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Keys of age or SSH, or files with such keys, with commas between them. Only the private keys that belong to them open the files."
+msgstr "Klíče age nebo SSH, případně soubory s nimi, oddělené čárkami. Soubory pak půjde otevřít jen odpovídajícími soukromými klíči."
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "New key…"
+msgstr "Nový klíč…"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Makes an age key that is also safe from quantum computers."
+msgstr "Vytvoří klíč age, který odolá i kvantovým počítačům."
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Encrypted copies are put beside the files, which stay as they are."
+msgstr "Zašifrované kopie se uloží vedle souborů. Původní soubory zůstanou beze změny."
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "The two are not the same."
+msgstr "Zadání se neshodují."
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "A key here is of an older sort, which a quantum computer may break one day. Whoever keeps a copy of the file until then could open it. Keys that start with age1pq are safe from that."
+msgstr "Některý klíč je staršího druhu, který jednou může prolomit kvantový počítač. Kdo by si do té doby nechal kopii souboru, mohl by ji otevřít. Klíče, které začínají na age1pq, jsou před tím v bezpečí."
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Checking"
+msgstr "Ověřuje se"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Encrypt anyway"
+msgstr "Přesto zašifrovat"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Encrypt"
+msgstr "Zašifrovat"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "The private key is in {private}. Keep it safe and have a copy of it: without it nobody can open the files. Give others only {public}."
+msgstr "Soukromý klíč je v souboru „{private}“. Dobře ho uschovejte a udělejte si jeho kopii: bez něj soubory nikdo neotevře. Ostatním dávejte jen „{public}“."
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "A file with public keys"
+msgstr "Soubor s veřejnými klíči"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Decrypt {count} file"
+msgid_plural "Decrypt {count} files"
+msgstr[0] "Dešifrovat {count} soubor"
+msgstr[1] "Dešifrovat {count} soubory"
+msgstr[2] "Dešifrovat {count} souborů"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Private key"
+msgstr "Soukromý klíč"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "These files are encrypted for a key. Choose the file with the private key of age or SSH."
+msgstr "Tyto soubory jsou zašifrované veřejným klíčem. Vyberte soubor s odpovídajícím soukromým klíčem age nebo SSH."
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "The decrypted files are put beside the encrypted ones, which stay as they are."
+msgstr "Dešifrované soubory se uloží vedle zašifrovaných, které zůstanou beze změny."
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Decrypt"
+msgstr "Dešifrovat"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "A file with a private key"
+msgstr "Soubor se soukromým klíčem"
+
+#: crates/oryn-ui/src/search.rs
+msgid "All files in {folder}"
+msgstr "Všechny soubory ve složce „{folder}“"
+
+#: crates/oryn-ui/src/search.rs
+msgid "Search: {words}"
+msgstr "Hledání: {words}"
+
+#: crates/oryn-ui/src/search.rs
+msgid "Subfolders"
+msgstr "Podsložky"
+
+#: crates/oryn-ui/src/search.rs
+msgid "Regular expressions"
+msgstr "Regulární výrazy"
+
+#: crates/oryn-ui/src/search.rs
+msgid "Save…"
+msgstr "Uložit…"
+
+#: crates/oryn-ui/src/search.rs
+msgid "“{name}” in {folder}"
+msgstr "„{name}“ ve složce „{folder}“"
+
+#: crates/oryn-ui/src/search.rs
+msgid "Search in {folder}"
+msgstr "Hledat ve složce „{folder}“"
+
+#: crates/oryn-ui/src/search.rs
+msgid "Any of these words, or *.txt"
+msgstr "Kterékoli z těchto slov, nebo *.txt"
+
+#: crates/oryn-ui/src/search.rs
+msgid "In text files up to 20 MB"
+msgstr "V textových souborech do 20 MB"
+
+#: crates/oryn-ui/src/search.rs
+msgid "Text in the file"
+msgstr "Text v souboru"
+
+#: crates/oryn-ui/src/search.rs
+msgid ">10 MB, or 1 MB..5 MB"
+msgstr ">10 MB nebo 1 MB..5 MB"
+
+#: crates/oryn-ui/src/search.rs
+msgid "7d for a week, or >2026-11-01"
+msgstr "7d pro poslední týden, nebo >2026-11-01"
+
+#: crates/oryn-ui/src/send.rs
+msgid "Compare the copies with the originals"
+msgstr "Porovnat kopie s originály"
+
+#: crates/oryn-ui/src/send.rs
+msgid "It needs a folder."
+msgstr "Zadejte složku."
+
+#: crates/oryn-ui/src/send.rs
+msgid "Move"
+msgstr "Přesunout"
+
+#: crates/oryn-ui/src/send.rs
+msgid "Move {count} item to"
+msgid_plural "Move {count} items to"
+msgstr[0] "Přesunout {count} položku do"
+msgstr[1] "Přesunout {count} položky do"
+msgstr[2] "Přesunout {count} položek do"
+
+#: crates/oryn-ui/src/send.rs
+msgid "Copy {count} item to"
+msgid_plural "Copy {count} items to"
+msgstr[0] "Kopírovat {count} položku do"
+msgstr[1] "Kopírovat {count} položky do"
+msgstr[2] "Kopírovat {count} položek do"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "No limit"
+msgstr "Bez omezení"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "{limit} MB per second"
+msgstr "{limit} MB za sekundu"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Top"
+msgstr "Nahoře"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "Bottom"
+msgstr "Dole"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Language"
+msgstr "Jazyk"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "What Oryn is written in."
+msgstr "V jakém jazyce se Oryn zobrazuje."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Theme"
+msgstr "Motiv"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "The colours of the window."
+msgstr "Barvy okna."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Look of the window"
+msgstr "Vzhled okna"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Islands are cards with gaps between them."
+msgstr "Ostrůvky jsou oddělené plochy s mezerami mezi sebou."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Choose a picture for the background"
+msgstr "Vybrat obrázek na pozadí"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Background"
+msgstr "Pozadí"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "What is behind the files and the sidebar."
+msgstr "Co je za soubory a bočním panelem."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Colour"
+msgstr "Barva"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Of folders, buttons and what is selected."
+msgstr "Složek, tlačítek a toho, co je vybrané."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Makes all words and buttons larger or smaller."
+msgstr "Zvětší nebo zmenší všechen text a tlačítka."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Folders first"
+msgstr "Složky napřed"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Whether folders come before files, whatever the sort."
+msgstr "Zda jsou složky před soubory při každém řazení."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Always"
+msgstr "Vždy"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Except by date"
+msgstr "Kromě řazení podle data"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Never"
+msgstr "Nikdy"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "When you delete files"
+msgstr "Při mazání souborů"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Before files are deleted for good, Oryn always asks."
+msgstr "Než Oryn soubory trvale smaže, vždy se zeptá."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Open folders while dragging"
+msgstr "Otevírat složky při přetahování"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "When files are held over a folder, so that they can go into one inside it."
+msgstr "Když soubory podržíte nad složkou, aby je šlo dát do některé uvnitř."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Check copies"
+msgstr "Kontrolovat kopie"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Reads each copy again and compares it with the original. Copying takes longer. A copy that differs is removed."
+msgstr "Každou kopii znovu přečte a porovná s originálem. Kopírování trvá déle. Kopie, která se liší, se odstraní."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Start in the home folder"
+msgstr "Začínat v domovské složce"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "When it is off, Oryn opens the folder that you were in last."
+msgstr "Když je to vypnuté, Oryn otevře složku, která byla otevřená naposledy."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Copy speed"
+msgstr "Rychlost kopírování"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "For all copies to another disk or a server together, so that others can use it too."
+msgstr "Platí dohromady pro všechno kopírování na jiný disk nebo server, aby disk a síť stačily i ostatním."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Look for updates"
+msgstr "Vyhledávat aktualizace"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "When Oryn starts, and every four hours while it is open."
+msgstr "Při spuštění Orynu a pak každé čtyři hodiny, dokud je otevřený."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "This Oryn does not look for updates. It never does while the environment variable ORYN_NO_UPDATE_CHECK is set."
+msgstr "Tato kopie Orynu aktualizace nevyhledává. Je to tak vždy, když je nastavená proměnná prostředí ORYN_NO_UPDATE_CHECK."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Compare files with"
+msgstr "Porovnávání souborů"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Opens two files that differ."
+msgstr "Otevře dva soubory, které se liší."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Position of the toolbar"
+msgstr "Umístění panelu nástrojů"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Where the buttons of the toolbar are. The path and the search do not move with them."
+msgstr "Kde jsou tlačítka panelu nástrojů. Cesta a hledání se s nimi nepřesouvají."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Show shortcuts"
+msgstr "Zobrazovat zkratky"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "On the buttons of the toolbar that have one."
+msgstr "Na tlačítkách panelu nástrojů, která nějakou mají."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Path bar in each pane"
+msgstr "Řádek cesty v každém panelu"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "With two panes, each has its own path above its files. The search stays at the top."
+msgstr "Při dvou panelech má každý svou cestu nad soubory. Hledání zůstává nahoře."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Always count folder sizes"
+msgstr "Vždy počítat velikosti složek"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "The list shows how much is in each folder. In large folders it takes a while."
+msgstr "Seznam ukáže, kolik místa která složka zabírá. U velkých složek to chvíli trvá."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Which key does what."
+msgstr "Co která klávesa dělá."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Programs to start with the selected files."
+msgstr "Programy, které se spouštějí s vybranými soubory."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Open in Oryn in Explorer"
+msgstr "Příkaz „Otevřít v Orynu“ v Průzkumníku"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "In the menu of folders and drives. Windows 11 has it under Show more options."
+msgstr "V nabídce složek a disků. Ve Windows 11 je pod položkou „Zobrazit další možnosti“."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Open folders with Oryn"
+msgstr "Otevírat složky v Orynu"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "A double click on a folder or a drive opens Oryn. Turning it off brings back what was before."
+msgstr "Dvojité kliknutí na složku nebo disk otevře Oryn. Po vypnutí se vrátí to, co bylo předtím."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "In the sidebar."
+msgstr "V bočním panelu."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "A button in the toolbar."
+msgstr "Tlačítko v panelu nástrojů."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Appearance"
+msgstr "Vzhled"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Sidebar and toolbar"
+msgstr "Panely"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Programs and keys"
+msgstr "Programy a klávesy"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Updates"
+msgstr "Aktualizace"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Sections"
+msgstr "Oddíly"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "As the system ({language})"
+msgstr "Podle systému ({language})"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "As the system"
+msgstr "Podle systému"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Ask, then move to {trash}"
+msgstr "Zeptat se a přesunout do Koše"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Delete permanently"
+msgstr "Trvale smazat"
+
+#: crates/oryn-ui/src/settings_panel/compare.rs
+msgid "Oryn is looking for programs."
+msgstr "Oryn hledá programy."
+
+#: crates/oryn-ui/src/settings_panel/compare.rs
+msgid "Oryn found no program. You can enter a command."
+msgstr "Oryn žádný program nenašel. Můžete zadat příkaz."
+
+#: crates/oryn-ui/src/settings_panel/compare.rs
+msgid "The two files come at its end."
+msgstr "Oba soubory se doplní na jeho konec."
+
+#: crates/oryn-ui/src/settings_panel/compare.rs
+msgid "Command"
+msgstr "Příkaz"
+
+#: crates/oryn-ui/src/settings_panel/compare.rs
+msgid "Automatic"
+msgstr "Automaticky"
+
+#: crates/oryn-ui/src/settings_panel/compare.rs
+msgid "None found"
+msgstr "Žádný nenalezen"
+
+#: crates/oryn-ui/src/settings_panel/compare.rs
+msgid "Automatic ({program})"
+msgstr "Automaticky ({program})"
+
+#: crates/oryn-ui/src/settings_panel/compare.rs
+msgid "{program} (not found)"
+msgstr "{program} (nenalezen)"
+
+#: crates/oryn-ui/src/settings_panel/compare.rs
+msgid "Own command"
+msgstr "Vlastní příkaz"
+
+#: crates/oryn-ui/src/settings_panel/editor.rs
+msgid "Text editor"
+msgstr "Textový editor"
+
+#: crates/oryn-ui/src/settings_panel/editor.rs
+msgid "Opens the selected files with F4. Leave it empty for the one of the system."
+msgstr "Otevře vybrané soubory klávesou F4. Když pole necháte prázdné, použije se editor systému."
+
+#: crates/oryn-ui/src/settings_panel/editor.rs
+msgid "Program"
+msgstr "Program"
+
+#: crates/oryn-ui/src/settings_panel/editor.rs
+msgid "Save the text editor"
+msgstr "Uložit textový editor"
+
+#: crates/oryn-ui/src/shelf_dialog.rs
+msgid "Move here"
+msgstr "Přesunout sem"
+
+#: crates/oryn-ui/src/shelf_dialog.rs
+msgid "Clear the shelf"
+msgstr "Vyprázdnit odkladiště"
+
+#: crates/oryn-ui/src/shelf_dialog.rs
+msgid "Put files here with Add to the shelf in their menu"
+msgstr "Soubory sem dáte příkazem „Přidat na odkladiště“ v jejich nabídce"
+
+#: crates/oryn-ui/src/shelf_dialog.rs
+msgid "Open a folder first, to put them there"
+msgstr "Nejdřív otevřete složku, do které je chcete dát"
+
+#: crates/oryn-ui/src/shelf_dialog.rs
+msgid "They go to “{folder}”"
+msgstr "Přijdou do složky „{folder}“"
+
+#: crates/oryn-ui/src/shelf_dialog.rs
+msgid "Copy here"
+msgstr "Kopírovat sem"
+
+#: crates/oryn-ui/src/shelf_dialog.rs
+msgid "No longer in {folder}"
+msgstr "Už není ve složce „{folder}“"
+
+#: crates/oryn-ui/src/shelf_dialog.rs
+msgid "Take {name} off the shelf"
+msgstr "Odebrat „{name}“ z odkladiště"
+
+#: crates/oryn-ui/src/shortcuts.rs
+msgid "This key quits Oryn"
+msgstr "Tato klávesa ukončuje Oryn"
+
+#: crates/oryn-ui/src/shortcuts.rs
+msgid "Oryn cannot use this key"
+msgstr "Tuto klávesu Oryn použít nemůže"
+
+#: crates/oryn-ui/src/shortcuts.rs
+msgid "Hold Command, Option or Control with it"
+msgstr "Stiskněte ji spolu s Command, Option nebo Control"
+
+#: crates/oryn-ui/src/shortcuts.rs
+msgid "Hold Ctrl or Alt with it"
+msgstr "Stiskněte ji spolu s Ctrl nebo Alt"
+
+#: crates/oryn-ui/src/shortcuts.rs
+msgid "This key moves the cursor"
+msgstr "Tato klávesa pohybuje kurzorem"
+
+#: crates/oryn-ui/src/shortcuts_dialog.rs
+msgid "Search for a command"
+msgstr "Hledat příkaz"
+
+#: crates/oryn-ui/src/shortcuts_dialog.rs
+msgid "Reset all"
+msgstr "Obnovit výchozí"
+
+#: crates/oryn-ui/src/shortcuts_dialog.rs
+msgid "Press the keys"
+msgstr "Stiskněte klávesy"
+
+#: crates/oryn-ui/src/shortcuts_dialog.rs
+msgid "None"
+msgstr "Žádná"
+
+#: crates/oryn-ui/src/shortcuts_dialog.rs
+msgid "Shortcut of {name}: {key}"
+msgstr "Zkratka pro „{name}“: {key}"
+
+#: crates/oryn-ui/src/shortcuts_dialog.rs
+msgid "Press the new keys, or Escape to leave them as they are"
+msgstr "Stiskněte nové klávesy, nebo Esc, pokud mají zůstat stejné"
+
+#: crates/oryn-ui/src/shortcuts_dialog.rs
+msgid "{key} is taken by “{name}”"
+msgstr "{key} už používá „{name}“"
+
+#: crates/oryn-ui/src/shortcuts_dialog.rs
+msgid "Remove the shortcut of {name}"
+msgstr "Odebrat zkratku pro „{name}“"
+
+#: crates/oryn-ui/src/shortcuts_dialog.rs
+msgid "Reset the shortcut of {name}"
+msgstr "Obnovit výchozí zkratku pro „{name}“"
+
+#: crates/oryn-ui/src/sidebar.rs
+msgid "Favourites"
+msgstr "Oblíbené"
+
+#: crates/oryn-ui/src/sidebar.rs
+msgid "Disks and servers"
+msgstr "Disky a servery"
+
+#: crates/oryn-ui/src/sidebar.rs
+msgid "Saved searches"
+msgstr "Uložená hledání"
+
+#: crates/oryn-ui/src/sidebar.rs
+msgid "Tags"
+msgstr "Značky"
+
+#: crates/oryn-ui/src/sidebar.rs
+msgid "Recycle Bin"
+msgstr "Koš"
+
+#: crates/oryn-ui/src/sidebar.rs
+msgid "Trash"
+msgstr "Koš"
+
+#: crates/oryn-ui/src/sidebar.rs
+msgid "{free} free of {total}"
+msgstr "Volno: {free} z {total}"
+
+#: crates/oryn-ui/src/sidebar.rs
+msgid "Hide sidebar"
+msgstr "Skrýt boční panel"
+
+#: crates/oryn-ui/src/sidebar.rs
+msgid "Places"
+msgstr "Místa"
+
+#: crates/oryn-ui/src/space.rs
+msgid "Disk space"
+msgstr "Místo na disku"
+
+#: crates/oryn-ui/src/space.rs
+msgid "This folder is empty"
+msgstr "Tato složka je prázdná"
+
+#: crates/oryn-ui/src/space.rs
+msgid "Open this folder"
+msgstr "Otevřít tuto složku"
+
+#: crates/oryn-ui/src/space.rs
+msgid "{size} in {count} file"
+msgid_plural "{size} in {count} files"
+msgstr[0] "{size}, {count} soubor"
+msgstr[1] "{size}, {count} soubory"
+msgstr[2] "{size}, {count} souborů"
+
+#: crates/oryn-ui/src/space.rs
+msgid "{free} of {total} on the disk are free"
+msgstr "Volné místo na disku: {free} z {total}"
+
+#: crates/oryn-ui/src/space.rs
+msgid "Not all of it could be read"
+msgstr "Nepodařilo se přečíst vše"
+
+#: crates/oryn-ui/src/space.rs
+msgid "Has another disk, which is not counted"
+msgstr "Je tu jiný disk, který se nepočítá"
+
+#: crates/oryn-ui/src/space.rs
+msgid "{files}, not all could be read"
+msgstr "{files}, nepodařilo se přečíst vše"
+
+#: crates/oryn-ui/src/space.rs
+msgid "{files}, without another disk in it"
+msgstr "{files}, bez jiného disku uvnitř"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "Duplicates in {folder}"
+msgstr "Duplikáty ve složce „{folder}“"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "Empty folders in {folder}"
+msgstr "Prázdné složky ve složce „{folder}“"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "Tick"
+msgstr "Zaškrtnout"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "There are no duplicates"
+msgstr "Žádné duplikáty tu nejsou"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "There are no empty folders"
+msgstr "Žádné prázdné složky tu nejsou"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "{count} group of the same files. {size} can be freed"
+msgid_plural "{count} groups of the same files. {size} can be freed"
+msgstr[0] "{count} skupina stejných souborů. Lze uvolnit {size}"
+msgstr[1] "{count} skupiny stejných souborů. Lze uvolnit {size}"
+msgstr[2] "{count} skupin stejných souborů. Lze uvolnit {size}"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "{count} empty folder"
+msgid_plural "{count} empty folders"
+msgstr[0] "{count} prázdná složka"
+msgstr[1] "{count} prázdné složky"
+msgstr[2] "{count} prázdných složek"
+
+#: crates/oryn-ui/src/spares.rs
+msgctxt "tick"
+msgid "None"
+msgstr "Nic"
+
+#: crates/oryn-ui/src/spares.rs
+msgctxt "tick"
+msgid "All"
+msgstr "Vše"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "All but the oldest"
+msgstr "Vše kromě nejstarších"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "All but the newest"
+msgstr "Vše kromě nejnovějších"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "Move {count} item to the {trash}"
+msgid_plural "Move {count} items to the {trash}"
+msgstr[0] "Přesunout {count} položku do Koše"
+msgstr[1] "Přesunout {count} položky do Koše"
+msgstr[2] "Přesunout {count} položek do Koše"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "Tick what you do not need"
+msgstr "Zaškrtněte, co nepotřebujete"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "It takes {size}"
+msgstr "Zabírá {size}"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "Looking at {count} folder"
+msgid_plural "Looking at {count} folders"
+msgstr[0] "Prohlíží se {count} složka"
+msgstr[1] "Prohlížejí se {count} složky"
+msgstr[2] "Prohlíží se {count} složek"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "One file of each group always stays"
+msgstr "Jeden soubor z každé skupiny vždy zůstane"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "{count} same file"
+msgid_plural "{count} same files"
+msgstr[0] "{count} stejný soubor"
+msgstr[1] "{count} stejné soubory"
+msgstr[2] "{count} stejných souborů"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "{size} each"
+msgstr "po {size}"
+
+#: crates/oryn-ui/src/spares.rs
+msgid "In this folder"
+msgstr "V této složce"
+
+#: crates/oryn-ui/src/spring.rs
+msgid "After 0.4 seconds"
+msgstr "Po 0,4 sekundy"
+
+#: crates/oryn-ui/src/spring.rs
+msgid "After 0.7 seconds"
+msgstr "Po 0,7 sekundy"
+
+#: crates/oryn-ui/src/spring.rs
+msgid "After 1.2 seconds"
+msgstr "Po 1,2 sekundy"
+
+#: crates/oryn-ui/src/status.rs
+msgid "Clear"
+msgstr "Zrušit výběr"
+
+#: crates/oryn-ui/src/status.rs
+msgid "Terminal"
+msgstr "Terminál"
+
+#: crates/oryn-ui/src/status.rs
+msgid "Show all"
+msgstr "Zobrazit vše"
+
+#: crates/oryn-ui/src/status.rs
+msgid "Try again"
+msgstr "Zkusit znovu"
+
+#: crates/oryn-ui/src/status.rs
+msgid "Continue"
+msgstr "Pokračovat"
+
+#: crates/oryn-ui/src/status.rs
+msgid "Stop"
+msgstr "Zastavit"
+
+#: crates/oryn-ui/src/status.rs
+msgid "Stop search"
+msgstr "Zastavit hledání"
+
+#: crates/oryn-ui/src/status.rs
+msgid "{some} of {all} selected"
+msgstr "Vybráno {some} z {all}"
+
+#: crates/oryn-ui/src/strip.rs
+msgid "Tabs"
+msgstr "Karty"
+
+#: crates/oryn-ui/src/strip.rs
+msgid "Show sidebar"
+msgstr "Zobrazit boční panel"
+
+#: crates/oryn-ui/src/strip.rs
+msgid "{tab}, pinned"
+msgstr "{tab}, připnutá"
+
+#: crates/oryn-ui/src/strip.rs
+msgid "Close {tab}"
+msgstr "Zavřít kartu „{tab}“"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Checksums of {name}"
+msgstr "Kontrolní součty: {name}"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "SHA-1 and MD5, which are not secure"
+msgstr "SHA-1 a MD5, které nejsou bezpečné"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Kind of checksum"
+msgstr "Druh kontrolního součtu"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Create checksum file"
+msgstr "Vytvořit soubor součtů"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Compare with"
+msgstr "Porovnat s"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Paste a checksum to compare it"
+msgstr "Vložte kontrolní součet, který chcete porovnat"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Reading"
+msgstr "Čte se"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "The same as {name}"
+msgstr "Shoduje se: {name}"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Not the same so far"
+msgstr "Zatím se neshoduje"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Not all could be read, and none of the others is the same"
+msgstr "Nepodařilo se přečíst vše a z ostatních se žádný neshoduje"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "None of these is the same"
+msgstr "Neshoduje se žádný"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Checksums"
+msgstr "Kontrolní součty"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "There are no files in it"
+msgstr "Nejsou tu žádné soubory"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Copied"
+msgstr "Zkopírováno"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Copy the checksum of {name}"
+msgstr "Kopírovat kontrolní součet {name}"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Files listed in {name}"
+msgstr "Soubory ze seznamu „{name}“"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "{count} is right"
+msgid_plural "{count} are right"
+msgstr[0] "{count} v pořádku"
+msgstr[1] "{count} v pořádku"
+msgstr[2] "{count} v pořádku"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "{count} changed"
+msgid_plural "{count} changed"
+msgstr[0] "{count} změněný"
+msgstr[1] "{count} změněné"
+msgstr[2] "{count} změněných"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "{count} is missing"
+msgid_plural "{count} are missing"
+msgstr[0] "{count} chybí"
+msgstr[1] "{count} chybí"
+msgstr[2] "{count} chybí"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "{count} was not checked"
+msgid_plural "{count} were not checked"
+msgstr[0] "{count} nezkontrolovaný"
+msgstr[1] "{count} nezkontrolované"
+msgstr[2] "{count} nezkontrolovaných"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "There are no checksums in it"
+msgstr "Nejsou v něm žádné kontrolní součty"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "All files are as they are listed"
+msgstr "Všechny soubory odpovídají seznamu"
+
+#: crates/oryn-ui/src/sums.rs
+msgctxt "checksum"
+msgid "Right"
+msgstr "V pořádku"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Changed"
+msgstr "Změněný"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Missing"
+msgstr "Chybí"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "Not a line for a file here"
+msgstr "Řádek neodpovídá žádnému zdejšímu souboru"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Red"
+msgstr "Červená"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Orange"
+msgstr "Oranžová"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Yellow"
+msgstr "Žlutá"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Green"
+msgstr "Zelená"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Blue"
+msgstr "Modrá"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Purple"
+msgstr "Fialová"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Grey"
+msgstr "Šedá"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Pink"
+msgstr "Růžová"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Light blue"
+msgstr "Světle modrá"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Indigo"
+msgstr "Indigová"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Brown"
+msgstr "Hnědá"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Mint"
+msgstr "Mátová"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Edit tags"
+msgstr "Úprava značek"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "There are no tags."
+msgstr "Nejsou tu žádné značky."
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Add a tag"
+msgstr "Přidat značku"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Change the tag"
+msgstr "Úprava značky"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "New tag"
+msgstr "Nová značka"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "{count} file loses it. The file itself stays."
+msgid_plural "{count} files lose it. The files themselves stay."
+msgstr[0] "Přijde o ni {count} soubor. Samotný soubor zůstane."
+msgstr[1] "Přijdou o ni {count} soubory. Samotné soubory zůstanou."
+msgstr[2] "Přijde o ni {count} souborů. Samotné soubory zůstanou."
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Delete the tag “{name}”?"
+msgstr "Smazat značku „{name}“?"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "No files"
+msgstr "Žádné soubory"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Islands"
+msgstr "Ostrůvky"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Without gaps"
+msgstr "Bez mezer"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "One colour"
+msgstr "Jedna barva"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Glow"
+msgstr "Záře"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Your picture"
+msgstr "Vlastní obrázek"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Glass"
+msgstr "Sklo"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Ocean"
+msgstr "Mořská"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Light"
+msgstr "Světlý"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Dark"
+msgstr "Tmavý"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Space"
+msgstr "Vesmír"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Currant"
+msgstr "Rybíz"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Sand"
+msgstr "Písek"
+
+#: crates/oryn-ui/src/theme.rs
+msgctxt "theme"
+msgid "Mint"
+msgstr "Máta"
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "This folder cannot be read"
+msgstr "Tuto složku nelze přečíst"
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "This folder cannot be read any more"
+msgstr "Tuto složku už nelze přečíst"
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "Nothing here matches “{search}”"
+msgstr "Hledání „{search}“ tu nic neodpovídá"
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "Press Escape to clear the search."
+msgstr "Klávesou Esc hledání zrušíte."
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "No files of these types are here"
+msgstr "Soubory těchto typů tu nejsou"
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "Press a chosen type again to show the others."
+msgstr "Dalším stisknutím vybraného typu se zobrazí i ostatní."
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "No files have this tag"
+msgstr "Tuto značku nemá žádný soubor"
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "Press {key} to show them."
+msgstr "Zobrazíte je pomocí {key}."
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "All files in this folder are hidden"
+msgstr "Všechny soubory v této složce jsou skryté"
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "All files with this tag are hidden"
+msgstr "Všechny soubory s touto značkou jsou skryté"
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "Tags: {names}"
+msgstr "Značky: {names}"
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "In {place}"
+msgstr "Ve složce „{place}“"
+
+#: crates/oryn-ui/src/title_bar.rs
+msgid "Window"
+msgstr "Okno"
+
+#: crates/oryn-ui/src/title_bar.rs
+msgid "Minimize"
+msgstr "Minimalizovat"
+
+#: crates/oryn-ui/src/title_bar.rs
+msgid "Close window"
+msgstr "Zavřít okno"
+
+#: crates/oryn-ui/src/title_bar.rs
+msgid "Restore"
+msgstr "Obnovit"
+
+#: crates/oryn-ui/src/title_bar.rs
+msgid "Maximize"
+msgstr "Maximalizovat"
+
+#: crates/oryn-ui/src/toolbar.rs
+msgid "Results in"
+msgstr "Výsledky v"
+
+#: crates/oryn-ui/src/toolbar.rs
+msgid "{what} on the left"
+msgstr "{what} vlevo"
+
+#: crates/oryn-ui/src/toolbar.rs
+msgid "{what} on the right"
+msgstr "{what} vpravo"
+
+#: crates/oryn-ui/src/toolbar.rs
+msgid "Search"
+msgstr "Hledat"
+
+#: crates/oryn-ui/src/toolbar.rs
+msgid "Search the results"
+msgstr "Prohledat výsledky"
+
+#: crates/oryn-ui/src/toolbar.rs
+msgid "Search {folder}"
+msgstr "Prohledat {folder}"
+
+#: crates/oryn-ui/src/toolbar.rs
+msgid "Path"
+msgstr "Cesta"
+
+#: crates/oryn-ui/src/toolbar.rs
+msgid "Type a path"
+msgstr "Zadejte cestu"
+
+#: crates/oryn-ui/src/tools.rs
+msgid "New"
+msgstr "Nová"
+
+#: crates/oryn-ui/src/tools.rs
+msgid "Two panes"
+msgstr "Dva panely"
+
+#: crates/oryn-ui/src/tools.rs
+msgid "Toolbar"
+msgstr "Panel nástrojů"
+
+#: crates/oryn-ui/src/tools.rs
+msgid "View: {name}"
+msgstr "Zobrazení: {name}"
+
+#: crates/oryn-ui/src/trash_dialog.rs
+msgid "macOS shows only what Oryn put here. Full Disk Access for Oryn in System Settings shows the rest"
+msgstr "macOS ukazuje jen to, co sem dal Oryn. Zbytek uvidíte, když Orynu v Nastavení systému povolíte „Plný přístup k disku“"
+
+#: crates/oryn-ui/src/trash_dialog.rs
+msgid "The system does not let Oryn see all that is here"
+msgstr "Systém Orynu neukáže všechno, co tu je"
+
+#: crates/oryn-ui/src/trash_dialog.rs
+msgid "Tick all"
+msgstr "Zaškrtnout vše"
+
+#: crates/oryn-ui/src/trash_dialog.rs
+msgid "Empty the {trash}…"
+msgstr "Vysypat Koš…"
+
+#: crates/oryn-ui/src/trash_dialog.rs
+msgid "{items}, the files take {size}"
+msgstr "{items}, soubory zabírají {size}"
+
+#: crates/oryn-ui/src/trash_dialog.rs
+msgid "Delete {count} item permanently? Nothing brings it back"
+msgid_plural "Delete {count} items permanently? Nothing brings them back"
+msgstr[0] "Trvale smazat {count} položku? Už ji nepůjde vrátit"
+msgstr[1] "Trvale smazat {count} položky? Už je nepůjde vrátit"
+msgstr[2] "Trvale smazat {count} položek? Už je nepůjde vrátit"
+
+#: crates/oryn-ui/src/trash_dialog.rs
+msgid "Tick what you want to put back"
+msgstr "Zaškrtněte, co chcete vrátit na původní místo"
+
+#: crates/oryn-ui/src/trash_dialog.rs
+msgid "{count} item stays here, as its old place is unknown"
+msgid_plural "{count} items stay here, as their old places are unknown"
+msgstr[0] "{count} položka tu zůstane, její původní místo není známé"
+msgstr[1] "{count} položky tu zůstanou, jejich původní místo není známé"
+msgstr[2] "{count} položek tu zůstane, jejich původní místo není známé"
+
+#: crates/oryn-ui/src/trash_dialog.rs
+msgid "Restore {count} item"
+msgid_plural "Restore {count} items"
+msgstr[0] "Obnovit {count} položku"
+msgstr[1] "Obnovit {count} položky"
+msgstr[2] "Obnovit {count} položek"
+
+#: crates/oryn-ui/src/trash_dialog.rs
+msgid "Unknown place"
+msgstr "Neznámé místo"
+
+#: crates/oryn-ui/src/troubles.rs
+msgid "{count} item had problems"
+msgid_plural "{count} items had problems"
+msgstr[0] "Potíže u {count} položky"
+msgstr[1] "Potíže u {count} položek"
+msgstr[2] "Potíže u {count} položek"
+
+#: crates/oryn-ui/src/troubles.rs
+msgid "The first {some} are listed"
+msgstr "Zobrazuje se prvních {some}"
+
+#: crates/oryn-ui/src/unsaved.rs
+msgid "Save the changes to {name}?"
+msgstr "Uložit změny v souboru „{name}“?"
+
+#: crates/oryn-ui/src/unsaved.rs
+msgid "What is not saved is lost."
+msgstr "Neuložené změny se ztratí."
+
+#: crates/oryn-ui/src/unsaved.rs
+msgid "Another program changed {name}"
+msgstr "Soubor „{name}“ byl změněn jiným programem"
+
+#: crates/oryn-ui/src/unsaved.rs
+msgid "Saving now replaces what it wrote with the text that is here."
+msgstr "Uložením se jeho změny přepíšou textem z tohoto okna."
+
+#: crates/oryn-ui/src/unsaved.rs
+msgid "Saving now makes the file again."
+msgstr "Uložením se soubor vytvoří znovu."
+
+#: crates/oryn-ui/src/unsaved.rs
+msgid "Do not save"
+msgstr "Neukládat"
+
+#: crates/oryn-ui/src/view.rs
+msgctxt "rows"
+msgid "Compact"
+msgstr "Malá"
+
+#: crates/oryn-ui/src/view.rs
+msgctxt "rows"
+msgid "Normal"
+msgstr "Normální"
+
+#: crates/oryn-ui/src/view.rs
+msgctxt "rows"
+msgid "Roomy"
+msgstr "Velká"
+
+#: crates/oryn-ui/src/window.rs
+msgid "A picture for the window"
+msgstr "Obrázek na pozadí okna"
+
+#: crates/oryn-ui/src/window.rs
+msgid "{name} is not in this folder any more"
+msgstr "„{name}“ už v této složce není"
+
+#: crates/oryn-ui/src/window.rs
+msgid "{name} cannot be shown behind the files"
+msgstr "Obrázek „{name}“ nelze zobrazit na pozadí"
+
+#: crates/oryn-ui/src/window.rs
+msgid "The window is too narrow for two panes"
+msgstr "Okno je na dva panely příliš úzké"
+
+#: crates/oryn-ui/src/window.rs
+msgid "Two panes need an open folder"
+msgstr "Dva panely potřebují otevřenou složku"
+
+#: crates/oryn-ui/src/window.rs
+msgid "Select one folder for the Favourites"
+msgstr "Vyberte jednu složku, kterou chcete přidat do Oblíbených"
+
+#: crates/oryn-ui/src/window.rs
+msgid "Search again to find hidden files or to leave them out"
+msgstr "Skryté soubory přidáte nebo vynecháte novým hledáním"
+
+#: crates/oryn-ui/src/window/carry.rs
+msgid "Files cannot be put here"
+msgstr "Sem soubory dát nelze"
+
+#: crates/oryn-ui/src/window/carry.rs
+msgid "Copy {what} to {place}"
+msgstr "Kopírovat {what} do složky „{place}“"
+
+#: crates/oryn-ui/src/window/closed.rs
+msgid "{name} cannot be opened any more. This is the nearest folder."
+msgstr "Složku „{name}“ už nelze otevřít. Tohle je nejbližší složka."
+
+#: crates/oryn-ui/src/window/commands.rs
+msgid "Stop {name}"
+msgstr "Zastavit „{name}“"
+
+#: crates/oryn-ui/src/window/commands.rs
+msgid "Commands run in a folder"
+msgstr "Příkazy se spouštějí ve složce"
+
+#: crates/oryn-ui/src/window/edit.rs
+msgid "Not saved"
+msgstr "Neuloženo"
+
+#: crates/oryn-ui/src/window/edit.rs
+msgid "Saved"
+msgstr "Uloženo"
+
+#: crates/oryn-ui/src/window/edit.rs
+msgid "Saving…"
+msgstr "Ukládá se…"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "This does not work in an archive. Copy the files out first"
+msgstr "V archivu tohle nefunguje. Nejdřív soubory zkopírujte ven"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "Only files of one folder can be duplicated together"
+msgstr "Společně lze duplikovat jen soubory z jedné složky"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "{count} item is ready to move"
+msgid_plural "{count} items are ready to move"
+msgstr[0] "{count} položka je připravená k přesunutí"
+msgstr[1] "{count} položky jsou připravené k přesunutí"
+msgstr[2] "{count} položek je připraveno k přesunutí"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "{count} item is ready to paste"
+msgid_plural "{count} items are ready to paste"
+msgstr[0] "{count} položka je připravená k vložení"
+msgstr[1] "{count} položky jsou připravené k vložení"
+msgstr[2] "{count} položek je připraveno k vložení"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "Only files of one folder can be compressed together"
+msgstr "Společně lze komprimovat jen soubory z jedné složky"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "Folders open one at a time"
+msgstr "Složky se otevírají po jedné"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "At most {most} files open at once"
+msgstr "Najednou lze otevřít nejvýš {most} souborů"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "Select one file to show it in its folder"
+msgstr "Vyberte jeden soubor, který chcete zobrazit ve složce"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "Open a folder to search in it"
+msgstr "Otevřete složku, ve které chcete hledat"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "Only files of one folder can go into a new one"
+msgstr "Do nové složky lze dát jen soubory z jedné složky"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "Select one file to split"
+msgstr "Vyberte jeden soubor, který chcete rozdělit"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "Select pictures of one folder: PNG, JPEG, WebP, GIF or BMP"
+msgstr "Vyberte obrázky z jedné složky: PNG, JPEG, WebP, GIF nebo BMP"
+
+#: crates/oryn-ui/src/window/jump.rs
+msgid "No name starts with “{word}”"
+msgstr "Žádný název nezačíná na „{word}“"
+
+#: crates/oryn-ui/src/window/pinned.rs
+msgid "This tab is pinned. Unpin it to close it."
+msgstr "Tato karta je připnutá. Než ji zavřete, odepněte ji."
+
+#: crates/oryn-ui/src/window/quick.rs
+msgid "Reading…"
+msgstr "Čte se…"
+
+#: crates/oryn-ui/src/window/saved.rs
+msgid "Saved the search “{name}”"
+msgstr "Hledání „{name}“ je uložené"
+
+#: crates/oryn-ui/src/window/select.rs
+msgid "{name}, selected"
+msgstr "{name}, vybráno"
+
+#: crates/oryn-ui/src/window/select.rs
+msgid "{name}, not selected"
+msgstr "{name}, nevybráno"
+
+#: crates/oryn-ui/src/window/together.rs
+msgid "Each pane goes its own way again"
+msgstr "Panely se zase procházejí zvlášť"
+
+#: crates/oryn-ui/src/window/together.rs
+msgid "Open a folder in each pane first"
+msgstr "Nejdřív otevřete v každém panelu složku"
+
+#: crates/oryn-ui/src/window/together.rs
+msgid "The other pane goes along with this one now"
+msgstr "Druhý panel teď sleduje tento"
+
+#: crates/oryn-ui/src/window/together.rs
+msgid "This folder is outside. Each pane goes its own way again"
+msgstr "Tato složka leží mimo společnou cestu. Panely se zase procházejí zvlášť"
+
+#: crates/oryn-ui/src/window/together.rs
+msgid "The other pane has no folder {name}"
+msgstr "Ve druhém panelu není složka „{name}“"
+
+#: crates/oryn-ui/src/window/utility.rs
+msgid "Open a folder to look in it"
+msgstr "Otevřete složku, kterou chcete prohledat"
+
+#: crates/oryn-ui/src/window/utility.rs
+msgid "They are on the shelf already"
+msgstr "Na odkladišti už jsou"
+
+#: crates/oryn-ui/src/window/utility.rs
+msgid "{count} item is on the shelf now"
+msgid_plural "{count} items are on the shelf now"
+msgstr[0] "Na odkladišti je teď {count} položka"
+msgstr[1] "Na odkladišti jsou teď {count} položky"
+msgstr[2] "Na odkladišti je teď {count} položek"
+
+#: crates/oryn-ui/src/window/utility.rs
+msgid "Select one file of a Git repository first"
+msgstr "Nejdřív vyberte jeden soubor z repozitáře Git"
+
+#: crates/oryn-ui/src/works_dialog.rs
+msgid "Work on files"
+msgstr "Práce se soubory"
+
+#: crates/oryn-ui/src/works_dialog.rs
+msgid "Paused"
+msgstr "Pozastaveno"
+
+#: crates/oryn-ui/src/works_dialog.rs
+msgid "Waiting"
+msgstr "Čeká"
+
+#: crates/oryn-ui/src/zip_dialog.rs
+msgid "Compress {count} item with a password"
+msgid_plural "Compress {count} items with a password"
+msgstr[0] "Komprimovat {count} položku s heslem"
+msgstr[1] "Komprimovat {count} položky s heslem"
+msgstr[2] "Komprimovat {count} položek s heslem"
+
+#: crates/oryn-ui/src/zip_dialog.rs
+msgid "Password"
+msgstr "Heslo"
+
+#: crates/oryn-ui/src/zip_dialog.rs
+msgid "The same password again"
+msgstr "Stejné heslo znovu"
+
+#: crates/oryn-ui/src/zip_dialog.rs
+msgid "Show the password"
+msgstr "Zobrazit heslo"
+
+#: crates/oryn-ui/src/zip_dialog.rs
+msgid "The files are locked with AES-256. Oryn, 7-Zip and similar programs open them, but what comes with Windows and macOS may not. The names of the files can be seen without the password."
+msgstr "Soubory se zašifrují pomocí AES-256. Otevře je Oryn, 7-Zip a podobné programy, ale nástroje ve Windows a macOS možná ne. Názvy souborů jsou vidět i bez hesla."
+
+#: crates/oryn-ui/src/zip_dialog.rs
+msgid "{file} is locked with a password."
+msgstr "Archiv „{file}“ je chráněný heslem."
+
+#: crates/oryn-ui/src/zip_dialog.rs
+msgid "{file} in {archive} is locked with another password."
+msgstr "Soubor „{file}“ v archivu „{archive}“ je chráněný jiným heslem."
+
+#: crates/oryn-ui/src/zip_dialog.rs
+msgid "Enter the password"
+msgstr "Zadejte heslo"
+
+#: crates/oryn-ui/src/zip_dialog.rs
+msgid "Oryn keeps the password in memory only while the archive is open."
+msgstr "Oryn má heslo jen v paměti, dokud je archiv otevřený."
+
+#: crates/oryn-ui/src/zip_dialog.rs
+msgid "Unlock"
+msgstr "Odemknout"
