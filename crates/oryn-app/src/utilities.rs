@@ -8,7 +8,6 @@ use std::sync::{Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
-use oryn_core::disk_space::disk_space;
 use oryn_core::duplicates::{self, Progress, Refusal, may_go};
 use oryn_core::empty_folders;
 use oryn_core::folder_compare::{self, Comparer};
@@ -21,11 +20,12 @@ use oryn_core::text_file;
 use oryn_core::tools::checksum::{self, Algo, Status};
 use oryn_ui::host::Utilities;
 use oryn_ui::{
-    Checked, Couple, Disk, Finding, Half, Job, Match, Portion, Print, Rewrite, Rule, Seen, Shape,
-    Space, Spares, Spot, Spotted, Stamp, Sum, SumKind, Swap, Twin, Verdict, Weight,
+    Checked, Couple, Finding, Half, Job, Match, Portion, Print, Rewrite, Rule, Seen, Shape, Space,
+    Spares, Spot, Spotted, Stamp, Sum, SumKind, Swap, Twin, Verdict, Weight,
 };
 use oryn_words::tr;
 
+use crate::drives::room_of;
 use crate::git;
 
 const PACE: Duration = Duration::from_millis(100);
@@ -491,14 +491,10 @@ fn weigh(folder: &Path, stop: &AtomicBool, tell: &mut Tell) -> io::Result<usize>
         folder: item.folder,
         weight: weight(item.size),
     };
-    let disk = disk_space(folder).map(|disk| Disk {
-        free: disk.free,
-        total: disk.total,
-    });
     tell(Finding::Space(Space {
         portions: room.items.into_iter().map(portion).collect(),
         whole: weight(room.whole),
-        disk,
+        disk: room_of(folder),
     }));
     Ok(0)
 }

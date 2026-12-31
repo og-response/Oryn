@@ -1,22 +1,21 @@
-//! The places on the left: home, favourites, disks, servers and tags. Below them
-//! is the button for the settings.
-
-use organza::style::{Display, LengthPercentage};
+use organza::style::{AlignItems, Dimension, Display, LengthPercentage};
 use organza::{AccessValue, Color, El, FONT_SEMIBOLD, PointerButton, Role, Slot, Ui, div, text};
 use oryn_words::tr;
 
 use crate::carry::leads_to;
+use crate::format;
 use crate::header::{ROW, beside_buttons};
 use crate::icons::Glyph;
 use crate::kit::{Kit, SMALL, at, line, show};
 use crate::message::Message;
 use crate::tags::dot;
+use crate::utility::Disk;
 
 pub(crate) const WIDTH: f32 = 224.;
 const PAD: f32 = 10.;
 const ICON: f32 = 17.;
-
-/// What a place is, for its icon.
+const GAP: f32 = 10.;
+const FULL: f32 = 0.9;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PlaceKind {
     Home,
@@ -27,23 +26,17 @@ pub enum PlaceKind {
     Folder,
     Disk,
     Server,
-    /// All files with a tag, which has this colour.
     Tag(u32),
 }
-
-/// A place in the sidebar.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SidebarPlace {
     pub kind: PlaceKind,
     pub label: String,
     pub path: String,
-    /// A word after the label, such as the size of a disk.
     pub note: String,
-    /// Whether it is one of the Favourites, which the user can take away.
+    pub room: Option<Disk>,
     pub pinned: bool,
 }
-
-/// Places under a title. The first group has none.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PlaceGroup {
     pub title: String,
@@ -70,15 +63,88 @@ impl PlaceKind {
     }
 }
 
+impl SidebarPlace {
+    fn is_beside_room(&self, other: &SidebarPlace) -> bool {
+        let room = self.room;
+        *self
+            == SidebarPlace {
+                room,
+                ..other.clone()
+            }
+    }
+}
+
+#[derive(Default)]
+struct Meter {
+    row: Slot,
+    block: Slot,
+    bar: Slot,
+    words: Slot,
+}
+
+impl Meter {
+    fn el(&self, kit: &Kit) -> El {
+        let bar = div()
+            .slot(&self.bar)
+            .h(4.)
+            .rounded_full()
+            .bg(kit.colors.accent);
+        let track = div()
+            .h(4.)
+            .flex_shrink_0()
+            .rounded_full()
+            .overflow_hidden()
+            .bg(kit.colors.segment)
+            .child(bar);
+        let words = line("")
+            .slot(&self.words)
+            .text_size(SMALL)
+            .text_color(kit.colors.dim);
+        div()
+            .slot(&self.block)
+            .access_hidden()
+            .flex_col()
+            .flex_shrink_0()
+            .gap(3.)
+            .pl(ICON + GAP)
+            .pb(6.)
+            .child(track)
+            .child(words)
+            .hidden()
+    }
+
+    fn show(&self, ui: &mut Ui, kit: &Kit, room: Option<Disk>) {
+        show(ui, at(&self.block), Display::Flex, room.is_some());
+        let words = room.map(|room| {
+            tr!(
+                "{free} free of {total}",
+                free = match room.free {
+                    0 => tr!("{size} KB", size = 0),
+                    free => format::size(free),
+                },
+                total = format::size(room.total),
+            )
+        });
+        ui.set_text(at(&self.words), words.as_deref().unwrap_or_default());
+        ui.set_access(at(&self.row), |a| a.help = words);
+        let used = room.map_or(0., Disk::used);
+        ui.set_style(at(&self.bar), |s| s.size.width = Dimension::Percent(used));
+        let color = match used < FULL {
+            true => kit.colors.accent,
+            false => kit.colors.danger,
+        };
+        ui.set_paint(at(&self.bar), |p| p.bg = color);
+    }
+}
+
 pub(crate) struct Sidebar {
     kit: Kit,
     root: Slot,
-    /// The row that the buttons of macOS are over.
     top: Slot,
     groups: Slot,
     keys: [Slot; 2],
-    /// The path of each place and its node.
     places: Vec<(String, Slot)>,
+    meters: Vec<(Meter, Option<Disk>)>,
 }
 
 impl Sidebar {
@@ -90,6 +156,7 @@ impl Sidebar {
             groups: Slot::default(),
             keys: Default::default(),
             places: Vec::new(),
+            meters: Vec::new(),
         }
     }
 
@@ -164,19 +231,45 @@ impl Sidebar {
                     .children(below),
             )
     }
-
-    /// Shows other places.
     pub fn fill(&mut self, ui: &mut Ui, groups: &[PlaceGroup]) {
         let list = at(&self.groups);
         ui.clear_children(list);
         for group in self.groups(groups) {
             ui.append(list, group);
         }
+        self.show_meters(ui);
+    }
+
+    pub fn change(&mut self, ui: &mut Ui, old: &[PlaceGroup], new: &[PlaceGroup]) {
+        let same = |(old, new): (&PlaceGroup, &PlaceGroup)| {
+            let mut places = old.places.iter().zip(&new.places);
+            old.title == new.title
+                && old.places.len() == new.places.len()
+                && places.all(|(old, new)| old.is_beside_room(new))
+        };
+        if old.len() != new.len() || !old.iter().zip(new).all(same) {
+            return self.fill(ui, new);
+        }
+        let disks = new.iter().flat_map(|group| &group.places);
+        let disks = disks.filter(|place| place.kind == PlaceKind::Disk);
+        for ((meter, shown), place) in self.meters.iter_mut().zip(disks) {
+            if *shown != place.room {
+                *shown = place.room;
+                meter.show(ui, &self.kit, place.room);
+            }
+        }
+    }
+
+    pub fn show_meters(&self, ui: &mut Ui) {
+        for (meter, room) in &self.meters {
+            meter.show(ui, &self.kit, *room);
+        }
     }
 
     fn groups(&mut self, groups: &[PlaceGroup]) -> Vec<El> {
         let kit = self.kit.clone();
         self.places.clear();
+        self.meters.clear();
         groups.iter().map(|group| self.group(&kit, group)).collect()
     }
 
@@ -187,7 +280,15 @@ impl Sidebar {
             let visit = Message::Visit(place.path.clone());
             let (label, note) = (&place.label, &place.note);
             let icon = place.kind.icon(kit);
-            let item = item(kit, icon, label, note, &Slot::default(), visit);
+            let item = match place.kind {
+                PlaceKind::Disk => {
+                    let meter = Meter::default();
+                    let item = disk(kit, icon, label, &meter, visit);
+                    self.meters.push((meter, place.room));
+                    item
+                }
+                _ => item(kit, icon, label, note, &Slot::default(), visit),
+            };
             let item = match place.kind {
                 PlaceKind::Server | PlaceKind::Tag(_) => item,
                 _ => leads_to(item, &kit.inbox, &place.label, &place.path),
@@ -224,16 +325,12 @@ impl Sidebar {
             ui.set_text(at(key), &self.kit.keys.label(&message));
         }
     }
-
-    /// Leaves the buttons of macOS free.
     pub fn leave_room(&self, ui: &mut Ui) {
         let room = beside_buttons(ui, PAD) - PAD;
         ui.set_style(at(&self.top), |s| {
             s.padding.left = LengthPercentage::Length(room);
         });
     }
-
-    /// Marks the place at `path` as the one that is open.
     pub fn mark(&self, ui: &mut Ui, path: &str) {
         let colors = &self.kit.colors;
         for (place, slot) in &self.places {
@@ -281,7 +378,7 @@ fn item(kit: &Kit, icon: El, label: &str, note: &str, slot: &Slot, message: Mess
     kit.control(label, message)
         .h(30.)
         .px(10.)
-        .gap(10.)
+        .gap(GAP)
         .hover_text_color(kit.colors.text)
         .child(icon)
         .child(line(label).flex_1())
@@ -292,4 +389,23 @@ fn item(kit: &Kit, icon: El, label: &str, note: &str, slot: &Slot, message: Mess
                 .text_size(SMALL)
                 .text_color(kit.colors.dim),
         )
+}
+
+fn disk(kit: &Kit, icon: El, label: &str, meter: &Meter, message: Message) -> El {
+    let name = div()
+        .h(30.)
+        .flex_shrink_0()
+        .flex_row()
+        .items_center()
+        .gap(GAP)
+        .child(icon)
+        .child(line(label).flex_1());
+    kit.control(label, message)
+        .slot(&meter.row)
+        .flex_col()
+        .style(|s| s.align_items = AlignItems::STRETCH)
+        .px(10.)
+        .hover_text_color(kit.colors.text)
+        .child(name)
+        .child(meter.el(kit))
 }

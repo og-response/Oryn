@@ -13,15 +13,16 @@ use crate::folder::{tag_at, tag_path};
 use crate::kind::is_app;
 use crate::system::{MAC, WINDOWS};
 use crate::{
-    Contents, Crumb, EditRequest, EditTask, Edited, ExamineRequest, FileView, Finding, Folder,
-    FoundPath, JobRequest, ListRequest, OwnCommand, PageRequest, PictureRequest, PictureTicket,
-    Place, PlaceGroup, PlaceKind, ReadRequest, Search, Searched, Selected, Setting, Settings,
-    Shortcuts, SidebarPlace, Tag, Tags, Traits, Unfinished, View, Window, Work,
+    Contents, Crumb, Disk, EditRequest, EditTask, Edited, ExamineRequest, FileView, Finding,
+    Folder, FoundPath, JobRequest, ListRequest, OwnCommand, PageRequest, PictureRequest,
+    PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, Search, Searched, Selected, Setting,
+    Settings, Shortcuts, SidebarPlace, Tag, Tags, Traits, Unfinished, View, Window, Work,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
 use oryn_words::{Language, later, tr, translated};
 
+use super::drives::{Board, Drive};
 use super::held::held;
 use super::own::Programs;
 use super::packed::{self, Shelf, Taken};
@@ -39,7 +40,6 @@ use super::{
 
 const READS: usize = 2;
 const REST: u32 = 9;
-const DISKS_LAST: Duration = Duration::from_secs(5);
 const LOOK_AGAIN: Duration = Duration::from_secs(4 * 60 * 60);
 const LOOK_SOON: Duration = Duration::from_secs(5 * 60);
 
@@ -67,7 +67,8 @@ pub(super) enum Answer {
     Installed(Newer, Result<PathBuf, String>),
     Comparers(Vec<String>),
     Compared(String),
-    Disks(Vec<(String, PathBuf)>),
+    Drives(Vec<(String, PathBuf)>),
+    Room(PathBuf, Option<Disk>),
     Tags(u32, Tags),
     Git(Seen),
     Commands(Result<Vec<OwnCommand>, String>),
@@ -128,12 +129,12 @@ struct Watched {
 
 #[derive(Clone)]
 pub(super) struct Outbox {
-    sender: Sender<Answer>,
+    pub(super) sender: Sender<Answer>,
     pub(super) wake: fn(),
 }
 
 impl Outbox {
-    fn send(&self, answer: Answer) {
+    pub(super) fn send(&self, answer: Answer) {
         let _ = self.sender.send(answer);
         (self.wake)();
     }
@@ -175,8 +176,7 @@ pub struct Browser {
     search: Option<Running>,
     settings: Settings,
     pins: Option<Vec<PathBuf>>,
-    disks: Vec<(String, PathBuf)>,
-    disks_at: Option<Instant>,
+    drives: Board,
     cut: Vec<PathBuf>,
     update: Update,
     lookout: Option<Lookout>,
@@ -203,8 +203,8 @@ impl Browser {
     ) -> Browser {
         let home = home();
         let root = home.ancestors().last().unwrap_or(&home);
-        let disks = vec![(root_name(root), root.to_path_buf())];
-        let mut window = Window::new(ui, places(pins, &disks, &[]), view, files);
+        let drives = Board::new(root_name(root), root.to_path_buf());
+        let mut window = Window::new(ui, places(pins, &drives.known, &[]), view, files);
         window.visit(folder.to_string_lossy());
         let (sender, answers) = channel();
         Browser {
@@ -238,8 +238,7 @@ impl Browser {
             search: None,
             settings: Settings::default(),
             pins: pins.map(<[_]>::to_vec),
-            disks,
-            disks_at: None,
+            drives,
             cut: Vec::new(),
             update: Update::None,
             lookout: None,
@@ -269,6 +268,7 @@ impl Browser {
         self.pictures = start.pictures;
         self.archives = start.archives;
         self.utilities = start.utilities;
+        self.drives.begin(start.drives);
         self.git = start.git;
         self.find = start.find;
         self.commands = start.commands;
@@ -640,7 +640,7 @@ impl Browser {
     }
 
     fn show_places(&mut self, ui: &mut Ui) {
-        let places = places(self.pins.as_deref(), &self.disks, &self.tags_used);
+        let places = places(self.pins.as_deref(), &self.drives.known, &self.tags_used);
         self.window.set_places(ui, places);
     }
 
@@ -711,20 +711,8 @@ impl Browser {
             .start(move |_| Answer::Compared(compare(&files, &with)));
     }
 
-    fn look_for_disks(&mut self) {
-        if self.disks_at.is_some_and(|at| at.elapsed() < DISKS_LAST) {
-            return;
-        }
-        self.disks_at = Some(Instant::now());
-        self.outbox.start(|_| {
-            let disks = organza_files::disks().into_iter();
-            Answer::Disks(disks.map(|disk| (disk.name, disk.path)).collect())
-        });
-    }
-
     fn list(&mut self, request: ListRequest) {
         if !request.again {
-            self.look_for_disks();
             self.read_tags();
         }
         let path = request.place.path();
@@ -954,9 +942,15 @@ impl Browser {
                 self.window
                     .say(ui, tr!("Oryn is not updated. {why}", why = why));
             }
-            Answer::Disks(disks) => {
-                self.disks = disks;
-                self.show_places(ui);
+            Answer::Drives(drives) => {
+                if self.drives.listed(&self.outbox, drives) {
+                    self.show_places(ui);
+                }
+            }
+            Answer::Room(drive, room) => {
+                if self.drives.measured(&drive, room) {
+                    self.show_places(ui);
+                }
             }
             Answer::Commands(commands) => {
                 self.show_commands(ui, commands);
@@ -978,6 +972,7 @@ impl Browser {
             Answer::Work(News::Ask(clashes)) => self.window.ask(ui, clashes),
             Answer::Work(News::Done(outcome)) => {
                 self.working = None;
+                self.drives.look_at_once();
                 self.window.worked(ui, outcome);
                 self.read_tags();
                 for folder in self.watched.iter().filter(|w| w.watch.is_none()) {
@@ -999,7 +994,11 @@ impl App for Browser {
         for folder in &self.watched {
             if folder.watch.as_ref().is_some_and(Watching::take) {
                 self.window.changed(&folder.path);
+                self.drives.expire();
             }
+        }
+        if let Some(next) = self.drives.look(&self.outbox, info.time) {
+            ui.wake_at(next);
         }
         if let Some(git) = &self.git {
             self.looks.look_at_changed(git, &self.outbox);
@@ -1266,12 +1265,13 @@ fn usual_folders() -> Vec<(PlaceKind, PathBuf)> {
         .collect()
 }
 
-fn places(pins: Option<&[PathBuf]>, disks: &[(String, PathBuf)], tags: &[Tag]) -> Vec<PlaceGroup> {
+fn places(pins: Option<&[PathBuf]>, drives: &[Drive], tags: &[Tag]) -> Vec<PlaceGroup> {
     let place = |kind, label: &str, path: &Path| SidebarPlace {
         kind,
         label: label.into(),
         path: path.to_string_lossy().into(),
         note: String::new(),
+        room: None,
         pinned: false,
     };
     let group = |title: &str, places| PlaceGroup {
@@ -1302,12 +1302,15 @@ fn places(pins: Option<&[PathBuf]>, disks: &[(String, PathBuf)], tags: &[Tag]) -
         group(tr!("Favourites"), pinned),
         group(
             tr!("Disks and servers"),
-            disks
+            drives
                 .iter()
-                .map(|(name, path)| {
+                .map(|Drive { name, path, room }| {
                     let known = name == FILE_SYSTEM;
                     let name = if known { translated(FILE_SYSTEM) } else { name };
-                    place(PlaceKind::Disk, name, path)
+                    SidebarPlace {
+                        room: *room,
+                        ..place(PlaceKind::Disk, name, path)
+                    }
                 })
                 .collect(),
         ),

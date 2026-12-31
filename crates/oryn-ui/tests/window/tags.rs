@@ -538,6 +538,7 @@ fn a_click_on_a_tag_in_the_sidebar_lists_its_files() {
         label: name.into(),
         path: format!("tag:{name}"),
         note: String::new(),
+        room: None,
         pinned: false,
     };
     let group = PlaceGroup {

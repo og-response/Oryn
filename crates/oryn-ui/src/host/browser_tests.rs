@@ -7,7 +7,7 @@ use organza::{AccessNode, AccessValue, EditCommand, Event, Role, div, size};
 
 use super::super::shed;
 use super::super::state::State;
-use super::super::{Started, Tagged};
+use super::super::{Drives, Started, Tagged};
 use super::*;
 use crate::{
     Comparer, Contents, Draft, Found, GitHead, GitState, Hit, Mode, Pages, Place, RunAt, Saved,
@@ -194,8 +194,8 @@ fn the_folders_that_are_pinned_stand_in_place_of_the_usual_ones() {
 
 #[test]
 fn a_user_who_took_all_folders_out_gets_none() {
-    let disk = [("A disk".into(), "/".into())];
-    let groups = places(Some(&[]), &disk, &[]);
+    let drives = Board::new("A disk".into(), "/".into()).known;
+    let groups = places(Some(&[]), &drives, &[]);
     let titles: Vec<&str> = groups.iter().map(|group| &group.title[..]).collect();
     assert_eq!(titles, ["", "Disks and servers"]);
 }
@@ -246,21 +246,61 @@ fn favourites_that_cannot_be_kept_stay_as_they_were() {
 }
 
 #[test]
-fn the_disks_that_are_found_stand_in_the_sidebar() {
-    let mut desk = Desk::new();
-    desk.frame();
-    assert!(!desk.shows("Films"));
-    let end = Instant::now() + Duration::from_secs(20);
-    while !desk.shows("Films") {
-        assert!(Instant::now() < end, "{:?}", desk.labels());
-        // The disks of this computer may be found right after them.
-        let films = ("Films".into(), home().join("Films"));
-        desk.browser.outbox.send(Answer::Disks(vec![films]));
-        desk.frame();
-    }
+fn the_disk_of_the_system_has_a_name_from_the_start() {
     let first = home();
     let root = root_name(first.ancestors().last().expect("a disk"));
     assert!(!root.is_empty() && !root.ends_with(['/', '\\']), "{root}");
+    assert!(Desk::new().labels().contains(&root));
+    assert!(
+        super::super::drives()
+            .iter()
+            .any(|(name, _)| !name.is_empty())
+    );
+}
+
+struct OneDrive(AtomicUsize);
+
+impl Drives for OneDrive {
+    fn list(&self) -> Vec<(String, PathBuf)> {
+        vec![("Films".into(), "/films".into())]
+    }
+
+    fn room(&self, _: &Path) -> Option<Disk> {
+        let free = self.0.fetch_add(1, Ordering::SeqCst) as u64 + 1;
+        let (free, total) = (free * 1_000_000_000, 9_000_000_000);
+        Some(Disk { free, total })
+    }
+}
+
+#[test]
+fn drives_stand_in_the_sidebar_and_their_room_follows_the_work() {
+    let mut desk = Desk::new();
+    let start = Start {
+        drives: Some(Arc::new(OneDrive(AtomicUsize::new(0)))),
+        ..Start::default()
+    };
+    desk.browser.begin(&mut desk.ui, start);
+    desk.frame();
+    desk.wait_for("Films");
+    let room = |desk: &Desk| {
+        let mut tree = desk.ui.access_tree().into_iter();
+        let films = tree.find(|node| node.label == "Films");
+        films.expect("the drive").help.clone()
+    };
+    let wait = |desk: &mut Desk, old: &str| {
+        let end = Instant::now() + Duration::from_secs(20);
+        while room(desk) == old {
+            assert!(Instant::now() < end, "the room stays {old:?}");
+            thread::sleep(Duration::from_millis(2));
+            desk.frame();
+        }
+        room(desk)
+    };
+    let first = wait(&mut desk, "");
+    assert!(first.ends_with(" free of 9.0 GB"), "{first}");
+    let done = News::Done(crate::Outcome::default());
+    desk.browser.outbox.send(Answer::Work(done));
+    assert_ne!(wait(&mut desk, &first), first);
 }
 
 #[test]
