@@ -9,10 +9,13 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::packed::inside;
-use super::{Archives, KeepTags, Permit, Tagged};
+use super::{Archives, KeepTags, Permit, Tagged, Utilities};
 use crate::format::number;
 use crate::system::{folded, trash};
-use crate::{Change, Choice, Clash, Clashes, Facts, Outcome, Packing, Selected, Trouble, Troubles};
+use crate::{
+    Change, Choice, Clash, Clashes, Facts, Outcome, Packing, Selected, Spares, Sum, Trouble,
+    Troubles,
+};
 use organza_files::{FileId, Moved};
 use oryn_words::tr;
 
@@ -30,6 +33,8 @@ mod permit;
 mod queue;
 #[path = "reach.rs"]
 mod reach;
+#[path = "spare.rs"]
+mod spare;
 #[path = "unfinished.rs"]
 pub mod unfinished;
 #[path = "worker.rs"]
@@ -66,6 +71,12 @@ pub enum Task {
         packing: Packing,
     },
     Trash(Vec<PathBuf>),
+    TrashSpares(Vec<Spares>),
+    KeepSums {
+        folder: PathBuf,
+        name: String,
+        sums: Vec<Sum>,
+    },
     Delete(Vec<PathBuf>),
     Permit(Vec<PathBuf>, Change),
     Undo(Option<u64>),
@@ -97,6 +108,7 @@ struct Desk {
     permit: Option<Permit>,
     tags: Option<Arc<dyn KeepTags>>,
     archives: Option<Arc<dyn Archives>>,
+    utilities: Option<Arc<dyn Utilities>>,
 }
 
 struct Progress<'a> {
@@ -210,7 +222,9 @@ impl Desk {
                 name,
                 packing,
             } => self.compress(&files, &name, packing),
-            Task::Trash(files) => self.throw(&files),
+            Task::Trash(files) => self.throw(&files, |_| Ok(())),
+            Task::TrashSpares(spares) => self.throw_spares(&spares),
+            Task::KeepSums { folder, name, sums } => self.keep_sums(&folder, &name, &sums),
             Task::Delete(files) => self.delete(&files),
             Task::Permit(files, change) => self.permit(&files, change),
             Task::Undo(number) => self.undo(number),
@@ -493,12 +507,17 @@ impl Desk {
         }
     }
 
-    fn throw(&self, files: &[PathBuf]) -> Outcome {
+    fn throw(&self, files: &[PathBuf], may_go: impl Fn(usize) -> Result<(), String>) -> Outcome {
         let mut progress = self.progress(Deed::Throw.doing(files.len()), files.len() as u64);
         let (mut count, mut steps) = (Count::default(), Vec::new());
-        for file in files {
+        for (index, file) in files.iter().enumerate() {
             if !progress.at(0) {
                 break;
+            }
+            progress.done += 1;
+            if let Err(why) = may_go(index) {
+                count.say(file, &why);
+                continue;
             }
             match (self.trash)(file) {
                 Ok(now) => {
@@ -510,7 +529,6 @@ impl Desk {
                 }
                 Err(error) => count.fail(file, None, &error),
             }
-            progress.done += 1;
         }
         let outcome = Outcome {
             words: count.words(Deed::Throw, files.len()),
@@ -751,3 +769,7 @@ pub fn why(error: &io::Error) -> String {
 #[cfg(test)]
 #[path = "work_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "spare_tests.rs"]
+mod spare_tests;

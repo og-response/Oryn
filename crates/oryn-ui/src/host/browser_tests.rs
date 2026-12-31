@@ -2085,3 +2085,38 @@ fn a_file_that_does_not_come_out_of_its_archive_does_not_open() {
     let opened = std::fs::read_dir(room.0.join("notes/opened"));
     assert_eq!(opened.expect("the folder").count(), 0);
 }
+
+struct Pretended;
+
+impl Utilities for Pretended {
+    fn run(&self, job: &crate::Job, _: &AtomicBool, tell: &mut dyn FnMut(Finding)) {
+        assert!(matches!(job, crate::Job::FindCopies { .. }), "as asked");
+        tell(Finding::Done { left_out: 0 });
+    }
+
+    fn may_go(&self, _: &crate::Spares, _: usize) -> Result<(), String> {
+        Ok(())
+    }
+
+    fn list(&self, _: &[crate::Sum]) -> Vec<u8> {
+        Vec::new()
+    }
+}
+
+#[test]
+fn a_utility_answers_in_its_dialog_and_one_that_breaks_says_so() {
+    let (root, _) = folders("utility", ["alone", "beside"]);
+    let mut desk = Desk::with(&root, FileView::default());
+    desk.wait_for("alone");
+    desk.press("cmd-shift-u");
+    desk.wait_for("This window cannot do it");
+    desk.press("escape");
+    desk.browser.utilities = Some(Arc::new(Pretended));
+    desk.press("cmd-shift-u");
+    desk.wait_for("There are no duplicates");
+    desk.press("escape");
+    desk.press("cmd-a");
+    desk.press("cmd-shift-k");
+    desk.wait_for("Something in Oryn went wrong");
+    std::fs::remove_dir_all(root).expect("it goes");
+}

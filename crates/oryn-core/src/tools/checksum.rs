@@ -145,16 +145,12 @@ fn replaced() -> io::Error {
     io::Error::other("Replaced during the check")
 }
 
-struct Checked {
-    meta: Metadata,
-    id: FileId,
+pub(crate) struct Checked {
+    pub(crate) meta: Metadata,
+    pub(crate) id: FileId,
 }
 
-#[cfg(unix)]
 type FileId = (u64, u64);
-
-#[cfg(windows)]
-type FileId = (u32, u64);
 
 #[cfg(unix)]
 fn id_of(meta: &Metadata) -> FileId {
@@ -163,7 +159,7 @@ fn id_of(meta: &Metadata) -> FileId {
 }
 
 #[cfg(unix)]
-fn check(path: &Path, follow: bool) -> io::Result<Checked> {
+pub(crate) fn check(path: &Path, follow: bool) -> io::Result<Checked> {
     let meta = if follow {
         path.metadata()?
     } else {
@@ -188,11 +184,11 @@ fn handle_id(file: &File) -> io::Result<FileId> {
     let mut info = BY_HANDLE_FILE_INFORMATION::default();
     unsafe { GetFileInformationByHandle(HANDLE(file.as_raw_handle()), &mut info) }?;
     let index = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
-    Ok((info.dwVolumeSerialNumber, index))
+    Ok((u64::from(info.dwVolumeSerialNumber), index))
 }
 
 #[cfg(windows)]
-fn check(path: &Path, follow: bool) -> io::Result<Checked> {
+pub(crate) fn check(path: &Path, follow: bool) -> io::Result<Checked> {
     use std::os::windows::fs::OpenOptionsExt;
     const READ_ATTRIBUTES: u32 = 0x80;
     const SHARE_ALL: u32 = 0x7;
@@ -236,7 +232,7 @@ fn link_is_not_a_file(e: io::Error) -> io::Error {
     e
 }
 
-fn open_as(path: &Path, before: &Checked, follow: bool) -> io::Result<(File, u64)> {
+pub(crate) fn open_as(path: &Path, before: &Checked, follow: bool) -> io::Result<(File, u64)> {
     if !before.meta.is_file() {
         return Err(not_a_file());
     }
@@ -261,7 +257,7 @@ fn open_as(path: &Path, before: &Checked, follow: bool) -> io::Result<(File, u64
     Ok((file, meta.len()))
 }
 
-fn read_chunks(
+pub(crate) fn read_chunks(
     mut file: File,
     size: usize,
     done: &AtomicU64,
