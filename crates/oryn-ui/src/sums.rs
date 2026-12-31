@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::path::PathBuf;
 
 use organza::style::{Dimension, Display};
@@ -267,10 +268,16 @@ impl SumsDialog {
         let mut shown = self.shown.iter().map(|&i| &self.sums[i]);
         match shown.find(|sum| is_same(sum, expected)) {
             Some(sum) => (
-                tr!("The same as {name}", name = label(sum, self.single)),
+                tr!("The same as {name}", name = &label(sum, self.single)),
                 Some(true),
             ),
             None if !self.running.is_empty() => (tr!("Not the same so far").into(), None),
+            None if self.trouble.is_some()
+                || self.shown.iter().any(|&i| self.sums[i].value.is_err()) =>
+            {
+                let words = tr!("Not all could be read, and none of the others is the same");
+                (words.into(), None)
+            }
             None => (tr!("None of these is the same").into(), Some(false)),
         }
     }
@@ -301,10 +308,10 @@ fn height(single: bool, weak: bool) -> f32 {
     kinds as f32 * ROW
 }
 
-fn label(sum: &Sum, single: bool) -> &str {
+fn label(sum: &Sum, single: bool) -> Cow<'_, str> {
     match single {
-        true => sum.kind.label(),
-        false => &sum.name,
+        true => sum.kind.label().into(),
+        false => sum.name.to_string_lossy(),
     }
 }
 
@@ -389,15 +396,15 @@ impl Utility for SumsDialog {
                     Err(why) => (why, kit.colors.danger),
                 };
                 let label = label(sum, single);
-                ui.set_text(at(&row.name), label);
+                ui.set_text(at(&row.name), &label);
                 ui.set_text(at(&row.value), words);
                 ui.set_text_color(at(&row.value), color);
                 show(ui, at(&row.same), Display::Block, is_same(sum, expected));
                 show(ui, at(&row.copy), Display::Flex, sum.value.is_ok());
                 ui.set_access(at(&row.copy), |a| {
-                    a.label = Some(tr!("Copy the checksum of {name}", name = label));
+                    a.label = Some(tr!("Copy the checksum of {name}", name = &label));
                 });
-                ui.set_access(cell.node, |a| a.label = Some(label.into()));
+                ui.set_access(cell.node, |a| a.label = Some(label.into_owned()));
             });
     }
 }
@@ -564,10 +571,10 @@ impl Utility for CheckDialog {
                 self.lines
                     .sort_by_key(|line| line.verdict == Verdict::Right);
                 self.rows.set_count(self.lines.len());
-                let right = self.counts[0] == self.lines.len();
-                let note = match right {
-                    true => tr!("All files are as they are listed"),
-                    false => "",
+                let note = match (self.lines.len(), self.counts[0]) {
+                    (0, _) => tr!("There are no checksums in it"),
+                    (all, right) if all == right => tr!("All files are as they are listed"),
+                    _ => "",
                 };
                 self.close(ui, note, false);
             }

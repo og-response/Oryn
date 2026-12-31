@@ -7,12 +7,15 @@ use super::*;
 use crate::host::Utilities;
 use crate::{Finding, Job, SumKind, Twin};
 
-struct Pretended;
+#[derive(Default)]
+struct Pretended(Arc<AtomicBool>);
 
 impl Utilities for Pretended {
     fn run(&self, _: &Job, _: &AtomicBool, _: &mut dyn FnMut(Finding)) {}
 
     fn may_go(&self, spares: &Spares, index: usize) -> Result<(), String> {
+        let last = spares.paths()[index].ends_with("last");
+        self.0.store(last, Ordering::Relaxed);
         match spares.paths()[index].ends_with("changed") {
             true => Err("it changed since".into()),
             false => Ok(()),
@@ -20,13 +23,15 @@ impl Utilities for Pretended {
     }
 
     fn list(&self, sums: &[Sum]) -> Vec<u8> {
-        sums.iter().flat_map(|sum| sum.name.bytes()).collect()
+        sums.iter()
+            .flat_map(|sum| sum.name.as_encoded_bytes().to_vec())
+            .collect()
     }
 }
 
 fn able() -> Desk {
     Desk {
-        utilities: Some(Arc::new(Pretended)),
+        utilities: Some(Arc::<Pretended>::default()),
         ..desk(None).0
     }
 }
@@ -71,6 +76,16 @@ fn spares_go_to_the_trash_together_and_those_that_changed_stay() {
     assert_eq!(room.all(), ["a", "changed"]);
     desk.work(Task::Undo(outcome.undo));
     assert_eq!(room.all(), before);
+}
+
+#[test]
+fn a_stop_while_a_file_is_looked_at_keeps_it() {
+    let room = Room::new(&["a", "last", "z"]);
+    let mut desk = able();
+    desk.utilities = Some(Arc::new(Pretended(desk.stop.clone())));
+    let spares = Spares::Empty(room.paths(&["a", "last", "z"]));
+    desk.work(Task::TrashSpares(vec![spares]));
+    assert_eq!(room.all(), ["last", "z"]);
 }
 
 #[test]

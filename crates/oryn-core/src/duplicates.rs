@@ -106,11 +106,7 @@ impl Finder<'_> {
             }
         };
         let sampled = self.on_threads(candidates, read(Depth::Sample));
-        let mut seen = HashSet::new();
-        let sampled = in_order(sampled)
-            .into_iter()
-            .filter(|known| seen.insert(known.twin.stamp.id));
-        let sampled = same_content(sampled.collect());
+        let sampled = same_content(once_each(in_order(sampled)));
         let (mut known, long): (Vec<_>, Vec<_>) = sampled.into_iter().partition(|k| k.whole);
         let sizes = long.iter().map(|known| known.twin.stamp.size).sum();
         self.progress.whole.store(sizes, Ordering::Relaxed);
@@ -123,7 +119,7 @@ impl Finder<'_> {
             return Ok(None);
         }
         Ok(Some(Found {
-            groups: groups(same_content(in_order(known))),
+            groups: groups(same_content(once_each(in_order(known)))),
             left_out: left_out.into_inner(),
         }))
     }
@@ -264,6 +260,12 @@ fn in_order(mut known: Vec<Known>) -> Vec<Known> {
         let content = (a.group, a.hash.as_bytes()).cmp(&(b.group, b.hash.as_bytes()));
         content.then_with(|| a.twin.path.cmp(&b.twin.path))
     });
+    known
+}
+
+fn once_each(mut known: Vec<Known>) -> Vec<Known> {
+    let mut seen = HashSet::with_capacity(known.len());
+    known.retain(|known| seen.insert(known.twin.stamp.id));
     known
 }
 

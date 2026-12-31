@@ -519,6 +519,9 @@ impl Desk {
                 count.say(file, &why);
                 continue;
             }
+            if !progress.goes_on() {
+                break;
+            }
             match (self.trash)(file) {
                 Ok(now) => {
                     count.done += 1;

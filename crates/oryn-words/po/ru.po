@@ -2452,6 +2452,10 @@ msgid "Not the same so far"
 msgstr "Пока не совпадает"
 
 #: crates/oryn-ui/src/sums.rs
+msgid "Not all could be read, and none of the others is the same"
+msgstr "Прочитано не всё, а среди прочитанного совпадений нет"
+
+#: crates/oryn-ui/src/sums.rs
 msgid "None of these is the same"
 msgstr "Ни с одной не совпадает"
 
@@ -2510,6 +2514,10 @@ msgid_plural "{count} were not checked"
 msgstr[0] "{count} не проверен"
 msgstr[1] "{count} не проверены"
 msgstr[2] "{count} не проверено"
+
+#: crates/oryn-ui/src/sums.rs
+msgid "There are no checksums in it"
+msgstr "В нём нет контрольных сумм"
 
 #: crates/oryn-ui/src/sums.rs
 msgid "All files are as they are listed"

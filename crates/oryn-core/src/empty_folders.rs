@@ -75,17 +75,23 @@ impl Finder<'_> {
                 empty = false;
                 continue;
             };
-            let kind = entry.file_type();
-            if kind.as_ref().is_ok_and(|kind| kind.is_dir()) {
+            let Ok(kind) = entry.file_type() else {
+                scan.left_out += 1;
+                empty = false;
+                continue;
+            };
+            if kind.is_dir() {
                 let path = entry.path();
-                let enters = self.enters(&entry, on);
+                let enters = self.enters(&entry, on).unwrap_or_else(|_| {
+                    scan.left_out += 1;
+                    false
+                });
                 match enters.then(|| self.hollow(&path, on, scan)).flatten() {
                     Some(_) => below.push(path),
                     None => empty = false,
                 }
             } else {
-                let file = kind.is_ok_and(|kind| kind.is_file());
-                empty &= file && is_system_file(&entry.file_name());
+                empty &= kind.is_file() && is_system_file(&entry.file_name());
             }
         }
         if empty {
@@ -95,11 +101,10 @@ impl Finder<'_> {
         None
     }
 
-    fn enters(&self, entry: &DirEntry, on: u64) -> bool {
-        let (name, facts) = (entry.file_name(), entry.metadata().ok());
-        let here = facts.as_ref().is_some_and(|facts| disk(facts) == on);
-        here && !is_sealed(&name)
-            && (self.hidden || !is_hidden(&name.to_string_lossy(), facts.as_ref()))
+    fn enters(&self, entry: &DirEntry, on: u64) -> io::Result<bool> {
+        let (name, facts) = (entry.file_name(), entry.metadata()?);
+        let shown = self.hidden || !is_hidden(&name.to_string_lossy(), Some(&facts));
+        Ok(shown && disk(&facts) == on && !is_sealed(&name))
     }
 }
 
@@ -304,6 +309,23 @@ mod tests {
             assert_eq!(names(r, &found), ["free"]);
             assert_eq!(found.left_out, 1);
             assert!(empty.is_err());
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_that_names_what_it_has_but_tells_no_more_is_counted() {
+        use std::os::unix::fs::PermissionsExt;
+        let t = tempfile::tempdir().unwrap();
+        let r = t.path();
+        fs::create_dir_all(r.join("shut/inner")).unwrap();
+        let shut = r.join("shut");
+        fs::set_permissions(&shut, fs::Permissions::from_mode(0o444)).unwrap();
+        let told = shut.join("inner").metadata().is_ok();
+        let found = run(r, true);
+        fs::set_permissions(&shut, fs::Permissions::from_mode(0o755)).unwrap();
+        if !told {
+            assert_eq!((found.empty.len(), found.left_out), (0, 1));
         }
     }
 

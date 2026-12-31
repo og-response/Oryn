@@ -1,4 +1,5 @@
 use std::cell::Cell;
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -45,7 +46,7 @@ impl SumKind {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sum {
-    pub name: String,
+    pub name: OsString,
     pub kind: SumKind,
     pub value: Result<String, String>,
 }
@@ -70,6 +71,7 @@ pub struct Stamp {
     pub id: (u64, u64),
     pub size: u64,
     pub modified: i128,
+    pub changed: i128,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

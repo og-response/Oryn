@@ -118,6 +118,7 @@ fn twin(path: &str, modified: i128) -> Twin {
             id: (1, modified as u64),
             size: 2000,
             modified: modified * 1_000_000_000,
+            changed: 0,
         },
     }
 }
@@ -249,6 +250,9 @@ fn a_file_without_a_checksum_says_why_and_is_in_no_list() {
     let good = sum("a.jpg", SumKind::Sha256, "aa");
     stage.end(&job, [Finding::Sums(vec![good, bad])]);
     assert!(stage.has_text("it is locked"));
+    stage.compare("other");
+    let words = "Not all could be read, and none of the others is the same";
+    assert!(stage.has_text(words));
     stage.press_button("Create checksum file");
     assert!(stage.window.next_work().is_none());
     stage.key("escape");
@@ -297,6 +301,10 @@ fn a_checksum_file_is_checked_and_what_is_wrong_comes_first() {
     let job = stage.sums_of(&["all.sha256"]);
     stage.end(&job, [Finding::Checked(vec![line("one", Verdict::Right)])]);
     assert!(stage.has_text("All files are as they are listed"));
+    stage.key("escape");
+    let job = stage.sums_of(&["all.sha256"]);
+    stage.end(&job, []);
+    assert!(stage.has_text("There are no checksums in it"));
     stage.key("escape");
     let job = stage.sums_of(&["all.sha256"]);
     stage.tell(&job, [Finding::Failed("it is no list".into())]);

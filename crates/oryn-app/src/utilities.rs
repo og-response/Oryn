@@ -1,4 +1,4 @@
-use std::fs;
+use std::ffi::{OsStr, OsString};
 use std::io;
 use std::panic::resume_unwind;
 use std::path::{Path, PathBuf};
@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::sync::{Mutex, PoisonError};
 use std::thread;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use oryn_core::duplicates::{self, Progress, Refusal, may_go};
 use oryn_core::empty_folders;
@@ -62,7 +62,7 @@ impl Utilities for DiskUtilities {
     fn list(&self, sums: &[Sum]) -> Vec<u8> {
         let lines = sums.iter().filter_map(|sum| {
             let value = sum.value.as_ref().ok()?;
-            Some(checksum::list_line(value, sum.name.as_ref()))
+            Some(checksum::list_line(value, &sum.name))
         });
         lines.flatten().collect()
     }
@@ -87,18 +87,38 @@ fn algo(kind: SumKind) -> Algo {
 }
 
 fn known_twin(twin: &Twin) -> duplicates::Twin {
-    let Stamp { id, size, modified } = twin.stamp;
+    let Stamp {
+        id,
+        size,
+        modified,
+        changed,
+    } = twin.stamp;
     duplicates::Twin {
         path: twin.path.clone(),
-        stamp: stamp::Stamp { id, size, modified },
+        stamp: stamp::Stamp {
+            id,
+            size,
+            modified,
+            changed,
+        },
     }
 }
 
 fn shown_twin(twin: duplicates::Twin) -> Twin {
-    let stamp::Stamp { id, size, modified } = twin.stamp;
+    let stamp::Stamp {
+        id,
+        size,
+        modified,
+        changed,
+    } = twin.stamp;
     Twin {
         path: twin.path,
-        stamp: Stamp { id, size, modified },
+        stamp: Stamp {
+            id,
+            size,
+            modified,
+            changed,
+        },
     }
 }
 
@@ -149,17 +169,16 @@ fn tell_read(done: &AtomicU64, whole: &AtomicU64, tell: &mut Tell) {
 
 struct Named {
     path: PathBuf,
-    name: String,
+    name: OsString,
     size: u64,
 }
 
 fn all_files(files: &[PathBuf], stop: &AtomicBool) -> io::Result<Vec<Named>> {
-    let mut all = Vec::new();
+    let (mut all, base) = (Vec::new(), common(files));
     for file in files {
-        let base = file.parent().unwrap_or(Path::new(""));
         let facts = file.metadata()?;
         if facts.is_file() {
-            all.push(named(file.clone(), base, facts.len()));
+            all.push(named(file.clone(), &base, facts.len()));
             continue;
         }
         let mut open = vec![file.clone()];
@@ -170,7 +189,7 @@ fn all_files(files: &[PathBuf], stop: &AtomicBool) -> io::Result<Vec<Named>> {
                 if kind.is_dir() {
                     open.push(entry.path());
                 } else if kind.is_file() {
-                    all.push(named(entry.path(), base, entry.metadata()?.len()));
+                    all.push(named(entry.path(), &base, entry.metadata()?.len()));
                 }
             }
         }
@@ -179,12 +198,23 @@ fn all_files(files: &[PathBuf], stop: &AtomicBool) -> io::Result<Vec<Named>> {
     Ok(all)
 }
 
+fn common(files: &[PathBuf]) -> PathBuf {
+    let mut folders = files.iter().filter_map(|file| file.parent());
+    let first = folders.next().unwrap_or(Path::new(""));
+    folders.fold(first.into(), |base, folder| {
+        let same = base.components().zip(folder.components());
+        same.take_while(|(a, b)| a == b).map(|(a, _)| a).collect()
+    })
+}
+
 fn named(path: PathBuf, base: &Path, size: u64) -> Named {
-    let parts = path.strip_prefix(base).unwrap_or(&path).components();
-    let parts: Vec<_> = parts
-        .map(|part| part.as_os_str().to_string_lossy())
-        .collect();
-    let name = parts.join("/");
+    let name = match path.strip_prefix(base) {
+        Ok(below) if !base.as_os_str().is_empty() => {
+            let parts: Vec<_> = below.components().map(|part| part.as_os_str()).collect();
+            parts.join(OsStr::new("/"))
+        }
+        _ => path.clone().into_os_string(),
+    };
     Named { path, name, size }
 }
 
@@ -229,17 +259,12 @@ fn read_sums(
         let words = tr!("it is only in the cloud. Open it to download it");
         return Err(io::Error::other(words));
     }
-    let before = facts(path)?;
+    let before = stamp::Stamp::of_what_is_read(path)?;
     let sums = checksum::hash_file(path, algos, done, stop)?;
-    if facts(path)? != before {
+    if stamp::Stamp::of_what_is_read(path)? != before {
         return Err(io::Error::other(tr!("it changed while it was read")));
     }
     Ok(sums)
-}
-
-fn facts(path: &Path) -> io::Result<(u64, Option<SystemTime>)> {
-    let facts = fs::metadata(path)?;
-    Ok((facts.len(), facts.modified().ok()))
 }
 
 fn check(list: &Path, stop: &AtomicBool, tell: &mut Tell) -> io::Result<usize> {
@@ -320,6 +345,8 @@ fn find_empty(
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     const ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
@@ -390,7 +417,7 @@ mod tests {
             vec![room.at("in"), room.at("c")],
             &[SumKind::Sha256],
         ));
-        let names: Vec<_> = found.iter().map(|sum| &sum.name[..]).collect();
+        let names: Vec<_> = found.iter().map(|sum| sum.name.to_string_lossy()).collect();
         assert_eq!(names, ["c", "in/a", "in/deep/b"]);
         let text = String::from_utf8(DiskUtilities.list(&found)).expect("a text");
         assert!(text.starts_with(&format!("{ABC}  c\n")));
@@ -411,6 +438,29 @@ mod tests {
             Verdict::Invalid,
         ];
         assert_eq!(verdicts, right);
+    }
+
+    #[test]
+    fn files_of_the_same_name_from_two_folders_are_told_apart() {
+        let room = Room::new(&[("left/a", "a"), ("right/in/a", "b")]);
+        let files = vec![room.at("left/a"), room.at("right/in/a")];
+        let found = sums(&sum_all(files, &[SumKind::Sha256]));
+        let names: Vec<_> = found.iter().map(|sum| sum.name.to_string_lossy()).collect();
+        assert_eq!(names, ["left/a", "right/in/a"]);
+        let apart = named("/a/b".into(), Path::new(""), 0);
+        assert_eq!(apart.name, "/a/b");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_name_that_is_no_text_is_listed_as_it_is() {
+        use std::os::unix::ffi::OsStrExt;
+        let room = Room::new(&[("in/a", "abc")]);
+        let odd = room.at("in").join(OsStr::from_bytes(b"\xff"));
+        fs::rename(room.at("in/a"), odd).expect("a file");
+        let found = sums(&sum_all(vec![room.at("in")], &[SumKind::Sha256]));
+        let line = [ABC.as_bytes(), b"  in/\xff\n"].concat();
+        assert_eq!(DiskUtilities.list(&found), line);
     }
 
     #[test]

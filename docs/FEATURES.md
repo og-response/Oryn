@@ -104,14 +104,14 @@ Checksums… in the menu of files, or Ctrl+Shift+K (Cmd+Shift+K on macOS), reads
 - SHA-1 and MD5 are there only when you turn them on, as they are not secure.
 - Paste a checksum, and Oryn says whether one of those shown is the same.
 - Create checksum file writes the shown kind into the open folder, in the form that `sha256sum -c` and its relatives read. It never replaces a file, and Undo takes it away.
-- Checksums… on a checksum file, such as `SHA256SUMS` or `photos.sha256`, checks every file it lists: right, changed or missing. What is wrong comes first. Lines that lead out of the folder are not followed.
+- Checksums… on a checksum file checks every file it lists: right, changed or missing. What is wrong comes first. Lines that lead out of the folder are not followed. Oryn knows a checksum file by its name: `SHA256SUMS`, `checksums.txt`, or an ending such as `.sha256`, `.sha512`, `.b3`, `.sha1` or `.md5`.
 
 ## Duplicates and empty folders
 
-Both are in the menu of the open folder, and look in it and in all folders below. Hidden files count only while they are shown. The search goes on in the background, and ends when you close its dialog.
+Both are in the menu of the open folder, and look in it and in all folders below. Hidden files and folders are looked at only while they are shown, but a hidden file always keeps its folder from being empty. Folders of version control, such as `.git`, are left out, and on macOS so are packages, such as apps and photo libraries. The search goes on in the background, and ends when you close its dialog.
 
 - Find duplicates…, or Ctrl+Shift+U (Cmd+Shift+U on macOS), lists the files whose whole contents are the same, in groups, with the room that can be freed. Tick files one by one, or all but the oldest or the newest of each group. One file of each group always stays.
-- Find empty folders… lists the folders with nothing in them, or with only empty folders.
+- Find empty folders… lists the folders with nothing in them, or with only empty folders. Files that the system makes by itself, `.DS_Store`, `Thumbs.db` and `desktop.ini`, do not count, and go to the Trash with their folder.
 - What you ticked goes to the Trash, and one Undo brings all of it back. Right before each file goes, Oryn looks again: a file that changed since stays, and so does one whose last copy changed or is gone.
 - Hard links to one file are no duplicates, as they take no room of their own. Links are not followed, other disks are left out, and files that are only in the cloud are not downloaded. How many items could not be read is shown.
 

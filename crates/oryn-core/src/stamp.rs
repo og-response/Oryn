@@ -1,3 +1,4 @@
+use std::fs::Metadata;
 use std::io;
 use std::path::Path;
 use std::time::UNIX_EPOCH;
@@ -9,11 +10,16 @@ pub struct Stamp {
     pub id: (u64, u64),
     pub size: u64,
     pub modified: i128,
+    pub changed: i128,
 }
 
 impl Stamp {
     pub fn of(path: &Path) -> io::Result<Stamp> {
         Ok(Stamp::from_checked(&check(path, false)?))
+    }
+
+    pub fn of_what_is_read(path: &Path) -> io::Result<Stamp> {
+        Ok(Stamp::from_checked(&check(path, true)?))
     }
 
     pub(crate) fn from_checked(checked: &Checked) -> Stamp {
@@ -26,12 +32,24 @@ impl Stamp {
             id: checked.id,
             size: checked.meta.len(),
             modified: nanos.unwrap_or_default(),
+            changed: changed(&checked.meta),
         }
     }
 
     pub fn seconds(&self) -> i64 {
         self.modified.div_euclid(1_000_000_000) as i64
     }
+}
+
+#[cfg(unix)]
+fn changed(facts: &Metadata) -> i128 {
+    use std::os::unix::fs::MetadataExt;
+    i128::from(facts.ctime()) * 1_000_000_000 + i128::from(facts.ctime_nsec())
+}
+
+#[cfg(not(unix))]
+fn changed(_: &Metadata) -> i128 {
+    0
 }
 
 #[cfg(test)]
@@ -58,5 +76,25 @@ mod tests {
         assert_ne!(after, before);
         assert_eq!((after.id, after.seconds()), (before.id, -2));
         assert!(Stamp::of(&room.path().join("gone")).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_edit_shows_even_when_the_old_time_is_put_back() {
+        let room = tempfile::tempdir().unwrap();
+        let (file, link) = (room.path().join("file"), room.path().join("link"));
+        fs::write(&file, "twins").unwrap();
+        std::os::unix::fs::symlink(&file, &link).unwrap();
+        let before = Stamp::of(&file).unwrap();
+        assert_eq!(Stamp::of_what_is_read(&link).unwrap(), before);
+        assert_ne!(Stamp::of(&link).unwrap(), before);
+        let time = file.metadata().unwrap().modified().unwrap();
+        std::thread::sleep(Duration::from_millis(20));
+        fs::write(&file, "other").unwrap();
+        let open = File::options().write(true).open(&file).unwrap();
+        open.set_modified(time).unwrap();
+        let after = Stamp::of(&file).unwrap();
+        assert_eq!((after.size, after.modified), (before.size, before.modified));
+        assert_ne!(after, before);
     }
 }
