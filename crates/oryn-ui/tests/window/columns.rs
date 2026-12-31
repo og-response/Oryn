@@ -693,3 +693,20 @@ fn new_files_are_selected_in_the_active_column() {
     assert_eq!(selected(&stage, "Work"), ["New"]);
     assert_eq!(names(&stage).last().map(String::as_str), Some("New"));
 }
+
+#[test]
+fn the_dates_stand_under_their_title_when_the_list_comes_back_in_another_folder() {
+    let mut stage = deep("/home/Work");
+    stage.key_with("\\", COMMAND);
+    stage.click("2026");
+    stage.key("right");
+    stage.key_with("1", COMMAND);
+    stage.settle();
+    let list = column(&stage, "2026, files on the left");
+    let mut tree = stage.ui.access_tree().into_iter();
+    let title = tree.find(|n| n.label == "Modified" && n.parent == list.parent);
+    let file = stage.tiles_in(&list).pop().expect("a file");
+    let date = stage.ui.bounds(stage.ui.children(file.id)[1]);
+    let left = |bounds: Option<Rect>| bounds.expect("it is laid out").x;
+    assert_eq!(left(date), left(title.map(|n| n.bounds)));
+}

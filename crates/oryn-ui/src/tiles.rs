@@ -152,8 +152,10 @@ impl Tiles {
         self.layout
     }
 
-    pub fn selected(&self) -> Color {
-        self.selected
+    pub fn stand_as(&mut self, ui: &mut Ui, other: &Tiles) {
+        self.selected = other.selected;
+        self.set_date(ui, other.date);
+        self.fit(ui, other.roomy);
     }
 
     pub fn select_with(&mut self, color: Color) {

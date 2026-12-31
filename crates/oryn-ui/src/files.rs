@@ -280,7 +280,7 @@ impl Files {
 
     pub fn trade(&mut self, ui: &mut Ui, tiles: Tiles) -> Tiles {
         let mut old = std::mem::replace(&mut self.tiles, tiles);
-        self.tiles.select_with(old.selected());
+        self.tiles.stand_as(ui, &old);
         old.select_with(self.kit.colors.resting);
         ui.set_tab_index(old.list(), -1);
         ui.set_tab_index(self.list(), 0);
