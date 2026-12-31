@@ -1,6 +1,7 @@
 use crate::json_store;
 use std::collections::BTreeMap;
-use std::io;
+use std::fs::{self, File};
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 
@@ -8,6 +9,37 @@ use std::sync::{Mutex, PoisonError};
 pub struct Tags {
     #[serde(flatten)]
     map: BTreeMap<String, Vec<String>>,
+}
+
+/// Waits until no other Oryn changes the tags in `file`, and has the others wait until the returned
+/// file is dropped. On Windows a file seems to be gone for a moment while another takes its place.
+fn wait_for_turn(file: &Path) -> io::Result<File> {
+    file.parent().map(fs::create_dir_all).transpose()?;
+    let turn = file.with_extension("json.lock");
+    let turn = File::options()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(turn)?;
+    match turn.lock() {
+        Err(error) if !has_no_locks(&error) => Err(error),
+        _ => Ok(turn),
+    }
+}
+
+/// What the system says of a disk without locks, as some over the network are, where Rust has no
+/// kind of error for it. Tags are kept there all the same.
+#[cfg(windows)]
+const NO_LOCKS: [i32; 2] = [
+    windows::Win32::Foundation::ERROR_INVALID_FUNCTION.0 as i32,
+    windows::Win32::Foundation::ERROR_NOT_SUPPORTED.0 as i32,
+];
+#[cfg(unix)]
+const NO_LOCKS: [i32; 2] = [libc::ENOTSUP, libc::ENOLCK];
+
+fn has_no_locks(error: &io::Error) -> bool {
+    let code = error.raw_os_error();
+    error.kind() == ErrorKind::Unsupported || code.is_some_and(|code| NO_LOCKS.contains(&code))
 }
 
 fn key(p: &Path) -> String {
@@ -34,7 +66,8 @@ impl Tags {
     /// aside.
     pub fn change<T>(file: &Path, change: impl FnOnce(&mut Self) -> T) -> io::Result<(Self, T)> {
         static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
-        let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+        let _one_at_a_time = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
+        let _turn = wait_for_turn(file)?;
         let mut tags = json_store::read::<Self>(file, |_| true)?.unwrap_or_default();
         let before = tags.clone();
         let done = change(&mut tags);
@@ -169,7 +202,6 @@ impl Tags {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs;
 
     #[test]
     fn toggles_lists_and_persists() {
@@ -236,12 +268,27 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let file = tmp.path().join("tags.json");
         std::thread::scope(|scope| {
-            for i in 0..16 {
-                let (file, path) = (&file, [PathBuf::from(format!("/{i}"))]);
-                scope.spawn(move || Tags::change(file, |t| t.set(&path, "Red", true)).unwrap());
+            for i in 0..8 {
+                let file = &file;
+                scope.spawn(move || {
+                    for j in 0..20 {
+                        let path = [PathBuf::from(format!("/{i}/{j}"))];
+                        Tags::change(file, |t| t.set(&path, "Red", true)).unwrap();
+                    }
+                });
             }
         });
-        assert_eq!(Tags::load_from(&file).map.len(), 16);
+        assert_eq!(Tags::load_from(&file).map.len(), 160);
+    }
+
+    #[test]
+    fn only_a_disk_without_locks_keeps_tags_without_one() {
+        for code in NO_LOCKS {
+            assert!(has_no_locks(&io::Error::from_raw_os_error(code)));
+        }
+        assert!(has_no_locks(&ErrorKind::Unsupported.into()));
+        assert!(!has_no_locks(&ErrorKind::PermissionDenied.into()));
+        assert!(!has_no_locks(&ErrorKind::Interrupted.into()));
     }
 
     #[test]
