@@ -37,8 +37,8 @@ use super::tagged::tagged;
 use super::work::{News, Task, Worker, why};
 use super::{
     Archives, Compare, Edit, Examine, Find, FindComparers, KeepCommands, KeepFolders, KeepKeys,
-    KeepPictures, KeepSearches, KeepTags, Look, Newer, Permit, Pin, Read, Repositories, Set, Start,
-    Utilities, note,
+    KeepPictures, KeepSearches, KeepTags, Look, Newer, Parts, Permit, Pin, Read, Repositories, Set,
+    Start, Utilities, note,
 };
 
 const READS: usize = 2;
@@ -166,6 +166,7 @@ pub struct Browser {
     pub pictures: Option<Arc<dyn KeepPictures>>,
     pub archives: Option<Arc<dyn Archives>>,
     pub utilities: Option<Arc<dyn Utilities>>,
+    pub parts: Option<Arc<dyn Parts>>,
     pub git: Option<Arc<dyn Repositories>>,
     looks: Looks,
     tags_asked: u32,
@@ -230,6 +231,7 @@ impl Browser {
             pictures: None,
             archives: None,
             utilities: None,
+            parts: None,
             git: None,
             looks: Looks::default(),
             tags_asked: 0,
@@ -278,6 +280,7 @@ impl Browser {
         self.archives = start.archives;
         self.utilities = start.utilities;
         self.drives.begin(start.drives);
+        self.parts = start.parts;
         self.git = start.git;
         self.find = start.find;
         self.commands = start.commands;
@@ -545,6 +548,8 @@ impl Browser {
                 name,
                 packing,
             },
+            Work::Split { file, size } => Task::Split { file, size },
+            Work::Join(first) => Task::Join(first),
             Work::Trash(files) => Task::Trash(files.paths()),
             Work::TrashSpares(spares) => Task::TrashSpares(spares),
             Work::Sync(all) => Task::Sync(all),
@@ -668,6 +673,7 @@ impl Browser {
         let (outbox, notes) = (&self.outbox, &self.notes);
         let (permit, tags) = (&self.permit, &self.tags);
         let (archives, utilities) = (&self.archives, &self.utilities);
+        let parts = &self.parts;
         let worker = self.worker.get_or_insert_with(|| {
             let outbox = outbox.clone();
             let (permit, tags) = (permit.clone(), tags.clone());
@@ -678,6 +684,7 @@ impl Browser {
                 tags,
                 archives,
                 utilities,
+                parts.clone(),
                 move |news| {
                     outbox.send(Answer::Work(news));
                 },

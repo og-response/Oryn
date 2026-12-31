@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::packed::inside;
-use super::{Archives, KeepTags, Permit, Tagged, Utilities};
+use super::{Archives, KeepTags, Parts, Permit, Tagged, Utilities};
 use crate::format::number;
 use crate::system::{folded, trash};
 use crate::{
@@ -26,6 +26,8 @@ mod archives;
 mod deed;
 #[path = "delete.rs"]
 mod delete;
+#[path = "parts.rs"]
+mod parts;
 #[path = "past.rs"]
 mod past;
 #[path = "permit.rs"]
@@ -75,6 +77,11 @@ pub enum Task {
         name: String,
         packing: Packing,
     },
+    Split {
+        file: PathBuf,
+        size: u64,
+    },
+    Join(PathBuf),
     Trash(Vec<PathBuf>),
     TrashSpares(Vec<Spares>),
     Sync(Vec<Bring>),
@@ -116,6 +123,7 @@ struct Desk {
     tags: Option<Arc<dyn KeepTags>>,
     archives: Option<Arc<dyn Archives>>,
     utilities: Option<Arc<dyn Utilities>>,
+    parts: Option<Arc<dyn Parts>>,
 }
 
 struct Progress<'a> {
@@ -229,6 +237,8 @@ impl Desk {
                 name,
                 packing,
             } => self.compress(&files, &name, packing),
+            Task::Split { file, size } => self.split(&file, size),
+            Task::Join(first) => self.join(&first),
             Task::Trash(files) => self.throw(&outermost(files), |_| Ok(())),
             Task::TrashSpares(spares) => self.throw_spares(&spares),
             Task::Sync(all) => self.sync(&all),

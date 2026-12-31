@@ -42,6 +42,42 @@ msgstr "Нет папки, где их хранить"
 msgid "There is no command “{name}” any more"
 msgstr "Команды «{name}» больше нет"
 
+#: crates/oryn-app/src/parts.rs
+msgid "A part needs at least 1 byte."
+msgstr "Часть должна быть не меньше 1 байта."
+
+#: crates/oryn-app/src/parts.rs
+msgid "At most {most} parts can be made. Choose a larger size."
+msgstr "Частей может быть не больше {most}. Выберите размер побольше."
+
+#: crates/oryn-app/src/parts.rs
+msgid "Select the first part, the one whose name ends in .001"
+msgstr "Выберите первую часть, её имя кончается на .001"
+
+#: crates/oryn-app/src/parts.rs
+msgid "The file changed meanwhile"
+msgstr "Файл за это время изменился"
+
+#: crates/oryn-app/src/parts.rs
+msgid "“{name}” is there already"
+msgstr "«{name}» там уже есть"
+
+#: crates/oryn-app/src/parts.rs
+msgid "“{name}” is missing"
+msgstr "Не хватает «{name}»"
+
+#: crates/oryn-app/src/parts.rs
+msgid "The result does not match “{name}”. A part may be damaged or missing"
+msgstr "Результат не совпал с «{name}». Возможно, какая-то часть повреждена или её нет"
+
+#: crates/oryn-app/src/parts.rs
+msgid "“{name}” does not list the file"
+msgstr "В «{name}» нет этого файла"
+
+#: crates/oryn-app/src/parts.rs
+msgid "“{name}” cannot be read. {why}"
+msgstr "Не удалось прочитать «{name}». {why}"
+
 #: crates/oryn-app/src/properties.rs
 msgid "{file} (missing)"
 msgstr "{file} (не существует)"
@@ -1074,6 +1110,14 @@ msgstr "Сжать"
 #: crates/oryn-ui/src/commands.rs
 msgid "Compress as…"
 msgstr "Сжать как…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Split into parts…"
+msgstr "Разделить на части…"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Join the parts"
+msgstr "Собрать из частей"
 
 #: crates/oryn-ui/src/commands.rs
 msgid "Compare files"
@@ -2173,6 +2217,52 @@ msgstr "Папки не забыты. {why}"
 msgid "This file has {size}, which is too much to show from an archive. Copy it out first."
 msgstr "Размер файла {size}, это слишком много для просмотра из архива. Сначала скопируйте его оттуда."
 
+#: crates/oryn-ui/src/host/parts.rs
+msgid "Nothing was split"
+msgstr "Ничего не разделено"
+
+#: crates/oryn-ui/src/host/parts.rs
+msgid "Splitting {name}"
+msgstr "Разделяю {name}"
+
+#: crates/oryn-ui/src/host/parts.rs
+msgid "Nothing was split. {why}"
+msgstr "Ничего не разделено. {why}"
+
+#: crates/oryn-ui/src/host/parts.rs
+msgid "Split {name} into {count} part"
+msgid_plural "Split {name} into {count} parts"
+msgstr[0] "{name}: получилась {count} часть"
+msgstr[1] "{name}: получилось {count} части"
+msgstr[2] "{name}: получилось {count} частей"
+
+#: crates/oryn-ui/src/host/parts.rs
+msgid "Nothing was joined"
+msgstr "Ничего не собрано"
+
+#: crates/oryn-ui/src/host/parts.rs
+msgid "Joining {name}"
+msgstr "Собираю {name}"
+
+#: crates/oryn-ui/src/host/parts.rs
+msgid "Nothing was joined. {why}"
+msgstr "Ничего не собрано. {why}"
+
+#: crates/oryn-ui/src/host/parts.rs
+msgid "Joined {count} part to {name}"
+msgid_plural "Joined {count} parts to {name}"
+msgstr[0] "Собрано из {count} части: {name}"
+msgstr[1] "Собрано из {count} частей: {name}"
+msgstr[2] "Собрано из {count} частей: {name}"
+
+#: crates/oryn-ui/src/host/parts.rs
+msgid "{words}. The checksum is right"
+msgstr "{words}. Контрольная сумма совпала"
+
+#: crates/oryn-ui/src/host/parts.rs
+msgid "{words}. There was no checksum to check it with"
+msgstr "{words}. Проверить не по чему: контрольной суммы нет"
+
 #: crates/oryn-ui/src/host/past.rs
 msgid "Something else was done after that. The command Undo takes it back first"
 msgstr "После этого было сделано ещё что-то. Сначала это отменит команда «Отменить»"
@@ -2730,6 +2820,41 @@ msgstr "Скрытые файлы"
 #: crates/oryn-ui/src/panels.rs
 msgid "View"
 msgstr "Вид"
+
+#: crates/oryn-ui/src/parts.rs
+msgid "Type a size such as 700 MB."
+msgstr "Введите размер, например 700 МБ."
+
+#: crates/oryn-ui/src/parts.rs
+msgid "The whole file fits into one part."
+msgstr "Весь файл помещается в одну часть."
+
+#: crates/oryn-ui/src/parts.rs
+msgid "Split {name}"
+msgstr "Разделить {name}"
+
+#: crates/oryn-ui/src/parts.rs
+msgid "Common sizes"
+msgstr "Частые размеры"
+
+#: crates/oryn-ui/src/parts.rs
+msgid "The parts go beside the file, with a checksum. The file itself stays. FAT32 is 4 GB less one byte, the largest file that such a disk takes."
+msgstr "Части появятся рядом с файлом, вместе с контрольной суммой. Сам файл останется. FAT32 — это 4 ГБ без одного байта, самый большой файл для такого диска."
+
+#: crates/oryn-ui/src/parts.rs
+msgid "Size of a part"
+msgstr "Размер части"
+
+#: crates/oryn-ui/src/parts.rs
+msgid "{count} part"
+msgid_plural "{count} parts"
+msgstr[0] "{count} часть"
+msgstr[1] "{count} части"
+msgstr[2] "{count} частей"
+
+#: crates/oryn-ui/src/parts.rs
+msgid "Split"
+msgstr "Разделить"
 
 #: crates/oryn-ui/src/programs.rs
 msgid "A command starts a program with the selected files. It stands among all commands, and can have a shortcut."
@@ -3985,6 +4110,10 @@ msgstr "Выберите один файл, чтобы показать его �
 #: crates/oryn-ui/src/window/jobs.rs
 msgid "Open a folder to search in it"
 msgstr "Откройте папку, чтобы искать в ней"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "Select one file to split"
+msgstr "Выберите один файл, чтобы разделить его"
 
 #: crates/oryn-ui/src/window/quick.rs
 msgid "Reading…"

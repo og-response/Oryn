@@ -162,6 +162,20 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::CompressAs,
     ),
     command(
+        "SplitFile",
+        later!("Split into parts…"),
+        Glyph::Copy,
+        &[],
+        || Message::SplitFile,
+    ),
+    command(
+        "JoinFiles",
+        later!("Join the parts"),
+        Glyph::Copy,
+        &[],
+        || Message::JoinFiles,
+    ),
+    command(
         "CompareFiles",
         later!("Compare files"),
         Glyph::Panes,

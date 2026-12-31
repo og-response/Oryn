@@ -663,6 +663,8 @@ pub fn is_harmless(work: &Work) -> bool {
         | Work::Rename { .. }
         | Work::Extract(_)
         | Work::Compress { .. }
+        | Work::Split { .. }
+        | Work::Join(_)
         | Work::Trash(_)
         | Work::TrashSpares(_)
         | Work::Sync(_)
