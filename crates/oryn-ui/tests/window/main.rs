@@ -17,5 +17,6 @@ mod stage;
 mod tags;
 mod title_bar;
 mod toolbar;
+mod utilities;
 mod view;
 mod work;

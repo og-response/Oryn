@@ -12,7 +12,7 @@ use super::queue::{Queue, Turn};
 use super::reach::{Disks, Reach};
 use super::unfinished::Notes;
 use super::{Answers, Desk, News, Task, locked, says, why};
-use crate::host::{Archives, KeepTags, Permit};
+use crate::host::{Archives, KeepTags, Permit, Utilities};
 use crate::{Choice, Outcome};
 use oryn_words::{later, number, tr, translated};
 
@@ -34,6 +34,7 @@ impl Worker {
         permit: Option<Permit>,
         tags: Option<Arc<dyn KeepTags>>,
         archives: Option<Arc<dyn Archives>>,
+        utilities: Option<Arc<dyn Utilities>>,
         tell: impl Fn(News) + Send + Sync + 'static,
     ) -> Worker {
         let (answers, heard) = channel();
@@ -48,6 +49,7 @@ impl Worker {
             permit,
             tags,
             archives,
+            utilities,
         };
         Worker {
             crew: Arc::new(crew),
@@ -108,6 +110,7 @@ struct Crew {
     permit: Option<Permit>,
     tags: Option<Arc<dyn KeepTags>>,
     archives: Option<Arc<dyn Archives>>,
+    utilities: Option<Arc<dyn Utilities>>,
 }
 
 impl Crew {
@@ -200,6 +203,7 @@ impl Crew {
             permit: self.permit.clone(),
             tags: self.tags.clone(),
             archives: self.archives.clone(),
+            utilities: self.utilities.clone(),
         }
     }
 }

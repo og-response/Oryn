@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Checksums are back, in the menu of files and with Ctrl+Shift+K (Cmd+Shift+K on macOS): SHA-256, SHA-512 and BLAKE3, and SHA-1 and MD5 when asked for. A pasted checksum is compared, a checksum file can be made for `sha256sum -c` and its relatives, and Checksums… on such a file checks all files it lists. (#498)
+- Duplicates and empty folders can be found again, from the menu of the open folder. Find duplicates…, also Ctrl+Shift+U (Cmd+Shift+U on macOS), compares whole files and shows the room that can be freed. What is ticked goes to the Trash with one Undo, one file of each group always stays, and right before a file goes Oryn makes sure that it and the one that stays have not changed. (#497)
 - Quick View shows PDFs and office documents again. A PDF comes page by page, Word, PowerPoint, OpenDocument and RTF documents show their text, and Excel and OpenDocument sheets are tables. A file that is damaged, locked with a password or too large says so. (#503)
 - Quick View plays sound again, with its length and a slider, and shows a picture, the length and the size of a video, with a button that opens it. Sound never starts by itself, and ends when Quick View closes or goes to another file. (#504)
 - PDFs, documents and sound are read by a process of their own with a limit on its memory, so a damaged file, or one made to do harm, cannot end Oryn. (#503, #504)
