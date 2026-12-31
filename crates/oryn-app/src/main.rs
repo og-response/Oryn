@@ -2,6 +2,7 @@
 #![deny(clippy::print_stderr)]
 
 mod archives;
+mod checks;
 mod draft;
 mod drives;
 mod git;

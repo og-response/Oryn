@@ -162,6 +162,10 @@ msgstr "Не удалось запустить {name}: {why}"
 msgid "The files differ. {then}"
 msgstr "Файлы различаются. {then}"
 
+#: crates/oryn-app/src/tags.rs
+msgid "No tag named “{name}”."
+msgstr "Нет тега «{name}»."
+
 #: crates/oryn-app/src/update.rs
 msgid "Oryn can't find its own program file."
 msgstr "Oryn не может найти собственный файл программы."
@@ -615,10 +619,6 @@ msgid_plural "You can have up to {count} tags."
 msgstr[0] "Можно создать не больше {count} тега."
 msgstr[1] "Можно создать не больше {count} тегов."
 msgstr[2] "Можно создать не больше {count} тегов."
-
-#: crates/oryn-core/src/tools/tag_defs.rs
-msgid "No tag named “{name}”."
-msgstr "Нет тега «{name}»."
 
 #: crates/oryn-core/src/tools/tag_defs.rs
 msgid "Enter a tag name."
@@ -1286,6 +1286,10 @@ msgstr "Сочетания клавиш"
 #: crates/oryn-ui/src/commands.rs
 msgid "Your own commands"
 msgstr "Свои команды"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Edit tags…"
+msgstr "Изменить теги…"
 
 #: crates/oryn-ui/src/commands.rs
 msgid "Forget the folders that you use often"
@@ -1975,6 +1979,14 @@ msgstr "Файловая система"
 msgid "Home"
 msgstr "Домашняя папка"
 
+#: crates/oryn-ui/src/host/check.rs
+msgid "the copy of {name} is not the same as the original, so it was removed"
+msgstr "копия {name} не совпадает с оригиналом, поэтому она удалена"
+
+#: crates/oryn-ui/src/host/check.rs
+msgid "it has changed in the meantime"
+msgstr "за это время он изменился"
+
 #: crates/oryn-ui/src/host/deed.rs
 msgid "Copying {count} item to {place}"
 msgid_plural "Copying {count} items to {place}"
@@ -2370,6 +2382,24 @@ msgid "The terminal closed right after its start ({status})"
 msgstr "Терминал закрылся сразу после запуска ({status})"
 
 #: crates/oryn-ui/src/host/work.rs
+msgid "Making {name}"
+msgstr "Создание «{name}»"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "Renaming {count} item"
+msgid_plural "Renaming {count} items"
+msgstr[0] "Переименование {count} объекта"
+msgstr[1] "Переименование {count} объектов"
+msgstr[2] "Переименование {count} объектов"
+
+#: crates/oryn-ui/src/host/work.rs
+msgid "Changing {count} item"
+msgid_plural "Changing {count} items"
+msgstr[0] "Изменение {count} объекта"
+msgstr[1] "Изменение {count} объектов"
+msgstr[2] "Изменение {count} объектов"
+
+#: crates/oryn-ui/src/host/work.rs
 msgid "the original could not be removed. {why}"
 msgstr "не удалось удалить оригинал. {why}"
 
@@ -2400,13 +2430,6 @@ msgstr "{why}. Заменённый файл в Корзине"
 #: crates/oryn-ui/src/host/work.rs
 msgid "Made the folder {name}"
 msgstr "Создана папка «{name}»"
-
-#: crates/oryn-ui/src/host/work.rs
-msgid "Renaming {count} item"
-msgid_plural "Renaming {count} items"
-msgstr[0] "Переименование {count} объекта"
-msgstr[1] "Переименование {count} объектов"
-msgstr[2] "Переименование {count} объектов"
 
 #: crates/oryn-ui/src/host/work.rs
 msgid "Renamed {old} to {new}"
@@ -2457,6 +2480,10 @@ msgstr "Последнее действие ещё выполняется. «С�
 #: crates/oryn-ui/src/host/worker.rs
 msgid "Nothing was done: {why}"
 msgstr "Ничего не сделано: {why}"
+
+#: crates/oryn-ui/src/host/worker.rs
+msgid "Paused: {words}"
+msgstr "Пауза. {words}"
 
 #: crates/oryn-ui/src/host/worker.rs
 msgid "{words}. {more} more to do"
@@ -2661,6 +2688,18 @@ msgstr "Остановить подсчёт размеров"
 #: crates/oryn-ui/src/menus.rs
 msgid "Count folder sizes"
 msgstr "Посчитать размеры папок"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Tag"
+msgstr "Тег"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Change…"
+msgstr "Изменить…"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Delete…"
+msgstr "Удалить…"
 
 #: crates/oryn-ui/src/menus.rs
 msgid "Favourite"
@@ -3379,6 +3418,14 @@ msgstr[1] "Копировать {count} объекта в"
 msgstr[2] "Копировать {count} объектов в"
 
 #: crates/oryn-ui/src/settings.rs
+msgid "No limit"
+msgstr "Без ограничений"
+
+#: crates/oryn-ui/src/settings.rs
+msgid "{limit} MB per second"
+msgstr "{limit} МБ в секунду"
+
+#: crates/oryn-ui/src/settings.rs
 msgid "Top"
 msgstr "Сверху"
 
@@ -3441,6 +3488,30 @@ msgstr "При удалении файлов"
 #: crates/oryn-ui/src/settings_panel.rs
 msgid "Before files are deleted for good, Oryn always asks."
 msgstr "Перед удалением навсегда Oryn всегда спрашивает."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Open folders while dragging"
+msgstr "Открывать папки при перетаскивании"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "When files are held over a folder, so that they can go into one inside it."
+msgstr "Когда файлы держат над папкой, чтобы положить их в папку внутри неё."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Check copies"
+msgstr "Проверять копии"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Reads each copy again and compares it with the original. Copying takes longer. A copy that differs is removed."
+msgstr "Читает каждую копию заново и сравнивает с оригиналом. Копирование идёт дольше. Копия с отличиями удаляется."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Copy speed"
+msgstr "Скорость копирования"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "For all copies to another disk or a server together, so that others can use it too."
+msgstr "Общая для всех копий на другой диск или сервер, чтобы им могли пользоваться и другие."
 
 #: crates/oryn-ui/src/settings_panel.rs
 msgid "Look for updates"
@@ -3549,10 +3620,6 @@ msgstr "Спросить и переместить в Корзину"
 #: crates/oryn-ui/src/settings_panel.rs
 msgid "Delete permanently"
 msgstr "Удалить навсегда"
-
-#: crates/oryn-ui/src/settings_panel.rs
-msgid "Change…"
-msgstr "Изменить…"
 
 #: crates/oryn-ui/src/settings_panel/compare.rs
 msgid "Oryn is looking for programs."
@@ -3806,6 +3873,18 @@ msgstr "по {size}"
 msgid "In this folder"
 msgstr "В этой папке"
 
+#: crates/oryn-ui/src/spring.rs
+msgid "After 0.4 seconds"
+msgstr "Через 0,4 секунды"
+
+#: crates/oryn-ui/src/spring.rs
+msgid "After 0.7 seconds"
+msgstr "Через 0,7 секунды"
+
+#: crates/oryn-ui/src/spring.rs
+msgid "After 1.2 seconds"
+msgstr "Через 1,2 секунды"
+
 #: crates/oryn-ui/src/status.rs
 msgid "Clear"
 msgstr "Очистить"
@@ -3817,6 +3896,14 @@ msgstr "Терминал"
 #: crates/oryn-ui/src/status.rs
 msgid "Show all"
 msgstr "Показать все"
+
+#: crates/oryn-ui/src/status.rs
+msgid "Try again"
+msgstr "Повторить"
+
+#: crates/oryn-ui/src/status.rs
+msgid "Continue"
+msgstr "Продолжить"
 
 #: crates/oryn-ui/src/status.rs
 msgid "Stop"
@@ -3967,29 +4054,92 @@ msgstr "Корзина"
 msgid "Trash"
 msgstr "Корзина"
 
-#: crates/oryn-ui/src/theme.rs
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Red"
+msgstr "Красный"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Orange"
+msgstr "Оранжевый"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Yellow"
+msgstr "Жёлтый"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Green"
+msgstr "Зелёный"
+
+#: crates/oryn-ui/src/tags_dialog.rs
 msgid "Blue"
 msgstr "Синий"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Purple"
+msgstr "Фиолетовый"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Grey"
+msgstr "Серый"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Pink"
+msgstr "Розовый"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Light blue"
+msgstr "Голубой"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Indigo"
+msgstr "Индиго"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Brown"
+msgstr "Коричневый"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Mint"
+msgstr "Мятный"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Edit tags"
+msgstr "Изменение тегов"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "There are no tags."
+msgstr "Тегов нет."
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Add a tag"
+msgstr "Добавить тег"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Change the tag"
+msgstr "Изменение тега"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "New tag"
+msgstr "Новый тег"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "{count} file loses it. The file itself stays."
+msgid_plural "{count} files lose it. The files themselves stay."
+msgstr[0] "Его потеряет {count} файл. Сами файлы останутся."
+msgstr[1] "Его потеряют {count} файла. Сами файлы останутся."
+msgstr[2] "Его потеряют {count} файлов. Сами файлы останутся."
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "Delete the tag “{name}”?"
+msgstr "Удалить тег «{name}»?"
+
+#: crates/oryn-ui/src/tags_dialog.rs
+msgid "No files"
+msgstr "Нет файлов"
 
 #: crates/oryn-ui/src/theme.rs
 msgid "Ocean"
 msgstr "Морской"
-
-#: crates/oryn-ui/src/theme.rs
-msgid "Orange"
-msgstr "Оранжевый"
-
-#: crates/oryn-ui/src/theme.rs
-msgid "Green"
-msgstr "Зелёный"
-
-#: crates/oryn-ui/src/theme.rs
-msgid "Purple"
-msgstr "Фиолетовый"
-
-#: crates/oryn-ui/src/theme.rs
-msgid "Grey"
-msgstr "Серый"
 
 #: crates/oryn-ui/src/tiles.rs
 msgid "This folder cannot be read"
@@ -4254,3 +4404,15 @@ msgstr "Откройте папку, в которой нужно искать"
 #: crates/oryn-ui/src/window/utility.rs
 msgid "Select one file of a Git repository first"
 msgstr "Сначала выберите один файл из репозитория Git"
+
+#: crates/oryn-ui/src/works_dialog.rs
+msgid "Work on files"
+msgstr "Работа с файлами"
+
+#: crates/oryn-ui/src/works_dialog.rs
+msgid "Paused"
+msgstr "Пауза"
+
+#: crates/oryn-ui/src/works_dialog.rs
+msgid "Waiting"
+msgstr "Ожидает"

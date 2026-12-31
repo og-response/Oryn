@@ -63,6 +63,7 @@ AddFavorite
 OpenSettings
 OpenShortcuts
 OpenOwnCommands
+EditTags
 ClearFolderHistory
 OpenPalette
  · 

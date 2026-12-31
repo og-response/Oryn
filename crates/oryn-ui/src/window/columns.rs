@@ -87,6 +87,7 @@ pub(super) struct Columns {
     left: Option<(Open, bool)>,
     last_list: Option<Instant>,
     pressed: bool,
+    pub follow: bool,
     still_until: Option<Instant>,
     in_reach: Option<(usize, f32, f32)>,
     tells: bool,
@@ -133,6 +134,7 @@ impl Columns {
 
     pub fn press(&mut self) {
         self.pressed = true;
+        self.follow = false;
     }
 
     pub fn go_on(&mut self) {
@@ -415,7 +417,7 @@ impl Pane {
         if let Some(until) = self.columns.still_until.filter(|&until| until > now) {
             return ui.wake_at(until);
         }
-        if ui.dragged().is_some() {
+        if ui.dragged().is_some() && !self.columns.follow {
             return;
         }
         self.columns.in_reach = reach;

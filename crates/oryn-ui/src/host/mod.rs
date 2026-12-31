@@ -32,7 +32,7 @@ use crate::header::WINDOW_BUTTONS;
 use crate::system::{MAC, WINDOWS};
 use crate::{
     Change, Comparer, Draft, Finding, Found, GitState, Hit, Job, Mode, OtherPane, Packing, Rewrite,
-    Search, Searched, Seen, Setting, Settings, Shells, ShortcutChange, Shortcuts, Spares, Sum,
+    Search, Searched, Seen, Setting, Settings, Shells, ShortcutChange, Shortcuts, Spares, Sum, Tag,
     Tags, Theme, TitleBar, Traits, Troubles, Way, archive_stem,
 };
 use browser::Leave;
@@ -72,6 +72,7 @@ pub struct Start {
     pub utilities: Option<Arc<dyn Utilities>>,
     pub drives: Option<Arc<dyn Drives>>,
     pub parts: Option<Arc<dyn Parts>>,
+    pub checks: Option<Arc<dyn CheckCopies>>,
     pub git: Option<Arc<dyn Repositories>>,
     pub find: Option<Find>,
     pub shortcuts: Shortcuts,
@@ -116,6 +117,10 @@ pub trait Utilities: Send + Sync {
     fn list(&self, sums: &[Sum]) -> Vec<u8>;
 }
 
+pub trait CheckCopies: Send + Sync {
+    fn is_same(&self, file: &Path, copy: &Path, step: &mut Step) -> io::Result<bool>;
+}
+
 pub trait Parts: Send + Sync {
     fn split(
         &self,
@@ -146,6 +151,10 @@ pub trait KeepTags: Send + Sync {
     fn read(&self) -> Tags;
 
     fn set(&self, files: &[PathBuf], tag: &str, on: bool) -> Result<Tags, String>;
+
+    fn put(&self, before: Option<&str>, tag: &Tag) -> Result<Tags, String>;
+
+    fn remove(&self, name: &str) -> Result<Tags, String>;
 
     fn go_along(&self, moves: &[(PathBuf, PathBuf)]) -> Result<Vec<Tagged>, String>;
 

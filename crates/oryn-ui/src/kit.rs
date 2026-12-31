@@ -34,6 +34,8 @@ pub(crate) struct Kit {
     pub captions: Captions,
 }
 
+const SWATCH: f32 = 26.;
+
 impl Kit {
     pub fn new(
         (theme, accent): (Theme, Accent),
@@ -123,6 +125,26 @@ impl Kit {
             .text_color(self.colors.muted)
             .hover_text_color(self.colors.text)
             .child(self.icon(glyph, size))
+    }
+
+    pub fn swatch(&self, label: &str, color: Color, message: Message) -> El {
+        self.control(label, message)
+            .size(SWATCH)
+            .rounded_full()
+            .border(3.)
+            .border_color(self.colors.panel)
+            .bg(color)
+            .hover_bg(color)
+            .focus_ring(self.colors.accent, 2., 2.)
+    }
+
+    pub fn choose_swatch(&self, ui: &mut Ui, swatch: NodeId, on: bool) {
+        ui.set_access(swatch, |a| a.value = AccessValue::Toggled(on));
+        let ring = match on {
+            true => self.colors.text,
+            false => self.colors.panel,
+        };
+        ui.set_paint(swatch, |p| p.border_color = ring);
     }
 
     /// A button with a word on it, and the key that does the same after it.

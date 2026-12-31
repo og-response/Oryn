@@ -4,12 +4,14 @@
 use std::collections::{HashMap, HashSet};
 
 use organza::style::{Display, LengthPercentageAuto};
-use organza::{El, NodeId, Overlay, Point, Role, Slot, Ui, div, rgb};
+use organza::{El, NodeId, Overlay, Point, Role, Slot, Ui, div, rgb, text};
 use oryn_words::tr;
 
 use crate::folder::Place;
+use crate::icons::Glyph;
 use crate::kit::{Kit, Tick, Ticked, at, show};
 use crate::message::Message;
+use crate::tags_dialog::TagEdit;
 
 /// A tag that files can have. The colour has a byte for red, green and blue each.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -71,6 +73,10 @@ impl Tags {
         }
         let tags = self.files.get(&*file.path().to_string_lossy());
         tags.map_or(&[], Vec::as_slice)
+    }
+
+    pub(crate) fn count(&self, name: &str) -> usize {
+        self.files_with(name).count()
     }
 
     /// The paths of the files with this tag.
@@ -215,6 +221,17 @@ impl TagsPanel {
         panel
     }
 
+    fn edit_row(&self) -> El {
+        let message = Message::EditTags(TagEdit::List);
+        self.kit
+            .control(tr!("Edit tags…"), message)
+            .h(28.)
+            .px(8.)
+            .gap(8.)
+            .child(self.kit.icon(Glyph::Pencil, 14.))
+            .child(text(tr!("Edit tags…")).whitespace_nowrap())
+    }
+
     /// Shows the tags there are now, each `ticked` as it says for its place.
     pub fn show(&mut self, ui: &mut Ui, tags: &Tags, ticked: &[Ticked]) {
         if self.list != tags.list {
@@ -235,6 +252,7 @@ impl TagsPanel {
                 ui.append(self.node, el);
                 self.rows.push(row);
             }
+            ui.append(self.node, self.edit_row());
         }
         for (row, &ticked) in self.rows.iter().zip(ticked) {
             row.show(ui, &self.kit, ticked);
