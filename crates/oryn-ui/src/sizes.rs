@@ -140,6 +140,7 @@ impl Sizes {
     }
 
     pub fn carry(&mut self, moves: &Moves, entries: &Listing) {
+        self.looked = false;
         let old = std::mem::take(&mut self.folders);
         if old.is_empty() {
             return;
@@ -156,7 +157,6 @@ impl Sizes {
                 *asked = asked.and_then(|entry| moves.to(entry));
             }
         }
-        self.looked = false;
     }
 
     pub fn bytes(&self, entry: u32) -> u64 {

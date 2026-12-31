@@ -397,3 +397,15 @@ fn the_switch_asks_the_host_to_keep_it() {
     let work = stage.window.next_work();
     assert_eq!(work, Some(Work::Set(Setting::FolderSizes(true))));
 }
+
+#[test]
+fn the_first_folder_that_is_made_in_a_folder_is_counted_too() {
+    let mut stage = Stage::new(Mode::List);
+    stage.disk.push(("/home/Flat", vec!["a.txt".into()]));
+    stage.window.visit("/home/Flat");
+    stage.settle();
+    stage.set_always(true);
+    assert!(stage.window.next_job().is_none());
+    stage.change("/home/Flat", |names| names.insert(0, "New/".into()));
+    assert_eq!(paths(&stage.work_for()), ["/home/Flat/New"]);
+}
