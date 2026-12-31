@@ -1,8 +1,10 @@
 use std::fs::File;
 use std::path::Path;
 
-use super::xml::{attr, decode_entities, read_entry, scan, Node};
-use super::{extension_of, slide_heading, slide_number, OfficeDoc, OfficeReader, MAX_PARAGRAPHS};
+use super::xml::{attr, decode_entities, read_beginning, read_entry, scan, Node};
+use super::{
+    damaged, extension_of, slide_heading, slide_number, OfficeDoc, OfficeReader, MAX_PARAGRAPHS,
+};
 use crate::services::ServiceResult;
 
 pub struct OoxmlReader;
@@ -18,14 +20,15 @@ impl OfficeReader for OoxmlReader {
         let ext = extension_of(path);
 
         let file = File::open(path)?;
-        let mut zip = zip::ZipArchive::new(file)
-            .map_err(|e| anyhow::anyhow!("not a readable Office container: {e}"))?;
+        let mut zip = zip::ZipArchive::new(file).map_err(|_| damaged())?;
 
         match ext.chars().next() {
             Some('d') => {
-                let xml = read_entry(&mut zip, "word/document.xml")
-                    .ok_or_else(|| anyhow::anyhow!("word/document.xml is missing or too large"))?;
-                Ok(OfficeDoc::text("docx", paragraphs_of(&xml, "w:p", "w:t")))
+                let (xml, cut) =
+                    read_beginning(&mut zip, "word/document.xml").ok_or_else(damaged)?;
+                let mut doc = OfficeDoc::text("docx", paragraphs_of(&xml, "w:p", "w:t"));
+                doc.truncated |= cut;
+                Ok(doc)
             }
             Some('p') => {
                 let mut paragraphs = Vec::new();
@@ -41,7 +44,7 @@ impl OfficeReader for OoxmlReader {
                 }
                 Ok(OfficeDoc::text("pptx", paragraphs))
             }
-            _ => anyhow::bail!("no Office reader for .{ext}"),
+            _ => Err(damaged()),
         }
     }
 }
@@ -297,7 +300,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = office_file(&dir, "a.docx", &[("other.xml", "<x/>")]);
         let err = read_office(&path).unwrap_err().to_string();
-        assert!(err.contains("word/document.xml"), "got: {err}");
+        assert!(err.contains("damaged"), "got: {err}");
     }
 
     #[test]
@@ -306,10 +309,7 @@ mod tests {
         let path = dir.path().join("a.pptx");
         std::fs::write(&path, b"plain").unwrap();
         let err = read_office(&path).unwrap_err().to_string();
-        assert!(
-            err.contains("not a readable Office container"),
-            "got: {err}"
-        );
+        assert!(err.contains("damaged"), "got: {err}");
     }
 
     #[test]
@@ -317,7 +317,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = office_file(&dir, "a.zip", &[("x.xml", "<x/>")]);
         let err = OoxmlReader.read(Path::new(&path)).unwrap_err().to_string();
-        assert!(err.contains("no Office reader for .zip"), "got: {err}");
+        assert!(err.contains("damaged"), "got: {err}");
     }
 
     #[test]

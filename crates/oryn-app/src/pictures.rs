@@ -17,7 +17,7 @@ impl SavedPictures {
         Some(SavedPictures { dir })
     }
 
-    fn cache(&self) -> Cache {
+    pub fn cache(&self) -> Cache {
         Cache::new(&self.dir, CAP_BYTES)
     }
 }

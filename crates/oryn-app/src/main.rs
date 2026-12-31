@@ -14,13 +14,12 @@ mod update;
 static ALLOCATOR: oryn_ui::host::PageAlloc = oryn_ui::host::PageAlloc;
 
 fn main() {
+    if let Some(code) = oryn_core::helper::serve(std::env::args_os().skip(1)) {
+        std::process::exit(code);
+    }
     start::run()
 }
 
-/// The portable Windows .exe must tell the loader to take its own imported
-/// DLLs from System32, closing the DLL-search-order planting hole. The flag is
-/// set by `/DEPENDENTLOADFLAG:0x800` in build.rs and lands in the PE itself, so
-/// this reads the test binary (built with the same flag) and checks the field.
 #[cfg(all(test, windows, target_env = "msvc"))]
 mod dll_search_hardening {
     fn rd16(b: &[u8], o: usize) -> Option<u16> {
@@ -31,8 +30,6 @@ mod dll_search_hardening {
         Some(u32::from_le_bytes(b.get(o..o + 4)?.try_into().ok()?))
     }
 
-    /// The `DependentLoadFlags` of a PE's load config, or `None` when it has no
-    /// load config directory at all.
     fn dependent_load_flags(pe: &[u8]) -> Option<u16> {
         let pe_off = rd32(pe, 0x3c)? as usize;
         if pe.get(pe_off..pe_off + 4)? != b"PE\0\0" {
@@ -41,8 +38,6 @@ mod dll_search_hardening {
         let sections = rd16(pe, pe_off + 6)? as usize;
         let opt = pe_off + 24;
         let opt_size = rd16(pe, pe_off + 20)? as usize;
-        // The data directories follow the optional header: PE32+ has 112 bytes
-        // before them, PE32 has 96. The load config is directory 10.
         let dirs = opt + if rd16(pe, opt)? == 0x20b { 112 } else { 96 };
         let lc_rva = rd32(pe, dirs + 10 * 8)?;
         if lc_rva == 0 {

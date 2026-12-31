@@ -6,8 +6,10 @@ use hayro::hayro_interpret::InterpreterSettings;
 use hayro::hayro_syntax::{LoadPdfError, Pdf};
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::{render, PixmapSettings, RenderCache, RenderSettings};
+use oryn_words::tr;
 
 const MAX_FILE_BYTES: u64 = 256 * 1024 * 1024;
+const MAX_PAGES: usize = 100_000;
 const MAX_SIDE: f32 = 8192.0;
 const MAX_PIXELS: f32 = 24_000_000.0;
 
@@ -36,10 +38,12 @@ pub struct PageImage {
     pub rgba: Vec<u8>,
 }
 
-pub trait PdfDocument: Send {
+pub trait PdfDocument: Send + Sync {
     fn pages(&self) -> &[PageSize];
 
     fn render(&self, index: usize, width: u32) -> Result<PageImage>;
+
+    fn close(&self) {}
 }
 
 pub trait PdfEngine: Send + Sync {
@@ -57,13 +61,15 @@ struct HayroDocument {
 impl PdfEngine for HayroEngine {
     fn open(&self, path: &Path) -> Result<Box<dyn PdfDocument>> {
         if std::fs::metadata(path)?.len() > MAX_FILE_BYTES {
-            bail!("this PDF is too large to preview");
+            bail!(tr!("This PDF is too large to show"));
         }
         let data = std::fs::read(path)?;
         let pdf = match catch_unwind(AssertUnwindSafe(|| Pdf::new(data))) {
             Ok(Ok(pdf)) => pdf,
-            Ok(Err(LoadPdfError::Decryption(_))) => bail!("this PDF is password-protected"),
-            _ => bail!("this PDF is damaged or not a PDF"),
+            Ok(Err(LoadPdfError::Decryption(_))) => {
+                bail!(tr!("This PDF is locked with a password"))
+            }
+            _ => bail!(tr!("This PDF is damaged, or is not a PDF")),
         };
         let sizes = pdf
             .pages()
@@ -73,8 +79,11 @@ impl PdfEngine for HayroEngine {
                 PageSize { width, height }
             })
             .collect::<Vec<_>>();
+        if sizes.len() > MAX_PAGES {
+            bail!(tr!("This PDF has too many pages to show"));
+        }
         if sizes.is_empty() {
-            bail!("this PDF has no pages");
+            bail!(tr!("This PDF has no pages"));
         }
         Ok(Box::new(HayroDocument { pdf, sizes }))
     }
@@ -87,7 +96,7 @@ impl PdfDocument for HayroDocument {
 
     fn render(&self, index: usize, width: u32) -> Result<PageImage> {
         let Some(size) = self.sizes.get(index) else {
-            bail!("page {} is not in this PDF", index + 1);
+            bail!(tr!("This page is not there any more"));
         };
         let scale = size.scale_for(width);
         let pages = self.pdf.pages();
@@ -105,13 +114,9 @@ impl PdfDocument for HayroDocument {
                 },
             )
         }))
-        .map_err(|_| anyhow::anyhow!("page {} can't be drawn", index + 1))?;
+        .map_err(|_| anyhow::anyhow!(tr!("This page cannot be shown")))?;
         let (w, h) = (pixmap.width() as u32, pixmap.height() as u32);
-        let rgba = pixmap
-            .data()
-            .iter()
-            .flat_map(|p| [p.r, p.g, p.b, p.a])
-            .collect();
+        let rgba = pixmap.data_as_u8_slice().to_vec();
         Ok(PageImage {
             width: w,
             height: h,
@@ -204,7 +209,7 @@ pub mod tests {
         let bottom_left = ((200 - 40) * 400 + 40) * 4;
         assert_eq!(&page.rgba[bottom_left..bottom_left + 3], &[0, 0, 0]);
         let err = doc.render(5, 400).unwrap_err().to_string();
-        assert_eq!(err, "page 6 is not in this PDF");
+        assert_eq!(err, "This page is not there any more");
     }
 
     #[test]
@@ -212,7 +217,7 @@ pub mod tests {
         let dir = tempfile::tempdir().unwrap();
         let junk = write(&dir, "junk.pdf", b"hello");
         let err = HayroEngine.open(&junk).err().unwrap().to_string();
-        assert_eq!(err, "this PDF is damaged or not a PDF");
+        assert_eq!(err, "This PDF is damaged, or is not a PDF");
         let none = write(&dir, "none.pdf", &sample_pdf(&[]));
         let err = HayroEngine.open(&none).err().unwrap().to_string();
         assert!(
@@ -256,7 +261,7 @@ pub mod tests {
             .set_len(MAX_FILE_BYTES + 1)
             .unwrap();
         let err = HayroEngine.open(&path).err().unwrap().to_string();
-        assert_eq!(err, "this PDF is too large to preview");
+        assert_eq!(err, "This PDF is too large to show");
     }
 
     #[test]
@@ -272,6 +277,6 @@ pub mod tests {
             &sample_pdf_with(&[(100, 100)], &encrypt),
         );
         let err = HayroEngine.open(&path).err().unwrap().to_string();
-        assert_eq!(err, "this PDF is password-protected");
+        assert_eq!(err, "This PDF is locked with a password");
     }
 }

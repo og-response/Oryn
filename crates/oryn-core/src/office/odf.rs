@@ -1,8 +1,8 @@
 use std::fs::File;
 use std::path::Path;
 
-use super::xml::{attr, decode_entities, read_entry, scan, Node};
-use super::{slide_heading, OfficeDoc, OfficeReader, MAX_PARAGRAPHS};
+use super::xml::{attr, decode_entities, read_beginning, scan, Node};
+use super::{damaged, slide_heading, OfficeDoc, OfficeReader, MAX_PARAGRAPHS};
 use crate::services::ServiceResult;
 
 const SKIPPED: &[&str] = &[
@@ -21,16 +21,16 @@ impl OfficeReader for OdfReader {
 
     fn read(&self, path: &Path) -> ServiceResult<OfficeDoc> {
         let file = File::open(path)?;
-        let mut zip = zip::ZipArchive::new(file)
-            .map_err(|e| anyhow::anyhow!("not a readable OpenDocument file: {e}"))?;
-        let xml = read_entry(&mut zip, "content.xml")
-            .ok_or_else(|| anyhow::anyhow!("content.xml is missing or too large"))?;
+        let mut zip = zip::ZipArchive::new(file).map_err(|_| damaged())?;
+        let (xml, cut) = read_beginning(&mut zip, "content.xml").ok_or_else(damaged)?;
         let kind = if xml.contains("<office:presentation") {
             "odp"
         } else {
             "odt"
         };
-        Ok(OfficeDoc::text(kind, odf_paragraphs(&xml)))
+        let mut doc = OfficeDoc::text(kind, odf_paragraphs(&xml));
+        doc.truncated |= cut;
+        Ok(doc)
     }
 }
 
@@ -185,14 +185,11 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let empty = odf_file(&dir, "a.odt", None);
         let err = read_office(&empty).unwrap_err().to_string();
-        assert!(err.contains("content.xml"), "got: {err}");
+        assert!(err.contains("damaged"), "got: {err}");
         let plain = dir.path().join("b.odt");
         std::fs::write(&plain, b"not a zip").unwrap();
         let err = read_office(&plain).unwrap_err().to_string();
-        assert!(
-            err.contains("not a readable OpenDocument file"),
-            "got: {err}"
-        );
+        assert!(err.contains("damaged"), "got: {err}");
     }
 
     #[test]
