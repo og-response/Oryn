@@ -115,14 +115,14 @@ impl Window {
     /// applications may copy them, and nothing happens to them here. What is in
     /// an archive is no file that they could open.
     pub(super) fn carry_out(&mut self, ui: &mut Ui) {
-        match &self.carry.hold {
-            Some(hold) if hold.packed => {
-                self.jobs.tell(IN_ARCHIVE.into());
-                self.show_status(ui);
-            }
-            Some(hold) => ui.drag_files_out(hold.files.paths()),
-            None => {}
+        let Some(hold) = &self.carry.hold else {
+            return;
+        };
+        if hold.packed {
+            self.jobs.tell(IN_ARCHIVE.into());
+            return self.show_status(ui);
         }
+        ui.drag_files_out(hold.files.paths());
     }
 
     /// The pointer came over `goal` with files, or left the one before.
