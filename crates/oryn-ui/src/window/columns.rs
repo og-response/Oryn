@@ -110,7 +110,7 @@ impl Columns {
 
     pub fn changed(&mut self, path: &str) {
         for column in self.iter_mut() {
-            column.stale |= column.open.is_of(path);
+            column.stale |= Path::new(column.open.path()) == Path::new(path);
         }
     }
 

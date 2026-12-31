@@ -385,7 +385,12 @@ fn the_menu_works_on_the_files_of_its_own_column() {
     stage.press_with(PointerButton::Secondary, at);
     assert_eq!(stage.window.path(), Some("/home"));
     let mut items = stage.ui.access_tree().into_iter();
-    let trash = items.find(|n| n.role == Role::MenuItem && n.label.contains("Trash"));
+    let bin = if cfg!(windows) {
+        "Recycle Bin"
+    } else {
+        "Trash"
+    };
+    let trash = items.find(|n| n.role == Role::MenuItem && n.label.contains(bin));
     stage.click_at(trash.expect("the item").bounds.center());
     match stage.window.next_work() {
         Some(Work::Trash(files)) => {
