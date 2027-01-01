@@ -824,9 +824,11 @@ impl Tab {
         self.waits.map(|(ticket, _)| ticket)
     }
 
-    /// Waits no more, and stays as it is.
+    /// Waits no more, and stays as it is. A folder of this computer that changed
+    /// meanwhile is still to be listed again.
     pub fn give_up(&mut self) {
-        (self.waits, self.stale, self.picks) = (None, false, None);
+        (self.waits, self.picks) = (None, None);
+        self.stale &= !self.open.is_far();
     }
 
     /// The files of the open folder changed.

@@ -232,6 +232,8 @@ impl Window {
             }
         }
         self.lists.waiting.retain(|list| list.ticket != ticket);
+        self.list_again();
+        self.list_again_beside();
         self.stop_calling(ui, ticket);
         self.show_status(ui);
     }

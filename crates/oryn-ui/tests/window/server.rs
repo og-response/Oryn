@@ -321,6 +321,17 @@ fn escape_and_cancel_give_up_at_once() {
 }
 
 #[test]
+fn what_changed_in_the_folder_during_a_call_is_shown_when_it_is_given_up() {
+    let mut stage = Stage::new(Mode::List);
+    go(&mut stage, "sftp://me@box/home");
+    call(&mut stage);
+    stage.change("/home", |names| names.push("new.txt".into()));
+    assert_eq!(stage.tiles().len(), 5);
+    stage.click("Cancel");
+    assert_eq!(stage.tiles().len(), 6);
+}
+
+#[test]
 fn a_call_that_is_given_up_at_once_never_begins() {
     let mut stage = Stage::new(Mode::List);
     stage.window.visit(far("/srv"));
