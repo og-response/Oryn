@@ -196,7 +196,8 @@ mod tests {
         }
         assert!(ReleaseKey::from_pem(Scheme::Ed25519, TEST_KEYS.ml_dsa_65).is_err());
         assert!(ReleaseKey::from_pem(Scheme::MlDsa65, TEST_KEYS.ed25519).is_err());
-        let cut = TEST_KEYS.ml_dsa_65.replacen("MIIHsjAL", "", 1);
-        assert!(ReleaseKey::from_pem(Scheme::MlDsa65, &cut).is_err());
+        let mut lines: Vec<&str> = TEST_KEYS.ml_dsa_65.lines().collect();
+        lines.remove(2);
+        assert!(ReleaseKey::from_pem(Scheme::MlDsa65, &lines.join("\n")).is_err());
     }
 }
