@@ -164,7 +164,7 @@ fn tls_config() -> Result<Arc<ClientConfig>> {
     let mut roots = RootCertStore::from_iter(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
     #[cfg(feature = "test-support")]
     test_support::add_trusted(&mut roots);
-    let provider = Arc::new(suppaftp::rustls::crypto::ring::default_provider());
+    let provider = Arc::new(suppaftp::rustls::crypto::aws_lc_rs::default_provider());
     let config = ClientConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()?
         .with_root_certificates(roots)

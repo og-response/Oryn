@@ -1,7 +1,7 @@
 use anyhow::{bail, Context, Result};
+use aws_lc_rs::signature::{UnparsedPublicKey, ED25519};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use oryn_words::tr;
-use ring::signature::{UnparsedPublicKey, ED25519};
 
 /// The public half of the key that signs the checksums of a release. The private half is
 /// only in the `UPDATE_SIGNING_KEY` secret of the repository. See docs/RELEASING.md.
