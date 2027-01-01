@@ -111,7 +111,15 @@ impl Window {
         if ui.focused().is_none() {
             self.pane.files.focus(ui);
         }
-        // A tab that was only for the address goes with it.
+        self.close_tried_tab(ui);
+    }
+
+    /// A tab that was only for an address goes once nothing waits in it and no
+    /// field has the address.
+    pub(super) fn close_tried_tab(&mut self, ui: &mut Ui) {
+        if self.typed.is_some() {
+            return;
+        }
         let mut tabs = self.pane.tabs.iter();
         let empty = tabs.position(|tab| tab.tries && !tab.open.is_here() && !tab.leaves());
         empty.inspect(|&empty| self.close_tab(ui, empty));

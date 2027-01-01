@@ -1159,6 +1159,8 @@ impl Window {
             Message::Escape | Message::GiveUp if self.pane.tab().calls().is_some() => {
                 let ticket = self.pane.tab().ticket();
                 ticket.inspect(|&ticket| self.give_up(ui, ticket));
+                // Cancel has taken the field away by now.
+                self.close_tried_tab(ui);
             }
             Message::GiveUp => {}
             Message::Escape if self.typed.is_some() => self.leave_path(ui),

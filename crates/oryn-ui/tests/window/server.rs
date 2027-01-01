@@ -375,6 +375,13 @@ fn an_address_over_results_can_be_changed_or_left() {
     stage.key("escape");
     assert!(field(&stage).is_some());
     stage.key("escape");
+    assert_eq!((stage.tiles(), tabs(&stage)), (found.clone(), before));
+
+    // Cancel takes the field along, and with it the tab that was for the address.
+    go(&mut stage, "sftp://me@box/home");
+    call(&mut stage);
+    stage.click("Cancel");
+    assert_eq!(field(&stage), None);
     assert_eq!((stage.tiles(), tabs(&stage)), (found, before));
 
     // The second try works, and the tab stays.
