@@ -247,6 +247,16 @@ impl Settings {
         json_store::set(path, "toolbarPlace", &place)
     }
 
+    pub fn save_toolbar_button(
+        path: &Path,
+        button: ToolbarButton,
+        on: bool,
+    ) -> std::io::Result<()> {
+        let mut shown = Self::load_from(path).toolbar_buttons;
+        shown.set(button, on);
+        json_store::set(path, "toolbarButtons", &shown)
+    }
+
     pub fn save_toolbar_shortcuts(path: &Path, on: bool) -> std::io::Result<()> {
         json_store::set(path, "toolbarShortcuts", &on)
     }
@@ -342,6 +352,7 @@ impl Settings {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::shown::{Optional, Visibility};
 
     #[test]
     fn an_old_file_starts_on_the_folders_and_the_flag_survives_a_save() {
@@ -456,6 +467,23 @@ mod tests {
         assert!(Settings::load_from(&path).toolbar_shortcuts);
         let new = old.replace("false", "true");
         assert_eq!(fs::read_to_string(&path).unwrap(), new);
+    }
+
+    #[test]
+    fn a_button_of_the_toolbar_is_saved_beside_the_others() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("settings.json");
+        fs::write(&path, r#"{"toolbarButtons":["remote"],"other":7}"#).unwrap();
+        let shelf = |on| Settings::save_toolbar_button(&path, ToolbarButton::Shelf, on).unwrap();
+        shelf(true);
+        let shown = Settings::load_from(&path).toolbar_buttons;
+        let known = ToolbarButton::ALL.iter();
+        let known: Vec<_> = known.filter(|button| shown.shows(**button)).collect();
+        assert_eq!(known, [&ToolbarButton::Remote, &ToolbarButton::Shelf]);
+        shelf(false);
+        let shown = Settings::load_from(&path).toolbar_buttons;
+        assert!(shown.shows(ToolbarButton::Remote) && !shown.shows(ToolbarButton::Shelf));
+        assert!(fs::read_to_string(&path).unwrap().contains(r#""other": 7"#));
     }
 
     #[test]

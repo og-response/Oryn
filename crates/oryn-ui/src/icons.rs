@@ -55,6 +55,8 @@ glyphs! {
     Archive THIN r#"<rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/>"#,
     Lock THIN r#"<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 14.5v2"/>"#,
     Clock THIN r#"<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>"#,
+    Link THIN r#"<path d="M10 7H7.5a5 5 0 0 0 0 10H10M14 7h2.5a5 5 0 0 1 0 10H14M8.5 12h7"/>"#,
+    Layers THIN r#"<path d="M12 4l8.5 4-8.5 4-8.5-4zM3.5 12l8.500 4 8.500-4M3.5 16l8.500 4 8.500-4"/>"#,
     Shelf THIN r#"<path d="M3 13h18v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM6 9.500h12M8 6h8"/>"#,
     Pin THIN r#"<path d="M9 3h6l-1 6 4 4H6l4-4zM12 13v8"/>"#,
     Tag THIN r#"<path d="M4 4h8l8.5 8.5-8 8L4 12zM8 8h.01"/>"#,
