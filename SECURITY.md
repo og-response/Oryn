@@ -25,7 +25,7 @@ What the app leans on:
 
 - **File operations.** A copy or a move is written under a hidden name and then renamed into place, so nobody sees half a file and a failed one leaves nothing behind. Delete and the file listing follow no symlink and do not cross into another disk mounted inside a folder, so an action stays inside what you pointed it at. These are best-effort against a local attacker racing you for write access to the same folder; they do not claim to close every filesystem TOCTOU.
 - **Previews.** Quick View shows the contents of files you did not write — text, Markdown and images. Image decoding is bounded in size, and a link in a previewed Markdown file does nothing when clicked: it opens no URL and runs no program.
-- **Updates.** Oryn updates only from its own GitHub releases. The checksums of a release are signed with an Ed25519 key whose private half exists only as a repository secret; Oryn checks that signature before it downloads anything, and the SHA-256 of the download afterwards. A release that is unsigned, signed with the wrong key, or whose checksum does not match is refused.
+- **Updates.** Oryn updates only from its own GitHub releases. The checksums of a release are signed twice, with Ed25519 and with ML-DSA-65, which a quantum computer is not known to break. The private keys exist only as repository secrets and in the maintainer's own backup. Oryn requires both signatures before it downloads the program, and checks the SHA-256 of the download afterwards. A release that lacks a signature, is signed with a wrong key, or whose checksum does not match is refused.
 
 ## Scope
 

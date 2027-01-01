@@ -15,6 +15,7 @@ test-support = ["dep:async-trait", "dep:libunftp", "dep:rcgen", "dep:tokio", "de
 [dependencies]
 oryn-words = { path = "../oryn-words" }
 anyhow.workspace = true
+aws-lc-rs = "1.20"
 base64 = "0.23"
 blake3 = "1"
 cap-std = "4.0.3"

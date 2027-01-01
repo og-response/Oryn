@@ -41,6 +41,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The rows at the top of the window are closer together. The space between the tabs and the path is now the same as between the buttons, the path begins where the files below it begin, and Details is as high as the buttons beside it.
 
+### Security
+- Updates are signed with a second key, of a kind that a quantum computer is not known to break (ML-DSA-65). Oryn installs an update only when both signatures are right. (#583)
+
 ## [0.2.0] - 2026-12-31
 
 ### Added

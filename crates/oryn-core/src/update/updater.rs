@@ -6,7 +6,7 @@ use oryn_words::tr;
 
 use super::checksums::Checksums;
 use super::release::Release;
-use super::signature::ReleaseKey;
+use super::signature::ReleaseKeys;
 use super::target::Target;
 
 pub trait Fetch: Send + Sync {
@@ -17,17 +17,12 @@ pub trait Fetch: Send + Sync {
 pub struct Updater<F: Fetch> {
     fetch: F,
     work: PathBuf,
-    key: String,
+    keys: ReleaseKeys,
 }
 
 impl<F: Fetch> Updater<F> {
-    /// `key` is the PEM text of the public key that the release must be signed with.
-    pub fn new(fetch: F, work: PathBuf, key: &str) -> Self {
-        Self {
-            fetch,
-            work,
-            key: key.into(),
-        }
+    pub fn new(fetch: F, work: PathBuf, keys: ReleaseKeys) -> Self {
+        Self { fetch, work, keys }
     }
 
     pub fn install(&self, release: &Release, target: &Target) -> Result<PathBuf> {
@@ -45,19 +40,25 @@ impl<F: Fetch> Updater<F> {
         let sums = release.asset(&target.checksums).context(tr!(
             "This release has no checksums, so Oryn can't check the download."
         ))?;
-        let signature = release
-            .asset(&format!("{}.sig", target.checksums))
-            .context(tr!("This release isn't signed, so Oryn won't install it."))?;
-        let key = ReleaseKey::from_pem(&self.key)?;
+        let keys = self.keys.parse()?;
+        let mut signatures = Vec::with_capacity(keys.len());
+        for key in &keys {
+            let signature = release
+                .asset(&key.scheme().signature_of(&target.checksums))
+                .context(tr!("This release isn't signed, so Oryn won't install it."))?;
+            signatures.push((key, signature));
+        }
         let sums = self
             .fetch
             .text(&sums.url)
             .context(tr!("Oryn couldn't download the checksums."))?;
-        let signature = self
-            .fetch
-            .text(&signature.url)
-            .context(tr!("Oryn couldn't download the signature."))?;
-        key.verify(&sums, &signature)?;
+        for (key, signature) in signatures {
+            let signature = self
+                .fetch
+                .text(&signature.url)
+                .context(tr!("Oryn couldn't download the signature."))?;
+            key.verify(&sums, &signature)?;
+        }
         let checksums = Checksums::parse(&sums);
         let file = self.work.join(&asset.name);
         self.fetch
@@ -72,14 +73,15 @@ impl<F: Fetch> Updater<F> {
 mod tests {
     use super::*;
     use crate::update::release::Asset;
-    use crate::update::signature::TEST_KEY;
+    use crate::update::signature::{ReleaseKeys, TEST_KEYS};
     use crate::update::target::Method;
     use std::collections::HashMap;
 
-    /// The checksum of `new`, signed with the test key.
     const SUMS: &str = "11507a0e2f5e69d5dfa40a62a1bd7b6ee57e6bcd85c67c9b8431b36fff21c437  Oryn_1.0.0_x64_portable.exe\n";
     const SIGNATURE: &str =
         "jJWizcRFBYjO40yIQglczwe1uBqwtcTao5YOKGgN9bHUALR1RKIfnRD1B2V6nTB9AOUhB56Hw9oyJTtj4ntsBw==";
+    const ML_DSA_65_SIGNATURE: &str = include_str!("../../tests/update/core.ml_dsa_65");
+    const OTHER_ML_DSA_65_SIGNATURE: &str = include_str!("../../tests/update/foreign.ml_dsa_65");
 
     struct Canned(HashMap<&'static str, Vec<u8>>);
 
@@ -106,6 +108,7 @@ mod tests {
                 asset("Oryn_1.0.0_x64_portable.exe", "exe"),
                 asset("SHA256SUMS-windows.txt", "sums"),
                 asset("SHA256SUMS-windows.txt.sig", "sig"),
+                asset("SHA256SUMS-windows.txt.ml-dsa-65.sig", "sig2"),
             ],
         }
     }
@@ -120,12 +123,11 @@ mod tests {
         }
     }
 
-    /// Tries the update on a program that holds `old`, and gives the error and what it holds after.
     fn attempt(
         release: &Release,
         target_version: &str,
-        key: &str,
-        files: [(&'static str, &[u8]); 3],
+        keys: ReleaseKeys,
+        files: [(&'static str, &[u8]); 4],
     ) -> (Option<String>, Vec<u8>) {
         let dir = tempfile::tempdir().unwrap();
         let exe = dir.path().join("Oryn.exe");
@@ -134,7 +136,7 @@ mod tests {
         let fetch = Canned(files.map(|(url, body)| (url, body.to_vec())).into());
         let mut target = target(&exe);
         target.asset = format!("Oryn_{target_version}_x64_portable.exe");
-        let result = Updater::new(fetch, work.clone(), key).install(release, &target);
+        let result = Updater::new(fetch, work.clone(), keys).install(release, &target);
         assert!(!work.exists());
         let error = match result {
             Ok(back) => {
@@ -146,11 +148,12 @@ mod tests {
         (error, fs::read(&exe).unwrap())
     }
 
-    fn files(exe: &'static [u8]) -> [(&'static str, &'static [u8]); 3] {
+    fn files(exe: &'static [u8]) -> [(&'static str, &'static [u8]); 4] {
         [
             ("exe", exe),
             ("sums", SUMS.as_bytes()),
             ("sig", SIGNATURE.as_bytes()),
+            ("sig2", ML_DSA_65_SIGNATURE.as_bytes()),
         ]
     }
 
@@ -162,14 +165,14 @@ mod tests {
 
     #[test]
     fn installs_a_signed_download_and_cleans_up() {
-        let (error, program) = attempt(&release(), "1.0.0", TEST_KEY, files(b"new"));
+        let (error, program) = attempt(&release(), "1.0.0", TEST_KEYS, files(b"new"));
         assert_eq!(error, None);
         assert_eq!(program, b"new");
     }
 
     #[test]
     fn refuses_a_download_that_fails_its_checksum() {
-        let result = attempt(&release(), "1.0.0", TEST_KEY, files(b"tampered"));
+        let result = attempt(&release(), "1.0.0", TEST_KEYS, files(b"tampered"));
         assert_refused(result, "damaged");
     }
 
@@ -180,8 +183,9 @@ mod tests {
             ("exe", b"new oryn".as_slice()),
             ("sums", forged.as_bytes()),
             ("sig", SIGNATURE.as_bytes()),
+            ("sig2", ML_DSA_65_SIGNATURE.as_bytes()),
         ];
-        let result = attempt(&release(), "1.0.0", TEST_KEY, files);
+        let result = attempt(&release(), "1.0.0", TEST_KEYS, files);
         assert_refused(result, "signature of this release is wrong");
     }
 
@@ -190,24 +194,48 @@ mod tests {
         let mut release = release();
         release.version = "1.0.1".into();
         release.assets[0].name = "Oryn_1.0.1_x64_portable.exe".into();
-        let result = attempt(&release, "1.0.1", TEST_KEY, files(b"new"));
+        let result = attempt(&release, "1.0.1", TEST_KEYS, files(b"new"));
         assert_refused(result, "no checksum for Oryn_1.0.1");
     }
 
     #[test]
-    fn refuses_a_release_without_checksums_or_without_a_signature() {
-        let mut unsigned = release();
-        unsigned.assets.pop();
-        let result = attempt(&unsigned, "1.0.0", TEST_KEY, files(b"new"));
-        assert_refused(result, "isn't signed");
-        unsigned.assets.pop();
-        let result = attempt(&unsigned, "1.0.0", TEST_KEY, files(b"new"));
-        assert_refused(result, "no checksums");
+    fn refuses_a_release_without_checksums_or_without_one_of_the_signatures() {
+        for (missing, reason) in [
+            ("SHA256SUMS-windows.txt", "no checksums"),
+            ("SHA256SUMS-windows.txt.sig", "isn't signed"),
+            ("SHA256SUMS-windows.txt.ml-dsa-65.sig", "isn't signed"),
+        ] {
+            let mut release = release();
+            release.assets.retain(|asset| asset.name != missing);
+            let result = attempt(&release, "1.0.0", TEST_KEYS, files(b"new"));
+            assert_refused(result, reason);
+        }
     }
 
     #[test]
-    fn refuses_every_release_when_oryn_has_no_key() {
-        let result = attempt(&release(), "1.0.0", "no key yet", files(b"new"));
-        assert_refused(result, "no release key");
+    fn refuses_a_release_when_only_one_signature_is_right() {
+        for (wrong, signature) in [(2, ML_DSA_65_SIGNATURE), (3, OTHER_ML_DSA_65_SIGNATURE)] {
+            let mut files = files(b"new");
+            files[wrong].1 = signature.as_bytes();
+            let result = attempt(&release(), "1.0.0", TEST_KEYS, files);
+            assert_refused(result, "signature of this release is wrong");
+        }
+    }
+
+    #[test]
+    fn refuses_every_release_when_oryn_lacks_one_of_the_keys() {
+        for keys in [
+            ReleaseKeys {
+                ed25519: "no key yet",
+                ..TEST_KEYS
+            },
+            ReleaseKeys {
+                ml_dsa_65: "no key yet",
+                ..TEST_KEYS
+            },
+        ] {
+            let result = attempt(&release(), "1.0.0", keys, files(b"new"));
+            assert_refused(result, "no release key");
+        }
     }
 }
