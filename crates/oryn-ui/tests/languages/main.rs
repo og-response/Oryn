@@ -68,6 +68,10 @@ fn another_language_is_there_at_once_and_the_window_stays_as_it_was() {
     assert!(stage.node(Role::MenuItem, "Переименовать").is_some());
     stage.key("escape");
 
+    speak(&mut stage, Some(Language::CZECH));
+    assert!(shows(&stage, "Nová složka"));
+    assert!(!shows(&stage, "Новая папка"));
+
     speak(&mut stage, None);
     assert!(shows(&stage, "New folder"), "the panel stays closed");
     assert!(stage.node(Role::Dialog, "Settings").is_none());

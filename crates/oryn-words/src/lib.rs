@@ -151,6 +151,15 @@ mod tests {
             [1, 2, 5, 21].map(|count| items(Language::RUSSIAN, count)),
             ["1 объект", "2 объекта", "5 объектов", "21 объект"]
         );
+        assert_eq!(
+            [1, 2, 5, 21].map(|count| items(Language::CZECH, count)),
+            [
+                "1\u{a0}položka",
+                "2\u{a0}položky",
+                "5\u{a0}položek",
+                "21\u{a0}položek"
+            ]
+        );
         let unknown = ["{count} thing", "{count} things"];
         let unknown = |count| counted_in(Language::RUSSIAN, unknown, "", count, &[]);
         assert_eq!([1, 2000].map(unknown), ["1 thing", "2\u{a0}000 things"]);
