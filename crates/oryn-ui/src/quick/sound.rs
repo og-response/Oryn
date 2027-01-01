@@ -7,6 +7,7 @@ use oryn_words::tr;
 
 use super::{Act, facts_row, middle};
 use crate::contents::Sound;
+use crate::format::clock;
 use crate::icons::Glyph;
 use crate::kit::{Kit, at, line, show};
 use crate::message::Message;
@@ -184,15 +185,6 @@ pub(super) fn round(kit: &Kit, size: f32, act: Act) -> El {
         .hover_bg(kit.colors.fill.opacity(0.85))
         .text_color(Color::WHITE)
         .focus_ring(kit.colors.accent, 2., 2.)
-}
-
-pub(super) fn clock(at: Duration) -> String {
-    let seconds = at.as_secs();
-    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
-    match hours {
-        0 => format!("{minutes}:{seconds:02}"),
-        _ => format!("{hours}:{minutes:02}:{seconds:02}"),
-    }
 }
 
 #[cfg(test)]

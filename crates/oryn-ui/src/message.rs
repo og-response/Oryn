@@ -11,6 +11,7 @@ use crate::carry::Goal;
 use crate::contents::Way;
 use crate::folder::{Place, Travel};
 use crate::group::Group;
+use crate::measures::Fact;
 use crate::pack::{Format, Level};
 use crate::palette::InPalette;
 use crate::path_form::PathForm;
@@ -58,6 +59,8 @@ pub(crate) enum Message {
     ToggleHidden,
     ToggleGroups,
     OwnView(bool),
+    AskFacts(Option<Point>),
+    TurnFact(Fact),
     ToggleOwnView,
     TurnGroup(Group),
     ToggleFavourite(Option<Place>),
@@ -253,6 +256,7 @@ impl Message {
                 | Message::ToggleHidden
                 | Message::ToggleGroups
                 | Message::ToggleOwnView
+                | Message::AskFacts(_)
                 | Message::TogglePanes
                 | Message::ToggleTerminal
                 | Message::OpenSettings

@@ -19,6 +19,7 @@ mod jump;
 mod list_all;
 mod look;
 mod marking;
+mod measures;
 mod open_with;
 mod palette;
 mod panes;

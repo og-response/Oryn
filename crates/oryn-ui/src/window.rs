@@ -998,6 +998,12 @@ impl Window {
             Message::ToggleHidden => self.show_hidden(ui, !view.hidden),
             Message::ToggleGroups => self.show_groups(ui, !view.groups),
             Message::OwnView(own) => self.own_view(ui, own),
+            Message::AskFacts(at) => {
+                let at = at.unwrap_or_else(|| self.pane.files.titles_at(ui));
+                let menu = menus::facts(&self.parts.kit, view.facts);
+                self.parts.kit.menus.open_menu(ui, at, menu);
+            }
+            Message::TurnFact(fact) => self.pane.turn_fact(ui, fact),
             Message::ToggleOwnView => self.own_view(ui, !self.pane.has_own_view()),
             Message::TurnGroup(group) => {
                 self.pane.turn_group(ui, group);
@@ -1412,7 +1418,7 @@ impl Window {
         } = self.beside;
         let look = self.beside.look();
         for pane in self.panes_mut() {
-            pane.files.fit(ui, dates);
+            pane.files.fit(dates);
             pane.tell_facts(!details);
             pane.files.offer_path(ui, paths.is_some(), look);
         }
@@ -1705,6 +1711,8 @@ impl App for Window {
         for pane in panes.filter(|pane| pane.shown) {
             pane.settle(ui, &self.tags, info.time);
             pane.list_columns(ui, &mut self.lists, info.time);
+            let measures = pane.begin_measures(&mut self.lists.ticket);
+            self.jobs.counts.extend(measures);
         }
         if std::mem::take(&mut self.tabs_moved) {
             self.parts.header.strip.reveal(ui, self.pane.current);

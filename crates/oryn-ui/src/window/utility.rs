@@ -214,7 +214,31 @@ impl Window {
         }
     }
 
+    fn measured(&mut self, ticket: u32, finding: Finding) -> Option<Finding> {
+        let mut panes = std::iter::once(&mut self.pane).chain(&mut self.other);
+        let found = panes.find_map(|pane| {
+            let mut tabs = pane.tabs.iter();
+            let index = tabs.position(|tab| tab.open.measures.is_for(ticket))?;
+            Some((index, pane))
+        });
+        let Some((index, pane)) = found else {
+            return Some(finding);
+        };
+        let open = &mut pane.tabs[index].open;
+        match finding {
+            Finding::Measured(measured) => open.measures.take(measured),
+            _ => open.measures.end(),
+        }
+        if index == pane.current {
+            pane.files.tiles.renew(open.order.len());
+        }
+        None
+    }
+
     fn counted(&mut self, ui: &mut Ui, ticket: u32, finding: Finding) {
+        let Some(finding) = self.measured(ticket, finding) else {
+            return;
+        };
         let ends = matches!(finding, Finding::Done { .. } | Finding::Failed(_));
         let counts = |pane: &Pane| {
             let mut tabs = pane.tabs.iter();

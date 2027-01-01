@@ -2,7 +2,10 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use organza::style::{Dimension, Display, LengthPercentage};
-use organza::{AccessValue, Color, Corners, El, NodeId, Role, ScrollMetrics, Slot, Ui, div, text};
+use organza::{
+    AccessValue, Color, Corners, El, NodeId, Point, PointerButton, Role, ScrollMetrics, Slot, Ui,
+    div, text,
+};
 use organza_files::SortKey;
 use oryn_words::{later, tr, translated};
 
@@ -11,8 +14,9 @@ use crate::details::Details;
 use crate::group::{Group, Groups};
 use crate::header::Look;
 use crate::kit::{Kit, SMALL, at, show};
+use crate::measures::Fact;
 use crate::message::Message;
-use crate::tiles::{DATE, GAP, SIZE, Tiles};
+use crate::tiles::{DATE, GAP, LENGTH, PIXELS, SIZE, Tiles};
 use crate::toolbar::{PathBar, Side};
 use crate::view::{FileView, Mode, sort_arrow};
 
@@ -22,6 +26,9 @@ pub(crate) enum Stand {
     Alone,
     Beside { right: bool, active: bool },
 }
+
+const NAME: f32 = 150.;
+const EDGES: f32 = 48.;
 
 const COLUMNS: [(&str, SortKey); 3] = [
     (later!("Name"), SortKey::Name),
@@ -51,7 +58,7 @@ struct Slots {
     group: [Slot; Group::ALL.len()],
     header: Slot,
     titles: [Slot; 3],
-    date: Slot,
+    facts: [Slot; Fact::ALL.len()],
     place: Slot,
     strip: Slot,
     grip: Grip,
@@ -103,21 +110,19 @@ impl Files {
                     .child(text(label).slot(slot).whitespace_nowrap());
                 match i {
                     0 => div().flex_1().min_w_0().flex_row().child(el),
-                    1 => div()
-                        .slot(&slots.date)
-                        .w(DATE[0])
-                        .flex_shrink_0()
-                        .flex_row()
-                        .child(el),
-                    _ => div()
-                        .w(SIZE)
-                        .flex_shrink_0()
-                        .flex_row()
-                        .justify_end()
-                        .child(el),
+                    1 => title(&slots.facts[0], DATE[0]).child(el),
+                    _ => title(&slots.facts[3], SIZE).justify_end().child(el),
                 }
             })
             .collect();
+        for (fact, slot, width) in [
+            (Fact::Length, &slots.facts[2], LENGTH),
+            (Fact::Pixels, &slots.facts[1], PIXELS),
+        ] {
+            let words = text(fact.label()).text_color(kit.colors.dim);
+            let el = title(slot, width).justify_end().hidden();
+            titles.insert(2, el.child(words.whitespace_nowrap()));
+        }
         let place = text(tr!("Where"))
             .text_color(kit.colors.dim)
             .flex_1()
@@ -134,6 +139,14 @@ impl Files {
             .pr(28.)
             .text_size(SMALL)
             .children(titles);
+        let (inbox, list) = (kit.inbox.clone(), here.clone());
+        let header = header.on_press(move |ui, _, press| {
+            let asks = press.button == PointerButton::Secondary;
+            if let Some(list) = list.get().filter(|_| asks) {
+                inbox.send(ui, Message::AskFacts(Some(press.pos)).in_pane(list));
+            }
+            asks
+        });
         let path = div()
             .slot(&slots.path)
             .h(34.)
@@ -211,7 +224,7 @@ impl Files {
         let side = beside.then_some(if right { Side::Right } else { Side::Left });
         self.path.stand(ui, side);
         let date = DATE[usize::from(beside)];
-        ui.set_style(at(&self.slots.date), |s| {
+        ui.set_style(at(&self.slots.facts[0]), |s| {
             s.size.width = Dimension::Length(date);
         });
         self.tiles.set_date(ui, date);
@@ -242,21 +255,43 @@ impl Files {
         });
     }
 
-    pub fn fit(&mut self, ui: &mut Ui, roomy: bool) {
-        self.tiles.fit(ui, roomy);
-        self.show_date_title(ui);
+    pub fn fit(&mut self, roomy: bool) {
+        self.tiles.fit(roomy);
     }
 
-    fn show_date_title(&self, ui: &mut Ui) {
-        let shown = self.tiles.has_dates();
-        show(ui, at(&self.slots.date), Display::Flex, shown);
+    pub fn has_titles(&self) -> bool {
+        self.tiles.layout() == Mode::List
+    }
+
+    pub fn titles_at(&self, ui: &Ui) -> Point {
+        let bounds = ui.bounds(at(&self.slots.header)).unwrap_or_default();
+        bounds.center()
+    }
+
+    pub fn fit_facts(&mut self, ui: &mut Ui, view: &FileView) {
+        let mut shown = view.facts;
+        if shown.has(Fact::Modified) && !self.tiles.has_dates() {
+            shown = shown.turned(Fact::Modified);
+        }
+        if self.has_titles() && (shown.has(Fact::Pixels) || shown.has(Fact::Length)) {
+            ui.layout();
+            let width = ui.layout_size(self.root()).unwrap_or_default().w;
+            let names = NAME * if self.tiles.has_places() { 2. } else { 1. };
+            shown = shown.fitting(width - names - EDGES, |fact| {
+                self.tiles.width_of(fact) + GAP
+            });
+        }
+        if self.tiles.show_facts(ui, shown) {
+            for (fact, slot) in Fact::ALL.into_iter().zip(&self.slots.facts) {
+                show(ui, at(slot), Display::Flex, shown.has(fact));
+            }
+        }
     }
 
     pub fn show_places(&mut self, ui: &mut Ui, view: &FileView, places: bool) {
         if self.tiles.has_places() != places {
             self.tiles.show_places(places);
             show(ui, at(&self.slots.place), Display::Block, places);
-            self.show_date_title(ui);
             self.restyle(ui, view);
         }
     }
@@ -438,4 +473,8 @@ fn groups_el(kit: &Kit, slots: &Slots, here: &Here) -> El {
         .text_size(SMALL)
         .children(buttons)
         .hidden()
+}
+
+fn title(slot: &Slot, width: f32) -> El {
+    div().slot(slot).w(width).flex_shrink_0().flex_row()
 }

@@ -3,6 +3,7 @@ use oryn_words::tr;
 
 use crate::folder::{Place, Travel, tag_at};
 use crate::kit::Kit;
+use crate::measures::{Fact, FactSet};
 use crate::message::Message;
 use crate::path_form::PathForm;
 use crate::saved::SavedAct;
@@ -244,6 +245,15 @@ fn tools(kit: &Kit, menu: Menu, state: &FolderState) -> Menu {
             Message::CountFolders,
         ))
         .item(item(tr!("Compare folders…"), Message::CompareFolders))
+}
+
+pub(crate) fn facts(kit: &Kit, shown: FactSet) -> Menu {
+    let turn = |fact: Fact| {
+        let item = item(kit, fact.label(), Message::TurnFact(fact));
+        item.checked_when(move |_| shown.has(fact))
+    };
+    let menu = Menu::new(tr!("Columns of the list"));
+    Fact::ALL.into_iter().map(turn).fold(menu, Menu::item)
 }
 
 pub(crate) fn place(kit: &Kit, path: String) -> Menu {

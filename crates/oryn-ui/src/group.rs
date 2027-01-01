@@ -150,7 +150,7 @@ impl Group {
         }
     }
 
-    fn of(name: &str, folder: bool) -> Option<Group> {
+    pub fn of(name: &str, folder: bool) -> Option<Group> {
         if folder {
             return Some(Group::Folders);
         }
