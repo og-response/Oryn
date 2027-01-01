@@ -393,7 +393,7 @@ fn many_files_get_names_by_a_rule_that_is_shown_first() {
     let Some(Work::Rename { folder, names }) = stage.window.next_work() else {
         panic!("no work");
     };
-    assert_eq!(folder, "/home");
+    assert_eq!(folder, "/home".into());
     assert_eq!(names[1], ("a.jpg".into(), "NEW Z-02.jpg".into()));
     assert_eq!((names.len(), dialog(&stage)), (3, None));
 }

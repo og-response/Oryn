@@ -34,7 +34,7 @@ fn answer(stage: &mut Stage, searches: &[(&str, Search)], trouble: Option<&str>)
     let place = |(name, _): &(&str, Search)| SidebarPlace {
         kind: PlaceKind::Search,
         label: name.to_string(),
-        path: format!("search:{name}"),
+        path: format!("search:{name}").into(),
         note: String::new(),
         room: None,
         pinned: false,

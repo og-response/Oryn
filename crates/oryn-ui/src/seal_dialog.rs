@@ -467,7 +467,10 @@ impl UnsealDialog {
             .child(trouble_line(kit, &trouble));
         let node = dialog::open(ui, kit, &words, (WIDTH, None), content, &bar);
         ui.focus(at(&phrase));
-        let first = files.paths().into_iter().next().unwrap_or_default();
+        let first = files
+            .paths()
+            .and_then(|paths| paths.into_iter().next())
+            .unwrap_or_default();
         let dialog = UnsealDialog {
             kit: kit.clone(),
             node,
@@ -563,7 +566,13 @@ impl Utility for UnsealDialog {
                 };
                 self.phase = Phase::Checks;
                 self.fill(ui, "");
-                let file = self.files.paths().remove(0);
+                let Some(file) = self
+                    .files
+                    .paths()
+                    .and_then(|paths| paths.into_iter().next())
+                else {
+                    return Then::Stay;
+                };
                 Then::Run(Job::TryKey { file, with })
             }
             Press::Browse(_) => choose_file(tr!("A file with a private key"), &self.folder),

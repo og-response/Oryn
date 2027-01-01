@@ -35,7 +35,7 @@ impl Pane {
 }
 
 fn set(open: &mut Open, folder: &str, state: Option<&Rc<GitState>>) -> bool {
-    let is_it = open.is_folder() && open.path() == folder;
+    let is_it = open.is_folder() && open.path().here() == Some(folder);
     if !is_it || open.git.as_ref() == state {
         return false;
     }

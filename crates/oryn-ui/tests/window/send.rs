@@ -63,7 +63,7 @@ fn choose(stage: &mut Stage, right: (&str, &str, &str)) -> u32 {
     else {
         panic!("it does not ask the system");
     };
-    assert_eq!((&title[..], &button[..], &start[..]), right);
+    assert_eq!((&title[..], &button[..], &start.to_string()[..]), right);
     ticket
 }
 

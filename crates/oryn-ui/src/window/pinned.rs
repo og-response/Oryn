@@ -4,6 +4,7 @@ use oryn_words::tr;
 use super::Window;
 use super::pane::Pane;
 use crate::folder::{Place, Tab};
+use crate::location::Location;
 use crate::menus;
 use crate::tab_act::TabAct;
 use crate::work::Work;
@@ -42,10 +43,14 @@ impl Window {
             return false;
         };
         match act {
-            TabAct::Pin => tab.pin.is_none() && tab.open.takes_files(),
+            TabAct::Pin => {
+                let is_here = tab.open.path().here().is_some();
+                tab.pin.is_none() && tab.open.takes_files() && is_here
+            }
             TabAct::Unpin => tab.pin.is_some(),
-            TabAct::GoHome => (tab.pin.as_ref())
-                .is_some_and(|home| tab.path().is_some_and(|path| path != home) || tab.leaves()),
+            TabAct::GoHome => (tab.pin.as_ref()).is_some_and(|home| {
+                tab.path().is_some_and(|path| path.here() != Some(home)) || tab.leaves()
+            }),
             TabAct::CloseOthers | TabAct::CloseRight => {
                 (0..pane.tabs.len()).any(|other| pane.goes(other, index, act))
             }
@@ -70,7 +75,7 @@ impl Window {
             TabAct::GoHome => {
                 self.bring_to_front(ui, index);
                 if let Some(home) = self.pane.tab().pin.clone() {
-                    self.go_to(ui, Place::At(home));
+                    self.go_to(ui, Place::At(home.into()));
                 }
             }
             TabAct::CloseOthers | TabAct::CloseRight => {
@@ -145,15 +150,17 @@ impl Pane {
         if tab.pin.take().is_some() {
             return self.move_tab(index, pinned - 1);
         }
-        tab.pin = Some(tab.open.path().into());
-        self.move_tab(index, pinned);
+        tab.pin = tab.open.path().here().map(String::from);
+        if tab.pin.is_some() {
+            self.move_tab(index, pinned);
+        }
     }
 
     pub fn bring_pins(&mut self, homes: Vec<String>) {
         for home in homes {
             let to = self.pinned();
             let open = &self.tabs[self.current];
-            if open.pin.is_none() && open.path() == Some(&home) {
+            if open.pin.is_none() && open.path().and_then(Location::here) == Some(&home) {
                 self.tabs[self.current].pin = Some(home);
                 self.move_tab(self.current, to);
             } else {

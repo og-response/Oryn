@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use oryn_words::tr;
 
+use crate::location::Location;
 use crate::names::split;
 use crate::system::WINDOWS;
 
@@ -22,23 +23,23 @@ impl PathForm {
         self != PathForm::Slashes || WINDOWS
     }
 
-    pub(crate) fn all(self, files: &[(PathBuf, bool)], other: Option<&Path>) -> String {
+    pub(crate) fn all(self, files: &[(Location, bool)], other: Option<&Location>) -> String {
         let texts = files.iter().map(|(file, folder)| {
-            let whole = file.to_string_lossy();
-            let name = file
-                .file_name()
-                .map_or(whole.clone(), |n| n.to_string_lossy());
+            let (whole, name) = (file.to_string(), file.name());
+            let path = file.here().map(Path::new);
             match self {
-                PathForm::Whole => whole.into(),
-                PathForm::Name => name.into(),
+                PathForm::Whole => whole,
+                PathForm::Name => name,
                 PathForm::Stem => split(&name, *folder).0.into(),
-                PathForm::Folder => file.parent().unwrap_or(file).to_string_lossy().into(),
+                PathForm::Folder => file.above().unwrap_or(file.clone()).to_string(),
                 PathForm::Quoted => quoted(&whole, WINDOWS),
+                // The path of a server is an address with slashes already.
+                PathForm::Url | PathForm::Slashes if path.is_none() => whole.replace(' ', "%20"),
                 PathForm::Url => url(&whole, WINDOWS),
                 PathForm::Slashes => slashes(&whole, WINDOWS),
                 PathForm::FromOther => other
-                    .and_then(|other| from(other, file))
-                    .map_or(whole.into(), |path| path.to_string_lossy().into()),
+                    .and_then(|other| from(Path::new(other.here()?), path?))
+                    .map_or(whole, |path| path.to_string_lossy().into()),
             }
         });
         let mut texts: Vec<String> = texts.collect();
@@ -111,6 +112,7 @@ fn from(other: &Path, file: &Path) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::location::tests::far;
 
     #[test]
     fn a_quoted_path_is_one_word_that_runs_nothing() {
@@ -162,9 +164,26 @@ mod tests {
         }
         let one = &files[..1];
         assert_eq!(
-            PathForm::FromOther.all(one, Some("/b".as_ref())),
+            PathForm::FromOther.all(one, Some(&"/b".into())),
             "../a/x.tar.gz".replace('/', std::path::MAIN_SEPARATOR_STR)
         );
         assert_eq!(PathForm::FromOther.all(one, None), "/a/x.tar.gz");
+    }
+
+    #[test]
+    fn what_is_on_a_server_is_copied_as_its_address() {
+        let files = [(far("/srv/a b.txt"), false)];
+        for (form, right) in [
+            (PathForm::Whole, "sftp://me@box/srv/a b.txt"),
+            (PathForm::Name, "a b.txt"),
+            (PathForm::Stem, "a b"),
+            (PathForm::Folder, "sftp://me@box/srv"),
+            (PathForm::Url, "sftp://me@box/srv/a%20b.txt"),
+            (PathForm::FromOther, "sftp://me@box/srv/a b.txt"),
+        ] {
+            assert_eq!(form.all(&files, Some(&"/srv".into())), right, "{form:?}");
+        }
+        let here = [("/srv/a".into(), false)];
+        assert_eq!(PathForm::FromOther.all(&here, Some(&far("/srv"))), "/srv/a");
     }
 }

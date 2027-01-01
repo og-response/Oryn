@@ -163,7 +163,7 @@ impl Utility for RecentDialog {
         match press {
             Press::Open(row) => match file(&row) {
                 Some((folder, name)) => Then::Close(Some(Work::Open(Selected {
-                    folder: folder.to_string_lossy().into(),
+                    folder: folder.as_path().into(),
                     names: vec![name],
                 }))),
                 None => Then::Stay,

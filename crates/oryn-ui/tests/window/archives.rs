@@ -1,5 +1,5 @@
 use organza::{AccessValue, EditCommand, PointerButton, Role};
-use oryn_ui::{Folder, Format, Level, Mode, Packing, Place, Selected, Work};
+use oryn_ui::{Folder, Format, Level, Location, Mode, Packing, Place, Selected, Work};
 
 use crate::drag::{OUTSIDE, asked, drag, label, let_go, put};
 
@@ -159,7 +159,9 @@ fn files_of_several_folders_are_not_put_into_one_archive() {
     let request = stage.window.next_list().expect("the list of the tag");
     let names = ["a.txt", "b.txt"].map(String::from);
     let listed = Folder {
-        parents: vec!["/home/Work".into(), "/home/Photos".into()],
+        parents: ["/home/Work", "/home/Photos"]
+            .map(|path| Location::from(path).into())
+            .into(),
         ..folder("tag:Red", &names)
     };
     stage
@@ -178,8 +180,8 @@ fn files_of_several_folders_are_not_put_into_one_archive() {
         panic!("no work");
     };
     assert_eq!(
-        (&files.folder[..], &files.names[..]),
-        ("/home/Photos", &["b.txt".into()][..])
+        (files.folder, &files.names[..]),
+        ("/home/Photos".into(), &["b.txt".into()][..])
     );
 }
 
@@ -227,7 +229,10 @@ fn files_in_an_archive_open_and_one_in_it_opens_as_a_file() {
     stage.click("x.txt");
     stage.key("f3");
     let read = stage.window.next_read().expect("the file is read");
-    assert_eq!((&read.folder[..], &read.file[..]), ("/home/a.zip", "x.txt"));
+    assert_eq!(
+        (read.folder, &read.file[..]),
+        ("/home/a.zip".into(), "x.txt")
+    );
 }
 
 #[test]

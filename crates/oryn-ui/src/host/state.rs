@@ -240,8 +240,8 @@ mod tests {
             other: None,
             own: FolderViews::default(),
         };
-        state.own.set("/tmp/a = b/Ёлка\r", Look::of(&files));
-        state.own.set("/", Look::of(&FileView::default()));
+        state.own.set(&"/tmp/a = b/Ёлка\r".into(), Look::of(&files));
+        state.own.set(&"/".into(), Look::of(&FileView::default()));
         assert_eq!(State::read(&state.write()), state);
         for (shown, right) in [(true, false), (false, true)] {
             state.other = Some(OtherPane {

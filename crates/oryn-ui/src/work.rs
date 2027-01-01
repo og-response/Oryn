@@ -4,9 +4,12 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use oryn_words::later;
+
 use crate::date::Moment;
 use crate::folder::Place;
 use crate::format::items;
+use crate::location::Location;
 use crate::pack::Packing;
 use crate::programs::{OwnCommand, RunAt};
 use crate::remake::Remake;
@@ -19,25 +22,24 @@ use crate::shortcuts::ShortcutChange;
 use crate::tags::Tag;
 use crate::utility::{Bring, Rewrite, Spares, Sum, Thrown};
 
+const UNKNOWN: &str = later!("Nothing was done, as the folder is not known");
+/// The words for what works only with files of this computer so far.
+pub(crate) const ON_SERVER: &str =
+    later!("Nothing was done, as this does not work on a server yet");
+
 /// Files and folders of one folder, by their names. Those of more than one have
 /// no `folder`, and their whole paths for names.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Selected {
-    pub folder: String,
+    pub folder: Location,
     pub names: Vec<String>,
 }
 
 impl Selected {
-    pub(crate) fn paths(&self) -> Vec<PathBuf> {
-        let folder = Path::new(&self.folder);
-        self.names.iter().map(|name| folder.join(name)).collect()
-    }
-
-    /// Whether the paths of all are whole.
-    fn is_whole(&self) -> bool {
-        let whole = |path: &String| Path::new(path).is_absolute();
-        let of_many = self.folder.is_empty() && !self.names.is_empty();
-        whole(&self.folder) || of_many && self.names.iter().all(whole)
+    /// The paths of the files, if they are on this computer.
+    pub(crate) fn paths(&self) -> Option<Vec<PathBuf>> {
+        let folder = self.folder.local()?;
+        Some(self.names.iter().map(|name| folder.join(name)).collect())
     }
 
     /// The name of a single one, or how many there are.
@@ -83,7 +85,7 @@ pub enum Work {
     },
     /// Put the files that were copied into this folder, or move them there.
     Paste {
-        folder: String,
+        folder: Location,
         moves: bool,
     },
     /// Copy or move files that were dragged to a folder.
@@ -110,7 +112,7 @@ pub enum Work {
         ticket: u32,
         title: String,
         button: String,
-        start: String,
+        start: Location,
     },
     ChooseFile {
         ticket: u32,
@@ -183,7 +185,7 @@ pub enum Work {
     },
     /// Make a folder.
     NewFolder {
-        folder: String,
+        folder: Location,
         name: String,
     },
     Link(Selected),
@@ -192,7 +194,7 @@ pub enum Work {
         link: PathBuf,
     },
     NewFile {
-        folder: String,
+        folder: Location,
         name: String,
     },
     Gather {
@@ -201,7 +203,7 @@ pub enum Work {
     },
     /// Give files of a folder other names: each old one with its new one.
     Rename {
-        folder: String,
+        folder: Location,
         names: Vec<(String, String)>,
     },
     Extract(Selected),
@@ -235,7 +237,7 @@ pub enum Work {
     Sync(Vec<Bring>),
     Rewrite(Vec<Rewrite>),
     KeepSums {
-        folder: String,
+        folder: Location,
         name: String,
         sums: Vec<Sum>,
     },
@@ -297,56 +299,76 @@ pub enum Work {
 }
 
 impl Work {
-    /// Whether the paths of all files and folders in it are whole. The others
-    /// would start in the folder that Oryn runs in.
-    pub(crate) fn is_whole(&self) -> bool {
-        let whole = |folder: &str| Path::new(folder).is_absolute();
+    /// Says why it cannot be done, if a file or a folder in it is on a server, or
+    /// has a path that is not whole and would start in the folder that Oryn runs in.
+    pub(crate) fn trouble(&self) -> Option<&'static str> {
+        let on_server = |location: &Location| location.here().is_none().then_some(ON_SERVER);
+        let unknown = |whole: bool| (!whole).then_some(UNKNOWN);
+        let trouble = |location: &Location| {
+            let whole = location.local().is_some_and(|path| path.is_absolute());
+            on_server(location).or(unknown(whole))
+        };
+        let are_whole = |files: &[PathBuf]| files.iter().all(|file| file.is_absolute());
+        let of_many = |folder: &Location, names: &[String]| {
+            let whole = |path: &String| Path::new(path).is_absolute();
+            folder.is_nowhere() && !names.is_empty() && names.iter().all(whole)
+        };
+        let of = |files: &Selected| match of_many(&files.folder, &files.names) {
+            true => None,
+            false => trouble(&files.folder),
+        };
         match self {
-            Work::Open(files) | Work::Trash(files) | Work::Delete(files) => files.is_whole(),
-            Work::Extract(files) | Work::Compress { files, .. } => files.is_whole(),
-            Work::Encrypt { files, .. } | Work::Decrypt { files, .. } => files.is_whole(),
-            Work::Permit { files, .. } | Work::Remake { files, .. } => files.is_whole(),
-            Work::Copy { files, .. } | Work::Tag { files, .. } => files.is_whole(),
-            Work::Link(files) | Work::SetDate { files, .. } => files.is_whole(),
-            Work::FindTarget { link, .. } => link.is_absolute(),
-            Work::PasteAsFile(folder) => folder.is_absolute(),
-            Work::CopyContents(files) => files.iter().all(|file| file.is_absolute()),
-            Work::Gather { files, .. } => files.is_whole(),
-            Work::Send { files, to, .. } => files.is_whole() && to.is_absolute(),
-            Work::Put { files, to, .. } => {
-                files.iter().all(|file| file.is_absolute()) && to.path().is_absolute()
-            }
-            Work::Split { file, .. } | Work::Join(file) => file.is_absolute(),
-            Work::Compare(files) => files.iter().all(|file| file.path().is_absolute()),
+            Work::Open(files) | Work::Trash(files) | Work::Delete(files) => of(files),
+            Work::Extract(files) | Work::Compress { files, .. } => of(files),
+            Work::Encrypt { files, .. } | Work::Decrypt { files, .. } => of(files),
+            Work::Permit { files, .. } | Work::Remake { files, .. } => of(files),
+            Work::Copy { files, .. } | Work::Tag { files, .. } => of(files),
+            Work::Link(files) | Work::SetDate { files, .. } => of(files),
+            Work::Gather { files, .. } => of(files),
+            Work::Send { files, to, .. } => of(files).or(unknown(to.is_absolute())),
+            Work::Put { files, to, .. } => trouble(&to.location()).or(unknown(are_whole(files))),
+            Work::CopyContents(files)
+            | Work::OpenWith { files, .. }
+            | Work::OpenInEditor(files) => unknown(are_whole(files)),
+            Work::PasteAsFile(path)
+            | Work::FindTarget { link: path, .. }
+            | Work::Split { file: path, .. }
+            | Work::Join(path) => unknown(path.is_absolute()),
+            Work::Compare(files) => files.iter().find_map(|file| trouble(&file.location())),
             Work::TrashSpares(spares) => {
                 let mut paths = spares.iter().flat_map(Spares::paths);
-                paths.all(|path| path.is_absolute())
+                unknown(paths.all(|path| path.is_absolute()))
             }
-            Work::Sync(all) => all.iter().all(|sync| {
+            Work::Sync(all) => unknown(all.iter().all(|sync| {
                 let from = sync.from.as_ref().map(|half| &half.path);
                 sync.to.is_absolute() && from.is_none_or(|from| from.is_absolute())
-            }),
-            Work::Restore(items) | Work::Purge(items) => items.iter().all(|item| {
+            })),
+            Work::Restore(items) | Work::Purge(items) => unknown(items.iter().all(|item| {
                 let place = item.place.as_ref();
                 item.path.is_absolute() && place.is_none_or(|place| place.is_absolute())
-            }),
-            Work::Rewrite(all) => all.iter().all(|file| file.path.is_absolute()),
+            })),
+            Work::Rewrite(all) => unknown(all.iter().all(|file| file.path.is_absolute())),
             Work::KeepSums { folder, .. }
             | Work::Paste { folder, .. }
             | Work::NewFolder { folder, .. }
-            | Work::NewFile { folder, .. } => whole(folder),
+            | Work::NewFile { folder, .. } => trouble(folder),
             Work::Rename { folder, names } => {
-                let mut both = names.iter().flat_map(|(old, new)| [old, new]);
-                whole(folder) || folder.is_empty() && both.all(|path| whole(path))
+                let both = names.iter().flat_map(|(old, new)| [old, new]);
+                let both: Vec<String> = both.cloned().collect();
+                match of_many(folder, &both) {
+                    true => None,
+                    false => trouble(folder),
+                }
             }
+            Work::Pin { folder, .. } => on_server(&folder.location()),
+            Work::Search { search, .. } => on_server(&search.folder),
+            Work::PutSearch { search, .. } => on_server(&search.search.folder),
             Work::FindFolder { .. }
             | Work::ChooseFolder { .. }
             | Work::ChooseFile { .. }
-            | Work::Search { .. }
             | Work::FindComparers
             | Work::Undo(_)
             | Work::Redo
-            | Work::Pin { .. }
             | Work::Set(_)
             | Work::Stop
             | Work::Pause(_)
@@ -363,16 +385,12 @@ impl Work {
             | Work::SetKeys(_)
             | Work::PutCommand { .. }
             | Work::DropCommand(_)
-            | Work::PutSearch { .. }
             | Work::DropSearch(_)
             | Work::PutTag { .. }
             | Work::DropTag(_)
-            | Work::StopRun(_) => true,
-            Work::OpenWith { files, .. } | Work::OpenInEditor(files) => {
-                files.iter().all(|file| file.is_absolute())
-            }
-            Work::Again(again) => again.to.is_absolute(),
-            Work::Run { at, .. } => at.folder.is_absolute(),
+            | Work::StopRun(_) => None,
+            Work::Again(again) => unknown(again.to.is_absolute()),
+            Work::Run { at, .. } => unknown(at.folder.is_absolute()),
         }
     }
 }
@@ -534,7 +552,7 @@ mod tests {
                 folder: folder.into(),
                 names: names.iter().map(|name| name.to_string()).collect(),
             };
-            Work::Trash(files).is_whole()
+            Work::Trash(files).trouble().is_none()
         };
         let [a, b] = ["a", "b"].map(|name| format!("{root}{name}"));
         assert!(whole(root, &["a"]) && whole("", &[&a, &b]));

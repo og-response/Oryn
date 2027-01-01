@@ -16,12 +16,12 @@ pub fn look_again(asked: LookAgain) -> Vec<FoundHit> {
         ..
     } = asked;
     let ways = Ways::new(&went);
-    let root = PathBuf::from(folded(&folder));
+    let root = PathBuf::from(folded(folder.here().unwrap_or_default()));
     let mut seen = HashSet::new();
     let look = |found: FoundHit| {
         let was_there = found.there;
         let (mut now, moved) = ways.follow(found);
-        let parent = PathBuf::from(folded(&now.hit.parent));
+        let parent = PathBuf::from(folded(now.hit.parent.here().unwrap_or_default()));
         let is_below = if here {
             parent == root
         } else {
@@ -58,7 +58,9 @@ impl<'a> Ways<'a> {
         if self.went.is_empty() {
             return (found, false);
         }
-        let start = Path::new(&found.hit.parent).join(&found.hit.name);
+        let Some(start) = path_of(&found.hit) else {
+            return (found, false);
+        };
         let (mut path, mut after) = (start.clone(), 0);
         while let Some(index) = self.next(&path, after) {
             let way = &self.went[index];
@@ -72,7 +74,7 @@ impl<'a> Ways<'a> {
         let moved = path != start;
         if moved && let (Some(parent), Some(name)) = (path.parent(), path.file_name()) {
             let name = name.to_string_lossy().into_owned();
-            found.hit.parent = parent.to_string_lossy().into();
+            found.hit.parent = parent.into();
             let was_dotted = found.hit.name.starts_with('.');
             found.hit.hidden = name.starts_with('.') || found.hit.hidden && !was_dotted;
             found.hit.name = name;
@@ -81,8 +83,14 @@ impl<'a> Ways<'a> {
     }
 }
 
+fn path_of(hit: &Hit) -> Option<PathBuf> {
+    Some(hit.parent.local()?.join(&hit.name))
+}
+
 fn read(hit: &mut Hit) -> bool {
-    let path = Path::new(&hit.parent).join(&hit.name);
+    let Some(path) = path_of(hit) else {
+        return false;
+    };
     let facts = match fs::symlink_metadata(&path) {
         Ok(facts) => facts,
         Err(error) => {

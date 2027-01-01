@@ -7,8 +7,9 @@ use oryn_words::tr;
 
 use super::Window;
 use crate::dialog;
-use crate::folder::{Place, Travel, tag_at};
+use crate::folder::{Place, Travel};
 use crate::kit::at;
+use crate::location::Location;
 use crate::message::Message;
 use crate::path::PathField;
 use crate::work::{FoundPath, Work};
@@ -70,9 +71,10 @@ impl Window {
         }
         let before = ui.focused();
         let path = self.pane.tab().path();
-        let start = path.filter(|path| tag_at(path).is_none());
-        let start = start.unwrap_or_default();
-        let field = PathField::new(start.into());
+        let start = path
+            .filter(|path| path.tag().is_none())
+            .map(Location::to_string);
+        let field = PathField::new(start.unwrap_or_default());
         let bar = self.path_bar();
         bar.type_path(ui, &field.slot, field.start());
         field.select(ui);
@@ -176,7 +178,7 @@ impl Window {
             return;
         }
         let path = typed.field.path(ui);
-        if !path.is_empty() && path == self.pane.open().path() {
+        if !path.is_empty() && Some(&path[..]) == self.pane.open().path().here() {
             // It is open, and stays so.
             self.close_path(ui);
             if self.pane.tab().leaves() {
@@ -214,7 +216,7 @@ impl Window {
     }
 
     pub(super) fn open_found(&mut self, ui: &mut Ui, found: &FoundPath) {
-        let folder = found.folder.to_string_lossy().into_owned();
+        let folder = Location::from(found.folder.as_path());
         if self.pane.open().is_results() {
             return self.open_beside_results(ui, Place::At(folder), found.file.clone());
         }

@@ -8,10 +8,11 @@ use super::jobs::{IN_ARCHIVE, can_change};
 use super::pane::Pick;
 use super::{Window, folder_at};
 use crate::carry::{Goal, Hold};
-use crate::folder::{Place, tag_at};
+use crate::folder::Place;
+use crate::location::Location;
 use crate::spring::Hover;
 use crate::view::Mode;
-use crate::work::Work;
+use crate::work::{ON_SERVER, Work};
 
 #[derive(Default)]
 pub(super) struct Carry {
@@ -109,7 +110,11 @@ impl Window {
             self.jobs.tell(translated(IN_ARCHIVE).into());
             return self.show_status(ui);
         }
-        ui.drag_files_out(hold.files.paths());
+        let Some(files) = hold.files.paths() else {
+            self.jobs.tell(translated(ON_SERVER).into());
+            return self.show_status(ui);
+        };
+        ui.drag_files_out(files);
     }
 
     pub(super) fn carry_over(&mut self, goal: Option<Goal>) {
@@ -118,10 +123,12 @@ impl Window {
 
     pub(super) fn put_down(&mut self, goal: &Goal, moves: bool) {
         let taker = self.taker(goal, true);
-        if let (Some(to), Some(hold)) = (taker, self.carry.hold.take()) {
+        if let (Some(to), Some(hold)) = (taker, self.carry.hold.take())
+            && let Some(files) = hold.files.paths()
+        {
             let moves = moves && !hold.packed;
             self.jobs.ask(Work::Put {
-                files: hold.files.paths(),
+                files,
                 to: to.place,
                 moves,
             });
@@ -142,7 +149,10 @@ impl Window {
         }
     }
 
-    fn is_packed(&self, path: &str) -> bool {
+    fn is_packed(&self, location: &Location) -> bool {
+        let Some(path) = location.here() else {
+            return false;
+        };
         let archives = self.panes().filter_map(|pane| pane.open().archive.as_ref());
         let mut archives = archives.map(Path::new);
         archives.any(|archive| Path::new(path).starts_with(archive))
@@ -150,7 +160,7 @@ impl Window {
 
     fn taker(&self, goal: &Goal, own: bool) -> Option<Taker> {
         let taker = match goal {
-            Goal::Folder { path, .. } if tag_at(path).is_some() || self.is_packed(path) => {
+            Goal::Folder { path, .. } if path.tag().is_some() || self.is_packed(path) => {
                 return None;
             }
             Goal::Folder {
@@ -188,21 +198,21 @@ impl Window {
                             Mode::Columns => tiles.root(),
                             Mode::List | Mode::Grid => pane.files.root(),
                         },
-                        place: Place::At(open.path().into()),
+                        place: Place::At(open.path().clone()),
                         label: open.label().into(),
                     },
                 }
             }
         };
         let hold = self.carry.hold.as_ref();
-        let stays = own && hold.is_none_or(|hold| hold.stays_in(&taker.place.path()));
+        let stays = own && hold.is_none_or(|hold| hold.stays_in(&taker.place.location()));
         (!stays).then_some(taker)
     }
 
     fn spring_open(&mut self, ui: &mut Ui, own: bool, now: Instant) {
         let goal = self.carry.over.as_ref();
         let opens = goal.and_then(|goal| self.opens_at(ui, goal, own));
-        let path = opens.as_ref().map(|(_, place)| place.path());
+        let path = opens.as_ref().map(|(_, place)| place.location());
         let due = self.carry.hover.is_due(path, self.settings.spring, now);
         if let Some(next) = self.carry.hover.next() {
             ui.wake_at(next);
@@ -218,7 +228,7 @@ impl Window {
 
     fn opens_at(&self, ui: &Ui, goal: &Goal, own: bool) -> Option<(NodeId, Place)> {
         let folder = self.taker(goal, false)?;
-        let path = folder.place.path();
+        let path = folder.place.location();
         let hold = self.carry.hold.as_ref();
         if folder.node != goal.node() || own && hold.is_none_or(|h| h.has(&path)) {
             return None;
@@ -232,7 +242,7 @@ impl Window {
             }
         };
         let mut shelves = self.panes().filter_map(|pane| pane.shelf(list));
-        let is_open = shelves.any(|(open, _)| Path::new(open.path()) == path);
+        let is_open = shelves.any(|(open, _)| open.path().is_same(&path));
         (!is_open).then_some((list, folder.place))
     }
 

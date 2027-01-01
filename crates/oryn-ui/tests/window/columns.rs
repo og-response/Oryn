@@ -1,4 +1,5 @@
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 use organza::{AccessNode, Point, PointerButton, Rect, Role, point, size};
@@ -397,8 +398,8 @@ fn the_menu_works_on_the_files_of_its_own_column() {
     match stage.window.next_work() {
         Some(Work::Trash(files)) => {
             assert_eq!(
-                (&files.folder[..], files.names),
-                ("/home", vec!["b.txt".to_string()])
+                (files.folder, files.names),
+                ("/home".into(), vec!["b.txt".to_string()])
             );
         }
         other => panic!("{other:?}"),
@@ -624,7 +625,9 @@ fn files_of_many_folders_are_a_list() {
         path: "tag:Red".into(),
     }];
     let listed = Folder {
-        parents: vec!["/home".into(), "/home/Work".into()],
+        parents: ["/home", "/home/Work"]
+            .map(|path| Arc::new(path.into()))
+            .to_vec(),
         trail,
         ..folder("/", &["Photos/".into(), "notes.txt".into()])
     };

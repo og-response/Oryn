@@ -46,7 +46,8 @@ pub(crate) struct ShelfDialog {
     kit: Kit,
     node: NodeId,
     shelf: Shelf,
-    to: Option<(String, String)>,
+    /// What the folder to put them into is called and where it is, or why there is none.
+    to: Result<(String, PathBuf), &'static str>,
     items: Vec<Item>,
     looked: bool,
     summary: Slot,
@@ -60,7 +61,7 @@ impl ShelfDialog {
         ui: &mut Ui,
         kit: &Kit,
         shelf: Shelf,
-        to: Option<(String, String)>,
+        to: Result<(String, PathBuf), &'static str>,
     ) -> (ShelfDialog, Job) {
         let [summary, clear, body] = <[Slot; 3]>::default();
         let moves = Message::InUtility(Press::Bring);
@@ -131,11 +132,11 @@ impl ShelfDialog {
         enable(ui, at(&self.clear), all > 0);
         let note = match &self.to {
             _ if all == 0 => tr!("Put files here with Add to the shelf in their menu").into(),
-            None => tr!("Open a folder first, to put them there").into(),
-            Some(_) if !self.looked => String::new(),
-            Some((label, _)) => tr!("They go to “{folder}”", folder = label),
+            Err(why) => (*why).into(),
+            Ok(_) if !self.looked => String::new(),
+            Ok((label, _)) => tr!("They go to “{folder}”", folder = label),
         };
-        let can = there > 0 && self.to.is_some();
+        let can = there > 0 && self.to.is_ok();
         self.bar
             .show(ui, &self.kit, tr!("Copy here"), can, &note, false);
         self.bar.offer_other(ui, can);
@@ -143,13 +144,16 @@ impl ShelfDialog {
 
     fn bring(&self, moves: bool) -> Then {
         let files = self.there();
-        let Some((_, to)) = self.to.as_ref().filter(|_| !files.is_empty()) else {
+        let Ok((_, to)) = &self.to else {
             return Then::Stay;
         };
-        if moves {
-            self.shelf.let_go(&files, Path::new(to));
+        if files.is_empty() {
+            return Then::Stay;
         }
-        let to = Place::At(to.clone());
+        if moves {
+            self.shelf.let_go(&files, to);
+        }
+        let to = Place::At(to.as_path().into());
         Then::Close(Some(Work::Put { files, to, moves }))
     }
 }
@@ -198,7 +202,7 @@ impl Utility for ShelfDialog {
                         name: None,
                     },
                     Some(false) => Then::Close(Some(Work::Open(Selected {
-                        folder: folder.to_string_lossy().into(),
+                        folder: folder.into(),
                         names: vec![name.to_string_lossy().into()],
                     }))),
                     None => Then::Stay,

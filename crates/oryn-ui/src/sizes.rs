@@ -1,4 +1,4 @@
-use std::path::Path;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -77,7 +77,7 @@ impl Sizes {
         &mut self,
         ticket: &mut u32,
         always: bool,
-        (folder, entries, hidden): (&str, &Listing, bool),
+        (folder, entries, hidden): (&PathBuf, &Listing, bool),
     ) -> Option<JobRequest> {
         let wanted = self.wanted || (always && !self.halted);
         if !wanted || self.looked || self.is_counting() {
@@ -91,7 +91,7 @@ impl Sizes {
             if size.state == State::Due && (hidden || !entry.hidden) {
                 size.state = State::Counting;
                 asked.push(Some(i as u32));
-                paths.push(Path::new(folder).join(entry.name));
+                paths.push(folder.join(entry.name));
             }
         }
         if paths.is_empty() {

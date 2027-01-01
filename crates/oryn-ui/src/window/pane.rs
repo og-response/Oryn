@@ -14,6 +14,7 @@ use crate::files::{Files, Stand};
 use crate::folder::{Arrival, Folder, Moves, Open, Place, Tab, Travel};
 use crate::folder_views::{FolderViews, Look};
 use crate::group::{Group, Groups};
+use crate::location::{Location, NOWHERE};
 use crate::measures::Fact;
 use crate::message::Step;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
@@ -90,8 +91,8 @@ impl Pane {
         self.common
     }
 
-    fn view_at(&self, path: &str) -> FileView {
-        let own = self.views.of(path).filter(|_| !path.is_empty());
+    fn view_at(&self, path: &Location) -> FileView {
+        let own = self.views.of(path).filter(|_| !path.is_nowhere());
         own.map_or(self.common, |look| {
             let view = look.on(self.common);
             FileView {
@@ -177,7 +178,7 @@ impl Pane {
         }
         let in_view = self.shown && index == self.current;
         let path = folder.as_ref().ok().and_then(|folder| folder.trail.last());
-        let view = self.view_at(path.map_or("", |crumb| &crumb.path));
+        let view = self.view_at(path.map_or(&NOWHERE, |crumb| &crumb.path));
         let tab = &mut self.tabs[index];
         let offset = if in_view {
             self.files.tiles.offset(ui)
@@ -281,10 +282,11 @@ impl Pane {
 
     /// Something changed in the folder at `path`.
     pub fn changed(&mut self, path: &str) {
-        for tab in self.tabs.iter_mut().filter(|tab| tab.open.is_of(path)) {
+        let path = path.into();
+        for tab in self.tabs.iter_mut().filter(|tab| tab.open.is_of(&path)) {
             tab.went_stale();
         }
-        self.columns.changed(path);
+        self.columns.changed(&path);
     }
 
     /// Other files may have the tags whose files are listed.
@@ -464,8 +466,8 @@ impl Pane {
         }
         let (wanted, near) = (self.files.tiles.facts(), self.files.tiles.near(open));
         let due = open.measures.due(wanted, near, &open.entries);
-        let path = |&entry: &u32| open.place_of(entry).path();
-        let paths: Vec<PathBuf> = due.iter().map(path).collect();
+        let path = |&entry: &u32| open.place_of(entry).location().local();
+        let paths: Vec<PathBuf> = due.iter().map(path).collect::<Option<_>>()?;
         (!due.is_empty()).then(|| open.measures.begin(ticket, due, paths))
     }
 

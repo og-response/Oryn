@@ -71,7 +71,8 @@ impl Tags {
         if self.files.is_empty() {
             return &[];
         }
-        let tags = self.files.get(&*file.path().to_string_lossy());
+        // A file on a server has none, whatever file has the same path here.
+        let tags = file.location().here().and_then(|path| self.files.get(path));
         tags.map_or(&[], Vec::as_slice)
     }
 
@@ -263,6 +264,7 @@ impl TagsPanel {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::location::tests::far;
 
     #[test]
     fn a_file_has_its_tags_in_their_order_without_those_that_are_not_known() {
@@ -274,13 +276,19 @@ mod tests {
             parent: "/home".into(),
             name: "a".into(),
         };
-        let key = path.path().to_string_lossy().into_owned();
+        let key = path.location().to_string();
         let names = ["Blue", "Gone", "Red", "Blue"].map(String::from);
         let files = [(&key[..], &names[..]), ("/home/b", &names[1..2])];
         let tags = Tags::new(vec![tag("Red"), tag("Blue")], files);
         assert_eq!(tags.of(&path), [&tag("Blue"), &tag("Red")]);
         assert_eq!(tags.of(&Place::At("/home/b".into())), Vec::<&Tag>::new());
         assert_eq!(tags.files.len(), 1);
+        let there = Place::Inside {
+            parent: far("/home"),
+            name: "a".into(),
+        };
+        assert_eq!(tags.of(&there), Vec::<&Tag>::new());
+        assert_eq!(tags.ticked([there].into_iter()), [Ticked::No, Ticked::No]);
     }
 
     #[test]

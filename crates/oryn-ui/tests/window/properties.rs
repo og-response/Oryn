@@ -173,7 +173,7 @@ fn with_a_link() -> Stage {
 fn a_file_shows_what_the_listing_knows_and_then_what_the_host_finds() {
     let mut stage = Stage::new(Mode::List);
     let asked = stage.properties(&["a.jpg"]);
-    assert_eq!(asked.files.folder, "/home");
+    assert_eq!(asked.files.folder, "/home".into());
     assert_eq!(asked.files.names, ["a.jpg"]);
     assert_eq!(stage.dialog().as_deref(), Some("Properties of a.jpg"));
     assert_eq!(stage.fact("Size").as_deref(), Some("4 KB (4,000 bytes)"));

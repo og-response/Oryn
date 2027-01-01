@@ -6,7 +6,7 @@ use crate::{FoundHit, Hit, LookAgain, Went};
 fn hit(room: &Room, path: &str) -> FoundHit {
     let path = room.at(path);
     FoundHit::new(Hit {
-        parent: path.parent().expect("it").to_string_lossy().into(),
+        parent: path.parent().expect("it").into(),
         name: path.file_name().expect("it").to_string_lossy().into_owned(),
         ..Hit::default()
     })
@@ -15,7 +15,7 @@ fn hit(room: &Room, path: &str) -> FoundHit {
 fn look(room: &Room, found: &[FoundHit], went: Vec<Went>) -> Vec<FoundHit> {
     look_again(LookAgain {
         ticket: 1,
-        folder: room.at("In").to_string_lossy().into_owned(),
+        folder: room.at("In").into(),
         here: false,
         found: found.to_vec(),
         went,
@@ -25,7 +25,8 @@ fn look(room: &Room, found: &[FoundHit], went: Vec<Went>) -> Vec<FoundHit> {
 fn shown(room: &Room, found: &[FoundHit]) -> Vec<String> {
     let there = found.iter().filter(|found| found.there);
     let path = |found: &FoundHit| {
-        let path = Path::new(&found.hit.parent).join(&found.hit.name);
+        let path = found.hit.parent.join(&found.hit.name);
+        let path = path.local().expect("it is here");
         let path = path.strip_prefix(room.at("")).expect("in it").to_owned();
         path.to_string_lossy().replace('\\', "/")
     };
@@ -151,7 +152,7 @@ fn a_file_that_goes_into_a_folder_below_leaves_a_search_in_one_folder() {
     let look = |found: Vec<FoundHit>, went| {
         look_again(LookAgain {
             ticket: 1,
-            folder: scene.room.at("In").to_string_lossy().into_owned(),
+            folder: scene.room.at("In").into(),
             here: true,
             found,
             went,

@@ -30,13 +30,12 @@ use std::time::{Instant, SystemTime};
 use organza::{App, FrameInfo, Key, Ui, WindowIcon, WindowOptions};
 use oryn_words::tr;
 
-use crate::folder::tag_at;
 use crate::header::WINDOW_BUTTONS;
 use crate::remake::Remake;
 use crate::system::{MAC, WINDOWS};
 use crate::{
-    Change, Comparer, Draft, Finding, Found, GitState, Hit, Job, Locked, Mode, Moment, OtherPane,
-    Packing, Rewrite, Seal, Search, Searched, Secret, Seen, Setting, Settings, Shells,
+    Change, Comparer, Draft, Finding, Found, GitState, Hit, Job, Location, Locked, Mode, Moment,
+    OtherPane, Packing, Rewrite, Seal, Search, Searched, Secret, Seen, Setting, Settings, Shells,
     ShortcutChange, Shortcuts, Spares, Sum, Tag, Tags, Theme, Thrown, TitleBar, Traits, Troubles,
     Unseal, Way, archive_stem,
 };
@@ -387,7 +386,7 @@ fn opening(named: Option<PathBuf>, kept: [Option<PathBuf>; 2], at_home: bool) ->
 
 fn first_folder(wanted: [Option<PathBuf>; 3]) -> PathBuf {
     let there = |folder: PathBuf| {
-        if folder.to_str().and_then(tag_at).is_some() {
+        if Location::from(folder.as_path()).tag().is_some() {
             return Some(folder);
         }
         let folder = organza_files::real_path(outside(&folder)).ok();

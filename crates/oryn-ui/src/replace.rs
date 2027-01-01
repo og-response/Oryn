@@ -393,7 +393,7 @@ impl ReplaceDialog {
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         let folder = path.parent().unwrap_or(Path::new(""));
         Then::Ask(Work::Open(Selected {
-            folder: folder.to_string_lossy().into(),
+            folder: folder.into(),
             names: vec![name.into()],
         }))
     }

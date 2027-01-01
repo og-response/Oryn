@@ -9,16 +9,16 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use crate::folder::{tag_at, tag_path};
 use crate::kind::is_app;
 use crate::saved::search_path;
 use crate::system::{MAC, WINDOWS, trash};
+use crate::work::ON_SERVER;
 use crate::{
     Again, Contents, Crumb, Disk, EditRequest, EditTask, Edited, ExamineRequest, FileView, Finding,
-    Folder, FoundHit, FoundPath, JobRequest, ListRequest, Locked, OwnCommand, PageRequest,
-    PictureRequest, PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest, SavedSearch, Search,
-    Searched, Selected, Setting, Settings, Shortcuts, SideGroup, SidebarPlace, Solver, Tag, Tags,
-    Traits, Unfinished, View, Window, Work,
+    Folder, FoundHit, FoundPath, JobRequest, ListRequest, Location, Locked, OwnCommand,
+    PageRequest, PictureRequest, PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest,
+    SavedSearch, Search, Searched, Selected, Setting, Settings, Shortcuts, SideGroup, SidebarPlace,
+    Solver, Tag, Tags, Traits, Unfinished, View, Window, Work,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
 use organza_files::{UserFolder, Watch, user_folder};
@@ -239,7 +239,7 @@ impl Browser {
         let root = home.ancestors().last().unwrap_or(&home);
         let drives = Board::new(root_name(root), root.to_path_buf());
         let mut window = Window::new(ui, places(pins, &drives.known, &[], &[], &[]), view, files);
-        window.visit(folder.to_string_lossy());
+        window.visit(folder);
         let (sender, answers) = channel();
         Browser {
             window,
@@ -503,28 +503,33 @@ impl Browser {
     }
 
     fn work(&mut self, ui: &mut Ui, work: Work) {
-        if !work.is_whole() {
-            return self
-                .window
-                .say(ui, tr!("Nothing was done, as the folder is not known"));
+        if let Some(why) = work.trouble() {
+            return self.window.say(ui, translated(why));
         }
-        let task = match work {
-            Work::Open(files) => return self.open(&files),
-            Work::Compare(files) => return self.compare(ui, &files),
-            Work::OpenWith { files, program } => return self.open_with(ui, files, program),
-            Work::OpenInEditor(files) => return self.open_in_editor(ui, files),
-            Work::FindComparers => return self.find_comparers(),
-            Work::CopyContents(files) => return self.read_contents(ui, files),
+        if let Some(task) = self.task(ui, work) {
+            self.start(task);
+        }
+    }
+
+    /// Does the work, or returns it for the worker. Nothing comes past
+    /// [`Work::trouble`] that is on a server, and it does nothing here either.
+    fn task(&mut self, ui: &mut Ui, work: Work) -> Option<Task> {
+        match work {
+            Work::Open(files) => self.open(&files),
+            Work::Compare(files) => self.compare(ui, &files),
+            Work::OpenWith { files, program } => self.open_with(ui, files, program),
+            Work::OpenInEditor(files) => self.open_in_editor(ui, files),
+            Work::FindComparers => self.find_comparers(),
+            Work::CopyContents(files) => self.read_contents(ui, files),
             Work::PasteAsFile(folder) => match pasted(ui) {
-                Some(pasted) => Task::PasteAsFile { folder, pasted },
-                None => return self.window.say(ui, tr!("No text or picture was copied")),
+                Some(pasted) => return Some(Task::PasteAsFile { folder, pasted }),
+                None => self.window.say(ui, tr!("No text or picture was copied")),
             },
             Work::Copy { files, moves } => {
-                let files = files.paths();
+                let files = files.paths()?;
                 ui.copy_files(&files);
                 self.copies += 1;
                 self.cut = if moves { files } else { Vec::new() };
-                return;
             }
             Work::FindFolder {
                 ticket,
@@ -539,12 +544,11 @@ impl Browser {
                     };
                     Answer::Found(ticket, find(&path, at))
                 };
-                return self.outbox.start(find);
+                self.outbox.start(find);
             }
             Work::FindTarget { ticket, link } => {
-                return self
-                    .outbox
-                    .start(move |_: &Outbox| Answer::Found(ticket, target_of(&link)));
+                let find = move |_: &Outbox| Answer::Found(ticket, target_of(&link));
+                self.outbox.start(find);
             }
             Work::ChooseFolder {
                 ticket,
@@ -552,8 +556,11 @@ impl Browser {
                 button,
                 start,
             } => {
-                let dialog = FileDialog::folder().title(title).button(button);
-                return self.choose(ui, ticket, dialog.start_in(start));
+                let mut dialog = FileDialog::folder().title(title).button(button);
+                if let Some(start) = start.local() {
+                    dialog = dialog.start_in(start);
+                }
+                self.choose(ui, ticket, dialog);
             }
             Work::ChooseFile {
                 ticket,
@@ -561,53 +568,51 @@ impl Browser {
                 start,
             } => {
                 let dialog = FileDialog::open().title(title);
-                return self.choose(ui, ticket, dialog.start_in(start));
+                self.choose(ui, ticket, dialog.start_in(start));
             }
-            Work::FindOften { query, most } => return self.find_often(query, most),
-            Work::ForgetFolders => return self.forget_folders(ui),
-            Work::ForgetRecent => return self.forget_recent(ui),
-            Work::KeepPins(pinned) => return self.keep_pins(ui, pinned),
-            Work::SetKeys(changes) => return self.set_keys(ui, &changes),
+            Work::FindOften { query, most } => self.find_often(query, most),
+            Work::ForgetFolders => self.forget_folders(ui),
+            Work::ForgetRecent => self.forget_recent(ui),
+            Work::KeepPins(pinned) => self.keep_pins(ui, pinned),
+            Work::SetKeys(changes) => self.set_keys(ui, &changes),
             Work::PutCommand { before, command } => {
-                return self.put_command(ui, before.as_deref(), &command);
+                self.put_command(ui, before.as_deref(), &command);
             }
-            Work::DropCommand(name) => return self.drop_command(ui, &name),
+            Work::DropCommand(name) => self.drop_command(ui, &name),
             Work::PutSearch { before, search } => {
-                return self.put_search(ui, before.as_deref(), &search);
+                self.put_search(ui, before.as_deref(), &search);
             }
-            Work::DropSearch(name) => return self.drop_search(ui, &name),
-            Work::PutTag { before, tag } => {
-                return self.put_tag(ui, before.as_deref(), &tag);
-            }
+            Work::DropSearch(name) => self.drop_search(ui, &name),
+            Work::PutTag { before, tag } => self.put_tag(ui, before.as_deref(), &tag),
             Work::DropTag(name) => {
                 self.change_tags(ui, |tags| tags.remove(&name));
-                return;
             }
-            Work::Run { name, at } => return self.run_own(ui, name, at),
-            Work::StopRun(number) => return self.stop_run(number),
-            Work::Search { ticket, search } => return self.search(ui, ticket, &search),
+            Work::Run { name, at } => self.run_own(ui, name, at),
+            Work::StopRun(number) => self.stop_run(number),
+            Work::Search { ticket, search } => self.search(ui, ticket, &search),
             Work::Send {
                 files,
                 moves,
                 to,
                 checks,
-            } => Task::Put {
-                files: files.paths(),
-                to,
-                moves,
-                checks,
-            },
+            } => {
+                let files = files.paths()?;
+                return Some(Task::Put {
+                    files,
+                    to,
+                    moves,
+                    checks,
+                });
+            }
             Work::Stop => {
                 let shown = self.worker.as_ref().zip(self.shown);
-                return shown.into_iter().for_each(|(worker, job)| worker.stop(job));
+                shown.into_iter().for_each(|(worker, job)| worker.stop(job));
             }
-            Work::PauseWork(job, on) => {
-                return self.worker.iter().for_each(|w| w.pause(job, on));
-            }
-            Work::StopWork(job) => return self.worker.iter().for_each(|w| w.stop(job)),
+            Work::PauseWork(job, on) => self.worker.iter().for_each(|w| w.pause(job, on)),
+            Work::StopWork(job) => self.worker.iter().for_each(|w| w.stop(job)),
             Work::Pause(on) => {
                 let shown = self.worker.as_ref().zip(self.shown);
-                return shown
+                shown
                     .into_iter()
                     .for_each(|(worker, job)| worker.pause(job, on));
             }
@@ -616,107 +621,112 @@ impl Browser {
                 to,
                 moves,
                 checks,
-            }) => Task::Put {
-                files,
-                to,
-                moves,
-                checks,
-            },
+            }) => {
+                return Some(Task::Put {
+                    files,
+                    to,
+                    moves,
+                    checks,
+                });
+            }
             Work::Settle(choices) => {
-                return self.worker.iter().for_each(|w| w.settle(choices.clone()));
+                self.worker.iter().for_each(|w| w.settle(choices.clone()));
             }
             Work::Paste { folder, moves } => {
+                let folder = folder.local()?;
                 let files = ui.copied_files();
                 let pasted = if files.is_empty() { pasted(ui) } else { None };
                 match pasted {
-                    Some(pasted) => Task::PasteAsFile {
-                        folder: folder.into(),
-                        pasted,
-                    },
+                    Some(pasted) => return Some(Task::PasteAsFile { folder, pasted }),
                     None if files.is_empty() => {
-                        return self.window.say(ui, tr!("There is nothing to paste"));
+                        self.window.say(ui, tr!("There is nothing to paste"));
                     }
                     None => {
                         let cut = std::mem::take(&mut self.cut) == files;
-                        Task::Put {
+                        return Some(Task::Put {
                             files,
-                            to: folder.into(),
+                            to: folder,
                             moves: moves || cut,
                             checks: None,
-                        }
+                        });
                     }
                 }
             }
-            Work::Put { files, to, moves } => Task::Put {
-                files,
-                to: to.path(),
-                moves,
-                checks: None,
-            },
-            Work::NewFolder { folder, name } => Task::NewFolder {
-                folder: folder.into(),
-                name,
-            },
-            Work::SetDate { files, at } => Task::Date(files.paths(), at),
-            Work::Link(files) => Task::Link(files.paths()),
-            Work::NewFile { folder, name } => Task::NewFile {
-                folder: folder.into(),
-                name,
-            },
-            Work::Gather { files, name } => Task::Gather {
-                files: files.paths(),
-                name,
-            },
-            Work::Rename { folder, names } => Task::Rename {
-                folder: folder.into(),
-                names,
-            },
-            Work::Extract(files) => Task::Extract(files.paths()),
+            Work::Put { files, to, moves } => {
+                let to = to.location().local()?;
+                return Some(Task::Put {
+                    files,
+                    to,
+                    moves,
+                    checks: None,
+                });
+            }
+            Work::NewFolder { folder, name } => {
+                let folder = folder.local()?;
+                return Some(Task::NewFolder { folder, name });
+            }
+            Work::SetDate { files, at } => return Some(Task::Date(files.paths()?, at)),
+            Work::Link(files) => return files.paths().map(Task::Link),
+            Work::NewFile { folder, name } => {
+                let folder = folder.local()?;
+                return Some(Task::NewFile { folder, name });
+            }
+            Work::Gather { files, name } => {
+                let files = files.paths()?;
+                return Some(Task::Gather { files, name });
+            }
+            Work::Rename { folder, names } => {
+                let folder = folder.local()?;
+                return Some(Task::Rename { folder, names });
+            }
+            Work::Extract(files) => return files.paths().map(Task::Extract),
             Work::Compress {
                 files,
                 name,
                 packing,
                 password,
-            } => Task::Compress {
-                files: files.paths(),
-                name,
-                packing,
-                password,
-            },
-            Work::Encrypt { files, with } => Task::Encrypt {
-                files: files.paths(),
-                with,
-            },
-            Work::Decrypt { files, with } => Task::Decrypt {
-                files: files.paths(),
-                with,
-            },
-            Work::Split { file, size } => Task::Split { file, size },
-            Work::Join(first) => Task::Join(first),
-            Work::Remake { files, how } => Task::Remake(files.paths(), how),
-            Work::Trash(files) => Task::Trash(files.paths()),
-            Work::TrashSpares(spares) => Task::TrashSpares(spares),
-            Work::Restore(items) => Task::Restore(items),
-            Work::Purge(items) => Task::Purge(items),
-            Work::Sync(all) => Task::Sync(all),
-            Work::Rewrite(all) => Task::Rewrite(all),
-            Work::KeepSums { folder, name, sums } => Task::KeepSums {
-                folder: folder.into(),
-                name,
-                sums,
-            },
-            Work::Delete(files) => Task::Delete(files.paths()),
-            Work::Permit { files, change } => Task::Permit(files.paths(), change),
-            Work::Undo(number) => Task::Undo(number),
-            Work::Redo => Task::Redo(None),
-            Work::Pin { folder, on } => return self.pin(ui, &folder.path(), on),
-            Work::Tag { files, tag, on } => return self.tag(ui, &files, &tag, on),
-            Work::Set(setting) => return self.set(ui, setting),
-            Work::Update => return self.go_on_with_update(ui),
-            Work::Quit => return self.leaves = Some(Leave::Quit),
-            Work::Leave => return self.leave(ui),
-        };
-        self.start(task);
+            } => {
+                let files = files.paths()?;
+                return Some(Task::Compress {
+                    files,
+                    name,
+                    packing,
+                    password,
+                });
+            }
+            Work::Encrypt { files, with } => {
+                let files = files.paths()?;
+                return Some(Task::Encrypt { files, with });
+            }
+            Work::Decrypt { files, with } => {
+                let files = files.paths()?;
+                return Some(Task::Decrypt { files, with });
+            }
+            Work::Split { file, size } => return Some(Task::Split { file, size }),
+            Work::Join(first) => return Some(Task::Join(first)),
+            Work::Remake { files, how } => return Some(Task::Remake(files.paths()?, how)),
+            Work::Trash(files) => return files.paths().map(Task::Trash),
+            Work::TrashSpares(spares) => return Some(Task::TrashSpares(spares)),
+            Work::Restore(items) => return Some(Task::Restore(items)),
+            Work::Purge(items) => return Some(Task::Purge(items)),
+            Work::Sync(all) => return Some(Task::Sync(all)),
+            Work::Rewrite(all) => return Some(Task::Rewrite(all)),
+            Work::KeepSums { folder, name, sums } => {
+                let folder = folder.local()?;
+                return Some(Task::KeepSums { folder, name, sums });
+            }
+            Work::Delete(files) => return files.paths().map(Task::Delete),
+            Work::Permit { files, change } => return Some(Task::Permit(files.paths()?, change)),
+            Work::Undo(number) => return Some(Task::Undo(number)),
+            Work::Redo => return Some(Task::Redo(None)),
+            Work::Pin { folder, on } => self.pin(ui, &folder.location().local()?, on),
+            Work::Tag { files, tag, on } => self.tag(ui, &files.paths()?, &tag, on),
+            Work::Set(setting) => self.set(ui, setting),
+            Work::Update => self.go_on_with_update(ui),
+            Work::Quit => self.leaves = Some(Leave::Quit),
+            Work::Leave => self.leave(ui),
+        }
+        None
     }
 
     fn choose(&self, ui: &mut Ui, ticket: u32, dialog: FileDialog) {
@@ -782,9 +792,9 @@ impl Browser {
         self.window.say(ui, words);
     }
 
-    fn tag(&mut self, ui: &mut Ui, files: &Selected, tag: &str, on: bool) {
+    fn tag(&mut self, ui: &mut Ui, files: &[PathBuf], tag: &str, on: bool) {
         let tagged = match &self.tags {
-            Some(tags) => tags.set(&files.paths(), tag, on),
+            Some(tags) => tags.set(files, tag, on),
             None => Err(tr!("This window does not keep them").into()),
         };
         match tagged {
@@ -887,8 +897,8 @@ impl Browser {
     }
 
     fn open(&mut self, files: &Selected) {
-        let (outbox, paths) = (self.outbox.clone(), files.paths());
-        let words = files.words();
+        let Some(paths) = files.paths() else { return };
+        let (outbox, words) = (self.outbox.clone(), files.words());
         let (locks, shelf) = (self.locks(), self.shelf());
         let kept = self.files.clone();
         thread::spawn(move || {
@@ -943,16 +953,18 @@ impl Browser {
     }
 
     fn compare(&mut self, ui: &mut Ui, files: &[Place; 2]) {
+        let [Some(left), Some(right)] = files.each_ref().map(|file| file.location().local()) else {
+            return;
+        };
         let Some(compare) = self.compare.clone() else {
             return self
                 .window
                 .say(ui, tr!("This window does not compare files"));
         };
         self.window.say(ui, tr!("Comparing two files"));
-        let files = files.each_ref().map(Place::path);
         let with = self.settings.compare.clone();
         self.outbox
-            .start(move |_| Answer::Compared(compare(&files, &with)));
+            .start(move |_| Answer::Compared(compare(&[left, right], &with)));
     }
 
     fn read_contents(&mut self, ui: &mut Ui, files: Vec<PathBuf>) {
@@ -987,12 +999,15 @@ impl Browser {
         self.window.say(ui, words);
     }
 
-    fn list(&mut self, request: ListRequest) {
+    fn list(&mut self, ui: &mut Ui, request: ListRequest) {
         if !request.again {
             self.read_tags();
         }
-        let path = request.place.path();
-        let name = path.to_string_lossy().to_string();
+        let location = request.place.location();
+        let Some(name) = location.here().map(String::from) else {
+            let listed = Err(tr!("Folders on a server do not open yet").into());
+            return self.window.listed(ui, request.ticket, listed);
+        };
         let known = self.watched.iter().find(|w| w.path == name);
         let known = known.filter(|_| request.again);
         let watched = known.is_some_and(|w| w.watch.is_some());
@@ -1003,34 +1018,33 @@ impl Browser {
         let asks = !request.again && !request.beside;
         self.outbox.start(move |outbox| {
             thread::sleep(rest);
-            let tag = tag_at(&name);
-            let archive = archives.as_ref().filter(|_| tag.is_none());
-            let archive = archive.and_then(|archives| archives.split(&path));
+            // Only a path of this computer can lead into an archive.
+            let path = location.local();
+            let split = path.as_deref().zip(archives.as_ref());
+            let archive = split.and_then(|(path, archives)| archives.split(path));
             let there = archive.as_ref().and_then(|(archive, _)| archive.parent());
-            let watch = if watched || tag.is_some() {
-                None
-            } else {
-                Watching::new(there.unwrap_or(&path), outbox.wake)
-            };
+            let to_watch = there.or(path.as_deref()).filter(|_| !watched);
+            let watch = to_watch.and_then(|path| Watching::new(path, outbox.wake));
             let start = Instant::now();
             let locks = locks.zip(archive.as_ref());
             let hold = locks.as_ref().map(|(locks, (file, _))| locks.hold(file));
-            let packed = archives.as_ref().filter(|_| archive.is_some());
-            let packed = packed.and_then(|archives| match locks {
-                Some((locks, _)) if asks => packed::list(&*locks, &path),
-                _ => packed::list(&**archives, &path),
+            let packed = split.filter(|_| archive.is_some());
+            let packed = packed.and_then(|(path, archives)| match locks {
+                Some((locks, _)) if asks => packed::list(&*locks, path),
+                _ => packed::list(&**archives, path),
             });
-            let folder = match (tag, packed) {
-                (Some(tag), _) => {
+            let folder = match (packed, &path) {
+                (Some(folder), _) => folder,
+                (None, Some(path)) => list(path),
+                (None, None) => {
                     let tags = tags.map(|tags| tags.read()).unwrap_or_default();
-                    Ok(tagged(&tags, tag, now()))
+                    Ok(tagged(&tags, location.tag().unwrap_or_default(), now()))
                 }
-                (None, Some(folder)) => folder,
-                (None, None) => list(&path),
             };
+            let is_folder = path.is_some() && archive.is_none();
             Answer::Listed {
                 ticket: request.ticket,
-                visit: asks && tag.is_none() && archive.is_none() && folder.is_ok(),
+                visit: asks && is_folder && folder.is_ok(),
                 folder,
                 path: name,
                 watch,
@@ -1044,10 +1058,12 @@ impl Browser {
         self.making += 1;
         let (outbox, kept) = (self.outbox.clone(), self.pictures.clone());
         thread::spawn(move || {
-            let path = Path::new(&request.folder).join(&request.file);
             let size = (request.width, request.height);
             let show = |image| outbox.send(Answer::Pictured(request.ticket, image));
-            bring(kept, &path, size, show);
+            match request.folder.local() {
+                Some(folder) => bring(kept, &folder.join(&request.file), size, show),
+                None => show(None),
+            }
             outbox.send(Answer::Kept);
         });
     }
@@ -1056,7 +1072,11 @@ impl Browser {
         self.reading += 1;
         let (read, locks, shelf) = (self.read.clone(), self.locks(), self.shelf());
         self.outbox.start(move |_| {
-            let path = Path::new(&request.folder).join(&request.file);
+            let Some(folder) = request.folder.local() else {
+                let why = tr!("Files on a server cannot be read yet");
+                return Answer::Read(request.ticket, Err(why.into()));
+            };
+            let path = folder.join(&request.file);
             let look = |path: &Path| match &read {
                 Some(read) => contents(read, path, request.way, request.room),
                 None => Err(tr!("This window does not read files").into()),
@@ -1082,10 +1102,13 @@ impl Browser {
                 (EditTask::Save { draft, text, over }, _) => {
                     draft.save(&text, over).map(Edited::Saved)
                 }
-                (EditTask::Open { folder, file }, Some(edit)) => {
-                    let opened = edit(&Path::new(&folder).join(file));
-                    opened.map(|(draft, text)| Edited::Opened(draft, text))
-                }
+                (EditTask::Open { folder, file }, Some(edit)) => match folder.local() {
+                    Some(folder) => {
+                        let opened = edit(&folder.join(file));
+                        opened.map(|(draft, text)| Edited::Opened(draft, text))
+                    }
+                    None => Err(tr!("Files on a server cannot be read yet").into()),
+                },
                 (EditTask::Open { .. }, None) => {
                     Err(tr!("This window does not change files").into())
                 }
@@ -1123,9 +1146,10 @@ impl Browser {
                 stop,
             } = request;
             let mut tell = |found| outbox.send(Answer::Examined(ticket, found));
-            match examine {
-                Some(examine) => examine(&files.paths(), &stop, &mut tell),
-                None => tell(Err(tr!("This window knows no more about files").into())),
+            match (examine, files.paths()) {
+                (Some(examine), Some(files)) => examine(&files, &stop, &mut tell),
+                (_, None) => tell(Err(translated(ON_SERVER).into())),
+                (None, _) => tell(Err(tr!("This window knows no more about files").into())),
             }
         });
     }
@@ -1161,7 +1185,7 @@ impl Browser {
                     self.went_to(Path::new(&path));
                 }
                 let has_git = matches!(&folder, Ok(folder) if folder.archive.is_none())
-                    && tag_at(&path).is_none();
+                    && Location::from(&path[..]).tag().is_none();
                 self.window.listed(ui, ticket, folder);
                 if let Some(git) = self.git.as_ref().filter(|_| has_git) {
                     self.looks.want(&path, git, &self.outbox);
@@ -1268,8 +1292,8 @@ impl Browser {
             Answer::Work(News::Done(outcome)) => {
                 self.working = None;
                 self.drives.look_at_once();
-                if let Some(made) = &outcome.made {
-                    self.used(made.paths(), true);
+                if let Some(made) = outcome.made.as_ref().and_then(Selected::paths) {
+                    self.used(made, true);
                 }
                 self.window.worked(ui, outcome);
                 self.read_tags();
@@ -1320,7 +1344,7 @@ impl App for Browser {
                 .start(move |_| Answer::LookedAgain(ticket, look_again(asked)));
         }
         while let Some(request) = self.window.next_list() {
-            self.list(request);
+            self.list(ui, request);
         }
         while let Some(folder) = self.window.next_entered() {
             self.went_to(Path::new(&folder));
@@ -1562,7 +1586,7 @@ pub fn trail(path: &Path) -> Vec<Crumb> {
             label: p
                 .file_name()
                 .map_or_else(|| root_name(p), |n| n.to_string_lossy().into()),
-            path: p.to_string_lossy().into(),
+            path: p.into(),
         })
         .collect();
     trail.reverse();
@@ -1597,7 +1621,7 @@ fn recent() -> SidebarPlace {
     SidebarPlace {
         kind: PlaceKind::Recent,
         label: tr!("Recent").into(),
-        path: String::new(),
+        path: Location::default(),
         note: String::new(),
         room: None,
         pinned: false,
@@ -1614,7 +1638,7 @@ fn places(
     let place = |kind, label: &str, path: &Path| SidebarPlace {
         kind,
         label: label.into(),
-        path: path.to_string_lossy().into(),
+        path: path.into(),
         note: String::new(),
         room: None,
         pinned: false,
@@ -1627,9 +1651,9 @@ fn places(
             places
         },
     };
-    let of_tag = |tag: &Tag| {
-        let path = tag_path(&tag.name);
-        place(PlaceKind::Tag(tag.color), &tag.name, Path::new(&path))
+    let of_tag = |tag: &Tag| SidebarPlace {
+        path: Location::of_tag(&tag.name),
+        ..place(PlaceKind::Tag(tag.color), &tag.name, Path::new(""))
     };
     let of_search = |saved: &SavedSearch| {
         let path = search_path(&saved.name);

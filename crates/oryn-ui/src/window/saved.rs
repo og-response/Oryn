@@ -47,8 +47,8 @@ impl Window {
             let mut known = self.searches.iter();
             known.find(|known| known.saved.search == results.search)
         });
-        let saved = saved.map(|known| search_path(&known.saved.name));
-        let path = saved.as_deref().unwrap_or(open.path());
+        let saved = saved.map(|known| search_path(&known.saved.name).into());
+        let path = saved.as_ref().unwrap_or(open.path());
         self.parts.sidebar.mark(ui, path);
     }
 

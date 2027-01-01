@@ -8,6 +8,7 @@ use organza::{DragPhase, El, NodeId, Point, Rect, Size, Slot, Ui, div, point, te
 
 use crate::folder::Place;
 use crate::kit::{Kit, at, show};
+use crate::location::Location;
 use crate::message::{Inbox, Message};
 use crate::system::folded;
 use crate::theme::SHADOW;
@@ -29,7 +30,7 @@ pub(crate) enum Goal {
     Folder {
         control: NodeId,
         label: String,
-        path: String,
+        path: Location,
     },
 }
 
@@ -63,8 +64,8 @@ pub(crate) fn takes_files(
     })
 }
 
-pub(crate) fn leads_to(el: El, inbox: &Inbox, label: &str, path: &str) -> El {
-    let (label, path) = (label.to_string(), path.to_string());
+pub(crate) fn leads_to(el: El, inbox: &Inbox, label: &str, path: &Location) -> El {
+    let (label, path) = (label.to_string(), path.clone());
     takes_files(el, inbox, move |_, control| Goal::Folder {
         control,
         label: label.clone(),
@@ -109,16 +110,28 @@ pub(crate) struct Hold {
 }
 
 impl Hold {
-    pub fn stays_in(&self, path: &Path) -> bool {
-        let is_there = |path: &Path| same(path, Path::new(&self.files.folder));
-        self.has(path) || !self.files.folder.is_empty() && is_there(path)
+    /// Whether the files are in `folder` already, or it is one of them.
+    pub fn stays_in(&self, folder: &Location) -> bool {
+        let own = &self.files.folder;
+        let is_own = match (folder.here(), own.here()) {
+            (Some(path), Some(own)) => !own.is_empty() && same(Path::new(path), Path::new(own)),
+            _ => folder == own,
+        };
+        is_own || self.has(folder)
     }
 
-    pub fn has(&self, path: &Path) -> bool {
-        if self.files.folder.is_empty() {
-            return self.files.paths().iter().any(|file| same(file, path));
+    /// Whether `folder` is one of the files.
+    pub fn has(&self, folder: &Location) -> bool {
+        let (Some(path), Some(own)) = (folder.here(), self.files.folder.here()) else {
+            let mut names = self.files.names.iter();
+            return names.any(|name| self.files.folder.join(name) == *folder);
+        };
+        let path = Path::new(path);
+        if own.is_empty() {
+            let mut files = self.files.names.iter().map(Path::new);
+            return files.any(|file| same(file, path));
         }
-        let is_there = |path: &Path| same(path, Path::new(&self.files.folder));
+        let is_there = |path: &Path| same(path, Path::new(own));
         let is_one = |name: &OsStr| {
             let name = folded(&name.to_string_lossy());
             self.files.names.iter().any(|own| folded(own) == name)

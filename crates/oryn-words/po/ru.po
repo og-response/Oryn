@@ -179,6 +179,10 @@ msgid "The file cannot be decrypted: {why}"
 msgstr "Файл не расшифровать: {why}"
 
 #: crates/oryn-app/src/searches.rs
+msgid "Folders on a server cannot be searched yet"
+msgstr ""
+
+#: crates/oryn-app/src/searches.rs
 msgid "There is no saved search “{name}” any more"
 msgstr "Сохранённого поиска «{name}» больше нет"
 
@@ -2265,10 +2269,6 @@ msgid "A program runs in the terminal. Restart Oryn when it has ended"
 msgstr "В терминале работает программа. Перезапустите Oryn, когда она завершится"
 
 #: crates/oryn-ui/src/host/browser.rs
-msgid "Nothing was done, as the folder is not known"
-msgstr "Ничего не сделано: папка неизвестна"
-
-#: crates/oryn-ui/src/host/browser.rs
 msgid "No text or picture was copied"
 msgstr "Не скопировано ни текста, ни картинки"
 
@@ -2326,6 +2326,14 @@ msgstr[2] "Скопировано {count} строк текста"
 #: crates/oryn-ui/src/host/browser.rs
 msgid "Copied a picture of {width} × {height}"
 msgstr "Скопирована картинка {width} × {height}"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Folders on a server do not open yet"
+msgstr ""
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Files on a server cannot be read yet"
+msgstr ""
 
 #: crates/oryn-ui/src/host/browser.rs
 msgid "This window does not read files"
@@ -4668,10 +4676,6 @@ msgid "Put files here with Add to the shelf in their menu"
 msgstr "Добавляйте файлы через их меню: «Добавить на полку»"
 
 #: crates/oryn-ui/src/shelf_dialog.rs
-msgid "Open a folder first, to put them there"
-msgstr "Чтобы положить их, сначала откройте папку"
-
-#: crates/oryn-ui/src/shelf_dialog.rs
 msgid "They go to “{folder}”"
 msgstr "Они попадут в «{folder}»"
 
@@ -5602,6 +5606,14 @@ msgid "Open a folder to look in it"
 msgstr "Откройте папку, в которой нужно искать"
 
 #: crates/oryn-ui/src/window/utility.rs
+msgid "Files cannot be put on a server yet"
+msgstr ""
+
+#: crates/oryn-ui/src/window/utility.rs
+msgid "Open a folder first, to put them there"
+msgstr "Чтобы положить их, сначала откройте папку"
+
+#: crates/oryn-ui/src/window/utility.rs
 msgid "They are on the shelf already"
 msgstr "Они уже на полке"
 
@@ -5615,6 +5627,14 @@ msgstr[2] "На полке {count} объектов"
 #: crates/oryn-ui/src/window/utility.rs
 msgid "Select one file of a Git repository first"
 msgstr "Сначала выберите один файл из репозитория Git"
+
+#: crates/oryn-ui/src/work.rs
+msgid "Nothing was done, as the folder is not known"
+msgstr "Ничего не сделано: папка неизвестна"
+
+#: crates/oryn-ui/src/work.rs
+msgid "Nothing was done, as this does not work on a server yet"
+msgstr ""
 
 #: crates/oryn-ui/src/works_dialog.rs
 msgid "Work on files"
