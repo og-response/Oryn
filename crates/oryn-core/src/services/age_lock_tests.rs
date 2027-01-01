@@ -429,6 +429,26 @@ fn a_new_key_is_safe_from_quantum_computers_and_replaces_nothing() {
 }
 
 #[test]
+fn a_key_that_cannot_be_kept_leaves_no_public_half() {
+    let room = Room::new();
+    fs::write(room.at("half.pub"), "age1pq1").unwrap();
+    let key = NewKey {
+        private: room.at("gone/half.txt"),
+        public: room.at("half.pub"),
+    };
+    let done = write_private(&key, "age1pq1", &secret("made up"));
+    assert!(matches!(done, Err(Refusal::Disk(_))));
+    assert!(!room.at("half.pub").exists());
+
+    fs::write(room.at("age-key.txt"), "").unwrap();
+    for number in 2..=MOST_NAMES {
+        fs::write(room.at(&format!("age-key {number}.txt")), "").unwrap();
+    }
+    let full = make_key(room.0.path());
+    assert!(matches!(full, Err(Refusal::Disk(error)) if error.kind() == ErrorKind::AlreadyExists));
+}
+
+#[test]
 fn a_file_of_the_age_program_for_a_quantum_safe_key_opens() {
     let room = Room::new();
     fs::write(

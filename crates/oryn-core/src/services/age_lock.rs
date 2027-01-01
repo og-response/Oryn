@@ -242,19 +242,19 @@ pub fn make_key(folder: &Path) -> Result<NewKey, Refusal> {
             Err(Refusal::Disk(error)) if error.kind() == ErrorKind::AlreadyExists => continue,
             done => done?,
         }
-        let written = write_new(&key.private, |out| {
-            writeln!(out, "# public key: {public}")?;
-            Ok(writeln!(out, "{}", secret.expose_secret())?)
-        });
-        return match written {
-            Ok(()) => Ok(key),
-            Err(refusal) => {
-                let _ = fs::remove_file(&key.public);
-                Err(refusal)
-            }
-        };
+        return write_private(&key, &public, &secret).map(|()| key);
     }
     Err(Refusal::Disk(ErrorKind::AlreadyExists.into()))
+}
+
+fn write_private(key: &NewKey, public: &str, secret: &SecretString) -> Result<(), Refusal> {
+    let written = write_new(&key.private, |out| {
+        writeln!(out, "# public key: {public}")?;
+        Ok(writeln!(out, "{}", secret.expose_secret())?)
+    });
+    written.inspect_err(|_| {
+        let _ = fs::remove_file(&key.public);
+    })
 }
 
 pub fn unsealer(key: &Key, folder: &Path) -> Result<Unsealer, Refusal> {

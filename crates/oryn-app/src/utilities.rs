@@ -753,6 +753,17 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_new_key_is_told_with_the_places_of_its_halves() {
+        let room = Room::new(&[("age-key.pub", "mine")]);
+        let made = Finding::Key {
+            private: room.at("age-key 2.txt"),
+            public: room.at("age-key 2.pub"),
+        };
+        assert_eq!(run(Job::MakeKey(room.at(""))), [made]);
+        assert!(room.at("age-key 2.txt").is_file());
+    }
+
     fn sums(told: &[Finding]) -> Vec<Sum> {
         let sums = told.iter().filter_map(|finding| match finding {
             Finding::Sums(sums) => Some(sums.clone()),

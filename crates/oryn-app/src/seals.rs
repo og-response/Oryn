@@ -213,17 +213,20 @@ mod tests {
             text,
             folder: room.path().into(),
         };
-        let Finding::Key { private, public } = make_key(room.path()) else {
-            panic!("no key");
+        let [private, public] = ["age-key.txt", "age-key.pub"].map(|name| room.path().join(name));
+        let made = Finding::Key {
+            private: private.clone(),
+            public: public.clone(),
         };
+        assert_eq!(make_key(room.path()), made);
         assert!(private.is_file());
         assert_eq!(check_keys(&keys(public.display().to_string())), DONE);
         let older = age::x25519::Identity::generate().to_public();
         assert_eq!(check_keys(&keys(older.to_string())), Finding::OlderKeys);
-        let Finding::Refused(why) = make_key(&room.path().join("gone")) else {
-            panic!("a key in no folder");
-        };
-        assert!(why.starts_with("The key cannot be made: "), "{why}");
+        let refused = make_key(&room.path().join("gone"));
+        assert!(
+            matches!(refused, Finding::Refused(why) if why.starts_with("The key cannot be made: "))
+        );
     }
 
     #[test]
