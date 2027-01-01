@@ -423,7 +423,7 @@ struct Login<'a> {
     refused: Cell<u32>,
     /// Whether it hung up after them.
     hung_up: Cell<bool>,
-    /// Why the first of the usual keys could not be read, and what to do about it.
+    /// Why the first of the usual keys could not be read.
     unread: OnceCell<String>,
 }
 
