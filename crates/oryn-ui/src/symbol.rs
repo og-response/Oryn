@@ -49,42 +49,9 @@ impl Symbol {
             .flex_shrink_0()
             .w(width)
             .h(height)
-            .child(self.folder(kit, frame))
+            .child(folder(kit, frame).slot(&self.folder).hidden())
             .child(self.sheet(kit, height))
             .child(picture)
-    }
-
-    fn folder(&self, kit: &Kit, frame: Frame) -> El {
-        let (back, front) = kit.colors.folder;
-        let (width, height) = (frame.folder, frame.height);
-        let unit = (width / FOLDER.0).min(height / FOLDER.1);
-        let left = (width - FOLDER.0 * unit) / 2.;
-        let top = (height - FOLDER.1 * unit) / 2.;
-        let edge = div()
-            .absolute()
-            .left(1.6 * unit)
-            .right(1.6 * unit)
-            .top(0.)
-            .h((0.28 * unit).max(0.5))
-            .bg(Color::WHITE.opacity(0.55));
-        let cover = div()
-            .absolute()
-            .left(left + 2. * unit)
-            .top(top + 6.8 * unit)
-            .w(20. * unit)
-            .h(12.2 * unit)
-            .rounded(2.2 * unit)
-            .bg_gradient(180., front.lerp(Color::WHITE, 0.28), front)
-            .child(edge);
-        let behind = kit.shape(Glyph::FolderBack).absolute().left(0.).top(0.);
-        div()
-            .slot(&self.folder)
-            .relative()
-            .w(width)
-            .h(height)
-            .child(behind.size_full().text_color(back))
-            .child(cover)
-            .hidden()
     }
 
     fn sheet(&self, kit: &Kit, height: f32) -> El {
@@ -151,4 +118,35 @@ impl Symbol {
             ui.set_text(at(&self.badge), badge);
         }
     }
+}
+
+pub(crate) fn folder(kit: &Kit, frame: Frame) -> El {
+    let (back, front) = kit.colors.folder;
+    let (width, height) = (frame.folder, frame.height);
+    let unit = (width / FOLDER.0).min(height / FOLDER.1);
+    let left = (width - FOLDER.0 * unit) / 2.;
+    let top = (height - FOLDER.1 * unit) / 2.;
+    let edge = div()
+        .absolute()
+        .left(1.6 * unit)
+        .right(1.6 * unit)
+        .top(0.)
+        .h((0.28 * unit).max(0.5))
+        .bg(Color::WHITE.opacity(0.55));
+    let cover = div()
+        .absolute()
+        .left(left + 2. * unit)
+        .top(top + 6.8 * unit)
+        .w(20. * unit)
+        .h(12.2 * unit)
+        .rounded(2.2 * unit)
+        .bg_gradient(180., front.lerp(Color::WHITE, 0.28), front)
+        .child(edge);
+    let behind = kit.shape(Glyph::FolderBack).absolute().left(0.).top(0.);
+    div()
+        .relative()
+        .w(width)
+        .h(height)
+        .child(behind.size_full().text_color(back))
+        .child(cover)
 }

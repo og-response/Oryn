@@ -91,7 +91,7 @@ impl SideGroup {
 }
 
 impl PlaceKind {
-    fn icon(self, kit: &Kit) -> El {
+    pub(crate) fn icon(self, kit: &Kit) -> El {
         let glyph = match self {
             PlaceKind::Home => Glyph::Home,
             PlaceKind::Desktop => Glyph::Desktop,

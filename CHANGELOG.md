@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Two new themes, Rolyn and Rolyn, dark, after the finance app Rolyn. The window has round controls, cards without borders, coloured tiles in the sidebar, and a soft light at the top in the colour that was chosen. They are in Settings, under Appearance, as Theme. The other themes look as before.
+- After the update Oryn asks once whether you would like to try the new look, with a small picture of it. Yes takes Rolyn, light or dark as your theme is now. No keeps everything as it is. You can go back, or change your mind, in Settings, under Appearance.
 
 ### Fixed
 - The tab that opens for an address of a server typed over search results closes again when you give up in the question about the password or the key of the server. When the login fails after you went on to something else, the tab stays and says why.

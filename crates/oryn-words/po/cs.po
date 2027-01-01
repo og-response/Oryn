@@ -3737,6 +3737,22 @@ msgstr "Tento název už existuje."
 msgid "Move there"
 msgstr "Přesunout tam"
 
+#: crates/oryn-ui/src/new_look.rs
+msgid "Would you like to try the new look of Oryn?"
+msgstr "Chcete vyzkoušet nový vzhled Orynu?"
+
+#: crates/oryn-ui/src/new_look.rs
+msgid "You can go back at any time in Settings, under Appearance. The new look is the theme “{new}” there, and yours now is “{now}”."
+msgstr "Kdykoli se můžete vrátit v Nastavení, v části Vzhled. Nový vzhled je tam jako motiv „{new}“, váš je teď „{now}“."
+
+#: crates/oryn-ui/src/new_look.rs
+msgid "Try the new look"
+msgstr "Vyzkoušet nový vzhled"
+
+#: crates/oryn-ui/src/new_look.rs
+msgid "Keep my look"
+msgstr "Ponechat současný"
+
 #: crates/oryn-ui/src/open_with.rs
 msgid "Open {what} with"
 msgstr "Otevřít {what} v programu"
@@ -4912,10 +4928,6 @@ msgid "As the system ({language})"
 msgstr "Podle systému ({language})"
 
 #: crates/oryn-ui/src/settings_panel.rs
-msgid "As the system"
-msgstr "Podle systému"
-
-#: crates/oryn-ui/src/settings_panel.rs
 msgid "Ask, then move to {trash}"
 msgstr "Zeptat se a přesunout do Koše"
 
@@ -5551,6 +5563,10 @@ msgstr "Rolyn"
 #: crates/oryn-ui/src/theme.rs
 msgid "Rolyn, dark"
 msgstr "Rolyn, tmavý"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "As the system"
+msgstr "Podle systému"
 
 #: crates/oryn-ui/src/tiles.rs
 msgid "This folder cannot be read"

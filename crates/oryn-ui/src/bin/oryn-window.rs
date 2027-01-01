@@ -13,6 +13,7 @@ fn main() {
             "--rolyn" => start.theme = Some(Theme::Rolyn),
             "--rolyn-dark" => start.theme = Some(Theme::RolynDark),
             "--dark" => start.theme = Some(Theme::Dark),
+            "--new-look" => start.offers_look = true,
             "--list" => start.mode = Some(Mode::List),
             "--grid" => start.mode = Some(Mode::Grid),
             "--columns" => start.mode = Some(Mode::Columns),

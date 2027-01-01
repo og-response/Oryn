@@ -11,7 +11,7 @@ const SCALE: u32 = 2;
 const FRAMES: usize = 60;
 const USAGE: &str = "usage: picture <folder> <file> [--list] [--columns] [--whole] [--select=NAME] \
     [--glow] [--picture=FILE] [--light] [--space] [--currant] [--sand] [--mint] [--rolyn] \
-    [--rolyn-dark] [--russian]";
+    [--rolyn-dark] [--new-look] [--russian]";
 
 fn main() -> std::io::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -21,7 +21,7 @@ fn main() -> std::io::Result<()> {
         std::process::exit(2);
     };
     let (mut view, mut files_view) = (View::default(), FileView::default());
-    let (mut select, mut picture) = (None, None);
+    let (mut select, mut picture, mut new_look) = (None, None, false);
     for option in options {
         match option.as_str() {
             "--light" => view.theme = Theme::Light,
@@ -31,6 +31,7 @@ fn main() -> std::io::Result<()> {
             "--mint" => view.theme = Theme::Mint,
             "--rolyn" => view.theme = Theme::Rolyn,
             "--rolyn-dark" => view.theme = Theme::RolynDark,
+            "--new-look" => new_look = true,
             "--whole" => view.layout = Layout::Whole,
             "--glow" => view.backdrop = Backdrop::Glow,
             "--glass" => view.backdrop = Backdrop::Glass,
@@ -51,17 +52,22 @@ fn main() -> std::io::Result<()> {
         ..Default::default()
     };
     let mut app = Headless::new(&options, SCALE.into(), |ui| {
+        let mut settings = Settings::default();
         let mut browser = Browser::new(ui, &folder, None, view, files_view, || {});
         if let Some(picture) = picture {
-            let settings = Settings {
-                theme: Some(view.theme),
-                layout: view.layout,
-                backdrop: Backdrop::Picture,
-                picture,
-                language: Some(oryn_words::Language::spoken()),
-                ..Settings::default()
-            };
-            browser.window.set_settings(ui, settings, None);
+            view.backdrop = Backdrop::Picture;
+            settings.picture = picture;
+        }
+        let settings = Settings {
+            theme: Some(view.theme),
+            layout: view.layout,
+            backdrop: view.backdrop,
+            language: Some(oryn_words::Language::spoken()),
+            ..settings
+        };
+        browser.window.set_settings(ui, settings, None);
+        if new_look {
+            browser.window.offer_new_look(ui);
         }
         Box::new(browser)
     })?;

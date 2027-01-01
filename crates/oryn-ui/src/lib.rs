@@ -33,6 +33,7 @@ mod measures;
 mod menus;
 mod message;
 mod names;
+mod new_look;
 mod open_with;
 mod pack;
 mod palette;

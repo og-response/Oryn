@@ -514,8 +514,11 @@ impl SettingsPanel {
     }
 
     fn show_look(&mut self, ui: &mut Ui, settings: &Settings) {
-        let mut themes = vec![(tr!("As the system"), None)];
-        themes.extend(Theme::ALL.map(|theme| (theme.label(), Some(theme))));
+        let mut themes = vec![None];
+        themes.extend(Theme::ALL.map(Some));
+        let themes: Vec<_> = (themes.into_iter())
+            .map(|theme| (Theme::choice(theme), theme))
+            .collect();
         self.theme.show(
             ui,
             &self.kit,

@@ -209,6 +209,20 @@ impl Theme {
         }
     }
 
+    /// What Settings calls this choice. None is that of the system.
+    pub(crate) fn choice(theme: Option<Theme>) -> &'static str {
+        theme.map_or_else(|| tr!("As the system"), Theme::label)
+    }
+
+    /// The look of Rolyn that is as light or as dark as this theme.
+    pub(crate) fn softened(self) -> Theme {
+        if self.is_dark() {
+            Theme::RolynDark
+        } else {
+            Theme::Rolyn
+        }
+    }
+
     pub fn is_dark(self) -> bool {
         matches!(
             self,

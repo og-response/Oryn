@@ -7,6 +7,7 @@ use crate::delete::DeleteDialog;
 use crate::kit::{Kit, SMALL, at, enable, line, show};
 use crate::message::Message;
 use crate::names::NameDialog;
+use crate::new_look::NewLookDialog;
 use crate::pack::PackDialog;
 use crate::programs::ProgramsDialog;
 use crate::properties::PropertiesDialog;
@@ -47,6 +48,7 @@ pub(crate) enum Dialog {
     Tags(TagsDialog),
     Utility(UtilityDialog),
     Server(ServerDialog),
+    NewLook(NewLookDialog),
 }
 
 impl Dialog {
@@ -74,6 +76,7 @@ impl Dialog {
             Dialog::Programs(dialog) => dialog.node,
             Dialog::Tags(dialog) => dialog.node,
             Dialog::Server(dialog) => dialog.node,
+            Dialog::NewLook(dialog) => dialog.node,
         }
     }
 
@@ -106,7 +109,8 @@ impl Dialog {
             | Dialog::Shortcuts(_)
             | Dialog::Programs(_)
             | Dialog::Tags(_)
-            | Dialog::Server(_) => {}
+            | Dialog::Server(_)
+            | Dialog::NewLook(_) => {}
             Dialog::Rename(dialog) => dialog.settle(ui),
             Dialog::Clash(dialog) => dialog.settle(ui),
             Dialog::Troubles(dialog) => dialog.settle(ui),

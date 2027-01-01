@@ -56,6 +56,8 @@ pub use picture::{Keep, KeepPictures};
 pub use saved::KeepSearches;
 pub use terminal::SystemShells;
 
+const STATE: &str = "state";
+
 #[derive(Default)]
 pub struct Start {
     pub folder: Option<PathBuf>,
@@ -98,6 +100,8 @@ pub struct Start {
     pub visit: Option<Visit>,
     pub theme: Option<Theme>,
     pub mode: Option<Mode>,
+    /// Whether to ask if the user wants the new look.
+    pub offers_look: bool,
 }
 
 pub type Pin = Box<dyn Fn(&Path, bool, &[PathBuf]) -> Result<Vec<PathBuf>, String>>;
@@ -316,7 +320,7 @@ pub struct Newer {
 pub fn run(mut start: Start) -> ! {
     start.settings.speaks().speak();
     let notes = notes();
-    let file = notes.join("state");
+    let file = notes.join(STATE);
     let State {
         mut view,
         mut files,
@@ -350,11 +354,15 @@ pub fn run(mut start: Start) -> ! {
         let mut browser = Browser::new(ui, &folder, start.pins.as_deref(), view, files, wake);
         browser.notes = Some(notes.clone());
         browser.window.set_folder_views(own);
+        let offers_look = start.offers_look;
         browser.begin(ui, start);
         if let Some(other) = other {
             browser.window.open_other(ui, other);
         }
         browser.show_pins(ui);
+        if offers_look {
+            browser.window.offer_new_look(ui);
+        }
         std::thread::spawn(move || {
             unfinished::clear(&notes);
             Shelf::new(Some(&notes)).clear();
@@ -362,6 +370,11 @@ pub fn run(mut start: Start) -> ! {
         });
         Box::new(Program { browser, file })
     })
+}
+
+/// Whether the window was open before on this computer.
+pub fn was_open() -> bool {
+    notes().join(STATE).exists()
 }
 
 fn icon() -> Option<WindowIcon> {
