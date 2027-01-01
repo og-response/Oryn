@@ -83,6 +83,7 @@ impl Utilities for DiskUtilities {
             Job::Git { folder, act } => git::run(folder, act, stop, tell),
             Job::Past { file, act } => git::look_back(file, act, stop, tell),
             Job::CheckKeys(with) => return tell(seals::check_keys(with)),
+            Job::MakeKey(folder) => return tell(seals::make_key(folder)),
             Job::AskKey(file) => return tell(seals::ask_key(file)),
             Job::Unlock { locked, password } => {
                 return tell(archives::try_password(locked, password));
@@ -750,6 +751,17 @@ mod tests {
             run(Job::LookFor(paths.to_vec())),
             [Finding::LookedFor(right), Finding::Done { left_out: 0 }]
         );
+    }
+
+    #[test]
+    fn a_new_key_is_told_with_the_places_of_its_halves() {
+        let room = Room::new(&[("age-key.pub", "mine")]);
+        let made = Finding::Key {
+            private: room.at("age-key 2.txt"),
+            public: room.at("age-key 2.pub"),
+        };
+        assert_eq!(run(Job::MakeKey(room.at(""))), [made]);
+        assert!(room.at("age-key 2.txt").is_file());
     }
 
     fn sums(told: &[Finding]) -> Vec<Sum> {
