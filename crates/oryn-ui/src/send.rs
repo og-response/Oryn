@@ -16,7 +16,7 @@ pub(crate) struct SendDialog {
     moves: bool,
     path: PathField,
     tick: Tick,
-    checked: bool,
+    checked: Option<bool>,
     checks: Option<bool>,
     bar: Bar,
     /// The tickets of what the host was asked and has not answered: whether the
@@ -32,7 +32,7 @@ impl SendDialog {
         kit: &Kit,
         (files, moves): (Selected, bool),
         start: String,
-        checked: bool,
+        checked: Option<bool>,
     ) -> SendDialog {
         let (path, bar) = (PathField::new(start), Bar::default());
         let tick = Tick::default();
@@ -50,11 +50,11 @@ impl SendDialog {
             .p(22.)
             .child(title(&words))
             .child(row)
-            .child(div().flex_row().child(tick.el(
-                kit,
-                tr!("Compare the copies with the originals"),
-                Message::CheckCopy,
-            )));
+            .children(checked.map(|_| {
+                let words = tr!("Compare the copies with the originals");
+                let tick = tick.el(kit, words, Message::CheckCopy);
+                div().flex_row().child(tick)
+            }));
         let node = dialog::open(ui, kit, &words, (560., None), content, &bar);
         path.select(ui);
         let dialog = SendDialog {
@@ -76,13 +76,15 @@ impl SendDialog {
     }
 
     fn show_tick(&self, ui: &mut Ui) {
-        let on = self.checks.unwrap_or(self.checked);
+        let Some(on) = self.checks.or(self.checked) else {
+            return;
+        };
         let ticked = if on { Ticked::Yes } else { Ticked::No };
         self.tick.show(ui, &self.kit, ticked);
     }
 
     pub fn turn_check(&mut self, ui: &mut Ui) {
-        self.checks = Some(!self.checks.unwrap_or(self.checked));
+        self.checks = self.checks.or(self.checked).map(|on| !on);
         self.show_tick(ui);
     }
 

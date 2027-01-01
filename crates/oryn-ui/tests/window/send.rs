@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use organza::{AccessValue, EditCommand, Event, PointerButton, Role, size};
 use oryn_ui::{Mode, Selected, Settings, Work};
 
+use crate::archives::in_archive;
 use crate::stage::{COMMAND, Stage};
 
 const CHECK: &str = "Compare the copies with the originals";
@@ -459,4 +460,19 @@ fn a_copy_can_be_checked_or_not_whatever_the_settings_say() {
         };
         assert_eq!(checks, Some(!always));
     }
+}
+
+#[test]
+fn files_in_an_archive_have_no_originals_to_compare_with() {
+    let mut stage = in_archive();
+    stage.click("x.txt");
+    stage.key("f5");
+    assert!(dialog(&stage).is_some() && stage.node(Role::CheckBox, CHECK).is_none());
+    stage.click("Copy");
+    let (ticket, _) = looks(&mut stage);
+    answer(&mut stage, ticket, Ok("/home/Work"));
+    let Some(Work::Send { checks, .. }) = stage.window.next_work() else {
+        panic!("it is copied");
+    };
+    assert_eq!(checks, None);
 }

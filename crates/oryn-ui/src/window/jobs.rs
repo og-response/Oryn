@@ -754,7 +754,7 @@ impl Window {
             &self.parts.kit,
             (open.selected(), moves),
             start,
-            self.settings.check_copies,
+            open.archive.is_none().then_some(self.settings.check_copies),
         );
         self.jobs.dialog = Some(Dialog::Send(dialog));
     }
