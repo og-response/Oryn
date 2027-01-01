@@ -3,12 +3,14 @@
 
 use organza::{Image, ImageId, Ui};
 
+use crate::location::Location;
+
 /// A picture the host should make: `file` in the folder at `folder`, cut to
 /// fill `width` by `height` pixels.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PictureRequest {
     pub ticket: PictureTicket,
-    pub folder: String,
+    pub folder: Location,
     pub file: String,
     pub width: u32,
     pub height: u32,

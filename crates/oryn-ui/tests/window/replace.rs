@@ -200,7 +200,7 @@ fn a_file_can_be_opened_from_the_list() {
     let Some(Work::Open(files)) = stage.window.next_work() else {
         panic!("no file");
     };
-    let path = PathBuf::from(&files.folder).join(&files.names[0]);
+    let path = files.folder.local().expect("a path").join(&files.names[0]);
     assert_eq!(slashes(&path), "/home/a.txt");
     assert!(stage.is_asked());
 }

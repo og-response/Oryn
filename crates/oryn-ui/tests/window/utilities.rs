@@ -205,7 +205,7 @@ fn checksums_that_are_not_secure_are_made_only_when_asked_for() {
     let Some(Work::KeepSums { folder, name, sums }) = stage.window.next_work() else {
         panic!("no file is made");
     };
-    assert_eq!((&folder[..], &name[..]), ("/home", "b.txt.sha256"));
+    assert_eq!((folder, &name[..]), ("/home".into(), "b.txt.sha256"));
     assert_eq!(sums, [sum("b.txt", SumKind::Sha256, "aa")]);
     assert_eq!(stage.dialog_words(), None);
 }
@@ -358,7 +358,7 @@ fn all_but_the_oldest_or_the_newest_file_are_ticked_at_once() {
     let Some(Work::Open(files)) = stage.window.next_work() else {
         panic!("it does not open");
     };
-    assert_eq!((&files.folder[..], &files.names[0][..]), ("/home", "new"));
+    assert_eq!((files.folder, &files.names[0][..]), ("/home".into(), "new"));
     stage.press_button("Move 3 items to");
     let old = vec!["/home/in/old".into(), "/home/in/mid".into()];
     let right = [(old, 1), (vec!["/home/y".into()], 1)];

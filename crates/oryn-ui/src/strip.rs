@@ -1,5 +1,4 @@
 use std::borrow::Cow;
-use std::path::Path;
 
 use organza::style::{Display, LengthPercentage};
 use organza::{AccessValue, Color, El, FONT_SEMIBOLD, NodeId, PointerButton, Role, Slot, Ui, div};
@@ -9,6 +8,7 @@ use crate::folder::Tab;
 use crate::header::{GAP, Look, ROW, beside_buttons};
 use crate::icons::Glyph;
 use crate::kit::{Kit, at, line, show};
+use crate::location::Location;
 use crate::message::Message;
 const EDGE: f32 = 14.;
 
@@ -22,11 +22,9 @@ pub(crate) struct Label<'a> {
 
 impl Label<'_> {
     pub fn of(tab: &Tab) -> Label<'_> {
-        let text = match tab.pin.as_deref().or(tab.sleeps_at()) {
-            Some(path) => match Path::new(path).file_name() {
-                Some(name) => name.to_string_lossy(),
-                None => path.into(),
-            },
+        let pin = tab.pin.as_deref().map(Location::from);
+        let text = match pin.as_ref().or(tab.sleeps_at()) {
+            Some(location) => location.name().into(),
             None => tab.open.label().into(),
         };
         let pinned = tab.pin.is_some();

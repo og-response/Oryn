@@ -5,6 +5,7 @@ use oryn_words::tr;
 
 use crate::dialog::{self, Bar, field, title};
 use crate::kit::{Kit, Tick, Ticked, at};
+use crate::location::Location;
 use crate::message::Message;
 use crate::path::PathField;
 use crate::work::{FoundPath, Selected, Work};
@@ -18,6 +19,7 @@ pub(crate) struct SendDialog {
     tick: Tick,
     checked: Option<bool>,
     checks: Option<bool>,
+    start: Location,
     bar: Bar,
     /// The tickets of what the host was asked and has not answered: whether the
     /// folder in the field is there, and which one the user chooses instead.
@@ -31,10 +33,10 @@ impl SendDialog {
         ui: &mut Ui,
         kit: &Kit,
         (files, moves): (Selected, bool),
-        start: String,
+        start: Location,
         checked: Option<bool>,
     ) -> SendDialog {
-        let (path, bar) = (PathField::new(start), Bar::default());
+        let (path, bar) = (PathField::new(start.to_string()), Bar::default());
         let tick = Tick::default();
         let words = words(&files, moves);
         let input = field(kit, tr!("Folder"), path.start(), &path.slot);
@@ -66,6 +68,7 @@ impl SendDialog {
             tick,
             checked,
             checks: None,
+            start,
             bar,
             check: None,
             choice: None,
@@ -138,7 +141,7 @@ impl SendDialog {
             ticket,
             title: words(&self.files, self.moves),
             button: verb(self.moves).into(),
-            start: self.path.start().into(),
+            start: self.start.clone(),
         })
     }
 

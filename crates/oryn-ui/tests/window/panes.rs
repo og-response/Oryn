@@ -802,7 +802,7 @@ fn a_press_in_a_pane_that_goes_in_the_same_frame_does_nothing_in_the_other() {
             let Some(Work::Trash(files)) = stage.window.next_work() else {
                 panic!("the selection is as it was");
             };
-            assert_eq!(files.folder, "/home");
+            assert_eq!(files.folder, "/home".into());
             assert_eq!(files.names, ["Photos"]);
         }
         let mut stage = two(Mode::List);

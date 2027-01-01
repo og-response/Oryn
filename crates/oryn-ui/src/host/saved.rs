@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use organza::Ui;
 use oryn_words::tr;
 
@@ -16,7 +14,7 @@ pub trait KeepSearches: Send + Sync {
 
 fn known(saved: SavedSearch) -> KnownSearch {
     KnownSearch {
-        trail: trail(Path::new(&saved.search.folder)),
+        trail: trail(&saved.search.folder.local().unwrap_or_default()),
         saved,
     }
 }

@@ -9,9 +9,10 @@ use super::super::shed;
 use super::super::state::State;
 use super::super::{CheckCopies, Drives, Started, Step, Tagged};
 use super::*;
+use crate::location::tests::far;
 use crate::{
-    Comparer, Contents, Draft, Found, GitHead, GitState, Hit, Mode, Pages, Place, RunAt, Saved,
-    Seal, Secret, Selected, Tag, ToolbarPlace, Unseal,
+    Change, Comparer, Contents, Draft, Found, GitHead, GitState, Hit, Location, Mode, Pages, Place,
+    RunAt, Saved, Seal, Secret, Selected, Tag, ToolbarPlace, Unseal,
 };
 use oryn_words::Language;
 
@@ -268,11 +269,11 @@ fn a_folder_is_added_to_the_favourites_and_taken_away() {
         desk.frame();
     };
     let inside = Place::Inside {
-        parent: home().to_string_lossy().into(),
+        parent: home().into(),
         name: "Films".into(),
     };
     pin(inside, true);
-    pin(Place::At(films.to_string_lossy().into()), false);
+    pin(Place::At(films.as_path().into()), false);
     assert!(desk.shows("Removed Films from Favourites"));
     let mut more = usual.clone();
     more.push(films);
@@ -284,7 +285,7 @@ fn a_folder_is_added_to_the_favourites_and_taken_away() {
 fn favourites_that_cannot_be_kept_stay_as_they_were() {
     let mut desk = Desk::new();
     desk.browser.pin = Some(Box::new(|_, _, _| Err("The disk is full".into())));
-    let folder = Place::At(home().join("Films").to_string_lossy().into());
+    let folder = Place::At(home().join("Films").into());
     let work = Work::Pin { folder, on: true };
     desk.browser.work(&mut desk.ui, work);
     desk.frame();
@@ -362,12 +363,12 @@ fn files_that_are_cut_move_once_and_copied_ones_stay() {
     let at = |name: &str| folder.join(name).to_string_lossy().into_owned();
     let mut go = |from: &str, moves, to: &str, words: &str| {
         let files = Selected {
-            folder: at(from),
+            folder: at(from).into(),
             names: vec!["a.txt".into()],
         };
         let work = Work::Copy { files, moves };
         desk.browser.work(&mut desk.ui, work);
-        let (folder, moves) = (at(to), false);
+        let (folder, moves) = (at(to).into(), false);
         let work = Work::Paste { folder, moves };
         desk.browser.work(&mut desk.ui, work);
         desk.wait_for(words);
@@ -488,7 +489,7 @@ fn a_tag_that_is_given_is_shown_and_one_that_cannot_be_kept_says_why() {
     let mut desk = Desk::with(Path::new(&folder), FileView::default());
     let red = |names: &[&str], on| Work::Tag {
         files: Selected {
-            folder: folder.clone(),
+            folder: folder[..].into(),
             names: names.iter().map(|name| name.to_string()).collect(),
         },
         tag: "Red".into(),
@@ -535,7 +536,7 @@ fn all_files_with_a_tag_are_listed_from_every_folder_without_those_that_are_gone
     // One that loses the tag leaves the list.
     let work = Work::Tag {
         files: Selected {
-            folder: one.clone(),
+            folder: one[..].into(),
             names: vec!["same".into()],
         },
         tag: "Red".into(),
@@ -579,7 +580,7 @@ fn the_sidebar_shows_the_tags_that_some_file_has() {
     let shown = last
         .places
         .iter()
-        .map(|p| (p.kind, &p.label[..], &p.path[..]));
+        .map(|p| (p.kind, &p.label[..], p.path.here().expect("a path")));
     let right = [
         (PlaceKind::Tag(1), "Red", "tag:Red"),
         (PlaceKind::Tag(3), "Blue", "tag:Blue"),
@@ -599,7 +600,7 @@ fn a_tag_goes_from_the_sidebar_with_its_last_file() {
     desk.wait_for_red(&["a"]);
     let work = Work::Tag {
         files: Selected {
-            folder,
+            folder: folder.into(),
             names: vec!["a".into()],
         },
         tag: "Red".into(),
@@ -720,7 +721,7 @@ fn files_that_are_dragged_go_to_the_folder_and_come_back() {
     let file = folder.join("a.txt");
     std::fs::write(&file, "a").expect("a file");
     let to = Place::Inside {
-        parent: folder.join("to").to_string_lossy().into(),
+        parent: folder.join("to").into(),
         name: "in".into(),
     };
     let there = folder.join("to").join("in").join("a.txt");
@@ -1987,7 +1988,7 @@ fn the_panel_says_so_when_nothing_can_look_for_updates() {
 /// The two files "a" and "b" of a folder.
 fn two_files() -> Work {
     Work::Compare(["a", "b"].map(|name| Place::Inside {
-        parent: std::env::temp_dir().to_string_lossy().into(),
+        parent: std::env::temp_dir().into(),
         name: name.into(),
     }))
 }
@@ -2133,7 +2134,7 @@ fn a_picture_is_copied_out_of_a_file_and_pasted_as_one() {
     let folder = std::env::temp_dir().join(format!("oryn-picture-{}", std::process::id()));
     std::fs::create_dir_all(&folder).expect("a folder");
     let paste = Work::Paste {
-        folder: folder.to_string_lossy().into(),
+        folder: folder.as_path().into(),
         moves: false,
     };
     desk.browser.work(&mut desk.ui, paste);
@@ -2248,7 +2249,7 @@ fn searches(desk: &mut Desk) -> (Sender<Hit>, Arc<AtomicUsize>) {
 fn hit(name: &str) -> Hit {
     let parent = std::env::temp_dir().join("sub");
     Hit {
-        parent: parent.to_string_lossy().into(),
+        parent: parent.into(),
         name: name.into(),
         ..Hit::default()
     }
@@ -2350,7 +2351,7 @@ fn show_in_folder_goes_to_the_very_folder_or_says_that_it_is_gone() {
     for (parent, name) in [(app.clone(), "inside.txt"), (gone.clone(), "b.txt")] {
         let name = name.to_string();
         let hit = Hit {
-            parent,
+            parent: parent.into(),
             name,
             ..Hit::default()
         };
@@ -2385,7 +2386,7 @@ fn results_get_names_and_leave_with_their_files_until_undo() {
     search_for(&mut desk, "report");
     for parent in [&one, &two] {
         let hit = Hit {
-            parent: parent.clone(),
+            parent: parent.as_str().into(),
             name: "report.txt".into(),
             ..Hit::default()
         };
@@ -2428,21 +2429,25 @@ fn results_get_names_and_leave_with_their_files_until_undo() {
     let _ = std::fs::remove_dir_all(root);
 }
 
-#[test]
-fn nothing_is_done_in_a_folder_that_is_not_known() {
+/// Every kind of work with the file "a.txt" of `folder`, or that puts it there.
+fn all_work(folder: &Location) -> Vec<Work> {
     let files = Selected {
-        folder: String::new(),
-        names: vec!["Cargo.toml".into()],
+        folder: folder.clone(),
+        names: vec!["a.txt".into()],
     };
-    let folder = String::new;
-    let works = [
+    let file = Place::Inside {
+        parent: folder.clone(),
+        name: "a.txt".into(),
+    };
+    vec![
         Work::Open(files.clone()),
+        Work::Compare([file.clone(), file]),
         Work::Copy {
             files: files.clone(),
             moves: true,
         },
         Work::Paste {
-            folder: folder(),
+            folder: folder.clone(),
             moves: false,
         },
         Work::Send {
@@ -2452,21 +2457,24 @@ fn nothing_is_done_in_a_folder_that_is_not_known() {
             checks: None,
         },
         Work::Put {
-            files: vec!["Cargo.toml".into()],
-            to: Place::At(std::env::temp_dir().to_string_lossy().into()),
-            moves: true,
+            files: vec![std::env::temp_dir().join("a")],
+            to: Place::At(folder.clone()),
+            moves: false,
         },
         Work::Put {
             files: vec![std::env::temp_dir().join("a")],
-            to: Place::At(String::new()),
-            moves: false,
+            to: Place::Inside {
+                parent: folder.clone(),
+                name: "in".into(),
+            },
+            moves: true,
         },
         Work::NewFolder {
-            folder: folder(),
-            name: "a".into(),
+            folder: folder.clone(),
+            name: "new".into(),
         },
         Work::NewFile {
-            folder: folder(),
+            folder: folder.clone(),
             name: "a".into(),
         },
         Work::Gather {
@@ -2474,21 +2482,285 @@ fn nothing_is_done_in_a_folder_that_is_not_known() {
             name: "a".into(),
         },
         Work::Rename {
-            folder: "here".into(),
-            names: vec![("Cargo.toml".into(), "a".into())],
+            folder: folder.clone(),
+            names: vec![("a.txt".into(), "b.txt".into())],
         },
+        Work::Permit {
+            files: files.clone(),
+            change: Change::default(),
+        },
+        Work::Tag {
+            files: files.clone(),
+            tag: "Red".into(),
+            on: true,
+        },
+        Work::Extract(files.clone()),
+        Work::Compress {
+            files: files.clone(),
+            name: "a".into(),
+            packing: crate::Packing::default(),
+            password: None,
+        },
+        Work::Encrypt {
+            files: files.clone(),
+            with: Seal::Passphrase(Secret::new("abc")),
+        },
+        Work::Decrypt {
+            files: files.clone(),
+            with: Unseal::Passphrase(Secret::new("abc")),
+        },
+        Work::Remake {
+            files: files.clone(),
+            how: Default::default(),
+        },
+        Work::SetDate {
+            files: files.clone(),
+            at: crate::Moment {
+                year: 2024,
+                month: 5,
+                day: 1,
+                hour: 0,
+                minute: 0,
+                second: 0,
+            },
+        },
+        Work::Link(files.clone()),
         Work::Trash(files.clone()),
         Work::Delete(files),
-    ];
+        Work::KeepSums {
+            folder: folder.clone(),
+            name: "a.sha256".into(),
+            sums: Vec::new(),
+        },
+    ]
+}
+
+/// Has the window do this, which it should refuse with these words.
+fn refused(work: Work, why: &str) {
+    let mut desk = Desk::new();
+    let words = format!("{work:?}");
+    desk.browser.find = Some(Box::new(|_| panic!("it searches")));
+    desk.browser.compare = Some(Arc::new(|_, _| panic!("it compares")));
+    desk.browser.pin = Some(Box::new(|_, _, _| panic!("it pins")));
+    let red = Arc::<RedFiles>::default();
+    desk.browser.tags = Some(red.clone());
+    desk.browser.work(&mut desk.ui, work);
+    desk.frame();
+    assert!(desk.shows(why), "{words}");
+    assert!(red.0.lock().expect("the files").is_empty(), "{words}");
+    assert!(desk.browser.worker.is_none(), "{words}");
+    assert!(desk.browser.cut.is_empty() && desk.ui.copied_files().is_empty());
+}
+
+#[test]
+fn nothing_is_done_in_a_folder_that_is_not_known() {
+    let nowhere = [Location::default(), "here".into(), Location::of_tag("Red")];
+    let mut works: Vec<Work> = nowhere.iter().flat_map(all_work).collect();
+    works.push(Work::Put {
+        files: vec!["Cargo.toml".into()],
+        to: Place::At(std::env::temp_dir().into()),
+        moves: true,
+    });
+    works.push(Work::TrashSpares(vec![crate::Spares::Empty(vec![
+        "here/in".into(),
+    ])]));
+    works.push(Work::Run {
+        name: "List".into(),
+        at: RunAt {
+            folder: "here".into(),
+            ..RunAt::default()
+        },
+    });
+    let here = || vec![PathBuf::from("Cargo.toml")];
+    works.extend([
+        Work::CopyContents(here()),
+        Work::OpenInEditor(here()),
+        Work::OpenWith {
+            files: here(),
+            program: "Cat".into(),
+        },
+        Work::PasteAsFile("here".into()),
+        Work::FindTarget {
+            ticket: 1,
+            link: "here".into(),
+        },
+        Work::Split {
+            file: "Cargo.toml".into(),
+            size: 1,
+        },
+        Work::Join("Cargo.toml.001".into()),
+        Work::Again(crate::Again {
+            files: here(),
+            to: "here".into(),
+            moves: true,
+            checks: None,
+        }),
+    ]);
     for work in works {
-        let mut desk = Desk::new();
-        let words = format!("{work:?}");
-        desk.browser.work(&mut desk.ui, work);
-        desk.frame();
-        assert!(desk.shows("the folder is not known"), "{words}");
-        assert!(desk.browser.worker.is_none(), "{words}");
-        assert!(desk.browser.cut.is_empty() && desk.ui.copied_files().is_empty());
+        refused(work, "the folder is not known");
     }
+}
+
+/// A picture of one pixel, as a PNG file.
+const PIXEL: &[u8] =
+    b"\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR\0\0\0\x01\0\0\0\x01\x08\0\0\0\0\x3a\x7e\x9b\x55\
+    \0\0\0\x0aIDAT\x78\x9c\x63\x60\0\0\0\x02\0\x01\x48\xaf\xa4\x71\0\0\0\0IEND\xae\x42\x60\x82";
+
+/// A folder of this computer with "a.txt" in it, and the one with the same path
+/// on a server.
+fn twins(name: &str) -> (PathBuf, Location) {
+    let folder = std::env::temp_dir().join(format!("oryn-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&folder);
+    std::fs::create_dir_all(folder.join("in")).expect("a folder");
+    std::fs::write(folder.join("a.txt"), "a").expect("a file");
+    let there = far(&folder.to_string_lossy());
+    (folder, there)
+}
+
+fn names_in(folder: &Path) -> Vec<String> {
+    let entries = folder.read_dir().expect("the folder").flatten();
+    let mut names: Vec<String> = entries
+        .map(|entry| entry.file_name().to_string_lossy().into())
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn nothing_is_done_here_for_a_folder_on_a_server() {
+    let (folder, there) = twins("far-work");
+    let mut works = all_work(&there);
+    works.push(Work::Pin {
+        folder: Place::At(there.clone()),
+        on: true,
+    });
+    works.push(Work::Search {
+        ticket: 1,
+        search: Search {
+            folder: there.clone(),
+            name: "a".into(),
+            ..Search::default()
+        },
+    });
+    // One of the two is here.
+    let file = |parent: Location| Place::Inside {
+        parent,
+        name: "a.txt".into(),
+    };
+    works.push(Work::Compare([
+        file(folder.as_path().into()),
+        file(there.clone()),
+    ]));
+    for work in works {
+        refused(work, "this does not work on a server yet");
+    }
+    assert_eq!(names_in(&folder), ["a.txt", "in"]);
+    assert!(names_in(&folder.join("in")).is_empty());
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+#[test]
+fn nothing_is_read_here_for_a_folder_on_a_server() {
+    let (folder, there) = twins("far-read");
+    // A real one here, so that it opens if it is taken for the other.
+    let zip = there.join("a.zip");
+    std::fs::write(folder.join("in/a.txt"), "a").expect("a file");
+    shed::pack(&folder.join("a.zip"), &folder.join("in"));
+    std::fs::write(folder.join("a.png"), PIXEL).expect("a file");
+    let mut desk = Desk::new();
+    desk.browser.read = Some(Arc::new(|path, _| panic!("{} is read", path.display())));
+    desk.browser.examine = Some(Arc::new(|files, _, _| panic!("{files:?} are looked at")));
+    desk.browser.edit = Some(Arc::new(|path| panic!("{} is edited", path.display())));
+    desk.browser.archives = Some(Arc::new(shed::puts(&[])));
+    let answer = |desk: &Desk| {
+        let wait = Duration::from_secs(20);
+        desk.browser.answers.recv_timeout(wait).expect("an answer")
+    };
+    desk.browser.edit(EditRequest {
+        ticket: 4,
+        task: EditTask::Open {
+            folder: there.clone(),
+            file: "a.txt".into(),
+        },
+    });
+    assert!(matches!(answer(&desk), Answer::Edited(4, Err(_))));
+    for folder in [&there, &zip] {
+        desk.browser.read(ReadRequest {
+            ticket: 1,
+            folder: folder.clone(),
+            file: "a.txt".into(),
+            way: crate::Way::Whole,
+            room: (100, 100),
+        });
+        assert!(matches!(answer(&desk), Answer::Read(1, Err(_))));
+    }
+    desk.browser.examine(ExamineRequest {
+        ticket: 2,
+        files: Selected {
+            folder: there.clone(),
+            names: vec!["a.txt".into()],
+        },
+        stop: Arc::default(),
+    });
+    assert!(matches!(answer(&desk), Answer::Examined(2, Err(_))));
+    for (from, comes) in [(folder.as_path().into(), true), (there.clone(), false)] {
+        desk.browser.picture(PictureRequest {
+            ticket: PictureTicket(3),
+            folder: from,
+            file: "a.png".into(),
+            width: 10,
+            height: 10,
+        });
+        let Answer::Pictured(_, picture) = answer(&desk) else {
+            panic!("no answer about the picture");
+        };
+        assert_eq!(picture.is_some(), comes);
+        assert!(matches!(answer(&desk), Answer::Kept));
+    }
+
+    // The folder itself does not open, and the one here is not shown for it.
+    for folder in [there, zip] {
+        desk.browser.window.visit(folder);
+        desk.wait_for("on a server do not open yet");
+        assert!(!desk.shows("a.txt"));
+        assert_eq!(State::of(&desk.browser.window).folder, None);
+    }
+    let _ = std::fs::remove_dir_all(folder);
+}
+
+#[test]
+fn a_folder_on_a_server_is_neither_watched_nor_kept_to_open_at_the_start() {
+    let text = Box::new(FakeText::default());
+    let mut ui = Ui::new(text, size(1200., 800.), 2., div().size_full());
+    let mut window = Window::new(&mut ui, Vec::new(), View::default(), FileView::default());
+    window.visit(far("/srv"));
+    let info = FrameInfo {
+        frame: 0,
+        time: Instant::now(),
+    };
+    for _ in 0..2 {
+        while let Some(request) = window.next_list() {
+            assert_eq!(request.place, Place::At(far("/srv")));
+            let folder = Folder {
+                trail: vec![Crumb {
+                    label: "srv".into(),
+                    path: far("/srv"),
+                }],
+                entries: Default::default(),
+                parents: Vec::new(),
+                now: 0,
+                archive: None,
+            };
+            window.listed(&mut ui, request.ticket, Ok(folder));
+        }
+        // The other pane gets the folder of this one.
+        window.key(&mut ui, &"cmd-\\".parse().expect("a key"));
+        window.frame(&mut ui, &info);
+    }
+    assert_eq!((window.path(), window.folders().count()), (None, 0));
+    let state = State::of(&window);
+    let other = state.other.expect("the other pane");
+    assert_eq!((state.folder, other.folder), (None, None));
 }
 
 #[test]
@@ -2556,7 +2828,7 @@ fn a_press_on_stop_ends_the_work_that_the_row_shows() {
     let (root, [folder]) = folders("stop", ["it"]);
     for name in ["a", "b"] {
         let files = Selected {
-            folder: folder.clone(),
+            folder: folder.as_str().into(),
             names: vec![name.into()],
         };
         let change = crate::Change::default();
@@ -2670,7 +2942,7 @@ fn a_file_that_does_not_come_out_of_its_archive_does_not_open() {
     archives.fails = Some("it is locked");
     desk.browser.archives = Some(Arc::new(archives));
     let file = Selected {
-        folder: room.at("a.zip/docs"),
+        folder: room.at("a.zip/docs").into(),
         names: vec!["a.txt".into()],
     };
     desk.browser.open(&file);
@@ -2759,7 +3031,7 @@ fn a_file_that_a_locked_archive_does_not_have_is_told_and_the_window_closes() {
     let room = Packed::new("copy");
     let (mut desk, _archives, right) = room.locked();
     let file = Selected {
-        folder: room.at("a.zip/docs"),
+        folder: room.at("a.zip/docs").into(),
         names: vec!["gone.txt".into()],
     };
     desk.browser.open(&file);
@@ -2774,7 +3046,7 @@ fn a_window_that_closes_waits_for_no_password() {
     let room = Packed::new("closes");
     let (mut desk, archives, _) = room.locked();
     let files = Selected {
-        folder: room.at(""),
+        folder: room.at("").into(),
         names: vec!["a.zip".into()],
     };
     desk.browser.work(&mut desk.ui, Work::Extract(files));
@@ -3022,7 +3294,7 @@ fn files_that_are_used_are_kept_and_forgotten_when_asked() {
     let root = std::env::temp_dir().join(format!("oryn-used-{}", std::process::id()));
     std::fs::create_dir_all(&root).unwrap();
     let file = root.join("new.txt");
-    let folder = root.to_string_lossy().into_owned();
+    let folder = root.as_path().into();
     let name = "new.txt".into();
     let make = Work::NewFile { folder, name };
     let edit = Work::OpenInEditor(vec![file.clone()]);
@@ -3230,7 +3502,7 @@ fn a_column_counts_as_a_folder_of_the_user_once_it_is_entered() {
     let above = folder.parent().expect("the folder above");
     let (mut desk, kept) = with_own(&[], &[]);
     desk.press("cmd-3");
-    desk.browser.window.visit(above.to_string_lossy());
+    desk.browser.window.visit(above);
     desk.wait_for("entered-later");
     desk.press("down");
     desk.wait_for("first.txt");
@@ -3352,7 +3624,7 @@ fn files_are_encrypted_and_decrypted_and_a_key_is_chosen() {
     std::fs::write(Path::new(&folder).join("a.txt"), "a").expect("a file");
     select_in(&mut desk, &folder);
     let one = |name: &str| Selected {
-        folder: folder.clone(),
+        folder: folder.as_str().into(),
         names: vec![name.into()],
     };
     let with = Seal::Passphrase(Secret::new("abc"));
@@ -3405,7 +3677,7 @@ fn saved_searches_stand_in_the_sidebar_and_search_again() {
     let saved = |name: &str| SavedSearch {
         name: name.into(),
         search: Search {
-            folder: std::env::temp_dir().to_string_lossy().into(),
+            folder: std::env::temp_dir().into(),
             name: "x".into(),
             ..Search::default()
         },
@@ -3483,7 +3755,7 @@ fn one_copy_is_checked_when_its_dialog_says_so() {
     std::fs::write(PathBuf::from(&from).join("a.txt"), "a").expect("a file");
     let send = |checks| Work::Send {
         files: Selected {
-            folder: from.clone(),
+            folder: from.as_str().into(),
             names: vec!["a.txt".into()],
         },
         moves: false,

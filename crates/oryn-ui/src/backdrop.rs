@@ -104,7 +104,7 @@ impl Scene {
         let path = Path::new(&self.picture);
         Some(PictureRequest {
             ticket,
-            folder: path.parent()?.to_string_lossy().into_owned(),
+            folder: path.parent()?.into(),
             file: file_name(&self.picture),
             width: (w * less).max(1.) as u32,
             height: (h * less).max(1.) as u32,
@@ -269,8 +269,8 @@ mod tests {
         scene.set(&mut ui, page, own, FILE);
         let asked = scene.next(WINDOW, PictureTicket(2)).expect("a request");
         assert_eq!(
-            (&asked.folder[..], &asked.file[..]),
-            ("/pictures", "sea.jpg")
+            (asked.folder, &asked.file[..]),
+            ("/pictures".into(), "sea.jpg")
         );
         assert_eq!((asked.width, asked.height), (1280, 512));
         assert!(scene.next(WINDOW, PictureTicket(3)).is_none());

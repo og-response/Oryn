@@ -31,7 +31,7 @@ impl Stage {
         let EditTask::Open { folder, file } = &request.task else {
             panic!("it is not opened");
         };
-        assert_eq!((folder.as_str(), file.as_str()), ("/home", "b.txt"));
+        assert_eq!((folder.here(), file.as_str()), (Some("/home"), "b.txt"));
         stage.edited(
             &request,
             Ok(Edited::Opened(Arc::new(Paper), text.to_string())),
@@ -315,5 +315,8 @@ fn a_result_of_a_search_is_edited_in_its_own_folder() {
     let EditTask::Open { folder, file } = &request.task else {
         panic!("it is not opened");
     };
-    assert_eq!((folder.as_str(), file.as_str()), ("/home/Work", "b.txt"));
+    assert_eq!(
+        (folder.here(), file.as_str()),
+        (Some("/home/Work"), "b.txt")
+    );
 }

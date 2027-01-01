@@ -5,8 +5,8 @@ use organza::{
     size,
 };
 use oryn_ui::{
-    FoundHit, FoundPath, Hit, LookAgain, Mode, Outcome, Place, Search, Searched, Selected,
-    Settings, Theme, View, Went, Work,
+    FoundHit, FoundPath, Hit, Location, LookAgain, Mode, Outcome, Place, Search, Searched,
+    Selected, Settings, Theme, View, Went, Work,
 };
 
 use crate::drag::{OUTSIDE, asked, drag, framed, inside, label, let_go, put};
@@ -432,7 +432,7 @@ fn a_search_from_results_changes_that_search_in_its_tab() {
     );
     fill(&mut stage, "Text in the file", "y");
     let (ticket, search) = ask(&mut stage);
-    assert_eq!((&search.folder[..], &search.name[..]), ("/home", "x"));
+    assert_eq!((search.folder, &search.name[..]), ("/home".into(), "x"));
     stage.window.search_begins(&mut stage.ui, ticket, Ok(0));
     stage.settle();
     assert_eq!(tabs(&stage), ["home", "Search: x, y"]);
@@ -591,7 +591,7 @@ fn pictures_are_of_the_file_in_its_own_folder() {
     let mut stage = results(Mode::Grid);
     let mut asked = Vec::new();
     while let Some(request) = stage.window.next_picture() {
-        asked.push((request.folder, request.file));
+        asked.push((request.folder.to_string(), request.file));
     }
     asked.sort();
     let picture = |folder: &str| (folder.to_string(), "a.jpg".to_string());
@@ -599,7 +599,7 @@ fn pictures_are_of_the_file_in_its_own_folder() {
     for (place, folder) in [("home/Work", "/home/Work"), ("home/Photos", "/home/Photos")] {
         select(&mut stage, "a.jpg", place);
         let request = stage.window.next_picture().expect("the one at the side");
-        assert_eq!((request.folder, request.file), picture(folder));
+        assert_eq!((request.folder.to_string(), request.file), picture(folder));
         let sizes = if folder == "/home/Work" {
             "4 KB"
         } else {
@@ -614,8 +614,10 @@ fn pictures_are_of_the_file_in_its_own_folder() {
 }
 
 pub fn is_harmless(work: &Work) -> bool {
+    let below_home =
+        |folder: &Location| folder.here().is_some_and(|path| path.starts_with("/home/"));
     match work {
-        Work::Open(files) => files.folder.starts_with("/home/"),
+        Work::Open(files) => below_home(&files.folder),
         Work::Pin { folder, .. } => {
             let plans = Place::Inside {
                 parent: "/home/Work/.old".into(),
@@ -624,9 +626,9 @@ pub fn is_harmless(work: &Work) -> bool {
             *folder == plans
         }
         Work::FindFolder { opens, .. } => *opens,
-        Work::Compare(files) => files.iter().all(
-            |file| matches!(file, Place::Inside { parent, .. } if parent.starts_with("/home/")),
-        ),
+        Work::Compare(files) => files
+            .iter()
+            .all(|file| matches!(file, Place::Inside { parent, .. } if below_home(parent))),
         Work::OpenWith { files, .. } | Work::OpenInEditor(files) => {
             files.iter().all(|file| file.starts_with("/home/"))
         }
@@ -750,10 +752,16 @@ fn work_of_keys(make: impl Fn() -> Stage) -> Vec<(String, Work)> {
 fn aims_at_results(work: &Work) -> bool {
     let found = |path: &Path| {
         let mut hits = hits().into_iter();
-        hits.any(|hit| Path::new(&hit.parent).join(hit.name) == path)
+        hits.any(|hit| {
+            hit.parent
+                .local()
+                .is_some_and(|parent| parent.join(&hit.name) == path)
+        })
     };
     let all = |files: &Selected| {
-        let folder = Path::new(&files.folder);
+        let Some(folder) = files.folder.local() else {
+            return false;
+        };
         !files.names.is_empty() && files.names.iter().all(|name| found(&folder.join(name)))
     };
     match work {
@@ -764,9 +772,10 @@ fn aims_at_results(work: &Work) -> bool {
         | Work::Extract(files)
         | Work::Trash(files)
         | Work::Delete(files) => all(files),
-        Work::Compress { files, .. } => all(files) && !files.folder.is_empty(),
+        Work::Compress { files, .. } => all(files) && files.folder != Location::default(),
         Work::Rename { folder, names } => names.iter().all(|(old, new)| {
-            let [old, new] = [old, new].map(|name| Path::new(folder).join(name));
+            let [old, new] =
+                [old, new].map(|name| Path::new(folder.here().expect("it is here")).join(name));
             found(&old) && old.parent() == new.parent()
         }),
         Work::Undo(_) | Work::Redo | Work::FindFolder { .. } => true,
@@ -1220,7 +1229,7 @@ fn results_follow_what_is_done_with_the_files() {
     assert_eq!((asked.went.clone(), asked.found.len()), (went, 6));
     assert_eq!(stage.window.next_look(), None, "one look at a time");
     answer(&mut stage, asked, |found| {
-        if found.hit.name == "b.txt" && found.hit.parent == "/home/Work" {
+        if found.hit.name == "b.txt" && found.hit.parent == "/home/Work".into() {
             found.hit.name = "z.txt".into();
         }
     });
@@ -1315,7 +1324,7 @@ fn results_of_many_folders_are_renamed_together() {
         let path = |name: &str| Path::new(folder).join(name).to_string_lossy().into_owned();
         (path("b.txt"), path("c.txt"))
     };
-    assert_eq!(folder, "");
+    assert_eq!(*folder, Location::default());
     assert_eq!(names, [new("/home/Photos"), new("/home/Work")]);
 }
 
@@ -1372,7 +1381,7 @@ fn properties_open_for_the_result_where_it_was_found() {
         stage.key_with("enter", held);
     }
     let asked = stage.window.next_examine().expect("it looks at the file");
-    assert_eq!(asked.files.folder, "/home/Work");
+    assert_eq!(asked.files.folder, "/home/Work".into());
     assert_eq!(asked.files.names, ["b.txt"]);
 }
 

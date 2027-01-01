@@ -42,6 +42,7 @@ use crate::header::{Header, Look};
 use crate::icons::Icons;
 use crate::kind::{archive_stem, is_app, is_picture};
 use crate::kit::{Kit, at, page};
+use crate::location::Location;
 use crate::menus;
 use crate::message::{Inbox, Message, Step, for_key};
 use crate::palette::Palette;
@@ -104,7 +105,7 @@ struct Lists {
 impl Lists {
     fn ask(&mut self, tab: &mut Tab, place: Place, travel: Travel) {
         self.ticket += 1;
-        tab.asked = place.path().to_string_lossy().into();
+        tab.asked = place.location();
         tab.waits_for(self.ticket, travel);
         self.waiting.push_back(ListRequest {
             ticket: self.ticket,
@@ -126,7 +127,7 @@ impl Lists {
     }
 
     fn ask_again(&mut self, tab: &mut Tab) {
-        if let Some(path) = tab.again().map(String::from) {
+        if let Some(path) = tab.again().cloned() {
             self.ask(tab, Place::At(path), Travel::Stay);
             if let Some(request) = self.waiting.back_mut() {
                 request.again = true;
@@ -472,7 +473,7 @@ impl Window {
             shown: self.two,
             right: !self.right,
             files: other.common_view(),
-            folder: other.tab().path().map(Into::into),
+            folder: other.tab().path().and_then(Location::here).map(Into::into),
         })
     }
 
@@ -485,7 +486,7 @@ impl Window {
             folders: self.settings.folders,
             ..other.files
         };
-        self.add_pane(ui, files, path);
+        self.add_pane(ui, files, path.into());
         self.two = other.shown;
         self.show_beside(ui);
     }
@@ -641,11 +642,11 @@ impl Window {
         self.show_scene(ui);
     }
 
-    pub fn visit(&mut self, path: impl Into<String>) {
+    pub fn visit(&mut self, path: impl Into<Location>) {
         let path = path.into();
         let tab = self.pane.tab_mut();
         tab.trouble = None;
-        let travel = if tab.open.path() == path {
+        let travel = if *tab.open.path() == path {
             Travel::Stay
         } else {
             Travel::To
@@ -654,7 +655,7 @@ impl Window {
     }
 
     pub fn path(&self) -> Option<&str> {
-        self.pane.tab().path()
+        self.pane.tab().path().and_then(Location::here)
     }
 
     pub fn folders(&self) -> impl Iterator<Item = &str> {
@@ -823,7 +824,7 @@ impl Window {
     fn go_to(&mut self, ui: &mut Ui, place: Place) {
         if self.pane.open().is_results() {
             self.open_beside_results(ui, place, None);
-        } else if !self.enter_shown(ui, &place.path()) {
+        } else if !self.enter_shown(ui, &place.location()) {
             self.ask_for(place, Travel::To);
         }
     }
@@ -913,12 +914,12 @@ impl Window {
     }
 
     fn toggle_panes(&mut self, ui: &mut Ui) {
-        let path = self.pane.open().root().to_string();
+        let path = self.pane.open().root().clone();
         let why = if self.two {
             None
         } else if !self.beside.two_fit {
             Some(tr!("The window is too narrow for two panes"))
-        } else if self.other.is_none() && path.is_empty() {
+        } else if self.other.is_none() && path.is_nowhere() {
             Some(tr!("Two panes need an open folder"))
         } else {
             None
@@ -934,7 +935,7 @@ impl Window {
         self.show_beside(ui);
     }
 
-    fn add_pane(&mut self, ui: &mut Ui, view: FileView, path: String) {
+    fn add_pane(&mut self, ui: &mut Ui, view: FileView, path: Location) {
         let files = self.parts.mount_files(ui, usize::from(!self.right));
         let mut pane = Pane::new(files, view, self.views.clone());
         pane.files.restyle(ui, &pane.view);
@@ -954,7 +955,7 @@ impl Window {
             Message::Visit(path) if self.pane.open().is_results() => {
                 self.go_to(ui, Place::At(path));
             }
-            Message::Visit(path) if self.enter_shown(ui, Path::new(&path)) => {}
+            Message::Visit(path) if self.enter_shown(ui, &path) => {}
             Message::Visit(path) => self.visit(path),
             Message::Back => self.travel(Travel::Back),
             Message::Forward => self.travel(Travel::Forward),
@@ -970,8 +971,8 @@ impl Window {
                 }
             }
             Message::NewTab => {
-                let path = self.pane.open().root().to_string();
-                if path.is_empty() {
+                let path = self.pane.open().root().clone();
+                if path.is_nowhere() {
                     return;
                 }
                 self.pane.add_tab(ui);
@@ -1251,7 +1252,7 @@ impl Window {
         } else {
             let favourite = open
                 .takes_files()
-                .then(|| favourite(&Place::At(open.path().into())));
+                .then(|| favourite(&Place::At(open.path().clone())));
             menus::folder(
                 kit,
                 menus::FolderState {
@@ -1265,18 +1266,18 @@ impl Window {
         self.open_menu(ui, at, menu, self.takes_files(compares));
     }
 
-    fn favourite(&self, folder: &Place) -> Option<&str> {
-        let folder = folded(&folder.path().to_string_lossy());
+    fn favourite(&self, folder: &Place) -> Option<&Location> {
+        let folder = folded(folder.location().here()?);
         let mut places = self.places.iter().flat_map(|group| &group.places);
         let same = |path: &str| Path::new(&folded(path)) == Path::new(&folder);
-        let place = places.find(|place| place.pinned && same(&place.path));
-        place.map(|place| &place.path[..])
+        let place = places.find(|place| place.pinned && place.path.here().is_some_and(same));
+        place.map(|place| &place.path)
     }
 
     fn toggle_favourite(&mut self, ui: &mut Ui, folder: Option<Place>) {
         let open = self.pane.open();
         let is_folder = open.is_here() && open.is_folder();
-        let here = || is_folder.then(|| Place::At(open.path().into()));
+        let here = || is_folder.then(|| Place::At(open.path().clone()));
         let Some(folder) = folder.or_else(|| selected_folder(open)).or_else(here) else {
             if open.is_results() {
                 self.jobs
@@ -1287,7 +1288,7 @@ impl Window {
         };
         let work = match self.favourite(&folder) {
             Some(path) => Work::Pin {
-                folder: Place::At(path.into()),
+                folder: Place::At(path.clone()),
                 on: false,
             },
             None => Work::Pin { folder, on: true },
@@ -1705,7 +1706,7 @@ fn picture_request(
 ) -> PictureRequest {
     PictureRequest {
         ticket,
-        folder: open.parent(entry).into(),
+        folder: open.parent(entry).clone(),
         file: open.entries.get(entry as usize).name.into(),
         width,
         height,

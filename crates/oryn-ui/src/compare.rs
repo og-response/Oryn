@@ -526,7 +526,7 @@ impl CompareDialog {
             Some([left.join(l), right.join(r)])
         });
         files.map_or(Then::Stay, |files| {
-            let place = |path: PathBuf| Place::At(path.to_string_lossy().into());
+            let place = |path: PathBuf| Place::At(path.into());
             Then::Ask(Work::Compare(files.map(place)))
         })
     }

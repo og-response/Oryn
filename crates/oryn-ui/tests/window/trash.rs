@@ -34,7 +34,7 @@ impl Stage {
                 places: vec![SidebarPlace {
                     kind: PlaceKind::Trash,
                     label: can().into(),
-                    path: String::new(),
+                    path: oryn_ui::Location::default(),
                     note: String::new(),
                     room: None,
                     pinned: false,

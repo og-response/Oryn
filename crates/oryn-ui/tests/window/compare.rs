@@ -153,7 +153,7 @@ fn chooses(stage: &mut Stage, side: usize, right: &str, from: &str) -> u32 {
     else {
         panic!("it does not ask the system");
     };
-    assert_eq!((&title[..], &start[..]), (right, from));
+    assert_eq!((&title[..], start), (right, from.into()));
     ticket
 }
 
@@ -409,7 +409,7 @@ fn contents_are_read_when_asked_and_two_files_can_be_opened() {
         panic!("no files");
     };
     let paths = files.map(|file| match file {
-        Place::At(path) => path.replace('\\', "/"),
+        Place::At(path) => path.to_string().replace('\\', "/"),
         other => panic!("{other:?}"),
     });
     assert_eq!(paths, ["/home/a", "/home/Photos/a"]);

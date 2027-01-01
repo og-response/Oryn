@@ -47,7 +47,7 @@ use crate::read::Reader;
 use crate::recent::SavedFiles;
 use crate::remakes::DiskRemakes;
 use crate::seals::AgeSeals;
-use crate::searches::{SavedSearches, kept};
+use crate::searches::{SavedSearches, kept, root};
 use crate::tags::SavedTags;
 use crate::texts;
 use crate::trash::DiskTrash;
@@ -454,7 +454,7 @@ fn change_favourites(
 }
 
 fn find(search: &Search) -> Result<Hunt, String> {
-    let root = PathBuf::from(&search.folder);
+    let root = root(search)?;
     let query = match search.all {
         true => FindQuery {
             root: root.clone(),
@@ -465,7 +465,7 @@ fn find(search: &Search) -> Result<Hunt, String> {
         },
         false => FindQuery {
             limit: MOST,
-            ..kept("", search).query()?
+            ..kept("", search)?.query()?
         },
     };
     let finder = Finder::new(query)?;
@@ -484,7 +484,7 @@ fn hit(found: &find::Hit) -> Hit {
     let name = path.file_name().unwrap_or(path.as_os_str());
     let parent = path.parent().unwrap_or(path);
     Hit {
-        parent: parent.to_string_lossy().into(),
+        parent: parent.into(),
         name: name.to_string_lossy().into(),
         folder: found.is_dir || (found.is_link && path.is_dir()),
         link: found.is_link,
@@ -524,6 +524,7 @@ pub(crate) mod tests {
     use anyhow::{Result, bail};
     use oryn_core::tools::launch::Os;
     use oryn_core::update::{Method, Target};
+    use oryn_ui::{Location, Protocol, Server};
 
     use super::*;
 
@@ -1090,13 +1091,14 @@ pub(crate) mod tests {
 
     fn found(room: &Room, search: Search) -> Result<(Vec<String>, Searched), String> {
         let search = Search {
-            folder: room.0.to_string_lossy().into(),
+            folder: room.0.as_path().into(),
             ..search
         };
         let (mut all, mut hits) = (Vec::new(), Vec::new());
         let done = find(&search)?(&AtomicBool::new(false), &mut |hit| hits.push(hit));
         for hit in hits {
-            let below = Path::new(&hit.parent).strip_prefix(&room.0);
+            let parent = hit.parent.local().expect("it is on this computer");
+            let below = parent.strip_prefix(&room.0);
             let path = below.expect("it is in the room").join(&hit.name);
             let end = if hit.folder { "/" } else { "" };
             all.push(path.to_string_lossy().replace('\\', "/") + end);
@@ -1147,6 +1149,26 @@ pub(crate) mod tests {
             std::os::unix::fs::symlink(&room.0, room.0.join("a/link")).expect("a link");
             assert_eq!(all(named("link")), ["a/link/"], "it is not followed");
         }
+    }
+
+    #[test]
+    fn a_folder_on_a_server_is_not_searched_here() {
+        let room = Room::new("far-search");
+        std::fs::write(room.0.join("a.txt"), "").expect("a file");
+        let server = Server {
+            protocol: Protocol::Sftp,
+            user: "me".into(),
+            host: "box".into(),
+            port: 22,
+        };
+        let path = room.0.to_string_lossy().into();
+        let search = Search {
+            folder: Location::There { server, path },
+            name: "a".into(),
+            ..Search::default()
+        };
+        let why = find(&search).err().expect("it cannot be done");
+        assert!(why.contains("server"), "{why}");
     }
 
     #[test]

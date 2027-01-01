@@ -1013,7 +1013,7 @@ fn name_of(path: &Path) -> String {
 
 fn selected(folder: &Path, names: Vec<String>) -> Option<Selected> {
     (!names.is_empty()).then(|| Selected {
-        folder: folder.to_string_lossy().into(),
+        folder: folder.into(),
         names,
     })
 }

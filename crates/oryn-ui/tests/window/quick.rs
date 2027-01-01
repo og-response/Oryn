@@ -158,7 +158,7 @@ fn the_arrows_go_to_the_next_file_and_select_it() {
 fn the_newest_file_is_asked_for_and_an_answer_that_is_late_is_not_shown() {
     let mut stage = Stage::new(Mode::List);
     let first = stage.quick("a.jpg");
-    assert_eq!((first.folder.as_str(), first.way), ("/home", Way::Whole));
+    assert_eq!((first.folder, first.way), ("/home".into(), Way::Whole));
     assert!(stage.window.next_read().is_none(), "it is asked for once");
     stage.key("right");
     stage.key("right");
@@ -422,8 +422,8 @@ fn it_opens_the_file_or_goes_to_the_folder() {
         panic!("nothing to open");
     };
     assert_eq!(
-        (open.folder.as_str(), open.names),
-        ("/home", vec!["b.txt".to_string()])
+        (open.folder, open.names),
+        ("/home".into(), vec!["b.txt".to_string()])
     );
     stage.click("Photos");
     stage.key("f3");
@@ -496,7 +496,10 @@ fn each_result_is_read_from_its_own_folder() {
         let request = stage.asked();
         paths.push(path(&request));
         stage.key("escape");
-        assert_eq!(places(&stage), [format!("In {}", &request.folder[1..])]);
+        assert_eq!(
+            places(&stage),
+            [format!("In {}", &request.folder.to_string()[1..])]
+        );
         stage.key("f3");
         assert_eq!(path(&stage.asked()), path(&request));
     }
@@ -574,7 +577,7 @@ fn a_result_opens_from_its_own_folder_and_a_folder_in_a_tab_beside() {
         let [Work::Open(open)] = &works[..] else {
             panic!("not one to open: {works:?}");
         };
-        assert_eq!(open.folder, format!("/{folder}"));
+        assert_eq!(open.folder, format!("/{folder}").into());
         assert_eq!(open.names, ["b.txt"]);
     }
     let mut stage = results(Mode::List);

@@ -43,6 +43,7 @@ pub(crate) struct SumsDialog {
     kit: Kit,
     node: NodeId,
     files: Selected,
+    paths: Vec<PathBuf>,
     single: bool,
     kind: SumKind,
     weak: bool,
@@ -65,7 +66,13 @@ pub(crate) struct SumsDialog {
 }
 
 impl SumsDialog {
-    pub fn open(ui: &mut Ui, kit: &Kit, files: Selected, single: bool) -> (SumsDialog, Job) {
+    pub fn open(
+        ui: &mut Ui,
+        kit: &Kit,
+        files: Selected,
+        paths: Vec<PathBuf>,
+        single: bool,
+    ) -> (SumsDialog, Job) {
         let (kinds, weak_kinds) = (
             Segments::new(SumKind::SAFE.len()),
             Segments::new(SumKind::WEAK.len()),
@@ -151,6 +158,7 @@ impl SumsDialog {
             kit: kit.clone(),
             node,
             files,
+            paths,
             single,
             kind: SumKind::default(),
             weak: false,
@@ -187,7 +195,7 @@ impl SumsDialog {
         self.trouble = None;
         self.progress = tr!("Reading").into();
         Job::Sum {
-            files: self.files.paths(),
+            files: self.paths.clone(),
             kinds,
         }
     }
@@ -222,7 +230,7 @@ impl SumsDialog {
     fn of_kind(&self) -> Option<Vec<Sum>> {
         let sums = self.sums.iter().filter(|sum| sum.kind == self.kind);
         let sums: Vec<Sum> = sums.cloned().collect();
-        let whole = self.whole.contains(&self.kind) && !self.files.folder.is_empty();
+        let whole = self.whole.contains(&self.kind) && !self.files.folder.is_nowhere();
         let whole = whole && !sums.is_empty() && sums.iter().all(|sum| sum.value.is_ok());
         whole.then_some(sums)
     }

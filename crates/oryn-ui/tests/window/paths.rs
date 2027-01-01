@@ -877,7 +877,7 @@ fn a_result_is_dragged_to_a_path() {
             assert_eq!((to, moves), (Place::At("/home".into()), false));
             let found = found().into_iter().find(|hit| hit.name == "x.txt");
             let parent = found.expect("the file").parent;
-            assert_eq!(files, [std::path::Path::new(&parent).join("x.txt")]);
+            assert_eq!(files, [parent.local().expect("it is here").join("x.txt")]);
         }
     }
 }

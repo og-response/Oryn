@@ -11,6 +11,7 @@ use crate::carry::Goal;
 use crate::contents::Way;
 use crate::folder::{Place, Travel};
 use crate::group::Group;
+use crate::location::Location;
 use crate::measures::Fact;
 use crate::pack::{Format, Level};
 use crate::palette::InPalette;
@@ -33,7 +34,7 @@ use crate::work::Choice;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Message {
-    Visit(String),
+    Visit(Location),
     Back,
     Forward,
     HoldStep(Option<Travel>),
@@ -65,7 +66,7 @@ pub(crate) enum Message {
     TurnGroup(Group),
     ToggleFavourite(Option<Place>),
     PlaceMenu {
-        path: String,
+        path: Location,
         at: Point,
     },
     TogglePanes,

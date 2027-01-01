@@ -2,6 +2,7 @@ use organza::{Menu, NodeId, Point, Ui};
 
 use super::{Window, steps};
 use crate::folder::{Place, Travel};
+use crate::location::Location;
 use crate::message::Message;
 
 /// What is open above the files, and what a click in it took at that time.
@@ -17,21 +18,21 @@ pub(super) enum Takes {
     View(bool),
     Files {
         right: bool,
-        folder: String,
+        folder: Location,
         results: Option<u32>,
         files: Vec<Place>,
         /// Whether a click can take `pair`, as Compare files does.
         compares: bool,
-        pair: Option<[Place; 2]>,
+        pair: Option<Box<[Place; 2]>>,
     },
     /// Some of them can go.
     Tagged(Vec<Place>),
     Tab(usize, TabNow),
-    Steps(bool, Travel, Vec<String>),
+    Steps(bool, Travel, Vec<Location>),
 }
 
 /// The side of its pane, the tab in front, how many there are, and its path.
-type TabNow = (bool, usize, usize, Option<String>);
+type TabNow = (bool, usize, usize, Option<Location>);
 
 impl Window {
     pub(super) fn open_menu(&mut self, ui: &mut Ui, at: Point, menu: Menu, takes: Takes) {
@@ -48,23 +49,18 @@ impl Window {
         let open = self.pane.open();
         Takes::Files {
             right: self.right,
-            folder: open.path().into(),
+            folder: open.path().clone(),
             results: open.results.as_ref().map(|results| results.ticket),
             files: open.chosen().map(|entry| open.place_of(entry)).collect(),
             compares,
-            pair: self.two_files(),
+            pair: self.two_files().map(Box::new),
         }
     }
 
     pub(super) fn tab_now(&self, index: usize) -> TabNow {
         let tabs = &self.pane.tabs;
         let path = tabs.get(index).and_then(|tab| tab.path());
-        (
-            self.right,
-            self.pane.current,
-            tabs.len(),
-            path.map(Into::into),
-        )
+        (self.right, self.pane.current, tabs.len(), path.cloned())
     }
 
     pub(super) fn still_takes(&self, takes: &Takes) -> bool {
@@ -86,13 +82,13 @@ impl Window {
                     && open.results.as_ref().map(|results| results.ticket) == *results
                     && count == files.len()
                     && open.chosen_are_of(files)
-                    && (!compares || self.two_files() == *pair)
+                    && (!compares || self.two_files().as_ref() == pair.as_deref())
             }
             Takes::Tagged(files) => count > 0 && open.chosen_are_of(files),
             Takes::Tab(index, tab) => self.tab_now(*index) == *tab,
             Takes::Steps(right, travel, paths) => {
                 let now = self.pane.tab().steps(*travel).take(steps::MOST);
-                self.right == *right && now.eq(paths.iter().map(String::as_str))
+                self.right == *right && now.eq(paths.iter())
             }
         }
     }

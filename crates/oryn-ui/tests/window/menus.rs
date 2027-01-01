@@ -62,7 +62,12 @@ impl Stage {
         let Place::At(path) = &late.place else {
             panic!("no path: {late:?}");
         };
-        let listed = self.disk.iter().find(|(p, _)| p == path).expect("a folder");
+        let path = path.here().expect("a folder here");
+        let listed = self
+            .disk
+            .iter()
+            .find(|(p, _)| *p == path)
+            .expect("a folder");
         let listed = folder(listed.0, &listed.1);
         (self.window).listed(&mut self.ui, late.ticket, Ok(listed));
     }
