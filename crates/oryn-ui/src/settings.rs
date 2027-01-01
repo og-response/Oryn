@@ -1,5 +1,6 @@
 use oryn_words::{Language, later, tr};
 
+use crate::extras::{ExtraButton, Extras};
 use crate::sidebar::SideGroup;
 use crate::spring::Spring;
 use crate::theme::{Accent, Backdrop, Layout, Skin, Theme};
@@ -29,6 +30,7 @@ pub struct Settings {
     pub openers: Vec<String>,
     pub comparers: Option<Vec<String>>,
     pub toolbar: ToolbarPlace,
+    pub extras: Extras,
     pub shortcuts: bool,
     pub pane_paths: bool,
     pub folder_sizes: bool,
@@ -84,6 +86,7 @@ impl Settings {
             Setting::Compare(with) => self.compare = with.clone(),
             Setting::Editor(line) => self.editor.clone_from(line),
             Setting::Toolbar(place) => self.toolbar = *place,
+            Setting::Extra(button, on) => self.extras.set(*button, *on),
             Setting::Shortcuts(on) => self.shortcuts = *on,
             Setting::PanePaths(on) => self.pane_paths = *on,
             Setting::FolderSizes(on) => self.folder_sizes = *on,
@@ -95,6 +98,7 @@ impl Settings {
     pub(crate) fn is_on(&self, turn: Turn) -> Option<bool> {
         match turn {
             Turn::Updates => self.updates,
+            Turn::Extra(button) => Some(self.extras.has(button)),
             Turn::Shortcuts => Some(self.shortcuts),
             Turn::PanePaths => Some(self.pane_paths),
             Turn::FolderSizes => Some(self.folder_sizes),
@@ -110,6 +114,7 @@ impl Settings {
         let on = !self.is_on(turn)?;
         Some(match turn {
             Turn::Updates => Setting::Updates(on),
+            Turn::Extra(button) => Setting::Extra(button, on),
             Turn::Shortcuts => Setting::Shortcuts(on),
             Turn::PanePaths => Setting::PanePaths(on),
             Turn::FolderSizes => Setting::FolderSizes(on),
@@ -235,6 +240,7 @@ pub enum Setting {
     Compare(Comparer),
     Editor(String),
     Toolbar(ToolbarPlace),
+    Extra(ExtraButton, bool),
     Shortcuts(bool),
     PanePaths(bool),
     FolderSizes(bool),
@@ -245,6 +251,7 @@ pub enum Setting {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Turn {
     Updates,
+    Extra(ExtraButton),
     Shortcuts,
     PanePaths,
     FolderSizes,

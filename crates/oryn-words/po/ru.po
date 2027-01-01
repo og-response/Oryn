@@ -1953,6 +1953,14 @@ msgstr "Добавлено: {line}"
 msgid "Removed: {line}"
 msgstr "Удалено: {line}"
 
+#: crates/oryn-ui/src/extras.rs
+msgid "Browse both panes together"
+msgstr "Ходить по папкам в обеих панелях вместе"
+
+#: crates/oryn-ui/src/extras.rs
+msgid "Shelf"
+msgstr "Полка"
+
 #: crates/oryn-ui/src/files.rs
 msgid "Name"
 msgstr "Имя"
@@ -4528,6 +4536,10 @@ msgid "In the sidebar."
 msgstr "На боковой панели."
 
 #: crates/oryn-ui/src/settings_panel.rs
+msgid "A button in the toolbar."
+msgstr "Кнопка на панели инструментов."
+
+#: crates/oryn-ui/src/settings_panel.rs
 msgid "Appearance"
 msgstr "Оформление"
 
@@ -4614,10 +4626,6 @@ msgstr "Программа"
 #: crates/oryn-ui/src/settings_panel/editor.rs
 msgid "Save the text editor"
 msgstr "Сохранить текстовый редактор"
-
-#: crates/oryn-ui/src/shelf.rs
-msgid "Shelf"
-msgstr "Полка"
 
 #: crates/oryn-ui/src/shelf_dialog.rs
 msgid "Move here"
