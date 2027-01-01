@@ -569,6 +569,7 @@ fn tab_and_the_wheel_bring_every_option_into_view_in_the_smallest_window() {
             "Always count folder sizes",
             "Check copies",
             "Copy speed",
+            "Start in the home folder",
         ],
         &[
             "Favourites",
@@ -583,6 +584,9 @@ fn tab_and_the_wheel_bring_every_option_into_view_in_the_smallest_window() {
             "Position of the toolbar",
             "Show shortcuts",
             "Path bar in each pane",
+            "Browse both panes together",
+            "Show the files of all folders below",
+            "Shelf",
         ],
         &[
             "Compare files with",

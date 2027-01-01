@@ -9,10 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Three more buttons for the toolbar, under Sidebar and toolbar in Settings: browse both panes together, show the files of all folders below, and the shelf. They are off at first, and those that were on in 0.0.22 are there again. (#506)
+- Start in the home folder, in Settings, opens it each time Oryn starts, instead of the folder that was open last. Those who chose it in 0.0.22 have it again. (#506)
+- The dialog for copying and moving has a tick that compares the copies with the originals. It starts as in Settings and can be changed for that one copy or move. (#507)
+- Encrypt… can make a key of age that is also safe from quantum computers: New key…, under Public keys, writes the private and the public key into a folder that you choose. When an older key is given, `age1…` or one of SSH, Oryn says that a quantum computer may break it one day, and encrypts after you agree. Older keys and files open as before. (#584)
 - The list can show the width and height of pictures and videos and the length of sound and videos again. A right-click on the titles of the columns chooses which are shown. (#515)
 - A folder can keep a view of its own again: list, grid or columns, the order, and the size of rows and icons. Choose This folder in the View panel, and All folders to go back. (#515)
 - Buttons above the files leave only one type again, such as pictures or documents, or several. They are turned on in the View panel. (#515)
-- Letters that are typed in the files go to the next name that starts with them again. (#515)
+- Letters that are typed in the files go to the next name that starts with them again. On macOS this works with Russian and other non-Latin layouts too. (#515)
 - The shelf is back. Files from several folders can be gathered on it with Add to the shelf, in their menu, and then copied or moved to one folder together. Ctrl+Shift+E (Cmd+Shift+E on macOS) opens it. (#513)
 - The files of all folders below can be shown in one list again, each with its folder, from the menu of the folder or the list of all commands. (#513)
 - Two panes can be swapped again with Ctrl+U (Cmd+U on macOS), and browsed together with Browse both panes together or apart: a folder entered on one side is entered on the other as well. (#513)
@@ -40,8 +44,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The rows at the top of the window are closer together. The space between the tabs and the path is now the same as between the buttons, the path begins where the files below it begin, and Details is as high as the buttons beside it.
+- Updates are downloaded over connections that quantum computers cannot break later, where the server offers it (X25519MLKEM768). The code for FTPS and SFTP servers, which the window does not use yet, asks for such connections first as well (X25519MLKEM768, mlkem768x25519-sha256). Older servers still work.
+- The `.deb` does not need `libssl3` any more.
 
 ### Security
+- The code for saved servers writes no new password and no new passphrase to `remote_profiles.json`.
 - Updates are signed with a second key, of a kind that a quantum computer is not known to break (ML-DSA-65). Oryn installs an update only when both signatures are right. (#583)
 
 ## [0.2.0] - 2026-12-31

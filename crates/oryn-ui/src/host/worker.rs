@@ -187,7 +187,14 @@ impl Crew {
         }
         turn.claim(Reach::of(&task));
         let goes = turn.begin(Disks::of(&task));
-        goes.then(|| self.desk(turn).work(task))
+        goes.then(|| {
+            let asked_checks = task.asks_checks();
+            Desk {
+                asked_checks,
+                ..self.desk(turn)
+            }
+            .work(task)
+        })
     }
 
     fn walk(self: &Arc<Self>, turn: &Turn, way: Way, wanted: Option<u64>) -> Option<Outcome> {
@@ -223,6 +230,7 @@ impl Crew {
             stop: turn.stop.clone(),
             pause: turn.pause(),
             ways: self.ways.clone(),
+            asked_checks: None,
             checks: self.tools.checks.clone(),
             trash: self.trash,
             past: self.past.clone(),

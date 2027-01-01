@@ -163,6 +163,10 @@ msgid "it is damaged or no picture that Oryn can read"
 msgstr "файл повреждён или это не картинка, которую Oryn умеет читать"
 
 #: crates/oryn-app/src/seals.rs
+msgid "The key cannot be made: {why}"
+msgstr "Не удалось создать ключ: {why}"
+
+#: crates/oryn-app/src/seals.rs
 msgid "Wrong passphrase. Try again."
 msgstr "Неверная парольная фраза. Попробуйте ещё раз."
 
@@ -507,8 +511,8 @@ msgid "It needs a public key."
 msgstr "Нужен открытый ключ."
 
 #: crates/oryn-core/src/services/age_lock.rs
-msgid "These keys cannot be used together."
-msgstr "Эти ключи нельзя использовать вместе."
+msgid "Keys that start with age1pq cannot be used together with other keys. Encrypt once for each sort."
+msgstr "Ключи, которые начинаются с age1pq, нельзя использовать вместе с другими. Зашифруйте отдельно для каждого вида."
 
 #: crates/oryn-core/src/services/age_lock.rs
 msgid "“{text}” is neither a public key nor a file of keys."
@@ -1952,6 +1956,14 @@ msgstr "Добавлено: {line}"
 #: crates/oryn-ui/src/diff.rs
 msgid "Removed: {line}"
 msgstr "Удалено: {line}"
+
+#: crates/oryn-ui/src/extras.rs
+msgid "Browse both panes together"
+msgstr "Ходить по папкам в обеих панелях вместе"
+
+#: crates/oryn-ui/src/extras.rs
+msgid "Shelf"
+msgstr "Полка"
 
 #: crates/oryn-ui/src/files.rs
 msgid "Name"
@@ -4168,6 +4180,10 @@ msgid "It stands in the sidebar and searches again with one press."
 msgstr "Он появится в боковой панели и запустится одним нажатием."
 
 #: crates/oryn-ui/src/seal_dialog.rs
+msgid "Where to keep the new key"
+msgstr "Где хранить новый ключ"
+
+#: crates/oryn-ui/src/seal_dialog.rs
 msgid "Encrypt {count} item"
 msgid_plural "Encrypt {count} items"
 msgstr[0] "Зашифровать {count} объект"
@@ -4203,6 +4219,14 @@ msgid "Keys of age or SSH, or files with such keys, with commas between them. On
 msgstr "Ключи age или SSH либо файлы с такими ключами, через запятую. Файлы откроют только соответствующие закрытые ключи."
 
 #: crates/oryn-ui/src/seal_dialog.rs
+msgid "New key…"
+msgstr "Новый ключ…"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "Makes an age key that is also safe from quantum computers."
+msgstr "Создаёт ключ age, который защищает и от квантовых компьютеров."
+
+#: crates/oryn-ui/src/seal_dialog.rs
 msgid "Encrypted copies are put beside the files, which stay as they are."
 msgstr "Зашифрованные копии появятся рядом с файлами, а сами файлы останутся как есть."
 
@@ -4211,12 +4235,24 @@ msgid "The two are not the same."
 msgstr "Фразы не совпадают."
 
 #: crates/oryn-ui/src/seal_dialog.rs
+msgid "A key here is of an older sort, which a quantum computer may break one day. Whoever keeps a copy of the file until then could open it. Keys that start with age1pq are safe from that."
+msgstr "Здесь есть ключ старого вида. Когда-нибудь квантовый компьютер сможет его взломать, и тот, кто сохранил копию файла, его откроет. Ключи, которые начинаются с age1pq, от этого защищают."
+
+#: crates/oryn-ui/src/seal_dialog.rs
 msgid "Checking"
 msgstr "Проверка"
 
 #: crates/oryn-ui/src/seal_dialog.rs
+msgid "Encrypt anyway"
+msgstr "Всё равно зашифровать"
+
+#: crates/oryn-ui/src/seal_dialog.rs
 msgid "Encrypt"
 msgstr "Зашифровать"
+
+#: crates/oryn-ui/src/seal_dialog.rs
+msgid "The private key is in {private}. Keep it safe and have a copy of it: without it nobody can open the files. Give others only {public}."
+msgstr "Закрытый ключ сохранён в {private}. Берегите его и сделайте копию: без него файлы никто не откроет. Другим давайте только {public}."
 
 #: crates/oryn-ui/src/seal_dialog.rs
 msgid "A file with public keys"
@@ -4296,6 +4332,10 @@ msgstr ">10 МБ или 1 МБ..5 МБ"
 #: crates/oryn-ui/src/search.rs
 msgid "7d for a week, or >2026-11-01"
 msgstr "7d за неделю или >2026-11-01"
+
+#: crates/oryn-ui/src/send.rs
+msgid "Compare the copies with the originals"
+msgstr "Сверить копии с оригиналами"
 
 #: crates/oryn-ui/src/send.rs
 msgid "It needs a folder."
@@ -4428,6 +4468,14 @@ msgid "Reads each copy again and compares it with the original. Copying takes lo
 msgstr "Читает каждую копию заново и сравнивает с оригиналом. Копирование идёт дольше. Копия с отличиями удаляется."
 
 #: crates/oryn-ui/src/settings_panel.rs
+msgid "Start in the home folder"
+msgstr "Открывать домашнюю папку при запуске"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "When it is off, Oryn opens the folder that you were in last."
+msgstr "Если выключено, Oryn открывает последнюю папку."
+
+#: crates/oryn-ui/src/settings_panel.rs
 msgid "Copy speed"
 msgstr "Скорость копирования"
 
@@ -4516,6 +4564,10 @@ msgid "In the sidebar."
 msgstr "На боковой панели."
 
 #: crates/oryn-ui/src/settings_panel.rs
+msgid "A button in the toolbar."
+msgstr "Кнопка на панели инструментов."
+
+#: crates/oryn-ui/src/settings_panel.rs
 msgid "Appearance"
 msgstr "Оформление"
 
@@ -4602,10 +4654,6 @@ msgstr "Программа"
 #: crates/oryn-ui/src/settings_panel/editor.rs
 msgid "Save the text editor"
 msgstr "Сохранить текстовый редактор"
-
-#: crates/oryn-ui/src/shelf.rs
-msgid "Shelf"
-msgstr "Полка"
 
 #: crates/oryn-ui/src/shelf_dialog.rs
 msgid "Move here"

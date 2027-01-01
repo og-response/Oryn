@@ -16,11 +16,12 @@ oryn-core = { path = "../oryn-core" }
 oryn-ui = { path = "../oryn-ui" }
 oryn-words = { path = "../oryn-words" }
 sys-locale = "0.3.2"
-ureq = "3"
+ureq = "3.6"
 
 [build-dependencies]
 winresource = "0.1"
 
 [dev-dependencies]
 age = "0.13"
+rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std"] }
 tempfile = "3"

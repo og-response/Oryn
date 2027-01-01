@@ -1,10 +1,11 @@
 use organza::style::{AlignItems, Dimension, Display};
 use organza::{AccessValue, AnchorAlign, Color, El, NodeId, Role, Slot, Ui, div, text};
-use oryn_words::tr;
+use oryn_words::{tr, translated};
 
+use crate::extras::{ExtraButton, Extras, Ready};
 use crate::header::Look;
 use crate::icons::Glyph;
-use crate::kit::{Kit, at, show};
+use crate::kit::{Kit, at, enable, show};
 use crate::message::Message;
 use crate::settings::ToolbarPlace;
 use crate::toolbar::HEIGHT;
@@ -29,6 +30,8 @@ pub(crate) struct Tools {
     kit: Kit,
     look: Look,
     place: ToolbarPlace,
+    extras: Extras,
+    ready: [Option<Ready>; ExtraButton::ALL.len()],
     spots: [Slot; 4],
     new: Slot,
     view: Slot,
@@ -38,6 +41,8 @@ pub(crate) struct Tools {
     panes: Slot,
     panes_word: Slot,
     details: Slot,
+    extra: [Slot; ExtraButton::ALL.len()],
+    extra_keys: [Slot; ExtraButton::ALL.len()],
     keys: [Slot; 2],
     column: Slot,
 }
@@ -48,6 +53,8 @@ impl Tools {
             kit,
             look: Look::Plain,
             place: ToolbarPlace::default(),
+            extras: Extras::default(),
+            ready: Default::default(),
             spots: Default::default(),
             new: Slot::default(),
             view: Slot::default(),
@@ -57,6 +64,8 @@ impl Tools {
             panes: Slot::default(),
             panes_word: Slot::default(),
             details: Slot::default(),
+            extra: Default::default(),
+            extra_keys: Default::default(),
             keys: Default::default(),
             column: Slot::default(),
         }
@@ -70,14 +79,15 @@ impl Tools {
             .hidden()
     }
 
-    pub fn place(&self) -> ToolbarPlace {
-        self.place
+    pub fn stands(&self, place: ToolbarPlace, extras: Extras) -> bool {
+        self.place == place && self.extras == extras
     }
 
-    pub fn dress(&mut self, ui: &mut Ui, look: Look, place: ToolbarPlace) {
+    pub fn dress(&mut self, ui: &mut Ui, look: Look, place: ToolbarPlace, extras: Extras) {
         *self = Tools {
             look,
             place,
+            extras,
             spots: std::mem::take(&mut self.spots),
             ..Tools::new(self.kit.clone())
         };
@@ -174,19 +184,18 @@ impl Tools {
                 )
                 .child(panes_key)
         } else {
-            let button = self.icon_button(Glyph::Panes, tr!("Two panes"), Message::TogglePanes);
-            if side {
-                button.child(panes_key)
-            } else {
-                Kit::with_shortcut(button, panes_key)
-            }
+            let label = tr!("Two panes");
+            self.icon_with_key(Glyph::Panes, label, Message::TogglePanes, panes_key)
         };
+        let extras = ExtraButton::ALL.into_iter();
+        let extras = extras.filter(|&extra| self.extras.has(extra));
         group
             .role(Role::Group)
             .access_label(tr!("Toolbar"))
             .flex_shrink_0()
             .child(new)
             .child(view)
+            .children(extras.map(|extra| self.extra(extra)))
             .child(panes.slot(&self.panes))
             .child(
                 self.icon_button(Glyph::Details, tr!("Details"), Message::ToggleDetails)
@@ -194,8 +203,29 @@ impl Tools {
             )
     }
 
+    fn extra(&self, extra: ExtraButton) -> El {
+        let (message, slot) = (extra.message(), &self.extra_keys[extra as usize]);
+        let key = self.shortcut(&message, slot);
+        self.icon_with_key(extra.glyph(), translated(extra.name()), message, key)
+            .slot(&self.extra[extra as usize])
+    }
+
+    fn icon_with_key(&self, glyph: Glyph, label: &str, message: Message, key: El) -> El {
+        let button = self.icon_button(glyph, label, message);
+        if is_side(self.place) {
+            button.child(key)
+        } else {
+            let plain = self.look == Look::Plain;
+            Kit::with_shortcut(button, key).when(plain, |el| el.min_w(HEIGHT))
+        }
+    }
+
     fn key(&self, at: usize) -> El {
-        let key = self.kit.shortcut(&WITH_KEYS[at]).slot(&self.keys[at]);
+        self.shortcut(&WITH_KEYS[at], &self.keys[at])
+    }
+
+    fn shortcut(&self, message: &Message, slot: &Slot) -> El {
+        let key = self.kit.shortcut(message).slot(slot);
         key.when(is_side(self.place), |el| el.text_size(11.).line_height(14.))
     }
 
@@ -236,9 +266,7 @@ impl Tools {
     }
 
     pub fn fit(&self, ui: &mut Ui, word: bool, keys: bool, panes: bool, details: bool) {
-        for key in self.keys.iter().map(at) {
-            show(ui, key, Display::Block, keys);
-        }
+        self.show_keys(ui, keys);
         if let Some(node) = self.column.get() {
             let width = column(self.place, keys);
             ui.set_style(node, |s| s.size.width = Dimension::Length(width));
@@ -250,9 +278,15 @@ impl Tools {
         show(ui, at(&self.details), Display::Flex, details);
     }
 
-    pub fn show_keys(&self, ui: &mut Ui) {
-        for (key, message) in self.keys.iter().zip(&WITH_KEYS) {
-            ui.set_text(at(key), &self.kit.keys.label(message));
+    pub fn show_keys(&self, ui: &mut Ui, shown: bool) {
+        let extras = ExtraButton::ALL.map(ExtraButton::message);
+        let messages = WITH_KEYS.iter().chain(&extras);
+        for (key, message) in self.keys.iter().chain(&self.extra_keys).zip(messages) {
+            if let Some(key) = key.get() {
+                let label = self.kit.keys.label(message);
+                ui.set_text(key, &label);
+                show(ui, key, Display::Block, shown && !label.is_empty());
+            }
         }
     }
 
@@ -271,20 +305,37 @@ impl Tools {
         if let Some(icon) = kit.icons.get(mode.glyph()) {
             ui.set_icon(at(&self.view_icon), icon);
         }
-        let fill = match self.look {
-            Look::Plain => kit.colors.field,
-            Look::Capsules => kit.colors.segment,
-        };
         for (slot, on) in [(&self.panes, panes), (&self.details, details)] {
-            ui.set_access(at(slot), |a| a.value = AccessValue::Toggled(on));
-            ui.set_paint(at(slot), |p| {
-                p.bg = if on { fill } else { Color::TRANSPARENT };
-                p.text_color = Some(if on {
-                    kit.colors.text
-                } else {
-                    kit.colors.muted
-                });
-            });
+            self.turn(ui, at(slot), on);
+        }
+    }
+
+    fn turn(&self, ui: &mut Ui, button: NodeId, on: bool) {
+        let colors = &self.kit.colors;
+        let fill = match self.look {
+            Look::Plain => colors.field,
+            Look::Capsules => colors.segment,
+        };
+        ui.set_access(button, |a| a.value = AccessValue::Toggled(on));
+        ui.set_paint(button, |p| {
+            p.bg = if on { fill } else { Color::TRANSPARENT };
+            p.text_color = Some(if on { colors.text } else { colors.muted });
+        });
+    }
+
+    pub fn show_extras(&mut self, ui: &mut Ui, ready: impl Fn(ExtraButton) -> Ready) {
+        for extra in ExtraButton::ALL {
+            let Some(button) = self.extra[extra as usize].get() else {
+                continue;
+            };
+            let now = ready(extra);
+            if self.ready[extra as usize].replace(now) == Some(now) {
+                continue;
+            }
+            enable(ui, button, now.works);
+            if extra == ExtraButton::Together {
+                self.turn(ui, button, now.on);
+            }
         }
     }
 

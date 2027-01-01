@@ -4,7 +4,7 @@ use organza::{NodeId, Ui, div};
 use oryn_words::tr;
 
 use crate::dialog::{self, Bar, field, title};
-use crate::kit::{Kit, at};
+use crate::kit::{Kit, Tick, Ticked, at};
 use crate::message::Message;
 use crate::path::PathField;
 use crate::work::{FoundPath, Selected, Work};
@@ -15,6 +15,9 @@ pub(crate) struct SendDialog {
     files: Selected,
     moves: bool,
     path: PathField,
+    tick: Tick,
+    checked: Option<bool>,
+    checks: Option<bool>,
     bar: Bar,
     /// The tickets of what the host was asked and has not answered: whether the
     /// folder in the field is there, and which one the user chooses instead.
@@ -24,8 +27,15 @@ pub(crate) struct SendDialog {
 
 impl SendDialog {
     /// Asks where `files` go, with the path of the folder `start` in the field.
-    pub fn open(ui: &mut Ui, kit: &Kit, files: Selected, moves: bool, start: String) -> SendDialog {
+    pub fn open(
+        ui: &mut Ui,
+        kit: &Kit,
+        (files, moves): (Selected, bool),
+        start: String,
+        checked: Option<bool>,
+    ) -> SendDialog {
         let (path, bar) = (PathField::new(start), Bar::default());
+        let tick = Tick::default();
         let words = words(&files, moves);
         let input = field(kit, tr!("Folder"), path.start(), &path.slot);
         let choose = dialog::button(kit, tr!("Choose…"), Message::Browse).h(32.);
@@ -39,7 +49,12 @@ impl SendDialog {
             .gap(14.)
             .p(22.)
             .child(title(&words))
-            .child(row);
+            .child(row)
+            .children(checked.map(|_| {
+                let words = tr!("Compare the copies with the originals");
+                let tick = tick.el(kit, words, Message::CheckCopy);
+                div().flex_row().child(tick)
+            }));
         let node = dialog::open(ui, kit, &words, (560., None), content, &bar);
         path.select(ui);
         let dialog = SendDialog {
@@ -48,12 +63,29 @@ impl SendDialog {
             files,
             moves,
             path,
+            tick,
+            checked,
+            checks: None,
             bar,
             check: None,
             choice: None,
         };
         dialog.show(ui, "");
+        dialog.show_tick(ui);
         dialog
+    }
+
+    fn show_tick(&self, ui: &mut Ui) {
+        let Some(on) = self.checks.or(self.checked) else {
+            return;
+        };
+        let ticked = if on { Ticked::Yes } else { Ticked::No };
+        self.tick.show(ui, &self.kit, ticked);
+    }
+
+    pub fn turn_check(&mut self, ui: &mut Ui) {
+        self.checks = self.checks.or(self.checked).map(|on| !on);
+        self.show_tick(ui);
     }
 
     /// Says what the button does, and `trouble`, which is why it did not.
@@ -129,6 +161,7 @@ impl SendDialog {
                 files: self.files.clone(),
                 moves: self.moves,
                 to: found.folder,
+                checks: self.checks,
             }),
             Err(why) => {
                 ui.focus(at(&self.path.slot));

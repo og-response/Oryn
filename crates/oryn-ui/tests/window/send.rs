@@ -3,10 +3,12 @@
 use std::path::PathBuf;
 
 use organza::{AccessValue, EditCommand, Event, PointerButton, Role, size};
-use oryn_ui::{Mode, Selected, Work};
+use oryn_ui::{Mode, Selected, Settings, Work};
 
+use crate::archives::in_archive;
 use crate::stage::{COMMAND, Stage};
 
+const CHECK: &str = "Compare the copies with the originals";
 const LOOKING: &str = "Looking for the folder…";
 
 /// The window with b.txt selected and the dialog open that `key` brings.
@@ -79,6 +81,7 @@ fn send(names: &[&str], moves: bool, to: &str) -> Option<Work> {
         },
         moves,
         to: to.into(),
+        checks: None,
     })
 }
 
@@ -352,7 +355,10 @@ fn the_keys_stay_in_the_dialog() {
     let (files, selected) = (stage.files().id, stage.selected());
     stage.key("f5");
     let field = stage.ui.focused();
-    let stops = ["Choose…", "Cancel", "Copy"].map(|label| Some(stage.button(label).id));
+    let tick = stage.node(Role::CheckBox, CHECK).map(|tick| tick.id);
+    let [choose, cancel, copy] =
+        ["Choose…", "Cancel", "Copy"].map(|label| Some(stage.button(label).id));
+    let stops = [choose, tick, cancel, copy];
     for stop in stops.into_iter().chain([field]) {
         stage.key("tab");
         assert_eq!(stage.ui.focused(), stop);
@@ -424,4 +430,49 @@ fn the_dialog_fits_a_narrow_window_and_shows_the_end_of_a_long_path() {
             );
         }
     }
+}
+
+#[test]
+fn a_copy_can_be_checked_or_not_whatever_the_settings_say() {
+    for always in [false, true] {
+        let mut stage = Stage::new(Mode::List);
+        stage.show_settings(Settings {
+            check_copies: always,
+            ..Settings::default()
+        });
+        stage.key("escape");
+        stage.click("b.txt");
+        stage.key("f5");
+        let ticked = |stage: &Stage| {
+            let tick = stage.node(Role::CheckBox, CHECK);
+            tick.expect("a tick").value
+        };
+        assert_eq!(ticked(&stage), AccessValue::Toggled(always));
+        let tick = stage.node(Role::CheckBox, CHECK).expect("a tick");
+        stage.click_at(tick.bounds.center());
+        stage.frame();
+        assert_eq!(ticked(&stage), AccessValue::Toggled(!always));
+        stage.click("Copy");
+        let (ticket, _) = looks(&mut stage);
+        answer(&mut stage, ticket, Ok("/home/Work"));
+        let Some(Work::Send { checks, .. }) = stage.window.next_work() else {
+            panic!("it is copied");
+        };
+        assert_eq!(checks, Some(!always));
+    }
+}
+
+#[test]
+fn files_in_an_archive_have_no_originals_to_compare_with() {
+    let mut stage = in_archive();
+    stage.click("x.txt");
+    stage.key("f5");
+    assert!(dialog(&stage).is_some() && stage.node(Role::CheckBox, CHECK).is_none());
+    stage.click("Copy");
+    let (ticket, _) = looks(&mut stage);
+    answer(&mut stage, ticket, Ok("/home/Work"));
+    let Some(Work::Send { checks, .. }) = stage.window.next_work() else {
+        panic!("it is copied");
+    };
+    assert_eq!(checks, None);
 }

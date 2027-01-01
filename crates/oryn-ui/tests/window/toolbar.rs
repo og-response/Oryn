@@ -1,5 +1,5 @@
 use organza::{AccessNode, AccessValue, Key, NodeId, Rect, Role, point, size};
-use oryn_ui::{Mode, Setting, Settings, Theme, ToolbarPlace, View, Work};
+use oryn_ui::{ExtraButton, Extras, Mode, Setting, Settings, Theme, ToolbarPlace, View, Work};
 
 use crate::stage::{COMMAND, Stage};
 use ToolbarPlace::{Bottom, Left, Right, Top};
@@ -605,4 +605,130 @@ fn the_switch_in_the_settings_shows_the_shortcuts_at_once() {
         stage.key_with(",", COMMAND);
         assert_eq!(stage.window.next_work(), Some(Work::FindComparers));
     }
+}
+
+fn with_extras(stage: &mut Stage, toolbar: ToolbarPlace, shortcuts: bool, extras: Extras) {
+    let settings = Settings {
+        toolbar,
+        shortcuts,
+        extras,
+        ..Settings::default()
+    };
+    stage.window.set_settings(&mut stage.ui, settings, None);
+    stage.settle();
+}
+
+fn all_extras() -> Extras {
+    ExtraButton::ALL.into_iter().collect()
+}
+
+const EXTRAS: [&str; 3] = [
+    "Browse both panes together",
+    "Show the files of all folders below",
+    "Shelf",
+];
+
+fn extras(stage: &Stage) -> Vec<String> {
+    let labels = buttons(stage).into_iter().map(|n| n.label);
+    labels.filter(|l| EXTRAS.contains(&&l[..])).collect()
+}
+
+#[test]
+fn the_buttons_that_are_chosen_fit_in_every_window() {
+    in_every_window(|stage, window| {
+        for (place, keys) in PLACES.into_iter().flat_map(|p| [(p, false), (p, true)]) {
+            with_extras(stage, place, keys, all_extras());
+            let what = format!("{place:?} {window}, shortcuts {keys}");
+            let all = stage.ui.viewport();
+            let shown = buttons(stage);
+            assert!(extras(stage) == EXTRAS || place == Top, "{what}");
+            for pair in shown.windows(2) {
+                assert!(!overlap(pair[0].bounds, pair[1].bounds), "{what}");
+            }
+            let last = shown.last().expect("a button").bounds;
+            assert!(last.right() <= all.w, "{what}: {last:?}");
+            let path = group(stage, "Path").expect("the path");
+            assert!(path.w >= 60., "{what}: {path:?}");
+            assert!(search(stage).right() <= all.w, "{what}");
+        }
+    });
+}
+
+#[test]
+fn each_button_is_chosen_in_the_settings() {
+    for (extra, label) in ExtraButton::ALL.into_iter().zip(EXTRAS) {
+        let mut stage = Stage::new(Mode::List);
+        assert!(extras(&stage).is_empty());
+        for on in [true, false] {
+            stage.show_bars();
+            stage.window.next_work();
+            let switch = stage.node(Role::Switch, label).expect(label).id;
+            stage.ui.focus(switch);
+            stage.key("space");
+            let set = Work::Set(Setting::Extra(extra, on));
+            assert_eq!(stage.window.next_work(), Some(set));
+            stage.key("escape");
+            assert_eq!(extras(&stage).len(), usize::from(on), "{label}");
+        }
+    }
+}
+
+#[test]
+fn the_buttons_do_what_they_say() {
+    for place in PLACES {
+        let mut stage = Stage::new(Mode::List);
+        resize(&mut stage, 1440., 900.);
+        with_extras(&mut stage, place, false, all_extras());
+        let [together, below, shelf] = EXTRAS;
+        assert!(stage.button(together).disabled, "{place:?}");
+        stage.click("Two panes");
+        stage.settle();
+        let button = stage.button(together);
+        assert!(!button.disabled, "{place:?}");
+        assert_eq!(button.value, AccessValue::Toggled(false));
+        stage.click(shelf);
+        assert!(stage.node(Role::Dialog, "Shelf").is_some(), "{place:?}");
+        stage.key("escape");
+        while stage.window.next_work().is_some() {}
+        stage.click(below);
+        let Some(Work::Search { ticket, search }) = stage.window.next_work() else {
+            panic!("{place:?}: it lists nothing");
+        };
+        assert!(search.all);
+        stage.window.search_begins(&mut stage.ui, ticket, Ok(0));
+        stage.settle();
+        assert!(stage.button(below).disabled, "{place:?}");
+    }
+}
+
+#[test]
+fn a_button_shows_the_key_that_it_has() {
+    let mut stage = Stage::new(Mode::List);
+    resize(&mut stage, 1600., 900.);
+    for place in PLACES {
+        with_extras(&mut stage, place, true, all_extras());
+        let of = |label| words(&stage, stage.button(label).id);
+        assert_eq!(of(EXTRAS[2]), [key("cmd-shift-e")], "{place:?}");
+        assert!(of(EXTRAS[1]).is_empty(), "{place:?}");
+    }
+}
+
+#[test]
+fn the_button_shows_that_the_panes_go_together() {
+    let mut stage = Stage::new(Mode::List);
+    resize(&mut stage, 1440., 900.);
+    with_extras(&mut stage, Top, false, all_extras());
+    stage.click("Two panes");
+    stage.settle();
+    for on in [true, false] {
+        stage.click(EXTRAS[0]);
+        stage.settle();
+        let value = stage.button(EXTRAS[0]).value;
+        assert_eq!(value, AccessValue::Toggled(on));
+    }
+    stage.click(EXTRAS[0]);
+    put(&mut stage, Left);
+    with_extras(&mut stage, Left, false, all_extras());
+    let value = stage.button(EXTRAS[0]).value;
+    assert_eq!(value, AccessValue::Toggled(true));
 }

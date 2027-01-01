@@ -267,7 +267,7 @@ impl Window {
         if self.parts.kit.keys.set(saved) {
             self.parts.sidebar.show_keys(ui);
             self.parts.header.toolbar.show_keys(ui);
-            self.parts.header.tools.show_keys(ui);
+            self.parts.header.tools.show_keys(ui, self.beside.keys);
         }
         if let Some(Dialog::Shortcuts(dialog)) = &mut self.jobs.dialog {
             dialog.show(ui, trouble);

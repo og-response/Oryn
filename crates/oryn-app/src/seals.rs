@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use oryn_core::services::age_lock::{self, Key, Lock, Refusal, Sealer, Unsealer};
+use oryn_core::services::age_lock::{self, Key, Lock, Refusal, Sealer, Strength, Unsealer};
 use oryn_core::services::origin::{OriginMark, hand_down};
 use oryn_ui::host::{Seals, Step};
 use oryn_ui::{Finding, KeyKind, Seal, Unseal};
@@ -34,8 +34,21 @@ impl<M: OriginMark + Send + Sync> Seals for AgeSeals<M> {
 
 pub fn check_keys(with: &Seal) -> Finding {
     match sealer(with) {
-        Ok(_) => Finding::Done { left_out: 0 },
+        Ok(sealer) => match sealer.strength() {
+            Strength::QuantumSafe => Finding::Done { left_out: 0 },
+            Strength::Older => Finding::OlderKeys,
+        },
         Err(refusal) => Finding::Refused(why(refusal)),
+    }
+}
+
+pub fn make_key(folder: &Path) -> Finding {
+    match age_lock::make_key(folder) {
+        Ok(key) => Finding::Key {
+            private: key.private,
+            public: key.public,
+        },
+        Err(refusal) => Finding::Refused(tr!("The key cannot be made: {why}", why = why(refusal))),
     }
 }
 
@@ -190,6 +203,30 @@ mod tests {
         let wrong = Finding::Refused("This key does not open the file.".into());
         assert_eq!(tried("wrong"), wrong);
         assert!(matches!(tried("a"), Finding::Refused(_)));
+    }
+
+    #[test]
+    #[allow(deprecated)]
+    fn a_key_is_made_and_an_older_one_is_told() {
+        let room = tempfile::tempdir().expect("a folder");
+        let keys = |text: String| Seal::Keys {
+            text,
+            folder: room.path().into(),
+        };
+        let [private, public] = ["age-key.txt", "age-key.pub"].map(|name| room.path().join(name));
+        let made = Finding::Key {
+            private: private.clone(),
+            public: public.clone(),
+        };
+        assert_eq!(make_key(room.path()), made);
+        assert!(private.is_file());
+        assert_eq!(check_keys(&keys(public.display().to_string())), DONE);
+        let older = age::x25519::Identity::generate().to_public();
+        assert_eq!(check_keys(&keys(older.to_string())), Finding::OlderKeys);
+        let refused = make_key(&room.path().join("gone"));
+        assert!(
+            matches!(refused, Finding::Refused(why) if why.starts_with("The key cannot be made: "))
+        );
     }
 
     #[test]

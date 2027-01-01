@@ -1,6 +1,8 @@
 #[path = "common/relay.rs"]
 mod relay;
 
+use std::io::{Read, Write};
+use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -15,6 +17,10 @@ use oryn_core::services::remote::transfer;
 use oryn_core::services::remote::{ConnectError, LoginFailure};
 use oryn_core::vfs::{VfsRouter, VirtualFileSystem};
 use parking_lot::Mutex;
+use suppaftp::rustls::crypto::aws_lc_rs::{self, kx_group};
+use suppaftp::rustls::crypto::{CryptoProvider, SupportedKxGroup};
+use suppaftp::rustls::pki_types::PrivateKeyDer;
+use suppaftp::rustls::{NamedGroup, ServerConfig, ServerConnection};
 
 fn fixture(served: &Path) {
     std::fs::create_dir_all(served.join("nested/deep")).unwrap();
@@ -782,4 +788,48 @@ fn a_late_ftp_answer_is_never_taken_for_the_next_one() {
         session.rename(from, to, false).is_err()
     });
     assert_eq!(std::fs::read(root.path().join("kept")).unwrap(), b"kept");
+}
+
+fn key_exchange_with(groups: Vec<&'static dyn SupportedKxGroup>) -> NamedGroup {
+    let made = rcgen::generate_simple_self_signed(vec!["127.0.0.1".into()]).unwrap();
+    test_support::trust(made.cert.der());
+    let key = PrivateKeyDer::try_from(made.signing_key.serialize_der()).unwrap();
+    let provider = CryptoProvider {
+        kx_groups: groups,
+        ..aws_lc_rs::default_provider()
+    };
+    let config = ServerConfig::builder_with_provider(Arc::new(provider))
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(vec![made.cert.der().clone()], key)
+        .unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let profile = RemoteProfile {
+        protocol: Protocol::Ftps,
+        ..scripted_profile(listener.local_addr().unwrap().port())
+    };
+    let server = std::thread::spawn(move || {
+        let (mut client, _) = listener.accept().unwrap();
+        client.write_all(b"220 ready\r\n").unwrap();
+        let mut asked = [0; 10];
+        client.read_exact(&mut asked).unwrap();
+        assert_eq!(&asked, b"AUTH TLS\r\n");
+        client.write_all(b"234 go on\r\n").unwrap();
+        let mut tls = ServerConnection::new(Arc::new(config)).unwrap();
+        while tls.is_handshaking() {
+            tls.complete_io(&mut client).unwrap();
+        }
+        tls.negotiated_key_exchange_group().unwrap().name()
+    });
+    assert!(RemoteSession::connect(&profile).is_err());
+    server.join().unwrap()
+}
+
+#[test]
+fn ftps_takes_the_hybrid_key_exchange_where_the_server_has_it() {
+    let (hybrid, older) = (kx_group::X25519MLKEM768, kx_group::X25519);
+    let both = key_exchange_with(vec![older, hybrid]);
+    assert_eq!(both, NamedGroup::X25519MLKEM768);
+    assert_eq!(key_exchange_with(vec![older]), NamedGroup::X25519);
 }

@@ -404,4 +404,8 @@ fn copies_are_checked_and_slowed_down_when_the_user_says_so() {
     let item = stage.node(Role::MenuItem, "5 MB per second");
     stage.click_at(item.expect("the item").bounds.center());
     assert_eq!(works(&mut stage), set(Setting::Limit(SpeedLimit(5))));
+    let home = stage.node(Role::Switch, "Start in the home folder");
+    stage.ui.focus(home.expect("a switch").id);
+    stage.key("space");
+    assert_eq!(works(&mut stage), set(Setting::StartAtHome(true)));
 }

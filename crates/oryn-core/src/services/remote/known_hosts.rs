@@ -1,9 +1,9 @@
 //! The keys of servers in known_hosts, read as OpenSSH reads them.
 
 use anyhow::{Context, Result};
+use aws_lc_rs::hmac;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
-use ring::hmac;
 use std::fs::{DirBuilder, OpenOptions};
 use std::io::{Error, ErrorKind, Read, Write};
 use std::path::{Path, PathBuf};

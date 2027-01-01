@@ -132,6 +132,8 @@ impl Fetch for GitHub {
 mod tests {
     use super::{Fetch, GitHub, GitHubUpdates, UpdateSource};
     use oryn_core::update::{Arch, Asset, Os, Plan, Platform, Release, ReleaseKeys};
+    use rustls::NamedGroup;
+    use rustls::server::Acceptor;
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpListener;
     use std::path::PathBuf;
@@ -196,6 +198,29 @@ MCowBQYDK2VwAyEAdQgQ0aj1DhQERFRrdBtkAsoV2jUW4/63qW9ackbEd68=
                 .any(|h| h == "accept: application/vnd.github+json")
         );
         assert!(headers.iter().any(|h| h.starts_with("user-agent: oryn/")));
+    }
+
+    #[test]
+    fn both_connections_to_github_ask_for_the_hybrid_key_exchange_first() {
+        let github = GitHub::new();
+        for agent in [&github.api, &github.downloads] {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("https://{}/", listener.local_addr().unwrap());
+            let server = thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut acceptor = Acceptor::default();
+                let mut hellos = std::iter::repeat_with(|| {
+                    acceptor.read_tls(&mut stream).unwrap();
+                    acceptor.accept().unwrap()
+                });
+                let accepted = hellos.by_ref().flatten().next().unwrap();
+                accepted.client_hello().named_groups().unwrap().to_vec()
+            });
+            assert!(agent.get(&url).call().is_err());
+            let groups = server.join().unwrap();
+            assert_eq!(groups[0], NamedGroup::X25519MLKEM768);
+            assert!(groups.contains(&NamedGroup::X25519), "{groups:?}");
+        }
     }
 
     #[test]

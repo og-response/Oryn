@@ -1,5 +1,6 @@
 use oryn_words::{Language, later, tr};
 
+use crate::extras::{ExtraButton, Extras};
 use crate::sidebar::SideGroup;
 use crate::spring::Spring;
 use crate::theme::{Accent, Backdrop, Layout, Skin, Theme};
@@ -20,6 +21,7 @@ pub struct Settings {
     pub removal: Removal,
     pub spring: Spring,
     pub check_copies: bool,
+    pub start_at_home: bool,
     pub limit: SpeedLimit,
     pub hidden_groups: Vec<SideGroup>,
     pub updates: Option<bool>,
@@ -28,6 +30,7 @@ pub struct Settings {
     pub openers: Vec<String>,
     pub comparers: Option<Vec<String>>,
     pub toolbar: ToolbarPlace,
+    pub extras: Extras,
     pub shortcuts: bool,
     pub pane_paths: bool,
     pub folder_sizes: bool,
@@ -71,6 +74,7 @@ impl Settings {
             Setting::Removal(removal) => self.removal = *removal,
             Setting::Spring(spring) => self.spring = *spring,
             Setting::CheckCopies(on) => self.check_copies = *on,
+            Setting::StartAtHome(on) => self.start_at_home = *on,
             Setting::Limit(limit) => self.limit = *limit,
             Setting::Group(group, shown) => {
                 self.hidden_groups.retain(|hidden| hidden != group);
@@ -82,6 +86,7 @@ impl Settings {
             Setting::Compare(with) => self.compare = with.clone(),
             Setting::Editor(line) => self.editor.clone_from(line),
             Setting::Toolbar(place) => self.toolbar = *place,
+            Setting::Extra(button, on) => self.extras.set(*button, *on),
             Setting::Shortcuts(on) => self.shortcuts = *on,
             Setting::PanePaths(on) => self.pane_paths = *on,
             Setting::FolderSizes(on) => self.folder_sizes = *on,
@@ -93,10 +98,12 @@ impl Settings {
     pub(crate) fn is_on(&self, turn: Turn) -> Option<bool> {
         match turn {
             Turn::Updates => self.updates,
+            Turn::Extra(button) => Some(self.extras.has(button)),
             Turn::Shortcuts => Some(self.shortcuts),
             Turn::PanePaths => Some(self.pane_paths),
             Turn::FolderSizes => Some(self.folder_sizes),
             Turn::CheckCopies => Some(self.check_copies),
+            Turn::StartAtHome => Some(self.start_at_home),
             Turn::Group(group) => Some(self.shows(group)),
             Turn::ExplorerMenu => self.explorer_menu,
             Turn::OpensFolders => self.opens_folders,
@@ -107,10 +114,12 @@ impl Settings {
         let on = !self.is_on(turn)?;
         Some(match turn {
             Turn::Updates => Setting::Updates(on),
+            Turn::Extra(button) => Setting::Extra(button, on),
             Turn::Shortcuts => Setting::Shortcuts(on),
             Turn::PanePaths => Setting::PanePaths(on),
             Turn::FolderSizes => Setting::FolderSizes(on),
             Turn::CheckCopies => Setting::CheckCopies(on),
+            Turn::StartAtHome => Setting::StartAtHome(on),
             Turn::Group(group) => Setting::Group(group, on),
             Turn::ExplorerMenu => Setting::ExplorerMenu(on),
             Turn::OpensFolders => Setting::OpensFolders(on),
@@ -224,12 +233,14 @@ pub enum Setting {
     Removal(Removal),
     Spring(Spring),
     CheckCopies(bool),
+    StartAtHome(bool),
     Limit(SpeedLimit),
     Group(SideGroup, bool),
     Updates(bool),
     Compare(Comparer),
     Editor(String),
     Toolbar(ToolbarPlace),
+    Extra(ExtraButton, bool),
     Shortcuts(bool),
     PanePaths(bool),
     FolderSizes(bool),
@@ -240,10 +251,12 @@ pub enum Setting {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Turn {
     Updates,
+    Extra(ExtraButton),
     Shortcuts,
     PanePaths,
     FolderSizes,
     CheckCopies,
+    StartAtHome,
     Group(SideGroup),
     ExplorerMenu,
     OpensFolders,

@@ -326,8 +326,9 @@ pub fn run(mut start: Start) -> ! {
     start.settings.theme = start.theme.or(start.settings.theme);
     view = view.with(start.settings.skin());
     files.mode = start.mode.unwrap_or(files.mode);
-    let folder = first_folder([start.folder.take(), folder, start.last.take()]);
-    let other = other.map(with_folder);
+    let at_home = start.settings.start_at_home;
+    let folder = opening(start.folder.take(), [folder, start.last.take()], at_home);
+    let other = other.map(|other| with_folder(other, at_home));
     let options = WindowOptions {
         title: "Oryn".into(),
         width: 1440.,
@@ -379,6 +380,11 @@ fn notes() -> PathBuf {
     }
 }
 
+fn opening(named: Option<PathBuf>, kept: [Option<PathBuf>; 2], at_home: bool) -> PathBuf {
+    let [now, before] = if at_home { [None, None] } else { kept };
+    first_folder([named, now, before])
+}
+
 fn first_folder(wanted: [Option<PathBuf>; 3]) -> PathBuf {
     let there = |folder: PathBuf| {
         if folder.to_str().and_then(tag_at).is_some() {
@@ -399,8 +405,9 @@ fn outside(folder: &Path) -> &Path {
     archive.and_then(Path::parent).unwrap_or(folder)
 }
 
-fn with_folder(other: OtherPane) -> OtherPane {
-    let folder = first_folder([other.folder.map(PathBuf::from), None, None]);
+fn with_folder(other: OtherPane, at_home: bool) -> OtherPane {
+    let folder = other.folder.filter(|_| !at_home).map(PathBuf::from);
+    let folder = first_folder([folder, None, None]);
     OtherPane {
         folder: Some(folder.to_string_lossy().into()),
         ..other
@@ -484,6 +491,10 @@ mod tests {
             assert_eq!(first_folder([Some(inside), None, None]), there);
         }
         std::fs::remove_file(&archive).expect("the file goes");
+        let kept = [Some(there.clone()), None];
+        assert_eq!(opening(None, kept.clone(), false), there);
+        assert_eq!(opening(None, kept.clone(), true), home());
+        assert_eq!(opening(Some(root.clone()), kept, true), root);
         let tag = PathBuf::from("tag:Red");
         assert_eq!(first_folder([gone(), Some(tag.clone()), Some(root)]), tag);
         for (folder, right) in [(there.clone(), &there), (there.join("no"), &home())] {
@@ -491,7 +502,9 @@ mod tests {
                 folder: folder.to_str().map(String::from),
                 ..OtherPane::default()
             };
-            assert_eq!(with_folder(other).folder.as_deref(), right.to_str());
+            let shown = with_folder(other.clone(), false).folder;
+            assert_eq!(shown.as_deref(), right.to_str());
+            assert_eq!(with_folder(other, true).folder.as_deref(), home().to_str());
         }
     }
 }

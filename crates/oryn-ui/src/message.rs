@@ -188,6 +188,7 @@ pub(crate) enum Message {
         choice: Choice,
     },
     Browse,
+    CheckCopy,
     Confirm,
     Cancel,
     SelectAll,

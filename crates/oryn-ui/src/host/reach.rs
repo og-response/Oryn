@@ -70,7 +70,9 @@ impl Reach {
             ..Reach::default()
         };
         match task {
-            Task::Put { files, to, moves } => {
+            Task::Put {
+                files, to, moves, ..
+            } => {
                 let new = files
                     .iter()
                     .filter_map(|file| Some(to.join(file.file_name()?)));
@@ -265,7 +267,9 @@ pub struct Disks(Vec<FileId>);
 impl Disks {
     pub fn of(task: &Task) -> Disks {
         match task {
-            Task::Put { files, to, moves } => {
+            Task::Put {
+                files, to, moves, ..
+            } => {
                 let from = files.iter().filter_map(|file| file.parent());
                 Disks::between(from.map(|from| (from, to.as_path())), !moves)
             }

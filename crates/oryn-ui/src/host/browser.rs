@@ -586,10 +586,16 @@ impl Browser {
             Work::Run { name, at } => return self.run_own(ui, name, at),
             Work::StopRun(number) => return self.stop_run(number),
             Work::Search { ticket, search } => return self.search(ui, ticket, &search),
-            Work::Send { files, moves, to } => Task::Put {
+            Work::Send {
+                files,
+                moves,
+                to,
+                checks,
+            } => Task::Put {
                 files: files.paths(),
                 to,
                 moves,
+                checks,
             },
             Work::Stop => {
                 let shown = self.worker.as_ref().zip(self.shown);
@@ -605,7 +611,17 @@ impl Browser {
                     .into_iter()
                     .for_each(|(worker, job)| worker.pause(job, on));
             }
-            Work::Again(Again { files, to, moves }) => Task::Put { files, to, moves },
+            Work::Again(Again {
+                files,
+                to,
+                moves,
+                checks,
+            }) => Task::Put {
+                files,
+                to,
+                moves,
+                checks,
+            },
             Work::Settle(choices) => {
                 return self.worker.iter().for_each(|w| w.settle(choices.clone()));
             }
@@ -626,6 +642,7 @@ impl Browser {
                             files,
                             to: folder.into(),
                             moves: moves || cut,
+                            checks: None,
                         }
                     }
                 }
@@ -634,6 +651,7 @@ impl Browser {
                 files,
                 to: to.path(),
                 moves,
+                checks: None,
             },
             Work::NewFolder { folder, name } => Task::NewFolder {
                 folder: folder.into(),
