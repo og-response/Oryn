@@ -61,16 +61,15 @@ const MOST_LISTED: usize = 100_000;
 pub fn run() -> ! {
     let can_look = std::env::var_os("ORYN_NO_UPDATE_CHECK").is_none();
     let folder = std::env::args_os().nth(1).map(folder_argument);
-    let settings = Settings::load();
     let mut start = Start {
-        offers_look: offers_look(Settings::path(), &settings, host::was_open()),
+        offers_look: offers_look(Settings::path(), host::was_open()),
         shortcuts: keymap::load(),
         folder,
         pins: pins(),
         pin: Some(Box::new(pin)),
         find: Some(Box::new(find)),
         visit: Some(visit(host::home().join(".ssh"))),
-        ..start(settings, sys_locale::get_locales(), can_look)
+        ..start(Settings::load(), sys_locale::get_locales(), can_look)
     };
     offer_explorer(&mut start.settings);
     start.reread = Some(Box::new(offer_explorer));
@@ -90,8 +89,8 @@ fn offer_explorer(_: &mut oryn_ui::Settings) {}
 
 /// Whether to ask about the new look now. That is noted before the question is there, so that
 /// it never comes twice. Who is new to Oryn, without a file or an old window, is not asked.
-fn offers_look(file: Option<PathBuf>, settings: &Settings, was_open: bool) -> bool {
-    let Some(file) = file.filter(|_| !settings.new_look_offered) else {
+fn offers_look(file: Option<PathBuf>, was_open: bool) -> bool {
+    let Some(file) = file.filter(|file| !Settings::load_from(file).new_look_offered) else {
         return false;
     };
     let used = was_open || file.exists();
@@ -743,10 +742,7 @@ pub(crate) mod tests {
     fn the_new_look_is_offered_once_and_only_to_those_who_used_oryn_before() {
         let room = Room::new("new-look");
         let file = room.0.join("settings.json");
-        let offers = |was_open| {
-            let settings = Settings::load_from(&file);
-            offers_look(Some(file.clone()), &settings, was_open)
-        };
+        let offers = |was_open| offers_look(Some(file.clone()), was_open);
         assert!(!offers(false), "a new user is not asked");
         assert!(!offers(true), "and neither at the next start");
         std::fs::remove_file(&file).expect("it goes");
@@ -764,8 +760,8 @@ pub(crate) mod tests {
         let room = Room::new("new-look-unkept");
         let file = room.0.join("a file").join("settings.json");
         std::fs::write(room.0.join("a file"), "").expect("a file");
-        assert!(!offers_look(Some(file), &Settings::default(), true));
-        assert!(!offers_look(None, &Settings::default(), true));
+        assert!(!offers_look(Some(file), true));
+        assert!(!offers_look(None, true));
     }
 
     #[test]
