@@ -1531,7 +1531,7 @@ impl Window {
 
     fn leave_room(&self, ui: &mut Ui) {
         self.parts.sidebar.leave_room(ui);
-        self.parts.header.strip.leave_room(ui);
+        (self.parts.header.strip).leave_room(ui, self.beside.sidebar);
     }
 
     fn show_path(&self, ui: &mut Ui) {

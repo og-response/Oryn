@@ -96,9 +96,13 @@ impl Strip {
         };
         kit.captions.end_row(kit, row.child(new))
     }
-    pub fn leave_room(&self, ui: &mut Ui) {
+    pub fn leave_room(&self, ui: &mut Ui, beside_sidebar: bool) {
         if self.look == Look::Capsules {
-            let room = beside_buttons(ui, self.kit.edge(EDGE));
+            let edge = self.kit.edge(EDGE);
+            let room = match beside_sidebar {
+                true => edge,
+                false => beside_buttons(ui, edge),
+            };
             ui.set_style(at(&self.root), |s| {
                 s.padding.left = LengthPercentage::Length(room);
             });

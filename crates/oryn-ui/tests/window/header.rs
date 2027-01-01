@@ -1,5 +1,5 @@
 use organza::{AccessNode, Event, Rect, Role, WindowCommand, point, size};
-use oryn_ui::{Layout, Mode, Settings, TitleBar};
+use oryn_ui::{Layout, Mode, Settings, Theme, TitleBar};
 
 use crate::stage::{COMMAND, Stage};
 
@@ -43,9 +43,35 @@ fn moves(stage: &mut Stage, x: f32, y: f32) -> bool {
     commands.contains(&WindowCommand::Move)
 }
 
+fn in_theme(theme: Theme) -> Stage {
+    let mut stage = Stage::new(Mode::Grid);
+    let settings = Settings {
+        theme: Some(theme),
+        ..Settings::default()
+    };
+    stage.window.set_settings(&mut stage.ui, settings, None);
+    stage.settle();
+    stage
+}
+
+#[test]
+fn the_tabs_beside_the_sidebar_leave_no_room_for_the_buttons_of_macos() {
+    for theme in [Theme::Light, Theme::Rolyn] {
+        let mut stage = in_theme(theme);
+        let tabs = |stage: &Stage| stage.node(Role::Group, "Tabs").expect("the tabs").bounds.x;
+        let without = tabs(&stage);
+        show_buttons(&mut stage, Some(BUTTONS));
+        assert_eq!(tabs(&stage), without, "{theme:?}");
+    }
+}
+
 #[test]
 fn nothing_is_under_the_buttons_of_macos() {
-    let mut stage = Stage::new(Mode::Grid);
+    nothing_is_under_the_buttons(Stage::new(Mode::Grid));
+    nothing_is_under_the_buttons(in_theme(Theme::Rolyn));
+}
+
+fn nothing_is_under_the_buttons(mut stage: Stage) {
     show_buttons(&mut stage, Some(BUTTONS));
     for _ in 0..12 {
         stage.key_with("t", COMMAND);
