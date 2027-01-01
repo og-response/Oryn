@@ -11,7 +11,7 @@ use crate::work::Went;
 #[derive(Default)]
 struct Kept {
     items: Vec<PathBuf>,
-    leaving: HashSet<PathBuf>,
+    leaving: HashMap<PathBuf, PathBuf>,
 }
 
 #[derive(Clone, Default)]
@@ -43,8 +43,9 @@ impl Shelf {
         *self.0.borrow_mut() = Kept::default();
     }
 
-    pub fn let_go(&self, files: &[PathBuf]) {
-        self.0.borrow_mut().leaving = files.iter().cloned().collect();
+    pub fn let_go(&self, files: &[PathBuf], to: &Path) {
+        let leaving = files.iter().map(|file| (file.clone(), to.into()));
+        self.0.borrow_mut().leaving.extend(leaving);
     }
 
     pub fn follow(&self, went: &[Went]) {
@@ -52,26 +53,26 @@ impl Shelf {
         if kept.items.is_empty() {
             return;
         }
-        let went = went.iter().filter(|went| !went.thrown);
-        let went: HashMap<&Path, &Path> = went
-            .map(|went| (went.from.as_path(), went.to.as_path()))
-            .collect();
-        let leaving = &mut kept.leaving;
-        kept.items.retain_mut(|item| {
-            let mut above = item.ancestors();
-            let Some((from, to)) = above.find_map(|path| Some((path, *went.get(path)?))) else {
-                return true;
-            };
-            if from == item.as_path() && leaving.remove(item) {
-                return false;
+        let steps = Steps::of(went);
+        let mut known = HashSet::new();
+        let Kept { items, leaving } = kept;
+        items.retain_mut(|item| {
+            let mut next = 0;
+            while let Some((at, step)) = steps.after(item, next) {
+                let to = leaving.get(item).map(PathBuf::as_path);
+                if to.is_some() && to == step.to.parent() {
+                    return false;
+                }
+                let rest = item.strip_prefix(&step.from).unwrap_or(Path::new(""));
+                *item = match rest.as_os_str().is_empty() {
+                    true => step.to.clone(),
+                    false => step.to.join(rest),
+                };
+                next = at + 1;
             }
-            let rest = item.strip_prefix(from).unwrap_or(Path::new(""));
-            *item = match rest.as_os_str().is_empty() {
-                true => to.into(),
-                false => to.join(rest),
-            };
-            true
+            known.insert(item.clone())
         });
+        leaving.retain(|file, _| known.contains(file));
     }
 
     pub fn beside(&self, mut groups: Vec<PlaceGroup>) -> Vec<PlaceGroup> {
@@ -94,6 +95,27 @@ impl Shelf {
             group.places.insert(after.map_or(0, |i| i + 1), place);
         }
         groups
+    }
+}
+
+struct Steps<'a> {
+    all: &'a [Went],
+    from: HashMap<&'a Path, Vec<usize>>,
+}
+
+impl<'a> Steps<'a> {
+    fn of(all: &'a [Went]) -> Steps<'a> {
+        let mut from: HashMap<&Path, Vec<usize>> = HashMap::new();
+        for (at, went) in all.iter().enumerate().filter(|(_, went)| !went.thrown) {
+            from.entry(&went.from).or_default().push(at);
+        }
+        Steps { all, from }
+    }
+
+    fn after(&self, file: &Path, next: usize) -> Option<(usize, &'a Went)> {
+        let steps = file.ancestors().filter_map(|path| self.from.get(path));
+        let later = steps.filter_map(|at| at.get(at.partition_point(|&at| at < next)));
+        later.min().map(|&at| (at, &self.all[at]))
     }
 }
 
@@ -135,10 +157,53 @@ mod tests {
             shelf.items(),
             paths(&["/b/one", "/b/two", "/three", "/four"])
         );
-        shelf.let_go(&paths(&["/three", "/b/one"]));
+        shelf.let_go(&paths(&["/three", "/b/one"]), Path::new("/to"));
         shelf.follow(&[went("/three", "/to/three", false)]);
         assert_eq!(shelf.items(), paths(&["/b/one", "/b/two", "/four"]));
         shelf.follow(&[went("/b/two", "/b/new", false)]);
         assert_eq!(shelf.items(), paths(&["/b/one", "/b/new", "/four"]));
+    }
+
+    #[test]
+    fn names_that_are_swapped_are_followed_step_by_step() {
+        let shelf = Shelf::default();
+        shelf.add(paths(&["/a", "/b"]));
+        shelf.follow(&[
+            went("/a", "/part", false),
+            went("/b", "/a", false),
+            went("/part", "/b", false),
+        ]);
+        assert_eq!(shelf.items(), paths(&["/b", "/a"]));
+    }
+
+    #[test]
+    fn a_file_that_was_skipped_is_followed_when_it_gets_another_name() {
+        let shelf = Shelf::default();
+        shelf.add(paths(&["/from/a"]));
+        shelf.let_go(&paths(&["/from/a"]), Path::new("/to"));
+        shelf.follow(&[]);
+        shelf.follow(&[went("/from/a", "/from/b", false)]);
+        assert_eq!(shelf.items(), paths(&["/from/b"]));
+    }
+
+    #[test]
+    fn what_leaves_with_its_folder_goes_too() {
+        let shelf = Shelf::default();
+        let both = paths(&["/from/folder", "/from/folder/file"]);
+        shelf.add(both.clone());
+        shelf.let_go(&both, Path::new("/to"));
+        shelf.follow(&[went("/from/folder", "/to/folder", false)]);
+        assert_eq!(shelf.len(), 0);
+    }
+
+    #[test]
+    fn a_file_that_takes_the_place_of_another_is_there_once() {
+        let shelf = Shelf::default();
+        shelf.add(paths(&["/from/a", "/to/a"]));
+        shelf.follow(&[
+            went("/to/a", "/trash/a", true),
+            went("/from/a", "/to/a", false),
+        ]);
+        assert_eq!(shelf.items(), paths(&["/to/a"]));
     }
 }

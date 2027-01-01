@@ -22,6 +22,10 @@ impl Stage {
     fn open_shelf(&mut self, there: &[(&str, Option<bool>)]) {
         self.send_key("cmd-shift-e");
         self.frame();
+        self.find_shelved(there);
+    }
+
+    fn find_shelved(&mut self, there: &[(&str, Option<bool>)]) {
         let job = self.window.next_job().expect("something to do");
         let Job::LookFor(files) = job.job else {
             panic!("{:?}", job.job);
@@ -165,4 +169,30 @@ fn results_go_on_the_shelf_but_take_nothing_from_it() {
     stage.open_shelf(&[("/home/Work/a.jpg", Some(false))]);
     assert!(stage.has_text("Open a folder first, to put them there"));
     assert!(!stage.can(COPIES) && !stage.can(MOVES));
+}
+
+#[test]
+fn files_that_move_while_the_shelf_is_open_are_brought_from_their_new_place() {
+    let mut stage = Stage::new(Mode::List);
+    stage.shelve("b.txt");
+    stage.window.visit("/many");
+    stage.settle();
+    stage.open_shelf(&[("/home/b.txt", Some(false))]);
+    stage.window.worked(&mut stage.ui, Outcome::default());
+    assert!(stage.window.next_job().is_none());
+    let went = Went {
+        from: "/home/b.txt".into(),
+        to: "/home/Work/b.txt".into(),
+        thrown: false,
+    };
+    let outcome = Outcome {
+        went: vec![went],
+        ..Outcome::default()
+    };
+    stage.window.worked(&mut stage.ui, outcome);
+    stage.frame();
+    assert!(!stage.can(COPIES));
+    stage.find_shelved(&[("/home/Work/b.txt", Some(false))]);
+    stage.click(COPIES);
+    assert_eq!(works(&mut stage), put(&["/home/Work/b.txt"], false));
 }

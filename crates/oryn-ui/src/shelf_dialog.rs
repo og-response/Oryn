@@ -98,13 +98,12 @@ impl ShelfDialog {
         bar.call_cancel(ui, tr!("Close"));
         let items = shelf.items();
         let job = Job::LookFor(items.clone());
-        let item = |path| Item { path, there: None };
         let mut dialog = ShelfDialog {
             kit: kit.clone(),
             node,
             shelf,
             to,
-            items: items.into_iter().map(item).collect(),
+            items: unseen(items),
             looked: false,
             summary,
             clear,
@@ -148,11 +147,16 @@ impl ShelfDialog {
             return Then::Stay;
         };
         if moves {
-            self.shelf.let_go(&files);
+            self.shelf.let_go(&files, Path::new(to));
         }
         let to = Place::At(to.clone());
         Then::Close(Some(Work::Put { files, to, moves }))
     }
+}
+
+fn unseen(files: Vec<PathBuf>) -> Vec<Item> {
+    let item = |path| Item { path, there: None };
+    files.into_iter().map(item).collect()
 }
 
 fn show_in_folder(path: &Path) -> Option<Then> {
@@ -220,6 +224,18 @@ impl Utility for ShelfDialog {
         self.fill(ui);
         self.bar.focus(ui);
         Then::Stay
+    }
+
+    fn renew(&mut self, ui: &mut Ui) -> Then {
+        let files = self.shelf.items();
+        if self.items.iter().map(|item| &item.path).eq(&files) {
+            return Then::Stay;
+        }
+        self.items = unseen(files.clone());
+        self.looked = false;
+        self.fill(ui);
+        self.bar.focus(ui);
+        Then::Run(Job::LookFor(files))
     }
 
     fn settle(&mut self, ui: &mut Ui) {
