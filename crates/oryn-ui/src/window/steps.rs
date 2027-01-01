@@ -3,12 +3,13 @@ use std::time::{Duration, Instant};
 use organza::{Ui, point};
 
 use super::Window;
+use super::menu::Takes;
 use crate::folder::{Place, Travel};
 use crate::location::Location;
 use crate::menus;
 
 const HOLD: Duration = Duration::from_millis(500);
-const MOST: usize = 15;
+pub(super) const MOST: usize = 15;
 
 pub(super) struct Hold {
     travel: Travel,
@@ -51,7 +52,8 @@ impl Window {
         });
         let kit = &self.parts.kit;
         let menu = menus::steps(kit, travel, &names(&paths));
-        kit.menus.open_menu(ui, at, menu);
+        let paths = paths.into_iter().cloned().collect();
+        self.open_menu(ui, at, menu, Takes::Steps(self.right, travel, paths));
     }
 
     pub(super) fn go_steps(&mut self, travel: Travel, count: usize) {

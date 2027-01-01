@@ -298,6 +298,19 @@ fn the_panel_of_the_tags_follows_the_files() {
 }
 
 #[test]
+fn the_panel_gives_no_tag_to_files_that_a_copy_has_just_made() {
+    let mut stage = Stage::new(Mode::List);
+    stage.set_tags(&[]);
+    stage.open_tags("a.jpg");
+    stage.copied("/home", "new.txt");
+    if stage.has_tags_panel() {
+        stage.click_tag("Red");
+    }
+    assert_eq!(stage.window.next_work(), None);
+    assert!(!stage.has_tags_panel());
+}
+
+#[test]
 fn the_panel_shows_the_tags_that_another_oryn_has_made() {
     let mut stage = Stage::new(Mode::List);
     stage.set_tags(&[]);

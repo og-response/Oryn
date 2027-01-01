@@ -822,4 +822,73 @@ mod tests {
             }
         }
     }
+
+    /// A new command goes here, or into `Message::takes_files`.
+    #[test]
+    fn every_command_takes_files_or_is_known_not_to() {
+        let others = [
+            "Undo",
+            "Redo",
+            "MarkAll",
+            "ClearSelection",
+            "ToggleMark",
+            "SelectByMask",
+            "DeselectByMask",
+            "SelectByExtension",
+            "InvertSelection",
+            "GoBack",
+            "GoForward",
+            "GoBackTo",
+            "GoForwardTo",
+            "GoParent",
+            "GoToPath",
+            "JumpToFolder",
+            "FocusSearch",
+            "SaveSearch",
+            "StopSearch",
+            "ShowTrash",
+            "ShowRecent",
+            "ShowShelf",
+            "ViewList",
+            "ViewGrid",
+            "ViewColumns",
+            "SortByName",
+            "SortByDate",
+            "SortBySize",
+            "ToggleHidden",
+            "ToggleGroups",
+            "ToggleOwnView",
+            "ChooseColumns",
+            "NewTab",
+            "CloseTab",
+            "ReopenTab",
+            "PinTab",
+            "UnpinTab",
+            "BackToPinnedFolder",
+            "CloseOtherTabs",
+            "CloseTabsRight",
+            "TogglePanes",
+            "SwitchPane",
+            "SwapPanes",
+            "SyncPanes",
+            "ToggleTerminal",
+            "ToggleSidebar",
+            "TogglePreviewPanel",
+            "OpenSettings",
+            "OpenShortcuts",
+            "OpenOwnCommands",
+            "EditTags",
+            "ClearFolderHistory",
+            "OpenPalette",
+        ];
+        let others: HashSet<_> = others.into_iter().collect();
+        let mut known = HashSet::new();
+        for command in COMMANDS {
+            let takes = (command.message)().takes_files();
+            assert!(takes != others.contains(command.id), "{}", command.id);
+            known.insert(command.id);
+        }
+        assert!(others.is_subset(&known));
+        assert!(Message::Run("a program".into()).takes_files());
+    }
 }

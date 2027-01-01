@@ -5488,6 +5488,10 @@ msgid "Stop {name}"
 msgstr "Остановить «{name}»"
 
 #: crates/oryn-ui/src/window/commands.rs
+msgid "The selection has changed, so nothing was done"
+msgstr "Выбор изменился, поэтому ничего не сделано"
+
+#: crates/oryn-ui/src/window/commands.rs
 msgid "Commands run in a folder"
 msgstr "Команды выполняются в папке"
 
