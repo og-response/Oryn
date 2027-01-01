@@ -388,6 +388,19 @@ fn an_address_over_results_can_be_changed_or_left() {
     assert!(stage.has_text("5 items"));
 }
 
+/// A Mac starts an application of its own disk, which is a folder. On a server it is only one.
+#[test]
+fn a_folder_on_a_server_that_is_named_as_an_application_opens() {
+    let mut stage = with_files(&["Notes.app/"]);
+    stage.key("down");
+    stage.key("enter");
+    let inside = Place::Inside {
+        parent: far("/home"),
+        name: "Notes.app".into(),
+    };
+    assert_eq!(call(&mut stage).place, inside);
+}
+
 #[test]
 fn a_time_that_the_server_does_not_say_is_not_shown() {
     let mut stage = Stage::new(Mode::List);

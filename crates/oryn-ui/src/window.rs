@@ -1734,7 +1734,9 @@ pub(crate) fn selected_folder(open: &Open) -> Option<Place> {
 
 fn folder_at(open: &Open, entry: u32) -> Option<Place> {
     let file = open.entries.get(entry as usize);
-    (file.folder && !is_app(file.name)).then(|| open.place_of(entry))
+    // On a server an application is a folder as any other, as nothing there is started.
+    let app = !open.is_far() && is_app(file.name);
+    (file.folder && !app).then(|| open.place_of(entry))
 }
 
 fn entered(open: &Open, entry: u32) -> Option<Place> {
