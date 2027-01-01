@@ -621,6 +621,8 @@ mod ssh {
 
     pub const ALONE: &str = "ORYN_TEST_ALONE";
 
+    const HYBRID: &str = "mlkem768x25519-sha256";
+
     /// A way to a server that can break, and that can lead to another one.
     struct Way {
         port: u16,
@@ -667,6 +669,16 @@ mod ssh {
         let _ = to.shutdown(Shutdown::Both);
     }
 
+    /// Whether the server of this machine takes `line` in its config. The key `host` is in `dir`.
+    fn sshd_knows(dir: &Path, line: &str) -> bool {
+        let config = dir.join("sshd_config_tried");
+        let host = dir.join("host");
+        std::fs::write(&config, format!("{line}\nHostKey {}\n", host.display())).unwrap();
+        let mut tried = Command::new("/usr/sbin/sshd");
+        let tried = tried.arg("-t").arg("-f").arg(&config).output();
+        tried.is_ok_and(|out| out.status.success())
+    }
+
     fn lock(key: &Path) {
         let mut change = Command::new("ssh-keygen");
         change.args(["-q", "-p", "-P", "", "-N", "open sesame", "-f"]);
@@ -679,7 +691,22 @@ mod ssh {
         assert!(std::env::var_os(ALONE).is_some(), "not with the real agent");
         let root = tempfile::tempdir().unwrap();
         let dir = std::fs::canonicalize(root.path()).unwrap();
-        let Some((_sshd, profile)) = start_sshd(&dir) else {
+        let Some((sshd, profile)) = start_sshd(&dir) else {
+            return;
+        };
+        // Where sshd has it, this server takes only the key exchange that is safe from quantum
+        // computers, so the question about its key and each new connection have to ask for it.
+        // An older sshd takes what it has, as before.
+        let only = format!("KexAlgorithms {HYBRID}");
+        let mut sshd = Some(sshd);
+        if sshd_knows(&dir, &only) {
+            // The port has to be free first.
+            drop(sshd.take());
+            let host = dir.join("host");
+            sshd = serve_with(&dir, profile.port, &[&host], &only)
+                .or_else(|| serve(&dir, profile.port, &[&host]));
+        }
+        let Some(_sshd) = sshd else {
             return;
         };
         let way = Way::new(profile.port);
