@@ -62,12 +62,8 @@ pub fn run() -> ! {
     let can_look = std::env::var_os("ORYN_NO_UPDATE_CHECK").is_none();
     let folder = std::env::args_os().nth(1).map(folder_argument);
     let settings = Settings::load();
-    let offers_look = Settings::path().is_some_and(|file| {
-        let used = file.exists() || host::was_open();
-        offers_look(&file, &settings, used)
-    });
     let mut start = Start {
-        offers_look,
+        offers_look: offers_look(Settings::path(), &settings, host::was_open()),
         shortcuts: keymap::load(),
         folder,
         pins: pins(),
@@ -93,9 +89,13 @@ fn offer_explorer(settings: &mut oryn_ui::Settings) {
 fn offer_explorer(_: &mut oryn_ui::Settings) {}
 
 /// Whether to ask about the new look now. That is noted before the question is there, so that
-/// it never comes twice. Who is new to Oryn knows no other look, and is not asked.
-fn offers_look(file: &Path, settings: &Settings, used: bool) -> bool {
-    !settings.new_look_offered && Settings::save_new_look_offered(file).is_ok() && used
+/// it never comes twice. Who is new to Oryn, without a file or an old window, is not asked.
+fn offers_look(file: Option<PathBuf>, settings: &Settings, was_open: bool) -> bool {
+    let Some(file) = file.filter(|_| !settings.new_look_offered) else {
+        return false;
+    };
+    let used = was_open || file.exists();
+    Settings::save_new_look_offered(&file).is_ok() && used
 }
 
 fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look: bool) -> Start {
@@ -743,11 +743,16 @@ pub(crate) mod tests {
     fn the_new_look_is_offered_once_and_only_to_those_who_used_oryn_before() {
         let room = Room::new("new-look");
         let file = room.0.join("settings.json");
-        let offers = |used| offers_look(&file, &Settings::load_from(&file), used);
+        let offers = |was_open| {
+            let settings = Settings::load_from(&file);
+            offers_look(Some(file.clone()), &settings, was_open)
+        };
         assert!(!offers(false), "a new user is not asked");
         assert!(!offers(true), "and neither at the next start");
+        std::fs::remove_file(&file).expect("it goes");
+        assert!(offers(true), "who kept all settings is asked");
         std::fs::write(&file, r#"{"theme":"mint","fromAnotherVersion":7}"#).expect("a file");
-        assert!(offers(true));
+        assert!(offers(false), "and who comes from the old window");
         assert!(!offers(true), "once is enough");
         let kept = std::fs::read_to_string(&file).expect("the file");
         assert!(kept.contains("fromAnotherVersion"), "{kept}");
@@ -759,7 +764,8 @@ pub(crate) mod tests {
         let room = Room::new("new-look-unkept");
         let file = room.0.join("a file").join("settings.json");
         std::fs::write(room.0.join("a file"), "").expect("a file");
-        assert!(!offers_look(&file, &Settings::default(), true));
+        assert!(!offers_look(Some(file), &Settings::default(), true));
+        assert!(!offers_look(None, &Settings::default(), true));
     }
 
     #[test]
