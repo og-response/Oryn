@@ -803,7 +803,7 @@ msgstr "Server chce něco jiného než heslo, například kód, a to způsobem, 
 
 #: crates/oryn-core/src/services/remote/session.rs
 msgid "The server hung up after it took none of {count} keys. It may allow no more tries. {why}"
-msgstr "Server zavěsil poté, co nepřijal žádný z {count} klíčů. Možná nedovoluje další pokusy. {why}"
+msgstr "Server nepřijal žádný klíč (vyzkoušeno: {count}) a ukončil spojení. Možná nedovoluje další pokusy. {why}"
 
 #: crates/oryn-core/src/services/remote/session.rs
 msgid "Private key file {file} cannot be read: {why}"
@@ -4621,7 +4621,7 @@ msgstr "Otisk"
 
 #: crates/oryn-ui/src/server.rs
 msgid "The key of the server is wrong"
-msgstr "Klíč serveru nesouhlasí"
+msgstr "Klíč serveru není v pořádku"
 
 #: crates/oryn-ui/src/server.rs
 msgid "Oryn did not log in and sent no password."
@@ -5273,7 +5273,7 @@ msgstr "Vybráno {some} z {all}"
 
 #: crates/oryn-ui/src/status.rs
 msgid "{items}, and {count} left out, as Oryn cannot use the names"
-msgstr "{items} a {count} vynecháno, protože Oryn tyto názvy neumí použít"
+msgstr "{items}, vynecháno: {count}, protože Oryn tyto názvy neumí použít"
 
 #: crates/oryn-ui/src/strip.rs
 msgid "Tabs"
@@ -5911,7 +5911,7 @@ msgstr "{name}, nevybráno"
 
 #: crates/oryn-ui/src/window/server.rs
 msgid "The folder did not open, as the key of the server is wrong"
-msgstr "Složka se neotevřela, protože klíč serveru nesouhlasí"
+msgstr "Složka se neotevřela, protože klíč serveru není v pořádku"
 
 #: crates/oryn-ui/src/window/server.rs
 msgid "Oryn warns you of {server} once you are done here"
