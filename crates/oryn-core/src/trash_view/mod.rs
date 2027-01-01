@@ -21,6 +21,14 @@ pub use mac::{note_landed, record, root};
 mod os;
 #[cfg(not(target_os = "macos"))]
 use os as sys;
+/// The `trash` crate, which the tests only pretend to use.
+#[cfg(not(any(test, target_os = "macos")))]
+pub(crate) mod bin {
+    pub use trash::{delete, os_limited::*};
+}
+#[cfg(all(test, not(target_os = "macos")))]
+#[path = "pretended.rs"]
+pub(crate) mod bin;
 
 pub const UNKNOWN_ORIGIN: &str = "Original location unknown";
 

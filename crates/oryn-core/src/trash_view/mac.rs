@@ -46,15 +46,19 @@ struct Origin {
     ident: Ident,
 }
 
+#[cfg(not(test))]
 pub fn root() -> PathBuf {
-    std::env::var_os("ORYN_TRASH_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| dirs::home_dir().unwrap_or_default().join(".Trash"))
+    dirs::home_dir().unwrap_or_default().join(".Trash")
+}
+
+#[cfg(test)]
+pub fn root() -> PathBuf {
+    super::tests::trash_in_use()
 }
 
 fn others() -> Vec<PathBuf> {
     let user = dirs::home_dir().and_then(|home| fs::metadata(home).ok());
-    let Some(user) = user.filter(|_| std::env::var_os("ORYN_TRASH_DIR").is_none()) else {
+    let Some(user) = user.filter(|_| !cfg!(test)) else {
         return Vec::new();
     };
     let disks = fs::read_dir("/Volumes").into_iter().flatten().flatten();
@@ -164,11 +168,6 @@ fn recorded(store: &BTreeMap<String, Origin>) -> Vec<TrashEntry> {
         .collect()
 }
 
-#[cfg(test)]
-pub fn drop_recorded() {
-    let _ = purge(&recorded(&load()));
-}
-
 pub fn list() -> Result<Vec<TrashEntry>, String> {
     let store = load();
     let mut found = match fs::read_dir(root()) {
@@ -233,16 +232,13 @@ pub fn purge(entries: &[TrashEntry]) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::trash_view::{list, restore, set_scope, OnClash};
+    use crate::trash_view::tests::{lock, use_trash};
+    use crate::trash_view::{list, restore, OnClash};
 
     #[test]
     fn an_item_without_a_record_is_listed_but_cannot_be_restored() {
-        let _guard = crate::trash_view::tests::lock();
-        let fake = tempfile::tempdir().unwrap();
-        let data = tempfile::tempdir().unwrap();
-        std::env::set_var("ORYN_TRASH_DIR", fake.path());
-        std::env::set_var("ORYN_DATA_DIR", data.path());
-        set_scope(None);
+        let own = lock();
+        let fake = &own.trash;
         fs::write(fake.path().join("mystery.txt"), "abc").unwrap();
         fs::write(fake.path().join(".DS_Store"), "").unwrap();
         let found = list().unwrap();
@@ -256,19 +252,10 @@ mod tests {
         );
     }
 
-    fn isolated() -> (tempfile::TempDir, tempfile::TempDir) {
-        let fake = tempfile::tempdir().unwrap();
-        let data = tempfile::tempdir().unwrap();
-        std::env::set_var("ORYN_TRASH_DIR", fake.path());
-        std::env::set_var("ORYN_DATA_DIR", data.path());
-        set_scope(None);
-        (fake, data)
-    }
-
     #[test]
     fn an_origin_does_not_follow_a_different_item_with_the_same_name() {
-        let _guard = crate::trash_view::tests::lock();
-        let (fake, _data) = isolated();
+        let own = lock();
+        let fake = &own.trash;
         let item = fake.path().join("a.txt");
         fs::write(&item, "mine").unwrap();
         record("a.txt", Path::new("/work/a.txt"));
@@ -286,16 +273,15 @@ mod tests {
 
     #[test]
     fn an_origin_for_an_item_that_is_not_there_is_not_recorded() {
-        let _guard = crate::trash_view::tests::lock();
-        let (_fake, _data) = isolated();
+        let _own = lock();
         record("ghost", Path::new("/work/ghost"));
         assert!(load().is_empty());
     }
 
     #[test]
     fn deleting_one_name_never_touches_a_name_that_differs_by_a_space() {
-        let _guard = crate::trash_view::tests::lock();
-        let (fake, _data) = isolated();
+        let own = lock();
+        let fake = &own.trash;
         fs::write(fake.path().join("report"), "a").unwrap();
         fs::write(fake.path().join("report "), "b").unwrap();
         let spaced: Vec<_> = list()
@@ -311,8 +297,8 @@ mod tests {
 
     #[test]
     fn a_folder_keeps_its_origin_when_something_inside_it_changes() {
-        let _guard = crate::trash_view::tests::lock();
-        let (fake, _data) = isolated();
+        let own = lock();
+        let fake = &own.trash;
         let folder = fake.path().join("pics");
         fs::create_dir(&folder).unwrap();
         fs::write(folder.join("a"), "1").unwrap();
@@ -326,8 +312,8 @@ mod tests {
 
     #[test]
     fn an_item_swapped_after_listing_is_neither_deleted_nor_restored() {
-        let _guard = crate::trash_view::tests::lock();
-        let (fake, _data) = isolated();
+        let own = lock();
+        let fake = &own.trash;
         let item = fake.path().join("a.txt");
         fs::write(&item, "mine").unwrap();
         record("a.txt", Path::new("/work/a.txt"));
@@ -344,8 +330,8 @@ mod tests {
 
     #[test]
     fn an_item_in_the_trash_of_another_disk_is_known_by_its_whole_path() {
-        let _guard = crate::trash_view::tests::lock();
-        let (fake, data) = isolated();
+        let own = lock();
+        let (fake, data) = (&own.trash, &own.data);
         let trash = data.path().join(".Trashes/501");
         fs::create_dir_all(&trash).unwrap();
         for folder in [fake.path(), &trash] {
@@ -363,8 +349,8 @@ mod tests {
 
     #[test]
     fn records_of_what_left_the_trash_are_dropped_with_the_next_one() {
-        let _guard = crate::trash_view::tests::lock();
-        let (fake, _data) = isolated();
+        let own = lock();
+        let fake = &own.trash;
         for name in ["old", "new"] {
             fs::write(fake.path().join(name), "x").unwrap();
         }
@@ -376,15 +362,18 @@ mod tests {
 
     #[test]
     fn records_written_at_the_same_time_all_survive() {
-        let _guard = crate::trash_view::tests::lock();
-        let (fake, data) = isolated();
+        let own = lock();
+        let (fake, data) = (&own.trash, &own.data);
         let names: Vec<String> = (0..16).map(|n| format!("f{n}")).collect();
         names
             .iter()
             .for_each(|n| fs::write(fake.path().join(n), "x").unwrap());
         std::thread::scope(|scope| {
             for n in &names {
-                scope.spawn(move || record(n, &Path::new("/work").join(n)));
+                scope.spawn(move || {
+                    use_trash(Some(fake.path()));
+                    record(n, &Path::new("/work").join(n));
+                });
             }
         });
         assert_eq!(load().len(), 16);
@@ -401,12 +390,8 @@ mod tests {
     #[test]
     fn a_trash_folder_that_cannot_be_read_still_lists_the_items_oryn_put_there() {
         use std::os::unix::fs::PermissionsExt;
-        let _guard = crate::trash_view::tests::lock();
-        let fake = tempfile::tempdir().unwrap();
-        let data = tempfile::tempdir().unwrap();
-        std::env::set_var("ORYN_TRASH_DIR", fake.path());
-        std::env::set_var("ORYN_DATA_DIR", data.path());
-        set_scope(None);
+        let own = lock();
+        let fake = &own.trash;
         fs::write(fake.path().join("kept.txt"), "abc").unwrap();
         fs::write(fake.path().join("stranger.txt"), "x").unwrap();
         record("kept.txt", Path::new("/work/kept.txt"));
@@ -424,19 +409,15 @@ mod tests {
             found[0].original.as_deref(),
             Some(Path::new("/work/kept.txt"))
         );
-        std::env::set_var("ORYN_TRASH_DIR", fake.path().join("missing"));
+        use_trash(Some(&fake.path().join("missing")));
         assert!(list().unwrap().is_empty());
     }
 
     #[test]
     fn an_item_that_landed_in_this_trash_gets_its_origin_and_one_elsewhere_does_not() {
-        let _guard = crate::trash_view::tests::lock();
-        let fake = tempfile::tempdir().unwrap();
+        let own = lock();
+        let fake = &own.trash;
         let other = tempfile::tempdir().unwrap();
-        let data = tempfile::tempdir().unwrap();
-        std::env::set_var("ORYN_TRASH_DIR", fake.path());
-        std::env::set_var("ORYN_DATA_DIR", data.path());
-        set_scope(None);
         fs::write(fake.path().join("a 10.20.30.txt"), "x").unwrap();
         note_landed(
             &fake.path().join("a 10.20.30.txt"),

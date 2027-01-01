@@ -1,7 +1,7 @@
 use std::fs;
 use std::sync::mpsc::Receiver;
 
-use super::super::tests::{Room, to_trash};
+use super::super::tests::Room;
 use super::*;
 use crate::{Change, Remake, Seal, Secret, Unseal};
 
@@ -11,7 +11,7 @@ fn worker(permit: Option<Permit>) -> (Worker, Receiver<News>) {
 
 fn worker_that_tells(permit: Option<Permit>, keeps: fn(&News) -> bool) -> (Worker, Receiver<News>) {
     let (news, told) = channel();
-    let mut worker = Worker::start(
+    let worker = Worker::start(
         None,
         Tools {
             permit,
@@ -24,8 +24,6 @@ fn worker_that_tells(permit: Option<Permit>, keeps: fn(&News) -> bool) -> (Worke
             }
         },
     );
-    let crew = Arc::get_mut(&mut worker.crew).expect("nothing runs yet");
-    crew.trash = to_trash;
     (worker, told)
 }
 

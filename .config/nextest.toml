@@ -3,11 +3,11 @@
 path = "junit.xml"
 
 [test-groups]
-system-clipboard-and-trash = { max-threads = 1 }
+system-clipboard = { max-threads = 1 }
 
 [[profile.default.overrides]]
-filter = "(package(oryn-core) & test(file_clipboard::)) | test(trash)"
-test-group = "system-clipboard-and-trash"
+filter = "package(oryn-core) & test(file_clipboard::)"
+test-group = "system-clipboard"
 
 # The longest tests start first, so that none of them is left running alone at the end.
 [[profile.default.overrides]]

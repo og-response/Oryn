@@ -6,6 +6,10 @@ use super::*;
 use crate::host::Permitted;
 use crate::system::WINDOWS;
 
+/// No system has a folder of this name. `.trash` would be the Trash of the user on
+/// a Mac, where small and capital letters are the same.
+const TRASH: &str = ".oryn-trash-of-a-test";
+
 pub struct Room(pub(super) PathBuf);
 
 impl Room {
@@ -14,7 +18,7 @@ impl Room {
         let n = COUNT.fetch_add(1, Ordering::Relaxed);
         let name = format!("oryn-window-{}-{n}", std::process::id());
         let room = Room(std::env::temp_dir().join(name));
-        fs::create_dir_all(room.at(".trash")).expect("a folder");
+        fs::create_dir_all(room.at(TRASH)).expect("a folder");
         for file in files {
             room.write(file, file);
         }
@@ -49,7 +53,7 @@ impl Room {
                 let path = file.path();
                 let name = path.strip_prefix(&self.0).expect("in it");
                 let name = name.to_str().expect("a name").replace('\\', "/");
-                if name == ".trash" {
+                if name == TRASH {
                     continue;
                 }
                 if path.is_dir() {
@@ -70,7 +74,7 @@ impl Room {
     }
 
     pub(super) fn trashed(&self) -> usize {
-        fs::read_dir(self.at(".trash")).expect("it").count()
+        fs::read_dir(self.at(TRASH)).expect("it").count()
     }
 
     pub fn put(&self, files: &[&str], to: &str, moves: bool) -> Task {
@@ -236,7 +240,7 @@ fn a_link_in_a_folder_is_no_item_when_the_change_is_stopped() {
 }
 
 pub fn to_trash(path: &Path) -> io::Result<PathBuf> {
-    let mut rooms = path.ancestors().map(|above| above.join(".trash"));
+    let mut rooms = path.ancestors().map(|above| above.join(TRASH));
     let trash = rooms.find(|trash| trash.is_dir()).expect("a room");
     fs::symlink_metadata(path)?;
     let name = path.file_name().expect("a name");
