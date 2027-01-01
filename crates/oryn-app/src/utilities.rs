@@ -49,7 +49,9 @@ impl Utilities for DiskUtilities {
                     let there = path.symlink_metadata().is_ok();
                     (path.clone(), there.then(|| path.is_dir()))
                 };
-                tell(Finding::LookedFor(files.iter().map(look).collect()));
+                let wanted = |_: &&PathBuf| !stop.load(Ordering::Relaxed);
+                let found = files.iter().take_while(wanted).map(look);
+                tell(Finding::LookedFor(found.collect()));
                 Ok(0)
             }
             Job::Weigh(folder) => weigh(folder, stop, tell),

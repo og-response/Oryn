@@ -8,6 +8,7 @@ use oryn_words::{later, tr, translated};
 
 use crate::carry::{Goal, Grip, takes_files};
 use crate::details::Details;
+use crate::group::{Group, Groups};
 use crate::header::Look;
 use crate::kit::{Kit, SMALL, at, show};
 use crate::message::Message;
@@ -46,6 +47,8 @@ struct Slots {
     path: Slot,
     path_row: Slot,
     beside: Rc<Cell<bool>>,
+    groups: Slot,
+    group: [Slot; Group::ALL.len()],
     header: Slot,
     titles: [Slot; 3],
     date: Slot,
@@ -170,6 +173,7 @@ impl Files {
             .flex_1()
             .min_h_0()
             .flex_col()
+            .child(groups_el(kit, slots, here))
             .child(header)
             .child(strip);
         let taker = here.clone();
@@ -324,6 +328,25 @@ impl Files {
         self.show_titles(ui, view);
     }
 
+    pub fn show_groups(&self, ui: &mut Ui, view: &FileView, groups: Groups) {
+        show(ui, at(&self.slots.groups), Display::Flex, view.groups);
+        let colors = &self.kit.colors;
+        for (&group, slot) in Group::ALL.iter().zip(&self.slots.group) {
+            let on = groups.has(group);
+            let (fill, edge, words) = match on {
+                true => (colors.selected, colors.accent, colors.text),
+                false => (Color::TRANSPARENT, colors.line, colors.muted),
+            };
+            ui.set_paint(at(slot), |p| {
+                (p.bg, p.border_color, p.text_color) = (fill, edge, Some(words));
+            });
+            ui.set_hover(at(slot), |h| {
+                h.bg = Some(if on { fill } else { colors.hover });
+            });
+            ui.set_access(at(slot), |a| a.value = AccessValue::Toggled(on));
+        }
+    }
+
     pub fn show_titles(&self, ui: &mut Ui, view: &FileView) {
         show(
             ui,
@@ -381,4 +404,38 @@ impl Files {
     pub fn focus(&self, ui: &mut Ui) {
         ui.focus(self.list());
     }
+}
+
+fn groups_el(kit: &Kit, slots: &Slots, here: &Here) -> El {
+    let buttons = Group::ALL.iter().zip(&slots.group).map(|(&group, slot)| {
+        let (inbox, list) = (kit.inbox.clone(), here.clone());
+        kit.button(group.label(), move |ui, _| {
+            if let Some(list) = list.get() {
+                inbox.send(ui, Message::TurnGroup(group).in_pane(list));
+            }
+        })
+        .slot(slot)
+        .flex_shrink_0()
+        .h(26.)
+        .px(10.)
+        .gap(6.)
+        .rounded(13.)
+        .border(1.)
+        .child(kit.icon(group.glyph(), 13.))
+        .child(text(group.label()).whitespace_nowrap())
+    });
+    div()
+        .slot(&slots.groups)
+        .role(Role::Group)
+        .access_label(tr!("Show only these types"))
+        .flex_row()
+        .flex_wrap()
+        .flex_shrink_0()
+        .gap(6.)
+        .pt(10.)
+        .pb(4.)
+        .px(14.)
+        .text_size(SMALL)
+        .children(buttons)
+        .hidden()
 }

@@ -113,14 +113,20 @@ fn read_files(name: &str, value: &str, files: &mut FileView) {
             }
         }
         "hidden" => read(value, &mut files.hidden),
+        "groups" => read(value, &mut files.groups),
         _ => {}
     }
 }
 
 fn write_files(of: &str, files: &FileView) -> String {
     let Sort { key, descending } = files.sort;
+    let groups = if files.groups {
+        format!("{of}groups=true\n")
+    } else {
+        String::new()
+    };
     format!(
-        "{of}mode={}\n{of}row={}\n{of}sort={}\n{of}descending={descending}\n{of}icon={}\n{of}hidden={}\n",
+        "{of}mode={}\n{of}row={}\n{of}sort={}\n{of}descending={descending}\n{of}icon={}\n{of}hidden={}\n{groups}",
         word(&MODES, files.mode),
         word(&ROWS, files.row),
         word(&KEYS, key),
@@ -166,6 +172,7 @@ mod tests {
             },
             icon: 87.5,
             hidden: true,
+            groups: true,
             ..FileView::default()
         };
         let view = View {

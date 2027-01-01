@@ -11,6 +11,7 @@ use organza_files::{Entry, Listing, ListingBuilder, Sort, SortKey, local_time};
 
 use crate::format;
 use crate::git::{GitMark, GitState};
+use crate::group::Groups;
 use crate::mask::extension;
 use crate::message::Step;
 use crate::pattern::Pattern;
@@ -143,6 +144,7 @@ pub(crate) struct Open {
     pub order: Vec<u32>,
     pub selection: Selection,
     pub filter: String,
+    pub groups: Groups,
     /// How far it was scrolled when its tab went behind another.
     pub offset: f32,
     arrangement: Arrangement,
@@ -165,6 +167,7 @@ impl Open {
             order: Vec::new(),
             selection: Selection::default(),
             filter: String::new(),
+            groups: Groups::default(),
             offset: 0.,
             arrangement,
             ranks: OnceCell::new(),
@@ -196,7 +199,8 @@ impl Open {
 
     pub fn rest(&mut self) {
         self.selection.clear();
-        if !self.filter.is_empty() {
+        if !self.filter.is_empty() || !self.groups.is_empty() {
+            self.groups = Groups::default();
             self.filter(String::new());
         }
     }
@@ -389,6 +393,12 @@ impl Open {
 
     fn ordered(&self, filter: &str) -> Vec<u32> {
         let mut order = arranged(&self.entries, self.arrangement, filter);
+        if !self.groups.is_empty() {
+            order.retain(|&entry| {
+                let file = self.entries.get(entry as usize);
+                self.groups.fit(file.name, file.folder)
+            });
+        }
         match self.arrangement.mixed {
             true => self.mix(&mut order),
             false => self.sizes.arrange(&mut order, self.arrangement.sort),
@@ -439,6 +449,15 @@ impl Open {
         self.selection.clear();
         self.order = self.ordered(&filter);
         self.filter = filter;
+    }
+
+    pub fn leave_only(&mut self, groups: Groups) -> bool {
+        let other = self.groups != groups;
+        if other {
+            self.groups = groups;
+            self.filter(self.filter.clone());
+        }
+        other
     }
 
     /// Takes what is in the folder now, and nothing when it cannot be read any

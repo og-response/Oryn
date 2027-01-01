@@ -1528,6 +1528,10 @@ msgid "Show or hide hidden files"
 msgstr "Показать или скрыть скрытые файлы"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Show or hide the buttons for types"
+msgstr "Показать или скрыть кнопки типов"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "New tab"
 msgstr "Новая вкладка"
 
@@ -1981,6 +1985,10 @@ msgstr "По убыванию"
 msgid "Ascending"
 msgstr "По возрастанию"
 
+#: crates/oryn-ui/src/files.rs
+msgid "Show only these types"
+msgstr "Показывать только эти типы"
+
 #: crates/oryn-ui/src/format.rs
 msgid "{size} TB"
 msgstr "{size} ТБ"
@@ -2105,6 +2113,31 @@ msgid_plural "{count} commits to pull"
 msgstr[0] "{count} коммит нужно получить"
 msgstr[1] "{count} коммита нужно получить"
 msgstr[2] "{count} коммитов нужно получить"
+
+#: crates/oryn-ui/src/group.rs
+msgid "Folders"
+msgstr "Папки"
+
+#: crates/oryn-ui/src/group.rs
+msgid "Pictures"
+msgstr "Картинки"
+
+#: crates/oryn-ui/src/group.rs
+msgid "Videos"
+msgstr "Видео"
+
+#: crates/oryn-ui/src/group.rs
+msgid "Documents"
+msgstr "Документы"
+
+#: crates/oryn-ui/src/group.rs
+msgid "Archives"
+msgstr "Архивы"
+
+#: crates/oryn-ui/src/group.rs
+msgctxt "files"
+msgid "Code"
+msgstr "Код"
 
 #: crates/oryn-ui/src/history.rs
 msgid "History of “{name}”"
@@ -3529,6 +3562,10 @@ msgstr "Сортировка"
 #: crates/oryn-ui/src/panels.rs
 msgid "Hidden files"
 msgstr "Скрытые файлы"
+
+#: crates/oryn-ui/src/panels.rs
+msgid "Buttons for types"
+msgstr "Кнопки типов"
 
 #: crates/oryn-ui/src/panels.rs
 msgid "View"
@@ -5132,6 +5169,14 @@ msgid "Press Escape to clear the search."
 msgstr "Нажмите Escape, чтобы очистить поиск."
 
 #: crates/oryn-ui/src/tiles.rs
+msgid "No files of these types are here"
+msgstr "Здесь нет файлов этих типов"
+
+#: crates/oryn-ui/src/tiles.rs
+msgid "Press a chosen type again to show the others."
+msgstr "Нажмите выбранный тип ещё раз, чтобы показать остальные."
+
+#: crates/oryn-ui/src/tiles.rs
 msgid "No files have this tag"
 msgstr "Нет файлов с этим тегом"
 
@@ -5435,6 +5480,10 @@ msgstr "Выберите один файл, чтобы разделить его
 #: crates/oryn-ui/src/window/jobs.rs
 msgid "Select pictures of one folder: PNG, JPEG, WebP, GIF or BMP"
 msgstr "Выберите картинки из одной папки: PNG, JPEG, WebP, GIF или BMP"
+
+#: crates/oryn-ui/src/window/jump.rs
+msgid "No name starts with “{word}”"
+msgstr "Нет имени, которое начинается с «{word}»"
 
 #: crates/oryn-ui/src/window/pinned.rs
 msgid "This tab is pinned. Unpin it to close it."

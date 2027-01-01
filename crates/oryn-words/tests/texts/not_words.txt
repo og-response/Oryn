@@ -14,7 +14,8 @@ Window
 while kill -0 "$0" 2>/dev/null; do sleep 0.1; done; open "$1"
 sidebar={}\ndetails={}\n
 {OTHER}shown={}\n{OTHER}right={}\n
-{of}mode={}\n{of}row={}\n{of}sort={}\n{of}descending={descending}\n{of}icon={}\n{of}hidden={}\n
+{of}mode={}\n{of}row={}\n{of}sort={}\n{of}descending={descending}\n{of}icon={}\n{of}hidden={}\n{groups}
+{of}groups=true\n
 OpenEntry
 QuickLook
 ShowInFolder
@@ -58,6 +59,7 @@ SortByName
 SortByDate
 SortBySize
 ToggleHidden
+ToggleGroups
 NewTab
 CloseTab
 ReopenTab

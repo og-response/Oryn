@@ -225,6 +225,11 @@ impl Tiles {
                     tr!("Nothing here matches “{search}”", search = open.filter),
                     tr!("Press Escape to clear the search."),
                 )
+            } else if !open.groups.is_empty() && !open.entries.is_empty() {
+                (
+                    tr!("No files of these types are here").into(),
+                    tr!("Press a chosen type again to show the others."),
+                )
             } else if open.entries.is_empty() {
                 let title = match open.is_folder() {
                     true => tr!("This folder is empty"),

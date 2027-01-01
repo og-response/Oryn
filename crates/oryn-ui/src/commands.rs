@@ -636,6 +636,13 @@ pub(crate) const COMMANDS: &[Command] = &[
         by_system(&["cmd-shift-."], &["cmd-h"]),
         || Message::ToggleHidden,
     ),
+    command(
+        "ToggleGroups",
+        later!("Show or hide the buttons for types"),
+        Glyph::Eye,
+        &[],
+        || Message::ToggleGroups,
+    ),
     command("NewTab", later!("New tab"), Glyph::Plus, &["cmd-t"], || {
         Message::NewTab
     }),

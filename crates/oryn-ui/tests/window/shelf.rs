@@ -32,7 +32,7 @@ impl Stage {
         };
         let found = there.iter().map(|(path, there)| (path.into(), *there));
         let found: Vec<(PathBuf, Option<bool>)> = found.collect();
-        assert_eq!(files.len(), found.len());
+        assert!(files.iter().eq(found.iter().map(|(path, _)| path)));
         for finding in [Finding::LookedFor(found), Finding::Done { left_out: 0 }] {
             self.window.finding(&mut self.ui, job.ticket, finding);
         }

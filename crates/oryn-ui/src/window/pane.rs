@@ -11,6 +11,7 @@ use super::{has_picture, picture_request, pixels};
 use crate::details;
 use crate::files::{Files, Stand};
 use crate::folder::{Arrival, Folder, Moves, Open, Place, Tab, Travel};
+use crate::group::{Group, Groups};
 use crate::message::Step;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
 use crate::search::Hit;
@@ -281,6 +282,7 @@ impl Pane {
     pub fn show_folder(&mut self, ui: &mut Ui, arrival: Arrival) {
         let places = !self.open().is_folder();
         self.files.show_places(ui, &self.view, places);
+        self.files.show_groups(ui, &self.view, self.open().groups);
         self.files.tiles.refill(ui, &self.tabs[self.current].open);
         self.name(ui);
         self.files.tiles.scroll_to(ui, arrival.offset);
@@ -355,6 +357,27 @@ impl Pane {
             self.files.tiles.refill(ui, open);
         }
         other
+    }
+
+    pub fn show_groups(&mut self, ui: &mut Ui, shown: bool) {
+        self.view.groups = shown;
+        if !shown {
+            for (index, tab) in self.tabs.iter_mut().enumerate() {
+                if tab.open.leave_only(Groups::default()) && index == self.current {
+                    self.files.tiles.refill(ui, &tab.open);
+                }
+            }
+        }
+        self.files
+            .show_groups(ui, &self.view, self.tabs[self.current].open.groups);
+    }
+
+    pub fn turn_group(&mut self, ui: &mut Ui, group: Group) {
+        let open = &mut self.tabs[self.current].open;
+        open.leave_only(open.groups.turned(group));
+        self.files.tiles.refill(ui, open);
+        self.files.tiles.scroll_to(ui, 0.);
+        self.files.show_groups(ui, &self.view, open.groups);
     }
 
     pub fn select_all(&mut self) {

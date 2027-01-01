@@ -29,6 +29,7 @@ pub(crate) struct ViewPanel {
     sorts: Segments,
     rows: Segments,
     hidden: Segments,
+    groups: Segments,
     size: Slot,
     /// The line of options of the list and that of the grid.
     list: Slot,
@@ -47,6 +48,7 @@ impl ViewPanel {
     ) -> ViewPanel {
         let (sorts, rows, size) = (Segments::new(3), Segments::new(3), Slot::default());
         let hidden = Segments::new(HIDDEN.len());
+        let groups = Segments::new(HIDDEN.len());
         let (list, grid) = (Slot::default(), Slot::default());
         let views: [(Slot, Slot); VIEWS.len()] = Default::default();
         let tiles = VIEWS
@@ -58,7 +60,7 @@ impl ViewPanel {
         let sort = SORTS.map(|(_, key)| Message::Sort(key));
         let options = div()
             .flex_col()
-            .gap(10.)
+            .gap(7.)
             .pt(12.)
             .border_t(1.)
             .border_color(kit.colors.line)
@@ -83,6 +85,15 @@ impl ViewPanel {
                     kit,
                     tr!("Hidden files"),
                     HIDDEN.map(|(_, on)| Message::ShowHidden(on)),
+                ),
+            ))
+            .child(option(
+                kit,
+                tr!("Buttons for types"),
+                groups.el(
+                    kit,
+                    tr!("Buttons for types"),
+                    HIDDEN.map(|(_, on)| Message::ShowGroups(on)),
                 ),
             ));
         let el = kit
@@ -114,6 +125,7 @@ impl ViewPanel {
             sorts,
             rows,
             hidden,
+            groups,
             size,
             list,
             grid,
@@ -134,10 +146,11 @@ impl ViewPanel {
             .iter()
             .map(|&row| (row.label().into(), row == view.row));
         self.rows.show(ui, &self.kit, rows);
-        let hidden = HIDDEN
-            .iter()
-            .map(|&(label, on)| (translated(label).into(), on == view.hidden));
-        self.hidden.show(ui, &self.kit, hidden);
+        for (segments, shown) in [(&self.hidden, view.hidden), (&self.groups, view.groups)] {
+            let choices = HIDDEN.iter();
+            let choices = choices.map(|&(label, on)| (translated(label).into(), on == shown));
+            segments.show(ui, &self.kit, choices);
+        }
         let sorts = SORTS.iter().map(|&(label, key)| {
             let on = view.sort.key == key;
             (
