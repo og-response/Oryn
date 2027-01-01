@@ -137,9 +137,9 @@ impl Bar {
     fn el(&self, kit: &Kit) -> El {
         let go = blank(kit, "", Message::Confirm)
             .slot(&self.go)
-            .bg(kit.colors.fill)
-            .hover_bg(kit.colors.fill.opacity(0.9))
-            .text_color(Color::WHITE)
+            .bg(kit.main().0)
+            .hover_bg(kit.main().0.opacity(0.9))
+            .text_color(kit.main().1)
             .child(text("").slot(&self.word).whitespace_nowrap());
         let word = text(tr!("Cancel")).slot(&self.cancel_word);
         let cancel = framed(kit, tr!("Cancel"), Message::Cancel)
@@ -153,7 +153,7 @@ impl Bar {
             .gap(10.)
             .px(22.)
             .border_t(1.)
-            .border_color(kit.colors.line)
+            .border_color(kit.edge_color())
             .child(line("").slot(&self.note).flex_1())
             .children(
                 (self.other.clone())
@@ -174,13 +174,16 @@ impl Bar {
     }
 
     pub fn warn(&self, ui: &mut Ui) {
-        ui.set_bg(at(&self.go), DELETE);
-        ui.set_hover(at(&self.go), |h| h.bg = Some(DELETE.opacity(0.9)));
+        self.tint(ui, DELETE, Color::WHITE);
     }
 
     pub fn calm(&self, ui: &mut Ui, kit: &Kit) {
-        let fill = kit.colors.fill;
-        ui.set_bg(at(&self.go), fill);
+        let (fill, ink) = kit.main();
+        self.tint(ui, fill, ink);
+    }
+
+    fn tint(&self, ui: &mut Ui, fill: Color, ink: Color) {
+        ui.set_paint(at(&self.go), |p| (p.bg, p.text_color) = (fill, Some(ink)));
         ui.set_hover(at(&self.go), |h| h.bg = Some(fill.opacity(0.9)));
     }
 
@@ -212,7 +215,7 @@ fn blank(kit: &Kit, label: &str, message: Message) -> El {
     kit.control(label, message)
         .h(34.)
         .px(16.)
-        .rounded(9.)
+        .rounded(kit.round(9.))
         .font_weight(FONT_SEMIBOLD)
         .focus_ring(kit.colors.accent, 2., 2.)
 }
@@ -225,8 +228,12 @@ fn framed(kit: &Kit, label: &str, message: Message) -> El {
     blank(kit, label, message)
         .bg(kit.colors.field)
         .border(1.)
-        .border_color(kit.colors.line)
-        .hover_bg(kit.colors.segment)
+        .border_color(kit.edge_color())
+        .hover_bg(if kit.soft {
+            kit.colors.field.lerp(kit.colors.text, 0.05)
+        } else {
+            kit.colors.segment
+        })
 }
 
 pub(crate) fn open(
@@ -304,12 +311,16 @@ pub(crate) fn field(kit: &Kit, label: &str, initial: &str, slot: &Slot) -> El {
         .w_full()
         .h(32.)
         .flex_shrink_0()
-        .px(10.)
+        .px(if kit.soft { 14. } else { 10. })
         .py(6.)
-        .rounded(8.)
-        .bg(kit.colors.window)
+        .rounded(kit.round(8.))
+        .bg(if kit.soft {
+            kit.colors.field
+        } else {
+            kit.colors.window
+        })
         .border(1.)
-        .border_color(kit.colors.line)
+        .border_color(kit.edge_color())
         .focus_border_color(kit.colors.accent)
         .on_change(kit.inbox.sends(Message::Retype))
         .on_submit(kit.inbox.sends(Message::Confirm))

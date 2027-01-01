@@ -5544,6 +5544,14 @@ msgctxt "theme"
 msgid "Mint"
 msgstr "Мята"
 
+#: crates/oryn-ui/src/theme.rs
+msgid "Rolyn"
+msgstr "Rolyn"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Rolyn, dark"
+msgstr "Rolyn, тёмная"
+
 #: crates/oryn-ui/src/tiles.rs
 msgid "This folder cannot be read"
 msgstr "Эту папку нельзя прочитать"

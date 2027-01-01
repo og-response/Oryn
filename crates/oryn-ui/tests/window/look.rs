@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use organza::{AccessValue, Role, size};
+use organza::{AccessValue, Color, Role, size};
 use oryn_ui::{
     Accent, Backdrop, FoldersFirst, Layout, Mode, PictureRequest, Removal, Scale, Setting,
     Settings, SideGroup, SpeedLimit, Theme, View, Work,
@@ -79,6 +79,8 @@ fn the_window_can_be_whole_and_a_theme_with_its_own_colour_offers_no_other() {
         ("Currant", Theme::Currant, false),
         ("Sand", Theme::Sand, false),
         ("Mint", Theme::Mint, false),
+        ("Rolyn", Theme::Rolyn, true),
+        ("Rolyn, dark", Theme::RolynDark, true),
     ] {
         pick(&mut stage, "Theme", item);
         assert_eq!(stage.window.next_work(), set(Setting::Theme(Some(theme))));
@@ -408,4 +410,26 @@ fn copies_are_checked_and_slowed_down_when_the_user_says_so() {
     stage.ui.focus(home.expect("a switch").id);
     stage.key("space");
     assert_eq!(works(&mut stage), set(Setting::StartAtHome(true)));
+}
+
+#[test]
+fn the_button_that_deletes_for_good_can_be_read_in_every_theme() {
+    for theme in Theme::ALL {
+        let mut stage = Stage::new(Mode::List);
+        let settings = Settings {
+            theme: Some(theme),
+            removal: Removal::ForGood,
+            ..Settings::default()
+        };
+        stage.window.set_settings(&mut stage.ui, settings, None);
+        stage.settle();
+        stage.click("b.txt");
+        stage.key("f8");
+        let all = stage.ui.access_tree().into_iter();
+        let button = all.filter(|n| n.role == Role::Button && n.label == "Delete");
+        let inks: Vec<_> = button
+            .filter_map(|n| stage.ui.paint(n.id)?.text_color)
+            .collect();
+        assert_eq!(inks, [Color::WHITE], "{theme:?}");
+    }
 }

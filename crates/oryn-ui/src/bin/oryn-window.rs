@@ -10,6 +10,8 @@ fn main() {
     for argument in std::env::args().skip(1) {
         match argument.as_str() {
             "--light" => start.theme = Some(Theme::Light),
+            "--rolyn" => start.theme = Some(Theme::Rolyn),
+            "--rolyn-dark" => start.theme = Some(Theme::RolynDark),
             "--dark" => start.theme = Some(Theme::Dark),
             "--list" => start.mode = Some(Mode::List),
             "--grid" => start.mode = Some(Mode::Grid),

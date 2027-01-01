@@ -10,6 +10,8 @@ pub enum Theme {
     Currant,
     Sand,
     Mint,
+    Rolyn,
+    RolynDark,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -115,6 +117,19 @@ impl Accent {
         self.tint().folder.0
     }
 
+    /// The same colour of Organza's look.
+    pub(crate) fn look(self) -> organza_widgets::Rolyn {
+        use organza_widgets::Rolyn;
+        match self {
+            Accent::Blue => Rolyn::Sapphire,
+            Accent::Ocean => Rolyn::Lagoon,
+            Accent::Ember => Rolyn::Saffron,
+            Accent::Emerald => Rolyn::Meadow,
+            Accent::Purple => Rolyn::Heather,
+            Accent::Mono => Rolyn::Graphite,
+        }
+    }
+
     fn tint(self) -> Tint {
         let tint = |dark, fill, light, (back, front)| Tint {
             dark: rgb(dark),
@@ -170,13 +185,15 @@ pub(crate) const SHADOW: Color = Color {
 pub(crate) const VEIL: Color = rgba(0x06070A8C);
 
 impl Theme {
-    pub const ALL: [Theme; 6] = [
+    pub const ALL: [Theme; 8] = [
         Theme::Light,
         Theme::Dark,
         Theme::Space,
         Theme::Currant,
         Theme::Sand,
         Theme::Mint,
+        Theme::Rolyn,
+        Theme::RolynDark,
     ];
 
     pub(crate) fn label(self) -> &'static str {
@@ -187,15 +204,25 @@ impl Theme {
             Theme::Currant => tr!("Currant"),
             Theme::Sand => tr!("Sand"),
             Theme::Mint => tr!("Mint", context = "theme"),
+            Theme::Rolyn => tr!("Rolyn"),
+            Theme::RolynDark => tr!("Rolyn, dark"),
         }
     }
 
     pub fn is_dark(self) -> bool {
-        matches!(self, Theme::Dark | Theme::Space | Theme::Currant)
+        matches!(
+            self,
+            Theme::Dark | Theme::Space | Theme::Currant | Theme::RolynDark
+        )
+    }
+
+    /// Whether it has the shapes of Rolyn: cards without borders, round controls and a black main button.
+    pub(crate) fn is_soft(self) -> bool {
+        matches!(self, Theme::Rolyn | Theme::RolynDark)
     }
 
     pub(crate) fn takes_accent(self) -> bool {
-        matches!(self, Theme::Dark | Theme::Light | Theme::Space)
+        matches!(self, Theme::Dark | Theme::Light | Theme::Space) || self.is_soft()
     }
 }
 
@@ -221,6 +248,7 @@ impl Skin {
             Theme::Currant => currant(),
             Theme::Sand => sand(),
             Theme::Mint => mint(),
+            Theme::Rolyn | Theme::RolynDark => rolyn(self.accent, self.theme.is_dark()),
         };
         match (self.layout, self.theme) {
             (Layout::Islands, _) => colors,
@@ -358,6 +386,37 @@ fn currant() -> Palette {
         mark: (rgb(0xFF7FA8), rgb(0xB455E0)),
         folder: (rgb(0xC93A72), rgb(0xFF86AE)),
         ..dark(Accent::default())
+    }
+}
+
+fn rolyn(accent: Accent, dark: bool) -> Palette {
+    let look = accent.look();
+    let theme = if dark { look.dark() } else { look.light() };
+    let tint = accent.tint();
+    Palette {
+        window: theme.background,
+        side: theme.background,
+        card: theme.surface,
+        line: theme.border,
+        text: theme.text,
+        muted: theme.muted,
+        dim: theme.muted,
+        hover: theme.text.opacity(0.04),
+        field: theme.pressed,
+        panel: theme.surface,
+        segment: theme.pressed,
+        accent: if dark { tint.dark } else { tint.light },
+        fill: tint.fill,
+        selected: if dark {
+            tint.dark.opacity(0.24)
+        } else {
+            tint.fill.opacity(0.16)
+        },
+        resting: theme.text.opacity(0.07),
+        danger: theme.danger,
+        good: theme.success,
+        mark: (theme.accent, tint.folder.1),
+        folder: tint.folder,
     }
 }
 

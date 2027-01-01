@@ -231,7 +231,11 @@ impl Files {
         let active = matches!(stand, Stand::Beside { active: true, .. });
         if self.kit.is_islands() {
             let colors = &self.kit.colors;
-            let edge = if active { colors.accent } else { colors.line };
+            let edge = if active {
+                colors.accent
+            } else {
+                self.kit.edge_color()
+            };
             ui.set_paint(root, |p| p.border_color = edge);
         } else {
             ui.set_style(root, |s| {
@@ -303,6 +307,7 @@ impl Files {
         let colors = &self.kit.colors;
         let (radius, fill, line) = match look {
             Look::Plain => (9., colors.field, colors.field),
+            Look::Capsules if self.kit.soft => (17., colors.field, colors.field),
             Look::Capsules => (17., colors.side, colors.line),
         };
         ui.set_paint(at(&self.slots.path), |p| {

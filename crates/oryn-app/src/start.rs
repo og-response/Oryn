@@ -283,6 +283,8 @@ fn shown_theme(theme: ThemeChoice) -> Option<Theme> {
         ThemeChoice::Currant => Some(Theme::Currant),
         ThemeChoice::Sand => Some(Theme::Sand),
         ThemeChoice::Mint => Some(Theme::Mint),
+        ThemeChoice::Rolyn => Some(Theme::Rolyn),
+        ThemeChoice::RolynDark => Some(Theme::RolynDark),
         ThemeChoice::System => None,
     }
 }
@@ -295,6 +297,8 @@ fn saved_theme(theme: Option<Theme>) -> ThemeChoice {
         Some(Theme::Currant) => ThemeChoice::Currant,
         Some(Theme::Sand) => ThemeChoice::Sand,
         Some(Theme::Mint) => ThemeChoice::Mint,
+        Some(Theme::Rolyn) => ThemeChoice::Rolyn,
+        Some(Theme::RolynDark) => ThemeChoice::RolynDark,
         None => ThemeChoice::System,
     }
 }
@@ -967,6 +971,11 @@ pub(crate) mod tests {
             ),
             (Setting::Theme(Some(Theme::Sand)), r#"{"theme":"sand"}"#),
             (Setting::Theme(Some(Theme::Mint)), r#"{"theme":"mint"}"#),
+            (Setting::Theme(Some(Theme::Rolyn)), r#"{"theme":"rolyn"}"#),
+            (
+                Setting::Theme(Some(Theme::RolynDark)),
+                r#"{"theme":"rolyndark"}"#,
+            ),
             (
                 Setting::Layout(Layout::Whole),
                 r#"{"windowLayout":"whole"}"#,

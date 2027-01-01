@@ -28,6 +28,8 @@ pub enum ThemeChoice {
     Currant,
     Sand,
     Mint,
+    Rolyn,
+    RolynDark,
     #[default]
     System,
 }
@@ -863,6 +865,8 @@ mod tests {
             ThemeChoice::Currant,
             ThemeChoice::Sand,
             ThemeChoice::Mint,
+            ThemeChoice::Rolyn,
+            ThemeChoice::RolynDark,
             ThemeChoice::Light,
         ] {
             let s = Settings {

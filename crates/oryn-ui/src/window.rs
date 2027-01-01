@@ -250,8 +250,8 @@ impl Beside {
         }
     }
 
-    fn look(self) -> Look {
-        if self.sidebar {
+    fn look(self, kit: &Kit) -> Look {
+        if self.sidebar && !kit.soft {
             Look::Plain
         } else {
             Look::Capsules
@@ -281,7 +281,7 @@ impl Parts {
         drawer: &mut Drawer,
     ) -> Parts {
         let mut sidebar = Sidebar::new(kit.clone());
-        let mut header = Header::new(kit.clone(), beside.look());
+        let mut header = Header::new(kit.clone(), beside.look(&kit));
         let details = Details::new(kit.clone());
         let status = Status::new(kit.clone());
         let marks = Marks::default();
@@ -323,6 +323,11 @@ impl Parts {
         let mut ground = page(&kit.colors);
         if kit.backdrop == Backdrop::Glass {
             ground = ground.glass(Glass::Window);
+        }
+        if kit.soft && kit.is_islands() && kit.backdrop == Backdrop::None {
+            ground = ground
+                .relative()
+                .child(kit.menus.ambient_light(kit.colors.fill));
         }
         let page = ground
             .child(kit.captions.moves_window(edge))
@@ -369,7 +374,7 @@ impl Parts {
             });
         let root = ui.append(ui.root(), page);
         sidebar.show_meters(ui);
-        (header.tools).dress(ui, beside.look(), beside.toolbar, beside.extras);
+        (header.tools).dress(ui, beside.look(&kit), beside.toolbar, beside.extras);
         Parts {
             root,
             middle,
@@ -1468,7 +1473,7 @@ impl Window {
             details,
             ..
         } = self.beside;
-        let look = self.beside.look();
+        let look = self.beside.look(&self.parts.kit);
         for pane in self.panes_mut() {
             pane.files.fit(dates);
             pane.tell_facts(!details);
@@ -1499,7 +1504,7 @@ impl Window {
             extras,
             ..
         } = self.beside;
-        let look = self.beside.look();
+        let look = self.beside.look(&self.parts.kit);
         let other_look = self.parts.header.look() != look;
         let moves = other_look || !self.parts.header.tools.stands(place, extras);
         if moves {
@@ -1526,7 +1531,7 @@ impl Window {
 
     fn leave_room(&self, ui: &mut Ui) {
         self.parts.sidebar.leave_room(ui);
-        self.parts.header.strip.leave_room(ui);
+        (self.parts.header.strip).leave_room(ui, self.beside.sidebar);
     }
 
     fn show_path(&self, ui: &mut Ui) {
