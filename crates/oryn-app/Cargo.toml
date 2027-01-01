@@ -15,8 +15,9 @@ open = "5"
 oryn-core = { path = "../oryn-core" }
 oryn-ui = { path = "../oryn-ui" }
 oryn-words = { path = "../oryn-words" }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
 sys-locale = "0.3.2"
-ureq = "3"
+ureq = { version = "3.6.1", default-features = false, features = ["gzip", "rustls-no-provider", "rustls-webpki-roots"] }
 
 [build-dependencies]
 winresource = "0.1"

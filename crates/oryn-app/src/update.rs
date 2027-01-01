@@ -1,5 +1,6 @@
 use std::fs::File;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -7,6 +8,8 @@ use oryn_core::update::{
     Fetch, LATEST_URL, Plan, Platform, RELEASE_KEY, Release, Updater, parse_latest, plan,
 };
 use oryn_words::tr;
+use rustls::crypto::{CryptoProvider, ring};
+use ureq::tls::TlsConfig;
 
 const USER_AGENT: &str = concat!("Oryn/", env!("CARGO_PKG_VERSION"));
 const MAX_DOWNLOAD: u64 = 512 * 1024 * 1024;
@@ -65,6 +68,11 @@ impl UpdateSource for GitHubUpdates {
     }
 }
 
+#[allow(deprecated)]
+fn ring_provider() -> Arc<CryptoProvider> {
+    Arc::new(ring::default_provider())
+}
+
 struct GitHub {
     api: ureq::Agent,
     downloads: ureq::Agent,
@@ -72,11 +80,16 @@ struct GitHub {
 
 impl GitHub {
     fn new() -> Self {
+        let tls = TlsConfig::builder()
+            .unversioned_rustls_crypto_provider(ring_provider())
+            .build();
         let api = ureq::Agent::config_builder()
+            .tls_config(tls.clone())
             .timeout_global(Some(Duration::from_secs(10)))
             .build()
             .into();
         let downloads = ureq::Agent::config_builder()
+            .tls_config(tls)
             .timeout_connect(Some(Duration::from_secs(15)))
             .timeout_per_read(Some(Duration::from_secs(30)))
             .build()
@@ -192,6 +205,15 @@ MCowBQYDK2VwAyEAdQgQ0aj1DhQERFRrdBtkAsoV2jUW4/63qW9ackbEd68=
                 .any(|h| h == "accept: application/vnd.github+json")
         );
         assert!(headers.iter().any(|h| h.starts_with("user-agent: oryn/")));
+    }
+
+    #[test]
+    fn both_connections_to_github_can_speak_https() {
+        let github = GitHub::new();
+        for agent in [&github.api, &github.downloads] {
+            let tls = agent.config().tls_config();
+            assert!(tls.unversioned_rustls_crypto_provider().is_some());
+        }
     }
 
     #[test]
