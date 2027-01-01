@@ -495,7 +495,7 @@ fn an_unknown_key_is_trusted_only_after_a_yes() {
     ] {
         assert!(stage.has_text(words), "{words}");
     }
-    assert_eq!(focused(&stage), "Cancel");
+    assert_eq!(stage.ringed(), "Cancel");
     // What a hasty Enter does.
     stage.key("enter");
     assert!(!has_dialog(&stage) && stage.calls.is_empty());

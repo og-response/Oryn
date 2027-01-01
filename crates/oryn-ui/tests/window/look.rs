@@ -337,7 +337,7 @@ fn delete_asks_first_or_deletes_for_good_as_the_user_chose() {
         stage.key("enter");
         let work = works(&mut stage);
         match removal {
-            Removal::ForGood => assert!(matches!(work, Some(Work::Delete(_))), "{work:?}"),
+            Removal::ForGood => assert_eq!(work, None, "the keyboard is on Cancel"),
             _ => assert!(matches!(work, Some(Work::Trash(_))), "{work:?}"),
         }
     }

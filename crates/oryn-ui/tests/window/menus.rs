@@ -505,3 +505,23 @@ fn a_command_from_the_list_runs_when_it_takes_the_same_or_no_files() {
     assert_eq!(works(&mut stage), [Work::Undo(None)]);
     assert!(!stage.has_text(CHANGED));
 }
+
+#[test]
+fn enter_deletes_nothing_for_good_after_the_menu_and_the_list_of_commands() {
+    let mut stage = Stage::new(Mode::List);
+    stage.click("a.jpg");
+    for from_menu in [true, false] {
+        if from_menu {
+            stage.open_menu(stage.middle("a.jpg"));
+            stage.try_item("Delete permanently…");
+        } else {
+            type_command(&mut stage, "delete permanently");
+            stage.key("enter");
+        }
+        let question = "Delete a.jpg permanently?";
+        assert!(stage.node(Role::Dialog, question).is_some(), "{from_menu}");
+        stage.key("enter");
+        assert!(stage.node(Role::Dialog, question).is_none(), "{from_menu}");
+        assert_eq!(works(&mut stage), [], "{from_menu}");
+    }
+}
