@@ -131,7 +131,8 @@ fn only_the_user_can_read_what_was_written() {
     let (sealer, unsealer) = with_word("pass");
     room.seal("plan.txt", "a.age", &sealer).unwrap();
     room.unseal("a.age", "back.txt", &unsealer).unwrap();
-    for name in ["a.age", "back.txt"] {
+    make_key(room.0.path()).unwrap();
+    for name in ["a.age", "back.txt", "age-key.txt"] {
         let mode = fs::metadata(room.at(name)).unwrap().permissions().mode();
         assert_eq!(mode & 0o777, 0o600);
     }
@@ -235,7 +236,7 @@ fn names_of_key_files_may_hold_commas_and_spaces() {
     fs::write(room.at("team"), "not a key").unwrap();
     fs::write(room.at("team,prod.pub"), public(&two)).unwrap();
     let sealer = keys(&format!("{}, team,prod.pub, ", public(&one)), folder).unwrap();
-    assert_eq!(sealer.0.len(), 2);
+    assert_eq!(sealer.keys.len(), 2);
     let missing = said(keys("team.pub, team,prod.pub", folder));
     assert!(missing.starts_with("“team.pub” is neither"));
 
@@ -392,4 +393,96 @@ fn a_folder_keeps_its_links_and_leaves_out_what_is_no_file() {
     assert_eq!(target, Path::new("deep/note.txt"));
     assert_eq!(room.text("out/way/short"), "deep note");
     assert!(!room.at("out/way/socket").exists());
+}
+
+#[test]
+fn a_new_key_is_safe_from_quantum_computers_and_replaces_nothing() {
+    let room = Room::new();
+    let folder = room.0.path();
+    let first = make_key(folder).unwrap();
+    assert_eq!(first.private, room.at("age-key.txt"));
+    assert_eq!(first.public, room.at("age-key.pub"));
+    let public = room.text("age-key.pub");
+    assert!(public.starts_with("age1pq1") && public.ends_with('\n'));
+    let private = room.text("age-key.txt");
+    let secret = private.strip_prefix(&format!("# public key: {public}"));
+    assert!(secret.unwrap().starts_with("AGE-SECRET-KEY-PQ-1"));
+
+    let sealer = keys("age-key.pub", folder).unwrap();
+    assert_eq!(sealer.strength(), Strength::QuantumSafe);
+    room.seal("plan.txt", "a.age", &sealer).unwrap();
+    let unsealer = with_file("age-key.txt", folder).unwrap();
+    room.unseal("a.age", "back.txt", &unsealer).unwrap();
+    assert_eq!(room.text("back.txt"), "the plan");
+
+    fs::write(room.at("age-key 2.pub"), "mine").unwrap();
+    let next = make_key(folder).unwrap();
+    assert_eq!(next.private, room.at("age-key 3.txt"));
+    assert_eq!(next.public, room.at("age-key 3.pub"));
+    assert_eq!(room.text("age-key 2.pub"), "mine");
+    assert!(!room.at("age-key 2.txt").exists());
+    assert_eq!(room.text("age-key.txt"), private);
+    let other = with_file("age-key 3.txt", folder).unwrap();
+    let done = opens(&room.at("a.age"), &other);
+    assert!(matches!(done, Err(Refusal::WrongKey)));
+    assert!(matches!(make_key(&room.at("gone")), Err(Refusal::Disk(_))));
+}
+
+#[test]
+fn a_key_that_cannot_be_kept_leaves_no_public_half() {
+    let room = Room::new();
+    fs::write(room.at("half.pub"), "age1pq1").unwrap();
+    let key = NewKey {
+        private: room.at("gone/half.txt"),
+        public: room.at("half.pub"),
+    };
+    let done = write_private(&key, "age1pq1", &secret("made up"));
+    assert!(matches!(done, Err(Refusal::Disk(_))));
+    assert!(!room.at("half.pub").exists());
+
+    fs::write(room.at("age-key.txt"), "").unwrap();
+    for number in 2..=MOST_NAMES {
+        fs::write(room.at(&format!("age-key {number}.txt")), "").unwrap();
+    }
+    let full = make_key(room.0.path());
+    assert!(matches!(full, Err(Refusal::Disk(error)) if error.kind() == ErrorKind::AlreadyExists));
+}
+
+#[test]
+fn a_file_of_the_age_program_for_a_quantum_safe_key_opens() {
+    let room = Room::new();
+    fs::write(
+        room.at("old.age"),
+        include_bytes!("age_lock_tests/age-1.3.2-pq.age"),
+    )
+    .unwrap();
+    let secret = format!(
+        "AGE-SECRET-KEY-{}",
+        include_str!("age_lock_tests/age-1.3.2-pq.txt")
+    );
+    fs::write(room.at("key"), secret).unwrap();
+    let unsealer = with_file("key", room.0.path()).unwrap();
+    room.unseal("old.age", "back", &unsealer).unwrap();
+    assert_eq!(room.text("back"), "An old secret\n");
+}
+
+#[test]
+#[allow(deprecated)]
+fn older_keys_are_told_apart_and_do_not_mix_with_new_ones() {
+    let room = Room::new();
+    let folder = room.0.path();
+    make_key(folder).unwrap();
+    let older = age::x25519::Identity::generate().to_public().to_string();
+    fs::write(room.at("team.txt"), format!("# team\n{older}\n")).unwrap();
+    for text in [&older, SSH_PUBLIC, RSA_PUBLIC, "team.txt"] {
+        assert_eq!(keys(text, folder).unwrap().strength(), Strength::Older);
+        for both in [
+            format!("age-key.pub, {text}"),
+            format!("{text}, age-key.pub"),
+        ] {
+            assert!(said(keys(&both, folder)).starts_with("Keys that start with age1pq cannot"));
+        }
+    }
+    let (by_word, _) = with_word("pass");
+    assert_eq!(by_word.strength(), Strength::QuantumSafe);
 }

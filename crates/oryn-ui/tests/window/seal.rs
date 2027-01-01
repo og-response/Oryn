@@ -180,6 +180,79 @@ fn public_keys_are_looked_at_before_anything_is_encrypted() {
 }
 
 #[test]
+fn older_keys_are_used_only_after_a_warning() {
+    let mut stage = encrypting();
+    stage.press_named("Public keys");
+    stage.type_text("age1x");
+    stage.key("enter");
+    let job = stage.work_for();
+    stage.bring(&job, [Finding::OlderKeys]);
+    let warns = |stage: &Stage| stage.node(Role::Button, "Encrypt anyway").is_some();
+    assert!(stage.is_asked() && warns(&stage));
+    assert!(stage.window.next_work().is_none());
+    stage.type_text("y");
+    stage.frame();
+    assert!(!warns(&stage), "other keys are looked at anew");
+    stage.key("enter");
+    let job = stage.work_for();
+    stage.bring(&job, [Finding::OlderKeys]);
+    stage.press_named("Encrypt anyway");
+    let Some(Work::Encrypt { with, .. }) = stage.window.next_work() else {
+        panic!("nothing is encrypted");
+    };
+    assert!(matches!(with, Seal::Keys { text, .. } if text == "age1xy"));
+}
+
+fn place_for_key(stage: &mut Stage) -> u32 {
+    stage.press_named("New key…");
+    match stage.window.next_work() {
+        Some(Work::ChooseFolder { ticket, title, .. }) => {
+            assert_eq!(title, "Where to keep the new key");
+            ticket
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_new_key_is_made_in_the_chosen_folder_and_used() {
+    let mut stage = encrypting();
+    stage.press_named("Public keys");
+    let ticket = place_for_key(&mut stage);
+    answer(&mut stage, ticket, Err(""));
+    assert!(stage.window.next_job().is_none());
+    let ticket = place_for_key(&mut stage);
+    answer(&mut stage, ticket, Ok("/keys"));
+    let job = stage.work_for();
+    assert_eq!(job.job, Job::MakeKey("/keys".into()));
+    stage.key("enter");
+    assert!(
+        stage.window.next_job().is_none(),
+        "the key is not there yet"
+    );
+    let why = "The key cannot be made: the disk is full";
+    stage.bring(&job, [Finding::Refused(why.into())]);
+    assert!(stage.is_asked() && stage.says(why));
+    let ticket = place_for_key(&mut stage);
+    answer(&mut stage, ticket, Ok("/keys"));
+    let job = stage.work_for();
+    let made = Finding::Key {
+        private: "/keys/age-key.txt".into(),
+        public: "/keys/age-key.pub".into(),
+    };
+    stage.bring(&job, [made]);
+    assert!(!stage.says(why));
+    assert!(stage.says(
+        "The private key is in /keys/age-key.txt. Keep it safe and have a copy of it: without it nobody can open the files. Give others only age-key.pub."
+    ));
+    stage.key("enter");
+    let job = stage.work_for();
+    assert!(
+        matches!(&job.job, Job::CheckKeys(Seal::Keys { text, .. }) if text == "/keys/age-key.pub")
+    );
+}
+
+#[test]
 fn a_key_file_alone_is_put_into_the_empty_field_and_a_change_ends_the_check() {
     let mut stage = encrypting();
     stage.press_named("Public keys");

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 use age::armor::ArmoredReader;
-use age::secrecy::SecretString;
+use age::secrecy::{ExposeSecret, SecretString};
 use age::{DecryptError, Decryptor, Encryptor};
 use oryn_words::tr;
 use walkdir::WalkDir;
@@ -16,6 +16,7 @@ use super::exactly::Exactly;
 const KEY_FILE_LIMIT: u64 = 1024 * 1024;
 const CHUNK: usize = 64 * 1024;
 const MOST_WORK: u8 = 22;
+const MOST_NAMES: u32 = 1000;
 
 #[cfg(not(any(test, feature = "test-support")))]
 const WORK: u8 = 18;
@@ -32,7 +33,27 @@ pub enum Key {
     File(PathBuf),
 }
 
-pub struct Sealer(Vec<Box<dyn age::Recipient + Send>>);
+pub struct Sealer {
+    keys: Vec<Box<dyn age::Recipient + Send>>,
+    kind: Strength,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Strength {
+    QuantumSafe,
+    Older,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NewKey {
+    pub private: PathBuf,
+    pub public: PathBuf,
+}
+
+struct PublicKey {
+    key: Box<dyn age::Recipient + Send>,
+    kind: Strength,
+}
 
 pub struct Unsealer(Vec<Box<dyn age::Identity + Send + Sync>>);
 
@@ -105,7 +126,10 @@ pub fn sealer(lock: &Lock) -> Result<Sealer, Refusal> {
         Lock::Passphrase(passphrase) => {
             let mut recipient = age::scrypt::Recipient::new(secret(passphrase));
             recipient.set_work_factor(WORK);
-            Ok(Sealer(vec![Box::new(recipient)]))
+            Ok(Sealer {
+                keys: vec![Box::new(recipient)],
+                kind: Strength::QuantumSafe,
+            })
         }
         Lock::Keys { text, folder } => {
             let mut keys = Vec::new();
@@ -122,10 +146,14 @@ pub fn sealer(lock: &Lock) -> Result<Sealer, Refusal> {
             if keys.is_empty() {
                 return Err(bad(tr!("It needs a public key.")));
             }
-            let all = keys.iter().map(|key| key.as_ref() as &dyn age::Recipient);
-            Encryptor::with_recipients(all)
-                .map_err(|_| bad(tr!("These keys cannot be used together.")))?;
-            Ok(Sealer(keys))
+            let kind = keys[0].kind;
+            if keys.iter().any(|key| key.kind != kind) {
+                return Err(bad(tr!(
+                    "Keys that start with age1pq cannot be used together with other keys. Encrypt once for each sort."
+                )));
+            }
+            let keys = keys.into_iter().map(|key| key.key).collect();
+            Ok(Sealer { keys, kind })
         }
     }
 }
@@ -144,11 +172,7 @@ fn first_item<'a>(list: &'a str, folder: &Path) -> (&'a str, &'a str) {
         .unwrap_or((first, left))
 }
 
-fn add_recipients(
-    item: &str,
-    folder: &Path,
-    keys: &mut Vec<Box<dyn age::Recipient + Send>>,
-) -> Result<(), Refusal> {
+fn add_recipients(item: &str, folder: &Path, keys: &mut Vec<PublicKey>) -> Result<(), Refusal> {
     if let Some(key) = recipient(item) {
         keys.push(key);
         return Ok(());
@@ -181,16 +205,56 @@ fn add_recipients(
 }
 
 #[allow(deprecated)]
-fn recipient(text: &str) -> Option<Box<dyn age::Recipient + Send>> {
-    if let Ok(key) = age::x25519::Recipient::from_str(text) {
-        return Some(Box::new(key));
-    }
+fn recipient(text: &str) -> Option<PublicKey> {
     if let Ok(key) = age::pq::Recipient::from_str(text) {
-        return Some(Box::new(key));
+        return Some(PublicKey {
+            key: Box::new(key),
+            kind: Strength::QuantumSafe,
+        });
     }
-    age::ssh::Recipient::from_str(text)
-        .ok()
-        .map(|key| Box::new(key) as _)
+    let key: Box<dyn age::Recipient + Send> = match age::x25519::Recipient::from_str(text) {
+        Ok(key) => Box::new(key),
+        Err(_) => Box::new(age::ssh::Recipient::from_str(text).ok()?),
+    };
+    Some(PublicKey {
+        key,
+        kind: Strength::Older,
+    })
+}
+
+pub fn make_key(folder: &Path) -> Result<NewKey, Refusal> {
+    let identity = age::pq::Identity::generate();
+    let public = identity.to_public().to_string();
+    let secret = identity.to_string();
+    for number in 1..=MOST_NAMES {
+        let stem = match number {
+            1 => "age-key".to_string(),
+            number => format!("age-key {number}"),
+        };
+        let key = NewKey {
+            private: folder.join(format!("{stem}.txt")),
+            public: folder.join(format!("{stem}.pub")),
+        };
+        if key.private.symlink_metadata().is_ok() {
+            continue;
+        }
+        match write_new(&key.public, |out| Ok(writeln!(out, "{public}")?)) {
+            Err(Refusal::Disk(error)) if error.kind() == ErrorKind::AlreadyExists => continue,
+            done => done?,
+        }
+        return write_private(&key, &public, &secret).map(|()| key);
+    }
+    Err(Refusal::Disk(ErrorKind::AlreadyExists.into()))
+}
+
+fn write_private(key: &NewKey, public: &str, secret: &SecretString) -> Result<(), Refusal> {
+    let written = write_new(&key.private, |out| {
+        writeln!(out, "# public key: {public}")?;
+        Ok(writeln!(out, "{}", secret.expose_secret())?)
+    });
+    written.inspect_err(|_| {
+        let _ = fs::remove_file(&key.public);
+    })
 }
 
 pub fn unsealer(key: &Key, folder: &Path) -> Result<Unsealer, Refusal> {
@@ -261,6 +325,12 @@ pub fn opens(sealed: &Path, unsealer: &Unsealer) -> Result<(), Refusal> {
     Ok(())
 }
 
+impl Sealer {
+    pub fn strength(&self) -> Strength {
+        self.kind
+    }
+}
+
 impl Unsealer {
     fn identities(&self) -> impl Iterator<Item = &dyn age::Identity> {
         self.0.iter().map(|key| key.as_ref() as &dyn age::Identity)
@@ -273,7 +343,7 @@ pub fn seal(source: &Path, to: &Path, sealer: &Sealer, step: &mut Step) -> Resul
         return Err(bad(tr!("it is neither a file nor a folder")));
     }
     let keys = sealer
-        .0
+        .keys
         .iter()
         .map(|key| key.as_ref() as &dyn age::Recipient);
     let encryptor = Encryptor::with_recipients(keys).map_err(|error| bad(error.to_string()))?;
