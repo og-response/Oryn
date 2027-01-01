@@ -489,7 +489,12 @@ fn there_is_no_way_past_a_wrong_key() {
     assert_eq!(focused(&stage), "Close");
     let dialog = stage.ui.access_tree();
     let dialog = dialog.iter().filter(|n| n.role == Role::Button);
-    let buttons: Vec<_> = dialog.map(|n| n.label.clone()).collect();
+    let buttons: Vec<_> = dialog.map(|n| n.label.as_str()).collect();
+    // On Windows the buttons of the window are there too.
+    let window = ["Minimize", "Maximize", "Close window"];
+    let buttons: Vec<_> = (buttons.into_iter())
+        .filter(|label| !window.contains(label))
+        .collect();
     assert_eq!(buttons, ["Close"]);
     assert!(!stage.window.awaits(ticket));
     stage.key("enter");
