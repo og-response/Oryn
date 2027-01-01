@@ -134,3 +134,7 @@ temp/
 scratch/
 docs/STITCH_MCP.md
 docs/STYLE_CODE_RUST.md
+
+# Fuzzing
+fuzz/corpus/
+fuzz/artifacts/

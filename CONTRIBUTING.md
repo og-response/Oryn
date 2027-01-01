@@ -23,6 +23,7 @@ See [README.md](README.md#run-from-source) for the Linux system libraries.
    cargo clippy --workspace --all-targets -- -D warnings
    cargo test --workspace
    (cd crates/oryn-ui && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test)
+   cargo deny check # when the dependencies change
    ```
 
 4. Open a **Pull Request** against `main`. A draft is checked on Linux and Windows only, and on macOS once it is ready for review.

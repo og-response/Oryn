@@ -1,0 +1,53 @@
+# Checked by `cargo deny check`, for the workspace and for crates/oryn-ui.
+
+[graph]
+all-features = true
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "x86_64-pc-windows-msvc",
+    "aarch64-apple-darwin",
+]
+
+[advisories]
+version = 2
+# A crate that nobody maintains fails the check only when Oryn asks for it itself.
+unmaintained = "workspace"
+ignore = [
+    # calamine has no fixed release. A crafted sheet can end its reader, which runs
+    # in the helper process with limits on memory and time, not in the window.
+    { id = "RUSTSEC-2026-0628", reason = "read in the helper process; no fixed release" },
+    # chrono is finished rather than broken. Replacing it is a change of its own.
+    { id = "RUSTSEC-2026-0543", reason = "unmaintained, no known vulnerability" },
+]
+
+[licenses]
+version = 2
+# What may go into a program under AGPL-3.0.
+allow = [
+    "0BSD",
+    "AGPL-3.0-only",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-1-Clause",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "CC0-1.0",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "MPL-2.0",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+    "bzip2-1.0.6",
+]
+
+[bans]
+multiple-versions = "allow"
+wildcards = "allow"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-git = ["https://github.com/og-response/organza"]

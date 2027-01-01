@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/oryn-core", "crates/oryn-app", "crates/oryn-words"]
-exclude = ["desktop", "crates/oryn-ui"]
+exclude = ["desktop", "crates/oryn-ui", "fuzz"]
 
 [workspace.package]
 version = "0.2.0"
