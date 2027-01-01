@@ -136,10 +136,19 @@ fn scripted_ftp(
     pass: impl Fn(&str) -> String + Send + Sync + 'static,
     list: impl Fn(&str) -> Option<String> + Send + Sync + 'static,
 ) -> (Server, Arc<Mutex<Vec<String>>>) {
+    scripted_ftp_that_enters(pass, list, |_| true)
+}
+
+/// A [`scripted_ftp`] that refuses to enter the folders that `enters` says no to.
+fn scripted_ftp_that_enters(
+    pass: impl Fn(&str) -> String + Send + Sync + 'static,
+    list: impl Fn(&str) -> Option<String> + Send + Sync + 'static,
+    enters: impl Fn(&str) -> bool + Send + Sync + 'static,
+) -> (Server, Arc<Mutex<Vec<String>>>) {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let heard: Arc<Mutex<Vec<String>>> = Arc::default();
-    let (log, script) = (heard.clone(), Arc::new((pass, list)));
+    let (log, script) = (heard.clone(), Arc::new((pass, list, enters)));
     std::thread::spawn(move || {
         for stream in listener.incoming() {
             let (mut out, log, script) = (stream.unwrap(), log.clone(), script.clone());
@@ -154,6 +163,7 @@ fn scripted_ftp(
                     let reply = match word {
                         "USER" => "331 password please".into(),
                         "PASS" => (script.0)(rest),
+                        "CWD" if !(script.2)(rest) => "550 no".into(),
                         "TYPE" | "CWD" => "200 ok".into(),
                         "PWD" => "257 \"/home/me\"".into(),
                         "PASV" => format!("227 (127,0,0,1,{},{})", port >> 8, port & 255),
@@ -472,6 +482,21 @@ fn a_connection_that_a_timeout_closed_is_made_again_once() {
     assert_eq!((count("LIST /slow"), count("PASS right")), (1, 2));
     assert!(call(&visit, &server, "/", None).is_ok());
     assert_eq!(count("PASS right"), 3);
+}
+
+/// A look at a link goes into it and back. Where it cannot come back, the connection is left in
+/// the folder of the link, and the folder that Oryn starts in would be that one.
+#[test]
+fn a_connection_that_cannot_go_back_from_a_link_is_not_used_again() {
+    let list = |_: &str| Some("lrwxrwxrwx 1 a b 5 Nov 22 2025 link -> dir\r\n".into());
+    let (server, heard) = scripted_ftp_that_enters(right_or_530, list, |to| to != "/home/me");
+    let visit = visit("/no/such/folder".into());
+    let folder = call(&visit, &server, "/links", password("right")).unwrap();
+    assert_eq!(names(&folder), [("link", false)]);
+    assert!(call(&visit, &server, "", None).is_ok());
+    let heard = heard.lock().unwrap();
+    let logins = heard.iter().filter(|line| *line == "PASS right").count();
+    assert_eq!(logins, 2, "{heard:?}");
 }
 
 #[test]

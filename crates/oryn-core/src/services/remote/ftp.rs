@@ -374,10 +374,12 @@ pub fn stat(stream: &mut RustlsFtpStream, path: &Path, follow: bool) -> Result<R
 fn opens_as_folder(stream: &mut RustlsFtpStream, path: &Path) -> Result<bool> {
     let back = stream.pwd()?;
     match stream.cwd(text(path)) {
-        Ok(()) => {
-            stream.cwd(back)?;
-            Ok(true)
-        }
+        // A connection that stays in the link would answer for the wrong folder from now on,
+        // so this counts as a broken answer, which closes it.
+        Ok(()) => match stream.cwd(back) {
+            Ok(()) => Ok(true),
+            Err(_) => Err(FtpError::BadResponse.into()),
+        },
         Err(e) if e.leaves_an_answer_due() => Err(e.into()),
         Err(_) => Ok(false),
     }
