@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use organza::{AccessValue, Role, size};
+use organza::{AccessValue, Color, Role, size};
 use oryn_ui::{
     Accent, Backdrop, FoldersFirst, Layout, Mode, PictureRequest, Removal, Scale, Setting,
     Settings, SideGroup, SpeedLimit, Theme, View, Work,
@@ -410,4 +410,27 @@ fn copies_are_checked_and_slowed_down_when_the_user_says_so() {
     stage.ui.focus(home.expect("a switch").id);
     stage.key("space");
     assert_eq!(works(&mut stage), set(Setting::StartAtHome(true)));
+}
+
+#[test]
+fn the_button_that_deletes_for_good_can_be_read_in_every_theme() {
+    for theme in Theme::ALL {
+        let mut stage = Stage::new(Mode::List);
+        let settings = Settings {
+            theme: Some(theme),
+            removal: Removal::ForGood,
+            ..Settings::default()
+        };
+        stage.window.set_settings(&mut stage.ui, settings, None);
+        stage.settle();
+        stage.click("b.txt");
+        stage.key("f8");
+        let button = stage.node(Role::Button, "Delete");
+        let paint = stage.ui.paint(button.expect("the button").id).cloned();
+        assert_eq!(
+            paint.and_then(|paint| paint.text_color),
+            Some(Color::WHITE),
+            "{theme:?}"
+        );
+    }
 }

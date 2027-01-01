@@ -1,5 +1,5 @@
 use organza::style::{Display, LengthPercentageAuto};
-use organza::{El, FONT_SEMIBOLD, NodeId, Overlay, Role, Slot, Ui, div, text, text_input};
+use organza::{Color, El, FONT_SEMIBOLD, NodeId, Overlay, Role, Slot, Ui, div, text, text_input};
 use oryn_words::tr;
 
 use crate::clash::ClashDialog;
@@ -175,12 +175,14 @@ impl Bar {
 
     pub fn warn(&self, ui: &mut Ui) {
         ui.set_bg(at(&self.go), DELETE);
+        ui.set_text_color(at(&self.go), Color::WHITE);
         ui.set_hover(at(&self.go), |h| h.bg = Some(DELETE.opacity(0.9)));
     }
 
     pub fn calm(&self, ui: &mut Ui, kit: &Kit) {
-        let fill = kit.main().0;
+        let (fill, ink) = kit.main();
         ui.set_bg(at(&self.go), fill);
+        ui.set_text_color(at(&self.go), ink);
         ui.set_hover(at(&self.go), |h| h.bg = Some(fill.opacity(0.9)));
     }
 
