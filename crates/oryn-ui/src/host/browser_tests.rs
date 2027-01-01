@@ -7,7 +7,7 @@ use organza::{AccessNode, AccessValue, EditCommand, Event, Role, div, size};
 
 use super::super::shed;
 use super::super::state::State;
-use super::super::{Drives, Started, Step, Tagged};
+use super::super::{CheckCopies, Drives, Started, Step, Tagged};
 use super::*;
 use crate::{
     Comparer, Contents, Draft, Found, GitHead, GitState, Hit, Mode, Pages, Place, RunAt, Saved,
@@ -1003,6 +1003,7 @@ fn a_restart_waits_for_the_work() {
         files: vec![folder.join("a.txt")],
         to: folder.join("to"),
         moves: false,
+        checks: None,
     });
     desk.browser.work(&mut desk.ui, Work::Update);
     desk.ui.prepare();
@@ -2448,6 +2449,7 @@ fn nothing_is_done_in_a_folder_that_is_not_known() {
             files: files.clone(),
             moves: true,
             to: std::env::temp_dir(),
+            checks: None,
         },
         Work::Put {
             files: vec!["Cargo.toml".into()],
@@ -3465,6 +3467,39 @@ fn copies_go_the_way_that_the_settings_say_from_then_on() {
     assert_eq!(ways.limit.rate(), 0);
 }
 
+struct NeverSame;
+
+impl CheckCopies for NeverSame {
+    fn is_same(&self, _: &Path, _: &Path, _: &mut crate::host::Step) -> std::io::Result<bool> {
+        Ok(false)
+    }
+}
+
+#[test]
+fn one_copy_is_checked_when_its_dialog_says_so() {
+    let mut desk = Desk::new();
+    desk.browser.checks = Some(Arc::new(NeverSame));
+    let (root, [from, to]) = folders("checked", ["from", "to"]);
+    std::fs::write(PathBuf::from(&from).join("a.txt"), "a").expect("a file");
+    let send = |checks| Work::Send {
+        files: Selected {
+            folder: from.clone(),
+            names: vec!["a.txt".into()],
+        },
+        moves: false,
+        to: PathBuf::from(&to),
+        checks,
+    };
+    let copy = PathBuf::from(&to).join("a.txt");
+    desk.browser.work(&mut desk.ui, send(Some(true)));
+    desk.wait_for("Nothing copied. a.txt: the copy of a.txt is not the same as the original, so it was removed");
+    assert!(!copy.exists());
+    desk.browser.work(&mut desk.ui, send(None));
+    desk.wait_for("Copied 1 item to to");
+    assert!(copy.exists());
+    std::fs::remove_dir_all(root).expect("the folder goes");
+}
+
 #[test]
 fn what_failed_is_put_again() {
     let mut desk = Desk::new();
@@ -3475,6 +3510,7 @@ fn what_failed_is_put_again() {
         files: vec![file],
         to: PathBuf::from(&to),
         moves: false,
+        checks: None,
     };
     desk.browser.work(&mut desk.ui, Work::Again(again));
     desk.wait_for("Copied 1 item to to");

@@ -4298,6 +4298,10 @@ msgid "7d for a week, or >2026-11-01"
 msgstr "7d за неделю или >2026-11-01"
 
 #: crates/oryn-ui/src/send.rs
+msgid "Compare the copies with the originals"
+msgstr "Сверить копии с оригиналами"
+
+#: crates/oryn-ui/src/send.rs
 msgid "It needs a folder."
 msgstr "Нужна папка."
 
@@ -4426,6 +4430,14 @@ msgstr "Проверять копии"
 #: crates/oryn-ui/src/settings_panel.rs
 msgid "Reads each copy again and compares it with the original. Copying takes longer. A copy that differs is removed."
 msgstr "Читает каждую копию заново и сравнивает с оригиналом. Копирование идёт дольше. Копия с отличиями удаляется."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Start in the home folder"
+msgstr "Открывать домашнюю папку при запуске"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "When it is off, Oryn opens the folder that you were in last."
+msgstr "Если выключено, Oryn открывает последнюю папку."
 
 #: crates/oryn-ui/src/settings_panel.rs
 msgid "Copy speed"

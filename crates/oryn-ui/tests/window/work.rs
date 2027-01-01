@@ -475,6 +475,7 @@ fn a_duplicate_is_a_copy_into_the_same_folder() {
         files: selected("/home", &["b.txt"]),
         moves: false,
         to: "/home".into(),
+        checks: None,
     };
     assert_eq!(stage.window.next_work(), Some(right));
 }
@@ -929,6 +930,7 @@ fn what_failed_can_be_tried_again_once() {
         files: vec!["/home/b.txt".into()],
         to: "/home/Work".into(),
         moves: true,
+        checks: None,
     };
     let outcome = Outcome {
         words: "Nothing moved. b.txt: the disk is full".into(),

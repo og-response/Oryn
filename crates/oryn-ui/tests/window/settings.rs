@@ -569,6 +569,7 @@ fn tab_and_the_wheel_bring_every_option_into_view_in_the_smallest_window() {
             "Always count folder sizes",
             "Check copies",
             "Copy speed",
+            "Start in the home folder",
         ],
         &[
             "Favourites",

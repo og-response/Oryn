@@ -104,6 +104,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
                 (true, false) => Removal::Trash,
             },
             check_copies: settings.verify_copies,
+            start_at_home: settings.start_on_home,
             limit: SpeedLimit(settings.speed_limit),
             spring: match (settings.spring_loading, settings.spring_delay) {
                 (false, _) => Spring::Never,
@@ -209,6 +210,7 @@ fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
             Settings::save_confirm_delete(file, *removal == Removal::AskThenTrash)?;
             Settings::save_use_trash(file, true)
         }
+        Setting::StartAtHome(on) => Settings::save_start_on_home(file, *on),
         Setting::CheckCopies(on) => Settings::save_verify_copies(file, *on),
         Setting::Limit(limit) => Settings::save_speed_limit(file, limit.0),
         Setting::Spring(spring) => {
@@ -1015,6 +1017,7 @@ pub(crate) mod tests {
                 r#"{"springDelay":"long","springLoading":true}"#,
             ),
             (Setting::CheckCopies(true), r#"{"verifyCopies":true}"#),
+            (Setting::StartAtHome(true), r#"{"startOnHome":true}"#),
             (Setting::Limit(SpeedLimit(25)), r#"{"speedLimit":25}"#),
             (group(false), r#"{"sidebarHidden":["disks"]}"#),
             (group(true), r#"{"sidebarHidden":[]}"#),

@@ -13,6 +13,7 @@ fn copy(name: &str) -> Task {
         files: vec![std::env::temp_dir().join(name)],
         to: std::env::temp_dir(),
         moves: false,
+        checks: None,
     }
 }
 

@@ -304,6 +304,10 @@ impl Settings {
         json_store::set(path, "confirmDelete", &on)
     }
 
+    pub fn save_start_on_home(path: &Path, on: bool) -> std::io::Result<()> {
+        json_store::set(path, "startOnHome", &on)
+    }
+
     pub fn save_verify_copies(path: &Path, on: bool) -> std::io::Result<()> {
         json_store::set(path, "verifyCopies", &on)
     }

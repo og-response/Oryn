@@ -84,6 +84,7 @@ pub enum Task {
         files: Vec<PathBuf>,
         to: PathBuf,
         moves: bool,
+        checks: Option<bool>,
     },
     NewFolder {
         folder: PathBuf,
@@ -146,6 +147,13 @@ pub enum Task {
 }
 
 impl Task {
+    fn asks_checks(&self) -> Option<bool> {
+        match self {
+            Task::Put { checks, .. } => *checks,
+            _ => None,
+        }
+    }
+
     fn can_be_undone(&self) -> bool {
         !matches!(self, Task::Delete(_) | Task::Purge(_) | Task::Permit(..))
     }
@@ -174,7 +182,9 @@ impl Task {
 
     fn words(&self) -> String {
         match self {
-            Task::Put { files, to, moves } => {
+            Task::Put {
+                files, to, moves, ..
+            } => {
                 let to = &name_of(to);
                 let deed = match moves {
                     true => Deed::Move { to },
@@ -240,6 +250,7 @@ struct Desk {
     stop: Arc<AtomicBool>,
     pause: Arc<Pause>,
     ways: Arc<Ways>,
+    asked_checks: Option<bool>,
     checks: Option<Arc<dyn CheckCopies>>,
     trash: fn(&Path) -> io::Result<PathBuf>,
     past: Arc<Mutex<History>>,
@@ -366,7 +377,9 @@ impl Count {
 impl Desk {
     fn work(&self, task: Task) -> Outcome {
         match task {
-            Task::Put { files, to, moves } => self.put(files, &to, moves),
+            Task::Put {
+                files, to, moves, ..
+            } => self.put(files, &to, moves),
             Task::NewFolder { folder, name } => self.new_folder(&folder, &name),
             Task::Link(files) => self.link(&files),
             Task::Date(files, at) => self.set_dates(&files, at),
@@ -496,6 +509,7 @@ impl Desk {
                 files: failed,
                 to: to.into(),
                 moves,
+                checks: self.asked_checks,
             }),
             troubles: count.troubles,
             ..Outcome::default()
@@ -643,7 +657,8 @@ impl Desk {
     }
 
     fn checker(&self) -> Option<&dyn CheckCopies> {
-        let checks = self.ways.checks.load(Ordering::Acquire);
+        let always = || self.ways.checks.load(Ordering::Acquire);
+        let checks = self.asked_checks.unwrap_or_else(always);
         self.checks.as_deref().filter(|_| checks)
     }
 
