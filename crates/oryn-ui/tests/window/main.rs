@@ -11,6 +11,7 @@ mod edit;
 mod files;
 mod folders;
 mod git;
+mod groups;
 mod header;
 mod history;
 mod jump;

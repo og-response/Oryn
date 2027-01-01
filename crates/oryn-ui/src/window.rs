@@ -982,6 +982,12 @@ impl Window {
             }
             Message::ShowHidden(hidden) => self.show_hidden(ui, hidden),
             Message::ToggleHidden => self.show_hidden(ui, !view.hidden),
+            Message::ShowGroups(shown) => self.show_groups(ui, shown),
+            Message::ToggleGroups => self.show_groups(ui, !view.groups),
+            Message::TurnGroup(group) => {
+                self.pane.turn_group(ui, group);
+                self.show_selection(ui);
+            }
             Message::ToggleFavourite(folder) => self.toggle_favourite(ui, folder),
             Message::PlaceMenu { path, at } => {
                 let kit = &self.parts.kit;
@@ -1557,6 +1563,12 @@ impl Window {
             return self.show_status(ui);
         }
         self.pane.show_hidden(ui, hidden);
+        self.show_selection(ui);
+        self.show_options(ui);
+    }
+
+    fn show_groups(&mut self, ui: &mut Ui, shown: bool) {
+        self.pane.show_groups(ui, shown);
         self.show_selection(ui);
         self.show_options(ui);
     }

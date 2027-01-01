@@ -184,7 +184,7 @@ pub fn archive_stem(name: &str) -> Option<&str> {
     ARCHIVES.iter().find_map(stem)
 }
 
-fn ending(name: &str) -> Option<&str> {
+pub(crate) fn ending(name: &str) -> Option<&str> {
     let (stem, ending) = name.rsplit_once('.')?;
     let plain = !ending.is_empty() && ending.chars().all(char::is_alphanumeric);
     (!stem.is_empty() && plain).then_some(ending)

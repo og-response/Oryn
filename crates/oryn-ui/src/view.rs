@@ -171,6 +171,7 @@ pub struct FileView {
     pub icon: f32,
     pub hidden: bool,
     pub folders: FoldersFirst,
+    pub groups: bool,
 }
 
 impl Default for FileView {
@@ -182,6 +183,7 @@ impl Default for FileView {
             icon: 112.,
             hidden: false,
             folders: FoldersFirst::default(),
+            groups: false,
         }
     }
 }

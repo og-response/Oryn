@@ -10,6 +10,7 @@ use oryn_words::Language;
 use crate::carry::Goal;
 use crate::contents::Way;
 use crate::folder::{Place, Travel};
+use crate::group::Group;
 use crate::pack::{Format, Level};
 use crate::palette::InPalette;
 use crate::path_form::PathForm;
@@ -56,6 +57,9 @@ pub(crate) enum Message {
     ToggleDetails,
     ShowHidden(bool),
     ToggleHidden,
+    ShowGroups(bool),
+    ToggleGroups,
+    TurnGroup(Group),
     ToggleFavourite(Option<Place>),
     PlaceMenu {
         path: String,
@@ -247,6 +251,7 @@ impl Message {
                 | Message::ReopenTab
                 | Message::Show(_)
                 | Message::ToggleHidden
+                | Message::ToggleGroups
                 | Message::TogglePanes
                 | Message::ToggleTerminal
                 | Message::OpenSettings

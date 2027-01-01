@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Buttons above the files leave only one type again, such as pictures or documents, or several. They are turned on in the View panel. (#515)
 - Letters that are typed in the files go to the next name that starts with them again. (#515)
 - The shelf is back. Files from several folders can be gathered on it with Add to the shelf, in their menu, and then copied or moved to one folder together. Ctrl+Shift+E (Cmd+Shift+E on macOS) opens it. (#513)
 - The files of all folders below can be shown in one list again, each with its folder, from the menu of the folder or the list of all commands. (#513)

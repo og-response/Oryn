@@ -17,6 +17,7 @@ mod files;
 mod folder;
 mod format;
 mod git;
+mod group;
 mod header;
 mod history;
 pub mod host;
