@@ -71,6 +71,7 @@ pub(crate) enum Message {
     TogglePanes,
     Activate(NodeId),
     InPane(NodeId, Box<Message>),
+    OfMenu(Box<Message>),
     SwitchPane,
     SwapPanes,
     SyncPanes,
@@ -316,6 +317,19 @@ impl Message {
             Message::ReplaceText | Message::OpenGit | Message::OpenHistory => false,
             other => !other.changes_files(),
         }
+    }
+
+    /// Whether it acts on the selected files or on the open folder.
+    pub fn takes_files(&self) -> bool {
+        !self.works_in_archive()
+            || matches!(
+                self,
+                Message::Open
+                    | Message::QuickView
+                    | Message::ShowInFolder
+                    | Message::Copy { .. }
+                    | Message::Send { .. }
+            )
     }
 
     pub fn in_pane(self, list: NodeId) -> Message {

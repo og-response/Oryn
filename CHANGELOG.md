@@ -45,6 +45,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - The rows at the top of the window are closer together. The space between the tabs and the path is now the same as between the buttons, the path begins where the files below it begin, and Details is as high as the buttons beside it.
 
+### Fixed
+- A menu closes when a click in it would take something else than it was opened for. Before, Move to Trash could take the folder that was selected after going up, or a file that a copy had just made. The menu of a tab could close another tab, the list at Back could go to another folder than the one clicked, and the panel of the tags could give a tag to files that a copy had just made.
+- A command for files in the list of all commands does nothing when other files got selected, or another folder opened, while the list was open. The row at the bottom says so. Before, Move to Trash could take the other files there too.
+
 ## [0.2.0] - 2026-12-31
 
 ### Added
