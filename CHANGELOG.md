@@ -45,6 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Files can be selected by a pattern such as `*.png`, by their extension, and one by one with Space again, and the selection can be inverted. Space marks a file and goes to the next one, and the arrows then move a frame without losing what is marked. (#510)
 
 ### Changed
+- The questions before files are deleted permanently and before the Trash is emptied start on Cancel, so that Enter alone deletes nothing. (#598)
 - The rows at the top of the window are closer together. The space between the tabs and the path is now the same as between the buttons, the path begins where the files below it begin, and Details is as high as the buttons beside it.
 - Updates are downloaded over connections that quantum computers cannot break later, where the server offers it (X25519MLKEM768). FTPS and SFTP servers are asked for such connections first as well (X25519MLKEM768, mlkem768x25519-sha256). Older servers still work.
 - The `.deb` does not need `libssl3` any more.

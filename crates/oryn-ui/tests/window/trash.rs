@@ -137,11 +137,62 @@ fn deleting_for_good_and_emptying_ask_first() {
 
     stage.told(three(), true);
     stage.press_start("Empty the");
+    stage.key("tab");
     stage.key("enter");
     let Some(Work::Purge(items)) = stage.window.next_work() else {
         panic!("nothing is deleted");
     };
     assert_eq!(items.len(), 3);
+}
+
+#[test]
+fn enter_alone_deletes_nothing_in_the_trash_however_often_it_is_pressed() {
+    let mut stage = Stage::new(Mode::List);
+    stage.told(three(), true);
+    stage.press_start("Plans");
+    for (button, question) in [
+        ("Delete permanently…", "Delete 1 item permanently?"),
+        ("Empty the", "Delete 3 items permanently?"),
+    ] {
+        stage.press_start(button);
+        for _ in 0..4 {
+            assert!(stage.has(question) && stage.ringed() == "Cancel");
+            stage.key("enter");
+            assert!(!stage.has(question) && stage.ringed().starts_with(button));
+            assert!(stage.has("Restore 1 item"), "the tick is still there");
+            stage.key("enter");
+        }
+        for no in ["escape", "Cancel"] {
+            match no {
+                "Cancel" => stage.press_start(no),
+                key => stage.key(key),
+            }
+            assert!(stage.ringed().starts_with(button), "after {no}");
+            stage.press_start(button);
+            assert_eq!(stage.ringed(), "Cancel", "after a click");
+        }
+        stage.key("escape");
+        assert_eq!(stage.window.next_work(), None);
+    }
+}
+
+#[test]
+fn a_list_that_ends_late_leaves_the_keyboard_on_cancel() {
+    let mut stage = Stage::new(Mode::List);
+    let job = stage.open_trash();
+    let items = three();
+    let listed = Finding::Trash { items, whole: true };
+    for finding in [listed, Finding::Done { left_out: 0 }] {
+        stage.window.finding(&mut stage.ui, job.ticket, finding);
+    }
+    stage.frame();
+    stage.press_start("Empty the");
+    let end = Finding::Done { left_out: 0 };
+    stage.window.finding(&mut stage.ui, job.ticket, end);
+    stage.frame();
+    assert_eq!(stage.ringed(), "Cancel");
+    stage.key("enter");
+    assert_eq!(stage.window.next_work(), None);
 }
 
 #[test]

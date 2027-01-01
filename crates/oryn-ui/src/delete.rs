@@ -39,7 +39,7 @@ impl DeleteDialog {
         let node = dialog::open(ui, kit, &label, (440., None), content, &bar);
         bar.show(ui, kit, tr!("Delete"), true, "", false);
         bar.warn(ui);
-        bar.focus(ui);
+        bar.focus_cancel(ui);
         let work = Work::Delete(files);
         DeleteDialog { node, work }
     }

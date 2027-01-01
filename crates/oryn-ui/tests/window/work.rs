@@ -169,15 +169,16 @@ fn files_are_deleted_for_good_only_after_a_question() {
     press_delete(&mut stage);
     assert_eq!(dialog(&stage), None, "nothing is selected");
     stage.click("b.txt");
-    for no in ["escape", "Cancel"] {
+    for no in ["escape", "enter", "Cancel"] {
         press_delete(&mut stage);
         let words = "Delete b.txt permanently?";
         assert_eq!(dialog(&stage).as_deref(), Some(words));
         assert!(stage.has_text("This cannot be undone."));
-        if no == "escape" {
-            stage.key(no);
-        } else {
+        assert_eq!(stage.ringed(), "Cancel");
+        if no == "Cancel" {
             stage.click(no);
+        } else {
+            stage.key(no);
         }
         assert_eq!(dialog(&stage), None);
         assert_eq!(stage.window.next_work(), None, "after {no}");
@@ -189,6 +190,7 @@ fn files_are_deleted_for_good_only_after_a_question() {
     let delete = |names| Some(Work::Delete(home(names)));
     assert_eq!(stage.window.next_work(), delete(&["b.txt"]));
     stage.key_with("f8", SHIFT);
+    stage.key("tab");
     stage.key("enter");
     assert_eq!(stage.window.next_work(), delete(&["b.txt"]));
     assert_eq!(stage.window.next_work(), None);
@@ -210,8 +212,9 @@ fn the_question_says_what_goes_and_the_files_of_that_time_go() {
     assert_eq!(dialog(&stage).as_deref(), Some(words));
     let all = "Everything in the folders is deleted too. This cannot be undone.";
     assert!(stage.has_text(all));
+    assert_eq!(stage.ringed(), "Cancel", "after a click");
     stage.change("/home", |names| names.retain(|name| name != "Work/"));
-    stage.key("enter");
+    stage.click("Delete");
     let both = Work::Delete(home(&["Work", "b.txt"]));
     assert_eq!(stage.window.next_work(), Some(both));
 }

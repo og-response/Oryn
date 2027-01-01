@@ -162,7 +162,9 @@ impl TrashDialog {
         self.say(ui, &words);
         show(ui, at(&self.tools), Display::Flex, !self.items.is_empty());
         self.fill(ui, "", false);
-        self.bar.focus(ui);
+        if self.asks.is_none() {
+            self.bar.focus(ui);
+        }
     }
 
     fn ticked(&self) -> impl Iterator<Item = &Thrown> {
@@ -227,7 +229,7 @@ impl TrashDialog {
     fn ask(&mut self, ui: &mut Ui, asks: Asks) {
         self.asks = Some(asks);
         self.fill(ui, "", false);
-        self.bar.focus(ui);
+        self.bar.focus_cancel(ui);
     }
 
     fn confirm(&self) -> Then {
@@ -294,11 +296,16 @@ impl Utility for TrashDialog {
     }
 
     fn goes_back(&mut self, ui: &mut Ui) -> bool {
-        let asked = self.asks.take().is_some();
-        if asked {
-            self.fill(ui, "", false);
-        }
-        asked
+        let Some(asked) = self.asks.take() else {
+            return false;
+        };
+        self.fill(ui, "", false);
+        // Not Cancel, where one more Enter would close the dialog and lose the ticks.
+        ui.focus_visible(at(match asked {
+            Asks::Ticked => &self.purge,
+            Asks::All => &self.empty,
+        }));
+        true
     }
 
     fn settle(&mut self, ui: &mut Ui) {

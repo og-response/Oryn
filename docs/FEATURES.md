@@ -129,7 +129,7 @@ Ctrl+3, or Columns in the View panel, shows each folder on the way to the open o
 - Resize and convert…, in the menu of PNG, JPEG, WebP, GIF and BMP pictures, fits them into a largest size such as 1920 or 1920×1080, makes PNG, JPEG or WebP of them, or both. They keep their shape and never grow, and a photo that was turned stands upright.
 - The place and the camera data are removed unless you turn that off. The new pictures go beside the originals. With Replace the originals they take their place, and the originals go to the Trash. Undo takes all of it back.
 - WebP is saved without loss, a GIF gives its first picture, and a picture of more than 32,768 pixels a side or 512 MB of pixels is refused. What cannot be read is named, and the others go on.
-- Shift+Delete deletes files for good. Oryn asks first, as nothing brings them back. A link goes without what it leads to.
+- Shift+Delete deletes files for good. Oryn asks first, as nothing brings them back, and the keyboard starts on Cancel, so Enter alone deletes nothing. A link goes without what it leads to.
 - Compare files, in the menu of a file, says whether two files are the same, and opens them in another program when they differ. See [below](#comparing-two-files).
 - Ctrl+Z takes back each of these: copy, move, rename, new folder, extract, compress, encrypt, decrypt and Trash.
 - A name that is taken is never replaced without asking, and a replaced file goes to the Trash.
@@ -253,7 +253,7 @@ Both are in the menu of the open folder, and look in it and in all folders below
 Trash in the sidebar, or Recycle Bin on Windows, shows what is in it, the newest first: each file and folder with the place it came from, when it was deleted, and its size. Show the Trash, in the list of all commands (Ctrl+P), does the same, and Settings can take it out of the sidebar.
 
 - Tick what you want back and press Restore. Each file goes to its old place, and a folder that is gone by then is made again. When something else has the name by now, Oryn asks whether to replace it, keep both or skip the file, and what is replaced goes to the Trash. Two files that were in the same place both come back, the later one with a number. Undo puts all of it in the Trash again.
-- Delete permanently… deletes what is ticked, and Empty the Trash… all that is listed. Both ask first, as nothing brings the files back.
+- Delete permanently… deletes what is ticked, and Empty the Trash… all that is listed. Both ask first, as nothing brings the files back, and the keyboard starts on Cancel, so Enter alone deletes nothing.
 - Right before each file, Oryn looks at it again, and leaves it alone when it is not the one that was listed.
 - The Trash of other disks is shown too, but not that of servers.
 - macOS does not tell where a file came from that another app put in the Trash, so Oryn cannot restore it, and says so. It also shows other apps nothing of the Trash until they get Full Disk Access in System Settings. Without it Oryn lists only what it put there itself.

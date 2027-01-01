@@ -201,9 +201,10 @@ impl Bar {
         ui.focus(at(&self.go));
     }
 
-    /// Goes to Cancel, for what should not be done without a thought.
+    /// Goes to Cancel, for what should not be done without a thought, and shows
+    /// it after a click too, as Enter does not do what the other button says.
     pub fn focus_cancel(&self, ui: &mut Ui) {
-        ui.focus(at(&self.cancel));
+        ui.focus_visible(at(&self.cancel));
     }
 }
 

@@ -2,6 +2,7 @@
 
 use std::time::{Duration, Instant};
 
+use organza::scene::KIND_QUAD;
 use organza::style::Display;
 use organza::text::FakeText;
 use organza::{
@@ -257,6 +258,26 @@ impl Stage {
 
     pub fn has_text(&self, words: &str) -> bool {
         self.ui.access_tree().iter().any(|n| n.label == words)
+    }
+
+    /// The button that has the keyboard, if the ring that shows it is drawn, or else "".
+    pub fn ringed(&self) -> String {
+        const OUT: f32 = 4.;
+        let mut tree = self.ui.access_tree().into_iter();
+        let button = tree.find(|n| n.focused).expect("a focus");
+        let corner = point(button.bounds.x - OUT, button.bounds.y - OUT);
+        let wide = button.bounds.w + 2. * OUT;
+        let near = |a: f32, b: f32| (a - b).abs() < 0.1;
+        let drawn = self.ui.plan().iter().any(|call| {
+            let (all, _) = self.ui.layer_instances(call.layer);
+            let drawn = all[call.start as usize..].iter().take(call.len as usize);
+            drawn.filter(|i| i.kind == KIND_QUAD).any(|i| {
+                let [x, y, w, _] = i.rect;
+                let at = call.to_window(point(x, y));
+                near(at.x, corner.x) && near(at.y, corner.y) && near(w, wide) && i.border == 2.
+            })
+        });
+        if drawn { button.label } else { String::new() }
     }
 
     /// The labels of the tiles, from the first to the last on the screen.
