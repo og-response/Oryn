@@ -108,6 +108,12 @@ fn ask(stage: &mut Stage, protocol: &str, question: Question) -> u32 {
     ticket
 }
 
+/// Takes the field away with a press in the files, which have the keyboard then.
+fn leave_field(stage: &mut Stage) {
+    stage.click_at(stage.files().bounds.center());
+    assert_eq!(field(stage), None);
+}
+
 fn field(stage: &Stage) -> Option<String> {
     let field = stage.node(Role::TextField, "Path")?;
     stage.ui.input_text(field.id).map(String::from)
@@ -365,12 +371,9 @@ fn escape_in_the_search_leaves_the_search_first() {
 
 #[test]
 fn an_address_over_results_can_be_changed_or_left() {
-    let tabs = |stage: &Stage| {
-        let tree = stage.ui.access_tree();
-        tree.iter().filter(|n| n.role == Role::Tab).count()
-    };
     let mut stage = crate::search::results(Mode::List);
-    let (found, before) = (stage.tiles(), tabs(&stage));
+    let start = (stage.tiles(), tabs(&stage));
+    assert_eq!(start.1, ["home", "Search: x"]);
     go(&mut stage, "sftp://me@box/home");
     let ticket = call(&mut stage).ticket;
     assert_eq!(field(&stage).as_deref(), Some("sftp://me@box/home"));
@@ -378,7 +381,7 @@ fn an_address_over_results_can_be_changed_or_left() {
     assert!(stage.has_text("It is not there"));
     assert_eq!(field(&stage).as_deref(), Some("sftp://me@box/home"));
     stage.key("escape");
-    assert_eq!((stage.tiles(), tabs(&stage)), (found.clone(), before));
+    assert_eq!((stage.tiles(), tabs(&stage)), start);
 
     // The user gives up, and goes on without the address.
     go(&mut stage, "sftp://me@box/home");
@@ -386,14 +389,45 @@ fn an_address_over_results_can_be_changed_or_left() {
     stage.key("escape");
     assert!(field(&stage).is_some());
     stage.key("escape");
-    assert_eq!((stage.tiles(), tabs(&stage)), (found.clone(), before));
+    assert_eq!((stage.tiles(), tabs(&stage)), start);
 
     // Cancel takes the field along, and with it the tab that was for the address.
     go(&mut stage, "sftp://me@box/home");
     call(&mut stage);
     stage.click("Cancel");
     assert_eq!(field(&stage), None);
-    assert_eq!((stage.tiles(), tabs(&stage)), (found, before));
+    assert_eq!((stage.tiles(), tabs(&stage)), start);
+
+    // So does every way out of a question that comes when the field is gone.
+    let new_key = Question::NewKey {
+        kind: "ssh-ed25519".into(),
+        fingerprint: "SHA256:abc".into(),
+    };
+    let password = Question::Password { wrong: false };
+    let warning = Question::BadKey("The known key is in line 3.".into());
+    for (question, way) in [
+        (password.clone(), "Cancel"),
+        (password, "escape"),
+        (new_key.clone(), "Cancel"),
+        (new_key, "escape"),
+        (warning.clone(), "Close"),
+        (warning, "escape"),
+    ] {
+        go(&mut stage, "sftp://me@box/home");
+        let ticket = call(&mut stage).ticket;
+        leave_field(&mut stage);
+        assert_eq!(tabs(&stage).len(), 3);
+        let window = &mut stage.window;
+        window.ask_about_server(&mut stage.ui, ticket, question.clone());
+        stage.settle();
+        assert!(has_dialog(&stage), "{question:?}");
+        match way {
+            "escape" => stage.key(way),
+            button => stage.click(button),
+        }
+        assert!(!has_dialog(&stage) && !stage.window.awaits(ticket));
+        assert_eq!((stage.tiles(), tabs(&stage)), start, "{question:?} {way}");
+    }
 
     // The second try works, and the tab stays.
     go(&mut stage, "sftp://me@box/home");
@@ -404,6 +438,61 @@ fn an_address_over_results_can_be_changed_or_left() {
     answer(&mut stage, ticket, Ok(far_folder("/home")));
     assert_eq!((field(&stage), stage.tiles().len()), (None, 5));
     assert!(stage.has_text("5 items"));
+}
+
+/// The user has to read why in the row at the bottom, so only the user closes such a tab.
+#[test]
+fn a_tab_for_an_address_stays_when_the_login_fails_without_the_field() {
+    let why = "The server did not take the password";
+    let leave_alone = |stage: &mut Stage| {
+        stage.key_with("l", COMMAND);
+        stage.key("escape");
+    };
+    for behind in [false, true] {
+        let mut stage = crate::search::results(Mode::List);
+        let found = stage.tiles();
+        go(&mut stage, "sftp://me@box/home");
+        let ticket = call(&mut stage).ticket;
+        leave_field(&mut stage);
+        if behind {
+            stage.click("Search: x");
+        }
+        answer(&mut stage, ticket, Err(why.into()));
+        assert_eq!(stage.has_text(why), !behind);
+        // Another address in another tab is given up meanwhile.
+        stage.click("Search: x");
+        assert_eq!(stage.tiles(), found);
+        go(&mut stage, "sftp://me@box/other");
+        call(&mut stage);
+        stage.key("escape");
+        stage.key("escape");
+        leave_alone(&mut stage);
+        assert_eq!(tabs(&stage), ["home", "Search: x", ""], "{behind}");
+    }
+
+    // In the other pane too.
+    let mut stage = crate::search::results(Mode::List);
+    let other = OtherPane {
+        shown: true,
+        right: true,
+        folder: Some("/home".into()),
+        ..OtherPane::default()
+    };
+    stage.window.open_other(&mut stage.ui, other);
+    stage.settle();
+    stage.calls.clear();
+    let before = tabs(&stage);
+    go(&mut stage, "sftp://me@box/home");
+    let ticket = call(&mut stage).ticket;
+    let right = stage.tiles_in(&stage.side("right"));
+    stage.click_at(right[0].bounds.center());
+    assert_eq!(field(&stage), None);
+    answer(&mut stage, ticket, Err(why.into()));
+    let left = stage.side("left").bounds.center();
+    stage.click_at(left);
+    assert!(stage.has_text(why));
+    leave_alone(&mut stage);
+    assert_eq!(tabs(&stage).len(), before.len() + 1);
 }
 
 /// A Mac starts an application of its own disk, which is a folder. On a server it is only one.

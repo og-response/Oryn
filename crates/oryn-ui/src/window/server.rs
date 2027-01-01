@@ -108,6 +108,19 @@ impl Window {
             && (own || ui.focused_input().is_none())
     }
 
+    /// A tab that was only for an address stays when its folder does not open and no
+    /// field has the address, as it says why. From then on only the user closes it.
+    pub(super) fn keep_tried_tab(&mut self, ticket: u32) {
+        if self.typed.is_some() && self.is_in_front(ticket) {
+            return;
+        }
+        for pane in self.panes_mut() {
+            if let Some((index, _)) = pane.waiting(ticket) {
+                pane.tabs[index].tries = false;
+            }
+        }
+    }
+
     fn is_in_front(&self, ticket: u32) -> bool {
         let waiting = self.pane.waiting(ticket);
         waiting.is_some_and(|(index, _)| index == self.pane.current)
@@ -157,7 +170,9 @@ impl Window {
         } = asked;
         if matches!(question, Question::BadKey(_)) {
             let why = tr!("The folder did not open, as the key of the server is wrong");
-            self.listed(ui, ticket, Err(why.into()));
+            // The warning says why, so a tab that was only for the address may still go.
+            self.hear(ui);
+            self.take_listing(ui, ticket, Err(why.into()));
         }
         let dialog = ServerDialog::open(ui, &self.parts.kit, ticket, &server, question);
         self.jobs.dialog = Some(Dialog::Server(dialog));
@@ -236,5 +251,7 @@ impl Window {
         self.list_again_beside();
         self.stop_calling(ui, ticket);
         self.show_status(ui);
+        // The field may have gone before, by Cancel or a click.
+        self.close_tried_tab(ui);
     }
 }
