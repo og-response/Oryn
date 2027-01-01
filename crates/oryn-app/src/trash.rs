@@ -33,8 +33,15 @@ impl TrashCan for DiskTrash {
 }
 
 pub fn list(tell: &mut dyn FnMut(Finding)) -> io::Result<usize> {
-    let whole = trash_view::is_whole();
-    let entries = match trash_view::list() {
+    found(trash_view::is_whole(), trash_view::list(), tell)
+}
+
+fn found(
+    whole: bool,
+    entries: Result<Vec<TrashEntry>, String>,
+    tell: &mut dyn FnMut(Finding),
+) -> io::Result<usize> {
+    let entries = match entries {
         Err(error) if whole => return Err(io::Error::other(plain_error(&error))),
         entries => entries.unwrap_or_default(),
     };
@@ -105,10 +112,23 @@ mod tests {
     }
 
     #[test]
-    fn the_trash_of_the_user_can_be_listed() {
-        let mut told = Vec::new();
-        let done = list(&mut |finding| told.push(finding));
-        assert_eq!(done.is_ok(), matches!(told[..], [Finding::Trash { .. }]));
+    fn a_trash_that_cannot_be_listed_says_why_unless_a_part_is_hidden() {
+        let room = Room::new("trash-list");
+        let file = room.0.join("a.txt");
+        std::fs::write(&file, "text").expect("a file");
+        for (whole, entries, right) in [
+            (true, Ok(vec![entry(file, None)]), Some((1, true))),
+            (true, Err(String::from("denied")), None),
+            (false, Err(String::from("denied")), Some((0, false))),
+        ] {
+            let mut told = Vec::new();
+            let done = found(whole, entries, &mut |finding| told.push(finding));
+            let shown = match &told[..] {
+                [Finding::Trash { items, whole }] => Some((items.len(), *whole)),
+                _ => None,
+            };
+            assert_eq!((done.is_ok(), shown), (right.is_some(), right));
+        }
         DiskTrash.note(Path::new("/before/a"), Path::new("/nowhere/a"));
     }
 }

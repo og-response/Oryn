@@ -48,7 +48,8 @@ pub fn delete_path(full_path: &str, use_trash: bool, log_path: Option<&Path>) ->
             crate::trash_view::note_landed(&landed, path);
         }
         #[cfg(not(target_os = "macos"))]
-        trash::delete(cleaned).map_err(|e| anyhow::anyhow!(trash_failure(&name, path, &e)))?;
+        crate::trash_view::bin::delete(cleaned)
+            .map_err(|e| anyhow::anyhow!(trash_failure(&name, path, &e)))?;
         ensure_moved(&name, path)?;
     } else {
         if let Err(e) = path.symlink_metadata() {
@@ -112,7 +113,16 @@ fn trash_failure(name: &str, path: &Path, error: &trash::Error) -> String {
     trash_message(name, &reason)
 }
 
-#[cfg(target_os = "macos")]
+/// The tests have a Trash of their own.
+#[cfg(all(test, target_os = "macos"))]
+fn move_to_trash(path: &Path) -> Result<std::path::PathBuf, String> {
+    let name = path.file_name().unwrap_or_default();
+    let landed = crate::trash_view::root().join(name);
+    fs::rename(path, &landed).map_err(|e| e.to_string())?;
+    Ok(landed)
+}
+
+#[cfg(all(not(test), target_os = "macos"))]
 fn move_to_trash(path: &Path) -> Result<std::path::PathBuf, String> {
     use objc2_foundation::{NSFileManager, NSString, NSURL};
     let url = NSURL::fileURLWithPath(&NSString::from_str(&path.to_string_lossy()));

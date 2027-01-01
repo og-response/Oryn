@@ -15,6 +15,8 @@ use crate::services::fs_delete::delete_path;
 use crate::services::fs_rename::{entry_id, EntryId};
 use crate::services::fs_transfer::{copy, move_path, OverwritePolicy, TransferOut};
 use crate::set_date;
+#[cfg(not(target_os = "macos"))]
+use crate::trash_view::bin;
 use crate::ui::rename::{apply_plan_with, Mover, Planned};
 
 const LIMIT: usize = 200;
@@ -478,7 +480,7 @@ fn not_in_trash(path: &Path) -> String {
 #[cfg(not(target_os = "macos"))]
 fn find_in_trash(path: &Path, since: i64) -> Result<trash::TrashItem, String> {
     let wanted = resolved(path);
-    let items = trash::os_limited::list().map_err(|e| e.to_string())?;
+    let items = bin::list().map_err(|e| e.to_string())?;
     items
         .into_iter()
         .filter(|i| i.time_deleted >= since && same_path(&resolved(&i.original_path()), &wanted))
@@ -494,7 +496,7 @@ fn trash_present(path: &Path, since: i64) -> Result<(), String> {
 #[cfg(not(target_os = "macos"))]
 fn trash_restore(path: &Path, since: i64) -> Result<(), String> {
     let item = find_in_trash(path, since)?;
-    trash::os_limited::restore_all([item]).map_err(|e| e.to_string())
+    bin::restore_all([item]).map_err(|e| e.to_string())
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

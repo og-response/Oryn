@@ -1,10 +1,9 @@
 use std::ffi::OsStr;
 use std::path::PathBuf;
 
-use trash::os_limited;
 use trash::{TrashItem, TrashItemSize};
 
-use super::TrashEntry;
+use super::{bin, TrashEntry};
 
 #[cfg(windows)]
 fn path_of(id: &OsStr) -> Option<PathBuf> {
@@ -18,12 +17,12 @@ fn path_of(id: &OsStr) -> Option<PathBuf> {
     Some(trash.join("files").join(note.file_stem()?))
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, test))]
 pub fn unseen() -> Option<PathBuf> {
     None
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, test)))]
 pub fn unseen() -> Option<PathBuf> {
     let data = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from);
     let data = data.filter(|data| data.is_absolute());
@@ -36,7 +35,7 @@ pub fn unseen() -> Option<PathBuf> {
 fn entry_of(item: TrashItem) -> Option<TrashEntry> {
     let path = path_of(&item.id)?;
     path.symlink_metadata().ok()?;
-    let (size, is_dir) = os_limited::metadata(&item)
+    let (size, is_dir) = bin::metadata(&item)
         .ok()
         .map_or((None, false), |m| match m.size {
             TrashItemSize::Bytes(n) => (Some(n), false),
@@ -55,12 +54,12 @@ fn entry_of(item: TrashItem) -> Option<TrashEntry> {
 }
 
 pub fn list() -> Result<Vec<TrashEntry>, String> {
-    let items = os_limited::list().map_err(|e| e.to_string())?;
+    let items = bin::list().map_err(|e| e.to_string())?;
     Ok(items.into_iter().filter_map(entry_of).collect())
 }
 
 fn items_of(entries: &[TrashEntry]) -> Result<Vec<TrashItem>, String> {
-    let items = os_limited::list().map_err(|e| e.to_string())?;
+    let items = bin::list().map_err(|e| e.to_string())?;
     let found: Vec<_> = items
         .into_iter()
         .filter(|item| entries.iter().any(|e| e.id == item.id))
@@ -76,9 +75,9 @@ pub fn restore_as(entry: &TrashEntry, name: &str) -> Result<(), String> {
     if name != entry.name {
         items.iter_mut().for_each(|item| item.name = name.into());
     }
-    os_limited::restore_all(items).map_err(|e| e.to_string())
+    bin::restore_all(items).map_err(|e| e.to_string())
 }
 
 pub fn purge(entries: &[TrashEntry]) -> Result<(), String> {
-    os_limited::purge_all(items_of(entries)?).map_err(|e| e.to_string())
+    bin::purge_all(items_of(entries)?).map_err(|e| e.to_string())
 }

@@ -7,35 +7,62 @@ use super::*;
 
 static LOCK: Mutex<()> = Mutex::new(());
 
-#[cfg(target_os = "macos")]
+/// The Trash of one test, and the folder where Oryn notes what is in it. The other
+/// systems have `pretended.rs` for it.
 pub struct Locked {
     _guard: MutexGuard<'static, ()>,
+    #[cfg(target_os = "macos")]
+    pub trash: tempfile::TempDir,
+    #[cfg(target_os = "macos")]
+    pub data: tempfile::TempDir,
 }
 
 #[cfg(target_os = "macos")]
 impl Drop for Locked {
     fn drop(&mut self) {
-        super::mac::drop_recorded();
+        use_trash(None);
+        std::env::remove_var("ORYN_DATA_DIR");
     }
 }
 
-#[cfg(target_os = "macos")]
 pub fn lock() -> Locked {
-    static DATA: std::sync::OnceLock<tempfile::TempDir> = std::sync::OnceLock::new();
-    let guard = LOCK.lock();
-    let data = DATA.get_or_init(|| tempfile::tempdir().unwrap());
-    std::env::set_var("ORYN_DATA_DIR", data.path());
-    std::env::remove_var("ORYN_TRASH_DIR");
-    Locked { _guard: guard }
+    let own = Locked {
+        _guard: LOCK.lock(),
+        #[cfg(target_os = "macos")]
+        trash: tempfile::tempdir().unwrap(),
+        #[cfg(target_os = "macos")]
+        data: tempfile::tempdir().unwrap(),
+    };
+    #[cfg(target_os = "macos")]
+    {
+        use_trash(Some(own.trash.path()));
+        std::env::set_var("ORYN_DATA_DIR", own.data.path());
+    }
+    own
+}
+
+#[cfg(target_os = "macos")]
+thread_local! {
+    static TRASH: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Says which Trash this thread uses. A test that starts threads says it in each.
+#[cfg(target_os = "macos")]
+pub fn use_trash(trash: Option<&Path>) {
+    TRASH.set(trash.map(Path::to_path_buf));
+}
+
+/// Fails in a test that does not hold the lock, also while another one holds it.
+#[cfg(target_os = "macos")]
+pub fn trash_in_use() -> PathBuf {
+    TRASH
+        .with_borrow(Clone::clone)
+        .expect("a test that uses the Trash holds `trash_view::tests::lock`")
 }
 
 struct Sandbox {
-    _guard: MutexGuard<'static, ()>,
+    _own: Locked,
     _tmp: tempfile::TempDir,
-    #[cfg(target_os = "macos")]
-    _fake: tempfile::TempDir,
-    #[cfg(target_os = "macos")]
-    _data: tempfile::TempDir,
     dir: PathBuf,
 }
 
@@ -48,31 +75,20 @@ impl Drop for Sandbox {
 }
 
 fn sandbox() -> Sandbox {
-    let guard = LOCK.lock();
+    let own = lock();
     let tmp = tempfile::tempdir().unwrap();
     let dir = crate::undo::strip_verbatim(fs::canonicalize(tmp.path()).unwrap());
-    #[cfg(target_os = "macos")]
-    let (fake, data) = {
-        let (fake, data) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
-        std::env::set_var("ORYN_TRASH_DIR", fake.path());
-        std::env::set_var("ORYN_DATA_DIR", data.path());
-        (fake, data)
-    };
     set_scope(Some(&dir));
     Sandbox {
-        _guard: guard,
+        _own: own,
         _tmp: tmp,
-        #[cfg(target_os = "macos")]
-        _fake: fake,
-        #[cfg(target_os = "macos")]
-        _data: data,
         dir,
     }
 }
 
 fn put(path: &Path) {
     #[cfg(not(target_os = "macos"))]
-    trash::delete(path).unwrap();
+    bin::delete(path).unwrap();
     #[cfg(target_os = "macos")]
     {
         let mut name = path.file_name().unwrap().to_string_lossy().into_owned();

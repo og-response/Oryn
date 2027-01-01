@@ -19,6 +19,13 @@ use crate::host::{
 use crate::{Choice, Outcome, Phase, Running};
 use oryn_words::{later, number, tr, translated};
 
+/// A test never reaches the Trash of the user. It has one in its room, and fails
+/// without a room.
+#[cfg(test)]
+use super::tests::to_trash as trash;
+#[cfg(not(test))]
+use organza_files::trash;
+
 const HANDS: usize = 64;
 const ROWS: usize = 100;
 const PARTING: Duration = Duration::from_secs(3);
@@ -59,7 +66,7 @@ impl Worker {
             roster: Mutex::default(),
             board: Board::new(tell),
             answers: Arc::new(Mutex::new(heard)),
-            trash: organza_files::trash,
+            trash,
             past: Arc::default(),
             notes: notes.map(Notes::new),
             tools,

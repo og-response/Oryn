@@ -42,6 +42,7 @@ See [README.md](README.md#run-from-source) for the Linux system libraries.
   - `crates/oryn-words` holds the languages of the window.
 - Run slow work off the UI thread (see `Outbox::start` in `crates/oryn-ui/src/host/browser.rs`).
 - Give every interactive element a role and an accessible label.
+- A test never touches the Trash of the user. In the unit tests of `oryn-core` and `oryn-ui` what goes to the Trash goes to a temporary folder instead. On macOS a test in `oryn-core` asks for that folder with `trash_view::tests::lock`.
 
 ### Texts and languages
 
