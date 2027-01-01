@@ -1,6 +1,5 @@
 use std::fs::File;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -8,8 +7,6 @@ use oryn_core::update::{
     Fetch, LATEST_URL, Plan, Platform, RELEASE_KEY, Release, Updater, parse_latest, plan,
 };
 use oryn_words::tr;
-use rustls::crypto::{CryptoProvider, ring};
-use ureq::tls::TlsConfig;
 
 const USER_AGENT: &str = concat!("Oryn/", env!("CARGO_PKG_VERSION"));
 const MAX_DOWNLOAD: u64 = 512 * 1024 * 1024;
@@ -68,11 +65,6 @@ impl UpdateSource for GitHubUpdates {
     }
 }
 
-#[allow(deprecated)]
-fn ring_provider() -> Arc<CryptoProvider> {
-    Arc::new(ring::default_provider())
-}
-
 struct GitHub {
     api: ureq::Agent,
     downloads: ureq::Agent,
@@ -80,16 +72,11 @@ struct GitHub {
 
 impl GitHub {
     fn new() -> Self {
-        let tls = TlsConfig::builder()
-            .unversioned_rustls_crypto_provider(ring_provider())
-            .build();
         let api = ureq::Agent::config_builder()
-            .tls_config(tls.clone())
             .timeout_global(Some(Duration::from_secs(10)))
             .build()
             .into();
         let downloads = ureq::Agent::config_builder()
-            .tls_config(tls)
             .timeout_connect(Some(Duration::from_secs(15)))
             .timeout_per_read(Some(Duration::from_secs(30)))
             .build()
@@ -144,6 +131,8 @@ impl Fetch for GitHub {
 mod tests {
     use super::{Fetch, GitHub, GitHubUpdates, UpdateSource};
     use oryn_core::update::{Arch, Asset, Os, Plan, Platform, Release};
+    use rustls::NamedGroup;
+    use rustls::server::Acceptor;
     use std::io::{BufRead, BufReader, Write};
     use std::net::TcpListener;
     use std::path::PathBuf;
@@ -208,11 +197,26 @@ MCowBQYDK2VwAyEAdQgQ0aj1DhQERFRrdBtkAsoV2jUW4/63qW9ackbEd68=
     }
 
     #[test]
-    fn both_connections_to_github_can_speak_https() {
+    fn both_connections_to_github_ask_for_the_hybrid_key_exchange_first() {
         let github = GitHub::new();
         for agent in [&github.api, &github.downloads] {
-            let tls = agent.config().tls_config();
-            assert!(tls.unversioned_rustls_crypto_provider().is_some());
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("https://{}/", listener.local_addr().unwrap());
+            let server = thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut acceptor = Acceptor::default();
+                let accepted = loop {
+                    acceptor.read_tls(&mut stream).unwrap();
+                    if let Some(accepted) = acceptor.accept().unwrap() {
+                        break accepted;
+                    }
+                };
+                accepted.client_hello().named_groups().unwrap().to_vec()
+            });
+            assert!(agent.get(&url).call().is_err());
+            let groups = server.join().unwrap();
+            assert_eq!(groups[0], NamedGroup::X25519MLKEM768);
+            assert!(groups.contains(&NamedGroup::X25519), "{groups:?}");
         }
     }
 

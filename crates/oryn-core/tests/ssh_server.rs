@@ -487,3 +487,74 @@ fn a_transfer_whose_answer_is_late_fails_and_so_does_all_after_it() {
         assert!(next.contains("closed the connection"), "{next}");
     }
 }
+
+const HYBRID: &str = "mlkem768x25519-sha256";
+
+fn offered_key_exchanges() -> Vec<String> {
+    let root = tempfile::tempdir().unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let profile = RemoteProfile {
+        host: "127.0.0.1".into(),
+        port: listener.local_addr().unwrap().port(),
+        ..RemoteProfile::default()
+    };
+    let server = std::thread::spawn(move || {
+        let (mut client, _) = listener.accept().unwrap();
+        client.write_all(b"SSH-2.0-test\r\n").unwrap();
+        let mut byte = [0];
+        while byte != *b"\n" {
+            client.read_exact(&mut byte).unwrap();
+        }
+        let mut head = [0; 26];
+        client.read_exact(&mut head).unwrap();
+        assert_eq!(head[5], 20, "the first message lists the algorithms");
+        let length = u32::from_be_bytes(head[22..].try_into().unwrap());
+        let mut names = vec![0; length as usize];
+        client.read_exact(&mut names).unwrap();
+        String::from_utf8(names).unwrap()
+    });
+    assert!(connect(&profile, root.path()).is_err());
+    let names = server.join().unwrap();
+    names.split(',').map(str::to_string).collect()
+}
+
+#[test]
+fn the_hybrid_key_exchange_is_asked_for_first() {
+    let offered = offered_key_exchanges();
+    assert_eq!(offered[0], HYBRID);
+    for older in ["curve25519-sha256", "diffie-hellman-group14-sha256"] {
+        assert!(offered.iter().any(|name| name == older), "{offered:?}");
+    }
+}
+
+#[test]
+fn servers_with_and_without_the_hybrid_key_exchange_are_reached() {
+    let root = tempfile::tempdir().unwrap();
+    let Some((sshd, profile)) = start_sshd(root.path()) else {
+        return;
+    };
+    drop(sshd);
+    let known = std::process::Command::new("ssh")
+        .args(["-Q", "kex"])
+        .output()
+        .unwrap();
+    let known = String::from_utf8(known.stdout).unwrap();
+    for name in [
+        HYBRID,
+        "curve25519-sha256",
+        "ecdh-sha2-nistp256",
+        "diffie-hellman-group14-sha256",
+    ] {
+        if !known.lines().any(|line| line == name) {
+            eprintln!("skipped: the server on this machine has no {name}");
+            continue;
+        }
+        let only = format!("KexAlgorithms {name}");
+        let host = root.path().join("host");
+        let Some(_sshd) = serve_with(root.path(), profile.port, &[&host], &only) else {
+            return;
+        };
+        let session = connect(&profile, root.path()).unwrap();
+        assert!(session.read_dir(root.path()).is_ok(), "{name}");
+    }
+}

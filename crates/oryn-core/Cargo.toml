@@ -15,6 +15,7 @@ test-support = ["dep:async-trait", "dep:libunftp", "dep:rcgen", "dep:tokio", "de
 [dependencies]
 oryn-words = { path = "../oryn-words" }
 anyhow.workspace = true
+aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm"] }
 base64 = "0.23"
 blake3 = "1"
 cap-std = "4.0.3"
@@ -29,17 +30,16 @@ libc = "0.2"
 notify = "8"
 parking_lot = "0.12"
 regex = "1"
-ring = "0.17"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 sha1 = "0.11"
 sha2 = "0.11"
-ssh2 = "0.9"
-suppaftp = { version = "13.1", features = ["rustls-ring"] }
+ssh2 = { version = "0.9", features = ["openssl-on-win32", "vendored-openssl"] }
+suppaftp = { version = "13.1", features = ["rustls-aws-lc-rs"] }
 webpki-roots = "1"
 async-trait = { version = "0.1", optional = true }
-libunftp = { version = "0.26", default-features = false, features = ["ring"], optional = true }
-rcgen = { version = "0.14", optional = true }
+libunftp = { version = "0.26", default-features = false, features = ["aws_lc_rs"], optional = true }
+rcgen = { version = "0.14", default-features = false, features = ["aws_lc_rs", "pem"], optional = true }
 tokio = { version = "1", features = ["rt-multi-thread", "net"], optional = true }
 unftp-core = { version = "0.1", optional = true }
 unftp-sbe-fs = { version = "0.4", optional = true }
@@ -78,7 +78,6 @@ xattr = "1"
 windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_NetworkManagement_WNet", "Win32_Storage_FileSystem", "Win32_Security", "Win32_System_Com", "Win32_System_DataExchange", "Win32_System_Diagnostics_Debug", "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_JobObjects", "Win32_System_Memory", "Win32_System_Ole", "Win32_System_Registry", "Win32_System_RestartManager", "Win32_System_Threading", "Win32_UI_Shell"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-ssh2 = { version = "0.9", features = ["vendored-openssl"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSError", "NSFileManager", "NSString", "NSURL"] }
 
 [dev-dependencies]
