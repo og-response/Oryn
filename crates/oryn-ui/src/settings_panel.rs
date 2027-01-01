@@ -66,6 +66,9 @@ const CHECK_COPIES_ABOUT: &str = later!(
     A copy that differs is removed."
 );
 
+const START: &str = later!("Start in the home folder");
+const START_ABOUT: &str = later!("When it is off, Oryn opens the folder that you were in last.");
+
 const LIMIT: &str = later!("Copy speed");
 const LIMIT_ABOUT: &str =
     later!("For all copies to another disk or a server together, so that others can use it too.");
@@ -353,6 +356,7 @@ impl SettingsPanel {
                 self.switch(kit, Turn::FolderSizes, FOLDER_SIZES, FOLDER_SIZES_ABOUT),
                 self.switch(kit, Turn::CheckCopies, CHECK_COPIES, CHECK_COPIES_ABOUT),
                 option(kit, translated(LIMIT), translated(LIMIT_ABOUT)).child(self.limit.el()),
+                self.switch(kit, Turn::StartAtHome, START, START_ABOUT),
             ],
             Section::Bars => {
                 let groups = SideGroup::ALL;

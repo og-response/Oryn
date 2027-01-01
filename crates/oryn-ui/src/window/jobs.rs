@@ -329,6 +329,7 @@ impl Window {
                     files,
                     moves: false,
                     to,
+                    checks: None,
                 }
             }
             Message::Rename => return self.rename_selected(ui),
@@ -748,7 +749,13 @@ impl Window {
         let open = self.pane.open();
         let own = (open.chosen().next()).map_or(open.path(), |entry| open.parent(entry));
         let start = self.beside_folder().unwrap_or(own).into();
-        let dialog = SendDialog::open(ui, &self.parts.kit, open.selected(), moves, start);
+        let dialog = SendDialog::open(
+            ui,
+            &self.parts.kit,
+            (open.selected(), moves),
+            start,
+            self.settings.check_copies,
+        );
         self.jobs.dialog = Some(Dialog::Send(dialog));
     }
 
@@ -807,6 +814,7 @@ impl Window {
             (Some(Dialog::Save(dialog)), Message::Retype) => dialog.show(ui, None),
             (Some(Dialog::Search(dialog)), Message::Retype) => dialog.show(ui, None),
             (Some(Dialog::Search(dialog)), Message::Flip(flag)) => dialog.flip(ui, flag),
+            (Some(Dialog::Send(dialog)), Message::CheckCopy) => dialog.turn_check(ui),
             (Some(Dialog::Send(dialog)), Message::Browse) => {
                 self.jobs.ticket += 1;
                 let work = dialog.browse(ui, self.jobs.ticket);

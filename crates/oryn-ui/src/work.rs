@@ -179,6 +179,7 @@ pub enum Work {
         files: Selected,
         moves: bool,
         to: PathBuf,
+        checks: Option<bool>,
     },
     /// Make a folder.
     NewFolder {
@@ -463,6 +464,7 @@ pub struct Again {
     pub files: Vec<PathBuf>,
     pub to: PathBuf,
     pub moves: bool,
+    pub checks: Option<bool>,
 }
 
 /// Files that something could not be done with.

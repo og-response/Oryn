@@ -78,6 +78,7 @@ impl Room {
             files: self.paths(files),
             to: self.at(to),
             moves,
+            checks: None,
         }
     }
 }
@@ -247,6 +248,7 @@ pub fn to_trash(path: &Path) -> io::Result<PathBuf> {
 pub(super) fn desk(choices: Option<Vec<Choice>>) -> (Desk, Receiver<News>) {
     let ((news, told), (answer, answers)) = (channel(), channel());
     let desk = Desk {
+        asked_checks: None,
         tell: Box::new(move |said| {
             if matches!(said, News::Ask(_)) {
                 answer.send(choices.clone()).expect("the desk listens");
@@ -1168,14 +1170,39 @@ fn a_copy_that_is_not_the_same_goes_and_can_be_tried_again() {
         files: room.paths(&["b", "f"]),
         to: room.at("to"),
         moves: false,
+        checks: None,
     };
     assert_eq!(outcome.again, Some(again.clone()));
 
     let (desk, _told) = checks(&[]);
-    let Again { files, to, moves } = again;
-    let outcome = desk.work(Task::Put { files, to, moves });
+    let Again {
+        files, to, moves, ..
+    } = again;
+    let outcome = desk.work(Task::Put {
+        files,
+        to,
+        moves,
+        checks: None,
+    });
     assert_eq!((outcome.troubles.count, outcome.again), (0, None));
     assert!(room.at("to/b/d/e").exists());
+}
+
+#[test]
+fn what_was_chosen_for_one_copy_counts_more_than_the_settings() {
+    for chosen in [true, false] {
+        let room = Room::new(&["a", "to/"]);
+        let (desk, _told) = checks(&["a"]);
+        desk.ways.checks.store(!chosen, Ordering::Release);
+        let desk = Desk {
+            asked_checks: Some(chosen),
+            ..desk
+        };
+        let outcome = desk.work(room.put(&["a"], "to", false));
+        assert_eq!(room.at("to/a").exists(), !chosen);
+        let again = outcome.again.map(|again| again.checks);
+        assert_eq!(again, chosen.then_some(Some(true)));
+    }
 }
 
 #[test]
@@ -1236,6 +1263,7 @@ fn a_move_to_another_disk_is_checked_before_the_original_goes() {
         files: room.paths(&["a", "b", "bad"]),
         to: other.clone(),
         moves: true,
+        checks: None,
     };
     let outcome = desk.work(task);
     assert_eq!(outcome.troubles.count, 1, "{}", outcome.words);

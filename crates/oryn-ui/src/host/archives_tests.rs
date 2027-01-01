@@ -207,7 +207,12 @@ fn packed(room: &Room, names: &[&str]) -> Vec<PathBuf> {
 
 fn put(files: Vec<PathBuf>, room: &Room, moves: bool) -> Task {
     let to = room.0.join("out");
-    Task::Put { files, to, moves }
+    Task::Put {
+        files,
+        to,
+        moves,
+        checks: None,
+    }
 }
 
 fn names_of(folder: &Path) -> Vec<String> {

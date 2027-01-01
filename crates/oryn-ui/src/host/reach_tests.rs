@@ -10,6 +10,7 @@ fn put(files: &[&str], to: &str, moves: bool) -> Task {
         files: paths(files),
         to: to.into(),
         moves,
+        checks: None,
     }
 }
 
