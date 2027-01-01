@@ -1295,13 +1295,14 @@ fn the_view_panel_and_the_menu_say_what_their_pane_does_with_hidden_files() {
     assert_eq!(hidden(&stage), [false, false]);
 
     stage.open_view_panel();
-    stage.click("Show");
-    assert_eq!(stage.button("Show").value, AccessValue::Toggled(true));
+    stage.click("Hidden files");
+    let shown = |stage: &Stage| stage.button("Hidden files").value;
+    assert_eq!(shown(&stage), AccessValue::Toggled(true));
     stage.key("escape");
     assert_eq!(hidden(&stage), [false, true]);
     stage.key("tab");
     stage.open_view_panel();
-    assert_eq!(stage.button("Hide").value, AccessValue::Toggled(true));
+    assert_eq!(shown(&stage), AccessValue::Toggled(false));
 }
 
 #[test]

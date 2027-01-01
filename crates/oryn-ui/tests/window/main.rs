@@ -9,6 +9,7 @@ mod drag;
 mod drives;
 mod edit;
 mod files;
+mod folder_views;
 mod folders;
 mod git;
 mod groups;

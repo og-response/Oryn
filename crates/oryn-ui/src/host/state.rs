@@ -2,7 +2,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::{FileView, Mode, OtherPane, RowHeight, View, Window};
+use crate::{FileView, FolderViews, Look, Mode, OtherPane, RowHeight, View, Window};
 use organza_files::{Sort, SortKey};
 
 const MODES: [(&str, Mode); 3] = [
@@ -31,6 +31,7 @@ pub struct State {
     pub files: FileView,
     pub folder: Option<PathBuf>,
     pub other: Option<OtherPane>,
+    pub own: FolderViews,
 }
 
 impl State {
@@ -41,6 +42,7 @@ impl State {
             files: window.file_view(),
             folder: window.path().map(PathBuf::from),
             other: window.other(),
+            own: window.folder_views(),
         }
     }
 
@@ -61,6 +63,7 @@ impl State {
     fn read(text: &str) -> State {
         let mut state = State::default();
         let (mut other, mut shown) = (OtherPane::default(), None);
+        let mut own = Vec::new();
         for (name, value) in text.split('\n').filter_map(|line| line.split_once('=')) {
             if let Some(name) = name.strip_prefix(OTHER) {
                 match name {
@@ -75,9 +78,11 @@ impl State {
                 "sidebar" => read(value, &mut state.view.sidebar),
                 "details" => read(value, &mut state.view.details),
                 "folder" => state.folder = Some(value.into()),
+                "own" => own.extend(read_look(value)),
                 name => read_files(name, value, &mut state.files),
             }
         }
+        state.own = FolderViews::new(own);
         state.other = shown.map(|shown| OtherPane { shown, ..other });
         state
     }
@@ -95,8 +100,30 @@ impl State {
             text += &write_files(OTHER, &other.files);
             text += &write_folder(OTHER, other.folder.as_deref());
         }
+        let own = self.own.all();
+        text.extend(own.iter().filter_map(|(path, look)| write_look(path, look)));
         text
     }
+}
+
+fn read_look(line: &str) -> Option<(PathBuf, Look)> {
+    let mut parts = line.splitn(6, ' ');
+    let mut view = FileView::default();
+    for name in ["mode", "row", "sort", "descending", "icon"] {
+        read_files(name, parts.next()?, &mut view);
+    }
+    let path = parts.next().filter(|path| !path.is_empty())?;
+    Some((path.into(), Look::of(&view)))
+}
+
+fn write_look(path: &Path, look: &Look) -> Option<String> {
+    let path = path.to_str().filter(|path| !path.contains('\n'))?;
+    let (mode, row) = (word(&MODES, look.mode), word(&ROWS, look.row));
+    let Sort { key, descending } = look.sort;
+    let (key, icon) = (word(&KEYS, key), look.icon);
+    Some(format!(
+        "own={mode} {row} {key} {descending} {icon} {path}\n"
+    ))
 }
 
 /// Reads one of the lines of [`write_files`].
@@ -186,7 +213,10 @@ mod tests {
             files,
             folder,
             other: None,
+            own: FolderViews::default(),
         };
+        state.own.set("/tmp/a = b/Ёлка\r", Look::of(&files));
+        state.own.set("/", Look::of(&FileView::default()));
         assert_eq!(State::read(&state.write()), state);
         for (shown, right) in [(true, false), (false, true)] {
             state.other = Some(OtherPane {
@@ -231,6 +261,13 @@ mod tests {
         // What an old one does not know comes after, under names it passes over.
         let new = text.strip_prefix(old).expect("the lines of before");
         assert!(new.lines().all(|line| line.starts_with(OTHER)));
+    }
+
+    #[test]
+    fn a_look_that_is_broken_is_left_out() {
+        for line in ["own=", "own=list", "own=list compact name true 80 "] {
+            assert_eq!(State::read(line), State::default(), "{line}");
+        }
     }
 
     #[test]

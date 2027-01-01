@@ -73,13 +73,13 @@ fn the_panel_and_the_menu_show_whether_hidden_files_are_shown() {
         stage.click_at(item.bounds.center());
     };
     stage.open_view_panel();
-    assert_eq!(stage.button("Hide").value, AccessValue::Toggled(true));
-    stage.click("Show");
-    stage.click("Show");
-    assert_eq!(stage.button("Show").value, AccessValue::Toggled(true));
+    let hidden = |stage: &Stage| stage.button("Hidden files").value;
+    assert_eq!(hidden(&stage), AccessValue::Toggled(false));
+    stage.click("Hidden files");
+    assert_eq!(hidden(&stage), AccessValue::Toggled(true));
     assert!(stage.window.file_view().hidden);
     press_hidden_key(&mut stage);
-    assert_eq!(stage.button("Hide").value, AccessValue::Toggled(true));
+    assert_eq!(hidden(&stage), AccessValue::Toggled(false));
     stage.key("escape");
     menu(&mut stage, "Show hidden files");
     assert!(stage.window.file_view().hidden);

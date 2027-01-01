@@ -1532,6 +1532,10 @@ msgid "Show or hide the buttons for types"
 msgstr "Показать или скрыть кнопки типов"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Keep a view for this folder, or go back to that of all folders"
+msgstr "Свой вид для этой папки или общий для всех папок"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "New tab"
 msgstr "Новая вкладка"
 
@@ -3544,8 +3548,12 @@ msgid "Date"
 msgstr "Дата"
 
 #: crates/oryn-ui/src/panels.rs
-msgid "Hide"
-msgstr "Скрыть"
+msgid "All folders"
+msgstr "Всех папок"
+
+#: crates/oryn-ui/src/panels.rs
+msgid "This folder"
+msgstr "Этой папки"
 
 #: crates/oryn-ui/src/panels.rs
 msgid "Icon size"
@@ -3560,16 +3568,20 @@ msgid "Sort by"
 msgstr "Сортировка"
 
 #: crates/oryn-ui/src/panels.rs
+msgid "View for"
+msgstr "Вид для"
+
+#: crates/oryn-ui/src/panels.rs
+msgid "View"
+msgstr "Вид"
+
+#: crates/oryn-ui/src/panels.rs
 msgid "Hidden files"
 msgstr "Скрытые файлы"
 
 #: crates/oryn-ui/src/panels.rs
 msgid "Buttons for types"
 msgstr "Кнопки типов"
-
-#: crates/oryn-ui/src/panels.rs
-msgid "View"
-msgstr "Вид"
 
 #: crates/oryn-ui/src/parts.rs
 msgid "Type a size such as 700 MB."

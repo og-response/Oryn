@@ -11,6 +11,7 @@ use super::{has_picture, picture_request, pixels};
 use crate::details;
 use crate::files::{Files, Stand};
 use crate::folder::{Arrival, Folder, Moves, Open, Place, Tab, Travel};
+use crate::folder_views::{FolderViews, Look};
 use crate::group::{Group, Groups};
 use crate::message::Step;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
@@ -27,6 +28,8 @@ pub(super) struct Pane {
     pub closed: ClosedTabs,
     pub files: Files,
     pub view: FileView,
+    common: FileView,
+    views: FolderViews,
     /// Whether it is on the screen. While it is not, the tab in front keeps
     /// how far it is scrolled, as the tabs behind do.
     pub shown: bool,
@@ -49,16 +52,19 @@ pub(super) enum Pick {
 
 impl Pane {
     /// A pane that is not on the screen yet.
-    pub fn new(files: Files, view: FileView) -> Pane {
+    pub fn new(files: Files, view: FileView, views: FolderViews) -> Pane {
+        let view = FileView {
+            icon: view.icon.clamp(ICON.0, ICON.1),
+            ..view
+        };
         Pane {
             tabs: vec![Tab::default()],
             current: 0,
             closed: ClosedTabs::default(),
             files,
-            view: FileView {
-                icon: view.icon.clamp(ICON.0, ICON.1),
-                ..view
-            },
+            view,
+            common: view,
+            views,
             shown: false,
             columns: Columns::default(),
             thumbs: Pictures::default(),
@@ -71,6 +77,68 @@ impl Pane {
 
     pub fn tab_mut(&mut self) -> &mut Tab {
         &mut self.tabs[self.current]
+    }
+
+    pub fn share_views(&mut self, views: FolderViews) {
+        self.views = views;
+    }
+
+    pub fn common_view(&self) -> FileView {
+        self.common
+    }
+
+    fn view_at(&self, path: &str) -> FileView {
+        let own = self.views.of(path).filter(|_| !path.is_empty());
+        own.map_or(self.common, |look| {
+            let view = look.on(self.common);
+            FileView {
+                icon: view.icon.clamp(ICON.0, ICON.1),
+                ..view
+            }
+        })
+    }
+
+    pub fn has_own_view(&self) -> bool {
+        self.views.of(self.open().path()).is_some()
+    }
+
+    fn keep_view(&mut self) {
+        let path = self.tabs[self.current].open.path();
+        let look = match self.views.of(path) {
+            Some(_) => {
+                self.views.set(path, Look::of(&self.view));
+                Look::of(&self.common)
+            }
+            None => Look::of(&self.view),
+        };
+        self.common = look.on(self.view);
+    }
+
+    pub fn own_view(&mut self, ui: &mut Ui, own: bool) {
+        let path = self.tabs[self.current].open.path();
+        if own {
+            self.views.set(path, Look::of(&self.view));
+            return;
+        }
+        self.views.forget(path);
+        self.take_view(ui);
+        let arrangement = self.view.arrangement();
+        let open = &mut self.tabs[self.current].open;
+        if open.arrange(arrangement) {
+            self.files.tiles.refill(ui, open);
+        }
+        self.reveal(ui, self.single());
+    }
+
+    fn take_view(&mut self, ui: &mut Ui) {
+        let view = self.view_at(self.open().path());
+        if view != self.view {
+            self.view = view;
+            self.files.restyle(ui, &self.view);
+            self.restyle_columns(ui);
+            self.size_pictures(ui);
+            self.thumbs.clear(ui);
+        }
     }
 
     /// The folder in front.
@@ -105,13 +173,15 @@ impl Pane {
             self.show_hidden(ui, true);
         }
         let in_view = self.shown && index == self.current;
+        let path = folder.as_ref().ok().and_then(|folder| folder.trail.last());
+        let view = self.view_at(path.map_or("", |crumb| &crumb.path));
         let tab = &mut self.tabs[index];
         let offset = if in_view {
             self.files.tiles.offset(ui)
         } else {
             tab.open.offset
         };
-        let mut arrival = tab.arrive(folder, self.view.arrangement(), offset)?;
+        let mut arrival = tab.arrive(folder, view.arrangement(), offset)?;
         let left = arrival.left.take();
         if in_view {
             self.columns.leave(left);
@@ -237,7 +307,7 @@ impl Pane {
 
     /// How the tab in front was left, with its files as this pane shows them.
     pub fn come_back(&mut self) -> Arrival {
-        let arrangement = self.view.arrangement();
+        let arrangement = self.view_at(self.open().path()).arrangement();
         let open = self.open_mut();
         open.arrange(arrangement);
         // Results that came meanwhile have moved it.
@@ -280,6 +350,7 @@ impl Pane {
 
     /// Shows the folder that came to the front.
     pub fn show_folder(&mut self, ui: &mut Ui, arrival: Arrival) {
+        self.take_view(ui);
         let places = !self.open().is_folder();
         self.files.show_places(ui, &self.view, places);
         self.files.show_groups(ui, &self.view, self.open().groups);
@@ -300,6 +371,7 @@ impl Pane {
             self.thumbs.clear(ui);
         }
         self.view = view;
+        self.keep_view();
         self.files.restyle(ui, &self.view);
         self.restyle_columns(ui);
         self.columns.tell_again();
@@ -317,6 +389,7 @@ impl Pane {
     /// Sorts by a column, or turns the sort round.
     pub fn sort(&mut self, ui: &mut Ui, key: SortKey) {
         self.view.sort = sort_clicked(self.view.sort, key);
+        self.keep_view();
         let open = &mut self.tabs[self.current].open;
         open.arrange(self.view.arrangement());
         self.files.show_titles(ui, &self.view);
@@ -329,6 +402,7 @@ impl Pane {
             return;
         }
         self.view.folders = folders;
+        self.keep_view();
         let open = &mut self.tabs[self.current].open;
         if open.arrange(self.view.arrangement()) {
             self.files.tiles.refill(ui, open);
@@ -339,6 +413,7 @@ impl Pane {
     /// Shows the files that the system hides, or leaves them out.
     pub fn show_hidden(&mut self, ui: &mut Ui, hidden: bool) {
         self.view.hidden = hidden;
+        self.keep_view();
         let seen = self.cursor_in_view(ui);
         let open = &mut self.tabs[self.current].open;
         open.arrange(self.view.arrangement());
@@ -361,6 +436,7 @@ impl Pane {
 
     pub fn show_groups(&mut self, ui: &mut Ui, shown: bool) {
         self.view.groups = shown;
+        self.keep_view();
         if !shown {
             for (index, tab) in self.tabs.iter_mut().enumerate() {
                 if tab.open.leave_only(Groups::default()) && index == self.current {

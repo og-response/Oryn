@@ -103,11 +103,7 @@ fn a_new_file_keeps_to_the_types_and_another_folder_starts_with_all() {
 fn the_view_panel_has_the_choice() {
     let mut stage = stage(Mode::List);
     stage.open_view_panel();
-    let choice = stage.node(Role::Group, "Buttons for types").unwrap();
-    stage.click_at(organza::Point {
-        x: choice.bounds.x + choice.bounds.w - 12.,
-        y: choice.bounds.y + choice.bounds.h / 2.,
-    });
+    stage.click("Buttons for types");
     stage.settle();
     assert!(stage.window.file_view().groups);
 }

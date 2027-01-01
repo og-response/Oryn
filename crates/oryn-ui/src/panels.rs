@@ -18,7 +18,10 @@ const SORTS: [(&str, SortKey); 3] = [
     (later!("Size"), SortKey::Size),
 ];
 
-const HIDDEN: [(&str, bool); 2] = [(later!("Hide"), false), (later!("Show"), true)];
+const OWN: [(&str, bool); 2] = [
+    (later!("All folders"), false),
+    (later!("This folder"), true),
+];
 
 /// The View panel: the views, and the options of the one that is on.
 pub(crate) struct ViewPanel {
@@ -28,8 +31,9 @@ pub(crate) struct ViewPanel {
     views: [(Slot, Slot); VIEWS.len()],
     sorts: Segments,
     rows: Segments,
-    hidden: Segments,
-    groups: Segments,
+    shown: Segments,
+    own: Segments,
+    whose: Slot,
     size: Slot,
     /// The line of options of the list and that of the grid.
     list: Slot,
@@ -47,8 +51,7 @@ impl ViewPanel {
         view: &FileView,
     ) -> ViewPanel {
         let (sorts, rows, size) = (Segments::new(3), Segments::new(3), Slot::default());
-        let hidden = Segments::new(HIDDEN.len());
-        let groups = Segments::new(HIDDEN.len());
+        let (shown, own, whose) = (Segments::new(2), Segments::new(OWN.len()), Slot::default());
         let (list, grid) = (Slot::default(), Slot::default());
         let views: [(Slot, Slot); VIEWS.len()] = Default::default();
         let tiles = VIEWS
@@ -80,22 +83,25 @@ impl ViewPanel {
             ))
             .child(option(
                 kit,
-                tr!("Hidden files"),
-                hidden.el(
+                tr!("Show"),
+                shown.el(
                     kit,
-                    tr!("Hidden files"),
-                    HIDDEN.map(|(_, on)| Message::ShowHidden(on)),
+                    tr!("Show"),
+                    [Message::ToggleHidden, Message::ToggleGroups],
                 ),
             ))
-            .child(option(
-                kit,
-                tr!("Buttons for types"),
-                groups.el(
+            .child(
+                option(
                     kit,
-                    tr!("Buttons for types"),
-                    HIDDEN.map(|(_, on)| Message::ShowGroups(on)),
-                ),
-            ));
+                    tr!("View for"),
+                    own.el(
+                        kit,
+                        tr!("View for"),
+                        OWN.map(|(_, own)| Message::OwnView(own)),
+                    ),
+                )
+                .slot(&whose),
+            );
         let el = kit
             .panel(tr!("View"), 14.)
             .role(Role::Dialog)
@@ -118,24 +124,23 @@ impl ViewPanel {
             ..Default::default()
         };
         let node = ui.open_overlay(el, overlay);
-        let panel = ViewPanel {
+        ViewPanel {
             kit: kit.clone(),
             node,
             views,
             sorts,
             rows,
-            hidden,
-            groups,
+            shown,
+            own,
+            whose,
             size,
             list,
             grid,
-        };
-        panel.show(ui, view);
-        panel
+        }
     }
 
     /// Shows the view and the options as they are now.
-    pub fn show(&self, ui: &mut Ui, view: &FileView) {
+    pub fn show(&self, ui: &mut Ui, view: &FileView, own: Option<bool>) {
         for (info, slots) in VIEWS.iter().zip(&self.views) {
             self.mark(ui, slots, info.mode == view.mode);
         }
@@ -146,11 +151,15 @@ impl ViewPanel {
             .iter()
             .map(|&row| (row.label().into(), row == view.row));
         self.rows.show(ui, &self.kit, rows);
-        for (segments, shown) in [(&self.hidden, view.hidden), (&self.groups, view.groups)] {
-            let choices = HIDDEN.iter();
-            let choices = choices.map(|&(label, on)| (translated(label).into(), on == shown));
-            segments.show(ui, &self.kit, choices);
-        }
+        let shown = [
+            (tr!("Hidden files").into(), view.hidden),
+            (tr!("Buttons for types").into(), view.groups),
+        ];
+        self.shown.show(ui, &self.kit, shown);
+        show(ui, at(&self.whose), Display::Flex, own.is_some());
+        let whose = OWN.iter();
+        let whose = whose.map(|&(label, on)| (translated(label).into(), Some(on) == own));
+        self.own.show(ui, &self.kit, whose);
         let sorts = SORTS.iter().map(|&(label, key)| {
             let on = view.sort.key == key;
             (

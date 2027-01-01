@@ -35,6 +35,7 @@ use crate::carry::Marks;
 use crate::details::{self, Details};
 use crate::files::{Files, Stand};
 use crate::folder::{Arrival, Folder, Open, Place, Seek, Tab, Travel};
+use crate::folder_views::FolderViews;
 use crate::header::{Header, Look};
 use crate::icons::Icons;
 use crate::kind::{archive_stem, is_app, is_picture};
@@ -135,6 +136,7 @@ pub struct Window {
     inbox: Inbox,
     places: Vec<PlaceGroup>,
     shelf: Shelf,
+    views: FolderViews,
     tags: Tags,
     view: View,
     parts: Parts,
@@ -380,12 +382,14 @@ impl Window {
             Keymap::default(),
             Captions::new(bar, ui.window_maximized()),
         );
+        let views = FolderViews::default();
         let settings = Settings::default();
         let beside = Beside::new(&view, &settings, false, ui.viewport());
         let mut drawer = Drawer::default();
         let parts = Parts::mount(ui, kit, &places, &beside, &mut drawer);
         let mut window = Window {
-            pane: Pane::new(parts.mount_files(ui, 0), files),
+            pane: Pane::new(parts.mount_files(ui, 0), files, views.clone()),
+            views,
             other: None,
             two: false,
             right: false,
@@ -433,7 +437,18 @@ impl Window {
     }
 
     pub fn file_view(&self) -> FileView {
-        self.pane.view
+        self.pane.common_view()
+    }
+
+    pub fn folder_views(&self) -> FolderViews {
+        self.views.clone()
+    }
+
+    pub fn set_folder_views(&mut self, views: FolderViews) {
+        for pane in self.panes_mut() {
+            pane.share_views(views.clone());
+        }
+        self.views = views;
     }
 
     pub fn other(&self) -> Option<OtherPane> {
@@ -441,7 +456,7 @@ impl Window {
         Some(OtherPane {
             shown: self.two,
             right: !self.right,
-            files: other.view,
+            files: other.common_view(),
             folder: other.tab().path().map(Into::into),
         })
     }
@@ -892,7 +907,7 @@ impl Window {
             return self.show_status(ui);
         }
         if self.other.is_none() {
-            self.add_pane(ui, self.pane.view, path);
+            self.add_pane(ui, self.pane.common_view(), path);
         }
         self.two = !self.two;
         self.show_beside(ui);
@@ -900,7 +915,7 @@ impl Window {
 
     fn add_pane(&mut self, ui: &mut Ui, view: FileView, path: String) {
         let files = self.parts.mount_files(ui, usize::from(!self.right));
-        let mut pane = Pane::new(files, view);
+        let mut pane = Pane::new(files, view, self.views.clone());
         pane.files.restyle(ui, &pane.view);
         pane.size_pictures(ui);
         pane.stand(ui, Stand::Hidden);
@@ -980,10 +995,10 @@ impl Window {
                 self.view.details = !self.view.details;
                 self.show_beside(ui);
             }
-            Message::ShowHidden(hidden) => self.show_hidden(ui, hidden),
             Message::ToggleHidden => self.show_hidden(ui, !view.hidden),
-            Message::ShowGroups(shown) => self.show_groups(ui, shown),
             Message::ToggleGroups => self.show_groups(ui, !view.groups),
+            Message::OwnView(own) => self.own_view(ui, own),
+            Message::ToggleOwnView => self.own_view(ui, !self.pane.has_own_view()),
             Message::TurnGroup(group) => {
                 self.pane.turn_group(ui, group);
                 self.show_selection(ui);
@@ -997,6 +1012,7 @@ impl Window {
                 let button = self.parts.header.tools.view_anchor();
                 self.close_panel(ui);
                 self.panel = Some(ViewPanel::open(ui, &self.parts.kit, button, &view));
+                self.show_options(ui);
             }
             Message::ClosePanel => self.close_panel(ui),
             Message::OpenTags(at) => self.open_tags(ui, at),
@@ -1516,6 +1532,7 @@ impl Window {
         self.show_around(ui);
         self.show_path(ui);
         self.pane.show_folder(ui, arrival);
+        self.show_view(ui);
         if self.typed.is_none() {
             self.pane.files.focus(ui);
         }
@@ -1567,6 +1584,13 @@ impl Window {
         self.show_options(ui);
     }
 
+    fn own_view(&mut self, ui: &mut Ui, own: bool) {
+        self.pane.own_view(ui, own);
+        self.show_view(ui);
+        self.show_selection(ui);
+        self.show_options(ui);
+    }
+
     fn show_groups(&mut self, ui: &mut Ui, shown: bool) {
         self.pane.show_groups(ui, shown);
         self.show_selection(ui);
@@ -1575,7 +1599,8 @@ impl Window {
 
     fn show_options(&self, ui: &mut Ui) {
         if let Some(panel) = &self.panel {
-            panel.show(ui, &self.pane.view);
+            let own = (self.pane.open().is_folder()).then(|| self.pane.has_own_view());
+            panel.show(ui, &self.pane.view, own);
         }
     }
 

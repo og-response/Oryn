@@ -79,6 +79,7 @@ impl Window {
             Message::Saved(_) => results,
             Message::StopSearch => self.searching().is_some(),
             Message::ToggleHidden => !results,
+            Message::ToggleOwnView => open.is_folder() && open.is_here(),
             Message::NewTab => !open.root().is_empty(),
             Message::ReopenTab => !self.pane.closed.is_empty(),
             Message::OnTab(index, act) => self.can_on_tab(*index, *act),
