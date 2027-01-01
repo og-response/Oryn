@@ -425,12 +425,11 @@ fn the_button_that_deletes_for_good_can_be_read_in_every_theme() {
         stage.settle();
         stage.click("b.txt");
         stage.key("f8");
-        let button = stage.node(Role::Button, "Delete");
-        let paint = stage.ui.paint(button.expect("the button").id).cloned();
-        assert_eq!(
-            paint.and_then(|paint| paint.text_color),
-            Some(Color::WHITE),
-            "{theme:?}"
-        );
+        let all = stage.ui.access_tree().into_iter();
+        let button = all.filter(|n| n.role == Role::Button && n.label == "Delete");
+        let inks: Vec<_> = button
+            .filter_map(|n| stage.ui.paint(n.id)?.text_color)
+            .collect();
+        assert_eq!(inks, [Color::WHITE], "{theme:?}");
     }
 }

@@ -174,15 +174,16 @@ impl Bar {
     }
 
     pub fn warn(&self, ui: &mut Ui) {
-        ui.set_bg(at(&self.go), DELETE);
-        ui.set_text_color(at(&self.go), Color::WHITE);
-        ui.set_hover(at(&self.go), |h| h.bg = Some(DELETE.opacity(0.9)));
+        self.tint(ui, DELETE, Color::WHITE);
     }
 
     pub fn calm(&self, ui: &mut Ui, kit: &Kit) {
         let (fill, ink) = kit.main();
-        ui.set_bg(at(&self.go), fill);
-        ui.set_text_color(at(&self.go), ink);
+        self.tint(ui, fill, ink);
+    }
+
+    fn tint(&self, ui: &mut Ui, fill: Color, ink: Color) {
+        ui.set_paint(at(&self.go), |p| (p.bg, p.text_color) = (fill, Some(ink)));
         ui.set_hover(at(&self.go), |h| h.bg = Some(fill.opacity(0.9)));
     }
 
