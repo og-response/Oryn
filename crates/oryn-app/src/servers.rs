@@ -330,9 +330,15 @@ fn read(session: &RemoteSession, path: &str, stop: &AtomicBool) -> anyhow::Resul
         }
         found => found?,
     };
-    // Some FTP servers list nothing for a file.
-    let nothing = found.entries.is_empty() && found.left_out.is_empty();
-    if nothing && path != "/" && is_file()? {
+    // Some FTP servers list nothing for a file, and others the file itself, by its name or by its
+    // whole path.
+    let itself = match (&found.entries[..], &found.left_out[..]) {
+        ([], []) => true,
+        ([one], []) => Path::new(&path).file_name() == one.path.file_name(),
+        ([], [one]) => *one == path,
+        _ => false,
+    };
+    if itself && path != "/" && is_file()? {
         anyhow::bail!(tr!("This is a file, not a folder."));
     }
     let until = Instant::now() + LINKS;

@@ -389,6 +389,33 @@ fn an_empty_folder_opens_when_the_one_around_it_does_not_name_it() {
 }
 
 #[test]
+fn a_file_that_the_server_lists_as_its_own_content_is_no_folder() {
+    let line = |name: &str| Some(format!("-rw-r--r-- 1 a b 5 Nov 22 2025 {name}\r\n"));
+    let (server, _) = scripted_ftp(right_or_530, move |path| match path {
+        "/srv" => Some(
+            "-rw-r--r-- 1 a b 5 Nov 22 2025 named\r\n\
+             -rw-r--r-- 1 a b 5 Nov 22 2025 whole\r\n\
+             drwxr-xr-x 1 a b 5 Nov 22 2025 same\r\n"
+                .into(),
+        ),
+        "/srv/named" => line("named"),
+        "/srv/whole" => line("/srv/whole"),
+        // A folder with one file of its own name is a folder.
+        "/srv/same" => line("same"),
+        _ => Some(String::new()),
+    });
+    let visit = visit("/no/such/folder".into());
+    for path in ["/srv/named", "/srv/whole"] {
+        let Hurdle::Failed(why) = hurdle(call(&visit, &server, path, password("right"))) else {
+            panic!("it asks");
+        };
+        assert!(why.contains("This is a file"), "{path}: {why}");
+    }
+    let same = call(&visit, &server, "/srv/same", None).unwrap_or_else(|why| panic!("{why:?}"));
+    assert_eq!(names(&same), [("same", false)]);
+}
+
+#[test]
 fn a_connection_that_the_server_closed_is_made_again_once() {
     let file = || Some("-rw-r--r-- 1 a b 5 Nov 22 2025 file\r\n".into());
     let breaks = AtomicBool::new(true);
