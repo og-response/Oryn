@@ -950,10 +950,11 @@ impl Window {
             }
             Some(Dialog::Server(dialog)) => {
                 let (ticket, reply) = (dialog.ticket, dialog.reply(ui));
-                if let Some(reply) = reply {
-                    self.reply(ticket, reply);
-                } else if !dialog.is_warning() {
-                    return;
+                match reply {
+                    Some(reply) => self.reply(ticket, reply),
+                    // There is nothing to say to a warning, so its button gives up.
+                    None if dialog.is_warning() => return self.cancel(ui),
+                    None => return,
                 }
                 Ok(None)
             }

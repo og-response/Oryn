@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Two new themes, Rolyn and Rolyn, dark, after the finance app Rolyn. The window has round controls, cards without borders, coloured tiles in the sidebar, and a soft light at the top in the colour that was chosen. They are in Settings, under Appearance, as Theme. The other themes look as before.
 
+### Fixed
+- The tab that opens for an address of a server typed over search results closes again when you give up in the question about the password or the key of the server. When the login fails after you went on to something else, the tab stays and says why.
+
 ## [0.2.1] - 2027-01-01
 
 Oryn now speaks Czech and opens folders on SFTP and FTP servers again, and many features of the old window are back: the Trash, the shelf, closed and pinned tabs, and more. Thanks to @rici4kubicek for the Czech translation, the folders on servers, safer menus and questions before deleting, and tests that stay out of your Trash.

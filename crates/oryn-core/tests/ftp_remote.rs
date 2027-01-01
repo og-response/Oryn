@@ -4,6 +4,7 @@ mod relay;
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use oryn_core::batch::Progress;
@@ -436,7 +437,6 @@ fn a_refusal_with(code: u16) {
 #[test]
 fn no_login_follows_when_nobody_waits_any_more() {
     use std::io::{Read, Write};
-    use std::sync::atomic::{AtomicBool, Ordering};
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     let stop = Arc::new(AtomicBool::new(false));
@@ -874,7 +874,7 @@ fn a_folder_is_listed_over_ipv6() {
     assert_eq!(names(&session, "/"), vec!["six.txt"]);
 }
 
-fn key_exchange_with(groups: Vec<&'static dyn SupportedKxGroup>) -> NamedGroup {
+fn key_exchange_with(groups: Vec<&'static dyn SupportedKxGroup>, as_usual: bool) -> NamedGroup {
     let made = rcgen::generate_simple_self_signed(vec!["127.0.0.1".into()]).unwrap();
     test_support::trust(made.cert.der());
     let key = PrivateKeyDer::try_from(made.signing_key.serialize_der()).unwrap();
@@ -906,14 +906,22 @@ fn key_exchange_with(groups: Vec<&'static dyn SupportedKxGroup>) -> NamedGroup {
         }
         tls.negotiated_key_exchange_group().unwrap().name()
     });
-    assert!(RemoteSession::connect(&profile).is_err());
+    let (ssh, none) = (Path::new("/no"), Passphrases::new());
+    let session = match as_usual {
+        true => RemoteSession::connect_as_usual(&profile, ssh, &none, &AtomicBool::new(false)),
+        false => RemoteSession::connect(&profile),
+    };
+    assert!(session.is_err());
     server.join().unwrap()
 }
 
 #[test]
 fn ftps_takes_the_hybrid_key_exchange_where_the_server_has_it() {
     let (hybrid, older) = (kx_group::X25519MLKEM768, kx_group::X25519);
-    let both = key_exchange_with(vec![older, hybrid]);
-    assert_eq!(both, NamedGroup::X25519MLKEM768);
-    assert_eq!(key_exchange_with(vec![older]), NamedGroup::X25519);
+    for as_usual in [false, true] {
+        let both = key_exchange_with(vec![older, hybrid], as_usual);
+        assert_eq!(both, NamedGroup::X25519MLKEM768);
+        let old = key_exchange_with(vec![older], as_usual);
+        assert_eq!(old, NamedGroup::X25519);
+    }
 }

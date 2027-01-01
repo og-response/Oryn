@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 
 use oryn_core::services::remote::ftp::test_support;
 use oryn_core::services::remote::profile::{AuthMethod, RemoteProfile};
-use oryn_core::services::remote::session::{is_lost, RemoteSession};
+use oryn_core::services::remote::session::{is_lost, Passphrases, RemoteSession};
 #[cfg(unix)]
 use oryn_core::services::remote::{mount, transfer};
 use oryn_core::services::remote::{ConnectError, LoginFailure};
@@ -526,7 +526,7 @@ fn a_transfer_whose_answer_is_late_fails_and_so_does_all_after_it() {
 
 const HYBRID: &str = "mlkem768x25519-sha256";
 
-fn offered_key_exchanges() -> Vec<String> {
+fn offered_key_exchanges(as_usual: bool) -> Vec<String> {
     let root = tempfile::tempdir().unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let profile = RemoteProfile {
@@ -549,17 +549,24 @@ fn offered_key_exchanges() -> Vec<String> {
         client.read_exact(&mut names).unwrap();
         String::from_utf8(names).unwrap()
     });
-    assert!(connect(&profile, root.path()).is_err());
+    let (ssh, stop) = (root.path().join("ssh"), AtomicBool::new(false));
+    let session = match as_usual {
+        true => RemoteSession::connect_as_usual(&profile, &ssh, &Passphrases::new(), &stop),
+        false => connect(&profile, root.path()),
+    };
+    assert!(session.is_err());
     let names = server.join().unwrap();
     names.split(',').map(str::to_string).collect()
 }
 
 #[test]
 fn the_hybrid_key_exchange_is_asked_for_first() {
-    let offered = offered_key_exchanges();
-    assert_eq!(offered[0], HYBRID);
-    for older in ["curve25519-sha256", "diffie-hellman-group14-sha256"] {
-        assert!(offered.iter().any(|name| name == older), "{offered:?}");
+    for as_usual in [false, true] {
+        let offered = offered_key_exchanges(as_usual);
+        assert_eq!(offered[0], HYBRID);
+        for older in ["curve25519-sha256", "diffie-hellman-group14-sha256"] {
+            assert!(offered.iter().any(|name| name == older), "{offered:?}");
+        }
     }
 }
 
