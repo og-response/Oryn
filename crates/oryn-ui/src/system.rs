@@ -21,6 +21,11 @@ pub(crate) fn key(name: &str) -> String {
         .map_or_else(|_| name.into(), |key| key.label())
 }
 
+/// The name that the user has on this computer, or an empty text when it is not known.
+pub(crate) fn user() -> String {
+    std::env::var(if WINDOWS { "USERNAME" } else { "USER" }).unwrap_or_default()
+}
+
 /// A name as the disks of the system compare it: "a" and "A" are two names on Linux only.
 pub(crate) fn folded(name: &str) -> String {
     if cfg!(target_os = "linux") {

@@ -39,6 +39,8 @@ pub(crate) struct Header {
     kit: Kit,
     look: Look,
     root: Slot,
+    /// Where the search field is, in every look.
+    pub search: Slot,
     pub strip: Strip,
     pub toolbar: Toolbar,
     pub tools: Tools,
@@ -46,11 +48,13 @@ pub(crate) struct Header {
 
 impl Header {
     pub fn new(kit: Kit, look: Look) -> Header {
+        let search = Slot::default();
         Header {
             look,
             root: Slot::default(),
             strip: Strip::new(kit.clone(), look),
-            toolbar: Toolbar::new(kit.clone(), look),
+            toolbar: Toolbar::new(kit.clone(), look, search.clone()),
+            search,
             tools: Tools::new(kit.clone()),
             kit,
         }
@@ -86,7 +90,7 @@ impl Header {
         ui.clear_children(root);
         self.look = look;
         self.strip = Strip::new(self.kit.clone(), look);
-        self.toolbar = Toolbar::new(self.kit.clone(), look);
+        self.toolbar = Toolbar::new(self.kit.clone(), look, self.search.clone());
         for row in self.rows() {
             ui.append(root, row);
         }

@@ -1,5 +1,5 @@
 use organza::{Point, Ui};
-use oryn_words::tr;
+use oryn_words::{tr, translated};
 
 use super::Window;
 use super::pane::Pane;
@@ -7,7 +7,7 @@ use crate::folder::{Place, Tab};
 use crate::location::Location;
 use crate::menus;
 use crate::tab_act::TabAct;
-use crate::work::Work;
+use crate::work::{ON_SERVER, Work};
 
 impl Window {
     pub fn open_pins(&mut self, ui: &mut Ui, pins: [Vec<String>; 2]) {
@@ -43,10 +43,7 @@ impl Window {
             return false;
         };
         match act {
-            TabAct::Pin => {
-                let is_here = tab.open.path().here().is_some();
-                tab.pin.is_none() && tab.open.takes_files() && is_here
-            }
+            TabAct::Pin => tab.pin.is_none() && tab.open.takes_files(),
             TabAct::Unpin => tab.pin.is_some(),
             TabAct::GoHome => (tab.pin.as_ref()).is_some_and(|home| {
                 tab.path().is_some_and(|path| path.here() != Some(home)) || tab.leaves()
@@ -59,6 +56,10 @@ impl Window {
 
     pub(super) fn act_on_tab(&mut self, ui: &mut Ui, index: Option<usize>, act: TabAct) {
         if !self.can_on_tab(index, act) {
+            let tab = self.pane.tabs.get(index.unwrap_or(self.pane.current));
+            if act == TabAct::Pin && tab.is_some_and(|tab| tab.open.is_far()) {
+                self.say(ui, translated(ON_SERVER));
+            }
             return;
         }
         let index = index.unwrap_or(self.pane.current);

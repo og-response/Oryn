@@ -8,7 +8,7 @@ use crate::search::results;
 use crate::stage::{COMMAND, Stage};
 
 #[derive(Clone, Default)]
-struct Shared(Rc<RefCell<String>>);
+pub struct Shared(pub Rc<RefCell<String>>);
 
 impl Clipboard for Shared {
     fn read(&mut self) -> Option<String> {

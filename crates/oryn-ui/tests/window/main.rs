@@ -38,6 +38,7 @@ mod saved;
 mod seal;
 mod search;
 mod send;
+mod server;
 mod settings;
 mod shelf;
 mod sizes;

@@ -41,6 +41,9 @@ pub struct Folder {
     /// "Today" and "Yesterday" go by it.
     pub now: i64,
     pub archive: Option<String>,
+    /// How many files are there besides, with names that nothing can be done with.
+    /// Only a server has such.
+    pub left_out: usize,
 }
 
 impl Folder {
@@ -71,6 +74,7 @@ impl Folder {
             parents,
             now,
             archive: None,
+            left_out: 0,
         }
     }
 }
@@ -124,6 +128,8 @@ pub(crate) struct Open {
     parents: Vec<Arc<Location>>,
     /// The time of the listing on the user's clock.
     pub now: i64,
+    /// As in [`Folder`].
+    pub left_out: usize,
     /// Why the folder can not be read any more, when it changed and cannot.
     pub gone: Option<String>,
     pub archive: Option<String>,
@@ -150,6 +156,7 @@ impl Open {
             entries: folder.entries,
             parents: folder.parents,
             now: local_time(folder.now),
+            left_out: folder.left_out,
             gone: None,
             archive: folder.archive,
             order: Vec::new(),
@@ -221,7 +228,7 @@ impl Open {
     }
 
     pub fn takes_files(&self) -> bool {
-        self.is_folder() && self.archive.is_none()
+        self.is_folder() && !self.is_far() && self.archive.is_none()
     }
 
     /// Where the open folder is. Results have no such place, so that nothing is done
@@ -237,6 +244,11 @@ impl Open {
     /// Where the open folder is, or the one that was searched.
     pub fn root(&self) -> &Location {
         self.trail.last().map_or(&NOWHERE, |c| &c.path)
+    }
+
+    /// Whether it is a folder on a server, where files are only looked at so far.
+    pub fn is_far(&self) -> bool {
+        self.root().here().is_none()
     }
 
     /// Where the folder is that the entry is in.
@@ -460,14 +472,15 @@ impl Open {
     /// more. What was selected stays so, by its name. Returns where the
     /// entries went, or None when nothing changed.
     pub fn refresh(&mut self, folder: Result<Folder, String>) -> Option<Moves> {
-        let (entries, parents, now, gone) = match folder {
+        let (entries, parents, now, left_out, gone) = match folder {
             Ok(folder) => {
                 let now = local_time(folder.now);
                 self.archive = folder.archive;
-                (folder.entries, folder.parents, now, None)
+                (folder.entries, folder.parents, now, folder.left_out, None)
             }
-            Err(why) => (Listing::default(), Vec::new(), self.now, Some(why)),
+            Err(why) => (Listing::default(), Vec::new(), self.now, 0, Some(why)),
         };
+        self.left_out = left_out;
         // Another day has other words for the dates.
         let same_day = format::day(now) == format::day(self.now);
         let same = entries == self.entries && parents == self.parents;
@@ -681,6 +694,8 @@ pub(crate) struct Tab {
     waits: Option<(u32, Travel)>,
     /// Whether the folder changed since its listing was asked for.
     stale: bool,
+    /// Whether it is only there for an address that may lead nowhere.
+    pub tries: bool,
 }
 
 /// What to show of a folder that has just opened.
@@ -782,6 +797,22 @@ impl Tab {
     /// Whether it is on its way to another folder.
     pub fn leaves(&self) -> bool {
         self.waits.is_some_and(|(_, travel)| travel != Travel::Stay)
+    }
+
+    /// The folder on a server that it waits for.
+    pub fn calls(&self) -> Option<&Location> {
+        let far = self.waits.is_some() && self.asked.here().is_none();
+        far.then_some(&self.asked)
+    }
+
+    /// The listing that it waits for.
+    pub fn ticket(&self) -> Option<u32> {
+        self.waits.map(|(ticket, _)| ticket)
+    }
+
+    /// Waits no more, and stays as it is.
+    pub fn give_up(&mut self) {
+        (self.waits, self.stale, self.picks) = (None, false, None);
     }
 
     /// The files of the open folder changed.
@@ -944,6 +975,7 @@ pub(crate) mod tests {
             parents: Vec::new(),
             now: 0,
             archive: None,
+            left_out: 0,
         }
     }
 

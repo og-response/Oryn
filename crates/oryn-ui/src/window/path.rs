@@ -3,15 +3,17 @@
 use std::ops::Range;
 
 use organza::{NodeId, Ui};
-use oryn_words::tr;
+use oryn_words::{tr, translated};
 
 use super::Window;
+use crate::address::{self, Wrong};
 use crate::dialog;
 use crate::folder::{Place, Travel};
 use crate::kit::at;
 use crate::location::Location;
 use crate::message::Message;
 use crate::path::PathField;
+use crate::system;
 use crate::work::{FoundPath, Work};
 
 /// The field while it is open.
@@ -30,6 +32,8 @@ enum State {
     Typing,
     /// The host looks for the folder, with this ticket.
     Looking(u32),
+    /// The folder on a server that is listed with this ticket.
+    Calling(u32),
     /// Why the folder does not open.
     Failed(String),
 }
@@ -51,9 +55,18 @@ impl TypedPath {
     /// What there is to say about the path.
     pub fn says(&self) -> Option<&str> {
         match &self.state {
-            State::Typing => None,
+            // The row at the bottom says so of a folder on a server.
+            State::Typing | State::Calling(_) => None,
             State::Looking(_) => Some(tr!("Looking for the folder…")),
             State::Failed(why) => Some(why),
+        }
+    }
+
+    /// The listing of a folder on a server that it waits for.
+    pub fn calls(&self) -> Option<u32> {
+        match self.state {
+            State::Calling(ticket) => Some(ticket),
+            _ => None,
         }
     }
 
@@ -98,6 +111,10 @@ impl Window {
         if ui.focused().is_none() {
             self.pane.files.focus(ui);
         }
+        // A tab that was only for the address goes with it.
+        let mut tabs = self.pane.tabs.iter();
+        let empty = tabs.position(|tab| tab.tries && !tab.open.is_here() && !tab.leaves());
+        empty.inspect(|&empty| self.close_tab(ui, empty));
     }
 
     /// Brings the path back, and the keyboard to where it was.
@@ -153,7 +170,61 @@ impl Window {
         if let Some(typed) = &mut self.typed {
             typed.field.edited = true;
         }
+        if let Some(ticket) = self.typed.as_ref().and_then(TypedPath::calls) {
+            self.give_up(ui, ticket);
+        }
         self.set_state(ui, State::Typing);
+    }
+
+    /// Lets the user type again, if the field waits for this listing.
+    pub(super) fn stop_calling(&mut self, ui: &mut Ui, ticket: u32) {
+        if self.typed.as_ref().and_then(TypedPath::calls) == Some(ticket) {
+            self.set_state(ui, State::Typing);
+            // Escape gave the keyboard to the files.
+            self.typed.iter().for_each(|typed| typed.field.focus(ui));
+        }
+    }
+
+    /// Goes to the folder on a server with the address in the field. The field stays
+    /// until the folder is here, as there may be something to change in it.
+    fn call(&mut self, ui: &mut Ui, address: Result<Location, Wrong>) {
+        let location = match address {
+            Ok(location) => location,
+            Err(wrong) => {
+                if wrong.secret
+                    && let Some(typed) = &mut self.typed
+                {
+                    // It goes from what the field can undo as well.
+                    ui.set_input_text(at(&typed.field.slot), "");
+                    typed.field.edited = true;
+                }
+                return self.set_state(ui, State::Failed(translated(wrong.words).into()));
+            }
+        };
+        if self.pane.open().is_results() {
+            self.open_beside_results(ui, Place::At(location), None);
+            self.pane.tab_mut().tries = true;
+            // The field goes along, with the address of the tab.
+            self.type_path(ui);
+            return self.set_state(ui, State::Calling(self.lists.ticket));
+        }
+        self.visit(location);
+        // It is this field that goes there.
+        self.typed
+            .iter_mut()
+            .for_each(|typed| typed.overtaken = false);
+        self.set_state(ui, State::Calling(self.lists.ticket));
+    }
+
+    /// Takes note of how the listing ended that the field may wait for.
+    pub(super) fn called(&mut self, ui: &mut Ui, ticket: u32, trouble: Option<String>) {
+        if self.typed.as_ref().and_then(TypedPath::calls) != Some(ticket) {
+            return;
+        }
+        match trouble {
+            None => self.close_path(ui),
+            Some(why) => self.set_state(ui, State::Failed(why)),
+        }
     }
 
     fn set_state(&mut self, ui: &mut Ui, state: State) {
@@ -174,10 +245,13 @@ impl Window {
     /// Has the host look for the folder in the field, unless it does already.
     pub(super) fn go_to_path(&mut self, ui: &mut Ui) {
         let Some(typed) = &self.typed else { return };
-        if matches!(typed.state, State::Looking(_)) {
+        if matches!(typed.state, State::Looking(_) | State::Calling(_)) {
             return;
         }
         let path = typed.field.path(ui);
+        if let Some(address) = address::read(&path, &system::user()) {
+            return self.call(ui, address);
+        }
         if !path.is_empty() && Some(&path[..]) == self.pane.open().path().here() {
             // It is open, and stays so.
             self.close_path(ui);

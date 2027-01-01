@@ -64,14 +64,21 @@ impl Window {
 }
 
 fn names(paths: &[&Location]) -> Vec<String> {
-    let name = |path: &Location| path.tag().map_or_else(|| path.name(), String::from);
+    let name = |path: &Location| match (path.tag(), path.here()) {
+        (Some(tag), _) => tag.to_string(),
+        (_, Some(_)) => path.name(),
+        // A name alone could be one of this computer.
+        _ => path.to_string(),
+    };
     let names: Vec<String> = paths.iter().map(|path| name(path)).collect();
     let is_alone = |at: usize| {
         let mut others = names.iter().zip(paths);
         !others.any(|(name, path)| *name == names[at] && *path != paths[at])
     };
     let full = |(at, path): (usize, &&Location)| match path.above() {
-        Some(above) if !is_alone(at) => format!("{} ({})", names[at], above.name()),
+        Some(above) if path.here().is_some() && !is_alone(at) => {
+            format!("{} ({})", names[at], above.name())
+        }
         _ => names[at].clone(),
     };
     paths.iter().enumerate().map(full).collect()

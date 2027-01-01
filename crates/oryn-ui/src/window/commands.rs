@@ -24,8 +24,12 @@ impl Window {
         if open.archive.is_some() && !message.works_in_archive() {
             return false;
         }
+        if open.is_far() && message.needs_files_here() {
+            return false;
+        }
         let count = open.selection.count();
         match message {
+            Message::Open if open.is_far() => selected_folder(open).is_some(),
             Message::Open
             | Message::QuickView
             | Message::Copy { .. }
@@ -93,7 +97,9 @@ impl Window {
             Message::SwitchPane | Message::SwapPanes | Message::SyncPanes => {
                 self.other.as_ref().is_some_and(|other| other.shown)
             }
-            Message::ToggleTerminal => self.drawer.is_offered(),
+            Message::ToggleTerminal => {
+                self.drawer.is_offered() && (self.drawer.is_shown() || !open.is_far())
+            }
             Message::ToggleSidebar => self.beside.sidebar_fit,
             Message::ToggleDetails => self.beside.details_fit,
             Message::ToggleFavourite(None) => open.is_folder() || selected_folder(open).is_some(),

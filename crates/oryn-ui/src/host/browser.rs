@@ -14,14 +14,14 @@ use crate::saved::search_path;
 use crate::system::{MAC, WINDOWS, trash};
 use crate::work::ON_SERVER;
 use crate::{
-    Again, Contents, Crumb, Disk, EditRequest, EditTask, Edited, ExamineRequest, FileView, Finding,
-    Folder, FoundHit, FoundPath, JobRequest, ListRequest, Location, Locked, OwnCommand,
-    PageRequest, PictureRequest, PictureTicket, Place, PlaceGroup, PlaceKind, ReadRequest,
-    SavedSearch, Search, Searched, Selected, Setting, Settings, Shortcuts, SideGroup, SidebarPlace,
-    Solver, Tag, Tags, Traits, Unfinished, View, Window, Work,
+    Again, Call, Contents, Crumb, Disk, EditRequest, EditTask, Edited, ExamineRequest, FarFolder,
+    FileView, Finding, Folder, FoundHit, FoundPath, Hurdle, JobRequest, ListRequest, Location,
+    Locked, OwnCommand, PageRequest, PictureRequest, PictureTicket, Place, PlaceGroup, PlaceKind,
+    ReadRequest, SavedSearch, Search, Searched, Selected, Server, Setting, Settings, Shortcuts,
+    SideGroup, SidebarPlace, Solver, Tag, Tags, Traits, Unfinished, View, Window, Work,
 };
 use organza::{App, FileDialog, FrameInfo, Image, Key, Ui};
-use organza_files::{UserFolder, Watch, user_folder};
+use organza_files::{Entry, ListingBuilder, UserFolder, Watch, user_folder};
 use oryn_words::{later, tr, translated};
 
 use super::again::look_again;
@@ -41,7 +41,7 @@ use super::{
     Archives, CheckCopies, Compare, Dates, Edit, Examine, Find, FindComparers, Held, KeepCommands,
     KeepFiles, KeepFolders, KeepKeys, KeepPictures, KeepSearches, KeepTabs, KeepTags, Look, Newer,
     Openers, Parts, Permit, Pin, Read, ReadHeld, Remakes, Repositories, Reread, Seals, Set, Start,
-    TrashCan, Utilities, note,
+    TrashCan, Utilities, Visit, note,
 };
 
 const READS: usize = 2;
@@ -59,6 +59,7 @@ pub(super) enum Answer {
         took: Duration,
         hold: Option<Hold>,
     },
+    Visited(u32, Result<Folder, Hurdle>),
     Pictured(PictureTicket, Option<Image>),
     Kept,
     Read(u32, Result<Contents, String>),
@@ -201,6 +202,9 @@ pub struct Browser {
     pub(super) own: Vec<OwnCommand>,
     pub(super) saved: Vec<SavedSearch>,
     pub(super) programs: Programs,
+    pub visit: Option<Visit>,
+    /// The folders on servers that are being read, each with what stops it.
+    calls: Vec<(u32, Arc<AtomicBool>)>,
     search: Option<Running>,
     pub(super) settings: Settings,
     pins: Option<Vec<PathBuf>>,
@@ -285,6 +289,8 @@ impl Browser {
             own: Vec::new(),
             saved: Vec::new(),
             programs: Programs::default(),
+            visit: None,
+            calls: Vec::new(),
             search: None,
             settings: Settings::default(),
             pins: pins.map(<[_]>::to_vec),
@@ -343,6 +349,7 @@ impl Browser {
         if let Some(shells) = start.shells {
             self.window.offer_terminal(ui, shells);
         }
+        self.visit = start.visit;
         self.show_settings(ui, start.settings);
         if let Some(look) = start.updates {
             self.look_for_newer(look);
@@ -1004,9 +1011,16 @@ impl Browser {
             self.read_tags();
         }
         let location = request.place.location();
-        let Some(name) = location.here().map(String::from) else {
-            let listed = Err(tr!("Folders on a server do not open yet").into());
-            return self.window.listed(ui, request.ticket, listed);
+        let name = match &location {
+            Location::Here(path) => path.clone(),
+            Location::There { server, path } => {
+                let call = Call {
+                    server: server.clone(),
+                    path: path.clone(),
+                    reply: request.reply,
+                };
+                return self.call(ui, request.ticket, call);
+            }
         };
         let known = self.watched.iter().find(|w| w.path == name);
         let known = known.filter(|_| request.again);
@@ -1052,6 +1066,40 @@ impl Browser {
                 hold,
             }
         });
+    }
+
+    /// Reads a folder on a server.
+    fn call(&mut self, ui: &mut Ui, ticket: u32, call: Call) {
+        let Some(visit) = self.visit.clone() else {
+            let why = Err(tr!("This window does not connect to servers").into());
+            return self.window.listed(ui, ticket, why);
+        };
+        let stop = Arc::new(AtomicBool::new(false));
+        self.calls.push((ticket, stop.clone()));
+        self.outbox.start(move |_| {
+            let visited = visit(&call, &stop);
+            Answer::Visited(ticket, visited.map(|folder| shown(&call.server, &folder)))
+        });
+    }
+
+    /// Stops reading the folders on servers that no tab waits for any more.
+    fn end_unwanted_calls(&mut self) {
+        let window = &self.window;
+        self.calls.retain(|(ticket, stop)| {
+            let wanted = window.awaits(*ticket);
+            stop.fetch_or(!wanted, Ordering::Relaxed);
+            wanted
+        });
+    }
+
+    /// Brings the window what came of [`Browser::call`].
+    fn visited(&mut self, ui: &mut Ui, ticket: u32, how: Result<Folder, Hurdle>) {
+        self.calls.retain(|(call, _)| *call != ticket);
+        match how {
+            Err(Hurdle::Ask(question)) => self.window.ask_about_server(ui, ticket, question),
+            Err(Hurdle::Failed(why)) => self.window.listed(ui, ticket, Err(why)),
+            Ok(folder) => self.window.listed(ui, ticket, Ok(folder)),
+        }
     }
 
     fn picture(&mut self, request: PictureRequest) {
@@ -1207,6 +1255,7 @@ impl Browser {
                     }),
                 }
             }
+            Answer::Visited(ticket, how) => self.visited(ui, ticket, how),
             Answer::Pictured(ticket, image) => self.window.pictured(ui, ticket, image),
             Answer::Kept => self.making -= 1,
             Answer::Read(ticket, contents) => {
@@ -1330,6 +1379,7 @@ impl App for Browser {
         self.window.frame(ui, info);
         self.end_unwanted_search();
         self.lock_what_was_left();
+        self.end_unwanted_calls();
         let window = &self.window;
         self.watched
             .retain(|w| window.folders().any(|path| path == w.path));
@@ -1427,7 +1477,32 @@ pub fn list(path: &Path) -> Result<Folder, String> {
         parents: Vec::new(),
         now: now(),
         archive: None,
+        left_out: 0,
     })
+}
+
+/// A folder on a server as the window shows it.
+fn shown(server: &Server, folder: &FarFolder) -> Folder {
+    let mut entries = ListingBuilder::default();
+    for file in &folder.files {
+        entries.push(Entry {
+            name: &file.name,
+            folder: file.folder,
+            link: file.link,
+            // There it is only the name that hides a file.
+            hidden: file.name.starts_with('.'),
+            size: file.size,
+            modified: file.modified,
+        });
+    }
+    Folder {
+        trail: Location::trail(server, &folder.path),
+        entries: entries.build(),
+        parents: Vec::new(),
+        now: now(),
+        archive: None,
+        left_out: folder.left_out,
+    }
 }
 
 pub fn now() -> i64 {

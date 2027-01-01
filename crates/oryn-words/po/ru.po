@@ -1148,6 +1148,30 @@ msgstr "{name} — жёсткая ссылка на файл за предела
 msgid "{name} and {other} would be the same file here, because this disk ignores case"
 msgstr "{name} и {other} здесь стали бы одним файлом, так как диск не различает регистр"
 
+#: crates/oryn-ui/src/address.rs
+msgid "Leave the password out of the address. Oryn asks for it when the server wants one. An @ in the name of a folder is written as %40."
+msgstr ""
+
+#: crates/oryn-ui/src/address.rs
+msgid "The name of the server is missing or has odd characters. One with other letters than a to z is written in its xn-- form."
+msgstr ""
+
+#: crates/oryn-ui/src/address.rs
+msgid "The port of the server is a number from 1 to 65535. A password does not belong in the address."
+msgstr ""
+
+#: crates/oryn-ui/src/address.rs
+msgid "Type the name of the user too, as in sftp://name@server."
+msgstr ""
+
+#: crates/oryn-ui/src/address.rs
+msgid "Oryn does not know yet which folder is above ~. Type its whole path, as in sftp://server/srv."
+msgstr ""
+
+#: crates/oryn-ui/src/address.rs
+msgid "The address has characters that no name can have."
+msgstr ""
+
 #: crates/oryn-ui/src/changes.rs
 msgid "Pull"
 msgstr "Получить"
@@ -2524,7 +2548,7 @@ msgid "Copied a picture of {width} × {height}"
 msgstr "Скопирована картинка {width} × {height}"
 
 #: crates/oryn-ui/src/host/browser.rs
-msgid "Folders on a server do not open yet"
+msgid "This window does not connect to servers"
 msgstr ""
 
 #: crates/oryn-ui/src/host/browser.rs
@@ -3573,6 +3597,14 @@ msgid "Columns"
 msgstr "Колонки"
 
 #: crates/oryn-ui/src/menus.rs
+msgid "Folder on a server"
+msgstr ""
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Read again"
+msgstr ""
+
+#: crates/oryn-ui/src/menus.rs
 msgid "Hide hidden files"
 msgstr "Не показывать скрытые файлы"
 
@@ -4563,6 +4595,86 @@ msgstr[0] "Копировать {count} объект в"
 msgstr[1] "Копировать {count} объекта в"
 msgstr[2] "Копировать {count} объектов в"
 
+#: crates/oryn-ui/src/server.rs
+msgid "Trust this server?"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Oryn does not know its key yet. Compare it with the one that you got from whoever runs the server. If they differ, someone may stand between you and the server."
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Server"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Kind of key"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Fingerprint"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "The key of the server is wrong"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Oryn did not log in and sent no password."
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Password"
+msgstr "Пароль"
+
+#: crates/oryn-ui/src/server.rs
+msgid "The password is not encrypted. Others in the network can read it, and all files too. An address with sftp:// or ftps:// is safe, if the server has one."
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Oryn forgets it when it quits."
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Password for {user}"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Passphrase for your key"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Key"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Wrong password"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Wrong passphrase"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Connect"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Send unencrypted"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Log in"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Go on without it"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Open the key"
+msgstr ""
+
 #: crates/oryn-ui/src/settings.rs
 msgid "No limit"
 msgstr "Без ограничений"
@@ -5155,6 +5267,10 @@ msgstr "Остановить поиск"
 msgid "{some} of {all} selected"
 msgstr "Выбрано {some} из {all}"
 
+#: crates/oryn-ui/src/status.rs
+msgid "{items}, and {count} left out, as Oryn cannot use the names"
+msgstr ""
+
 #: crates/oryn-ui/src/strip.rs
 msgid "Tabs"
 msgstr "Вкладки"
@@ -5667,6 +5783,10 @@ msgstr "Выберите одну папку для Избранного"
 msgid "Search again to find hidden files or to leave them out"
 msgstr "Повторите поиск, чтобы найти скрытые файлы или исключить их"
 
+#: crates/oryn-ui/src/window.rs
+msgid "Opening {folder}…"
+msgstr ""
+
 #: crates/oryn-ui/src/window/carry.rs
 msgid "Files cannot be put here"
 msgstr "Сюда нельзя поместить файлы"
@@ -5726,6 +5846,10 @@ msgid "Only files of one folder can be compressed together"
 msgstr "Вместе можно сжать только файлы из одной папки"
 
 #: crates/oryn-ui/src/window/jobs.rs
+msgid "Files on a server do not open yet. Folders open one at a time"
+msgstr ""
+
+#: crates/oryn-ui/src/window/jobs.rs
 msgid "Folders open one at a time"
 msgstr "Папки открываются по одной"
 
@@ -5776,6 +5900,34 @@ msgstr "{name}, выбрано"
 #: crates/oryn-ui/src/window/select.rs
 msgid "{name}, not selected"
 msgstr "{name}, не выбрано"
+
+#: crates/oryn-ui/src/window/server.rs
+msgid "The folder did not open, as the key of the server is wrong"
+msgstr ""
+
+#: crates/oryn-ui/src/window/server.rs
+msgid "Oryn warns you of {server} once you are done here"
+msgstr ""
+
+#: crates/oryn-ui/src/window/server.rs
+msgid "Oryn warns you of {server} in another tab"
+msgstr ""
+
+#: crates/oryn-ui/src/window/server.rs
+msgid "Oryn warns you of {server} in the other pane"
+msgstr ""
+
+#: crates/oryn-ui/src/window/server.rs
+msgid "{server} asks something once you are done here"
+msgstr ""
+
+#: crates/oryn-ui/src/window/server.rs
+msgid "{server} asks something in another tab"
+msgstr ""
+
+#: crates/oryn-ui/src/window/server.rs
+msgid "{server} asks something in the other pane"
+msgstr ""
 
 #: crates/oryn-ui/src/window/together.rs
 msgid "Each pane goes its own way again"
@@ -5829,7 +5981,7 @@ msgid "Nothing was done, as the folder is not known"
 msgstr "Ничего не сделано: папка неизвестна"
 
 #: crates/oryn-ui/src/work.rs
-msgid "Nothing was done, as this does not work on a server yet"
+msgid "This does not work on a server yet"
 msgstr ""
 
 #: crates/oryn-ui/src/works_dialog.rs
@@ -5850,10 +6002,6 @@ msgid_plural "Compress {count} items with a password"
 msgstr[0] "Сжать {count} объект с паролем"
 msgstr[1] "Сжать {count} объекта с паролем"
 msgstr[2] "Сжать {count} объектов с паролем"
-
-#: crates/oryn-ui/src/zip_dialog.rs
-msgid "Password"
-msgstr "Пароль"
 
 #: crates/oryn-ui/src/zip_dialog.rs
 msgid "The same password again"
