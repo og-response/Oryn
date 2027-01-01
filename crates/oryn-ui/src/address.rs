@@ -54,7 +54,7 @@ pub(crate) fn read(text: &str, user: &str) -> Option<Result<Location, Wrong>> {
     if let (Some(protocol), Some(rest)) = (known, rest.strip_prefix("//")) {
         return Some(read_rest(protocol, rest, user).map_err(|words| Wrong {
             words,
-            secret: rest.contains(':'),
+            secret: may_hold_password(rest),
         }));
     }
     // Before the `:` in a path is a slash, or the letter of a disk.
@@ -162,6 +162,14 @@ fn has_password(rest: &str) -> bool {
         colons.replace_range(open..=close, "");
     }
     colons.contains(':')
+}
+
+/// Whether an address that leads nowhere may have a password in it: before an `@`, or
+/// where the server should be, as in `me:password`.
+fn may_hold_password(rest: &str) -> bool {
+    let server = rest.split('/').next().unwrap_or_default();
+    let server = server.rsplit_once('@').map_or(server, |(_, server)| server);
+    has_password(rest) || (server.contains(':') && port_of(server).is_err())
 }
 
 /// The port after the name of the server, if there is one.
@@ -402,6 +410,19 @@ mod tests {
         ] {
             let wrong = read(address, "me").and_then(Result::err);
             assert!(wrong.is_some_and(|wrong| wrong.secret), "{address}");
+        }
+    }
+
+    /// The field loses an address that may hold a password. One with a port holds none.
+    #[test]
+    fn an_address_with_a_port_stays_to_be_changed() {
+        for address in [
+            "sftp://me@box:22/~/..",
+            "ftp://box:21/a%0D%0ADELE b",
+            "ftp://[::1]:21/%FF",
+        ] {
+            let found = read(address, "me").and_then(Result::err);
+            assert!(found.is_some_and(|wrong| !wrong.secret), "{address}");
         }
     }
 
