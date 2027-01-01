@@ -83,6 +83,7 @@ impl Utilities for DiskUtilities {
             Job::Git { folder, act } => git::run(folder, act, stop, tell),
             Job::Past { file, act } => git::look_back(file, act, stop, tell),
             Job::CheckKeys(with) => return tell(seals::check_keys(with)),
+            Job::MakeKey(folder) => return tell(seals::make_key(folder)),
             Job::AskKey(file) => return tell(seals::ask_key(file)),
             Job::Unlock { locked, password } => {
                 return tell(archives::try_password(locked, password));

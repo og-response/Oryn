@@ -294,6 +294,7 @@ pub enum Job {
         act: GitAct,
     },
     CheckKeys(Seal),
+    MakeKey(PathBuf),
     AskKey(PathBuf),
     TryKey {
         file: PathBuf,
@@ -340,6 +341,11 @@ pub enum Finding {
     Changes(GitChanges),
     Diff(GitDiff),
     Asks(KeyKind),
+    OlderKeys,
+    Key {
+        private: PathBuf,
+        public: PathBuf,
+    },
     Past(GitPast),
     Lines(GitLines),
     Refused(String),

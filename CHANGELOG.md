@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Start in the home folder, in Settings, opens it each time Oryn starts, instead of the folder that was open last. Those who chose it in 0.0.22 have it again. (#506)
 - The dialog for copying and moving has a tick that compares the copies with the originals. It starts as in Settings and can be changed for that one copy or move. (#507)
+- Encrypt… can make a key of age that is also safe from quantum computers: New key…, under Public keys, writes the private and the public key into a folder that you choose. When an older key is given, `age1…` or one of SSH, Oryn says that a quantum computer may break it one day, and encrypts after you agree. Older keys and files open as before. (#584)
 - The list can show the width and height of pictures and videos and the length of sound and videos again. A right-click on the titles of the columns chooses which are shown. (#515)
 - A folder can keep a view of its own again: list, grid or columns, the order, and the size of rows and icons. Choose This folder in the View panel, and All folders to go back. (#515)
 - Buttons above the files leave only one type again, such as pictures or documents, or several. They are turned on in the View panel. (#515)

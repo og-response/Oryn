@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use organza::style::Display;
 use organza::{El, NodeId, Slot, Ui, div, text};
@@ -47,12 +47,29 @@ pub(crate) fn select(ui: &mut Ui, field: &Slot) {
     ui.set_input_selection(at(field), 0..end);
 }
 
-fn choose_file(title: &str, folder: &std::path::Path) -> Then {
+const KEYS: usize = 0;
+const NEW_KEY: usize = 1;
+
+fn choose_file(title: &str, folder: &Path) -> Then {
     let seek = Seek::File {
         title: title.into(),
         start: folder.to_string_lossy().into(),
     };
-    Then::Seek(0, seek)
+    Then::Seek(KEYS, seek)
+}
+
+fn choose_place() -> Then {
+    let seek = Seek::Chosen {
+        title: tr!("Where to keep the new key").into(),
+        button: tr!("Choose").into(),
+        start: String::new(),
+    };
+    Then::Seek(NEW_KEY, seek)
+}
+
+fn name(path: &Path) -> String {
+    let name = path.file_name().unwrap_or(path.as_os_str());
+    name.to_string_lossy().into()
 }
 
 #[derive(Default)]
@@ -86,6 +103,8 @@ enum Phase {
     Looks,
     Asks,
     Checks,
+    Makes,
+    Warned,
     Fits,
     Refused,
 }
@@ -103,6 +122,7 @@ pub(crate) struct SealDialog {
     phrase: Slot,
     again: Slot,
     keys: Slot,
+    made: Slot,
     reveal: Reveal,
     trouble: Slot,
     bar: Bar,
@@ -110,7 +130,7 @@ pub(crate) struct SealDialog {
 
 impl SealDialog {
     pub fn open(ui: &mut Ui, kit: &Kit, files: Selected, folder: PathBuf) -> SealDialog {
-        let [phrase_part, keys_part, phrase, again, keys, trouble] = <[Slot; 6]>::default();
+        let [phrase_part, keys_part, phrase, again, keys, made, trouble] = <[Slot; 7]>::default();
         let (kinds, reveal, bar) = (Segments::new(2), Reveal::default(), Bar::default());
         let words = tr!(
             "Encrypt {count} item",
@@ -133,7 +153,8 @@ impl SealDialog {
                 kit,
                 tr!("Several words are best. Oryn does not keep the passphrase, and without it nobody can open the files."),
             ));
-        let input = field(kit, tr!("Public keys"), "", &keys).placeholder("age1…, ssh-ed25519 …");
+        let input =
+            field(kit, tr!("Public keys"), "", &keys).placeholder("age1pq1…, age1…, ssh-ed25519 …");
         let public = div()
             .slot(&keys_part)
             .flex_col()
@@ -143,7 +164,21 @@ impl SealDialog {
             .child(hint(
                 kit,
                 tr!("Keys of age or SSH, or files with such keys, with commas between them. Only the private keys that belong to them open the files."),
-            ));
+            ))
+            .child(
+                div()
+                    .flex_row()
+                    .items_center()
+                    .gap(12.)
+                    .child(button(kit, tr!("New key…"), send(Press::Browse(NEW_KEY))).h(32.))
+                    .child(
+                        div().flex_1().min_w_0().child(hint(
+                            kit,
+                            tr!("Makes an age key that is also safe from quantum computers."),
+                        )),
+                    ),
+            )
+            .child(hint(kit, "").slot(&made).hidden());
         let content = div()
             .flex_col()
             .gap(14.)
@@ -172,6 +207,7 @@ impl SealDialog {
             phrase,
             again,
             keys,
+            made,
             reveal,
             trouble,
             bar,
@@ -211,24 +247,61 @@ impl SealDialog {
         show(ui, at(&self.phrase_part), Display::Flex, !by_keys);
         show(ui, at(&self.keys_part), Display::Flex, by_keys);
         let with = self.with(ui);
-        let checks = self.phase == Phase::Checks;
+        let busy = self.is_busy();
         let differ = !by_keys && self.differ(ui);
         let words = match trouble {
             "" if differ => tr!("The two are not the same."),
+            "" if self.phase == Phase::Warned => tr!(
+                "A key here is of an older sort, which a quantum computer may break one day. Whoever keeps a copy of the file until then could open it. Keys that start with age1pq are safe from that."
+            ),
             words => words,
         };
         show_trouble(ui, &self.trouble, words);
-        let note = if checks { tr!("Checking") } else { "" };
-        let works = with.is_some() && !checks;
-        self.bar
-            .show(ui, &self.kit, tr!("Encrypt"), works, note, false);
+        let note = match self.phase {
+            Phase::Checks => tr!("Checking"),
+            _ => "",
+        };
+        let works = with.is_some() && !busy;
+        let go = match self.phase {
+            Phase::Warned => tr!("Encrypt anyway"),
+            _ => tr!("Encrypt"),
+        };
+        self.bar.show(ui, &self.kit, go, works, note, false);
+    }
+
+    fn is_busy(&self) -> bool {
+        matches!(self.phase, Phase::Checks | Phase::Makes)
+    }
+
+    fn add_keys(&mut self, ui: &mut Ui, file: &Path) {
+        let before = typed(ui, &self.keys);
+        let before = before.trim().trim_end_matches(',');
+        let file = file.to_string_lossy();
+        let text = match before {
+            "" => file.into(),
+            before => format!("{before}, {file}"),
+        };
+        ui.set_input_text(at(&self.keys), &text);
+        self.phase = Phase::Asks;
+        self.fill(ui, "");
+        ui.focus(at(&self.keys));
+    }
+
+    fn tell_made(&self, ui: &mut Ui, private: &Path, public: &Path) {
+        let words = tr!(
+            "The private key is in {private}. Keep it safe and have a copy of it: without it nobody can open the files. Give others only {public}.",
+            private = private.display(),
+            public = name(public),
+        );
+        show_trouble(ui, &self.made, &words);
     }
 
     fn confirm(&mut self, ui: &mut Ui) -> Then {
-        if self.phase == Phase::Checks {
+        if self.is_busy() {
             return Then::Stay;
         }
         match self.with(ui) {
+            Some(with) if self.phase == Phase::Warned => self.go(with),
             Some(with @ Seal::Keys { .. }) => {
                 self.phase = Phase::Checks;
                 self.fill(ui, "");
@@ -259,11 +332,19 @@ impl Utility for SealDialog {
     }
 
     fn show(&mut self, ui: &mut Ui, finding: Finding) {
-        if self.phase != Phase::Checks {
+        if !self.is_busy() {
             return;
         }
         match finding {
             Finding::Done { .. } => self.phase = Phase::Fits,
+            Finding::OlderKeys => {
+                self.phase = Phase::Warned;
+                self.fill(ui, "");
+            }
+            Finding::Key { private, public } => {
+                self.add_keys(ui, &public);
+                self.tell_made(ui, &private, &public);
+            }
             Finding::Refused(why) | Finding::Failed(why) => {
                 self.phase = Phase::Asks;
                 self.fill(ui, &why);
@@ -281,8 +362,12 @@ impl Utility for SealDialog {
     }
 
     fn press(&mut self, ui: &mut Ui, press: Press) -> Then {
+        if self.phase == Phase::Makes {
+            return Then::Stay;
+        }
         match press {
             Press::Confirm => return self.confirm(ui),
+            Press::Browse(NEW_KEY) => return choose_place(),
             Press::Browse(_) => return choose_file(tr!("A file with public keys"), &self.folder),
             Press::Reveal => {
                 let fields = [&self.phrase, &self.again];
@@ -307,21 +392,16 @@ impl Utility for SealDialog {
         Then::Halt
     }
 
-    fn found(&mut self, ui: &mut Ui, _: usize, found: Result<PathBuf, String>) -> Then {
+    fn found(&mut self, ui: &mut Ui, field: usize, found: Result<PathBuf, String>) -> Then {
         let Ok(path) = found else {
             return Then::Stay;
         };
-        let before = typed(ui, &self.keys);
-        let before = before.trim().trim_end_matches(',');
-        let path = path.to_string_lossy();
-        let text = match before {
-            "" => path.into(),
-            before => format!("{before}, {path}"),
-        };
-        ui.set_input_text(at(&self.keys), &text);
-        self.phase = Phase::Asks;
-        self.fill(ui, "");
-        ui.focus(at(&self.keys));
+        if field == NEW_KEY {
+            self.phase = Phase::Makes;
+            self.fill(ui, "");
+            return Then::Run(Job::MakeKey(path));
+        }
+        self.add_keys(ui, &path);
         Then::Halt
     }
 
