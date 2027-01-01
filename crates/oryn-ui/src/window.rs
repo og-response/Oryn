@@ -15,6 +15,7 @@ mod quick;
 mod saved;
 mod search;
 mod select;
+mod server;
 mod steps;
 mod tags;
 mod terminal;
@@ -50,12 +51,13 @@ use crate::panels::ViewPanel;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
 use crate::programs::OwnCommand;
 use crate::saved::KnownSearch;
+use crate::server::Reply;
 use crate::settings::{Removal, Setting, Settings, ToolbarPlace};
 use crate::settings_panel::{Held, Section, SettingsPanel};
 use crate::shelf::Shelf;
 use crate::shortcuts::Keymap;
 use crate::sidebar::{self, PlaceGroup, Sidebar};
-use crate::status::Status;
+use crate::status::{Offers, Status};
 use crate::strip::Label;
 use crate::system::{MAC, folded};
 use crate::tags::{Tags, TagsPanel};
@@ -93,6 +95,9 @@ pub struct ListRequest {
     pub place: Place,
     pub again: bool,
     pub beside: bool,
+    /// What the user said to the question about its server, if there was one. See
+    /// [`Window::ask_about_server`].
+    pub reply: Option<Reply>,
 }
 
 #[derive(Default)]
@@ -112,6 +117,7 @@ impl Lists {
             place,
             again: false,
             beside: false,
+            reply: None,
         });
     }
 
@@ -122,6 +128,7 @@ impl Lists {
             place,
             again,
             beside: true,
+            reply: None,
         });
         self.ticket
     }
@@ -311,6 +318,7 @@ impl Parts {
         let (escape_to, press_to) = (keyboard.clone(), keyboard.clone());
         let passed: Rc<Cell<Option<NodeId>>> = Rc::default();
         let passes = passed.clone();
+        let search = header.search.clone();
         let edge = div().absolute().left(0.).top(0.).w_full().h(gap);
         let mut ground = page(&kit.colors);
         if kit.backdrop == Backdrop::Glass {
@@ -324,8 +332,14 @@ impl Parts {
             .on_key(move |ui, _, key| {
                 let escape = key.name == "escape";
                 if escape {
+                    let searches = ui.focused().is_some() && ui.focused() == search.get();
                     escape_to.get().inspect(|&files| ui.focus(files));
-                    keys.send(ui, Message::Escape);
+                    let leaves = if searches {
+                        Message::LeaveFilter
+                    } else {
+                        Message::Escape
+                    };
+                    keys.send(ui, leaves);
                 }
                 let passes = passes.get().filter(|_| key.name == "tab");
                 if let Some(files) = passes {
@@ -707,6 +721,9 @@ impl Window {
             return pane.column_listed(ui, ticket, folder);
         }
         drop(panes);
+        self.jobs.trying.retain(|(tried, _)| *tried != ticket);
+        let trouble = folder.as_ref().err().cloned();
+        self.called(ui, ticket, trouble);
         let Some((index, travel)) = self.pane.waiting(ticket) else {
             return self.listed_beside(ui, ticket, folder);
         };
@@ -863,6 +880,9 @@ impl Window {
         }
         self.forget_closed(ui);
         self.settle_path(ui, None);
+        if self.pane.tab().calls().is_some() {
+            self.show_status(ui);
+        }
         if let Some(panel) = &mut self.settings_panel {
             panel.renew_menu(ui, &self.settings);
         }
@@ -1117,7 +1137,7 @@ impl Window {
             Message::Carry(at) => self.carry(ui, at),
             Message::CarryOut => self.carry_out(ui),
             Message::Over(goal) => self.carry_over(goal),
-            Message::PutDown { goal, moves } => self.put_down(&goal, moves),
+            Message::PutDown { goal, moves } => self.put_down(ui, &goal, moves),
             Message::TakeIn { goal, files } => self.take_in(ui, &goal, files),
             Message::Step { step, extend } => self.step(ui, step, extend),
             Message::QuickView => self.open_quick(ui),
@@ -1136,8 +1156,15 @@ impl Window {
             | Message::MarkFile => self.select(ui, message),
             Message::Escape if self.has_dialog() => self.cancel(ui),
             Message::Escape if !ui.overlays().is_empty() => self.close_overlays(ui),
+            Message::Escape | Message::GiveUp if self.pane.tab().calls().is_some() => {
+                let ticket = self.pane.tab().ticket();
+                ticket.inspect(|&ticket| self.give_up(ui, ticket));
+                // Cancel has taken the field away by now.
+                self.close_tried_tab(ui);
+            }
+            Message::GiveUp => {}
             Message::Escape if self.typed.is_some() => self.leave_path(ui),
-            Message::Escape => {
+            Message::Escape | Message::LeaveFilter => {
                 if self.pane.open().filter.is_empty() {
                     self.update(ui, Message::ClearSelection);
                 } else {
@@ -1224,7 +1251,10 @@ impl Window {
         let favourite = |place: &Place| self.favourite(place).is_some();
         let count = open.selection.count();
         let compares = open.archive.is_none() && self.two_files().is_some();
-        let menu = if open.is_results() && count == 0 {
+        let menu = if open.is_far() {
+            let location = open.path().clone();
+            menus::on_server(kit, location, folder.is_some(), self.pane.view.hidden)
+        } else if open.is_results() && count == 0 {
             let saves = self.can(&Message::Saved(crate::saved::SavedAct::Save));
             menus::beside_results(kit, saves)
         } else if open.archive.is_some() && count > 0 {
@@ -1645,7 +1675,9 @@ impl Window {
 
     fn show_options(&self, ui: &mut Ui) {
         if let Some(panel) = &self.panel {
-            let own = (self.pane.open().is_folder()).then(|| self.pane.has_own_view());
+            let open = self.pane.open();
+            let can = open.is_folder() && !open.is_far();
+            let own = can.then(|| self.pane.has_own_view());
             panel.show(ui, &self.pane.view, own);
         }
     }
@@ -1658,6 +1690,26 @@ impl Window {
     fn show_status(&self, ui: &mut Ui) {
         let tab = self.pane.tab();
         let mut says = self.jobs.say();
+        let asks = self.asks();
+        let (asks, in_front) = match &asks {
+            Some((words, in_front)) => (Some(words.as_str()), *in_front),
+            None => (None, false),
+        };
+        if let Some(words) = asks.filter(|_| !self.jobs.has_news()) {
+            says = Some((words.into(), self.jobs.offers(true)));
+        }
+        let opening = tab
+            .calls()
+            .map(|location| tr!("Opening {folder}…", folder = location));
+        if let Some(words) = &opening {
+            let words = asks.filter(|_| in_front).unwrap_or(words);
+            let give_up = true;
+            let offers = Offers {
+                give_up,
+                ..self.jobs.offers(true)
+            };
+            says = Some((words.into(), offers));
+        }
         let typed = self.typed.as_ref().and_then(TypedPath::says);
         if let Some(why) = typed.or(tab.trouble.as_deref()) {
             says = Some((why.into(), self.jobs.offers(true)));
@@ -1678,25 +1730,28 @@ impl Window {
     }
 }
 
-fn selected_folder(open: &Open) -> Option<Place> {
+pub(crate) fn selected_folder(open: &Open) -> Option<Place> {
     folder_at(open, open.selection.single()?)
 }
 
 fn folder_at(open: &Open, entry: u32) -> Option<Place> {
     let file = open.entries.get(entry as usize);
-    (file.folder && !is_app(file.name)).then(|| open.place_of(entry))
+    // On a server an application is a folder as any other, as nothing there is started.
+    let app = !open.is_far() && is_app(file.name);
+    (file.folder && !app).then(|| open.place_of(entry))
 }
 
 fn entered(open: &Open, entry: u32) -> Option<Place> {
     let file = open.entries.get(entry as usize);
-    let archive = !file.folder && open.archive.is_none() && archive_stem(file.name).is_some();
+    let packed = open.is_far() || open.archive.is_some();
+    let archive = !file.folder && !packed && archive_stem(file.name).is_some();
     let folder = || folder_at(open, entry);
     folder().or_else(|| archive.then(|| open.place_of(entry)))
 }
 
 fn has_picture(open: &Open, entry: u32) -> bool {
     let file = open.entries.get(entry as usize);
-    !file.folder && open.archive.is_none() && is_picture(file.name)
+    !file.folder && open.archive.is_none() && is_picture(file.name) && !open.is_far()
 }
 
 fn picture_request(
@@ -1740,6 +1795,11 @@ impl App for Window {
             self.size_pictures(ui);
         }
         self.hear(ui);
+        self.settle_typing(info.time);
+        if !self.has_dialog() {
+            // One may have waited for its tab, or for what was typed.
+            self.ask_next_about_server(ui);
+        }
         self.settle_dialog(ui);
         self.settle_quick(ui, info.time);
         self.begin_counts();
@@ -1765,14 +1825,17 @@ impl App for Window {
     fn key(&mut self, ui: &mut Ui, key: &Key) -> bool {
         let owner = for_key(&self.parts.kit.keys, key);
         if (owner.is_none() || self.is_typing()) && self.type_name(ui, key) {
+            self.hear_letter(ui, key);
             return true;
         }
         let Some(message) = owner else {
+            self.hear_letter(ui, key);
             return false;
         };
         let plain = !(key.command || key.option || key.control);
         let types = plain && (key.name.chars().count() == 1 || key.name == "space");
         if types && ui.focused_input().is_some() {
+            self.hear_letter(ui, key);
             return false;
         }
         self.hear(ui);

@@ -12,7 +12,7 @@ use oryn_core::services::remote::ftp::test_support::{self, FtpServer};
 use oryn_core::services::remote::mount;
 use oryn_core::services::remote::ops;
 use oryn_core::services::remote::profile::{Protocol, RemoteProfile};
-use oryn_core::services::remote::session::RemoteSession;
+use oryn_core::services::remote::session::{is_lost, Passphrases, RemoteSession};
 use oryn_core::services::remote::transfer;
 use oryn_core::services::remote::{ConnectError, LoginFailure};
 use oryn_core::vfs::{VfsRouter, VirtualFileSystem};
@@ -397,9 +397,16 @@ fn a_name_whose_first_address_is_dead_still_connects() {
     assert!(RemoteSession::connect(&named).is_ok());
 }
 
-/// Some servers repeat the command that they do not take.
+/// Some servers repeat the command that they do not take, and some have a code of their own for a
+/// login that they refuse.
 #[test]
 fn a_password_that_the_server_repeats_is_not_shown() {
+    for code in [530, 430] {
+        a_refusal_with(code);
+    }
+}
+
+fn a_refusal_with(code: u16) {
     use std::io::{BufRead, BufReader, Write};
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
@@ -410,7 +417,7 @@ fn a_password_that_the_server_repeats_is_not_shown() {
             let Ok(line) = line else { break };
             let reply = match line.starts_with("USER") {
                 true => "331 password please\r\n".into(),
-                false => format!("530 {line} is wrong\r\n"),
+                false => format!("{code} {line} is wrong\r\n"),
             };
             socket.write_all(reply.as_bytes()).unwrap();
         }
@@ -426,6 +433,42 @@ fn a_password_that_the_server_repeats_is_not_shown() {
     assert!(!format!("{error} {error:?}").contains("hunter2"));
 }
 
+#[test]
+fn no_login_follows_when_nobody_waits_any_more() {
+    use std::io::{Read, Write};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let stop = Arc::new(AtomicBool::new(false));
+    let told = stop.clone();
+    let server = std::thread::spawn(move || {
+        let (mut socket, _) = listener.accept().unwrap();
+        // The connection waits for these words, so it is past the address.
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        told.store(true, Ordering::Relaxed);
+        socket.write_all(b"220 ready\r\n").unwrap();
+        let mut heard = String::new();
+        let _ = socket.read_to_string(&mut heard);
+        heard
+    });
+    let profile = RemoteProfile {
+        protocol: Protocol::Ftp,
+        host: "127.0.0.1".into(),
+        port,
+        password: Some("hunter2".into()),
+        ..RemoteProfile::default()
+    };
+    let none = Passphrases::new();
+    let ended = RemoteSession::connect_as_usual(&profile, Path::new("/no"), &none, &stop);
+    let error = ended.err().unwrap();
+    assert!(error.to_string().contains("Nobody waits"), "{error}");
+    let heard = server.join().unwrap();
+    assert!(
+        !heard.contains("PASS") && !heard.contains("USER"),
+        "{heard}"
+    );
+}
+
 fn list_err(session: &RemoteSession) -> String {
     match ops::list_dir(session, "/") {
         Ok(_) => panic!("the listing was accepted"),
@@ -438,13 +481,21 @@ fn scripted_ftp(listing: &'static str) -> u16 {
 }
 
 fn scripted_ftp_dripping(payload: &'static str, gap: std::time::Duration) -> u16 {
-    use std::io::{BufRead, BufReader, Write};
     let control = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = control.local_addr().unwrap().port();
+    scripted_ftp_on(control, payload, gap)
+}
+
+fn scripted_ftp_on(
+    control: std::net::TcpListener,
+    payload: &'static str,
+    gap: std::time::Duration,
+) -> u16 {
+    use std::io::{BufRead, BufReader, Write};
+    let own = control.local_addr().unwrap();
     std::thread::spawn(move || {
         let (socket, _) = control.accept().unwrap();
         let mut out = socket.try_clone().unwrap();
-        let data = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let data = std::net::TcpListener::bind((own.ip(), 0)).unwrap();
         let data_port = data.local_addr().unwrap().port();
         out.write_all(b"220 ready\r\n").unwrap();
         for line in BufReader::new(socket).lines() {
@@ -453,6 +504,7 @@ fn scripted_ftp_dripping(payload: &'static str, gap: std::time::Duration) -> u16
                 "USER" => "331 password please\r\n".to_string(),
                 "PASS" => "230 logged in\r\n".into(),
                 "TYPE" => "200 ok\r\n".into(),
+                "EPSV" => format!("229 Extended Passive Mode (|||{data_port}|)\r\n"),
                 "PASV" => format!(
                     "227 Entering Passive Mode (127,0,0,1,{},{})\r\n",
                     data_port >> 8,
@@ -481,7 +533,7 @@ fn scripted_ftp_dripping(payload: &'static str, gap: std::time::Duration) -> u16
             }
         }
     });
-    port
+    own.port()
 }
 
 fn scripted_profile(port: u16) -> RemoteProfile {
@@ -777,7 +829,9 @@ fn a_late_ftp_answer_is_never_taken_for_the_next_one() {
         profile.port = relay.port;
         let session = RemoteSession::connect(&profile).unwrap();
         assert!(relay.answer_late(|| call(&session)), "it has to fail");
-        let next = session.mkdir(Path::new("/new")).unwrap_err().to_string();
+        let next = session.mkdir(Path::new("/new")).unwrap_err();
+        assert!(is_lost(&next), "{next:#}");
+        let next = next.to_string();
         assert!(next.contains("closed the connection"), "{next}");
         assert!(!root.path().join("new").exists());
     };
@@ -788,6 +842,36 @@ fn a_late_ftp_answer_is_never_taken_for_the_next_one() {
         session.rename(from, to, false).is_err()
     });
     assert_eq!(std::fs::read(root.path().join("kept")).unwrap(), b"kept");
+}
+
+#[test]
+fn a_connection_that_is_gone_is_known_from_a_folder_that_is_not_there() {
+    let dir = tempfile::tempdir().unwrap();
+    let server = test_support::start(dir.path(), false);
+    let session = RemoteSession::connect(&server.profile).unwrap();
+    assert_eq!(session.start_folder().unwrap(), PathBuf::from("/"));
+    let gone = session.stat(Path::new("/gone.txt")).unwrap_err();
+    assert!(!is_lost(&gone), "{gone:#}");
+    let refused = ops::download_file(&session, "/gone.txt", &dir.path().join("x")).unwrap_err();
+    assert!(!is_lost(&refused), "{refused:#}");
+    drop(server);
+    let lost = session.read_dir(Path::new("/")).unwrap_err();
+    assert!(is_lost(&lost), "{lost:#}");
+}
+
+#[test]
+fn a_folder_is_listed_over_ipv6() {
+    let Ok(control) = std::net::TcpListener::bind("[::1]:0") else {
+        return eprintln!("skipped: this machine has no IPv6");
+    };
+    let listing = "-rw-r--r-- 1 me me 5 Jan 01 12:00 six.txt\r\n";
+    let port = scripted_ftp_on(control, listing, std::time::Duration::ZERO);
+    let session = RemoteSession::connect(&RemoteProfile {
+        host: "::1".into(),
+        ..scripted_profile(port)
+    })
+    .unwrap();
+    assert_eq!(names(&session, "/"), vec!["six.txt"]);
 }
 
 fn key_exchange_with(groups: Vec<&'static dyn SupportedKxGroup>) -> NamedGroup {

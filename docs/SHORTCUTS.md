@@ -15,7 +15,7 @@ These are the keys that Oryn starts with. Keyboard shortcuts in Settings changes
 | F3, Ctrl+Y | F3, Cmd+Y | Open and close Quick View |
 | Backspace, Alt+Up, Ctrl+Up | Cmd+Up | Parent folder |
 | Alt+Left, Alt+Right, Ctrl+[, Ctrl+] | Cmd+Left, Cmd+Right, Cmd+[, Cmd+] | Back, forward |
-| Ctrl+L | Cmd+L | Type the path of a folder or a file; Enter opens the folder or the archive, or selects the file in its folder; Esc brings the path back |
+| Ctrl+L | Cmd+L | Type the path of a folder or a file, or the address of a server; Enter opens the folder or the archive, or selects the file in its folder; Esc brings the path back, or gives up waiting for the server |
 | Ctrl+P, Ctrl+Shift+P | Cmd+P, Cmd+Shift+P | All commands; type a part of a name, a folder or a path |
 | Ctrl+J | Cmd+J | Go to a folder that you use often |
 | Ctrl+F | Cmd+F | Search in this folder by a part of the name or a pattern such as `*.txt` |

@@ -18,6 +18,7 @@ mod recent;
 mod remakes;
 mod seals;
 mod searches;
+mod servers;
 mod start;
 mod tags;
 mod texts;

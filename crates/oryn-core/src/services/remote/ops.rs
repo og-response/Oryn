@@ -1,5 +1,6 @@
 use anyhow::{bail, Context, Result};
 use chrono::{DateTime, Utc};
+use oryn_words::tr;
 use std::fs::File;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -32,9 +33,12 @@ pub fn list_entries(session: &RemoteSession, remote_path: &str) -> Result<Remote
     } else {
         remote_path
     };
-    let listing = session
-        .list(Path::new(norm_path))
-        .with_context(|| format!("Failed to read remote directory: {}", norm_path))?;
+    let listing = session.list(Path::new(norm_path)).with_context(|| {
+        tr!(
+            "Failed to read remote directory: {folder}",
+            folder = norm_path
+        )
+    })?;
 
     let mut out = Vec::with_capacity(listing.entries.len());
     for (path, stat) in listing.entries {

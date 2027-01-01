@@ -1,17 +1,19 @@
 use anyhow::{anyhow, bail, Context, Result};
+use oryn_words::tr;
 use regex::Regex;
 use std::ffi::OsStr;
-use std::io::{Read, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant, UNIX_EPOCH};
 use suppaftp::list::{File, ListParser};
 use suppaftp::rustls::{ClientConfig, RootCertStore};
 use suppaftp::types::FileType;
-use suppaftp::{FtpError, FtpResult, RustlsConnector, RustlsFtpStream, Status};
+use suppaftp::{FtpError, FtpResult, Mode, RustlsConnector, RustlsFtpStream, Status};
 
-use super::error::{ConnectError, LoginFailure};
+use super::error::{ftp_words, ConnectError, LoginFailure};
 use super::line::{Failure, Line};
 use super::profile::{Protocol, RemoteProfile};
 use super::session::{leads_out, Listing, RemoteStat};
@@ -65,9 +67,10 @@ impl<S> Paced<S> {
             if self.moved < MIN_BYTES_PER_WINDOW {
                 return Err(std::io::Error::new(
                     std::io::ErrorKind::TimedOut,
-                    format!(
-                        "The server moved under {MIN_BYTES_PER_WINDOW} bytes in {} s, so Oryn stopped the transfer",
-                        self.window.as_secs_f32()
+                    tr!(
+                        "The server moved under {bytes} bytes in {seconds} s, so Oryn stopped the transfer",
+                        bytes = MIN_BYTES_PER_WINDOW,
+                        seconds = self.window.as_secs_f32(),
                     ),
                 ));
             }
@@ -96,32 +99,46 @@ impl<S: Write> Write for Paced<S> {
     }
 }
 
-pub fn connect(profile: &RemoteProfile) -> Result<(RustlsFtpStream, Line), ConnectError> {
+pub fn connect(
+    profile: &RemoteProfile,
+    stop: &AtomicBool,
+) -> Result<(RustlsFtpStream, Line), ConnectError> {
     let addr = format!("{}:{}", profile.host, profile.port);
     let timeout = tcp::io_timeout();
     let control = tcp::connect(&profile.host, profile.port)?;
-    let line = Line::new(&control).context("Failed to keep the connection")?;
+    tcp::go_on(stop)?;
+    let line = Line::new(&control).context(tr!("Failed to keep the connection"))?;
+    let on_ipv6 = control.peer_addr().is_ok_and(|peer| peer.is_ipv6());
     let mut stream = RustlsFtpStream::connect_with_stream(control)
-        .with_context(|| format!("{addr} did not answer as an FTP server"))?
+        .with_context(|| tr!("{server} did not answer as an FTP server", server = addr))?
         .passive_stream_builder(move |data| data_socket(data, timeout));
     stream.set_passive_nat_workaround(true);
+    if on_ipv6 {
+        // The older way has room only for an IPv4 address.
+        stream.set_mode(Mode::ExtendedPassive);
+    }
     if profile.protocol == Protocol::Ftps {
         stream = stream
             .into_secure(RustlsConnector::from(tls_config()?), &profile.host)
             .map_err(|e| tls_error(&profile.host, e))?;
     }
     let password = profile.password.as_deref().unwrap_or_default();
+    tcp::go_on(stop)?;
     stream
         .login(profile.username.as_str(), password)
         .map_err(|e| login_error(password, e))?;
     stream
         .transfer_type(FileType::Binary)
-        .context("The server does not send files as they are")?;
+        .context(tr!("The server does not send files as they are"))?;
     Ok((stream, line))
 }
 
 fn tls_error(host: &str, error: FtpError) -> ConnectError {
-    let failed = format!("Could not open a secure connection to {host}: {error}.");
+    let failed = tr!(
+        "Could not open a secure connection to {server}: {why}.",
+        server = host,
+        why = error,
+    );
     let untrusted = match &error {
         FtpError::ConnectionError(e) => e.get_ref().is_some_and(|inner| {
             matches!(
@@ -132,26 +149,36 @@ fn tls_error(host: &str, error: FtpError) -> ConnectError {
         _ => false,
     };
     if untrusted {
-        return ConnectError::UntrustedServer(format!("{failed} The server certificate is not trusted or does not match the host name. The password was not sent."));
+        return ConnectError::UntrustedServer(format!("{failed} {}", tr!("The server certificate is not trusted or does not match the host name. The password was not sent.")));
     }
-    anyhow!("{failed} The server may not offer FTPS. The password was not sent.").into()
+    let sent = tr!("The server may not offer FTPS. The password was not sent.");
+    anyhow!("{failed} {sent}").into()
 }
 
 /// The words of the server are shown, but not when they repeat the password.
 fn login_error(password: &str, error: FtpError) -> ConnectError {
-    let mut said = error.to_string();
+    let mut said = ftp_words(&error);
     if !password.is_empty() && said.contains(password) {
-        said = "The server refused it".into();
+        said = tr!("The server refused it").into();
     }
-    let text = format!("FTP login failed. Check the user name and password: {said}");
+    let text = tr!(
+        "FTP login failed. Check the user name and password: {why}",
+        why = said,
+    );
     match error {
-        FtpError::UnexpectedResponse(reply) if reply.status == Status::NotLoggedIn => {
+        FtpError::UnexpectedResponse(reply)
+            if matches!(
+                reply.status,
+                Status::NotLoggedIn | Status::InvalidCredentials
+            ) =>
+        {
             ConnectError::Login {
                 why: match password {
                     "" => LoginFailure::PasswordNeeded,
                     _ => LoginFailure::PasswordRefused,
                 },
                 takes_password: true,
+                key: None,
                 text,
             }
         }
@@ -241,10 +268,11 @@ fn entry(dir: &Path, line: &str) -> Option<(PathBuf, RemoteStat)> {
 }
 
 pub(super) fn too_long(dir: &Path, max_lines: usize) -> anyhow::Error {
-    anyhow!(
-        "The listing of {} has over {max_lines} lines, so Oryn stopped reading it",
-        text(dir)
-    )
+    anyhow!(tr!(
+        "The listing of {folder} has over {count} lines, so Oryn stopped reading it",
+        folder = text(dir),
+        count = max_lines,
+    ))
 }
 
 fn list_lines(stream: &mut RustlsFtpStream, dir: &Path) -> Result<Vec<String>> {
@@ -253,17 +281,37 @@ fn list_lines(stream: &mut RustlsFtpStream, dir: &Path) -> Result<Vec<String>> {
     let (_, mut data) =
         stream.custom_data_command(command, &[Status::AboutToSend, Status::AlreadyOpen])?;
     let mut raw = Vec::new();
-    Paced::new(&mut data)
+    let read = Paced::new(&mut data)
         .take(max_bytes + 1)
-        .read_to_end(&mut raw)?;
+        .read_to_end(&mut raw);
     if raw.len() as u64 > max_bytes {
-        bail!(
-            "The server sent a listing of {} over {} MiB, so Oryn stopped reading it",
-            text(dir),
-            max_bytes >> 20
-        );
+        bail!(tr!(
+            "The server sent a listing of {folder} over {size} MiB, so Oryn stopped reading it",
+            folder = text(dir),
+            size = max_bytes >> 20,
+        ));
     }
+    let read = match read {
+        Err(error) if error.leaves_an_answer_due() => return Err(error.into()),
+        other => other,
+    };
+    // The server says why there is no listing, such as for a folder that is not there. With TLS the
+    // data connection may end with an error of its own then.
     data.finish()?;
+    if let Err(error) = read {
+        // The other connection still works.
+        if error.kind() == ErrorKind::UnexpectedEof {
+            bail!(tr!(
+                "The server broke off the listing of {folder} before its end",
+                folder = text(dir),
+            ));
+        }
+        bail!(tr!(
+            "The server broke off the listing of {folder}: {why}",
+            folder = text(dir),
+            why = error,
+        ));
+    }
     let lines: Vec<String> = String::from_utf8_lossy(&raw)
         .lines()
         .filter(|line| !line.trim().is_empty() && !line.starts_with("total "))
@@ -278,11 +326,12 @@ fn list_lines(stream: &mut RustlsFtpStream, dir: &Path) -> Result<Vec<String>> {
 pub fn list(stream: &mut RustlsFtpStream, dir: &Path) -> Result<Listing> {
     let lines = list_lines(stream, dir)?;
     if !lines.is_empty() && lines.iter().all(|line| parse(line).is_none()) {
-        bail!(
-            "Oryn could not read the server's listing of {}: {:?}",
-            text(dir),
-            lines[0]
-        );
+        let first = format!("{:?}", lines[0]);
+        bail!(tr!(
+            "Oryn could not read the server's listing of {folder}: {line}",
+            folder = text(dir),
+            line = first,
+        ));
     }
     let mut listing = Listing::default();
     for line in &lines {
@@ -310,7 +359,7 @@ pub fn stat(stream: &mut RustlsFtpStream, path: &Path, follow: bool) -> Result<R
         });
     };
     let found = find(stream, dir, name)?
-        .ok_or_else(|| anyhow!("No such file on the server: {}", text(path)))?;
+        .ok_or_else(|| anyhow!(tr!("No such file on the server: {file}", file = text(path))))?;
     if follow && found.link {
         return Ok(RemoteStat {
             is_dir: opens_as_folder(stream, path)?,
@@ -325,10 +374,12 @@ pub fn stat(stream: &mut RustlsFtpStream, path: &Path, follow: bool) -> Result<R
 fn opens_as_folder(stream: &mut RustlsFtpStream, path: &Path) -> Result<bool> {
     let back = stream.pwd()?;
     match stream.cwd(text(path)) {
-        Ok(()) => {
-            stream.cwd(back)?;
-            Ok(true)
-        }
+        // A connection that stays in the link would answer for the wrong folder from now on,
+        // so this counts as a broken answer, which closes it.
+        Ok(()) => match stream.cwd(back) {
+            Ok(()) => Ok(true),
+            Err(_) => Err(FtpError::BadResponse.into()),
+        },
         Err(e) if e.leaves_an_answer_due() => Err(e.into()),
         Err(_) => Ok(false),
     }

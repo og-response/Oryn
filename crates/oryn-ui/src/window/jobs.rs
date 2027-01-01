@@ -1,4 +1,5 @@
 use std::borrow::Cow;
+use std::collections::VecDeque;
 use std::path::PathBuf;
 
 use organza::{NodeId, Ui};
@@ -6,6 +7,7 @@ use organza_files::local_time;
 use oryn_words::{later, tr, translated};
 
 use super::closed::Run;
+use super::server::{Asked, Typing};
 use super::utility::single_file;
 use super::{Kit, Window};
 use crate::clash::ClashDialog;
@@ -14,7 +16,7 @@ use crate::delete::DeleteDialog;
 use crate::dialog::{self, Dialog};
 use crate::folder::{Open, Place};
 use crate::kind::{archive_stem, is_app};
-use crate::location::Location;
+use crate::location::{Location, Server};
 use crate::message::Message;
 use crate::names::{NameDialog, Taken, split};
 use crate::open_with::OpenWithDialog;
@@ -46,7 +48,7 @@ pub(super) const IN_ARCHIVE: &str =
 
 #[derive(Default)]
 pub(super) struct Jobs {
-    asked: std::collections::VecDeque<Work>,
+    asked: VecDeque<Work>,
     doing: Option<String>,
     paused: bool,
     works: Vec<Running>,
@@ -63,6 +65,12 @@ pub(super) struct Jobs {
     pub runs: Vec<Run>,
     clashes: Option<Clashes>,
     locked: Option<(Locked, Solver)>,
+    /// Questions about servers that wait too.
+    pub questions: VecDeque<Asked>,
+    /// The listings that go on with an answer of the user about a server.
+    pub trying: Vec<(u32, Server)>,
+    /// Whether they wait because the user types.
+    pub typing: Typing,
     quit: Option<NodeId>,
     update: Option<String>,
     pub examine: Option<ExamineRequest>,
@@ -86,6 +94,11 @@ impl Jobs {
         Some((words, self.offers(false)))
     }
 
+    /// Whether there is something new to say, until the user goes on.
+    pub fn has_news(&self) -> bool {
+        self.said.is_some() || self.done.is_some()
+    }
+
     pub fn offers(&self, hidden: bool) -> Offers {
         let done = self.done.as_ref().filter(|_| self.said.is_none());
         let told = if hidden { 0 } else { 1 };
@@ -97,6 +110,7 @@ impl Jobs {
             again: !hidden && done.is_some() && self.again.is_some(),
             undo: !hidden && done.is_some_and(|done| done.undo.is_some()),
             troubles: done.is_some() && self.troubles.count > told,
+            give_up: false,
         }
     }
 
@@ -225,14 +239,17 @@ impl Window {
             let now = self.pane.open().now;
             let dialog = ClashDialog::open(ui, &self.parts.kit, clashes, now);
             self.jobs.dialog = Some(Dialog::Clash(dialog));
-        } else if let Some((locked, solved)) = self.jobs.locked.take()
+            return;
+        }
+        if let Some((locked, solved)) = self.jobs.locked.take()
             && solved.is_awaited()
         {
             if self.quick.is_none() {
                 self.close_overlays(ui);
             }
-            self.open_unlock(ui, locked, solved);
+            return self.open_unlock(ui, locked, solved);
         }
+        self.ask_next_about_server(ui);
     }
 
     pub(super) fn has_dialog(&self) -> bool {
@@ -258,6 +275,7 @@ impl Window {
         }
         match self.close_dialog(ui) {
             Some(Dialog::Clash(_)) => self.jobs.asked.push_back(Work::Settle(None)),
+            Some(Dialog::Server(dialog)) => self.give_up(ui, dialog.ticket),
             Some(Dialog::Unsaved(_)) => self.keep_editing(ui),
             Some(Dialog::Save(dialog)) => self.search_not_named(ui, dialog),
             _ => {}
@@ -278,12 +296,17 @@ impl Window {
     }
 
     pub(super) fn refuses(&mut self, ui: &mut Ui, message: &Message) -> bool {
-        let refuses = self.pane.open().archive.is_some() && !message.works_in_archive();
-        if refuses {
-            self.jobs.tell(translated(IN_ARCHIVE).into());
-            self.show_status(ui);
-        }
-        refuses
+        let open = self.pane.open();
+        let why = if open.archive.is_some() && !message.works_in_archive() {
+            IN_ARCHIVE
+        } else if open.is_far() && message.needs_files_here() {
+            ON_SERVER
+        } else {
+            return false;
+        };
+        self.jobs.tell(translated(why).into());
+        self.show_status(ui);
+        true
     }
 
     pub(super) fn work(&mut self, ui: &mut Ui, message: Message) {
@@ -452,7 +475,10 @@ impl Window {
 
     pub(super) fn beside_folder(&self) -> Option<&Location> {
         let other = self.other.as_ref().filter(|other| other.shown)?;
-        other.tab().target()
+        other
+            .tab()
+            .target()
+            .filter(|folder| folder.here().is_some())
     }
 
     pub(super) fn open_selected(&mut self, ui: &mut Ui) {
@@ -460,6 +486,11 @@ impl Window {
         let single = open.selection.single();
         if let Some(place) = single.and_then(|entry| super::entered(open, entry)) {
             return self.go_to(ui, place);
+        }
+        if open.is_far() && open.selection.count() > 0 {
+            let words = tr!("Files on a server do not open yet. Folders open one at a time");
+            self.jobs.tell(words.into());
+            return self.show_status(ui);
         }
         if single.is_some() && self.can(&Message::Decrypt) {
             return self.open_unseal(ui);
@@ -825,6 +856,7 @@ impl Window {
             (Some(Dialog::Send(dialog)), Message::Retype) => dialog.retype(ui),
             (Some(Dialog::Save(dialog)), Message::Retype) => dialog.show(ui, None),
             (Some(Dialog::Search(dialog)), Message::Retype) => dialog.show(ui, None),
+            (Some(Dialog::Server(dialog)), Message::Retype) => dialog.show(ui, ""),
             (Some(Dialog::Search(dialog)), Message::Flip(flag)) => dialog.flip(ui, flag),
             (Some(Dialog::Send(dialog)), Message::CheckCopy) => dialog.turn_check(ui),
             (Some(Dialog::Send(dialog)), Message::Browse) => {
@@ -916,6 +948,15 @@ impl Window {
                 let work = dialog.begin(ui, self.jobs.ticket);
                 return self.jobs.asked.extend(work);
             }
+            Some(Dialog::Server(dialog)) => {
+                let (ticket, reply) = (dialog.ticket, dialog.reply(ui));
+                if let Some(reply) = reply {
+                    self.reply(ticket, reply);
+                } else if !dialog.is_warning() {
+                    return;
+                }
+                Ok(None)
+            }
             None => return,
         };
         if let Ok(work) = work {
@@ -988,7 +1029,7 @@ fn are_all(open: &Open, right: impl Fn(&str) -> bool) -> bool {
 
 fn file(open: &Open, entry: u32) -> Option<Place> {
     let folder = open.entries.get(entry as usize).folder;
-    (!folder).then(|| open.place_of(entry))
+    (!folder && !open.is_far()).then(|| open.place_of(entry))
 }
 
 fn opens(open: &Open, entry: u32) -> bool {

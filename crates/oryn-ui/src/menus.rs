@@ -218,14 +218,36 @@ pub(crate) fn folder(kit: &Kit, state: FolderState) -> Menu {
         .separator(),
         None => menu,
     };
-    shown_as(kit, menu).separator().item(item(
-        if state.hidden {
-            tr!("Hide hidden files")
-        } else {
-            tr!("Show hidden files")
-        },
-        Message::ToggleHidden,
-    ))
+    shown_as(kit, menu)
+        .separator()
+        .item(hidden_item(kit, state.hidden))
+}
+
+/// The menu of a folder on a server, which is at `location`, and of what is selected
+/// there, which `opens` if it is one folder. `hidden` is as in [`folder`].
+pub(crate) fn on_server(kit: &Kit, location: Location, opens: bool, hidden: bool) -> Menu {
+    let menu = Menu::new(tr!("Folder on a server"));
+    let menu = match opens {
+        true => menu.item(item(kit, tr!("Open"), Message::Open)).separator(),
+        false => menu,
+    };
+    let menu = menu
+        .item(item(kit, tr!("Read again"), Message::Visit(location)))
+        .item(copy_path_item(kit))
+        .separator();
+    shown_as(kit, menu)
+        .separator()
+        .item(hidden_item(kit, hidden))
+}
+
+/// `shown` says whether hidden files are on the screen now.
+fn hidden_item(kit: &Kit, shown: bool) -> MenuItem {
+    let title = if shown {
+        tr!("Hide hidden files")
+    } else {
+        tr!("Show hidden files")
+    };
+    item(kit, title, Message::ToggleHidden)
 }
 
 fn tools(kit: &Kit, menu: Menu, state: &FolderState) -> Menu {

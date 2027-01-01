@@ -179,8 +179,24 @@ msgid "The file cannot be decrypted: {why}"
 msgstr "Soubor nelze dešifrovat: {why}"
 
 #: crates/oryn-app/src/searches.rs
+msgid "Folders on a server cannot be searched yet"
+msgstr "Složky na serveru zatím nelze prohledávat"
+
+#: crates/oryn-app/src/searches.rs
 msgid "There is no saved search “{name}” any more"
 msgstr "Uložené hledání „{name}“ už neexistuje"
+
+#: crates/oryn-app/src/servers.rs
+msgid "The connection to {server} was lost. Open the folder again to connect again. {why}"
+msgstr "Spojení se serverem {server} se přerušilo. Otevřete složku znovu, aby se spojení obnovilo. {why}"
+
+#: crates/oryn-app/src/servers.rs
+msgid "Nobody waits for the connection any more"
+msgstr "Na spojení už nikdo nečeká"
+
+#: crates/oryn-app/src/servers.rs
+msgid "This is a file, not a folder."
+msgstr "Tohle je soubor, ne složka."
 
 #: crates/oryn-app/src/start.rs
 msgid "There is no folder to keep it in"
@@ -649,6 +665,198 @@ msgstr "Archiv 7z nelze přečíst: {why}"
 msgid "{file} grew while it was read"
 msgstr "Soubor „{file}“ se během čtení zvětšil"
 
+#: crates/oryn-core/src/services/remote/error.rs
+msgid "The server {server} is not known yet. The fingerprint of its {kind} key is {fingerprint}."
+msgstr "Server {server} zatím není známý. Otisk jeho klíče {kind} je {fingerprint}."
+
+#: crates/oryn-core/src/services/remote/error.rs
+msgid "The key of the server {server} is not the one that is known. Someone may be between you and the server, or its key was changed. It showed the {kind} key {fingerprint}."
+msgstr "Klíč serveru {server} není ten, který je známý. Někdo se mohl dostat mezi vás a server, nebo se jeho klíč změnil. Server ukázal klíč {kind} {fingerprint}."
+
+#: crates/oryn-core/src/services/remote/error.rs
+msgid "The known key is in line {line} of {file}."
+msgstr "Známý klíč je na řádku {line} v souboru {file}."
+
+#: crates/oryn-core/src/services/remote/error.rs
+msgid "It is not the key that was accepted for this server."
+msgstr "Není to klíč, který byl pro tento server přijat."
+
+#: crates/oryn-core/src/services/remote/error.rs
+msgid "The key of the server {server} must not be used any more, as line {line} of {file} says. It showed the {kind} key {fingerprint}."
+msgstr "Klíč serveru {server} se už nesmí používat, jak uvádí řádek {line} v souboru {file}. Server ukázal klíč {kind} {fingerprint}."
+
+#: crates/oryn-core/src/services/remote/error.rs
+msgid "The server refused it"
+msgstr "Server to odmítl"
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The server moved under {bytes} bytes in {seconds} s, so Oryn stopped the transfer"
+msgstr "Server za {seconds} s přenesl méně než {bytes} bajtů, proto Oryn přenos zastavil"
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "Failed to keep the connection"
+msgstr "Spojení se nepodařilo udržet"
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "{server} did not answer as an FTP server"
+msgstr "Server {server} neodpověděl jako server FTP"
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The server does not send files as they are"
+msgstr "Server neposílá soubory beze změn"
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "Could not open a secure connection to {server}: {why}."
+msgstr "Zabezpečené spojení se serverem {server} se nepodařilo navázat: {why}."
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The server certificate is not trusted or does not match the host name. The password was not sent."
+msgstr "Certifikát serveru není důvěryhodný nebo neodpovídá názvu hostitele. Heslo se neodeslalo."
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The server may not offer FTPS. The password was not sent."
+msgstr "Server možná nenabízí FTPS. Heslo se neodeslalo."
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "FTP login failed. Check the user name and password: {why}"
+msgstr "Přihlášení k FTP se nezdařilo. Zkontrolujte uživatelské jméno a heslo: {why}"
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The listing of {folder} has over {count} lines, so Oryn stopped reading it"
+msgstr "Výpis složky {folder} má přes {count} řádků, proto ho Oryn přestal číst"
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The server sent a listing of {folder} over {size} MiB, so Oryn stopped reading it"
+msgstr "Server poslal výpis složky {folder} větší než {size} MiB, proto ho Oryn přestal číst"
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The server broke off the listing of {folder} before its end"
+msgstr "Server přerušil výpis složky {folder} před jeho koncem"
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The server broke off the listing of {folder}: {why}"
+msgstr "Server přerušil výpis složky {folder}: {why}"
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "Oryn could not read the server's listing of {folder}: {line}"
+msgstr "Oryn nedokázal přečíst výpis složky {folder} ze serveru: {line}"
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "No such file on the server: {file}"
+msgstr "Na serveru není soubor {file}"
+
+#: crates/oryn-core/src/services/remote/known_hosts.rs
+msgid "Failed to read {file}"
+msgstr "Soubor {file} se nepodařilo přečíst"
+
+#: crates/oryn-core/src/services/remote/line.rs
+msgid "The server did not answer in time, so Oryn closed the connection. Connect to it again."
+msgstr "Server včas neodpověděl, proto Oryn spojení zavřel. Připojte se k němu znovu."
+
+#: crates/oryn-core/src/services/remote/ops.rs
+msgid "Failed to read remote directory: {folder}"
+msgstr "Vzdálenou složku se nepodařilo přečíst: {folder}"
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Failed to find the home folder"
+msgstr "Domovskou složku se nepodařilo najít"
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Failed to create SSH session"
+msgstr "Relaci SSH se nepodařilo vytvořit"
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Failed to choose the key types"
+msgstr "Typy klíčů se nepodařilo zvolit"
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "SSH handshake failed"
+msgstr "Navázání spojení SSH se nezdařilo"
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Failed to initialize SFTP subsystem"
+msgstr "Podsystém SFTP se nepodařilo spustit"
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server did not say how to log in"
+msgstr "Server neřekl, jak se přihlásit"
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server takes no password"
+msgstr "Server nepřijímá heslo"
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "A password is needed"
+msgstr "Je potřeba heslo"
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "SSH password authentication failed: {why}"
+msgstr "Ověření heslem přes SSH se nezdařilo: {why}"
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server asked for no password and let nobody in"
+msgstr "Server nechtěl žádné heslo a nikoho nepustil dovnitř"
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server asks for something else than a password, such as a code, in a way that Oryn does not know yet"
+msgstr "Server chce něco jiného než heslo, například kód, a to způsobem, který Oryn zatím neumí"
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server hung up after it took none of {count} keys. It may allow no more tries. {why}"
+msgstr "Server zavěsil poté, co nepřijal žádný z {count} klíčů. Možná nedovoluje další pokusy. {why}"
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Private key file {file} cannot be read: {why}"
+msgstr "Soubor se soukromým klíčem {file} nelze přečíst: {why}"
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Private key file {file} is not a key that Oryn can read"
+msgstr "Soubor se soukromým klíčem {file} neobsahuje klíč, který by Oryn uměl přečíst"
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "SSH public key authentication failed for key {file}: {why}"
+msgstr "Ověření klíčem {file} přes SSH se nezdařilo: {why}"
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "SSH agent connection failed: {why}"
+msgstr "Připojení k agentovi SSH se nezdařilo: {why}"
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "SSH agent authentication failed: {why}"
+msgstr "Ověření přes agenta SSH se nezdařilo: {why}"
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server took no key of the SSH agent for user {user}"
+msgstr "Server nepřijal žádný klíč agenta SSH pro uživatele {user}"
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server took no key of the SSH agent and none in {folder} for user {user}, and it takes no password"
+msgstr "Server pro uživatele {user} nepřijal žádný klíč agenta SSH ani žádný ve složce {folder} a heslo nepřijímá"
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Private key path is required"
+msgstr "Je potřeba cesta k soukromému klíči"
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server sent a text that is not UTF-8"
+msgstr "Server poslal text, který není v UTF-8"
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Failed to retrieve host key from remote server"
+msgstr "Klíč hostitele se od vzdáleného serveru nepodařilo získat"
+
+#: crates/oryn-core/src/services/remote/tcp.rs
+msgid "Failed to resolve address {address}"
+msgstr "Adresu {address} se nepodařilo přeložit"
+
+#: crates/oryn-core/src/services/remote/tcp.rs
+msgid "Failed to connect to {address}"
+msgstr "K adrese {address} se nepodařilo připojit"
+
+#: crates/oryn-core/src/services/remote/tcp.rs
+msgid "The name has no address"
+msgstr "Tento název nemá žádnou adresu"
+
 #: crates/oryn-core/src/services/zip_lock.rs
 msgid "This archive needs a password."
 msgstr "Tento archiv je chráněný heslem."
@@ -947,6 +1155,30 @@ msgstr "„{name}“ je pevný odkaz na soubor mimo tuto složku"
 #: crates/oryn-core/src/vfs/router.rs
 msgid "{name} and {other} would be the same file here, because this disk ignores case"
 msgstr "„{name}“ a „{other}“ by tu byly jeden soubor, protože tento disk nerozlišuje velká a malá písmena"
+
+#: crates/oryn-ui/src/address.rs
+msgid "Leave the password out of the address. Oryn asks for it when the server wants one. An @ in the name of a folder is written as %40."
+msgstr "Heslo do adresy nepište. Oryn se na něj zeptá, až ho server bude chtít. Znak @ v názvu složky se píše jako %40."
+
+#: crates/oryn-ui/src/address.rs
+msgid "The name of the server is missing or has odd characters. One with other letters than a to z is written in its xn-- form."
+msgstr "Název serveru chybí nebo obsahuje neobvyklé znaky. Název s jinými písmeny než a až z se píše ve tvaru xn--."
+
+#: crates/oryn-ui/src/address.rs
+msgid "The port of the server is a number from 1 to 65535. A password does not belong in the address."
+msgstr "Port serveru je číslo od 1 do 65535. Heslo do adresy nepatří."
+
+#: crates/oryn-ui/src/address.rs
+msgid "Type the name of the user too, as in sftp://name@server."
+msgstr "Napište i jméno uživatele, například sftp://name@server."
+
+#: crates/oryn-ui/src/address.rs
+msgid "Oryn does not know yet which folder is above ~. Type its whole path, as in sftp://server/srv."
+msgstr "Oryn zatím neví, která složka je nad ~. Napište její celou cestu, například sftp://server/srv."
+
+#: crates/oryn-ui/src/address.rs
+msgid "The address has characters that no name can have."
+msgstr "Adresa obsahuje znaky, které žádný název mít nemůže."
 
 #: crates/oryn-ui/src/changes.rs
 msgid "Pull"
@@ -2265,10 +2497,6 @@ msgid "A program runs in the terminal. Restart Oryn when it has ended"
 msgstr "V terminálu běží program. Restartujte Oryn, až skončí"
 
 #: crates/oryn-ui/src/host/browser.rs
-msgid "Nothing was done, as the folder is not known"
-msgstr "Nic se neprovedlo, složka není známá"
-
-#: crates/oryn-ui/src/host/browser.rs
 msgid "No text or picture was copied"
 msgstr "Není zkopírovaný žádný text ani obrázek"
 
@@ -2328,6 +2556,14 @@ msgid "Copied a picture of {width} × {height}"
 msgstr "Zkopírován obrázek {width} × {height}"
 
 #: crates/oryn-ui/src/host/browser.rs
+msgid "This window does not connect to servers"
+msgstr "Toto okno se neumí připojovat k serverům"
+
+#: crates/oryn-ui/src/host/browser.rs
+msgid "Files on a server cannot be read yet"
+msgstr "Soubory na serveru zatím nelze číst"
+
+#: crates/oryn-ui/src/host/browser.rs
 msgid "This window does not read files"
 msgstr "Toto okno neumí číst soubory"
 
@@ -2358,10 +2594,6 @@ msgstr "Oryn se neaktualizoval. {why}"
 #: crates/oryn-ui/src/host/browser.rs
 msgid "There is no such folder."
 msgstr "Taková složka neexistuje."
-
-#: crates/oryn-ui/src/host/browser.rs
-msgid "This is a file, not a folder."
-msgstr "Tohle je soubor, ne složka."
 
 #: crates/oryn-ui/src/host/browser.rs
 msgid "There is no such folder or file."
@@ -3369,6 +3601,14 @@ msgid "Columns"
 msgstr "Sloupce"
 
 #: crates/oryn-ui/src/menus.rs
+msgid "Folder on a server"
+msgstr "Složka na serveru"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Read again"
+msgstr "Načíst znovu"
+
+#: crates/oryn-ui/src/menus.rs
 msgid "Hide hidden files"
 msgstr "Skrýt skryté soubory"
 
@@ -4359,6 +4599,86 @@ msgstr[0] "Kopírovat {count} položku do"
 msgstr[1] "Kopírovat {count} položky do"
 msgstr[2] "Kopírovat {count} položek do"
 
+#: crates/oryn-ui/src/server.rs
+msgid "Trust this server?"
+msgstr "Důvěřovat tomuto serveru?"
+
+#: crates/oryn-ui/src/server.rs
+msgid "Oryn does not know its key yet. Compare it with the one that you got from whoever runs the server. If they differ, someone may stand between you and the server."
+msgstr "Oryn jeho klíč zatím nezná. Porovnejte ho s tím, který máte od správce serveru. Pokud se liší, někdo může stát mezi vámi a serverem."
+
+#: crates/oryn-ui/src/server.rs
+msgid "Server"
+msgstr "Server"
+
+#: crates/oryn-ui/src/server.rs
+msgid "Kind of key"
+msgstr "Typ klíče"
+
+#: crates/oryn-ui/src/server.rs
+msgid "Fingerprint"
+msgstr "Otisk"
+
+#: crates/oryn-ui/src/server.rs
+msgid "The key of the server is wrong"
+msgstr "Klíč serveru nesouhlasí"
+
+#: crates/oryn-ui/src/server.rs
+msgid "Oryn did not log in and sent no password."
+msgstr "Oryn se nepřihlásil a žádné heslo neodeslal."
+
+#: crates/oryn-ui/src/server.rs
+msgid "Password"
+msgstr "Heslo"
+
+#: crates/oryn-ui/src/server.rs
+msgid "The password is not encrypted. Others in the network can read it, and all files too. An address with sftp:// or ftps:// is safe, if the server has one."
+msgstr "Heslo není šifrované. Ostatní v síti ho mohou přečíst, stejně jako všechny soubory. Adresa se sftp:// nebo ftps:// je bezpečná, pokud ji server nabízí."
+
+#: crates/oryn-ui/src/server.rs
+msgid "Oryn forgets it when it quits."
+msgstr "Oryn ho po ukončení zapomene."
+
+#: crates/oryn-ui/src/server.rs
+msgid "Password for {user}"
+msgstr "Heslo pro uživatele {user}"
+
+#: crates/oryn-ui/src/server.rs
+msgid "Passphrase for your key"
+msgstr "Heslo k vašemu klíči"
+
+#: crates/oryn-ui/src/server.rs
+msgid "Key"
+msgstr "Klíč"
+
+#: crates/oryn-ui/src/server.rs
+msgid "Wrong password"
+msgstr "Nesprávné heslo"
+
+#: crates/oryn-ui/src/server.rs
+msgid "Wrong passphrase"
+msgstr "Nesprávné heslo ke klíči"
+
+#: crates/oryn-ui/src/server.rs
+msgid "Connect"
+msgstr "Připojit"
+
+#: crates/oryn-ui/src/server.rs
+msgid "Send unencrypted"
+msgstr "Odeslat nešifrovaně"
+
+#: crates/oryn-ui/src/server.rs
+msgid "Log in"
+msgstr "Přihlásit se"
+
+#: crates/oryn-ui/src/server.rs
+msgid "Go on without it"
+msgstr "Pokračovat bez něj"
+
+#: crates/oryn-ui/src/server.rs
+msgid "Open the key"
+msgstr "Otevřít klíč"
+
 #: crates/oryn-ui/src/settings.rs
 msgid "No limit"
 msgstr "Bez omezení"
@@ -4668,10 +4988,6 @@ msgid "Put files here with Add to the shelf in their menu"
 msgstr "Soubory sem dáte příkazem „Přidat na odkladiště“ v jejich nabídce"
 
 #: crates/oryn-ui/src/shelf_dialog.rs
-msgid "Open a folder first, to put them there"
-msgstr "Nejdřív otevřete složku, do které je chcete dát"
-
-#: crates/oryn-ui/src/shelf_dialog.rs
 msgid "They go to “{folder}”"
 msgstr "Přijdou do složky „{folder}“"
 
@@ -4954,6 +5270,10 @@ msgstr "Zastavit hledání"
 #: crates/oryn-ui/src/status.rs
 msgid "{some} of {all} selected"
 msgstr "Vybráno {some} z {all}"
+
+#: crates/oryn-ui/src/status.rs
+msgid "{items}, and {count} left out, as Oryn cannot use the names"
+msgstr "{items} a {count} vynecháno, protože Oryn tyto názvy neumí použít"
 
 #: crates/oryn-ui/src/strip.rs
 msgid "Tabs"
@@ -5467,6 +5787,10 @@ msgstr "Vyberte jednu složku, kterou chcete přidat do Oblíbených"
 msgid "Search again to find hidden files or to leave them out"
 msgstr "Skryté soubory přidáte nebo vynecháte novým hledáním"
 
+#: crates/oryn-ui/src/window.rs
+msgid "Opening {folder}…"
+msgstr "Otevírá se {folder}…"
+
 #: crates/oryn-ui/src/window/carry.rs
 msgid "Files cannot be put here"
 msgstr "Sem soubory dát nelze"
@@ -5482,6 +5806,10 @@ msgstr "Složku „{name}“ už nelze otevřít. Tohle je nejbližší složka.
 #: crates/oryn-ui/src/window/commands.rs
 msgid "Stop {name}"
 msgstr "Zastavit „{name}“"
+
+#: crates/oryn-ui/src/window/commands.rs
+msgid "The selection has changed, so nothing was done"
+msgstr "Výběr se změnil, takže se nic neprovedlo"
 
 #: crates/oryn-ui/src/window/commands.rs
 msgid "Commands run in a folder"
@@ -5524,6 +5852,10 @@ msgstr[2] "{count} položek je připraveno k vložení"
 #: crates/oryn-ui/src/window/jobs.rs
 msgid "Only files of one folder can be compressed together"
 msgstr "Společně lze komprimovat jen soubory z jedné složky"
+
+#: crates/oryn-ui/src/window/jobs.rs
+msgid "Files on a server do not open yet. Folders open one at a time"
+msgstr "Soubory na serveru se zatím neotevírají. Složky se otevírají po jedné"
 
 #: crates/oryn-ui/src/window/jobs.rs
 msgid "Folders open one at a time"
@@ -5577,6 +5909,34 @@ msgstr "{name}, vybráno"
 msgid "{name}, not selected"
 msgstr "{name}, nevybráno"
 
+#: crates/oryn-ui/src/window/server.rs
+msgid "The folder did not open, as the key of the server is wrong"
+msgstr "Složka se neotevřela, protože klíč serveru nesouhlasí"
+
+#: crates/oryn-ui/src/window/server.rs
+msgid "Oryn warns you of {server} once you are done here"
+msgstr "Oryn vás před serverem {server} varuje, až tady skončíte"
+
+#: crates/oryn-ui/src/window/server.rs
+msgid "Oryn warns you of {server} in another tab"
+msgstr "Oryn vás před serverem {server} varuje na jiné kartě"
+
+#: crates/oryn-ui/src/window/server.rs
+msgid "Oryn warns you of {server} in the other pane"
+msgstr "Oryn vás před serverem {server} varuje v druhém panelu"
+
+#: crates/oryn-ui/src/window/server.rs
+msgid "{server} asks something once you are done here"
+msgstr "Server {server} se na něco zeptá, až tady skončíte"
+
+#: crates/oryn-ui/src/window/server.rs
+msgid "{server} asks something in another tab"
+msgstr "Server {server} se na něco ptá na jiné kartě"
+
+#: crates/oryn-ui/src/window/server.rs
+msgid "{server} asks something in the other pane"
+msgstr "Server {server} se na něco ptá v druhém panelu"
+
 #: crates/oryn-ui/src/window/together.rs
 msgid "Each pane goes its own way again"
 msgstr "Panely se zase procházejí zvlášť"
@@ -5602,6 +5962,14 @@ msgid "Open a folder to look in it"
 msgstr "Otevřete složku, kterou chcete prohledat"
 
 #: crates/oryn-ui/src/window/utility.rs
+msgid "Files cannot be put on a server yet"
+msgstr "Soubory zatím nelze nahrávat na server"
+
+#: crates/oryn-ui/src/window/utility.rs
+msgid "Open a folder first, to put them there"
+msgstr "Nejdřív otevřete složku, do které je chcete dát"
+
+#: crates/oryn-ui/src/window/utility.rs
 msgid "They are on the shelf already"
 msgstr "Na odkladišti už jsou"
 
@@ -5615,6 +5983,14 @@ msgstr[2] "Na odkladišti je teď {count} položek"
 #: crates/oryn-ui/src/window/utility.rs
 msgid "Select one file of a Git repository first"
 msgstr "Nejdřív vyberte jeden soubor z repozitáře Git"
+
+#: crates/oryn-ui/src/work.rs
+msgid "Nothing was done, as the folder is not known"
+msgstr "Nic se neprovedlo, složka není známá"
+
+#: crates/oryn-ui/src/work.rs
+msgid "This does not work on a server yet"
+msgstr "Na serveru to zatím nefunguje"
 
 #: crates/oryn-ui/src/works_dialog.rs
 msgid "Work on files"
@@ -5634,10 +6010,6 @@ msgid_plural "Compress {count} items with a password"
 msgstr[0] "Komprimovat {count} položku s heslem"
 msgstr[1] "Komprimovat {count} položky s heslem"
 msgstr[2] "Komprimovat {count} položek s heslem"
-
-#: crates/oryn-ui/src/zip_dialog.rs
-msgid "Password"
-msgstr "Heslo"
 
 #: crates/oryn-ui/src/zip_dialog.rs
 msgid "The same password again"

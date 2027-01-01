@@ -34,10 +34,10 @@ use crate::header::WINDOW_BUTTONS;
 use crate::remake::Remake;
 use crate::system::{MAC, WINDOWS};
 use crate::{
-    Change, Comparer, Draft, Finding, Found, GitState, Hit, Job, Location, Locked, Mode, Moment,
-    OtherPane, Packing, Rewrite, Seal, Search, Searched, Secret, Seen, Setting, Settings, Shells,
-    ShortcutChange, Shortcuts, Spares, Sum, Tag, Tags, Theme, Thrown, TitleBar, Traits, Troubles,
-    Unseal, Way, archive_stem,
+    Call, Change, Comparer, Draft, FarFolder, Finding, Found, GitState, Hit, Hurdle, Job, Location,
+    Locked, Mode, Moment, OtherPane, Packing, Rewrite, Seal, Search, Searched, Secret, Seen,
+    Setting, Settings, Shells, ShortcutChange, Shortcuts, Spares, Sum, Tag, Tags, Theme, Thrown,
+    TitleBar, Traits, Troubles, Unseal, Way, archive_stem,
 };
 use browser::Leave;
 use packed::Shelf;
@@ -95,6 +95,7 @@ pub struct Start {
     pub tabs: Option<Arc<dyn KeepTabs>>,
     pub files: Option<Arc<dyn KeepFiles>>,
     pub shells: Option<Rc<dyn Shells>>,
+    pub visit: Option<Visit>,
     pub theme: Option<Theme>,
     pub mode: Option<Mode>,
 }
@@ -301,6 +302,10 @@ pub type Find = Box<dyn Fn(&Search) -> Result<Hunt, String>>;
 
 pub type Hunt = Box<dyn FnOnce(&AtomicBool, &mut dyn FnMut(Hit)) -> Searched + Send>;
 
+/// Reads a folder on a server, or says what the user has to answer before it can. It may
+/// take a while. Nobody waits for it once the flag is set.
+pub type Visit = Arc<dyn Fn(&Call, &AtomicBool) -> Result<FarFolder, Hurdle> + Send + Sync>;
+
 pub type Look = Arc<dyn Fn() -> Result<Option<Newer>, String> + Send + Sync>;
 
 pub struct Newer {
@@ -494,6 +499,14 @@ mod tests {
         assert_eq!(opening(None, kept.clone(), false), there);
         assert_eq!(opening(None, kept.clone(), true), home());
         assert_eq!(opening(Some(root.clone()), kept, true), root);
+        // A pane with a server is kept without a folder.
+        let far = OtherPane {
+            shown: true,
+            ..OtherPane::default()
+        };
+        let other = with_folder(far, false);
+        assert!(other.shown);
+        assert_eq!(other.folder.map(PathBuf::from), Some(home()));
         let tag = PathBuf::from("tag:Red");
         assert_eq!(first_folder([gone(), Some(tag.clone()), Some(root)]), tag);
         for (folder, right) in [(there.clone(), &there), (there.join("no"), &home())] {

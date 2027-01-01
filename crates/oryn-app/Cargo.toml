@@ -23,5 +23,6 @@ winresource = "0.1"
 
 [dev-dependencies]
 age = "0.13"
+oryn-core = { path = "../oryn-core", features = ["test-support"] }
 rustls = { version = "0.23", default-features = false, features = ["aws-lc-rs", "std"] }
 tempfile = "3"

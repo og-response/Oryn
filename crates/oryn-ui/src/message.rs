@@ -202,12 +202,14 @@ pub(crate) enum Message {
     },
     MarkFile,
     Escape,
+    LeaveFilter,
     Filter(String),
     FocusFilter,
     FocusFiles,
     TypePath,
     RetypePath,
     GoToPath,
+    GiveUp,
     OpenSearch,
     ListAll,
     Flip(Flag),
@@ -318,6 +320,42 @@ impl Message {
             Message::ReplaceText | Message::OpenGit | Message::OpenHistory => false,
             other => !other.changes_files(),
         }
+    }
+
+    /// Whether it needs files on this computer, so that it does nothing in a folder
+    /// on a server so far. [`Message::Open`] opens folders there, so it looks itself.
+    pub fn needs_files_here(&self) -> bool {
+        let undo = matches!(
+            self,
+            Message::Undo | Message::Redo | Message::UndoThis | Message::TryAgain
+        );
+        let more = matches!(
+            self,
+            Message::QuickView
+                | Message::CompareFiles
+                | Message::OpenSearch
+                | Message::Checksums
+                | Message::FindDuplicates
+                | Message::FindEmptyFolders
+                | Message::DiskSpace
+                | Message::CountFolders
+                | Message::CompareFolders
+                | Message::ReplaceText
+                | Message::OpenGit
+                | Message::OpenHistory
+                | Message::OpenTags(_)
+                | Message::ToggleTag(_)
+                | Message::ToggleFavourite(None)
+                | Message::ListAll
+                | Message::OpenWith
+                | Message::OpenInEditor
+                | Message::ShowTarget
+                | Message::PutOnShelf
+                | Message::SyncPanes
+                | Message::OwnView(_)
+                | Message::ToggleOwnView
+        );
+        more || (self.changes_files() && !undo)
     }
 
     /// Whether it acts on the selected files or on the open folder.

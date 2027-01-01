@@ -14,6 +14,7 @@ use crate::rename::RenameDialog;
 use crate::saved::SaveDialog;
 use crate::search::SearchDialog;
 use crate::send::SendDialog;
+use crate::server::ServerDialog;
 use crate::shortcuts_dialog::ShortcutsDialog;
 use crate::tags_dialog::TagsDialog;
 use crate::theme::DELETE;
@@ -45,6 +46,7 @@ pub(crate) enum Dialog {
     Programs(ProgramsDialog),
     Tags(TagsDialog),
     Utility(UtilityDialog),
+    Server(ServerDialog),
 }
 
 impl Dialog {
@@ -71,6 +73,7 @@ impl Dialog {
             Dialog::Shortcuts(dialog) => dialog.node,
             Dialog::Programs(dialog) => dialog.node,
             Dialog::Tags(dialog) => dialog.node,
+            Dialog::Server(dialog) => dialog.node,
         }
     }
 
@@ -102,7 +105,8 @@ impl Dialog {
             | Dialog::Unsaved(_)
             | Dialog::Shortcuts(_)
             | Dialog::Programs(_)
-            | Dialog::Tags(_) => {}
+            | Dialog::Tags(_)
+            | Dialog::Server(_) => {}
             Dialog::Rename(dialog) => dialog.settle(ui),
             Dialog::Clash(dialog) => dialog.settle(ui),
             Dialog::Troubles(dialog) => dialog.settle(ui),
@@ -195,6 +199,11 @@ impl Bar {
 
     pub fn focus(&self, ui: &mut Ui) {
         ui.focus(at(&self.go));
+    }
+
+    /// Goes to Cancel, for what should not be done without a thought.
+    pub fn focus_cancel(&self, ui: &mut Ui) {
+        ui.focus(at(&self.cancel));
     }
 }
 

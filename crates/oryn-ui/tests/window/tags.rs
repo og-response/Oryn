@@ -38,7 +38,7 @@ fn tags(files: &[(&str, &str, &[&str])]) -> Tags {
 }
 
 impl Stage {
-    fn set_tags(&mut self, files: &[(&str, &str, &[&str])]) {
+    pub fn set_tags(&mut self, files: &[(&str, &str, &[&str])]) {
         self.window.set_tags(&mut self.ui, tags(files));
         self.frame();
     }
@@ -82,7 +82,7 @@ impl Stage {
 
 impl Stage {
     /// Opens the panel of the tags from the menu of a file.
-    fn open_tags(&mut self, name: &str) {
+    pub fn open_tags(&mut self, name: &str) {
         self.press_with(PointerButton::Secondary, self.middle(name));
         self.choose("Tags…");
     }
@@ -105,12 +105,12 @@ impl Stage {
         rows.collect::<Vec<_>>().join(" ")
     }
 
-    fn click_tag(&mut self, name: &str) {
+    pub fn click_tag(&mut self, name: &str) {
         let row = self.node(Role::CheckBox, name).expect("the tag");
         self.click_at(row.bounds.center());
     }
 
-    fn has_tags_panel(&self) -> bool {
+    pub fn has_tags_panel(&self) -> bool {
         self.node(Role::Dialog, "Tags").is_some()
     }
 }

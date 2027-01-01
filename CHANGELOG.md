@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - Oryn speaks Czech too. It takes the language of the system, and Language in Settings has "Čeština".
+- Folders on servers can be looked at again. Type an address such as `sftp://name@server/folder` after Ctrl+L, or Cmd+L on a Mac; `ftps://` and `ftp://` work too. Oryn shows the fingerprint of an unknown SFTP server and connects only after a yes. It tries the SSH agent and your usual keys before it asks for a password, and keeps the password only until it quits. Files there cannot be opened, copied, changed or tagged yet. (#468)
 - Three more buttons for the toolbar, under Sidebar and toolbar in Settings: browse both panes together, show the files of all folders below, and the shelf. They are off at first, and those that were on in 0.0.22 are there again. (#506)
 - Start in the home folder, in Settings, opens it each time Oryn starts, instead of the folder that was open last. Those who chose it in 0.0.22 have it again. (#506)
 - The dialog for copying and moving has a tick that compares the copies with the originals. It starts as in Settings and can be changed for that one copy or move. (#507)
@@ -45,7 +46,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The rows at the top of the window are closer together. The space between the tabs and the path is now the same as between the buttons, the path begins where the files below it begin, and Details is as high as the buttons beside it.
-- Updates are downloaded over connections that quantum computers cannot break later, where the server offers it (X25519MLKEM768). The code for FTPS and SFTP servers, which the window does not use yet, asks for such connections first as well (X25519MLKEM768, mlkem768x25519-sha256). Older servers still work.
+- Updates are downloaded over connections that quantum computers cannot break later, where the server offers it (X25519MLKEM768). FTPS and SFTP servers are asked for such connections first as well (X25519MLKEM768, mlkem768x25519-sha256). Older servers still work.
 - The `.deb` does not need `libssl3` any more.
 
 ### Security

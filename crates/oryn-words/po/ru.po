@@ -186,6 +186,18 @@ msgstr ""
 msgid "There is no saved search “{name}” any more"
 msgstr "Сохранённого поиска «{name}» больше нет"
 
+#: crates/oryn-app/src/servers.rs
+msgid "The connection to {server} was lost. Open the folder again to connect again. {why}"
+msgstr ""
+
+#: crates/oryn-app/src/servers.rs
+msgid "Nobody waits for the connection any more"
+msgstr ""
+
+#: crates/oryn-app/src/servers.rs
+msgid "This is a file, not a folder."
+msgstr "Это файл, а не папка."
+
 #: crates/oryn-app/src/start.rs
 msgid "There is no folder to keep it in"
 msgstr "Нет папки, где это хранить"
@@ -653,6 +665,198 @@ msgstr "Не удалось прочитать архив 7z: {why}"
 msgid "{file} grew while it was read"
 msgstr "Файл {file} увеличился во время чтения"
 
+#: crates/oryn-core/src/services/remote/error.rs
+msgid "The server {server} is not known yet. The fingerprint of its {kind} key is {fingerprint}."
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/error.rs
+msgid "The key of the server {server} is not the one that is known. Someone may be between you and the server, or its key was changed. It showed the {kind} key {fingerprint}."
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/error.rs
+msgid "The known key is in line {line} of {file}."
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/error.rs
+msgid "It is not the key that was accepted for this server."
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/error.rs
+msgid "The key of the server {server} must not be used any more, as line {line} of {file} says. It showed the {kind} key {fingerprint}."
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/error.rs
+msgid "The server refused it"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The server moved under {bytes} bytes in {seconds} s, so Oryn stopped the transfer"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "Failed to keep the connection"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "{server} did not answer as an FTP server"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The server does not send files as they are"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "Could not open a secure connection to {server}: {why}."
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The server certificate is not trusted or does not match the host name. The password was not sent."
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The server may not offer FTPS. The password was not sent."
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "FTP login failed. Check the user name and password: {why}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The listing of {folder} has over {count} lines, so Oryn stopped reading it"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The server sent a listing of {folder} over {size} MiB, so Oryn stopped reading it"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The server broke off the listing of {folder} before its end"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "The server broke off the listing of {folder}: {why}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "Oryn could not read the server's listing of {folder}: {line}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ftp.rs
+msgid "No such file on the server: {file}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/known_hosts.rs
+msgid "Failed to read {file}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/line.rs
+msgid "The server did not answer in time, so Oryn closed the connection. Connect to it again."
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/ops.rs
+msgid "Failed to read remote directory: {folder}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Failed to find the home folder"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Failed to create SSH session"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Failed to choose the key types"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "SSH handshake failed"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Failed to initialize SFTP subsystem"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server did not say how to log in"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server takes no password"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "A password is needed"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "SSH password authentication failed: {why}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server asked for no password and let nobody in"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server asks for something else than a password, such as a code, in a way that Oryn does not know yet"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server hung up after it took none of {count} keys. It may allow no more tries. {why}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Private key file {file} cannot be read: {why}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Private key file {file} is not a key that Oryn can read"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "SSH public key authentication failed for key {file}: {why}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "SSH agent connection failed: {why}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "SSH agent authentication failed: {why}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server took no key of the SSH agent for user {user}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server took no key of the SSH agent and none in {folder} for user {user}, and it takes no password"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Private key path is required"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "The server sent a text that is not UTF-8"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Failed to retrieve host key from remote server"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/tcp.rs
+msgid "Failed to resolve address {address}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/tcp.rs
+msgid "Failed to connect to {address}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/tcp.rs
+msgid "The name has no address"
+msgstr ""
+
 #: crates/oryn-core/src/services/zip_lock.rs
 msgid "This archive needs a password."
 msgstr "Для этого архива нужен пароль."
@@ -951,6 +1155,30 @@ msgstr "{name} — жёсткая ссылка на файл за предела
 #: crates/oryn-core/src/vfs/router.rs
 msgid "{name} and {other} would be the same file here, because this disk ignores case"
 msgstr "{name} и {other} здесь стали бы одним файлом, так как диск не различает регистр"
+
+#: crates/oryn-ui/src/address.rs
+msgid "Leave the password out of the address. Oryn asks for it when the server wants one. An @ in the name of a folder is written as %40."
+msgstr ""
+
+#: crates/oryn-ui/src/address.rs
+msgid "The name of the server is missing or has odd characters. One with other letters than a to z is written in its xn-- form."
+msgstr ""
+
+#: crates/oryn-ui/src/address.rs
+msgid "The port of the server is a number from 1 to 65535. A password does not belong in the address."
+msgstr ""
+
+#: crates/oryn-ui/src/address.rs
+msgid "Type the name of the user too, as in sftp://name@server."
+msgstr ""
+
+#: crates/oryn-ui/src/address.rs
+msgid "Oryn does not know yet which folder is above ~. Type its whole path, as in sftp://server/srv."
+msgstr ""
+
+#: crates/oryn-ui/src/address.rs
+msgid "The address has characters that no name can have."
+msgstr ""
 
 #: crates/oryn-ui/src/changes.rs
 msgid "Pull"
@@ -2328,7 +2556,7 @@ msgid "Copied a picture of {width} × {height}"
 msgstr "Скопирована картинка {width} × {height}"
 
 #: crates/oryn-ui/src/host/browser.rs
-msgid "Folders on a server do not open yet"
+msgid "This window does not connect to servers"
 msgstr ""
 
 #: crates/oryn-ui/src/host/browser.rs
@@ -2366,10 +2594,6 @@ msgstr "Oryn не обновлён. {why}"
 #: crates/oryn-ui/src/host/browser.rs
 msgid "There is no such folder."
 msgstr "Такой папки нет."
-
-#: crates/oryn-ui/src/host/browser.rs
-msgid "This is a file, not a folder."
-msgstr "Это файл, а не папка."
 
 #: crates/oryn-ui/src/host/browser.rs
 msgid "There is no such folder or file."
@@ -3377,6 +3601,14 @@ msgid "Columns"
 msgstr "Колонки"
 
 #: crates/oryn-ui/src/menus.rs
+msgid "Folder on a server"
+msgstr ""
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Read again"
+msgstr ""
+
+#: crates/oryn-ui/src/menus.rs
 msgid "Hide hidden files"
 msgstr "Не показывать скрытые файлы"
 
@@ -4367,6 +4599,86 @@ msgstr[0] "Копировать {count} объект в"
 msgstr[1] "Копировать {count} объекта в"
 msgstr[2] "Копировать {count} объектов в"
 
+#: crates/oryn-ui/src/server.rs
+msgid "Trust this server?"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Oryn does not know its key yet. Compare it with the one that you got from whoever runs the server. If they differ, someone may stand between you and the server."
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Server"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Kind of key"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Fingerprint"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "The key of the server is wrong"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Oryn did not log in and sent no password."
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Password"
+msgstr "Пароль"
+
+#: crates/oryn-ui/src/server.rs
+msgid "The password is not encrypted. Others in the network can read it, and all files too. An address with sftp:// or ftps:// is safe, if the server has one."
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Oryn forgets it when it quits."
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Password for {user}"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Passphrase for your key"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Key"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Wrong password"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Wrong passphrase"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Connect"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Send unencrypted"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Log in"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Go on without it"
+msgstr ""
+
+#: crates/oryn-ui/src/server.rs
+msgid "Open the key"
+msgstr ""
+
 #: crates/oryn-ui/src/settings.rs
 msgid "No limit"
 msgstr "Без ограничений"
@@ -4959,6 +5271,10 @@ msgstr "Остановить поиск"
 msgid "{some} of {all} selected"
 msgstr "Выбрано {some} из {all}"
 
+#: crates/oryn-ui/src/status.rs
+msgid "{items}, and {count} left out, as Oryn cannot use the names"
+msgstr ""
+
 #: crates/oryn-ui/src/strip.rs
 msgid "Tabs"
 msgstr "Вкладки"
@@ -5471,6 +5787,10 @@ msgstr "Выберите одну папку для Избранного"
 msgid "Search again to find hidden files or to leave them out"
 msgstr "Повторите поиск, чтобы найти скрытые файлы или исключить их"
 
+#: crates/oryn-ui/src/window.rs
+msgid "Opening {folder}…"
+msgstr ""
+
 #: crates/oryn-ui/src/window/carry.rs
 msgid "Files cannot be put here"
 msgstr "Сюда нельзя поместить файлы"
@@ -5534,6 +5854,10 @@ msgid "Only files of one folder can be compressed together"
 msgstr "Вместе можно сжать только файлы из одной папки"
 
 #: crates/oryn-ui/src/window/jobs.rs
+msgid "Files on a server do not open yet. Folders open one at a time"
+msgstr ""
+
+#: crates/oryn-ui/src/window/jobs.rs
 msgid "Folders open one at a time"
 msgstr "Папки открываются по одной"
 
@@ -5584,6 +5908,34 @@ msgstr "{name}, выбрано"
 #: crates/oryn-ui/src/window/select.rs
 msgid "{name}, not selected"
 msgstr "{name}, не выбрано"
+
+#: crates/oryn-ui/src/window/server.rs
+msgid "The folder did not open, as the key of the server is wrong"
+msgstr ""
+
+#: crates/oryn-ui/src/window/server.rs
+msgid "Oryn warns you of {server} once you are done here"
+msgstr ""
+
+#: crates/oryn-ui/src/window/server.rs
+msgid "Oryn warns you of {server} in another tab"
+msgstr ""
+
+#: crates/oryn-ui/src/window/server.rs
+msgid "Oryn warns you of {server} in the other pane"
+msgstr ""
+
+#: crates/oryn-ui/src/window/server.rs
+msgid "{server} asks something once you are done here"
+msgstr ""
+
+#: crates/oryn-ui/src/window/server.rs
+msgid "{server} asks something in another tab"
+msgstr ""
+
+#: crates/oryn-ui/src/window/server.rs
+msgid "{server} asks something in the other pane"
+msgstr ""
 
 #: crates/oryn-ui/src/window/together.rs
 msgid "Each pane goes its own way again"
@@ -5637,7 +5989,7 @@ msgid "Nothing was done, as the folder is not known"
 msgstr "Ничего не сделано: папка неизвестна"
 
 #: crates/oryn-ui/src/work.rs
-msgid "Nothing was done, as this does not work on a server yet"
+msgid "This does not work on a server yet"
 msgstr ""
 
 #: crates/oryn-ui/src/works_dialog.rs
@@ -5658,10 +6010,6 @@ msgid_plural "Compress {count} items with a password"
 msgstr[0] "Сжать {count} объект с паролем"
 msgstr[1] "Сжать {count} объекта с паролем"
 msgstr[2] "Сжать {count} объектов с паролем"
-
-#: crates/oryn-ui/src/zip_dialog.rs
-msgid "Password"
-msgstr "Пароль"
 
 #: crates/oryn-ui/src/zip_dialog.rs
 msgid "The same password again"

@@ -81,7 +81,7 @@ pub fn serve_with(dir: &Path, port: u16, host_keys: &[&Path], config: &str) -> O
     std::fs::write(
         &config,
         format!(
-            "{own}\nPort {port}\nListenAddress 127.0.0.1\n{host_keys}PidFile {}\nAuthorizedKeysFile {}\nStrictModes no\nUsePAM no\nPasswordAuthentication no\nSubsystem sftp internal-sftp\n",
+            "{own}\nPort {port}\nListenAddress 127.0.0.1\n{host_keys}PidFile {}\nAuthorizedKeysFile {}\nStrictModes no\nUsePAM no\nPasswordAuthentication no\nChallengeResponseAuthentication no\nSubsystem sftp internal-sftp\n",
             dir.join("pid").display(),
             dir.join("user.pub").display(),
         ),
