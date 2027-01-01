@@ -142,9 +142,15 @@ jobs:
             echo "APPLE_API_KEY_PATH=$RUNNER_TEMP/notary.p8" >> "$GITHUB_ENV"
           fi
 
-      - name: Build and package
+      # Built outside of bash, as in the Rust app workflow: the Perl of Git Bash lacks modules
+      # that the OpenSSL of Windows needs to configure itself.
+      - name: Build release
+        run: cargo build --release --locked -p oryn-app
+
+      - name: Package
         shell: bash
         env:
+          SKIP_BUILD: "1"
           MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
