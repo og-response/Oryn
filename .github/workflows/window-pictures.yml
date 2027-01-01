@@ -31,6 +31,8 @@ jobs:
         env:
           ORYN_NO_UPDATE_CHECK: "1"
         run: |
+          # The Perl of Git cannot configure OpenSSL.
+          if [ "$RUNNER_OS" = Windows ]; then export PATH="/c/Strawberry/perl/bin:$PATH"; fi
           cp -r tools/.github/live .github/live
           cd .github/live
           rm cases/*.json
