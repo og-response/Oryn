@@ -33,6 +33,7 @@ use oryn_words::{Language, tr};
 use crate::backdrop::Scene;
 use crate::carry::Marks;
 use crate::details::{self, Details};
+use crate::extras::{ExtraButton, Extras, Ready};
 use crate::files::{Files, Stand};
 use crate::folder::{Arrival, Folder, Open, Place, Seek, Tab, Travel};
 use crate::folder_views::FolderViews;
@@ -79,6 +80,7 @@ const PANE: f32 = 440.;
 const WORDS: f32 = 1040.;
 const KEYS: f32 = 900.;
 const KEYS_WIDTH: f32 = 140.;
+const EXTRAS: f32 = 660.;
 const DATES: f32 = 640.;
 const PATH_STEP: f32 = 40.;
 
@@ -175,6 +177,7 @@ pub struct Window {
 #[derive(Clone, Copy, Default, PartialEq)]
 struct Beside {
     toolbar: ToolbarPlace,
+    extras: Extras,
     keys: bool,
     two: bool,
     paths: Option<f32>,
@@ -207,10 +210,16 @@ impl Beside {
         let room = main - column - facts - gaps;
         let pane = if two { room / 2. } else { room };
         let paths = two && settings.pane_paths;
-        let keys = settings.shortcuts && (toolbar != ToolbarPlace::Top || main >= KEYS);
-        let words = WORDS + if keys { KEYS_WIDTH } else { 0. };
+        let top = toolbar == ToolbarPlace::Top;
+        let mut extras = settings.extras;
+        if top && main < EXTRAS + extras.width(false) {
+            extras = Extras::default();
+        }
+        let keys = settings.shortcuts && (!top || main >= KEYS + extras.width(true));
+        let words = WORDS + extras.width(keys) + if keys { KEYS_WIDTH } else { 0. };
         Beside {
             toolbar,
+            extras,
             keys,
             two,
             paths: paths.then_some((pane / PATH_STEP).floor() * PATH_STEP),
@@ -341,7 +350,7 @@ impl Parts {
             });
         let root = ui.append(ui.root(), page);
         sidebar.show_meters(ui);
-        header.tools.dress(ui, beside.look(), beside.toolbar);
+        (header.tools).dress(ui, beside.look(), beside.toolbar, beside.extras);
         Parts {
             root,
             middle,
@@ -1442,9 +1451,14 @@ impl Window {
             self.parts.header.toolbar.is_searching(ui),
             ui.focused().is_some(),
         );
-        let (look, place) = (self.beside.look(), self.beside.toolbar);
+        let Beside {
+            toolbar: place,
+            extras,
+            ..
+        } = self.beside;
+        let look = self.beside.look();
         let other_look = self.parts.header.look() != look;
-        let moves = other_look || self.parts.header.tools.place() != place;
+        let moves = other_look || !self.parts.header.tools.stands(place, extras);
         if moves {
             self.close_panel(ui);
         }
@@ -1461,7 +1475,7 @@ impl Window {
             }
         }
         if moves {
-            self.parts.header.tools.dress(ui, look, place);
+            self.parts.header.tools.dress(ui, look, place, extras);
         }
         self.parts.status.dress(ui, look);
         self.leave_room(ui);
@@ -1577,6 +1591,19 @@ impl Window {
         let tools = &self.parts.header.tools;
         tools.show_view(ui, self.pane.view.mode, self.two, self.view.details);
         tools.offer_new(ui, self.pane.open().takes_files());
+    }
+
+    fn settle_extras(&mut self, ui: &mut Ui) {
+        if self.beside.extras == Extras::default() {
+            return;
+        }
+        let ready = ExtraButton::ALL.map(|extra| {
+            let on = extra == ExtraButton::Together && self.sync.is_some();
+            let works = on || self.can(&extra.message());
+            Ready { works, on }
+        });
+        let tools = &mut self.parts.header.tools;
+        tools.show_extras(ui, |extra| ready[extra as usize]);
     }
 
     fn show_hidden(&mut self, ui: &mut Ui, hidden: bool) {
@@ -1707,6 +1734,7 @@ impl App for Window {
         self.settle_steps(ui, info.time);
         self.settle_word(ui, info.time);
         self.settle_sync(ui);
+        self.settle_extras(ui);
         let panes = std::iter::once(&mut self.pane).chain(&mut self.other);
         for pane in panes.filter(|pane| pane.shown) {
             pane.settle(ui, &self.tags, info.time);

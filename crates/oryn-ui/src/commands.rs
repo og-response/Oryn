@@ -481,7 +481,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     command(
         "ListAllFiles",
         later!("Show the files of all folders below"),
-        Glyph::List,
+        Glyph::Layers,
         &[],
         || Message::ListAll,
     ),
@@ -729,7 +729,7 @@ pub(crate) const COMMANDS: &[Command] = &[
     command(
         "SyncPanes",
         later!("Browse both panes together or apart"),
-        Glyph::Panes,
+        Glyph::Link,
         &[],
         || Message::SyncPanes,
     ),

@@ -14,6 +14,7 @@ use oryn_core::media::frames::{FrameStore, system_source};
 use oryn_core::plain_error::plain_error;
 use oryn_core::services::origin::SystemMark;
 use oryn_core::settings::{Background, Settings, ThemeChoice, ToolbarPlace, WindowLayout};
+use oryn_core::shown::{ToolbarButton, Visibility};
 use oryn_core::spring::Delay;
 use oryn_core::thumbs::{CAP_BYTES, Cache};
 use oryn_core::tools::find::{self, FindQuery, Finder};
@@ -24,8 +25,8 @@ use oryn_ui::host::{
     SystemShells,
 };
 use oryn_ui::{
-    Accent, Backdrop, FoldersFirst, Hit, Layout, Removal, Scale, Search, Searched, Setting,
-    SideGroup, SpeedLimit, Spring, Theme,
+    Accent, Backdrop, ExtraButton, FoldersFirst, Hit, Layout, Removal, Scale, Search, Searched,
+    Setting, SideGroup, SpeedLimit, Spring, Theme,
 };
 use oryn_words::{Language, tr};
 
@@ -125,6 +126,10 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
             editor: settings.editor,
             openers: settings.open_with,
             toolbar: shown_place(settings.toolbar_place),
+            extras: ExtraButton::ALL
+                .into_iter()
+                .filter(|extra| settings.toolbar_buttons.shows(saved_button(*extra)))
+                .collect(),
             shortcuts: settings.toolbar_shortcuts,
             pane_paths: settings.path_bar_per_pane,
             folder_sizes: settings.auto_folder_sizes,
@@ -239,6 +244,7 @@ fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
             Settings::save_editor(file, line)
         }
         Setting::Toolbar(place) => Settings::save_toolbar_place(file, saved_place(*place)),
+        Setting::Extra(extra, on) => Settings::save_toolbar_button(file, saved_button(*extra), *on),
         Setting::Shortcuts(on) => Settings::save_toolbar_shortcuts(file, *on),
         Setting::PanePaths(on) => Settings::save_path_bar_per_pane(file, *on),
         Setting::FolderSizes(on) => Settings::save_auto_folder_sizes(file, *on),
@@ -246,6 +252,14 @@ fn change_setting(file: &Path, setting: &Setting) -> io::Result<()> {
         Setting::ExplorerMenu(_) | Setting::OpensFolders(_) => {
             Err(io::ErrorKind::Unsupported.into())
         }
+    }
+}
+
+fn saved_button(extra: ExtraButton) -> ToolbarButton {
+    match extra {
+        ExtraButton::Together => ToolbarButton::Sync,
+        ExtraButton::AllFiles => ToolbarButton::Flat,
+        ExtraButton::Shelf => ToolbarButton::Shelf,
     }
 }
 
@@ -1047,6 +1061,24 @@ pub(crate) mod tests {
             start(settings, [], true).settings.hidden_groups,
             SideGroup::ALL
         );
+    }
+
+    #[test]
+    fn the_buttons_chosen_in_the_old_window_count_again() {
+        let room = Room::new("extras");
+        let file = room.0.join("settings.json");
+        std::fs::write(&file, r#"{"toolbarButtons":["remote","sync"]}"#).expect("a file");
+        let shown = || start(Settings::load_from(&file), [], true).settings.extras;
+        assert_eq!(shown(), [ExtraButton::Together].into_iter().collect());
+        for extra in ExtraButton::ALL {
+            change_setting(&file, &Setting::Extra(extra, true)).expect("it is kept");
+            assert!(shown().has(extra));
+        }
+        change_setting(&file, &Setting::Extra(ExtraButton::Together, false)).expect("it is kept");
+        let left = [ExtraButton::AllFiles, ExtraButton::Shelf];
+        assert_eq!(shown(), left.into_iter().collect());
+        let buttons = Settings::load_from(&file).toolbar_buttons;
+        assert!(buttons.shows(ToolbarButton::Remote));
     }
 
     #[test]

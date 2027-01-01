@@ -11,6 +11,7 @@ use oryn_words::{Language, later, tr, translated};
 
 use crate::backdrop::file_name;
 use crate::dialog::{button, title, typed};
+use crate::extras::ExtraButton;
 use crate::icons::Glyph;
 use crate::kit::{Kit, SMALL, Switch, at, show};
 use crate::message::Message;
@@ -114,6 +115,7 @@ const OPENS_ABOUT: &str = later!(
 );
 
 const GROUPS_ABOUT: &str = later!("In the sidebar.");
+const EXTRAS_ABOUT: &str = later!("A button in the toolbar.");
 
 const MENU: f32 = 200.;
 
@@ -362,6 +364,9 @@ impl SettingsPanel {
                 let groups = SideGroup::ALL;
                 let groups = groups
                     .map(|group| self.switch(kit, Turn::Group(group), group.name(), GROUPS_ABOUT));
+                let extras = ExtraButton::ALL;
+                let extras = extras
+                    .map(|extra| self.switch(kit, Turn::Extra(extra), extra.name(), EXTRAS_ABOUT));
                 let mut options = Vec::from(groups);
                 options.extend([
                     option(kit, translated(POSITION), translated(POSITION_ABOUT))
@@ -369,6 +374,7 @@ impl SettingsPanel {
                     self.switch(kit, Turn::Shortcuts, SHORTCUTS, SHORTCUTS_ABOUT),
                     self.switch(kit, Turn::PanePaths, PANE_PATHS, PANE_PATHS_ABOUT),
                 ]);
+                options.extend(extras);
                 options
             }
             Section::Programs => {

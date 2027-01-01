@@ -13,6 +13,7 @@ mod delete;
 mod details;
 mod dialog;
 mod diff;
+mod extras;
 mod files;
 mod folder;
 mod folder_views;
@@ -95,6 +96,7 @@ pub use contents::{
     Paragraph, Player, ReadRequest, Saved, Sheet, Sound, Tone, Way,
 };
 pub use date::Moment;
+pub use extras::{ExtraButton, Extras};
 pub use folder::{Crumb, Folder, Place};
 pub use folder_views::{FolderViews, Look};
 pub use format::items;
