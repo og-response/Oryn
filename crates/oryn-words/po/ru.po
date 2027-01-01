@@ -758,10 +758,6 @@ msgid "Failed to read remote directory: {folder}"
 msgstr ""
 
 #: crates/oryn-core/src/services/remote/session.rs
-msgid "Oryn cannot read this key on Windows. Add it to the SSH agent and log in with the agent."
-msgstr ""
-
-#: crates/oryn-core/src/services/remote/session.rs
 msgid "Failed to find the home folder"
 msgstr ""
 
@@ -811,6 +807,10 @@ msgstr ""
 
 #: crates/oryn-core/src/services/remote/session.rs
 msgid "Private key file {file} cannot be read: {why}"
+msgstr ""
+
+#: crates/oryn-core/src/services/remote/session.rs
+msgid "Private key file {file} is not a key that Oryn can read"
 msgstr ""
 
 #: crates/oryn-core/src/services/remote/session.rs
@@ -5806,6 +5806,10 @@ msgstr "Папку «{name}» больше нельзя открыть. Это �
 #: crates/oryn-ui/src/window/commands.rs
 msgid "Stop {name}"
 msgstr "Остановить «{name}»"
+
+#: crates/oryn-ui/src/window/commands.rs
+msgid "The selection has changed, so nothing was done"
+msgstr "Выбор изменился, поэтому ничего не сделано"
 
 #: crates/oryn-ui/src/window/commands.rs
 msgid "Commands run in a folder"

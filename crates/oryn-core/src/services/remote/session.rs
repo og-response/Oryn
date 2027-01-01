@@ -1,7 +1,7 @@
 use anyhow::{anyhow, Context, Result};
 use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD};
 use base64::Engine;
-use oryn_words::{later, tr, translated};
+use oryn_words::tr;
 use parking_lot::Mutex;
 use sha2::{Digest, Sha256};
 use ssh2::{ErrorCode, KeyboardInteractivePrompt, MethodType, Prompt, RenameFlags, Session, Sftp};
@@ -32,9 +32,6 @@ const KEY_REFUSED: ErrorCode = ErrorCode::Session(-19);
 const RECEIVE_FAILED: ErrorCode = ErrorCode::Session(-43);
 /// `LIBSSH2_ERROR_FILE` again: a private key that does not open.
 const KEY_UNOPENED: ErrorCode = NO_MORE_FILES;
-const USE_THE_AGENT: &str = later!(
-    "Oryn cannot read this key on Windows. Add it to the SSH agent and log in with the agent."
-);
 const AGENT_TIMEOUT: Duration = Duration::from_secs(120);
 // Errors of the SFTP protocol.
 const NO_CONNECTION: i32 = 6;
@@ -560,10 +557,21 @@ impl<'a> Login<'a> {
             );
             failed(LoginFailure::KeyUnreadable, text)
         })?;
+        // libssh2 takes the keys from memory, as it cannot open every path.
+        let pem = std::str::from_utf8(&file).map_err(|_| {
+            let text = tr!(
+                "Private key file {file} is not a key that Oryn can read",
+                file = shown,
+            );
+            failed(LoginFailure::KeyUnreadable, text)
+        })?;
+        // One that cannot be read is done without, as the private key holds it too.
+        let public = public.and_then(|public| std::fs::read_to_string(public).ok());
+        let public = public.as_deref();
         tcp::go_on(self.stop)?;
         let done = self
             .session
-            .userauth_pubkey_file(self.user, public, key, passphrase);
+            .userauth_pubkey_memory(self.user, public, pem, passphrase);
         done.map_err(|e| {
             let text = tr!(
                 "SSH public key authentication failed for key {file}: {why}",
@@ -579,17 +587,10 @@ impl<'a> Login<'a> {
                 KEY_REFUSED if public.is_some() && locked.is_some() => KEY_UNOPENED,
                 code => code,
             };
-            match key_failure(code, locked, cfg!(windows)) {
-                LoginFailure::KeyUnreadable if cfg!(windows) => {
-                    let text = format!("{text}. {}", translated(USE_THE_AGENT));
-                    failed(LoginFailure::KeyUnreadable, text)
-                }
-                why => {
-                    let refused = u32::from(why == LoginFailure::NothingLeft);
-                    self.refused.set(self.refused.get() + refused);
-                    failed(why, text)
-                }
-            }
+            let why = key_failure(code, locked);
+            let refused = u32::from(why == LoginFailure::NothingLeft);
+            self.refused.set(self.refused.get() + refused);
+            failed(why, text)
         })
     }
 
@@ -705,10 +706,9 @@ fn log_in(
     }
 }
 
-fn key_failure(code: ErrorCode, locked: Option<Option<&str>>, windows: bool) -> LoginFailure {
+fn key_failure(code: ErrorCode, locked: Option<Option<&str>>) -> LoginFailure {
     match (code, locked) {
         (REFUSED | KEY_REFUSED, _) => LoginFailure::NothingLeft,
-        _ if windows => LoginFailure::KeyUnreadable,
         (_, None) => LoginFailure::KeyUnreadable,
         (_, Some(None)) => LoginFailure::PassphraseNeeded,
         (_, Some(Some(_))) => LoginFailure::PassphraseWrong,
@@ -905,18 +905,13 @@ mod tests {
     fn a_key_that_fails_says_what_can_help() {
         use LoginFailure::*;
         let other = ErrorCode::Session(-1);
-        for windows in [false, true] {
-            for locked in [None, Some(None), Some(Some("pw"))] {
-                assert_eq!(key_failure(REFUSED, locked, windows), NothingLeft);
-                assert_eq!(key_failure(KEY_REFUSED, locked, windows), NothingLeft);
-            }
-        }
-        assert_eq!(key_failure(other, None, false), KeyUnreadable);
-        assert_eq!(key_failure(other, Some(None), false), PassphraseNeeded);
-        assert_eq!(key_failure(other, Some(Some("pw")), false), PassphraseWrong);
         for locked in [None, Some(None), Some(Some("pw"))] {
-            assert_eq!(key_failure(other, locked, true), KeyUnreadable);
+            assert_eq!(key_failure(REFUSED, locked), NothingLeft);
+            assert_eq!(key_failure(KEY_REFUSED, locked), NothingLeft);
         }
+        assert_eq!(key_failure(other, None), KeyUnreadable);
+        assert_eq!(key_failure(other, Some(None)), PassphraseNeeded);
+        assert_eq!(key_failure(other, Some(Some("pw"))), PassphraseWrong);
     }
 
     #[test]

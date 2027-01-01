@@ -48,9 +48,11 @@ Oryn checks GitHub for a newer release when it starts and every four hours while
 Oryn is a native Rust app with no WebView, built on [Organza](https://github.com/og-response/organza). You need a recent stable Rust toolchain. On Linux, install what it builds and draws with first:
 
 ```sh
-sudo apt-get install pkg-config libasound2-dev libssl-dev libvulkan1 libharfbuzz0b libfreetype6 libfontconfig1 \
+sudo apt-get install build-essential perl pkg-config libasound2-dev libvulkan1 libharfbuzz0b libfreetype6 libfontconfig1 \
   libwayland-client0 libxcb1 libxkbcommon0 libxkbcommon-x11-0 libgdk-pixbuf-2.0-0
 ```
+
+On Windows, install [Strawberry Perl](https://strawberryperl.com) as well. OpenSSL is built from source, and that needs Perl.
 
 Then:
 

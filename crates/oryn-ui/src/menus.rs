@@ -356,6 +356,7 @@ fn favourite_item(kit: &Kit, on: bool, folder: Option<Place>) -> MenuItem {
 
 fn item(kit: &Kit, title: &str, message: Message) -> MenuItem {
     let (inbox, key) = (kit.inbox.clone(), kit.keys.of(&message));
+    let message = Message::OfMenu(Box::new(message));
     let item = MenuItem::new(title, move |ui| inbox.send(ui, message.clone()));
     match key {
         Some(key) => item.shortcut(key),
