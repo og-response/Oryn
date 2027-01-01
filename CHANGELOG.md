@@ -50,6 +50,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 - The code for saved servers writes no new password and no new passphrase to `remote_profiles.json`.
 
+### Fixed
+- A menu closes when a click in it would take something else than it was opened for. Before, Move to Trash could take the folder that was selected after going up, or a file that a copy had just made. The menu of a tab could close another tab, the list at Back could go to another folder than the one clicked, and the panel of the tags could give a tag to files that a copy had just made.
+- A command for files in the list of all commands does nothing when other files got selected, or another folder opened, while the list was open. The row at the bottom says so. Before, Move to Trash could take the other files there too.
+
 ## [0.2.0] - 2026-12-31
 
 ### Added

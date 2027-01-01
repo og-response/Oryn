@@ -2,6 +2,7 @@ use organza::{Point, Ui};
 use oryn_words::tr;
 
 use super::Window;
+use super::menu::Takes;
 use super::pane::Pane;
 use crate::folder::{Place, Tab};
 use crate::menus;
@@ -96,7 +97,7 @@ impl Window {
         let reopens = !self.pane.closed.is_empty();
         let kit = &self.parts.kit;
         let menu = menus::tab(kit, on, &acts, closes, reopens);
-        kit.menus.open_menu(ui, at, menu);
+        self.open_menu(ui, at, menu, Takes::Tab(index, self.tab_now(index)));
     }
 
     pub(super) fn tell_pinned(&mut self, ui: &mut Ui) {

@@ -20,6 +20,7 @@ mod list_all;
 mod look;
 mod marking;
 mod measures;
+mod menus;
 mod open_with;
 mod palette;
 mod panes;

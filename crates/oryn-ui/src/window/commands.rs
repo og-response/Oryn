@@ -1,6 +1,7 @@
 use organza::Ui;
 use oryn_words::tr;
 
+use super::menu::Takes;
 use super::{Window, jobs, selected_folder, utility};
 use crate::commands::COMMANDS;
 use crate::dialog::Dialog;
@@ -164,10 +165,12 @@ impl Window {
         let entries = self.entries();
         let palette = Palette::open(ui, &self.parts.kit, entries, folders);
         self.palette = Some(palette);
+        self.palette_takes = Some(self.takes_files(true));
         self.ask_often(ui);
     }
 
     pub(super) fn close_palette(&mut self, ui: &mut Ui) {
+        self.palette_takes = None;
         if let Some(palette) = self.palette.take() {
             ui.close_overlay(palette.node);
         }
@@ -206,8 +209,18 @@ impl Window {
             InPalette::Close => self.close_palette(ui),
             InPalette::Pick(index) => match palette.pick(ui, index) {
                 Some(Picked::Do(message)) => {
+                    let mut takes = self.palette_takes.take();
                     self.close_palette(ui);
-                    self.update(ui, message);
+                    if let Some(Takes::Files { compares, .. }) = &mut takes {
+                        *compares = message == Message::CompareFiles;
+                    }
+                    let same = takes.is_some_and(|takes| self.still_takes(&takes));
+                    if same || !message.takes_files() {
+                        return self.update(ui, message);
+                    }
+                    let words = tr!("The selection has changed, so nothing was done");
+                    self.jobs.tell(words.into());
+                    self.show_status(ui);
                 }
                 Some(Picked::Find(path)) => {
                     self.jobs.ticket += 1;

@@ -2,7 +2,7 @@
 
 use std::cell::OnceCell;
 use std::cmp::Reverse;
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -314,6 +314,20 @@ impl Open {
     pub fn chosen(&self) -> impl Iterator<Item = u32> + '_ {
         let shown = self.order.iter().copied();
         shown.filter(|&entry| self.selection.contains(entry))
+    }
+
+    /// Whether all selected entries are among these files.
+    pub fn chosen_are_of(&self, files: &[Place]) -> bool {
+        let of = |entry: u32| (self.parent(entry), self.entries.get(entry as usize).name);
+        let known = files.iter().filter_map(|place| match place {
+            Place::Inside { parent, name } => Some((&parent[..], &name[..])),
+            Place::At(_) => None,
+        });
+        // Most often they are the same ones in the same order.
+        self.chosen().map(of).eq(known.clone()) || {
+            let known: HashSet<_> = known.collect();
+            self.chosen().all(|entry| known.contains(&of(entry)))
+        }
     }
 
     pub fn selected(&self) -> Selected {

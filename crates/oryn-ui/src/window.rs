@@ -6,6 +6,7 @@ mod edit;
 mod git;
 mod jobs;
 mod jump;
+mod menu;
 mod pane;
 mod path;
 mod pinned;
@@ -69,6 +70,7 @@ use edit::Then;
 use jobs::Jobs;
 pub use jobs::Unfinished;
 use jump::Word;
+use menu::{Above, Takes};
 use pane::{Pane, Pick};
 use path::TypedPath;
 use quick::Quick;
@@ -153,6 +155,8 @@ pub struct Window {
     scene: Scene,
     panel: Option<ViewPanel>,
     tags_panel: Option<TagsPanel>,
+    above: Option<Above>,
+    palette_takes: Option<Takes>,
     settings: Settings,
     settings_panel: Option<SettingsPanel>,
     section: Section,
@@ -416,6 +420,8 @@ impl Window {
             scene: Scene::default(),
             panel: None,
             tags_panel: None,
+            above: None,
+            palette_takes: None,
             settings,
             settings_panel: None,
             section: Section::default(),
@@ -839,7 +845,11 @@ impl Window {
     }
 
     fn hear(&mut self, ui: &mut Ui) {
+        self.check_above(ui);
         while let Some(message) = self.inbox.next() {
+            let Some(message) = self.of_menu(message) else {
+                continue;
+            };
             if message.is_new() {
                 let trouble = self.pane.tab_mut().trouble.take();
                 if self.jobs.go_on() || trouble.is_some() {
@@ -848,7 +858,9 @@ impl Window {
             }
             self.settle_path(ui, Some(&message));
             self.update(ui, message);
+            self.check_above(ui);
         }
+        self.forget_closed(ui);
         self.settle_path(ui, None);
         if let Some(panel) = &mut self.settings_panel {
             panel.renew_menu(ui, &self.settings);
@@ -1010,7 +1022,7 @@ impl Window {
             Message::AskFacts(at) => {
                 let at = at.unwrap_or_else(|| self.pane.files.titles_at(ui));
                 let menu = menus::facts(&self.parts.kit, view.facts);
-                self.parts.kit.menus.open_menu(ui, at, menu);
+                self.open_menu(ui, at, menu, Takes::View(self.right));
             }
             Message::TurnFact(fact) => self.pane.turn_fact(ui, fact),
             Message::ToggleOwnView => self.own_view(ui, !self.pane.has_own_view()),
@@ -1020,8 +1032,8 @@ impl Window {
             }
             Message::ToggleFavourite(folder) => self.toggle_favourite(ui, folder),
             Message::PlaceMenu { path, at } => {
-                let kit = &self.parts.kit;
-                kit.menus.open_menu(ui, at, menus::place(kit, path));
+                let menu = menus::place(&self.parts.kit, path);
+                self.open_menu(ui, at, menu, Takes::Own);
             }
             Message::ToggleViewPanel => {
                 let button = self.parts.header.tools.view_anchor();
@@ -1210,18 +1222,18 @@ impl Window {
         let folder = selected_folder(open);
         let favourite = |place: &Place| self.favourite(place).is_some();
         let count = open.selection.count();
+        let compares = open.archive.is_none() && self.two_files().is_some();
         let menu = if open.is_results() && count == 0 {
             let saves = self.can(&Message::Saved(crate::saved::SavedAct::Save));
             menus::beside_results(kit, saves)
         } else if open.archive.is_some() && count > 0 {
             menus::packed(kit)
         } else if count > 0 {
-            let two = self.two_files().is_some();
             let tags = (!self.tags.list().is_empty()).then_some(at);
             let folder = folder.as_ref().map(favourite);
             let state = menus::FilesState {
                 favourite: folder,
-                two,
+                two: compares,
                 files: self.can(&Message::OpenWith),
                 leads: self.can(&Message::ShowTarget),
                 several: count > 1 && self.can(&Message::Gather),
@@ -1250,7 +1262,7 @@ impl Window {
                 },
             )
         };
-        kit.menus.open_menu(ui, at, menu);
+        self.open_menu(ui, at, menu, self.takes_files(compares));
     }
 
     fn favourite(&self, folder: &Place) -> Option<&str> {
