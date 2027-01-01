@@ -205,12 +205,11 @@ MCowBQYDK2VwAyEAdQgQ0aj1DhQERFRrdBtkAsoV2jUW4/63qW9ackbEd68=
             let server = thread::spawn(move || {
                 let (mut stream, _) = listener.accept().unwrap();
                 let mut acceptor = Acceptor::default();
-                let accepted = loop {
+                let mut hellos = std::iter::repeat_with(|| {
                     acceptor.read_tls(&mut stream).unwrap();
-                    if let Some(accepted) = acceptor.accept().unwrap() {
-                        break accepted;
-                    }
-                };
+                    acceptor.accept().unwrap()
+                });
+                let accepted = hellos.by_ref().flatten().next().unwrap();
                 accepted.client_hello().named_groups().unwrap().to_vec()
             });
             assert!(agent.get(&url).call().is_err());

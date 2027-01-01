@@ -197,8 +197,10 @@ fn a_key_that_does_not_work_says_why() {
     assert_eq!(failure(&stranger, None), Some(LoginFailure::NothingLeft));
     let missing = root.path().join("missing");
     assert_eq!(failure(&missing, None), Some(LoginFailure::KeyUnreadable));
-    std::fs::write(&missing, "no key").unwrap();
-    assert_eq!(failure(&missing, None), Some(LoginFailure::KeyUnreadable));
+    for no_key in [&b"no key"[..], &[0xff, 0xfe]] {
+        std::fs::write(&missing, no_key).unwrap();
+        assert_eq!(failure(&missing, None), Some(LoginFailure::KeyUnreadable));
+    }
 
     for (name, kind, format) in [
         ("locked", "ed25519", "RFC4716"),
