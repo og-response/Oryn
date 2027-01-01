@@ -1,0 +1,66 @@
+# For this pull request alone: pictures of the real window. It goes away before the merge.
+name: Window pictures
+on:
+  pull_request:
+    paths: [".github/workflows/window-pictures.yml"]
+permissions:
+  contents: write
+jobs:
+  live:
+    name: pictures (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          repository: og-response/organza
+          ref: 03d9b42907bc6183803f0361cf118edc49b5266b
+          path: tools
+          persist-credentials: false
+      - name: Use the window
+        run: |
+          mkdir -p crates/oryn-ui/.github
+          cp -r tools/.github/live crates/oryn-ui/.github/live
+          cd crates/oryn-ui/.github/live
+          rm cases/*.json
+          icons=../oryn-app/packaging/icons
+          cat > cases/rolyn.json <<END
+          {"package": "oryn-ui", "bin": "oryn-window", "args": ["--rolyn", "--grid", "$icons"], "title_bar": false, "steps": [
+            {"wait": 3}, {"picture": "start"},
+            {"press": "cmd-t", "wait": 1.5}, {"picture": "tab", "differs": "start"},
+            {"press": "right", "wait": 1}, {"press": "right", "wait": 1.5}, {"picture": "chosen", "differs": "tab"},
+            {"press": "f2", "wait": 1}, {"picture": "rename", "differs": "chosen"}, {"press": "escape", "wait": 0.5},
+            {"press": "cmd-l", "wait": 1}, {"picture": "path"}]}
+          END
+          cat > cases/rolyn-dark.json <<END
+          {"package": "oryn-ui", "bin": "oryn-window", "args": ["--rolyn-dark", "--list", "../.."], "title_bar": false, "steps": [
+            {"wait": 3}, {"picture": "start"},
+            {"press": "down", "wait": 1}, {"press": "down", "wait": 1.5}, {"picture": "chosen", "differs": "start"}]}
+          END
+          cat > cases/light.json <<END
+          {"package": "oryn-ui", "bin": "oryn-window", "args": ["--light", "--grid", "$icons"], "title_bar": false, "steps": [
+            {"wait": 3}, {"picture": "start"}]}
+          END
+          python=$(command -v python3 || command -v python)
+          "$python" -u live.py --out "$GITHUB_WORKSPACE/pictures"
+      - name: Put them in a commit of their own
+        if: ${{ !cancelled() }}
+        env:
+          TOKEN: ${{ github.token }}
+          REF: refs/live/pr-${{ github.event.pull_request.number }}/${{ matrix.os }}
+        run: |
+          cd pictures
+          git init -q
+          git add .
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "Pictures"
+          git push -q --force "https://x-access-token:$TOKEN@github.com/$GITHUB_REPOSITORY" "HEAD:$REF"
