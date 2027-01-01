@@ -11,7 +11,9 @@ use std::time::Duration;
 use oryn_core::duplicates::{self, Progress, Refusal, may_go};
 use oryn_core::empty_folders;
 use oryn_core::folder_compare::{self, Comparer};
+use oryn_core::media::MediaProbe;
 use oryn_core::plain_error::plain_error;
+use oryn_core::preview::{Kind, kind_of, picture_size};
 use oryn_core::replace_text;
 use oryn_core::services::fs_room::{self, Meter};
 use oryn_core::services::fs_size::DirSizeSummary;
@@ -20,20 +22,29 @@ use oryn_core::text_file;
 use oryn_core::tools::checksum::{self, Algo, Status};
 use oryn_ui::host::Utilities;
 use oryn_ui::{
-    Checked, Couple, Finding, Half, Job, Match, Portion, Print, Rewrite, Rule, Seen, Shape, Space,
-    Spares, Spot, Spotted, Stamp, Sum, SumKind, Swap, Twin, Verdict, Weight,
+    Checked, Couple, Finding, Half, Job, Match, Measure, Portion, Print, Rewrite, Rule, Seen,
+    Shape, Space, Spares, Spot, Spotted, Stamp, Sum, SumKind, Swap, Twin, Verdict, Weight,
 };
 use oryn_words::tr;
 
 use crate::drives::room_of;
 use crate::git;
+use crate::read::here;
 use crate::{archives, recent, seals, trash};
 
 const PACE: Duration = Duration::from_millis(100);
 
 type Tell<'a> = dyn FnMut(Finding) + 'a;
 
-pub struct DiskUtilities;
+pub struct DiskUtilities {
+    media: Box<dyn MediaProbe>,
+}
+
+impl DiskUtilities {
+    pub fn new(media: Box<dyn MediaProbe>) -> DiskUtilities {
+        DiskUtilities { media }
+    }
+}
 
 impl Utilities for DiskUtilities {
     fn run(&self, job: &Job, stop: &AtomicBool, tell: &mut Tell) {
@@ -57,6 +68,10 @@ impl Utilities for DiskUtilities {
             Job::Weigh(folder) => weigh(folder, stop, tell),
             Job::WeighEach(folders) => {
                 weigh_each(folders, stop, tell);
+                Ok(0)
+            }
+            Job::MeasureEach(files) => {
+                measure_each(&*self.media, files, stop, tell);
                 Ok(0)
             }
             Job::CompareFolders { folders, contents } => compare(folders, *contents, stop, tell),
@@ -533,6 +548,37 @@ fn weigh_each(folders: &[PathBuf], stop: &AtomicBool, tell: &mut Tell) {
     );
 }
 
+fn measure_each(media: &dyn MediaProbe, files: &[PathBuf], stop: &AtomicBool, tell: &mut Tell) {
+    let measured = Batch::new();
+    let work = || {
+        let wanted = |_: &(usize, &PathBuf)| !stop.load(Ordering::Relaxed);
+        for (i, file) in files.iter().enumerate().take_while(wanted) {
+            measured.add([(i, measure(media, file).unwrap_or_default())]);
+        }
+    };
+    meanwhile(work, || measured.pass_on(tell, Finding::Measured));
+}
+
+fn measure(media: &dyn MediaProbe, file: &Path) -> Option<Measure> {
+    let facts = here(file, file.metadata()).ok()?;
+    if !facts.is_file() {
+        return None;
+    }
+    if kind_of(file) == Kind::Image {
+        let pixels = picture_size(file);
+        return Some(Measure {
+            pixels,
+            length: None,
+        });
+    }
+    let info = media.probe(file).ok()?;
+    let sides = info.video.map(|video| (video.width, video.height));
+    Some(Measure {
+        pixels: sides.filter(|&(width, height)| width > 0 && height > 0),
+        length: info.duration,
+    })
+}
+
 fn compare(
     [left, right]: &[PathBuf; 2],
     contents: bool,
@@ -610,7 +656,11 @@ fn known_seen(seen: Seen) -> folder_compare::Seen {
 mod tests {
     use std::fs;
 
+    use oryn_core::cloud::{CloudState, simulate};
+    use oryn_core::media::{MediaInfo, VideoStream};
+
     use super::*;
+    use crate::read::shed::Probe;
 
     const ABC: &str = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
 
@@ -636,9 +686,55 @@ mod tests {
         }
     }
 
+    fn disk() -> DiskUtilities {
+        let probe = Probe(Some(MediaInfo {
+            duration: Some(Duration::from_secs(65)),
+            video: Some(VideoStream {
+                width: 640,
+                height: 360,
+                ..VideoStream::default()
+            }),
+            ..MediaInfo::default()
+        }));
+        DiskUtilities::new(Box::new(probe))
+    }
+
+    #[test]
+    fn pictures_and_films_are_measured_and_the_rest_told_as_nothing() {
+        let room = Room::new(&[("film.mp4", "film"), ("broken.png", "no picture")]);
+        let picture =
+            b"GIF89a\x1e\0\x14\0\x80\0\0\0\0\0\xff\xff\xff,\0\0\0\0\x01\0\x01\0\0\x02\x02D\x01\0;";
+        fs::write(room.at("a.gif"), picture).expect("a picture");
+        let cloud = room.at("cloud.mp4");
+        fs::write(&cloud, "film").expect("a file");
+        simulate(&cloud, Some(CloudState::Placeholder));
+        let names = ["a.gif", "film.mp4", "broken.png", "gone.png", "cloud.mp4"];
+        let paths: Vec<PathBuf> = names.iter().map(|name| room.at(name)).collect();
+        let told = run(Job::MeasureEach(paths.clone()));
+        simulate(&cloud, None);
+        let found = told.iter().filter_map(|finding| match finding {
+            Finding::Measured(found) => Some(found.clone()),
+            _ => None,
+        });
+        let mut found = found.collect::<Vec<_>>().concat();
+        found.sort_by_key(|(i, _)| *i);
+        let picture = Measure {
+            pixels: Some((30, 20)),
+            length: None,
+        };
+        let film = Measure {
+            pixels: Some((640, 360)),
+            length: Some(Duration::from_secs(65)),
+        };
+        let nothing = Measure::default();
+        let right = [picture, film, nothing, nothing, nothing];
+        assert_eq!(found, right.into_iter().enumerate().collect::<Vec<_>>());
+        assert_eq!(told.last(), Some(&Finding::Done { left_out: 0 }));
+    }
+
     fn run(job: Job) -> Vec<Finding> {
         let mut told = Vec::new();
-        DiskUtilities.run(&job, &AtomicBool::new(false), &mut |finding| {
+        disk().run(&job, &AtomicBool::new(false), &mut |finding| {
             told.push(finding);
         });
         told
@@ -694,7 +790,7 @@ mod tests {
         ));
         let names: Vec<_> = found.iter().map(|sum| sum.name.to_string_lossy()).collect();
         assert_eq!(names, ["c", "in/a", "in/deep/b"]);
-        let text = String::from_utf8(DiskUtilities.list(&found)).expect("a text");
+        let text = String::from_utf8(disk().list(&found)).expect("a text");
         assert!(text.starts_with(&format!("{ABC}  c\n")));
         let text = format!("{text}{ABC}  gone\n{ABC}  ../c\n");
         room.write("all.sha256", &text);
@@ -735,7 +831,7 @@ mod tests {
         fs::rename(room.at("in/a"), odd).expect("a file");
         let found = sums(&sum_all(vec![room.at("in")], &[SumKind::Sha256]));
         let line = [ABC.as_bytes(), b"  in/\xff\n"].concat();
-        assert_eq!(DiskUtilities.list(&found), line);
+        assert_eq!(disk().list(&found), line);
     }
 
     #[test]
@@ -750,7 +846,7 @@ mod tests {
         oryn_core::cloud::simulate(&room.at("a"), None);
         assert!(found[0].value.is_err());
         assert_eq!(found[1].value.as_deref(), Ok(ABC));
-        assert_eq!(DiskUtilities.list(&found[..1]), b"");
+        assert_eq!(disk().list(&found[..1]), b"");
         let gone = "it is not there any more";
         for job in [
             Job::Sum {
@@ -795,7 +891,7 @@ mod tests {
             Job::WeighEach(vec![room.at("in")]),
         ] {
             let mut told = Vec::new();
-            DiskUtilities.run(&job, &AtomicBool::new(true), &mut |finding| {
+            disk().run(&job, &AtomicBool::new(true), &mut |finding| {
                 told.push(finding);
             });
             let ends =
@@ -819,18 +915,15 @@ mod tests {
         let mut twins = groups.expect("they are found").remove(0);
         let stays = vec![twins.remove(0)];
         let spares = Spares::Copies { goes: twins, stays };
-        assert_eq!(DiskUtilities.may_go(&spares, 0), Ok(()));
+        assert_eq!(disk().may_go(&spares, 0), Ok(()));
         room.write("a", "other");
         let why = "the file that was to stay changed or is gone";
-        assert_eq!(DiskUtilities.may_go(&spares, 0), Err(why.into()));
+        assert_eq!(disk().may_go(&spares, 0), Err(why.into()));
         room.write("in/b", "other");
-        assert_eq!(
-            DiskUtilities.may_go(&spares, 0),
-            Err("it changed since".into())
-        );
+        assert_eq!(disk().may_go(&spares, 0), Err("it changed since".into()));
         fs::remove_file(room.at("in/b")).expect("it goes");
         let gone = "it is not there any more";
-        assert_eq!(DiskUtilities.may_go(&spares, 0), Err(gone.into()));
+        assert_eq!(disk().may_go(&spares, 0), Err(gone.into()));
     }
 
     #[test]
@@ -844,12 +937,12 @@ mod tests {
         let folders = vec![room.at("bare")];
         assert!(told.contains(&Finding::Empty(folders.clone())));
         let spares = Spares::Empty(folders);
-        assert_eq!(DiskUtilities.may_go(&spares, 0), Ok(()));
+        assert_eq!(disk().may_go(&spares, 0), Ok(()));
         room.write("bare/deep/new", "abc");
         let why = "there is something in it by now";
-        assert_eq!(DiskUtilities.may_go(&spares, 0), Err(why.into()));
+        assert_eq!(disk().may_go(&spares, 0), Err(why.into()));
         fs::remove_dir_all(room.at("bare")).expect("it goes");
-        assert!(DiskUtilities.may_go(&spares, 0).is_err());
+        assert!(disk().may_go(&spares, 0).is_err());
     }
 
     #[test]
@@ -929,16 +1022,13 @@ mod tests {
             swaps: vec![spots[0].swap.clone()],
         };
         let text = || fs::read_to_string(room.at("a.txt")).expect("a text");
-        let back = DiskUtilities.rewrite(&edit).expect("it is written");
+        let back = disk().rewrite(&edit).expect("it is written");
         assert_eq!(text(), "one\nthe cow");
-        assert_eq!(
-            DiskUtilities.rewrite(&edit),
-            Err("it changed since".to_string())
-        );
-        DiskUtilities.rewrite(&back).expect("it goes back");
+        assert_eq!(disk().rewrite(&edit), Err("it changed since".to_string()));
+        disk().rewrite(&back).expect("it goes back");
         assert_eq!(text(), "one\nthe cat");
         fs::remove_file(room.at("a.txt")).expect("it goes");
-        assert!(DiskUtilities.rewrite(&edit).is_err());
+        assert!(disk().rewrite(&edit).is_err());
         let why = find(rule("(", true));
         assert_eq!(why, [Finding::Failed("unclosed group".into())]);
     }
@@ -960,7 +1050,7 @@ mod tests {
         let is: Vec<_> = rows.iter().map(|row| row.is).collect();
         assert_eq!(is.len(), 3);
         assert_eq!(is[1..], [Match::RightOnly, Match::LeftOnly]);
-        let utilities = DiskUtilities;
+        let utilities = disk();
         let half = rows[0].left.as_ref().expect("a file");
         let (path, seen) = (folders[0].join(&half.path), Some(half.seen));
         assert_eq!(utilities.is_as_seen(&path, seen), Ok(()));

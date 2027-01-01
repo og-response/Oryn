@@ -79,6 +79,7 @@ impl Window {
             Message::Saved(_) => results,
             Message::StopSearch => self.searching().is_some(),
             Message::ToggleHidden => !results,
+            Message::AskFacts(_) => self.pane.files.has_titles(),
             Message::ToggleOwnView => open.is_folder() && open.is_here(),
             Message::NewTab => !open.root().is_empty(),
             Message::ReopenTab => !self.pane.closed.is_empty(),

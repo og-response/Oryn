@@ -1,5 +1,7 @@
 //! Sizes and dates as the window writes them.
 
+use std::time::Duration;
+
 use organza_files::local_time;
 pub(crate) use oryn_words::number;
 use oryn_words::{decimal, later, tr, translated};
@@ -106,6 +108,15 @@ pub(crate) fn civil(days: i64) -> (i64, i64, i64) {
     };
     let year = year + era * 400 + i64::from(month <= 2);
     (year, month, day - (153 * from_march + 2) / 5 + 1)
+}
+
+pub(crate) fn clock(at: Duration) -> String {
+    let seconds = at.as_secs();
+    let (hours, minutes, seconds) = (seconds / 3600, seconds / 60 % 60, seconds % 60);
+    match hours {
+        0 => format!("{minutes}:{seconds:02}"),
+        _ => format!("{hours}:{minutes:02}:{seconds:02}"),
+    }
 }
 
 #[cfg(test)]

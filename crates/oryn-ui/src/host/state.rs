@@ -2,7 +2,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::{FileView, FolderViews, Look, Mode, OtherPane, RowHeight, View, Window};
+use crate::{Fact, FactSet, FileView, FolderViews, Look, Mode, OtherPane, RowHeight, View, Window};
 use organza_files::{Sort, SortKey};
 
 const MODES: [(&str, Mode); 3] = [
@@ -141,19 +141,43 @@ fn read_files(name: &str, value: &str, files: &mut FileView) {
         }
         "hidden" => read(value, &mut files.hidden),
         "groups" => read(value, &mut files.groups),
+        "facts" => files.facts = read_facts(value),
         _ => {}
     }
 }
 
+const FACTS: [(&str, Fact); 4] = [
+    ("modified", Fact::Modified),
+    ("pixels", Fact::Pixels),
+    ("length", Fact::Length),
+    ("size", Fact::Size),
+];
+
+fn read_facts(value: &str) -> FactSet {
+    let named = |name: &str| value.split(' ').any(|word| word == name);
+    let shown = FACTS.iter().filter(|(name, _)| named(name));
+    shown.fold(FactSet::none(), |facts, (_, fact)| facts.turned(*fact))
+}
+
+fn write_facts(facts: FactSet) -> String {
+    let shown = FACTS.iter().filter(|(_, fact)| facts.has(*fact));
+    let names: Vec<&str> = shown.map(|(name, _)| *name).collect();
+    names.join(" ")
+}
+
 fn write_files(of: &str, files: &FileView) -> String {
     let Sort { key, descending } = files.sort;
+    let facts = match files.facts == FileView::default().facts {
+        true => String::new(),
+        false => format!("{of}facts={}\n", write_facts(files.facts)),
+    };
     let groups = if files.groups {
         format!("{of}groups=true\n")
     } else {
         String::new()
     };
     format!(
-        "{of}mode={}\n{of}row={}\n{of}sort={}\n{of}descending={descending}\n{of}icon={}\n{of}hidden={}\n{groups}",
+        "{of}mode={}\n{of}row={}\n{of}sort={}\n{of}descending={descending}\n{of}icon={}\n{of}hidden={}\n{groups}{facts}",
         word(&MODES, files.mode),
         word(&ROWS, files.row),
         word(&KEYS, key),
@@ -200,6 +224,7 @@ mod tests {
             icon: 87.5,
             hidden: true,
             groups: true,
+            facts: FactSet::default().turned(Fact::Size).turned(Fact::Length),
             ..FileView::default()
         };
         let view = View {

@@ -650,6 +650,13 @@ pub(crate) const COMMANDS: &[Command] = &[
         &[],
         || Message::ToggleOwnView,
     ),
+    command(
+        "ChooseColumns",
+        later!("Choose the columns of the list"),
+        Glyph::List,
+        &[],
+        || Message::AskFacts(None),
+    ),
     command("NewTab", later!("New tab"), Glyph::Plus, &["cmd-t"], || {
         Message::NewTab
     }),

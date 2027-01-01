@@ -26,6 +26,7 @@ mod icons;
 mod kind;
 mod kit;
 mod mask;
+mod measures;
 mod menus;
 mod message;
 mod names;
@@ -102,6 +103,7 @@ pub use git::{
     GitMark, GitPast, GitState, PastAct,
 };
 pub use kind::archive_stem;
+pub use measures::{Fact, FactSet, Measure};
 pub use oryn_words::Language;
 pub use pack::{Format, Level, Packing};
 pub use parts::first_part;

@@ -3,6 +3,7 @@ use oryn_words::tr;
 
 use crate::folder::Arrangement;
 use crate::icons::Glyph;
+use crate::measures::FactSet;
 use crate::theme::{Accent, Backdrop, Layout, Skin, Theme};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -172,6 +173,7 @@ pub struct FileView {
     pub hidden: bool,
     pub folders: FoldersFirst,
     pub groups: bool,
+    pub facts: FactSet,
 }
 
 impl Default for FileView {
@@ -184,6 +186,7 @@ impl Default for FileView {
             hidden: false,
             folders: FoldersFirst::default(),
             groups: false,
+            facts: FactSet::default(),
         }
     }
 }

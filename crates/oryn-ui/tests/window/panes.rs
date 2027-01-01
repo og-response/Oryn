@@ -985,7 +985,7 @@ fn beside_another_pane_the_dates_are_narrower_and_the_names_have_more_room() {
         assert_eq!(part(1).x, title("Modified").x);
         [
             title("Size").right() - title("Modified").x,
-            part(2).right() - part(1).x,
+            part(4).right() - part(1).x,
         ]
     };
     let alone = widths(&stage);

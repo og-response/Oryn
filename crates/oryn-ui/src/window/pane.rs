@@ -1,5 +1,6 @@
 //! A pane: its tabs, the files of the tab in front, and how they are shown.
 
+use std::path::PathBuf;
 use std::time::Instant;
 
 use organza::{Image, Ui};
@@ -13,11 +14,13 @@ use crate::files::{Files, Stand};
 use crate::folder::{Arrival, Folder, Moves, Open, Place, Tab, Travel};
 use crate::folder_views::{FolderViews, Look};
 use crate::group::{Group, Groups};
+use crate::measures::Fact;
 use crate::message::Step;
 use crate::pictures::{PictureRequest, PictureTicket, Pictures};
 use crate::search::Hit;
 use crate::tags::Tags;
 use crate::tiles;
+use crate::utility::JobRequest;
 use crate::view::{FileView, FoldersFirst, ICON, Mode, sort_clicked};
 use crate::work::Selected;
 
@@ -448,6 +451,24 @@ impl Pane {
             .show_groups(ui, &self.view, self.tabs[self.current].open.groups);
     }
 
+    pub fn turn_fact(&mut self, ui: &mut Ui, fact: Fact) {
+        self.view.facts = self.view.facts.turned(fact);
+        self.keep_view();
+        self.files.fit_facts(ui, &self.view);
+    }
+
+    pub fn begin_measures(&mut self, ticket: &mut u32) -> Option<JobRequest> {
+        let open = &mut self.tabs[self.current].open;
+        if open.archive.is_some() {
+            return None;
+        }
+        let (wanted, near) = (self.files.tiles.facts(), self.files.tiles.near(open));
+        let due = open.measures.due(wanted, near, &open.entries);
+        let path = |&entry: &u32| open.place_of(entry).path();
+        let paths: Vec<PathBuf> = due.iter().map(path).collect();
+        (!due.is_empty()).then(|| open.measures.begin(ticket, due, paths))
+    }
+
     pub fn turn_group(&mut self, ui: &mut Ui, group: Group) {
         let open = &mut self.tabs[self.current].open;
         open.leave_only(open.groups.turned(group));
@@ -598,6 +619,7 @@ impl Pane {
     /// Brings the files on the screen up to date, in every frame.
     pub fn settle(&mut self, ui: &mut Ui, tags: &Tags, now: Instant) {
         self.settle_columns(ui, tags, now);
+        self.files.fit_facts(ui, &self.view);
         let open = &self.tabs[self.current].open;
         let filled = self
             .files

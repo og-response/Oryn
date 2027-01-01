@@ -15,6 +15,7 @@ use crate::git::Letter;
 use crate::icons::Glyph;
 use crate::kind::{is_app, kind};
 use crate::kit::{Kit, SMALL, at, line, show};
+use crate::measures::{Fact, FactSet};
 use crate::message::{Message, Step};
 use crate::pictures::Pictures;
 use crate::symbol::{Frame, Symbol};
@@ -26,6 +27,8 @@ pub(crate) const DATE: [f32; 2] = [160., 136.];
 pub(crate) const SIZE: f32 = 76.;
 pub(crate) const GAP: f32 = 14.;
 pub(crate) const COLUMN: f32 = 240.;
+pub(crate) const PIXELS: f32 = 92.;
+pub(crate) const LENGTH: f32 = 92.;
 const PLACE: f32 = 16.;
 const DOTS: usize = 4;
 
@@ -39,6 +42,7 @@ pub(crate) struct Tiles {
     date: f32,
     places: bool,
     roomy: bool,
+    facts: FactSet,
 }
 
 #[derive(Default)]
@@ -60,7 +64,7 @@ struct Tile {
     dots: Dots,
     letter: Letter,
     place: Option<Slot>,
-    facts: Option<[Slot; 2]>,
+    facts: Option<[Slot; Fact::ALL.len()]>,
     leads: Option<Slot>,
 }
 
@@ -82,6 +86,7 @@ impl Tiles {
             date: DATE[0],
             places: false,
             roomy: true,
+            facts: FactSet::default(),
             kit,
             slots,
             grip: grip.clone(),
@@ -160,7 +165,8 @@ impl Tiles {
     pub fn stand_as(&mut self, ui: &mut Ui, other: &Tiles) {
         self.selected = other.selected;
         self.set_date(ui, other.date);
-        self.fit(ui, other.roomy);
+        self.fit(other.roomy);
+        self.show_facts(ui, other.facts);
     }
 
     pub fn select_with(&mut self, color: Color) {
@@ -175,23 +181,51 @@ impl Tiles {
         self.roomy || !self.places
     }
 
+    pub fn facts(&self) -> FactSet {
+        match self.layout {
+            Mode::List => self.facts,
+            Mode::Grid | Mode::Columns => FactSet::none(),
+        }
+    }
+
     pub fn set_date(&mut self, ui: &mut Ui, width: f32) {
         self.date = width;
-        for date in self.dates() {
-            ui.set_style(at(date), |s| s.size.width = Dimension::Length(width));
+        for cell in self.grid.cells() {
+            if let Some([date, ..]) = &cell.state.facts {
+                ui.set_style(at(date), |s| s.size.width = Dimension::Length(width));
+            }
         }
     }
 
-    pub fn fit(&mut self, ui: &mut Ui, roomy: bool) {
+    pub fn fit(&mut self, roomy: bool) {
         self.roomy = roomy;
-        for date in self.dates() {
-            show(ui, at(date), Display::Block, self.has_dates());
-        }
     }
 
-    fn dates(&self) -> impl Iterator<Item = &Slot> {
-        let tiles = self.grid.cells().iter();
-        tiles.filter_map(|cell| Some(&cell.state.facts.as_ref()?[0]))
+    pub fn show_facts(&mut self, ui: &mut Ui, facts: FactSet) -> bool {
+        let other = std::mem::replace(&mut self.facts, facts) != facts;
+        if other {
+            for slots in self
+                .grid
+                .cells()
+                .iter()
+                .filter_map(|c| c.state.facts.as_ref())
+            {
+                for (fact, slot) in Fact::ALL.into_iter().zip(slots) {
+                    show(ui, at(slot), Display::Block, facts.has(fact));
+                }
+            }
+            self.grid.set_count(self.grid.count());
+        }
+        other
+    }
+
+    pub fn width_of(&self, fact: Fact) -> f32 {
+        match fact {
+            Fact::Modified => self.date,
+            Fact::Pixels => PIXELS,
+            Fact::Length => LENGTH,
+            Fact::Size => SIZE,
+        }
     }
 
     pub fn show_places(&mut self, places: bool) {
@@ -351,13 +385,13 @@ impl Tiles {
         pictures: &Pictures,
         tags: &Tags,
     ) -> bool {
-        let date = self.has_dates().then_some(self.date);
+        let facts = (self.facts, self.date);
         let (kit, selected, places) = (&self.kit, self.selected, self.places);
         let grip = &self.grip;
         let layout = self.layout;
         let filled = self.grid.update(
             ui,
-            &mut |_| Tile::new((kit, grip), view, layout, date, places),
+            &mut |_| Tile::new((kit, grip), view, layout, facts, places),
             &mut |ui, cell| {
                 fill(ui, cell, kit, open, pictures);
                 show_tags(ui, cell, kit, open, tags);
@@ -419,7 +453,7 @@ impl Tile {
         (kit, grip): (&Kit, &Grip),
         view: &FileView,
         layout: Mode,
-        date_width: Option<f32>,
+        (shown, date_width): (FactSet, f32),
         places: bool,
     ) -> (El, Tile) {
         let tile = Tile {
@@ -473,7 +507,7 @@ impl Tile {
                         .text_color(kit.colors.dim)
                         .hidden(),
                 ),
-            (Some([date, size]), _) => el
+            (Some(slots), _) => el
                 .flex_row()
                 .items_center()
                 .gap(GAP)
@@ -489,23 +523,22 @@ impl Tile {
                         .child(name),
                 )
                 .children(place.map(|el| el.flex_1()))
-                .child(
+                .children(Fact::ALL.into_iter().zip(slots).map(|(fact, slot)| {
+                    let width = match fact {
+                        Fact::Modified => date_width,
+                        Fact::Pixels => PIXELS,
+                        Fact::Length => LENGTH,
+                        Fact::Size => SIZE,
+                    };
+                    let number = fact != Fact::Modified;
                     line("")
-                        .slot(date)
-                        .w(date_width.unwrap_or(DATE[0]))
+                        .slot(slot)
+                        .w(width)
                         .flex_shrink_0()
                         .text_color(kit.colors.muted)
-                        .when(date_width.is_none(), El::hidden),
-                )
-                .child(
-                    line("")
-                        .slot(size)
-                        .w(SIZE)
-                        .flex_shrink_0()
-                        .text_right()
-                        .tabular_numbers()
-                        .text_color(kit.colors.muted),
-                ),
+                        .when(number, |el| el.text_right().tabular_numbers())
+                        .when(!shown.has(fact), El::hidden)
+                })),
             (None, None) => el
                 .flex_col()
                 .items_center()
@@ -569,8 +602,10 @@ fn fill(ui: &mut Ui, cell: &mut GridCell<Tile>, kit: &Kit, open: &Open, pictures
     let kind = kind(file.name, file.folder);
     tile.symbol.show(ui, kit, &kind, pictures.get(entry));
     ui.set_text(at(&tile.name), file.name);
-    if let Some([date, size]) = &tile.facts {
+    if let Some([date, pixels, length, size]) = &tile.facts {
         ui.set_text(at(date), &format::modified(file.modified, open.now));
+        ui.set_text(at(pixels), &open.measures.words(entry, Fact::Pixels));
+        ui.set_text(at(length), &open.measures.words(entry, Fact::Length));
         ui.set_text(at(size), &open.size(entry));
     }
     if let Some(leads) = &tile.leads {

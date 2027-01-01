@@ -10,6 +10,7 @@ use oryn_words::tr;
 
 use crate::format;
 use crate::git::{GitAct, GitChanges, GitDiff, GitLines, GitPast, PastAct};
+use crate::measures::Measure;
 use crate::seal::{KeyKind, Locked, Seal, Secret, Unseal};
 use crate::work::Work;
 
@@ -278,6 +279,7 @@ pub enum Job {
     LookFor(Vec<PathBuf>),
     Weigh(PathBuf),
     WeighEach(Vec<PathBuf>),
+    MeasureEach(Vec<PathBuf>),
     CompareFolders {
         folders: [PathBuf; 2],
         contents: bool,
@@ -329,6 +331,7 @@ pub enum Finding {
     LookedFor(Vec<(PathBuf, Option<bool>)>),
     Space(Space),
     Weighed(Vec<(usize, Option<Weight>)>),
+    Measured(Vec<(usize, Measure)>),
     Compared(Vec<Couple>),
     Spotted {
         files: Vec<Spotted>,

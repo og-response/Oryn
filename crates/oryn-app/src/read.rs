@@ -2,7 +2,7 @@ mod media;
 mod pages;
 mod papers;
 #[cfg(test)]
-mod shed;
+pub(crate) mod shed;
 
 use std::fmt::Display;
 use std::fs::Metadata;

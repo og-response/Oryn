@@ -150,7 +150,7 @@ fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look:
         pictures: SavedPictures::here().map(|kept| Arc::new(kept) as Arc<dyn KeepPictures>),
         shells: Some(Rc::new(SystemShells)),
         archives: Some(Arc::new(DiskArchives::new(SystemMark))),
-        utilities: Some(Arc::new(DiskUtilities)),
+        utilities: Some(Arc::new(DiskUtilities::new(Box::new(Helpers::here())))),
         seals: Some(Arc::new(AgeSeals::new(SystemMark))),
         drives: Some(Arc::new(DiskDrives)),
         checks: Some(Arc::new(DiskChecks)),

@@ -1536,6 +1536,10 @@ msgid "Keep a view for this folder, or go back to that of all folders"
 msgstr "Свой вид для этой папки или общий для всех папок"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Choose the columns of the list"
+msgstr "Выбрать столбцы списка"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "New tab"
 msgstr "Новая вкладка"
 
@@ -3324,6 +3328,10 @@ msgstr[0] "Подходит {count} объект"
 msgstr[1] "Подходит {count} объекта"
 msgstr[2] "Подходит {count} объектов"
 
+#: crates/oryn-ui/src/measures.rs
+msgid "Dimensions"
+msgstr "Разрешение"
+
 #: crates/oryn-ui/src/menus.rs
 msgid "Selected files"
 msgstr "Выбранные файлы"
@@ -3363,6 +3371,10 @@ msgstr "Остановить подсчёт размеров"
 #: crates/oryn-ui/src/menus.rs
 msgid "Count folder sizes"
 msgstr "Посчитать размеры папок"
+
+#: crates/oryn-ui/src/menus.rs
+msgid "Columns of the list"
+msgstr "Столбцы списка"
 
 #: crates/oryn-ui/src/menus.rs
 msgid "Tag"

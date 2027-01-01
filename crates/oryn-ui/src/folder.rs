@@ -13,6 +13,7 @@ use crate::format;
 use crate::git::{GitMark, GitState};
 use crate::group::Groups;
 use crate::mask::extension;
+use crate::measures::Measures;
 use crate::message::Step;
 use crate::pattern::Pattern;
 use crate::results::{FoundHit, Results};
@@ -150,6 +151,7 @@ pub(crate) struct Open {
     arrangement: Arrangement,
     ranks: OnceCell<Vec<u32>>,
     pub sizes: Sizes,
+    pub measures: Measures,
     pub git: Option<Rc<GitState>>,
 }
 
@@ -172,6 +174,7 @@ impl Open {
             arrangement,
             ranks: OnceCell::new(),
             sizes: Sizes::default(),
+            measures: Measures::default(),
             git: None,
         };
         open.order = open.ordered("");
@@ -331,6 +334,7 @@ impl Open {
         let old = std::mem::replace(&mut self.entries, entries);
         self.ranks.take();
         let moves = Moves { old, places };
+        self.measures.carry(&moves, &self.entries);
         self.show(|entry| moves.to(entry));
         moves
     }
@@ -489,6 +493,7 @@ impl Open {
         };
         let moves = Moves { old, places };
         self.sizes.carry(&moves, &self.entries);
+        self.measures.carry(&moves, &self.entries);
         self.show(|entry| moves.to(entry));
         self.gone = gone;
         Some(moves)
