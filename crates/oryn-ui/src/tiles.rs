@@ -491,7 +491,12 @@ impl Tile {
         });
         let el = div()
             .role(Role::ListItem)
-            .rounded(if layout == Mode::Grid { 12. } else { 6. })
+            .rounded(match (layout == Mode::Grid, kit.soft) {
+                (true, false) => 12.,
+                (true, true) => 18.,
+                (false, false) => 6.,
+                (false, true) => 10.,
+            })
             .hover_bg(kit.colors.hover);
         let side = view.row.sizes().1;
         let frame = Frame {

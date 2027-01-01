@@ -19,6 +19,7 @@ use crate::utility::Disk;
 pub(crate) const WIDTH: f32 = 224.;
 const PAD: f32 = 10.;
 const ICON: f32 = 17.;
+const TILE: f32 = 22.;
 const GAP: f32 = 10.;
 const FULL: f32 = 0.9;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -109,7 +110,21 @@ impl PlaceKind {
                 return place.items_center().justify_center().child(dot(color));
             }
         };
-        kit.icon(glyph, ICON)
+        let color = match self {
+            PlaceKind::Home => 0x3873EE,
+            PlaceKind::Desktop => 0x7A5CF0,
+            PlaceKind::Documents => 0xF0950E,
+            PlaceKind::Downloads => 0x12A5B8,
+            PlaceKind::Pictures => 0xE3418F,
+            PlaceKind::Folder => 0x3873EE,
+            PlaceKind::Recent => 0x2FA84F,
+            PlaceKind::Shelf => 0xD9702B,
+            _ => 0x6C6C78,
+        };
+        match kit.icons.get(glyph).filter(|_| kit.soft) {
+            Some(icon) => kit.menus.gloss_tile(icon, organza::rgb(color), TILE),
+            None => kit.icon(glyph, ICON),
+        }
     }
 }
 
@@ -221,7 +236,16 @@ impl Sidebar {
         let below = below.into_iter().zip(&self.keys);
         let below = below.map(|((glyph, label, message), key)| {
             let note = kit.keys.label(&message);
-            item(&kit, kit.icon(glyph, ICON), label, &note, key, message)
+            let side = if kit.soft { TILE } else { ICON };
+            let icon = div().w(side).flex_shrink_0().flex_row().justify_center();
+            item(
+                &kit,
+                icon.child(kit.icon(glyph, ICON)),
+                label,
+                &note,
+                key,
+                message,
+            )
         });
         let below: Vec<El> = below.collect();
         let hide = kit.icon_button(
@@ -402,7 +426,11 @@ impl Sidebar {
             let on = !path.is_nowhere() && place == path;
             ui.set_access(at(slot), |a| a.value = AccessValue::Toggled(on));
             ui.set_paint(at(slot), |p| {
-                p.bg = if on { colors.field } else { Color::TRANSPARENT };
+                p.bg = if on {
+                    self.kit.raised()
+                } else {
+                    Color::TRANSPARENT
+                };
                 p.text_color = Some(if on { colors.text } else { colors.muted });
             });
         }
@@ -450,7 +478,7 @@ fn title(kit: &Kit, label: &str) -> El {
 
 fn item(kit: &Kit, icon: El, label: &str, note: &str, slot: &Slot, message: Message) -> El {
     kit.control(label, message)
-        .h(30.)
+        .h(if kit.soft { 36. } else { 30. })
         .px(10.)
         .gap(GAP)
         .hover_text_color(kit.colors.text)

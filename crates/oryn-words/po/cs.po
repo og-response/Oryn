@@ -5544,6 +5544,14 @@ msgctxt "theme"
 msgid "Mint"
 msgstr "Máta"
 
+#: crates/oryn-ui/src/theme.rs
+msgid "Rolyn"
+msgstr "Rolyn"
+
+#: crates/oryn-ui/src/theme.rs
+msgid "Rolyn, dark"
+msgstr "Rolyn, tmavý"
+
 #: crates/oryn-ui/src/tiles.rs
 msgid "This folder cannot be read"
 msgstr "Tuto složku nelze přečíst"

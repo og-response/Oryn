@@ -79,6 +79,8 @@ fn the_window_can_be_whole_and_a_theme_with_its_own_colour_offers_no_other() {
         ("Currant", Theme::Currant, false),
         ("Sand", Theme::Sand, false),
         ("Mint", Theme::Mint, false),
+        ("Rolyn", Theme::Rolyn, true),
+        ("Rolyn, dark", Theme::RolynDark, true),
     ] {
         pick(&mut stage, "Theme", item);
         assert_eq!(stage.window.next_work(), set(Setting::Theme(Some(theme))));

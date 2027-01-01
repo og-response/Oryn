@@ -7,7 +7,7 @@ use oryn_words::tr;
 use crate::folder::Tab;
 use crate::header::{GAP, Look, ROW, beside_buttons};
 use crate::icons::Glyph;
-use crate::kit::{Kit, at, line, show};
+use crate::kit::{CAPSULE, Kit, at, line, show};
 use crate::location::Location;
 use crate::message::Message;
 const EDGE: f32 = 14.;
@@ -83,12 +83,15 @@ impl Strip {
                             .slot(&self.show_sidebar)
                             .child(sidebar.rounded(15.)),
                     )
-                    .child(
-                        kit.capsule()
+                    .child(match kit.soft {
+                        // The chosen tab is a capsule itself and lies on the window.
+                        true => tabs.gap(2.),
+                        false => kit
+                            .capsule()
                             .style(|s| s.flex_shrink = 1.)
                             .min_w_0()
                             .child(tabs.gap(2.)),
-                    )
+                    })
             }
         };
         kit.captions.end_row(kit, row.child(new))
@@ -136,6 +139,7 @@ impl Strip {
         let (kit, colors) = (&self.kit, &self.kit.colors);
         let (width, height, radius, fill) = match self.look {
             Look::Plain => (150., TAB, 8., colors.field),
+            Look::Capsules if kit.soft => (152., CAPSULE, CAPSULE / 2., kit.raised()),
             Look::Capsules => (146., 28., 14., colors.segment),
         };
         let closes = closes && !pinned;

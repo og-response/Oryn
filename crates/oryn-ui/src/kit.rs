@@ -28,6 +28,8 @@ pub(crate) struct Kit {
     pub widgets: organza_widgets::Theme,
     pub menus: organza_widgets::Theme,
     pub captions: Captions,
+    /// The shapes of Rolyn: cards without borders, round controls and a black main button.
+    pub soft: bool,
 }
 
 const SWATCH: f32 = 26.;
@@ -65,7 +67,24 @@ impl Kit {
             pressed: colors.selected,
             ..widgets.clone()
         };
+        let soft = skin.theme.is_soft();
+        let (widgets, menus) = if soft {
+            let look = skin.accent.look();
+            let look = if skin.theme.is_dark() {
+                look.dark()
+            } else {
+                look.light()
+            };
+            let look = organza_widgets::Theme {
+                accent: colors.fill,
+                ..look.compact()
+            };
+            (look.clone(), look)
+        } else {
+            (widgets, menus)
+        };
         Kit {
+            soft,
             colors,
             layout: skin.layout,
             backdrop: skin.backdrop,
@@ -102,11 +121,49 @@ impl Kit {
             .flex_row()
             .items_center()
             .flex_shrink_0()
-            .rounded(7.)
+            .rounded(self.round(7.))
             .focus_ring(self.colors.accent, 2., -2.)
             .focusable()
             .hover_bg(self.colors.hover)
             .on_click(act)
+    }
+
+    /// The corners of a control that are `own` in the other themes.
+    pub fn round(&self, own: f32) -> f32 {
+        if self.soft { CAPSULE / 2. } else { own }
+    }
+
+    /// The fill of a control that lies on the window itself. A whole window is as white as a card.
+    pub fn raised(&self) -> Color {
+        if self.soft && self.is_islands() {
+            self.colors.card
+        } else {
+            self.colors.field
+        }
+    }
+
+    /// The fill of a switch that is off.
+    pub fn off(&self) -> Color {
+        if self.soft {
+            self.colors.field.lerp(self.colors.text, 0.08)
+        } else {
+            self.colors.dim
+        }
+    }
+
+    /// The fill of the main button of a dialog, and the colour of its words.
+    pub fn main(&self) -> (Color, Color) {
+        let own = (self.colors.fill, Color::WHITE);
+        self.menus.main_button.filter(|_| self.soft).unwrap_or(own)
+    }
+
+    /// The border of a card and a control.
+    pub fn edge_color(&self) -> Color {
+        if self.soft {
+            Color::TRANSPARENT
+        } else {
+            self.colors.line
+        }
     }
 
     pub fn icon_button(&self, glyph: Glyph, size: f32, label: &str, message: Message) -> El {
@@ -177,6 +234,19 @@ impl Kit {
             .flex_shrink_0()
     }
 
+    /// The fill of what is chosen in a trough.
+    pub fn thumb(&self) -> Color {
+        if !self.soft {
+            return self.colors.segment;
+        }
+        let (card, trough) = (self.colors.card, self.colors.field);
+        if card.r > trough.r {
+            card
+        } else {
+            trough.lerp(self.colors.text, 0.15)
+        }
+    }
+
     pub fn capsule(&self) -> El {
         div()
             .h(CAPSULE)
@@ -185,9 +255,13 @@ impl Kit {
             .items_center()
             .px(3.)
             .rounded(CAPSULE / 2.)
-            .bg(self.colors.side)
+            .bg(if self.soft && self.is_islands() {
+                self.colors.card
+            } else {
+                self.colors.side
+            })
             .border(1.)
-            .border_color(self.colors.line)
+            .border_color(self.edge_color())
     }
 
     pub fn is_islands(&self) -> bool {
@@ -207,9 +281,16 @@ impl Kit {
     }
 
     pub fn card(&self, el: El, color: Color) -> El {
-        let el = el.border_color(self.colors.line);
+        let el = el.border_color(self.edge_color());
         let el = el.when(color != self.colors.window, |el| el.bg(color));
-        el.when(self.is_islands(), |el| el.rounded(ISLAND).border(1.))
+        el.when(self.is_islands(), |el| {
+            el.rounded(if self.soft {
+                self.menus.card_radius() - 4.
+            } else {
+                ISLAND
+            })
+            .border(1.)
+        })
     }
 
     pub fn veil(&self, space: f32) -> El {
@@ -233,8 +314,21 @@ impl Kit {
             .bg(self.colors.panel)
             .border(1.)
             .border_color(self.colors.line)
-            .rounded(radius)
-            .shadow(SHADOW, point(0., 24.), 70., 0.)
+            .rounded(if self.soft {
+                self.menus.card_radius()
+            } else {
+                radius
+            })
+            .shadow(
+                if self.soft {
+                    SHADOW.opacity(0.5)
+                } else {
+                    SHADOW
+                },
+                point(0., 24.),
+                70.,
+                0.,
+            )
     }
 }
 
@@ -267,9 +361,9 @@ impl Segments {
             .flex_row()
             .gap(2.)
             .p(1.)
-            .rounded(9.)
+            .rounded(kit.round(9.))
             .border(1.)
-            .border_color(kit.colors.line)
+            .border_color(kit.edge_color())
             .bg(kit.colors.field)
             .children(choices)
     }
@@ -283,11 +377,7 @@ impl Segments {
                 a.value = AccessValue::Toggled(on);
             });
             ui.set_paint(at(button), |p| {
-                p.bg = if on {
-                    kit.colors.segment
-                } else {
-                    Color::TRANSPARENT
-                };
+                p.bg = if on { kit.thumb() } else { Color::TRANSPARENT };
                 p.text_color = Some(if on {
                     kit.colors.text
                 } else {
@@ -319,7 +409,7 @@ impl Switch {
 
     pub fn show(&self, ui: &mut Ui, kit: &Kit, on: bool) {
         let track = at(&self.track);
-        let color = if on { kit.colors.fill } else { kit.colors.dim };
+        let color = if on { kit.colors.fill } else { kit.off() };
         ui.set_access(track, |a| a.value = AccessValue::Toggled(on));
         ui.set_paint(track, |p| p.bg = color);
         ui.set_hover(track, |h| h.bg = Some(color.opacity(0.9)));
@@ -488,7 +578,7 @@ mod tests {
                 switch.show(&mut ui, &kit, on);
                 ui.prepare();
                 let track = at(&switch.track);
-                let color = if on { kit.colors.fill } else { kit.colors.dim };
+                let color = if on { kit.colors.fill } else { kit.off() };
                 assert_eq!(ui.paint(track).map(|p| p.bg), Some(color));
                 let knob = ui.children(track)[0];
                 let middle = |node| ui.bounds(node).expect("it is laid out").center().x;

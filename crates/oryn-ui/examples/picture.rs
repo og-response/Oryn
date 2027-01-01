@@ -10,7 +10,8 @@ const SIZE: (u32, u32) = (1280, 800);
 const SCALE: u32 = 2;
 const FRAMES: usize = 60;
 const USAGE: &str = "usage: picture <folder> <file> [--list] [--columns] [--whole] [--select=NAME] \
-    [--glow] [--picture=FILE] [--light] [--space] [--currant] [--sand] [--mint] [--russian]";
+    [--glow] [--picture=FILE] [--light] [--space] [--currant] [--sand] [--mint] [--rolyn] \
+    [--rolyn-dark] [--russian]";
 
 fn main() -> std::io::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -28,6 +29,8 @@ fn main() -> std::io::Result<()> {
             "--currant" => view.theme = Theme::Currant,
             "--sand" => view.theme = Theme::Sand,
             "--mint" => view.theme = Theme::Mint,
+            "--rolyn" => view.theme = Theme::Rolyn,
+            "--rolyn-dark" => view.theme = Theme::RolynDark,
             "--whole" => view.layout = Layout::Whole,
             "--glow" => view.backdrop = Backdrop::Glow,
             "--glass" => view.backdrop = Backdrop::Glass,
