@@ -116,6 +116,7 @@ impl Window {
     }
 
     pub(super) fn follow(&mut self, went: &[Went]) {
+        self.shelf.follow(went);
         for tab in self.panes_mut().flat_map(|pane| &mut pane.tabs) {
             if let Some(results) = &mut tab.open.results {
                 results.follow(went);

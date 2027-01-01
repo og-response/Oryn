@@ -275,6 +275,7 @@ pub enum Job {
     },
     ListTrash,
     ListRecent,
+    LookFor(Vec<PathBuf>),
     Weigh(PathBuf),
     WeighEach(Vec<PathBuf>),
     CompareFolders {
@@ -325,6 +326,7 @@ pub enum Finding {
         files: Vec<Used>,
         folders: Vec<PathBuf>,
     },
+    LookedFor(Vec<(PathBuf, Option<bool>)>),
     Space(Space),
     Weighed(Vec<(usize, Option<Weight>)>),
     Compared(Vec<Couple>),
@@ -396,6 +398,7 @@ pub(crate) enum Press {
     Purge,
     Empty,
     Discard(Row),
+    Bring,
     Line(Row),
     Branches,
     Branch(String),

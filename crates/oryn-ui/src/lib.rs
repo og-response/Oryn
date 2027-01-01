@@ -53,6 +53,8 @@ mod selection;
 mod send;
 mod settings;
 mod settings_panel;
+mod shelf;
+mod shelf_dialog;
 mod shortcuts;
 mod shortcuts_dialog;
 mod sidebar;

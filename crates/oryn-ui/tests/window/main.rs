@@ -35,6 +35,7 @@ mod seal;
 mod search;
 mod send;
 mod settings;
+mod shelf;
 mod sizes;
 mod spring;
 mod stage;

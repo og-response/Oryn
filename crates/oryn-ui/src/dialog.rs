@@ -119,6 +119,7 @@ pub(crate) struct Bar {
     go: Slot,
     word: Slot,
     other: Option<(&'static str, Message)>,
+    beside: Slot,
 }
 
 impl Bar {
@@ -150,7 +151,10 @@ impl Bar {
             .border_t(1.)
             .border_color(kit.colors.line)
             .child(line("").slot(&self.note).flex_1())
-            .children((self.other.clone()).map(|(label, message)| button(kit, label, message)))
+            .children(
+                (self.other.clone())
+                    .map(|(label, message)| button(kit, label, message).slot(&self.beside)),
+            )
             .child(cancel)
             .child(go)
     }
@@ -183,6 +187,10 @@ impl Bar {
 
     pub fn offer_cancel(&self, ui: &mut Ui, offered: bool) {
         show(ui, at(&self.cancel), Display::Flex, offered);
+    }
+
+    pub fn offer_other(&self, ui: &mut Ui, works: bool) {
+        enable(ui, at(&self.beside), works);
     }
 
     pub fn focus(&self, ui: &mut Ui) {
