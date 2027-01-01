@@ -61,7 +61,7 @@ impl Window {
 }
 
 fn shell_folder(open: &Open) -> Option<&str> {
-    let folder = open.is_here() && open.archive.is_none() && !open.root().is_empty();
-    let folder = folder.then(|| open.root())?;
-    crate::folder::tag_at(folder).is_none().then_some(folder)
+    let is_folder = open.is_here() && open.archive.is_none();
+    let root = Some(open.root()).filter(|root| is_folder && !root.is_nowhere())?;
+    root.here().filter(|_| root.tag().is_none())
 }

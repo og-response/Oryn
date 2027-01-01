@@ -4,6 +4,7 @@ use std::path::{MAIN_SEPARATOR, Path};
 use organza_files::{Entry, Listing, ListingBuilder};
 use oryn_words::tr;
 
+use crate::location::Location;
 use crate::search::{Hit, Search, Searched};
 use crate::work::Went;
 
@@ -35,7 +36,7 @@ impl FoundHit {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LookAgain {
     pub ticket: u32,
-    pub folder: String,
+    pub folder: Location,
     pub here: bool,
     pub found: Vec<FoundHit>,
     pub went: Vec<Went>,
@@ -87,16 +88,18 @@ impl Results {
         }
     }
 
-    pub fn parent(&self, entry: u32) -> &str {
+    pub fn parent(&self, entry: u32) -> &Location {
         &self.found[self.rows[entry as usize] as usize].hit.parent
     }
 
-    pub fn place(&self, entry: u32, root: &str, label: &str) -> String {
+    pub fn place(&self, entry: u32, root: &Location, label: &str) -> String {
         let parent = self.parent(entry);
-        match Path::new(parent).strip_prefix(root) {
-            Ok(below) if below.as_os_str().is_empty() => label.into(),
-            Ok(below) => format!("{label}{MAIN_SEPARATOR}{}", below.display()),
-            Err(_) => parent.into(),
+        let paths = parent.here().zip(root.here());
+        let below = paths.and_then(|(path, root)| Path::new(path).strip_prefix(root).ok());
+        match below {
+            Some(below) if below.as_os_str().is_empty() => label.into(),
+            Some(below) => format!("{label}{MAIN_SEPARATOR}{}", below.display()),
+            None => parent.to_string(),
         }
     }
 
@@ -225,7 +228,7 @@ mod tests {
     #[test]
     fn every_result_keeps_its_folder_while_more_come() {
         let mut results = Results::new(1, Search::default());
-        let mut all: Vec<(String, String)> = Vec::new();
+        let mut all: Vec<(Location, String)> = Vec::new();
         let mut before = Listing::default();
         for round in 0..20 {
             let names = ["same", "same/", "b", "same", "a10", "a9"];
@@ -237,25 +240,26 @@ mod tests {
                 })
                 .collect();
             all.extend(hits.iter().map(|h| (h.parent.clone(), h.name.clone())));
-            let was: Vec<String> = (0..before.len())
-                .map(|e| results.parent(e as u32).into())
+            let was: Vec<Location> = (0..before.len())
+                .map(|e| results.parent(e as u32).clone())
                 .collect();
             let (now, moves) = results.add(hits);
             for (old, new) in moves.into_iter().enumerate() {
                 let new = new.expect("no result goes");
-                assert_eq!(results.parent(new), was[old]);
+                assert_eq!(*results.parent(new), was[old]);
                 assert_eq!(now.get(new as usize), before.get(old));
             }
-            let mut shown: Vec<(String, String)> = (now.iter().enumerate())
-                .map(|(e, entry)| (results.parent(e as u32).into(), entry.name.into()))
+            let mut shown: Vec<(Location, String)> = (now.iter().enumerate())
+                .map(|(e, entry)| (results.parent(e as u32).clone(), entry.name.into()))
                 .collect();
             let mut right = all.clone();
-            shown.sort();
-            right.sort();
+            let key = |(folder, name): &(Location, String)| (folder.to_string(), name.clone());
+            shown.sort_by_key(key);
+            right.sort_by_key(key);
             assert_eq!(shown, right);
             for (e, entry) in now.iter().enumerate().filter(|(_, e)| !e.folder) {
                 let parent = results.parent(e as u32);
-                let of = results.found.iter().find(|h| h.hit.parent == parent);
+                let of = results.found.iter().find(|h| h.hit.parent == *parent);
                 assert_eq!(of.map(|h| h.hit.size), Some(entry.size));
             }
             before = now;
@@ -267,7 +271,7 @@ mod tests {
         let mut results = Results::new(1, Search::default());
         let hits = ["/", "/home", "/home/a/b", "/homes"];
         results.add(hits.iter().map(|p| hit(p, "x")).collect());
-        let at = |root, label| [0, 1, 2, 3].map(|e| results.place(e, root, label));
+        let at = |root: &str, label| [0, 1, 2, 3].map(|e| results.place(e, &root.into(), label));
         let deep = |label: &str, below: &str| format!("{label}{MAIN_SEPARATOR}{below}");
         assert_eq!(
             at("/home", "home"),

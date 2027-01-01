@@ -75,7 +75,7 @@ fn panes_change_places_with_their_tabs_and_pins() {
     assert!(
         opened
             .iter()
-            .any(|work| matches!(work, Work::Open(files) if files.folder == "/copy"))
+            .any(|work| matches!(work, Work::Open(files) if files.folder.here() == Some("/copy")))
     );
 }
 

@@ -78,7 +78,7 @@ pub fn folder(path: &str, names: &[String]) -> Folder {
         at = format!("{at}/{part}");
         trail.push(Crumb {
             label: part.into(),
-            path: at.clone(),
+            path: at.as_str().into(),
         });
     }
     Folder {
@@ -181,9 +181,9 @@ impl Stage {
         self.frame();
         while let Some(request) = self.window.next_list() {
             let path = match request.place {
-                Place::At(path) => path.replace('\\', "/"),
+                Place::At(path) => path.to_string().replace('\\', "/"),
                 Place::Inside { parent, name } => {
-                    format!("{}/{name}", parent.trim_end_matches('/'))
+                    format!("{}/{name}", parent.to_string().trim_end_matches('/'))
                 }
             };
             let listed = self.disk.iter().find(|(p, _)| *p == path);

@@ -120,8 +120,8 @@ fn files_are_encrypted_when_the_passphrase_was_typed_twice() {
         panic!("nothing is encrypted");
     };
     assert_eq!(
-        (names(&files), &*files.folder),
-        (vec!["Photos", "b.txt"], "/home")
+        (names(&files), files.folder.here()),
+        (vec!["Photos", "b.txt"], Some("/home"))
     );
     assert!(matches!(&with, Seal::Passphrase(secret) if secret.text() == "abc"));
     assert!(!format!("{with:?}").contains("abc"));

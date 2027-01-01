@@ -26,7 +26,7 @@ impl Window {
         let known = KnownSearch {
             saved: SavedSearch {
                 name: String::new(),
-                search: Search::all_in(open.path().into(), self.pane.view.hidden),
+                search: Search::all_in(open.path().clone(), self.pane.view.hidden),
             },
             trail: open.trail.clone(),
         };

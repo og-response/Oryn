@@ -7,6 +7,7 @@ use oryn_words::tr;
 use crate::dialog::{self, Bar, field, title, typed};
 use crate::folder::Open;
 use crate::kit::{Kit, at};
+use crate::location::Location;
 use crate::system::{WINDOWS, folded};
 use crate::work::{Selected, Work};
 
@@ -71,15 +72,15 @@ impl Taken {
         }
     }
 
-    pub fn beside_chosen(open: &Open, hidden: bool) -> HashMap<String, Taken> {
+    pub fn beside_chosen(open: &Open, hidden: bool) -> HashMap<Location, Taken> {
         let new = |entry| {
             let taken = Taken {
                 hidden,
                 ..Taken::default()
             };
-            (open.parent(entry).to_string(), taken)
+            (open.parent(entry).clone(), taken)
         };
-        let mut all: HashMap<String, Taken> = open.chosen().map(new).collect();
+        let mut all: HashMap<Location, Taken> = open.chosen().map(new).collect();
         for entry in 0..open.entries.len() as u32 {
             if let Some(taken) = all.get_mut(open.parent(entry))
                 && !open.selection.contains(entry)
@@ -157,7 +158,7 @@ fn shared_start(stems: &[&str]) -> Option<String> {
 pub(crate) struct NameDialog {
     kit: Kit,
     pub node: NodeId,
-    folder: String,
+    folder: Location,
     naming: Naming,
     taken: Taken,
     name: Slot,
@@ -168,7 +169,7 @@ impl NameDialog {
     pub fn rename(
         ui: &mut Ui,
         kit: &Kit,
-        folder: &str,
+        folder: &Location,
         old: &str,
         is_folder: bool,
         taken: Taken,
@@ -184,13 +185,13 @@ impl NameDialog {
         )
     }
 
-    pub fn new_folder(ui: &mut Ui, kit: &Kit, folder: &str, taken: Taken) -> NameDialog {
+    pub fn new_folder(ui: &mut Ui, kit: &Kit, folder: &Location, taken: Taken) -> NameDialog {
         let name = taken.free(tr!("New folder"), "");
         let start = (&name[..], name.len());
         NameDialog::open(ui, kit, folder, Naming::Folder, start, taken)
     }
 
-    pub fn new_file(ui: &mut Ui, kit: &Kit, folder: &str, taken: Taken) -> NameDialog {
+    pub fn new_file(ui: &mut Ui, kit: &Kit, folder: &Location, taken: Taken) -> NameDialog {
         let name = taken.free(tr!("New file"), ".txt");
         let start = (&name[..], split(&name, false).0.len());
         NameDialog::open(ui, kit, folder, Naming::File, start, taken)
@@ -213,7 +214,7 @@ impl NameDialog {
     fn open(
         ui: &mut Ui,
         kit: &Kit,
-        folder: &str,
+        folder: &Location,
         naming: Naming,
         start: (&str, usize),
         taken: Taken,
@@ -232,7 +233,7 @@ impl NameDialog {
         let dialog = NameDialog {
             kit: kit.clone(),
             node,
-            folder: folder.into(),
+            folder: folder.clone(),
             naming,
             taken,
             name,

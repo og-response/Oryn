@@ -1,5 +1,3 @@
-use std::path::Path;
-
 use organza::Ui;
 use oryn_words::tr;
 
@@ -13,7 +11,7 @@ const LIMIT: usize = 20;
 
 enum Was {
     Folder(Box<Tab>),
-    Results(KnownSearch),
+    Results(Box<KnownSearch>),
 }
 
 struct Closed {
@@ -31,13 +29,13 @@ impl ClosedTabs {
 
     pub fn keep(&mut self, index: usize, tab: Tab) {
         let was = match &tab.open.results {
-            Some(results) => Was::Results(KnownSearch {
+            Some(results) => Was::Results(Box::new(KnownSearch {
                 saved: SavedSearch {
                     name: String::new(),
                     search: results.search.clone(),
                 },
                 trail: tab.open.trail.clone(),
-            }),
+            })),
             None => match tab.close() {
                 Some(tab) => Was::Folder(Box::new(tab)),
                 None => return,
@@ -74,7 +72,7 @@ impl Window {
                 self.pane.insert_tab(ui, index, *tab);
                 self.show_tab(ui);
             }
-            Was::Results(known) => self.run_known(known, Some(index)),
+            Was::Results(known) => self.run_known(*known, Some(index)),
         }
     }
 
@@ -99,12 +97,13 @@ impl Window {
         let Some(seek) = tab.seek.take() else {
             return false;
         };
-        let above = Path::new(&tab.asked).parent().and_then(Path::to_str);
-        let Some(above) = above.filter(|above| !above.is_empty()).map(String::from) else {
+        // A server may be out of reach, and then no folder above it is nearer.
+        let above = tab.asked.here().and_then(|_| tab.asked.above());
+        let Some(above) = above.filter(|above| !above.is_nowhere()) else {
             return false;
         };
         let gone = match seek {
-            Seek::Closed => tab.asked.clone(),
+            Seek::Closed => tab.asked.name(),
             Seek::Above(gone) => gone,
         };
         tab.skip_back(&above);
@@ -115,11 +114,9 @@ impl Window {
 
     pub(super) fn tell_found(&mut self, seek: Option<Seek>) {
         if let Some(Seek::Above(gone)) = seek {
-            let name = Path::new(&gone).file_name();
-            let name = name.map_or(gone.as_str().into(), |name| name.to_string_lossy());
             self.jobs.tell(tr!(
                 "{name} cannot be opened any more. This is the nearest folder.",
-                name = name
+                name = gone
             ));
         }
     }

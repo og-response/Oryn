@@ -3,6 +3,7 @@ use oryn_words::tr;
 
 use super::Window;
 use super::closed::Run;
+use super::menu::Takes;
 use crate::dialog::Dialog;
 use crate::menus;
 use crate::saved::{KnownSearch, Naming, SaveDialog, SavedAct, SavedSearch, search_path};
@@ -47,8 +48,8 @@ impl Window {
             let mut known = self.searches.iter();
             known.find(|known| known.saved.search == results.search)
         });
-        let saved = saved.map(|known| search_path(&known.saved.name));
-        let path = saved.as_deref().unwrap_or(open.path());
+        let saved = saved.map(|known| search_path(&known.saved.name).into());
+        let path = saved.as_ref().unwrap_or(open.path());
         self.parts.sidebar.mark(ui, path);
     }
 
@@ -60,8 +61,8 @@ impl Window {
         match act {
             SavedAct::Run(name) => self.run_search(&name),
             SavedAct::Menu { name, at } => {
-                let kit = &self.parts.kit;
-                kit.menus.open_menu(ui, at, menus::saved_search(kit, &name));
+                let menu = menus::saved_search(&self.parts.kit, &name);
+                self.open_menu(ui, at, menu, Takes::Own);
             }
             SavedAct::Save => self.save_search(ui),
             SavedAct::Edit(name) => self.edit_search(ui, &name),

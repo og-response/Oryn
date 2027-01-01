@@ -1,10 +1,11 @@
 use organza::Ui;
-use oryn_words::tr;
+use oryn_words::{tr, translated};
 
+use super::menu::Takes;
 use super::{Window, jobs, selected_folder, utility};
 use crate::commands::COMMANDS;
 use crate::dialog::Dialog;
-use crate::folder::{Place, Travel};
+use crate::folder::Travel;
 use crate::icons::Glyph;
 use crate::message::Message;
 use crate::palette::{Entry, InPalette, Palette, Picked};
@@ -15,7 +16,7 @@ use crate::saved::SavedAct;
 use crate::settings::Removal;
 use crate::shortcuts::{ShortcutChange, Shortcuts};
 use crate::shortcuts_dialog::ShortcutsDialog;
-use crate::work::{FoundPath, Work};
+use crate::work::{FoundPath, ON_SERVER, Work};
 
 impl Window {
     pub(super) fn can(&self, message: &Message) -> bool {
@@ -57,7 +58,9 @@ impl Window {
                 jobs::plain_files(open).next().is_some()
             }
             Message::ShowTarget => jobs::single_link(open).is_some(),
-            Message::Duplicate | Message::Gather => count > 0 && !open.selected().folder.is_empty(),
+            Message::Duplicate | Message::Gather => {
+                count > 0 && !open.selected().folder.is_nowhere()
+            }
             Message::Extract => jobs::are_archives(open),
             Message::Decrypt => jobs::are_sealed(open),
             Message::CompareFiles => self.two_files().is_some(),
@@ -81,7 +84,7 @@ impl Window {
             Message::ToggleHidden => !results,
             Message::AskFacts(_) => self.pane.files.has_titles(),
             Message::ToggleOwnView => open.is_folder() && open.is_here(),
-            Message::NewTab => !open.root().is_empty(),
+            Message::NewTab => !open.root().is_nowhere(),
             Message::ReopenTab => !self.pane.closed.is_empty(),
             Message::OnTab(index, act) => self.can_on_tab(*index, *act),
             Message::CloseThisTab => {
@@ -164,10 +167,12 @@ impl Window {
         let entries = self.entries();
         let palette = Palette::open(ui, &self.parts.kit, entries, folders);
         self.palette = Some(palette);
+        self.palette_takes = Some(self.takes_files(true));
         self.ask_often(ui);
     }
 
     pub(super) fn close_palette(&mut self, ui: &mut Ui) {
+        self.palette_takes = None;
         if let Some(palette) = self.palette.take() {
             ui.close_overlay(palette.node);
         }
@@ -206,8 +211,18 @@ impl Window {
             InPalette::Close => self.close_palette(ui),
             InPalette::Pick(index) => match palette.pick(ui, index) {
                 Some(Picked::Do(message)) => {
+                    let mut takes = self.palette_takes.take();
                     self.close_palette(ui);
-                    self.update(ui, message);
+                    if let Some(Takes::Files { compares, .. }) = &mut takes {
+                        *compares = message == Message::CompareFiles;
+                    }
+                    let same = takes.is_some_and(|takes| self.still_takes(&takes));
+                    if same || !message.takes_files() {
+                        return self.update(ui, message);
+                    }
+                    let words = tr!("The selection has changed, so nothing was done");
+                    self.jobs.tell(words.into());
+                    self.show_status(ui);
                 }
                 Some(Picked::Find(path)) => {
                     self.jobs.ticket += 1;
@@ -309,11 +324,15 @@ impl Window {
         let file = file.or_else(|| open.chosen().next());
         let shown = self.other.as_ref().filter(|other| other.shown);
         let other = shown.map(|other| other.open()).filter(|o| o.is_folder());
+        let Some((folder, selected)) = open.path().local().zip(open.selected().paths()) else {
+            self.jobs.tell(translated(ON_SERVER).into());
+            return self.show_status(ui);
+        };
         let at = RunAt {
-            folder: Place::At(open.path().into()).path(),
-            file: file.map(|entry| open.place_of(entry).path()),
-            selected: open.selected().paths(),
-            other: other.map(|other| other.path().into()),
+            folder,
+            file: file.and_then(|entry| open.place_of(entry).location().local()),
+            selected,
+            other: other.and_then(|other| other.path().local()),
         };
         self.jobs.ask(Work::Run { name, at });
     }

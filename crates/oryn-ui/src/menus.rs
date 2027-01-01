@@ -1,8 +1,9 @@
 use organza::{Menu, MenuItem, Point};
 use oryn_words::tr;
 
-use crate::folder::{Place, Travel, tag_at};
+use crate::folder::{Place, Travel};
 use crate::kit::Kit;
+use crate::location::Location;
 use crate::measures::{Fact, FactSet};
 use crate::message::Message;
 use crate::path_form::PathForm;
@@ -256,8 +257,8 @@ pub(crate) fn facts(kit: &Kit, shown: FactSet) -> Menu {
     Fact::ALL.into_iter().map(turn).fold(menu, Menu::item)
 }
 
-pub(crate) fn place(kit: &Kit, path: String) -> Menu {
-    if let Some(tag) = tag_at(&path) {
+pub(crate) fn place(kit: &Kit, path: Location) -> Menu {
+    if let Some(tag) = path.tag() {
         let edit = |title, edit| item(kit, title, Message::EditTags(edit));
         return Menu::new(tr!("Tag"))
             .item(edit(tr!("Change…"), TagEdit::Change(tag.into())))
@@ -333,6 +334,7 @@ fn favourite_item(kit: &Kit, on: bool, folder: Option<Place>) -> MenuItem {
 
 fn item(kit: &Kit, title: &str, message: Message) -> MenuItem {
     let (inbox, key) = (kit.inbox.clone(), kit.keys.of(&message));
+    let message = Message::OfMenu(Box::new(message));
     let item = MenuItem::new(title, move |ui| inbox.send(ui, message.clone()));
     match key {
         Some(key) => item.shortcut(key),

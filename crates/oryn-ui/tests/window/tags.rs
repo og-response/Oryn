@@ -7,8 +7,8 @@ use organza::style::Display;
 use organza::{AccessValue, Color, Event, KeyModifiers, PointerButton, Rect, Role, point, rgb};
 use organza_files::SortKey;
 use oryn_ui::{
-    Crumb, FileView, Folder, Mode, OtherPane, Outcome, Place, PlaceGroup, PlaceKind, Selected,
-    SidebarPlace, Tag, Tags, Work,
+    Crumb, FileView, Folder, Hit, Location, Mode, OtherPane, Outcome, Place, PlaceGroup, PlaceKind,
+    Protocol, Selected, Server, SidebarPlace, Tag, Tags, Work,
 };
 
 use crate::search::{begin, bring, end, hit, tabs};
@@ -295,6 +295,19 @@ fn the_panel_of_the_tags_follows_the_files() {
     stage.change("/home", |names| names.retain(|name| name != "a.jpg"));
     assert!(!stage.has_tags_panel(), "there are no files for it");
     assert_eq!(stage.window.next_work(), None);
+}
+
+#[test]
+fn the_panel_gives_no_tag_to_files_that_a_copy_has_just_made() {
+    let mut stage = Stage::new(Mode::List);
+    stage.set_tags(&[]);
+    stage.open_tags("a.jpg");
+    stage.copied("/home", "new.txt");
+    if stage.has_tags_panel() {
+        stage.click_tag("Red");
+    }
+    assert_eq!(stage.window.next_work(), None);
+    assert!(!stage.has_tags_panel());
 }
 
 #[test]
@@ -622,8 +635,8 @@ fn files_of_several_folders_go_together_and_get_names_together() {
     let path = |folder| Path::new(folder).join("a.txt");
     let path = |folder| path(folder).to_string_lossy().into_owned();
     assert_eq!(
-        (&files.folder[..], files.names),
-        ("", vec![path("/x"), path("/y")])
+        (files.folder, files.names),
+        ("".into(), vec![path("/x"), path("/y")])
     );
 }
 
@@ -692,6 +705,51 @@ fn the_results_of_a_search_show_the_tags_of_each_file() {
     }
 }
 
+/// The files have the same paths as those here that have the tags.
+#[test]
+fn a_file_on_a_server_shows_no_tag_in_its_folder_nor_in_the_results_of_a_search() {
+    let far = |path: &str| Location::There {
+        server: Server {
+            protocol: Protocol::Sftp,
+            user: "me".into(),
+            host: "box".into(),
+            port: 22,
+        },
+        path: path.into(),
+    };
+    let red: [(&str, &str, &[&str]); 2] = [
+        ("/home", "a.jpg", &["Red"]),
+        ("/home/Work", "b.txt", &["Red"]),
+    ];
+    let mut stage = Stage::new(Mode::List);
+    stage.set_tags(&red);
+    assert_eq!(stage.dots("a.jpg"), colors(&["Red"]));
+    stage.window.visit(far("/home"));
+    let request = stage.window.next_list().expect("it asks for the folder");
+    let mut listed = folder("/home", &["a.jpg".into()]);
+    listed.trail.last_mut().expect("a crumb").path = far("/home");
+    let window = &mut stage.window;
+    window.listed(&mut stage.ui, request.ticket, Ok(listed));
+    stage.settle();
+    assert_eq!(stage.tiles(), ["a.jpg"]);
+    assert_eq!(
+        (stage.dots("a.jpg"), stage.tile("a.jpg").help),
+        (vec![], "".into())
+    );
+
+    let mut stage = Stage::new(Mode::List);
+    let ticket = begin(&mut stage, "b");
+    let there = Hit {
+        parent: far("/home/Work"),
+        ..hit("", "b.txt", 1)
+    };
+    bring(&mut stage, ticket, vec![there]);
+    end(&mut stage, ticket, false, 0);
+    stage.set_tags(&red);
+    assert_eq!(stage.tiles(), ["b.txt"]);
+    assert_eq!(stage.tile("b.txt").help, "In sftp://me@box/home/Work");
+}
+
 #[test]
 fn an_empty_list_of_a_tag_says_so() {
     let stage = Stage::red(&[]);
@@ -706,7 +764,7 @@ fn a_click_on_a_tag_in_the_sidebar_lists_its_files() {
     let tag = |(name, color): (&str, u32)| SidebarPlace {
         kind: PlaceKind::Tag(color),
         label: name.into(),
-        path: format!("tag:{name}"),
+        path: format!("tag:{name}").into(),
         note: String::new(),
         room: None,
         pinned: false,

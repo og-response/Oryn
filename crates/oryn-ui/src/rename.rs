@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::path::Path;
 
 use organza::{
     Color, El, FONT_SEMIBOLD, GridCell, GridShape, NodeId, Slot, Ui, VirtualGrid, div, span, text,
@@ -10,6 +9,7 @@ use crate::dialog::{self, Bar, field, labelled, note, title, typed};
 use crate::folder::Open;
 use crate::kind::{Kind, kind};
 use crate::kit::{Kit, Segments, at, line};
+use crate::location::Location;
 use crate::message::Message;
 use crate::names::{Taken, split};
 use crate::symbol::{Frame, Symbol};
@@ -76,7 +76,7 @@ fn whole(pieces: &Pieces) -> String {
 }
 
 struct File {
-    parent: String,
+    parent: Location,
     name: String,
     folder: bool,
 }
@@ -87,14 +87,14 @@ struct Plan {
     bad: usize,
 }
 
-type TakenIn = HashMap<String, Taken>;
+type TakenIn = HashMap<Location, Taken>;
 
 fn plan(rule: &Rule, files: &[File], taken: &TakenIn) -> Plan {
     let mut plan = Plan::default();
-    let mut given: HashMap<&str, Taken> = HashMap::new();
-    let whole_path = |parent: &str, name: String| match taken.len() {
+    let mut given: HashMap<&Location, Taken> = HashMap::new();
+    let whole_path = |parent: &Location, name: String| match taken.len() {
         0 | 1 => name,
-        _ => Path::new(parent).join(name).to_string_lossy().into(),
+        _ => parent.join(&name).to_string(),
     };
     for (i, file) in files.iter().enumerate() {
         let new = whole(&rule.apply(&file.name, file.folder, i, files.len()));
@@ -147,7 +147,7 @@ impl RenameDialog {
         let file = |entry| {
             let file = open.entries.get(entry as usize);
             File {
-                parent: open.parent(entry).into(),
+                parent: open.parent(entry).clone(),
                 name: file.name.into(),
                 folder: file.folder,
             }
@@ -289,7 +289,7 @@ impl RenameDialog {
         Ok(Some(Work::Rename {
             folder: match self.taken.len() {
                 1 => self.files[0].parent.clone(),
-                _ => String::new(),
+                _ => Location::default(),
             },
             names: self.plan.names.clone(),
         }))
@@ -359,7 +359,7 @@ mod tests {
         let new = new.map(|(i, f)| whole(&rule.apply(&f.name, f.folder, i, files.len())));
         let mut taken = Taken::default();
         taken.take("Taken.png");
-        let taken = HashMap::from([("/a".to_string(), taken)]);
+        let taken = HashMap::from([(Location::from("/a"), taken)]);
         (new.collect(), plan(rule, &files, &taken).bad)
     }
 

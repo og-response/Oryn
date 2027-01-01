@@ -289,6 +289,14 @@ fn fill_in(profile: &mut RemoteProfile, old: Option<&RemoteProfile>) {
         _ if pin.as_deref() == Some("") => *pin = None,
         _ => {}
     }
+    let in_file =
+        |secret: fn(&RemoteProfile) -> &Option<String>| old.and_then(|p| secret(p).as_ref());
+    if profile.password.as_ref() != in_file(|p| &p.password) {
+        profile.password = None;
+    }
+    if profile.passphrase.as_ref() != in_file(|p| &p.passphrase) {
+        profile.passphrase = None;
+    }
 }
 
 pub fn delete_profile(id: &str) -> Result<Vec<RemoteProfile>> {
@@ -419,12 +427,15 @@ mod tests {
             p.password = Some("new".into());
             p.expected_fingerprint = Some("SHA256:new".into());
         };
-        let expected = (
-            Some("new".into()),
-            Some("pp".into()),
-            Some("SHA256:new".into()),
-        );
+        let expected = (None, Some("pp".into()), Some("SHA256:new".into()));
         assert_eq!(saved(new, old), expected);
+
+        let typed = |p: &mut RemoteProfile| {
+            p.password = Some("typed".into());
+            p.passphrase = Some("typed".into());
+        };
+        assert_eq!(saved(typed, old), (None, None, all.2.clone()));
+        assert_eq!(saved(typed, None), nothing);
     }
 
     #[test]

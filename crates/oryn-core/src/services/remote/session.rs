@@ -26,8 +26,6 @@ const CUT_OFF: ErrorCode = ErrorCode::Session(-13);
 const REFUSED: ErrorCode = ErrorCode::Session(-18);
 const KEY_REFUSED: ErrorCode = ErrorCode::Session(-19);
 const RECEIVE_FAILED: ErrorCode = ErrorCode::Session(-43);
-const USE_THE_AGENT: &str =
-    "Oryn cannot read this key on Windows. Add it to the SSH agent and log in with the agent.";
 const AGENT_TIMEOUT: Duration = Duration::from_secs(120);
 const S_IFMT: u32 = 0o170000;
 const S_IFLNK: u32 = 0o120000;
@@ -360,21 +358,19 @@ fn log_in(session: &Session, profile: &RemoteProfile) -> Result<(), ConnectError
                 failed(LoginFailure::KeyUnreadable, text)
             })?;
             let passphrase = given(&profile.passphrase);
+            let pem = std::str::from_utf8(&file).map_err(|_| {
+                let text = format!("Private key file {shown} is not a key that Oryn can read");
+                failed(LoginFailure::KeyUnreadable, text)
+            })?;
             session
-                .userauth_pubkey_file(user, None, &key, passphrase)
+                .userauth_pubkey_memory(user, None, pem, passphrase)
                 .map_err(|e| {
                     let text = format!("SSH public key authentication failed for key {shown}: {e}");
                     if broken(session, user, &e) {
                         return anyhow!(text).into();
                     }
                     let locked = is_encrypted(&file).then_some(passphrase);
-                    match key_failure(e.code(), locked, cfg!(windows)) {
-                        LoginFailure::KeyUnreadable if cfg!(windows) => {
-                            let text = format!("{text}. {USE_THE_AGENT}");
-                            failed(LoginFailure::KeyUnreadable, text)
-                        }
-                        why => failed(why, text),
-                    }
+                    failed(key_failure(e.code(), locked), text)
                 })
         }
         AuthMethod::Agent => {
@@ -410,10 +406,9 @@ fn log_in(session: &Session, profile: &RemoteProfile) -> Result<(), ConnectError
     }
 }
 
-fn key_failure(code: ErrorCode, locked: Option<Option<&str>>, windows: bool) -> LoginFailure {
+fn key_failure(code: ErrorCode, locked: Option<Option<&str>>) -> LoginFailure {
     match (code, locked) {
         (REFUSED | KEY_REFUSED, _) => LoginFailure::NothingLeft,
-        _ if windows => LoginFailure::KeyUnreadable,
         (_, None) => LoginFailure::KeyUnreadable,
         (_, Some(None)) => LoginFailure::PassphraseNeeded,
         (_, Some(Some(_))) => LoginFailure::PassphraseWrong,
@@ -590,18 +585,13 @@ mod tests {
     fn a_key_that_fails_says_what_can_help() {
         use LoginFailure::*;
         let other = ErrorCode::Session(-1);
-        for windows in [false, true] {
-            for locked in [None, Some(None), Some(Some("pw"))] {
-                assert_eq!(key_failure(REFUSED, locked, windows), NothingLeft);
-                assert_eq!(key_failure(KEY_REFUSED, locked, windows), NothingLeft);
-            }
-        }
-        assert_eq!(key_failure(other, None, false), KeyUnreadable);
-        assert_eq!(key_failure(other, Some(None), false), PassphraseNeeded);
-        assert_eq!(key_failure(other, Some(Some("pw")), false), PassphraseWrong);
         for locked in [None, Some(None), Some(Some("pw"))] {
-            assert_eq!(key_failure(other, locked, true), KeyUnreadable);
+            assert_eq!(key_failure(REFUSED, locked), NothingLeft);
+            assert_eq!(key_failure(KEY_REFUSED, locked), NothingLeft);
         }
+        assert_eq!(key_failure(other, None), KeyUnreadable);
+        assert_eq!(key_failure(other, Some(None)), PassphraseNeeded);
+        assert_eq!(key_failure(other, Some(Some("pw"))), PassphraseWrong);
     }
 
     #[test]

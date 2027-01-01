@@ -45,6 +45,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - The rows at the top of the window are closer together. The space between the tabs and the path is now the same as between the buttons, the path begins where the files below it begin, and Details is as high as the buttons beside it.
+- Updates are downloaded over connections that quantum computers cannot break later, where the server offers it (X25519MLKEM768). The code for FTPS and SFTP servers, which the window does not use yet, asks for such connections first as well (X25519MLKEM768, mlkem768x25519-sha256). Older servers still work.
+- The `.deb` does not need `libssl3` any more.
+
+### Security
+- The code for saved servers writes no new password and no new passphrase to `remote_profiles.json`.
+
+### Fixed
+- A menu closes when a click in it would take something else than it was opened for. Before, Move to Trash could take the folder that was selected after going up, or a file that a copy had just made. The menu of a tab could close another tab, the list at Back could go to another folder than the one clicked, and the panel of the tags could give a tag to files that a copy had just made.
+- A command for files in the list of all commands does nothing when other files got selected, or another folder opened, while the list was open. The row at the bottom says so. Before, Move to Trash could take the other files there too.
 
 ## [0.2.0] - 2026-12-31
 

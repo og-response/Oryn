@@ -1,7 +1,7 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use organza::Ui;
-use oryn_words::tr;
+use oryn_words::{tr, translated};
 
 use super::Window;
 use super::jobs::can_change;
@@ -22,22 +22,26 @@ use crate::sums::{CheckDialog, SumsDialog, is_sum_list};
 use crate::trash_dialog::TrashDialog;
 use crate::utility::{Finding, Job, JobRequest, Press, Then, Utility, UtilityDialog};
 use crate::view::Mode;
-use crate::work::{FoundPath, Selected};
+use crate::work::{FoundPath, ON_SERVER, Selected};
 use crate::zip_dialog::UnlockDialog;
 
 impl Window {
     pub(super) fn open_sums(&mut self, ui: &mut Ui) {
         let (kit, open) = (&self.parts.kit, self.pane.open());
         let files = open.files(open.chosen());
+        let Some(mut paths) = files.paths() else {
+            self.jobs.tell(translated(ON_SERVER).into());
+            return self.show_status(ui);
+        };
         let single = open.selection.single();
         let single = single.map(|entry| open.entries.get(entry as usize));
         let single = single.filter(|file| !file.folder);
         if single.is_some_and(|file| is_sum_list(file.name)) {
-            let list = files.paths().remove(0);
+            let list = paths.remove(0);
             let (dialog, job) = CheckDialog::open(ui, kit, list);
             return self.open_utility(Box::new(dialog), job);
         }
-        let (dialog, job) = SumsDialog::open(ui, kit, files, single.is_some());
+        let (dialog, job) = SumsDialog::open(ui, kit, files, paths, single.is_some());
         self.open_utility(Box::new(dialog), job);
     }
 
@@ -60,53 +64,61 @@ impl Window {
 
     fn sealing(&self) -> (Selected, PathBuf) {
         let files = self.pane.open().selected();
-        let first = files.paths().into_iter().next().unwrap_or_default();
-        let folder = first.parent().map(PathBuf::from).unwrap_or_default();
+        let first = files.paths().and_then(|paths| paths.into_iter().next());
+        let folder = first
+            .as_deref()
+            .and_then(Path::parent)
+            .map(PathBuf::from)
+            .unwrap_or_default();
         (files, folder)
     }
 
     pub(super) fn open_spares(&mut self, ui: &mut Ui, what: What) {
-        if !self.is_in_folder(ui) {
+        let Some(path) = self.folder_here(ui) else {
             return;
-        }
+        };
         let (kit, open) = (&self.parts.kit, self.pane.open());
-        let folder = (open.label(), open.path().into());
+        let folder = (open.label(), path);
         let (hidden, now) = (self.pane.view.hidden, open.now);
         let (dialog, job) = SparesDialog::open(ui, kit, what, folder, hidden, now);
         self.open_utility(Box::new(dialog), job);
     }
 
-    fn is_in_folder(&mut self, ui: &mut Ui) -> bool {
-        let is = can_look(self.pane.open());
-        if !is {
-            self.jobs.tell(tr!("Open a folder to look in it").into());
+    /// The open folder. Without one on this computer it says why no tool can look into it.
+    fn folder_here(&mut self, ui: &mut Ui) -> Option<PathBuf> {
+        let open = self.pane.open();
+        let folder = local_folder(open);
+        if folder.is_none() {
+            let words = match can_look(open) {
+                true => translated(ON_SERVER),
+                false => tr!("Open a folder to look in it"),
+            };
+            self.jobs.tell(words.into());
             self.show_status(ui);
         }
-        is
+        folder
     }
 
     pub(super) fn open_space(&mut self, ui: &mut Ui) {
-        if self.is_in_folder(ui) {
-            let folder = self.pane.open().path().into();
+        if let Some(folder) = self.folder_here(ui) {
             let (dialog, job) = SpaceDialog::open(ui, &self.parts.kit, folder);
             self.open_utility(Box::new(dialog), job);
         }
     }
 
     pub(super) fn open_replace(&mut self, ui: &mut Ui) {
-        if self.is_in_folder(ui) {
+        if let Some(path) = self.folder_here(ui) {
             let (kit, open) = (&self.parts.kit, self.pane.open());
-            let folder = (open.label(), open.path().into());
+            let folder = (open.label(), path);
             let dialog = ReplaceDialog::open(ui, kit, folder, self.pane.view.hidden);
             self.jobs.dialog = Some(Dialog::Utility(UtilityDialog::new(Box::new(dialog))));
         }
     }
 
     pub(super) fn open_changes(&mut self, ui: &mut Ui) {
-        if !self.is_in_folder(ui) {
+        let Some(folder) = self.folder_here(ui) else {
             return;
-        }
-        let folder = self.pane.open().path().into();
+        };
         let (dialog, job) = ChangesDialog::open(ui, &self.parts.kit, folder);
         self.open_utility(Box::new(dialog), job);
     }
@@ -125,14 +137,21 @@ impl Window {
 
     pub(super) fn open_shelf(&mut self, ui: &mut Ui) {
         let (kit, open) = (&self.parts.kit, self.pane.open());
-        let to = can_change(open).then(|| (open.label().into(), open.path().into()));
+        let to = match open.path().local() {
+            Some(folder) if can_change(open) => Ok((open.label().into(), folder)),
+            None if can_change(open) => Err(tr!("Files cannot be put on a server yet")),
+            _ => Err(tr!("Open a folder first, to put them there")),
+        };
         let (dialog, job) = ShelfDialog::open(ui, kit, self.shelf.clone(), to);
         self.open_utility(Box::new(dialog), job);
     }
 
     pub(super) fn put_on_shelf(&mut self, ui: &mut Ui) {
         let open = self.pane.open();
-        let added = self.shelf.add(open.files(open.chosen()).paths());
+        let Some(files) = open.files(open.chosen()).paths() else {
+            return self.say(ui, translated(ON_SERVER));
+        };
+        let added = self.shelf.add(files);
         self.jobs.tell(match added {
             0 => tr!("They are on the shelf already").into(),
             _ => tr!(
@@ -151,34 +170,35 @@ impl Window {
 
     pub(super) fn open_history(&mut self, ui: &mut Ui) {
         let open = self.pane.open();
-        let Some(name) = single_file(open).filter(|_| open.git.is_some()) else {
+        let file = open.files(open.chosen()).paths();
+        let file = file.and_then(|files| files.into_iter().next());
+        let name = single_file(open).filter(|_| open.git.is_some());
+        let Some((name, file)) = name.zip(file) else {
             let words = tr!("Select one file of a Git repository first");
             self.jobs.tell(words.into());
             return self.show_status(ui);
         };
-        let file = open.files(open.chosen()).paths().remove(0);
         let kit = &self.parts.kit;
         let (dialog, job) = HistoryDialog::open(ui, kit, name, file, open.now);
         self.open_utility(Box::new(dialog), job);
     }
 
     pub(super) fn open_compare(&mut self, ui: &mut Ui) {
-        if !self.is_in_folder(ui) {
+        let Some(here) = self.folder_here(ui) else {
             return;
-        }
-        let (folders, now) = (self.two_folders(), self.pane.open().now);
+        };
+        let (folders, now) = (self.two_folders(here), self.pane.open().now);
         let (dialog, job) = CompareDialog::open(ui, &self.parts.kit, folders, now);
         self.open_utility(Box::new(dialog), job);
     }
 
-    fn two_folders(&self) -> [PathBuf; 2] {
-        let here = PathBuf::from(self.pane.open().path());
+    fn two_folders(&self, here: PathBuf) -> [PathBuf; 2] {
         let Some(other) = self.other.as_ref().filter(|other| other.shown) else {
             return [here, PathBuf::new()];
         };
-        let there = Some(other.open()).filter(|open| can_look(open));
-        let there = there.map(|open| PathBuf::from(open.path()));
-        let there = there.filter(|there| *there != here).unwrap_or_default();
+        let there = local_folder(other.open())
+            .filter(|there| *there != here)
+            .unwrap_or_default();
         match self.right {
             true => [there, here],
             false => [here, there],
@@ -186,7 +206,7 @@ impl Window {
     }
 
     pub(super) fn count_folders(&mut self, ui: &mut Ui) {
-        if !self.is_in_folder(ui) {
+        if self.folder_here(ui).is_none() {
             return;
         }
         let sizes = &mut self.pane.open_mut().sizes;
@@ -327,7 +347,7 @@ impl Window {
             }
             Then::Show { folder, name } => {
                 self.close_dialog(ui);
-                let folder = Place::At(folder.to_string_lossy().into());
+                let folder = Place::At(folder.into());
                 if name.is_some() {
                     self.ask_for(folder, Travel::To);
                     self.pane.tab_mut().picks = name;
@@ -366,4 +386,8 @@ pub(super) fn single_file(open: &Open) -> Option<&str> {
 
 pub(super) fn can_look(open: &Open) -> bool {
     open.is_here() && open.takes_files()
+}
+
+fn local_folder(open: &Open) -> Option<PathBuf> {
+    open.path().local().filter(|_| can_look(open))
 }

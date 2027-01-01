@@ -10,6 +10,7 @@ use crate::contents::{Contents, PageRequest, ReadRequest, Way};
 use crate::folder::{Moves, Open, Place};
 use crate::format;
 use crate::kind::{Kind, kind};
+use crate::location::Location;
 use crate::message::Reach;
 use crate::quick::{Act, QuickView};
 use crate::work::{Selected, Work};
@@ -18,7 +19,7 @@ const SOON: Duration = Duration::from_millis(300);
 
 pub(super) struct Quick {
     pub view: QuickView,
-    pub folder: String,
+    pub folder: Location,
     pub file: String,
     pub can_edit: bool,
     pub editing: Editing,
@@ -59,7 +60,7 @@ impl Window {
         }
         self.quick = Some(Quick {
             view: QuickView::open(ui, &self.parts.kit),
-            folder: String::new(),
+            folder: Location::default(),
             file: String::new(),
             can_edit: false,
             editing: Editing::Not,
@@ -93,7 +94,7 @@ impl Window {
             return;
         };
         let file = open.entries.get(entry as usize);
-        quick.folder = open.parent(entry).into();
+        quick.folder = open.parent(entry).clone();
         quick.file = file.name.into();
         quick.index = index;
         quick.way = Way::Whole;

@@ -4,6 +4,7 @@ use organza::{Point, Ui};
 use oryn_words::tr;
 
 use super::Window;
+use super::menu::Takes;
 use super::pane::Pane;
 use crate::dialog::Dialog;
 use crate::kit::Ticked;
@@ -74,8 +75,11 @@ impl Window {
 
     pub(super) fn open_tags(&mut self, ui: &mut Ui, at: Point) {
         self.close_tags(ui);
-        if self.pane.open().selection.count() > 0 {
+        let open = self.pane.open();
+        if open.selection.count() > 0 {
+            let files = open.chosen().map(|entry| open.place_of(entry)).collect();
             let panel = TagsPanel::open(ui, &self.parts.kit, at, &self.tags, &self.ticked());
+            self.put_above(ui, panel.node, Takes::Tagged(files));
             self.tags_panel = Some(panel);
         }
     }
@@ -104,7 +108,7 @@ impl Window {
         let place = self.tags.list().iter().position(|t| t.name == tag);
         let ticked = place.and_then(|place| self.ticked().get(place).copied());
         let files = self.pane.open().selected();
-        if let Some(ticked) = ticked.filter(|_| !files.names.is_empty()) {
+        if let Some(ticked) = ticked.filter(|_| self.tags_panel.is_some()) {
             let on = ticked != Ticked::Yes;
             self.jobs.ask(Work::Tag { files, tag, on });
         }

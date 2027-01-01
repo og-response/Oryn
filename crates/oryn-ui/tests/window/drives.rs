@@ -9,7 +9,7 @@ fn drives(rooms: &[(&str, Option<(u64, u64)>)]) -> Vec<PlaceGroup> {
     let place = |&(name, room): &(&str, Option<(u64, u64)>)| SidebarPlace {
         kind: PlaceKind::Disk,
         label: name.into(),
-        path: format!("/{name}"),
+        path: format!("/{name}").into(),
         note: String::new(),
         room: room.map(|(free, total)| Disk {
             free: free * GB,

@@ -131,7 +131,7 @@ fn a_glow_or_a_picture_of_the_user_is_behind_the_files() {
     assert_eq!(stage.window.view().backdrop, Backdrop::Picture);
     assert!(stage.has_text("sea.jpg"));
     let asked = wait_for_picture(&mut stage).expect("the picture is made");
-    assert_eq!(asked.folder, "/pictures");
+    assert_eq!(asked.folder, "/pictures".into());
     stage.window.pictured(&mut stage.ui, asked.ticket, None);
     stage.settle();
     assert!(stage.has_text("sea.jpg cannot be shown behind the files"));

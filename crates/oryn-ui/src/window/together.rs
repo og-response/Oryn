@@ -1,17 +1,18 @@
 use std::path::{Path, PathBuf};
 
 use organza::Ui;
-use oryn_words::tr;
+use oryn_words::{tr, translated};
 
 use super::Window;
 use crate::files::Stand;
 use crate::folder::{Place, Travel};
-use crate::work::Work;
+use crate::location::Location;
+use crate::work::{ON_SERVER, Work};
 
 pub(super) struct Sync {
     bases: [PathBuf; 2],
     side: usize,
-    last: String,
+    last: Location,
 }
 
 impl Window {
@@ -29,7 +30,7 @@ impl Window {
         }
         if let Some(sync) = &mut self.sync {
             sync.bases.swap(0, 1);
-            sync.last = self.pane.open().path().into();
+            sync.last = self.pane.open().path().clone();
         }
         self.show_all(ui);
         self.pane.files.focus(ui);
@@ -53,8 +54,11 @@ impl Window {
         {
             return self.tell_sync(ui, tr!("Open a folder in each pane first"));
         }
-        let mut bases = folders.map(|open| PathBuf::from(open.path()));
-        let last = self.pane.open().path().into();
+        let [Some(mine), Some(theirs)] = folders.map(|open| open.path().local()) else {
+            return self.tell_sync(ui, translated(ON_SERVER));
+        };
+        let mut bases = [mine, theirs];
+        let last = self.pane.open().path().clone();
         let side = usize::from(self.right);
         if self.right {
             bases.swap(0, 1);
@@ -70,28 +74,31 @@ impl Window {
         let path = self.pane.open().path();
         let side = usize::from(self.right);
         if side != sync.side {
-            (sync.side, sync.last) = (side, path.into());
+            (sync.side, sync.last) = (side, path.clone());
             return;
         }
         let Some(other) = self.other.as_mut().filter(|other| other.shown) else {
             self.sync = None;
             return;
         };
-        if path == sync.last || path.is_empty() {
+        if *path == sync.last || path.is_nowhere() {
             return;
         }
-        sync.last = path.into();
-        let Ok(way) = Path::new(path).strip_prefix(&sync.bases[side]) else {
+        sync.last = path.clone();
+        let path = path.here().map(Path::new);
+        let way = path.and_then(|path| path.strip_prefix(&sync.bases[side]).ok());
+        let Some(way) = way else {
             self.sync = None;
             let words = tr!("This folder is outside. Each pane goes its own way again");
             return self.tell_sync(ui, words);
         };
         let there = sync.bases[1 - side].components();
         let there: PathBuf = there.chain(way.components()).collect();
-        if other.open().is_results() || Path::new(other.open().path()) == there {
+        let there = Location::from(there);
+        if other.open().is_results() || other.open().path().is_same(&there) {
             return;
         }
-        let place = Place::At(there.to_string_lossy().into());
+        let place = Place::At(there);
         self.lists.ask(other.tab_mut(), place, Travel::To);
         other.tab_mut().follows = true;
     }
@@ -105,12 +112,11 @@ impl Window {
             return;
         }
         tab.trouble = None;
-        let name = Path::new(&tab.asked).file_name().unwrap_or_default();
         let words = tr!(
             "The other pane has no folder {name}",
-            name = name.to_string_lossy()
+            name = tab.asked.name()
         );
-        tab.asked = tab.open.path().into();
+        tab.asked = tab.open.path().clone();
         self.tell_sync(ui, &words);
     }
 

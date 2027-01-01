@@ -1,7 +1,8 @@
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use oryn_words::later;
+
+use crate::location::Location;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Spring {
@@ -32,10 +33,10 @@ impl Spring {
 }
 
 #[derive(Default)]
-pub(crate) struct Hover(Option<(PathBuf, Option<Instant>)>);
+pub(crate) struct Hover(Option<(Location, Option<Instant>)>);
 
 impl Hover {
-    pub fn is_due(&mut self, path: Option<PathBuf>, spring: Spring, now: Instant) -> bool {
+    pub fn is_due(&mut self, path: Option<Location>, spring: Spring, now: Instant) -> bool {
         let (Some(path), Some(delay)) = (path, spring.delay()) else {
             self.0 = None;
             return false;
@@ -64,7 +65,7 @@ mod tests {
         let at = |ms| start + Duration::from_millis(ms);
         let mut hover = Hover::default();
         let mut due = |path: &str, spring, ms| {
-            let path = (!path.is_empty()).then(|| PathBuf::from(path));
+            let path = (!path.is_empty()).then(|| Location::from(path));
             (hover.is_due(path, spring, at(ms)), hover.next())
         };
         for (spring, delay) in [

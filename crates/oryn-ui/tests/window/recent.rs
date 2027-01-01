@@ -1,5 +1,5 @@
 use organza::{AccessValue, Role};
-use oryn_ui::{Finding, Job, Mode, PlaceGroup, PlaceKind, SidebarPlace, Used, Work};
+use oryn_ui::{Finding, Job, Location, Mode, PlaceGroup, PlaceKind, SidebarPlace, Used, Work};
 
 use crate::search::{begin, works};
 use crate::stage::Stage;
@@ -59,7 +59,12 @@ fn a_recent_file_opens_from_the_list() {
     let [Work::Open(files)] = &opened[..] else {
         panic!("{opened:?}");
     };
-    assert!(files.folder.ends_with("many"));
+    assert!(
+        files
+            .folder
+            .here()
+            .is_some_and(|path| path.ends_with("many"))
+    );
     assert_eq!(files.names, ["file 3.txt"]);
 }
 
@@ -126,7 +131,7 @@ fn its_place_is_not_marked_while_results_are_in_front() {
     let place = SidebarPlace {
         kind: PlaceKind::Recent,
         label: "Recent".into(),
-        path: String::new(),
+        path: Location::default(),
         note: String::new(),
         room: None,
         pinned: false,

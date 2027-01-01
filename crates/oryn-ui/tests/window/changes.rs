@@ -227,7 +227,7 @@ fn discard_asks_first_and_new_files_go_to_the_trash() {
     let Some(Work::Trash(gone)) = stage.window.next_work() else {
         panic!("nothing goes");
     };
-    assert_eq!(gone.folder.replace('\\', "/"), "/home/deep");
+    assert_eq!(gone.folder.to_string().replace('\\', "/"), "/home/deep");
     assert_eq!(gone.names, ["new"]);
     stage.window.worked(&mut stage.ui, Default::default());
     assert_eq!(next(&mut stage), GitAct::Look);

@@ -5,6 +5,7 @@ use std::rc::Rc;
 
 use oryn_words::tr;
 
+use crate::location::Location;
 use crate::sidebar::{PlaceGroup, PlaceKind, SidebarPlace};
 use crate::work::{Steps, Went};
 
@@ -80,7 +81,7 @@ impl Shelf {
             let place = SidebarPlace {
                 kind: PlaceKind::Shelf,
                 label: tr!("Shelf").into(),
-                path: String::new(),
+                path: Location::default(),
                 note: count.to_string(),
                 room: None,
                 pinned: false,

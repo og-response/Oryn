@@ -1,5 +1,5 @@
 use std::borrow::Cow;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use organza::{NodeId, Ui};
 use organza_files::local_time;
@@ -14,6 +14,7 @@ use crate::delete::DeleteDialog;
 use crate::dialog::{self, Dialog};
 use crate::folder::{Open, Place};
 use crate::kind::{archive_stem, is_app};
+use crate::location::Location;
 use crate::message::Message;
 use crate::names::{NameDialog, Taken, split};
 use crate::open_with::OpenWithDialog;
@@ -33,7 +34,9 @@ use crate::spares::What;
 use crate::status::Offers;
 use crate::troubles::TroublesDialog;
 use crate::utility::{JobRequest, Press};
-use crate::work::{Again, Clashes, FoundPath, Outcome, Running, Selected, Troubles, Work};
+use crate::work::{
+    Again, Clashes, FoundPath, ON_SERVER, Outcome, Running, Selected, Troubles, Work,
+};
 use crate::works_dialog::WorksDialog;
 use crate::zip_dialog::LockDialog;
 
@@ -314,17 +317,22 @@ impl Window {
                 files if files.is_empty() => return,
                 files => Work::CopyContents(files),
             },
-            Message::PasteAsFile if can_change(open) => Work::PasteAsFile(open.path().into()),
+            Message::PasteAsFile if can_change(open) => match open.path().local() {
+                Some(folder) => Work::PasteAsFile(folder),
+                None => return self.say(ui, translated(ON_SERVER)),
+            },
             Message::Gather if some => return self.name_gathering(ui),
             Message::Duplicate if some => {
                 let files = open.selected();
-                if files.folder.is_empty() {
+                if files.folder.is_nowhere() {
                     return self.say_one_folder(
                         ui,
                         tr!("Only files of one folder can be duplicated together"),
                     );
                 }
-                let to = files.folder.clone().into();
+                let Some(to) = files.folder.local() else {
+                    return self.say(ui, translated(ON_SERVER));
+                };
                 Work::Send {
                     files,
                     moves: false,
@@ -352,7 +360,7 @@ impl Window {
                 Work::Copy { files, moves }
             }
             Message::Paste { moves } if can_change(open) => Work::Paste {
-                folder: open.path().into(),
+                folder: open.path().clone(),
                 moves,
             },
             Message::Send { moves } if some => return self.ask_where(ui, moves),
@@ -442,7 +450,7 @@ impl Window {
         })
     }
 
-    pub(super) fn beside_folder(&self) -> Option<&str> {
+    pub(super) fn beside_folder(&self) -> Option<&Location> {
         let other = self.other.as_ref().filter(|other| other.shown)?;
         other.tab().target()
     }
@@ -483,7 +491,7 @@ impl Window {
         }
         match open.selection.single() {
             Some(entry) => {
-                let (name, parent) = (name(open, entry), open.parent(entry).into());
+                let (name, parent) = (name(open, entry), open.parent(entry).clone());
                 self.open_beside_results(ui, Place::At(parent), Some(name));
             }
             None => {
@@ -510,7 +518,7 @@ impl Window {
                 ..results.search.clone()
             },
             None => Search {
-                folder: open.path().into(),
+                folder: open.path().clone(),
                 hidden: self.pane.view.hidden,
                 ..Search::default()
             },
@@ -540,7 +548,7 @@ impl Window {
         }
     }
 
-    fn name_new(&mut self, ui: &mut Ui, ask: fn(&mut Ui, &Kit, &str, Taken) -> NameDialog) {
+    fn name_new(&mut self, ui: &mut Ui, ask: fn(&mut Ui, &Kit, &Location, Taken) -> NameDialog) {
         let open = self.pane.open();
         if can_change(open) {
             let taken = Taken::new(&open.entries, self.pane.view.hidden, |_| false);
@@ -558,13 +566,13 @@ impl Window {
             .chosen()
             .map(|entry| {
                 let folder = open.entries.get(entry as usize).folder;
-                (open.place_of(entry).path(), folder)
+                (open.place_of(entry).location(), folder)
             })
             .collect();
         if files.is_empty() {
-            files.push((open.path().into(), true));
+            files.push((open.path().clone(), true));
         }
-        ui.copy_text(&form.all(&files, self.beside_folder().map(Path::new)));
+        ui.copy_text(&form.all(&files, self.beside_folder()));
         self.jobs.tell(form.words(files.len()));
         self.show_status(ui);
     }
@@ -627,10 +635,10 @@ impl Window {
     fn name_gathering(&mut self, ui: &mut Ui) {
         let open = self.pane.open();
         let files = open.selected();
-        if files.folder.is_empty() {
+        if files.folder.is_nowhere() {
             return self.say_one_folder(ui, tr!("Only files of one folder can go into a new one"));
         }
-        let elsewhere = |entry| open.parent(entry) != files.folder;
+        let elsewhere = |entry| *open.parent(entry) != files.folder;
         let taken = Taken::new(&open.entries, self.pane.view.hidden, elsewhere);
         let chosen = open.chosen().map(|entry| open.entries.get(entry as usize));
         let stems: Vec<_> = chosen.map(|file| split(file.name, file.folder).0).collect();
@@ -668,7 +676,7 @@ impl Window {
         let single = open.selection.single();
         let single = single.map(|entry| open.entries.get(entry as usize));
         let stem = pack::stem(single.map(|file| (file.name, file.folder)));
-        (!files.folder.is_empty()).then_some((files, stem))
+        (!files.folder.is_nowhere()).then_some((files, stem))
     }
 
     fn packing(&mut self, ui: &mut Ui) -> Option<(Selected, String, Taken)> {
@@ -678,7 +686,7 @@ impl Window {
             return None;
         };
         let open = self.pane.open();
-        let elsewhere = |entry| open.parent(entry) != files.folder;
+        let elsewhere = |entry| *open.parent(entry) != files.folder;
         let taken = Taken::new(&open.entries, self.pane.view.hidden, elsewhere);
         Some((files, stem, taken))
     }
@@ -709,7 +717,9 @@ impl Window {
             self.jobs.tell(tr!("Select one file to split").into());
             return self.show_status(ui);
         };
-        let file = open.files([entry].into_iter()).paths().remove(0);
+        let Some(file) = open.place_of(entry).location().local() else {
+            return self.say(ui, translated(ON_SERVER));
+        };
         let whole = open.entries.get(entry as usize).size;
         let dialog = SplitDialog::open(ui, &self.parts.kit, file, whole);
         self.jobs.dialog = Some(Dialog::Split(dialog));
@@ -718,7 +728,7 @@ impl Window {
     fn ask_shape(&mut self, ui: &mut Ui) {
         let open = self.pane.open();
         let files = open.selected();
-        if files.folder.is_empty() || !are_pictures(open) {
+        if files.folder.is_nowhere() || !are_pictures(open) {
             let words = tr!("Select pictures of one folder: PNG, JPEG, WebP, GIF or BMP");
             self.jobs.tell(words.into());
             return self.show_status(ui);
@@ -730,8 +740,10 @@ impl Window {
     fn join_parts(&mut self, ui: &mut Ui) {
         let open = self.pane.open();
         if single_file(open).is_some_and(is_first_part) {
-            let first = open.files(open.chosen()).paths().remove(0);
-            self.jobs.asked.push_back(Work::Join(first));
+            let first = open.files(open.chosen()).paths();
+            self.jobs
+                .asked
+                .extend(first.map(|mut first| Work::Join(first.remove(0))));
         } else {
             let words = tr!("Select the first part, the one whose name ends in .001");
             self.jobs.tell(words.into());
@@ -748,7 +760,7 @@ impl Window {
     fn ask_where(&mut self, ui: &mut Ui, moves: bool) {
         let open = self.pane.open();
         let own = (open.chosen().next()).map_or(open.path(), |entry| open.parent(entry));
-        let start = self.beside_folder().unwrap_or(own).into();
+        let start = self.beside_folder().unwrap_or(own).clone();
         let dialog = SendDialog::open(
             ui,
             &self.parts.kit,
@@ -916,7 +928,7 @@ impl Window {
     pub(super) fn list_made(&mut self) {
         if let Some(made) = &self.jobs.made {
             let folder = made.folder.clone();
-            self.changed(&folder);
+            folder.here().inspect(|path| self.changed(path));
         }
     }
 
@@ -944,13 +956,13 @@ pub(super) fn can_change(open: &Open) -> bool {
 pub(super) fn plain_files(open: &Open) -> impl Iterator<Item = PathBuf> {
     let files = open.chosen().filter(|_| open.archive.is_none());
     let files = files.filter(|&entry| !open.entries.get(entry as usize).folder);
-    files.map(|entry| open.place_of(entry).path())
+    files.filter_map(|entry| open.place_of(entry).location().local())
 }
 
 pub(super) fn single_link(open: &Open) -> Option<PathBuf> {
     let entry = open.selection.single()?;
     let is_link = open.archive.is_none() && open.entries.get(entry as usize).link;
-    is_link.then(|| open.place_of(entry).path())
+    is_link.then(|| open.place_of(entry).location().local())?
 }
 
 pub(super) fn are_archives(open: &Open) -> bool {
@@ -988,10 +1000,10 @@ fn by_folder(open: &Open, entries: &[u32]) -> impl Iterator<Item = Selected> + u
     let mut files: Vec<Selected> = Vec::new();
     for &entry in entries {
         let folder = open.parent(entry);
-        let known = files.iter().position(|files| files.folder == folder);
+        let known = files.iter().position(|files| files.folder == *folder);
         let known = known.unwrap_or_else(|| {
             files.push(Selected {
-                folder: folder.into(),
+                folder: folder.clone(),
                 names: Vec::new(),
             });
             files.len() - 1
@@ -1033,8 +1045,9 @@ mod tests {
         assert_eq!(open.selected(), one);
         open.selection.toggle(&open.entries, 1);
         let both = ["/home/a/b.txt", "/home/c/b.txt"].map(std::path::PathBuf::from);
-        assert_eq!(open.selected().paths(), both);
+        assert_eq!(open.selected().paths(), Some(both.to_vec()));
         assert!(!can_change(&open));
-        assert_eq!((open.path(), open.root()), ("", "/home"));
+        assert!(open.path().is_nowhere());
+        assert_eq!(*open.root(), "/home".into());
     }
 }

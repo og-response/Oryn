@@ -2,8 +2,7 @@
 
 use std::cell::OnceCell;
 use std::cmp::Reverse;
-use std::collections::{HashMap, VecDeque};
-use std::path::{Path, PathBuf};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -12,6 +11,7 @@ use organza_files::{Entry, Listing, ListingBuilder, Sort, SortKey, local_time};
 use crate::format;
 use crate::git::{GitMark, GitState};
 use crate::group::Groups;
+use crate::location::{Location, NOWHERE};
 use crate::mask::extension;
 use crate::measures::Measures;
 use crate::message::Step;
@@ -27,7 +27,7 @@ use crate::work::Selected;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Crumb {
     pub label: String,
-    pub path: String,
+    pub path: Location,
 }
 
 /// A folder the host has listed.
@@ -35,9 +35,8 @@ pub struct Folder {
     /// The folders from the outermost to this one, which is the last.
     pub trail: Vec<Crumb>,
     pub entries: Listing,
-    /// The path of the folder that each entry is in, or none when all are in
-    /// this one.
-    pub parents: Vec<Arc<str>>,
+    /// Where the folder is that each entry is in, or none when all are in this one.
+    pub parents: Vec<Arc<Location>>,
     /// The time of the listing, in seconds since 1970 in UTC. The words
     /// "Today" and "Yesterday" go by it.
     pub now: i64,
@@ -45,14 +44,14 @@ pub struct Folder {
 }
 
 impl Folder {
-    /// One listing of files from many folders, each a path with what to list
-    /// of it.
+    /// One listing of files from many folders of this computer, each a path with
+    /// what to list of it.
     pub fn of_many(trail: Vec<Crumb>, folders: Vec<(String, Listing)>, now: i64) -> Folder {
         let mut found = ListingBuilder::default();
         // Files with one name stay in the order in which they come, and so do folders.
-        let mut parents: HashMap<&str, [VecDeque<Arc<str>>; 2]> = HashMap::new();
+        let mut parents: HashMap<&str, [VecDeque<Arc<Location>>; 2]> = HashMap::new();
         for (path, listing) in &folders {
-            let path: Arc<str> = path[..].into();
+            let path = Arc::new(Location::from(&path[..]));
             for entry in listing.iter() {
                 found.push(entry);
                 let same = parents.entry(entry.name).or_default();
@@ -79,34 +78,21 @@ impl Folder {
 /// A folder to list.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Place {
-    At(String),
+    At(Location),
     /// The folder with this name in the folder at `parent`.
     Inside {
-        parent: String,
+        parent: Location,
         name: String,
     },
 }
 
 impl Place {
-    pub(crate) fn path(&self) -> PathBuf {
+    pub(crate) fn location(&self) -> Location {
         match self {
-            Place::At(path) => path.into(),
-            Place::Inside { parent, name } => Path::new(parent).join(name),
+            Place::At(location) => location.clone(),
+            Place::Inside { parent, name } => parent.join(name),
         }
     }
-}
-
-/// What the path starts with that lists all files with a tag. No folder has such
-/// a path, as those of folders are whole.
-const TAG: &str = "tag:";
-
-pub(crate) fn tag_path(tag: &str) -> String {
-    format!("{TAG}{tag}")
-}
-
-/// The tag whose files are listed at `path`, if that is no folder.
-pub(crate) fn tag_at(path: &str) -> Option<&str> {
-    path.strip_prefix(TAG)
 }
 
 /// Which files of a folder are shown, and in what order.
@@ -135,7 +121,7 @@ pub(crate) struct Open {
     /// Whether results came while they were out of sight.
     pub grew: bool,
     /// The folder of each entry, or none when all are in this one.
-    parents: Vec<Arc<str>>,
+    parents: Vec<Arc<Location>>,
     /// The time of the listing on the user's clock.
     pub now: i64,
     /// Why the folder can not be read any more, when it changed and cannot.
@@ -211,7 +197,7 @@ impl Open {
     pub fn rest_on(&mut self, name: &str) -> Option<usize> {
         self.rest();
         let entry = self.find(&Place::Inside {
-            parent: self.path().into(),
+            parent: self.path().clone(),
             name: name.into(),
         })?;
         let index = self.index_of(entry)?;
@@ -231,26 +217,30 @@ impl Open {
     /// Whether it lists the files of a folder, and not results or all that have
     /// a tag.
     pub fn is_folder(&self) -> bool {
-        !self.is_results() && tag_at(self.path()).is_none()
+        !self.is_results() && self.path().tag().is_none()
     }
 
     pub fn takes_files(&self) -> bool {
         self.is_folder() && self.archive.is_none()
     }
 
-    /// The path of the open folder. Results have none, so that nothing is done to
-    /// files of the same names in the folder that was searched.
-    pub fn path(&self) -> &str {
-        if self.is_results() { "" } else { self.root() }
+    /// Where the open folder is. Results have no such place, so that nothing is done
+    /// to files of the same names in the folder that was searched.
+    pub fn path(&self) -> &Location {
+        if self.is_results() {
+            &NOWHERE
+        } else {
+            self.root()
+        }
     }
 
-    /// The path of the open folder, or of the one that was searched.
-    pub fn root(&self) -> &str {
-        self.trail.last().map_or("", |c| &c.path)
+    /// Where the open folder is, or the one that was searched.
+    pub fn root(&self) -> &Location {
+        self.trail.last().map_or(&NOWHERE, |c| &c.path)
     }
 
-    /// The path of the folder that the entry is in.
-    pub fn parent(&self, entry: u32) -> &str {
+    /// Where the folder is that the entry is in.
+    pub fn parent(&self, entry: u32) -> &Location {
         match &self.results {
             Some(results) => results.parent(entry),
             None => {
@@ -283,19 +273,19 @@ impl Open {
         match &self.results {
             Some(results) => results.place(entry, self.root(), label),
             None if self.is_folder() => label.into(),
-            None => self.parent(entry).into(),
+            None => self.parent(entry).to_string(),
         }
     }
 
-    /// Whether the folder at `path` is this one, or has some of the entries.
-    pub fn is_of(&self, path: &str) -> bool {
-        self.path() == path || self.parents.iter().any(|parent| **parent == *path)
+    /// Whether `folder` is this one, or has some of the entries.
+    pub fn is_of(&self, folder: &Location) -> bool {
+        self.path() == folder || self.parents.iter().any(|parent| **parent == *folder)
     }
 
     /// The entry by its folder and its name.
     pub fn place_of(&self, entry: u32) -> Place {
         Place::Inside {
-            parent: self.parent(entry).into(),
+            parent: self.parent(entry).clone(),
             name: self.entries.get(entry as usize).name.into(),
         }
     }
@@ -314,6 +304,20 @@ impl Open {
     pub fn chosen(&self) -> impl Iterator<Item = u32> + '_ {
         let shown = self.order.iter().copied();
         shown.filter(|&entry| self.selection.contains(entry))
+    }
+
+    /// Whether all selected entries are among these files.
+    pub fn chosen_are_of(&self, files: &[Place]) -> bool {
+        let of = |entry: u32| (self.parent(entry), self.entries.get(entry as usize).name);
+        let known = files.iter().filter_map(|place| match place {
+            Place::Inside { parent, name } => Some((parent, &name[..])),
+            Place::At(_) => None,
+        });
+        // Most often they are the same ones in the same order.
+        self.chosen().map(of).eq(known.clone()) || {
+            let known: HashSet<_> = known.collect();
+            self.chosen().all(|entry| known.contains(&of(entry)))
+        }
     }
 
     pub fn selected(&self) -> Selected {
@@ -339,19 +343,21 @@ impl Open {
         moves
     }
 
-    /// These entries, as files to do something with.
+    /// These entries, as files to do something with. Those of several folders have
+    /// their paths on this computer for names, so there are none for files on a server.
     pub fn files(&self, entries: impl Iterator<Item = u32>) -> Selected {
         let entries: Vec<u32> = entries.collect();
         let folder = entries.first().map_or(self.path(), |&e| self.parent(e));
         let of_one = self.parents.is_empty() && !self.is_results();
         let one = of_one || entries.iter().all(|&e| self.parent(e) == folder);
         let name = |entry: u32| match one {
-            true => self.entries.get(entry as usize).name.into(),
-            false => self.place_of(entry).path().to_string_lossy().into(),
+            true => Some(self.entries.get(entry as usize).name.into()),
+            false => self.place_of(entry).location().here().map(String::from),
         };
+        let names: Option<Vec<String>> = entries.into_iter().map(name).collect();
         Selected {
-            folder: if one { folder.into() } else { String::new() },
-            names: entries.into_iter().map(name).collect(),
+            folder: if one { folder.clone() } else { NOWHERE.clone() },
+            names: names.unwrap_or_default(),
         }
     }
 
@@ -376,8 +382,8 @@ impl Open {
     }
 
     pub fn begin_count(&mut self, ticket: &mut u32, always: bool) -> Option<JobRequest> {
-        let folder = self.trail.last().map_or("", |c| &c.path);
-        let entries = (folder, &self.entries, self.arrangement.hidden);
+        let folder = self.root().local()?;
+        let entries = (&folder, &self.entries, self.arrangement.hidden);
         self.sizes.begin(ticket, always, entries)
     }
 
@@ -596,9 +602,9 @@ fn ranks(entries: &Listing) -> Vec<u32> {
 /// may stand for several.
 fn places_in(
     now: &Listing,
-    parents: &[Arc<str>],
+    parents: &[Arc<Location>],
     old: &Listing,
-    old_parents: &[Arc<str>],
+    old_parents: &[Arc<Location>],
 ) -> Vec<Option<u32>> {
     let now = now.iter().zip(parents).zip(0..);
     let now: HashMap<_, u32> = now
@@ -629,14 +635,14 @@ impl Moves {
 
 /// A place in the history of a tab, as it was left.
 struct Stop {
-    path: String,
+    path: Location,
     offset: f32,
     /// The file the cursor was on, unless it went.
     cursor: Option<Place>,
 }
 
 impl Stop {
-    fn at(path: String) -> Stop {
+    fn at(path: Location) -> Stop {
         Stop {
             path,
             offset: 0.,
@@ -648,15 +654,10 @@ impl Stop {
         let cursor = open.selection.cursor.filter(|_| !open.selection.gap);
         Stop {
             cursor: cursor.map(|entry| open.place_of(entry)),
-            path: open.path().into(),
+            path: open.path().clone(),
             offset,
         }
     }
-}
-
-pub(crate) fn step_below(above: &str, below: &str) -> Option<String> {
-    let below = Path::new(below).strip_prefix(above).ok()?;
-    Some(below.iter().next()?.to_str()?.into())
 }
 
 /// How a tab gets to a folder.
@@ -678,8 +679,8 @@ pub(crate) enum Seek {
 #[derive(Default)]
 pub(crate) struct Tab {
     pub open: Open,
-    /// The path of the last folder that was asked for.
-    pub asked: String,
+    /// Where the last folder is that was asked for.
+    pub asked: Location,
     /// Why the last folder did not open.
     pub trouble: Option<String>,
     /// The file to select in the folder that was asked for.
@@ -706,13 +707,13 @@ pub(crate) struct Arrival {
 impl Tab {
     pub fn asleep(home: String) -> Tab {
         Tab {
-            forward: vec![Stop::at(home.clone())],
+            forward: vec![Stop::at(home.as_str().into())],
             pin: Some(home),
             ..Tab::default()
         }
     }
 
-    pub fn sleeps_at(&self) -> Option<&str> {
+    pub fn sleeps_at(&self) -> Option<&Location> {
         let still = self.waits.is_none() && self.trouble.is_none() && !self.open.is_here();
         let stop = self.forward.last().filter(|_| still)?;
         Some(&stop.path)
@@ -721,7 +722,7 @@ impl Tab {
     pub fn close(mut self) -> Option<Tab> {
         if self.open.is_here() {
             self.forward.push(Stop::of(&self.open, self.open.offset));
-        } else if !self.asked.is_empty() {
+        } else if !self.asked.is_nowhere() {
             let ends_there = |stop: &Stop| stop.path == self.asked;
             if !self.forward.last().is_some_and(ends_there) {
                 self.forward.push(Stop::at(self.asked));
@@ -736,15 +737,15 @@ impl Tab {
         })
     }
 
-    pub fn skip_back(&mut self, path: &str) {
-        self.back.pop_if(|stop| stop.path == path);
+    pub fn skip_back(&mut self, path: &Location) {
+        self.back.pop_if(|stop| stop.path == *path);
     }
 
     pub fn shift(&mut self, open: Open, stale: bool, offset: f32) -> (Open, bool) {
         let listed = matches!(self.waits.take(), Some((_, Travel::Stay)));
         let was_stale = std::mem::replace(&mut self.stale, stale) || listed;
         (self.trouble, self.picks) = (None, None);
-        self.asked = open.path().into();
+        self.asked = open.path().clone();
         self.back.push(Stop::of(&self.open, offset));
         self.forward.clear();
         (std::mem::replace(&mut self.open, open), was_stale)
@@ -759,28 +760,27 @@ impl Tab {
         (self.skips, self.follows) = (0, false);
     }
 
-    /// The path of the open folder, or of the one that was searched, or of the
-    /// one that was asked for until one has come.
-    pub fn path(&self) -> Option<&str> {
+    /// Where the open folder is, or the one that was searched, or the one that was
+    /// asked for until one has come.
+    pub fn path(&self) -> Option<&Location> {
         let path = if self.open.is_here() {
             self.open.root()
         } else {
             &self.asked
         };
-        (!path.is_empty()).then_some(path)
+        (!path.is_nowhere()).then_some(path)
     }
 
     pub fn listed(&self) -> Option<&str> {
         let open = Some(&self.open).filter(|open| open.is_here() && !open.is_results());
-        open.map(Open::path)
+        open.and_then(|open| open.path().here())
     }
 
-    /// The path of the folder to put files into: the one it is on its way to,
-    /// or else the open one, unless that is gone. Results and the files with a tag
-    /// are no such folder.
-    pub fn target(&self) -> Option<&str> {
+    /// The folder to put files into: the one it is on its way to, or else the open
+    /// one, unless that is gone. Results and the files with a tag are no such folder.
+    pub fn target(&self) -> Option<&Location> {
         if self.leaves() {
-            return Some(&self.asked[..]).filter(|path| tag_at(path).is_none());
+            return Some(&self.asked).filter(|path| path.tag().is_none());
         }
         let there = self.open.is_here() && self.open.takes_files() && self.open.gone.is_none();
         there.then(|| self.open.path())
@@ -804,8 +804,8 @@ impl Tab {
     }
 
     pub fn tag_renamed(&mut self, from: &str, to: &str) {
-        let (from, path) = (tag_path(from), tag_path(to));
-        if self.open.path() == from {
+        let (from, path) = (Location::of_tag(from), Location::of_tag(to));
+        if *self.open.path() == from {
             let label = to.into();
             self.open.trail = vec![Crumb {
                 label,
@@ -821,7 +821,7 @@ impl Tab {
     }
 
     /// The path to list again now. A tab asks for one listing at a time.
-    pub fn again(&self) -> Option<&str> {
+    pub fn again(&self) -> Option<&Location> {
         (self.stale && self.waits.is_none()).then(|| self.open.path())
     }
 
@@ -834,16 +834,16 @@ impl Tab {
     /// Where Back or Forward leads.
     pub fn next(&self, travel: Travel) -> Option<Place> {
         let path = self.steps(travel).next()?;
-        Some(Place::At(path.into()))
+        Some(Place::At(path.clone()))
     }
 
-    pub fn steps(&self, travel: Travel) -> impl Iterator<Item = &str> {
+    pub fn steps(&self, travel: Travel) -> impl Iterator<Item = &Location> {
         let stops = match travel {
             Travel::Back => &self.back[..],
             Travel::Forward => &self.forward[..],
             Travel::To | Travel::Stay => &[],
         };
-        stops.iter().rev().map(|stop| &stop.path[..])
+        stops.iter().rev().map(|stop| &stop.path)
     }
 
     /// Takes the answer the tab waited for. A folder that could not be read
@@ -895,14 +895,14 @@ impl Tab {
             .filter(|left| left.is_here())
             .map(|left| Stop::of(left, offset));
         let here = |name: String| Place::Inside {
-            parent: open.path().into(),
+            parent: open.path().clone(),
             name,
         };
         // The way up selects the folder it came from.
         let came_from = left
             .as_ref()
             .filter(|_| travel == Travel::To)
-            .and_then(|left| step_below(open.path(), &left.path))
+            .and_then(|left| open.path().toward(&left.path))
             .map(here);
         let passed = passed.into_iter().rev();
         match travel {
@@ -910,7 +910,7 @@ impl Tab {
             Travel::Forward => self.back.extend(left.into_iter().chain(passed)),
             Travel::To | Travel::Stay => self
                 .back
-                .extend(left.filter(|left| left.path != open.path())),
+                .extend(left.filter(|left| left.path != *open.path())),
         }
         let (offset, file) = stop.map_or((0., came_from), |stop| (stop.offset, stop.cursor));
         let entry = picks.map(here).or(file).and_then(|file| open.find(&file));
@@ -932,6 +932,7 @@ pub(crate) mod tests {
     use organza_files::{Entry, ListingBuilder, SortKey};
 
     use super::*;
+    use crate::location::tests::far;
 
     /// A listing from names. A name that ends in `/` is a folder. The size and
     /// the date count up in the order given.
@@ -1035,12 +1036,21 @@ pub(crate) mod tests {
             assert_eq!(open.find(place), Some(entry));
         }
         assert_eq!(open.find(&inside("/c", "z")), None);
-        assert!(open.is_of("many") && open.is_of("/c") && !open.is_of("/d"));
+        let is_of = |path: &str| open.is_of(&path.into());
+        assert!(is_of("many") && is_of("/c") && !is_of("/d"));
+        assert!(!open.is_of(&far("/c")));
+        assert_eq!(open.find(&Place::At("/c/x".into())), None);
+        let there = Place::Inside {
+            parent: far("/c"),
+            name: "x".into(),
+        };
+        assert_eq!(open.find(&there), None);
 
         let files = open.files([0, 3].into_iter());
-        assert_eq!((&files.folder[..], files.words()), ("/a", "2 items".into()));
-        let both = [right[2].path(), right[3].path()];
-        assert_eq!(open.files([2, 3].into_iter()).paths(), both);
+        assert_eq!(files.folder, "/a".into());
+        assert_eq!(files.words(), "2 items");
+        let both = [2, 3].map(|file: usize| right[file].location().local().expect("a path"));
+        assert_eq!(open.files([2, 3].into_iter()).paths(), Some(both.into()));
     }
 
     #[test]
@@ -1058,7 +1068,8 @@ pub(crate) mod tests {
             moves.map(|moves| moves.places),
             Some(vec![None, Some(0), Some(1)])
         );
-        assert_eq!(open.selected().paths(), [inside("/b", "x").path()]);
+        let file = inside("/b", "x").location().local().expect("a path");
+        assert_eq!(open.selected().paths(), Some(vec![file]));
         // Another file of this name is not the selected one.
         assert!(open.refresh(Ok(many(&[("/c", &["x", "y"])]))).is_some());
         assert_eq!(open.selection.count(), 0);
@@ -1194,16 +1205,20 @@ pub(crate) mod tests {
         let shown = Arrangement::default();
         assert!(tab.arrive(Ok(there), shown, 0.).is_some());
         tab.went_stale();
-        assert_eq!(tab.again(), Some("/a"));
+        assert_eq!(tab.again(), Some(&"/a".into()));
         tab.waits_for(2, Travel::Stay);
         assert_eq!(tab.again(), None);
         tab.went_stale();
         assert!(tab.refresh(Ok(folder(&["b", "c"]))).is_some());
-        assert_eq!(tab.again(), Some("/a"), "it changed again meanwhile");
+        assert_eq!(
+            tab.again(),
+            Some(&"/a".into()),
+            "it changed again meanwhile"
+        );
         tab.waits_for(3, Travel::Stay);
         // The way to another folder overtakes the answer, and then fails.
         tab.waits_for(4, Travel::To);
         assert!(tab.arrive(Err("gone".into()), shown, 0.).is_none());
-        assert_eq!(tab.again(), Some("/a"));
+        assert_eq!(tab.again(), Some(&"/a".into()));
     }
 }

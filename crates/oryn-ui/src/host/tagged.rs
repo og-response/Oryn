@@ -3,8 +3,7 @@
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 
-use crate::folder::tag_path;
-use crate::{Crumb, Folder, Tags};
+use crate::{Crumb, Folder, Location, Tags};
 
 /// The files with this tag, from every folder. Those that are gone are left out.
 pub fn tagged(tags: &Tags, tag: &str, now: i64) -> Folder {
@@ -21,7 +20,7 @@ pub fn tagged(tags: &Tags, tag: &str, now: i64) -> Folder {
     });
     let trail = vec![Crumb {
         label: tag.into(),
-        path: tag_path(tag),
+        path: Location::of_tag(tag),
     }];
     Folder::of_many(trail, listed.collect(), now)
 }

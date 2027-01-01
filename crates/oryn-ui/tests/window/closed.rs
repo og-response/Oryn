@@ -181,7 +181,10 @@ fn a_closed_search_is_done_again_in_its_place() {
     let [oryn_ui::Work::Search { ticket, search }] = &asked[..] else {
         panic!("{asked:?}");
     };
-    assert_eq!((&search.name[..], &search.folder[..]), ("x", "/home"));
+    assert_eq!(
+        (&search.name[..], search.folder.here()),
+        ("x", Some("/home"))
+    );
     stage.window.search_begins(&mut stage.ui, *ticket, Ok(0));
     bring(&mut stage, *ticket, vec![hit("/home/Work", "x.txt", 1)]);
     assert_eq!(tabs(&stage)[1], label);

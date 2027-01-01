@@ -409,6 +409,12 @@ fn what_a_newer_oryn_saved_is_kept() {
         !text.contains(r#""p""#),
         "a password that is taken away goes"
     );
+    let mut server = profile::load_profiles().unwrap().remove(0);
+    server.password = Some("typed".into());
+    server.passphrase = Some("typed".into());
+    assert_eq!(profile::save_profile(server).unwrap()[0].password, None);
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains(nas) && !text.contains("typed"), "{text}");
     assert!(profile::delete_profile("own").unwrap().is_empty());
     let text = std::fs::read_to_string(&path).unwrap();
     assert!(text.contains(nas) && !text.contains("renamed"), "{text}");

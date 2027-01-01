@@ -1,18 +1,17 @@
-use std::path::Path;
-
 use organza::{NodeId, Slot, Ui, div, text};
 use oryn_words::{later, tr, translated};
 
 use crate::dialog::{self, Bar, field, labelled, title, typed};
 use crate::folder::Crumb;
 use crate::kit::{Kit, Switch, at};
+use crate::location::Location;
 use crate::message::Message;
 use crate::saved::SavedAct;
 use crate::work::Work;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Search {
-    pub folder: String,
+    pub folder: Location,
     pub name: String,
     pub text: String,
     pub size: String,
@@ -30,7 +29,7 @@ impl Search {
         self.text.is_empty() && given.iter().all(|text| text.trim().is_empty())
     }
 
-    pub fn all_in(folder: String, hidden: bool) -> Search {
+    pub fn all_in(folder: Location, hidden: bool) -> Search {
         Search {
             folder,
             hidden,
@@ -41,9 +40,7 @@ impl Search {
 
     pub(crate) fn label(&self) -> String {
         if self.all {
-            let name = Path::new(&self.folder).file_name();
-            let name = name.map_or(self.folder.as_str().into(), |name| name.to_string_lossy());
-            return tr!("All files in {folder}", folder = name);
+            return tr!("All files in {folder}", folder = self.folder.name());
         }
         tr!("Search: {words}", words = self.words())
     }
@@ -60,7 +57,7 @@ impl Search {
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Hit {
-    pub parent: String,
+    pub parent: Location,
     pub name: String,
     pub folder: bool,
     pub link: bool,

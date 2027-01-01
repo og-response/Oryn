@@ -11,6 +11,7 @@ use crate::carry::Goal;
 use crate::contents::Way;
 use crate::folder::{Place, Travel};
 use crate::group::Group;
+use crate::location::Location;
 use crate::measures::Fact;
 use crate::pack::{Format, Level};
 use crate::palette::InPalette;
@@ -33,7 +34,7 @@ use crate::work::Choice;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Message {
-    Visit(String),
+    Visit(Location),
     Back,
     Forward,
     HoldStep(Option<Travel>),
@@ -65,12 +66,13 @@ pub(crate) enum Message {
     TurnGroup(Group),
     ToggleFavourite(Option<Place>),
     PlaceMenu {
-        path: String,
+        path: Location,
         at: Point,
     },
     TogglePanes,
     Activate(NodeId),
     InPane(NodeId, Box<Message>),
+    OfMenu(Box<Message>),
     SwitchPane,
     SwapPanes,
     SyncPanes,
@@ -316,6 +318,19 @@ impl Message {
             Message::ReplaceText | Message::OpenGit | Message::OpenHistory => false,
             other => !other.changes_files(),
         }
+    }
+
+    /// Whether it acts on the selected files or on the open folder.
+    pub fn takes_files(&self) -> bool {
+        !self.works_in_archive()
+            || matches!(
+                self,
+                Message::Open
+                    | Message::QuickView
+                    | Message::ShowInFolder
+                    | Message::Copy { .. }
+                    | Message::Send { .. }
+            )
     }
 
     pub fn in_pane(self, list: NodeId) -> Message {

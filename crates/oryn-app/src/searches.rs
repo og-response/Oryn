@@ -26,10 +26,16 @@ impl SavedSearches {
     }
 }
 
-pub fn kept(name: &str, search: &Search) -> Kept {
-    Kept {
+/// The folder to search, which only one on this computer can be.
+pub fn root(search: &Search) -> Result<PathBuf, String> {
+    let root = search.folder.local();
+    root.ok_or(tr!("Folders on a server cannot be searched yet").into())
+}
+
+pub fn kept(name: &str, search: &Search) -> Result<Kept, String> {
+    Ok(Kept {
         name: name.into(),
-        root: search.folder.clone().into(),
+        root: root(search)?,
         name_query: search.name.clone(),
         content: search.text.clone(),
         size: search.size.clone(),
@@ -38,14 +44,14 @@ pub fn kept(name: &str, search: &Search) -> Kept {
         regex: search.regex,
         hidden: search.hidden,
         here: search.here,
-    }
+    })
 }
 
 fn shown(list: List) -> Vec<SavedSearch> {
     let shown = |kept: Kept| SavedSearch {
         name: kept.name,
         search: Search {
-            folder: kept.root.to_string_lossy().into(),
+            folder: kept.root.into(),
             name: kept.name_query,
             text: kept.content,
             size: kept.size,
@@ -67,7 +73,7 @@ impl KeepSearches for SavedSearches {
     }
 
     fn put(&self, before: Option<&str>, search: &SavedSearch) -> Result<Vec<SavedSearch>, String> {
-        let kept = kept(&search.name, &search.search);
+        let kept = kept(&search.name, &search.search)?;
         Finder::new(kept.query()?)?;
         self.change(|list| {
             let gone = |name| tr!("There is no saved search “{name}” any more", name = name);
@@ -144,6 +150,18 @@ mod tests {
         let mut regex = search("Regex", "(");
         regex.search.regex = true;
         assert!(kept.put(None, &regex).is_err());
+        let mut far = search("Far", "a");
+        far.search.folder = oryn_ui::Location::There {
+            server: oryn_ui::Server {
+                protocol: oryn_ui::Protocol::Sftp,
+                user: "me".into(),
+                host: "box".into(),
+                port: 22,
+            },
+            path: "/work/docs".into(),
+        };
+        let why = kept.put(None, &far).unwrap_err();
+        assert!(why.contains("on a server"), "{why}");
         assert!(!file.exists());
         assert_eq!(SavedSearches(None).read(), Ok(Vec::new()));
         assert!(SavedSearches(None).put(None, &search("A", "a")).is_err());

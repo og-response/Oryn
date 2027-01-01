@@ -460,7 +460,7 @@ impl Seek {
                 ticket,
                 title,
                 button,
-                start,
+                start: start.into(),
             },
             Seek::File { title, start } => Work::ChooseFile {
                 ticket,

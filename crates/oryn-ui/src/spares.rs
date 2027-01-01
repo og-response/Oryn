@@ -309,7 +309,7 @@ impl SparesDialog {
         let place = path.and_then(|path| Some((path.parent()?, path.file_name()?)));
         place.map_or(Then::Stay, |(folder, name)| {
             Then::Ask(Work::Open(Selected {
-                folder: folder.to_string_lossy().into(),
+                folder: folder.into(),
                 names: vec![name.to_string_lossy().into()],
             }))
         })

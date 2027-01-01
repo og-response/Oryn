@@ -10,7 +10,7 @@ fn pictures_are_asked_for_only_when_they_are_in_view() {
     let mut stage = Stage::at(Mode::Grid, "/home/Photos");
     let mut asked = Vec::new();
     while let Some(request) = stage.window.next_picture() {
-        assert_eq!(request.folder, "/home/Photos");
+        assert_eq!(request.folder, "/home/Photos".into());
         assert_eq!(
             (request.width, request.height),
             (224, 152),

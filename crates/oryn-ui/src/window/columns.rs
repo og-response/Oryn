@@ -1,4 +1,3 @@
-use std::path::Path;
 use std::time::{Duration, Instant};
 
 use organza::{NodeId, Ui};
@@ -7,7 +6,8 @@ use super::pane::Pane;
 use super::{Lists, Window, entered, has_picture, selected_folder};
 use crate::details;
 use crate::files::Files;
-use crate::folder::{Crumb, Folder, Open, Place, step_below};
+use crate::folder::{Crumb, Folder, Open, Place};
+use crate::location::Location;
 use crate::message::Step;
 use crate::pictures::Pictures;
 use crate::tags::Tags;
@@ -24,12 +24,12 @@ struct Column {
     tiles: Tiles,
     asked: Option<u32>,
     stale: bool,
-    leads_to: Option<String>,
+    leads_to: Option<Location>,
 }
 
 impl Column {
-    fn path(&self) -> String {
-        self.place.path().to_string_lossy().into()
+    fn path(&self) -> Location {
+        self.place.location()
     }
 
     fn is_ready(&self) -> bool {
@@ -66,12 +66,12 @@ impl Column {
         files.name_tiles(ui, &self.tiles, &self.label);
     }
 
-    fn lead_to(&mut self, ui: &mut Ui, below: &str) {
-        if !self.open.is_here() || self.leads_to.as_deref() == Some(below) {
+    fn lead_to(&mut self, ui: &mut Ui, below: &Location) {
+        if !self.open.is_here() || self.leads_to.as_ref() == Some(below) {
             return;
         }
-        self.leads_to = Some(below.into());
-        let name = step_below(self.open.path(), below);
+        self.leads_to = Some(below.clone());
+        let name = self.open.path().toward(below);
         let index = name.and_then(|name| self.open.rest_on(&name));
         if let Some(index) = index {
             self.tiles.reveal(ui, index);
@@ -112,12 +112,12 @@ impl Columns {
 
     pub fn paths(&self) -> impl Iterator<Item = &str> {
         let here = self.iter().filter(|column| column.open.is_here());
-        here.map(|column| column.open.path())
+        here.filter_map(|column| column.open.path().here())
     }
 
-    pub fn changed(&mut self, path: &str) {
+    pub fn changed(&mut self, path: &Location) {
         for column in self.iter_mut() {
-            column.stale |= Path::new(column.open.path()) == Path::new(path);
+            column.stale |= column.open.path().is_same(path);
         }
     }
 
@@ -180,9 +180,9 @@ impl Pane {
         all.find(|(_, tiles)| tiles.list() == list)
     }
 
-    pub fn column_at(&self, path: &Path) -> Option<NodeId> {
+    pub fn column_at(&self, path: &Location) -> Option<NodeId> {
         let mut columns = self.columns.iter().filter(|column| column.is_ready());
-        let column = columns.find(|column| Path::new(column.open.path()) == path);
+        let column = columns.find(|column| column.open.path().is_same(path));
         column.map(|column| column.tiles.list())
     }
 
@@ -214,9 +214,9 @@ impl Pane {
         if let Some(mut next) = next {
             let above = self.open().path();
             let path = next.path();
-            next.place = match step_below(above, &path) {
+            next.place = match above.toward(&path) {
                 Some(name) => Place::Inside {
-                    parent: above.into(),
+                    parent: above.clone(),
                     name,
                 },
                 None => Place::At(path),
@@ -240,7 +240,7 @@ impl Pane {
         self.name(ui);
         Column {
             label: open.label().into(),
-            place: Place::At(open.path().into()),
+            place: Place::At(open.path().clone()),
             open,
             tiles,
             asked: None,
@@ -276,7 +276,7 @@ impl Pane {
         let mut left = columns.left.take();
         let mut add = |ui: &mut Ui, index, label: &str, place: Place| {
             let is_it = |(left, _): &mut (Open, bool)| {
-                left.is_folder() && left.gone.is_none() && Path::new(left.path()) == place.path()
+                left.is_folder() && left.gone.is_none() && left.path().is_same(&place.location())
             };
             let (open, stale) = left.take_if(is_it).unwrap_or_default();
             let mut column = Column {
@@ -312,7 +312,7 @@ impl Pane {
                 column.show(ui, files);
             }
         }
-        let below = above.iter().skip(1).map(|crumb| &crumb.path[..]);
+        let below = above.iter().skip(1).map(|crumb| &crumb.path);
         let below = below.chain([open.path()]);
         for (column, below) in columns.before.iter_mut().zip(below) {
             column.lead_to(ui, below);
@@ -463,13 +463,14 @@ impl Window {
         self.show_selection(ui);
         self.list_again();
         let open = self.pane.open();
-        if open.is_folder() && open.archive.is_none() {
-            self.lists.entered.push_back(open.path().into());
+        let path = open.path().here().map(String::from);
+        if let Some(path) = path.filter(|_| open.is_folder() && open.archive.is_none()) {
+            self.lists.entered.push_back(path);
         }
         true
     }
 
-    pub(super) fn enter_shown(&mut self, ui: &mut Ui, path: &Path) -> bool {
+    pub(super) fn enter_shown(&mut self, ui: &mut Ui, path: &Location) -> bool {
         let entered = self.step_to(ui, path);
         if entered {
             self.pane.tab_mut().went_stale();
@@ -478,7 +479,7 @@ impl Window {
         entered
     }
 
-    fn step_to(&mut self, ui: &mut Ui, path: &Path) -> bool {
+    fn step_to(&mut self, ui: &mut Ui, path: &Location) -> bool {
         let list = self.pane.column_at(path);
         list.is_some_and(|list| self.enter_column(ui, list))
     }
@@ -496,7 +497,7 @@ impl Window {
         let Some(place) = place else {
             return;
         };
-        if !self.step_to(ui, &place.path()) {
+        if !self.step_to(ui, &place.location()) {
             self.go_to(ui, place);
         } else if goes_in {
             self.step(ui, Step::First, false);

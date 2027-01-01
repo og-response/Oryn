@@ -4,6 +4,8 @@ use std::time::Duration;
 use organza::Image;
 use oryn_words::tr;
 
+use crate::location::Location;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Way {
     #[default]
@@ -15,7 +17,7 @@ pub enum Way {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ReadRequest {
     pub ticket: u32,
-    pub folder: String,
+    pub folder: Location,
     pub file: String,
     pub way: Way,
     pub room: (u32, u32),
@@ -30,7 +32,7 @@ pub struct EditRequest {
 #[derive(Clone)]
 pub enum EditTask {
     Open {
-        folder: String,
+        folder: Location,
         file: String,
     },
     Save {
