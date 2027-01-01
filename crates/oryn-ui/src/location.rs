@@ -203,10 +203,10 @@ impl fmt::Display for Location {
         match self {
             Location::Here(path) => f.write_str(path),
             Location::There { server, path } if path.starts_with("~/") => {
-                write!(f, "{server}/{}", encoded(path, "/ "))
+                write!(f, "{server}/{}", written(path))
             }
             Location::There { server, path } => {
-                let path = encoded(path, "/ ");
+                let path = written(path);
                 match path.strip_prefix("/~") {
                     // This one is a name, and not the folder that the user starts in.
                     Some(rest) if rest.is_empty() || rest.starts_with('/') => {
@@ -280,6 +280,15 @@ impl fmt::Display for Server {
         }
         Ok(())
     }
+}
+
+/// The path in an address. A blank at the very end would be lost when the address is
+/// read again, so the ones there are `%20`.
+fn written(path: &str) -> String {
+    let mut out = encoded(path, "/ ");
+    let blanks = out.len() - out.trim_end_matches(' ').len();
+    out.truncate(out.len() - blanks);
+    out + &"%20".repeat(blanks)
 }
 
 /// `text` as it stands in an address, where some characters have a meaning. The
@@ -423,6 +432,13 @@ pub(crate) mod tests {
             ),
         ] {
             assert_eq!(server.to_string(), address);
+        }
+        // An address that is typed loses what is blank at its end.
+        for path in ["/a ", "/a  ", "~/a ", "/~ /b "] {
+            let written = far(path).to_string();
+            assert!(written.ends_with("%20"), "{written}");
+            let read = crate::address::read(&written, "me");
+            assert_eq!(read, Some(Ok(far(path))), "{written}");
         }
         let odd = far("/a b/50%/ünï#1?");
         assert_eq!(odd.to_string(), "sftp://me@box/a b/50%25/ünï%231%3F");
