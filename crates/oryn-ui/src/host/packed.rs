@@ -56,6 +56,7 @@ pub fn list(archives: &dyn Archives, path: &Path) -> Option<Result<Folder, Strin
             parents: Vec::new(),
             now: now(),
             archive: Some(archive.to_string_lossy().into()),
+            left_out: 0,
         }
     });
     Some(folder.map_err(|why| {

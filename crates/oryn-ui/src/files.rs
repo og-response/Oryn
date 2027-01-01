@@ -288,9 +288,9 @@ impl Files {
         }
     }
 
-    pub fn show_places(&mut self, ui: &mut Ui, view: &FileView, places: bool) {
-        if self.tiles.has_places() != places {
-            self.tiles.show_places(places);
+    pub fn show_places(&mut self, ui: &mut Ui, view: &FileView, places: bool, far: bool) {
+        if self.tiles.has_places() != places || self.tiles.is_far() != far {
+            self.tiles.show_places(places, far);
             show(ui, at(&self.slots.place), Display::Block, places);
             self.restyle(ui, view);
         }

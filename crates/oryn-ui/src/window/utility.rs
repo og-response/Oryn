@@ -89,7 +89,7 @@ impl Window {
         let open = self.pane.open();
         let folder = local_folder(open);
         if folder.is_none() {
-            let words = match can_look(open) {
+            let words = match open.is_far() {
                 true => translated(ON_SERVER),
                 false => tr!("Open a folder to look in it"),
             };
@@ -139,7 +139,7 @@ impl Window {
         let (kit, open) = (&self.parts.kit, self.pane.open());
         let to = match open.path().local() {
             Some(folder) if can_change(open) => Ok((open.label().into(), folder)),
-            None if can_change(open) => Err(tr!("Files cannot be put on a server yet")),
+            _ if open.is_far() => Err(tr!("Files cannot be put on a server yet")),
             _ => Err(tr!("Open a folder first, to put them there")),
         };
         let (dialog, job) = ShelfDialog::open(ui, kit, self.shelf.clone(), to);

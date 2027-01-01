@@ -153,6 +153,26 @@ Ctrl+` or F9, or Terminal in the row at the bottom, opens a terminal under the f
 - On Windows it needs Windows 10 version 1809 or newer, as Oryn itself does now.
 - There is one terminal for the window, and none on a server.
 
+## Servers
+
+Ctrl+L takes the address of a server too, and shows its folders. So far you can only look at them.
+
+- `sftp://`, `ftps://` and `ftp://` work, as in `sftp://name@server:2222/srv/www`. Without a name it is the one you have on this computer, or `anonymous` for `ftp://`, without a port the usual one, and without a folder the one that you start in. `~/` after the server is that folder too, as in `sftp://server/~/www`. A `..` cannot lead out of it, as Oryn does not know yet where it is. An IPv6 address stands in brackets: `sftp://[::1]`. `%20` and the like are read as in a web address, and an `@` in the name of a folder is `%40`. A server whose name has letters of other languages is written in its `xn--` form. A path that begins with `/` or `~` is always one on this computer.
+- Tabs, two panes, back and forward, sorting, the buttons for one type, the search field, typing a name, selecting by a pattern, hidden files, the list and the grid work as in any folder. [Columns](#columns) are shown as a list there, so that Oryn reads no other folder of the server. The path begins with the server. The row at the bottom says how many files are left out because nothing can be done with their names.
+- Copy the path copies the address, as in `sftp://name@server/srv/www`, never with a password, and the lists of Back and Forward show it. Reopen closed tab asks the server for the folder again. A tab that was pinned on this computer can go to a server and keeps its pinned folder.
+- While a server is slow you can go on working. Esc in the path or the files, or Cancel in the row at the bottom, gives up at once. In the search Esc only leaves the search. An address that you type over the results of a search opens in another tab, which goes again if you leave it without a folder.
+- Before Oryn trusts an SFTP server that it does not know, it shows the fingerprint of the key, to compare with the one from whoever runs the server. A key that you trust goes into `~/.ssh/known_hosts`, which `ssh` reads too. If the key is another one than before, or must not be used any more, Oryn says where that is written and does not connect.
+- A question about a server opens only while its tab is in front and you type nowhere else, and not within a second of a letter that you type in the files. Until then the row at the bottom says that it waits, or nothing while its pane is hidden. One answer goes for all tabs that wait for the same server.
+- An FTPS server needs a certificate of a public authority. Oryn brings the list of them along, so authorities that were added to this computer, as in a company, do not count, and neither does a certificate that the server made itself.
+- For SFTP Oryn tries the keys of the SSH agent, then `id_ed25519`, `id_ecdsa` and `id_rsa` in `~/.ssh`, and asks for a password only after that. It may ask for the passphrase of such a key, and goes on without the key if you leave the field empty. The password also answers a server that asks for it with a question of its own. Servers that ask for a code besides do not work yet.
+- FTP sends the password and all files unencrypted. Oryn says so and asks before it sends a password.
+- A password or a passphrase is kept in memory until Oryn quits, and never on the disk. An address that may have a password in it is not taken, and the field is emptied.
+- When a server has closed a connection that was not used for a while, Oryn connects once more. When a connection is lost while a folder is read, Oryn says so; open the folder again to connect again. The key of the server is checked each time. Read again in the menu of the folder, or a click on the folder in the path, reads it anew, as Oryn does not notice changes on a server.
+- Opening files and archives, other programs and the text editor, extracting, compressing and encrypting, splitting and joining, Quick View, pictures and their sizes, copying, dragging, the shelf, renaming, duplicating, links, dates, New folder, New file, deleting, Properties, comparing files, comparing and syncing folders, browsing both panes together, replacing text, checksums, duplicates, empty folders, disk space, the sizes of folders, Git, tags, your own commands, searching in all folders below and listing their files, a view of its own, pinning the tab, and the Favourites do not work there yet. Oryn says so.
+- No folder on a server is saved: Recent does not list it, its tabs are not there after a restart, and Oryn does not open it at the next start.
+- [The terminal](#the-terminal) is one on this computer, so it does not open for a folder on a server. One that is open stays in its folder when you go to a server, and a question about the server waits while you type in it.
+- All commands (Ctrl+P) takes paths of this computer only. Type the address of a server with Ctrl+L.
+
 ## Quick View
 
 F3 or Ctrl+Y, or Quick View in the menu of a file, shows what is in the selected file without opening it. The same key or Escape closes it.
@@ -309,6 +329,6 @@ Look for updates in Settings turns the check off and on. Off works at once: Oryn
 
 ## Not there yet
 
-Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: servers (SFTP, FTPS and FTP) and some tools.
+Oryn had another window up to 0.0.22. The new one does not have these parts of it yet: changing files on servers (SFTP, FTPS and FTP), saved servers, and some tools.
 
 Your settings, tags, favourites and saved servers stay on the disk.

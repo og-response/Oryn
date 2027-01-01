@@ -24,8 +24,7 @@ use crate::utility::{Bring, Rewrite, Spares, Sum, Thrown};
 
 const UNKNOWN: &str = later!("Nothing was done, as the folder is not known");
 /// The words for what works only with files of this computer so far.
-pub(crate) const ON_SERVER: &str =
-    later!("Nothing was done, as this does not work on a server yet");
+pub(crate) const ON_SERVER: &str = later!("This does not work on a server yet");
 
 /// Files and folders of one folder, by their names. Those of more than one have
 /// no `folder`, and their whole paths for names.

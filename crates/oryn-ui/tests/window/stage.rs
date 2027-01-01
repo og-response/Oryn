@@ -10,8 +10,8 @@ use organza::{
 };
 use organza_files::{Entry, ListingBuilder};
 use oryn_ui::{
-    Crumb, FileView, Folder, Mode, Place, PlaceGroup, PlaceKind, Settings, SidebarPlace, TitleBar,
-    View, Window, Work,
+    Crumb, FileView, Folder, ListRequest, Mode, Place, PlaceGroup, PlaceKind, Settings,
+    SidebarPlace, TitleBar, View, Window, Work,
 };
 
 pub const SHIFT: KeyModifiers = KeyModifiers {
@@ -36,6 +36,8 @@ pub struct Stage {
     pub window: Window,
     pub disk: Disk,
     pub time: Instant,
+    /// The folders on servers that the window asked for, which nothing answers here.
+    pub calls: Vec<ListRequest>,
 }
 
 fn disk() -> Disk {
@@ -87,6 +89,7 @@ pub fn folder(path: &str, names: &[String]) -> Folder {
         parents: Vec::new(),
         now: 0,
         archive: archive_of(path),
+        left_out: 0,
     }
 }
 
@@ -153,6 +156,7 @@ impl Stage {
             window,
             disk: disk(),
             time: Instant::now(),
+            calls: Vec::new(),
         };
         stage.settle();
         stage
@@ -180,6 +184,11 @@ impl Stage {
     pub fn settle(&mut self) {
         self.frame();
         while let Some(request) = self.window.next_list() {
+            let (Place::At(at) | Place::Inside { parent: at, .. }) = &request.place;
+            if at.here().is_none() {
+                self.calls.push(request);
+                continue;
+            }
             let path = match request.place {
                 Place::At(path) => path.to_string().replace('\\', "/"),
                 Place::Inside { parent, name } => {

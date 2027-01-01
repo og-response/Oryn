@@ -3,11 +3,13 @@ use std::net::{Shutdown, TcpStream};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
+use oryn_words::{later, translated};
 use ssh2::ErrorCode;
 use suppaftp::FtpError;
 
-const GONE: &str =
-    "The server did not answer in time, so Oryn closed the connection. Connect to it again.";
+const GONE: &str = later!(
+    "The server did not answer in time, so Oryn closed the connection. Connect to it again."
+);
 const SSH_SOCKET_GONE: ErrorCode = ErrorCode::Session(-13);
 const SSH_TIMED_OUT: ErrorCode = ErrorCode::Session(-9);
 const SSH_WOULD_BLOCK: ErrorCode = ErrorCode::Session(-37);
@@ -23,7 +25,7 @@ impl Failure for Error {
     }
 
     fn gone() -> Self {
-        Error::new(ErrorKind::NotConnected, GONE)
+        Error::new(ErrorKind::NotConnected, translated(GONE))
     }
 }
 
@@ -33,7 +35,7 @@ impl Failure for ssh2::Error {
     }
 
     fn gone() -> Self {
-        ssh2::Error::new(SSH_SOCKET_GONE, GONE)
+        ssh2::Error::new(SSH_SOCKET_GONE, translated(GONE))
     }
 }
 

@@ -110,6 +110,11 @@ pub(crate) struct Hold {
 }
 
 impl Hold {
+    /// Whether the files are on a server, from where nothing is taken so far.
+    pub fn is_far(&self) -> bool {
+        self.files.folder.here().is_none()
+    }
+
     /// Whether the files are in `folder` already, or it is one of them.
     pub fn stays_in(&self, folder: &Location) -> bool {
         let own = &self.files.folder;

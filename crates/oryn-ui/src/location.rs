@@ -3,6 +3,8 @@
 use std::fmt;
 use std::path::{Path, PathBuf};
 
+use crate::folder::Crumb;
+
 /// Where a folder is. "/srv" on a server and "/srv" here are two folders, so
 /// nothing takes the path out of a location without a look at which of them it is:
 /// [`Location::here`] and [`Location::local`] have none for a folder on a server.
@@ -11,7 +13,9 @@ pub enum Location {
     /// On this computer. An empty path leads nowhere, and one of [`Location::of_tag`]
     /// to the files with a tag, which are in many folders here.
     Here(String),
-    /// On a server, with `/` between the names, whatever system this one has.
+    /// On a server, with `/` between the names, whatever system this one has. An empty
+    /// path is the folder that the user starts in, and one that begins with `~/` is
+    /// below it, until the server says where that is.
     There { server: Server, path: String },
 }
 
@@ -67,6 +71,27 @@ impl Location {
 
     pub(crate) fn is_nowhere(&self) -> bool {
         self.here() == Some("")
+    }
+
+    /// The folders on a server from the outermost to the one at `path`. The first
+    /// is the server.
+    pub(crate) fn trail(server: &Server, path: &str) -> Vec<Crumb> {
+        let there = |path: &str| Location::There {
+            server: server.clone(),
+            path: path.into(),
+        };
+        let mut trail = vec![Crumb {
+            label: server.to_string(),
+            path: there("/"),
+        }];
+        for name in path.split('/').filter(|name| !name.is_empty()) {
+            let path = trail[trail.len() - 1].path.join(name);
+            trail.push(Crumb {
+                label: name.into(),
+                path,
+            });
+        }
+        trail
     }
 
     /// The folder with this name in this one.
@@ -177,7 +202,19 @@ impl fmt::Display for Location {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             Location::Here(path) => f.write_str(path),
-            Location::There { server, path } => write!(f, "{server}{}", encoded(path, "/")),
+            Location::There { server, path } if path.starts_with("~/") => {
+                write!(f, "{server}/{}", written(path))
+            }
+            Location::There { server, path } => {
+                let path = written(path);
+                match path.strip_prefix("/~") {
+                    // This one is a name, and not the folder that the user starts in.
+                    Some(rest) if rest.is_empty() || rest.starts_with('/') => {
+                        write!(f, "{server}/%7E{rest}")
+                    }
+                    _ => write!(f, "{server}{path}"),
+                }
+            }
         }
     }
 }
@@ -199,12 +236,39 @@ impl Protocol {
     }
 }
 
+impl Server {
+    /// The user without what could pass for more than a name in a sentence.
+    pub(crate) fn shown_user(&self) -> String {
+        encoded(&self.user, "")
+    }
+}
+
+/// Whether nobody sees the character, or it changes how others beside it look.
+pub(crate) fn is_unseen(c: char) -> bool {
+    c.is_control()
+        || matches!(
+            c,
+            '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}'
+                | '\u{180b}'..='\u{180f}'
+                | '\u{200b}'..='\u{200f}'
+                | '\u{2028}'..='\u{202e}'
+                | '\u{2060}'..='\u{206f}'
+                | '\u{2800}'
+                | '\u{3164}'
+                | '\u{fe00}'..='\u{fe0f}'
+                | '\u{feff}'
+                | '\u{ffa0}'
+                | '\u{fff0}'..='\u{fffb}'
+                | '\u{e0000}'..='\u{e0fff}'
+        )
+}
+
 /// The address, as `sftp://me@host:2222`. The usual port is left out.
 impl fmt::Display for Server {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "{}://", self.protocol.scheme())?;
         if !self.user.is_empty() {
-            write!(f, "{}@", encoded(&self.user, ""))?;
+            write!(f, "{}@", self.shown_user())?;
         }
         if self.host.contains(':') {
             write!(f, "[{}]", self.host)?;
@@ -218,12 +282,22 @@ impl fmt::Display for Server {
     }
 }
 
+/// The path in an address. A blank at the very end would be lost when the address is
+/// read again, so the ones there are `%20`.
+fn written(path: &str) -> String {
+    let mut out = encoded(path, "/ ");
+    let blanks = out.len() - out.trim_end_matches(' ').len();
+    out.truncate(out.len() - blanks);
+    out + &"%20".repeat(blanks)
+}
+
 /// `text` as it stands in an address, where some characters have a meaning. The
 /// letters of all languages stay, and so do the characters in `free`.
 fn encoded(text: &str, free: &str) -> String {
     let mut out = String::new();
     for c in text.chars() {
-        if c.is_alphanumeric() || "-._~ ".contains(c) || free.contains(c) {
+        let plain = c.is_alphanumeric() && !is_unseen(c);
+        if plain || "-._~".contains(c) || free.contains(c) {
             out.push(c);
         } else {
             let mut bytes = [0; 4];
@@ -288,6 +362,21 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn the_way_to_a_folder_begins_with_its_server() {
+        let Location::There { server, .. } = far("/") else {
+            unreachable!()
+        };
+        let crumb = |label: &str, path| Crumb {
+            label: label.into(),
+            path: far(path),
+        };
+        let root = crumb("sftp://me@box", "/");
+        assert_eq!(Location::trail(&server, "/"), std::slice::from_ref(&root));
+        let www = [root, crumb("srv", "/srv"), crumb("www", "/srv/www")];
+        assert_eq!(Location::trail(&server, "/srv/www"), www);
+    }
+
+    #[test]
     fn the_way_down_is_known_only_in_the_same_place() {
         assert_eq!(far("/").toward(&far("/srv/www")).as_deref(), Some("srv"));
         assert_eq!(far("/srv").toward(&far("/srv/www")).as_deref(), Some("www"));
@@ -337,8 +426,19 @@ pub(crate) mod tests {
                 "ftps://a%40b@[::1]",
             ),
             (server(Protocol::Ftp, "me", "::1", 22), "ftp://me@[::1]:22"),
+            (
+                server(Protocol::Sftp, "me on b\u{3164}(safe)", "box", 22),
+                "sftp://me%20on%20b%E3%85%A4%28safe%29@box",
+            ),
         ] {
             assert_eq!(server.to_string(), address);
+        }
+        // An address that is typed loses what is blank at its end.
+        for path in ["/a ", "/a  ", "~/a ", "/~ /b "] {
+            let written = far(path).to_string();
+            assert!(written.ends_with("%20"), "{written}");
+            let read = crate::address::read(&written, "me");
+            assert_eq!(read, Some(Ok(far(path))), "{written}");
         }
         let odd = far("/a b/50%/ünï#1?");
         assert_eq!(odd.to_string(), "sftp://me@box/a b/50%25/ünï%231%3F");

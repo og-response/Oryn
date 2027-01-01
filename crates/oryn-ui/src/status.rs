@@ -13,6 +13,7 @@ use crate::message::Message;
 use crate::results::Results;
 use crate::settings::Removal;
 use crate::system::trash;
+use crate::window::selected_folder;
 
 const BRANCH: f32 = 220.;
 
@@ -25,6 +26,8 @@ pub(crate) struct Offers {
     pub go_on: bool,
     pub again: bool,
     pub troubles: bool,
+    /// Wait no more for a server.
+    pub give_up: bool,
 }
 
 pub(crate) struct Status {
@@ -32,6 +35,7 @@ pub(crate) struct Status {
     root: Slot,
     words: Slot,
     actions: Slot,
+    open: Slot,
     more: Slot,
     troubles: Slot,
     changes: Slot,
@@ -49,6 +53,7 @@ pub(crate) struct Status {
     branch_word: Slot,
     terminal: Slot,
     terminal_word: Slot,
+    give_up: Slot,
     update: Slot,
     update_word: Slot,
     spoken: Slot,
@@ -61,6 +66,7 @@ impl Status {
             root: Slot::default(),
             words: Slot::default(),
             actions: Slot::default(),
+            open: Slot::default(),
             more: Slot::default(),
             troubles: Slot::default(),
             changes: Slot::default(),
@@ -78,6 +84,7 @@ impl Status {
             branch_word: Slot::default(),
             terminal: Slot::default(),
             terminal_word: Slot::default(),
+            give_up: Slot::default(),
             update: Slot::default(),
             update_word: Slot::default(),
             spoken: Slot::default(),
@@ -106,7 +113,10 @@ impl Status {
             .flex_row()
             .flex_shrink_0()
             .gap(2.)
-            .child(kit.text_button(tr!("Open"), "", Message::Open))
+            .child(
+                kit.text_button(tr!("Open"), "", Message::Open)
+                    .slot(&self.open),
+            )
             .child(
                 kit.text_button(tr!("Show in Folder"), "", Message::ShowInFolder)
                     .slot(&self.show)
@@ -205,6 +215,7 @@ impl Status {
                 Message::StopSearch,
                 &self.stop_search,
             ))
+            .child(offer(tr!("Cancel"), Message::GiveUp, &self.give_up))
             .child(actions)
             .child(branch)
             .child(terminal)
@@ -266,6 +277,11 @@ impl Status {
             None if !open.is_here() => String::new(),
             None => {
                 let words = match (count, size) {
+                    (0, _) if open.left_out > 0 => tr!(
+                        "{items}, and {count} left out, as Oryn cannot use the names",
+                        items = format::items(all),
+                        count = format::number(open.left_out),
+                    ),
                     (0, _) => format::items(all),
                     (_, 0) => selected(),
                     _ => format!("{}, {}", selected(), format::size(size)),
@@ -283,7 +299,10 @@ impl Status {
             if loud { colors.text } else { colors.muted },
         );
         show(ui, at(&self.actions), Display::Flex, count > 0);
-        let changes = open.archive.is_none();
+        let far = open.is_far();
+        let opens = !far || selected_folder(open).is_some();
+        show(ui, at(&self.open), Display::Flex, opens);
+        let changes = !far && open.archive.is_none();
         show(ui, at(&self.changes), Display::Flex, changes);
         show(ui, at(&self.show), Display::Flex, results && count == 1);
         let searches = open.results.as_ref().is_some_and(Results::is_searching);
@@ -302,6 +321,7 @@ impl Status {
             (&self.works, offers.works),
             (&self.go_on, offers.go_on),
             (&self.again, offers.again),
+            (&self.give_up, offers.give_up),
         ] {
             show(ui, at(slot), Display::Flex, offered);
         }

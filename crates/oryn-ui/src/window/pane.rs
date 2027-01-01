@@ -356,8 +356,8 @@ impl Pane {
     /// Shows the folder that came to the front.
     pub fn show_folder(&mut self, ui: &mut Ui, arrival: Arrival) {
         self.take_view(ui);
-        let places = !self.open().is_folder();
-        self.files.show_places(ui, &self.view, places);
+        let (places, far) = (!self.open().is_folder(), self.open().is_far());
+        self.files.show_places(ui, &self.view, places, far);
         self.files.show_groups(ui, &self.view, self.open().groups);
         self.files.tiles.refill(ui, &self.tabs[self.current].open);
         self.name(ui);

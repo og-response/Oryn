@@ -2,10 +2,12 @@ use std::rc::Rc;
 use std::time::Instant;
 
 use organza::Ui;
+use oryn_words::translated;
 
 use super::Window;
 use crate::folder::Open;
 use crate::terminal::Shells;
+use crate::work::ON_SERVER;
 
 impl Window {
     pub fn offer_terminal(&mut self, ui: &mut Ui, shells: Rc<dyn Shells>) {
@@ -23,6 +25,10 @@ impl Window {
             let focused = self.drawer.has_focus(ui);
             self.drawer.close(ui);
             self.leave_terminal(ui, focused);
+        } else if self.pane.open().is_far() {
+            // Its shell would run on this computer.
+            self.jobs.tell(translated(ON_SERVER).into());
+            self.show_status(ui);
         } else {
             self.close_path(ui);
             let folder = shell_folder(self.pane.open());

@@ -45,9 +45,13 @@ pub(crate) fn fitting(open: &Open, width: f32) -> usize {
     if open.is_results() {
         room -= RESULTS.len() as f32 * LETTER + AROUND;
     }
+    let takes = |crumb: &Crumb| (crumb.label.chars().count() as f32 * LETTER).min(WIDEST) + AROUND;
+    if let Some(server) = open.trail.first().filter(|_| open.is_far()) {
+        room -= takes(server);
+    }
     let last = open.trail.iter().rev().take(CRUMBS[0]);
     let fits = last.take_while(|crumb| {
-        room -= (crumb.label.chars().count() as f32 * LETTER).min(WIDEST) + AROUND;
+        room -= takes(crumb);
         room >= 0.
     });
     fits.count().max(2)
@@ -65,7 +69,7 @@ pub(crate) struct Toolbar {
 }
 
 impl Toolbar {
-    pub fn new(kit: Kit, look: Look) -> Toolbar {
+    pub fn new(kit: Kit, look: Look, search: Slot) -> Toolbar {
         Toolbar {
             path: PathBar::new(kit.clone(), look.round(7.)),
             kit,
@@ -74,7 +78,7 @@ impl Toolbar {
             forward: Slot::default(),
             keys: Default::default(),
             search_box: Slot::default(),
-            field: Slot::default(),
+            field: search,
         }
     }
 
@@ -336,7 +340,13 @@ impl PathBar {
             ui.append(path, words.text_color(self.kit.colors.muted));
         }
         let hidden = trail.len().saturating_sub(most);
-        if hidden > 0 {
+        let server = trail.first().filter(|_| hidden > 0 && open.is_far());
+        if let Some(server) = server {
+            // Without it the rest looks like a path on this computer.
+            ui.append(path, self.crumb(list, server, false));
+            ui.append(path, self.separator("›"));
+        }
+        if hidden > usize::from(server.is_some()) {
             ui.append(path, self.separator("… ›").pl(8.));
         }
         for (i, crumb) in trail.iter().enumerate().skip(hidden) {

@@ -41,6 +41,8 @@ pub(crate) struct Tiles {
     selected: Color,
     date: f32,
     places: bool,
+    /// Whether the folder is on a server. Columns would list too many folders there.
+    far: bool,
     roomy: bool,
     facts: FactSet,
 }
@@ -85,6 +87,7 @@ impl Tiles {
             layout: Mode::List,
             date: DATE[0],
             places: false,
+            far: false,
             roomy: true,
             facts: FactSet::default(),
             kit,
@@ -177,6 +180,10 @@ impl Tiles {
         self.places
     }
 
+    pub fn is_far(&self) -> bool {
+        self.far
+    }
+
     pub fn has_dates(&self) -> bool {
         self.roomy || !self.places
     }
@@ -228,8 +235,8 @@ impl Tiles {
         }
     }
 
-    pub fn show_places(&mut self, places: bool) {
-        self.places = places;
+    pub fn show_places(&mut self, places: bool, far: bool) {
+        (self.places, self.far) = (places, far);
     }
 
     pub fn name(&self, ui: &mut Ui, name: String) {
@@ -289,7 +296,7 @@ impl Tiles {
 
     pub fn restyle(&mut self, ui: &mut Ui, view: &FileView) {
         self.layout = match view.mode {
-            Mode::Columns if self.places => Mode::List,
+            Mode::Columns if self.places || self.far => Mode::List,
             mode => mode,
         };
         self.grid.clear(ui);

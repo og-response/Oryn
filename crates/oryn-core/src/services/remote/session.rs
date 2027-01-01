@@ -1,14 +1,18 @@
 use anyhow::{anyhow, Context, Result};
 use base64::engine::general_purpose::{STANDARD, STANDARD_NO_PAD};
 use base64::Engine;
+use oryn_words::tr;
 use parking_lot::Mutex;
 use sha2::{Digest, Sha256};
-use ssh2::{ErrorCode, MethodType, RenameFlags, Session, Sftp};
+use ssh2::{ErrorCode, KeyboardInteractivePrompt, MethodType, Prompt, RenameFlags, Session, Sftp};
+use std::cell::{Cell, OnceCell};
+use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
-use suppaftp::{RustlsConnector, RustlsFtpStream, TlsConnector, TransferStream};
+use suppaftp::{FtpError, RustlsConnector, RustlsFtpStream, Status, TlsConnector, TransferStream};
 
 use super::error::{ConnectError, HostKey, LoginFailure};
 use super::ftp;
@@ -26,7 +30,12 @@ const CUT_OFF: ErrorCode = ErrorCode::Session(-13);
 const REFUSED: ErrorCode = ErrorCode::Session(-18);
 const KEY_REFUSED: ErrorCode = ErrorCode::Session(-19);
 const RECEIVE_FAILED: ErrorCode = ErrorCode::Session(-43);
+/// `LIBSSH2_ERROR_FILE` again: a private key that does not open.
+const KEY_UNOPENED: ErrorCode = NO_MORE_FILES;
 const AGENT_TIMEOUT: Duration = Duration::from_secs(120);
+// Errors of the SFTP protocol.
+const NO_CONNECTION: i32 = 6;
+const CONNECTION_LOST: i32 = 7;
 const S_IFMT: u32 = 0o170000;
 const S_IFLNK: u32 = 0o120000;
 
@@ -141,6 +150,9 @@ pub struct RemoteSession {
     line: Line,
 }
 
+/// The passphrases of key files. A key with None is left out.
+pub type Passphrases = HashMap<PathBuf, Option<String>>;
+
 /// To close is several calls, and each of them waits for a server that is gone.
 const CLOSE_TIMEOUT_MS: u32 = 500;
 
@@ -157,7 +169,7 @@ impl RemoteSession {
     /// but the system may look for the name for long, and an SSH agent that does not answer, or that
     /// asks the user, is waited for without a limit.
     pub fn connect(profile: &RemoteProfile) -> Result<Self, ConnectError> {
-        let home = dirs::home_dir().context("Failed to find the home folder")?;
+        let home = dirs::home_dir().context(tr!("Failed to find the home folder"))?;
         Self::connect_with_known_hosts(profile, &home.join(".ssh").join("known_hosts"))
     }
 
@@ -166,8 +178,43 @@ impl RemoteSession {
         profile: &RemoteProfile,
         known_hosts: &Path,
     ) -> Result<Self, ConnectError> {
+        let stop = AtomicBool::new(false);
+        Self::connect_with(profile, known_hosts, &stop, |session| {
+            log_in(session, profile, &stop)
+        })
+    }
+
+    /// As `ssh` does without options: with the keys of the SSH agent, then with the usual ones in the
+    /// folder `ssh`, which is `~/.ssh`, and then with the password. `known_hosts` is in that folder too.
+    /// `auth_type` and `key_path` of the profile have no effect. FTP and FTPS have only the password.
+    ///
+    /// `stop` ends it before its next step, and no login begins after it. A step that waits already
+    /// goes on. An SSH agent has two minutes for each key.
+    pub fn connect_as_usual(
+        profile: &RemoteProfile,
+        ssh: &Path,
+        passphrases: &Passphrases,
+        stop: &AtomicBool,
+    ) -> Result<Self, ConnectError> {
+        Self::connect_with(
+            profile,
+            &ssh.join("known_hosts"),
+            stop,
+            |session| match Login::begin(session, &profile.username, stop)? {
+                Some(login) => login.as_usual(ssh, given(&profile.password), passphrases),
+                None => Ok(()),
+            },
+        )
+    }
+
+    fn connect_with(
+        profile: &RemoteProfile,
+        known_hosts: &Path,
+        stop: &AtomicBool,
+        log_in: impl FnOnce(&Session) -> Result<(), ConnectError>,
+    ) -> Result<Self, ConnectError> {
         if profile.protocol != Protocol::Sftp {
-            let (stream, line) = ftp::connect(profile)?;
+            let (stream, line) = ftp::connect(profile, stop)?;
             return Ok(Self {
                 profile: profile.clone(),
                 link: Link::Ftp(Mutex::new(stream)),
@@ -176,19 +223,21 @@ impl RemoteSession {
         }
         let mut known = KnownHosts::load(known_hosts, &profile.host, profile.port)?;
         let tcp = tcp::connect(&profile.host, profile.port)?;
-        let line = Line::new(&tcp).context("Failed to keep the connection")?;
+        tcp::go_on(stop)?;
+        let line = Line::new(&tcp).context(tr!("Failed to keep the connection"))?;
 
-        let mut session = Session::new().context("Failed to create SSH session")?;
+        let mut session = Session::new().context(tr!("Failed to create SSH session"))?;
         session.set_timeout(tcp::io_timeout().as_millis() as u32);
         session.set_tcp_stream(tcp);
-        ask_for_known_keys(&session, &mut known).context("Failed to choose the key types")?;
-        session.handshake().context("SSH handshake failed")?;
+        ask_for_known_keys(&session, &mut known).context(tr!("Failed to choose the key types"))?;
+        session.handshake().context(tr!("SSH handshake failed"))?;
+        tcp::go_on(stop)?;
         check_host_key(&session, &known, profile.expected_fingerprint.as_deref())?;
-        log_in(&session, profile)?;
+        log_in(&session)?;
 
         let sftp = session
             .sftp()
-            .context("Failed to initialize SFTP subsystem")?;
+            .context(tr!("Failed to initialize SFTP subsystem"))?;
 
         Ok(Self {
             profile: profile.clone(),
@@ -205,6 +254,16 @@ impl RemoteSession {
         match &self.link {
             Link::Sftp { sftp, .. } => list_sftp(&self.line, sftp, dir),
             Link::Ftp(ftp) => self.line.run(|| ftp::list(&mut ftp.lock(), dir)),
+        }
+    }
+
+    /// The folder that a user is in after the login.
+    pub fn start_folder(&self) -> Result<PathBuf> {
+        match &self.link {
+            Link::Sftp { sftp, .. } => {
+                unpanicked(|| self.line.run(|| sftp.realpath(Path::new("."))))
+            }
+            Link::Ftp(ftp) => Ok(self.line.run(|| ftp.lock().pwd())?.into()),
         }
     }
 
@@ -307,102 +366,343 @@ impl RemoteSession {
     }
 }
 
+/// Whether known_hosts in the folder `ssh` has a key of this server, so that the file says from now
+/// on which key is right, and not an older `expected_fingerprint`.
+pub fn is_known(profile: &RemoteProfile, ssh: &Path) -> bool {
+    KnownHosts::load(&ssh.join("known_hosts"), &profile.host, profile.port)
+        .is_ok_and(|known| known.has_keys())
+}
+
 /// An empty field is no secret.
 fn given(secret: &Option<String>) -> Option<&str> {
     secret.as_deref().filter(|secret| !secret.is_empty())
 }
 
-fn log_in(session: &Session, profile: &RemoteProfile) -> Result<(), ConnectError> {
-    let user = &profile.username;
-    let methods = unpanicked(|| session.auth_methods(user).map(str::to_string));
-    if session.authenticated() {
-        return Ok(()); // The server asks for nothing.
+/// The usual names of private keys in `~/.ssh`, in the order in which they are tried.
+const USUAL_KEYS: [&str; 3] = ["id_ed25519", "id_ecdsa", "id_rsa"];
+
+// The names of ways to log in.
+const PASSWORD: &str = "password";
+const QUESTIONS: &str = "keyboard-interactive";
+
+/// Answers a server that asks for the password in words of its own, as many do with PAM. Only one
+/// question, whose answer does not show, can be the one for the password.
+struct Answer<'a> {
+    password: &'a str,
+    given: bool,
+    /// Whether the server asked for something else.
+    odd: bool,
+}
+
+impl KeyboardInteractivePrompt for Answer<'_> {
+    fn prompt<'a>(&mut self, _: &str, _: &str, prompts: &[Prompt<'a>]) -> Vec<String> {
+        match prompts {
+            // It only says something.
+            [] => Vec::new(),
+            [one] if !one.echo && !self.given && !self.odd => {
+                self.given = true;
+                vec![self.password.into()]
+            }
+            _ => {
+                self.odd = true;
+                vec![String::new(); prompts.len()]
+            }
+        }
     }
-    let methods = methods.context("The server did not say how to log in")?;
-    let takes_password = methods.split(',').any(|method| method == "password");
-    let failed = |why, text| ConnectError::Login {
-        why,
-        takes_password,
-        text,
+}
+
+/// A server that has shown the right key and waits for a login.
+struct Login<'a> {
+    session: &'a Session,
+    user: &'a str,
+    takes_password: bool,
+    /// Whether a password only goes in as the answer to a question of the server.
+    asks: bool,
+    stop: &'a AtomicBool,
+    /// How many keys the server took none of.
+    refused: Cell<u32>,
+    /// Whether it hung up after them.
+    hung_up: Cell<bool>,
+    /// Why the first of the usual keys could not be read.
+    unread: OnceCell<String>,
+}
+
+impl<'a> Login<'a> {
+    /// None when the server asks for nothing, and the user is in already.
+    fn begin(
+        session: &'a Session,
+        user: &'a str,
+        stop: &'a AtomicBool,
+    ) -> Result<Option<Self>, ConnectError> {
+        let methods = unpanicked(|| session.auth_methods(user).map(str::to_string));
+        if session.authenticated() {
+            return Ok(None);
+        }
+        let methods = methods.context(tr!("The server did not say how to log in"))?;
+        let has = |name| methods.split(',').any(|method| method == name);
+        let asks = !has(PASSWORD) && has(QUESTIONS);
+        Ok(Some(Self {
+            session,
+            user,
+            takes_password: has(PASSWORD) || asks,
+            asks,
+            stop,
+            refused: Cell::new(0),
+            hung_up: Cell::new(false),
+            unread: OnceCell::new(),
+        }))
+    }
+
+    /// When there is no way in. A key that could not be read may have been one.
+    fn nothing_left(&self, text: String) -> ConnectError {
+        let text = match self.unread.get() {
+            Some(unread) => format!("{text}. {unread}"),
+            None => text,
+        };
+        self.failed(LoginFailure::NothingLeft, text)
+    }
+
+    fn failed(&self, why: LoginFailure, text: String) -> ConnectError {
+        ConnectError::Login {
+            why,
+            takes_password: self.takes_password,
+            key: None,
+            text,
+        }
+    }
+
+    fn password(&self, password: Option<&str>) -> Result<(), ConnectError> {
+        if !self.takes_password {
+            let text = tr!("The server takes no password").into();
+            return Err(self.failed(LoginFailure::NothingLeft, text));
+        }
+        let Some(password) = password else {
+            let text = tr!("A password is needed").into();
+            return Err(self.failed(LoginFailure::PasswordNeeded, text));
+        };
+        tcp::go_on(self.stop)?;
+        let mut answer = Answer {
+            password,
+            given: false,
+            odd: false,
+        };
+        let done = match self.asks {
+            true => (self.session).userauth_keyboard_interactive(self.user, &mut answer),
+            false => self.session.userauth_password(self.user, password),
+        };
+        done.map_err(|e| {
+            let text = tr!(
+                "SSH password authentication failed: {why}",
+                why = e.message(),
+            );
+            if broken(self.session, self.user, &e) {
+                return anyhow!(text).into();
+            }
+            if self.asks && !answer.given && !answer.odd {
+                let text = tr!("The server asked for no password and let nobody in").into();
+                return self.failed(LoginFailure::NothingLeft, text);
+            }
+            if answer.odd || self.wants_more() {
+                let text = tr!("The server asks for something else than a password, such as a code, in a way that Oryn does not know yet").into();
+                return self.failed(LoginFailure::NothingLeft, text);
+            }
+            self.failed(LoginFailure::PasswordRefused, text)
+        })
+    }
+
+    /// Whether the server took the password, but wants something else too. It does not offer the
+    /// password again then.
+    fn wants_more(&self) -> bool {
+        let left = unpanicked(|| self.session.auth_methods(self.user).map(str::to_string));
+        let used = if self.asks { QUESTIONS } else { PASSWORD };
+        left.is_ok_and(|left| !left.is_empty() && !left.split(',').any(|method| method == used))
+    }
+
+    /// What to say when the connection broke during a try, which says nothing about this key. A
+    /// server that has refused some keys before that may allow no more tries.
+    fn broke(&self, error: &ssh2::Error, text: String) -> ConnectError {
+        let refused = self.refused.get();
+        if refused == 0 || error.code() == TIMED_OUT {
+            return anyhow!(text).into();
+        }
+        self.hung_up.set(true);
+        let text = tr!(
+            "The server hung up after it took none of {count} keys. It may allow no more tries. {why}",
+            count = refused,
+            why = text,
+        );
+        self.nothing_left(text)
+    }
+
+    /// With the `public` key the server says first whether it takes the key, so that nobody is asked
+    /// for the passphrase of one that is of no use.
+    fn key(
+        &self,
+        key: &Path,
+        public: Option<&Path>,
+        passphrase: Option<&str>,
+    ) -> Result<(), ConnectError> {
+        let shown = key.display();
+        let failed = |why, text| ConnectError::Login {
+            why,
+            takes_password: self.takes_password,
+            key: Some(key.into()),
+            text,
+        };
+        let file = std::fs::read(key).map_err(|e| {
+            let text = tr!(
+                "Private key file {file} cannot be read: {why}",
+                file = shown,
+                why = e,
+            );
+            failed(LoginFailure::KeyUnreadable, text)
+        })?;
+        // libssh2 takes the keys from memory, as it cannot open every path.
+        let pem = std::str::from_utf8(&file).map_err(|_| {
+            let text = tr!(
+                "Private key file {file} is not a key that Oryn can read",
+                file = shown,
+            );
+            failed(LoginFailure::KeyUnreadable, text)
+        })?;
+        // One that cannot be read is done without, as the private key holds it too.
+        let public = public.and_then(|public| std::fs::read_to_string(public).ok());
+        let public = public.as_deref();
+        tcp::go_on(self.stop)?;
+        let done = self
+            .session
+            .userauth_pubkey_memory(self.user, public, pem, passphrase);
+        done.map_err(|e| {
+            let text = tr!(
+                "SSH public key authentication failed for key {file}: {why}",
+                file = shown,
+                why = e.message(),
+            );
+            if broken(self.session, self.user, &e) {
+                return self.broke(&e, text);
+            }
+            let locked = is_encrypted(&file).then_some(passphrase);
+            let code = match e.code() {
+                // The server would take the public key, but the private one does not open.
+                KEY_REFUSED if public.is_some() && locked.is_some() => KEY_UNOPENED,
+                code => code,
+            };
+            let why = key_failure(code, locked);
+            let refused = u32::from(why == LoginFailure::NothingLeft);
+            self.refused.set(self.refused.get() + refused);
+            failed(why, text)
+        })
+    }
+
+    fn agent(&self) -> Result<(), ConnectError> {
+        let (session, user) = (self.session, self.user);
+        let no_agent = |e: ssh2::Error| {
+            let text = tr!("SSH agent connection failed: {why}", why = e.message());
+            self.failed(LoginFailure::NothingLeft, text)
+        };
+        let mut agent = session.agent().map_err(no_agent)?;
+        agent.connect().map_err(no_agent)?;
+        agent.list_identities().map_err(no_agent)?;
+        for identity in agent.identities().map_err(no_agent)? {
+            tcp::go_on(self.stop)?;
+            session.set_timeout(AGENT_TIMEOUT.as_millis() as u32);
+            let answer = agent.userauth(user, &identity);
+            session.set_timeout(tcp::io_timeout().as_millis() as u32);
+            match answer {
+                Ok(()) => return Ok(()),
+                // It says nothing about the other keys, but they cannot be tried any more.
+                Err(e) if broken(session, user, &e) => {
+                    let text = tr!("SSH agent authentication failed: {why}", why = e.message());
+                    return Err(self.broke(&e, text));
+                }
+                Err(_) => self.refused.set(self.refused.get() + 1),
+            }
+        }
+        let text = tr!(
+            "The server took no key of the SSH agent for user {user}",
+            user = user
+        );
+        Err(self.failed(LoginFailure::NothingLeft, text))
+    }
+
+    /// The keys of the agent and then the usual ones in the folder `ssh`. A password that is given
+    /// goes instead of them, as it was asked for when they were of no use.
+    fn as_usual(
+        &self,
+        ssh: &Path,
+        password: Option<&str>,
+        passphrases: &Passphrases,
+    ) -> Result<(), ConnectError> {
+        if password.is_some() {
+            return self.password(password);
+        }
+        // Once the server hung up, only a password on a new connection is left.
+        let useless = |result: Result<(), ConnectError>| match result {
+            Err(_) if self.hung_up.get() && self.takes_password => Some(self.password(None)),
+            Err(ConnectError::Login {
+                why: LoginFailure::KeyUnreadable,
+                text,
+                ..
+            }) => {
+                let _ = self.unread.set(text);
+                None
+            }
+            Err(ConnectError::Login {
+                why: LoginFailure::NothingLeft,
+                ..
+            }) if !self.hung_up.get() => None,
+            other => Some(other),
+        };
+        if let Some(done) = useless(self.agent()) {
+            return done;
+        }
+        for name in USUAL_KEYS {
+            let key = ssh.join(name);
+            let passphrase = passphrases.get(&key);
+            if !key.is_file() || matches!(passphrase, Some(None)) {
+                continue;
+            }
+            let public = ssh.join(format!("{name}.pub"));
+            let public = Some(&*public).filter(|public| public.is_file());
+            let passphrase = passphrase.and_then(given);
+            if let Some(done) = useless(self.key(&key, public, passphrase)) {
+                return done;
+            }
+        }
+        if self.takes_password {
+            return self.password(None);
+        }
+        let text = tr!(
+            "The server took no key of the SSH agent and none in {folder} for user {user}, and it takes no password",
+            folder = ssh.display(),
+            user = self.user,
+        );
+        Err(self.nothing_left(text))
+    }
+}
+
+fn log_in(
+    session: &Session,
+    profile: &RemoteProfile,
+    stop: &AtomicBool,
+) -> Result<(), ConnectError> {
+    let Some(login) = Login::begin(session, &profile.username, stop)? else {
+        return Ok(());
     };
     match profile.auth_type {
-        AuthMethod::Password if !takes_password => {
-            let text = "The server takes no password".into();
-            Err(failed(LoginFailure::NothingLeft, text))
-        }
-        AuthMethod::Password => {
-            let Some(password) = given(&profile.password) else {
-                let text = "A password is needed".into();
-                return Err(failed(LoginFailure::PasswordNeeded, text));
-            };
-            session.userauth_password(user, password).map_err(|e| {
-                let text = format!("SSH password authentication failed: {e}");
-                match broken(session, user, &e) {
-                    true => anyhow!(text).into(),
-                    false => failed(LoginFailure::PasswordRefused, text),
-                }
-            })
-        }
+        AuthMethod::Password => login.password(given(&profile.password)),
         AuthMethod::Key => {
             let Some(path) = profile.key_path.as_deref() else {
-                let text = "Private key path is required".into();
-                return Err(failed(LoginFailure::KeyUnreadable, text));
+                let text = tr!("Private key path is required").into();
+                return Err(login.failed(LoginFailure::KeyUnreadable, text));
             };
             let key = match (path.strip_prefix("~/"), dirs::home_dir()) {
                 (Some(rest), Some(home)) => home.join(rest),
                 _ => PathBuf::from(path),
             };
-            let shown = key.display();
-            let file = std::fs::read(&key).map_err(|e| {
-                let text = format!("Private key file {shown} cannot be read: {e}");
-                failed(LoginFailure::KeyUnreadable, text)
-            })?;
-            let passphrase = given(&profile.passphrase);
-            let pem = std::str::from_utf8(&file).map_err(|_| {
-                let text = format!("Private key file {shown} is not a key that Oryn can read");
-                failed(LoginFailure::KeyUnreadable, text)
-            })?;
-            session
-                .userauth_pubkey_memory(user, None, pem, passphrase)
-                .map_err(|e| {
-                    let text = format!("SSH public key authentication failed for key {shown}: {e}");
-                    if broken(session, user, &e) {
-                        return anyhow!(text).into();
-                    }
-                    let locked = is_encrypted(&file).then_some(passphrase);
-                    failed(key_failure(e.code(), locked), text)
-                })
+            login.key(&key, None, given(&profile.passphrase))
         }
-        AuthMethod::Agent => {
-            let no_agent = |e| {
-                let text = format!("SSH agent connection failed: {e}");
-                failed(LoginFailure::NothingLeft, text)
-            };
-            let mut agent = session.agent().map_err(no_agent)?;
-            agent.connect().map_err(no_agent)?;
-            agent.list_identities().map_err(no_agent)?;
-            let mut refused = 0;
-            for identity in agent.identities().map_err(no_agent)? {
-                session.set_timeout(AGENT_TIMEOUT.as_millis() as u32);
-                let answer = agent.userauth(user, &identity);
-                session.set_timeout(tcp::io_timeout().as_millis() as u32);
-                match answer {
-                    Ok(()) => return Ok(()),
-                    // It says nothing about the other keys, but they cannot be tried any more.
-                    Err(e) if broken(session, user, &e) => {
-                        let text = format!("SSH agent authentication failed: {e}");
-                        if refused == 0 || e.code() == TIMED_OUT {
-                            return Err(anyhow!(text).into());
-                        }
-                        let text = format!("The server hung up after it took none of {refused} keys of the SSH agent. It may allow no more tries. {text}");
-                        return Err(failed(LoginFailure::NothingLeft, text));
-                    }
-                    Err(_) => refused += 1,
-                }
-            }
-            let text = format!("The server took no key of the SSH agent for user {user}");
-            Err(failed(LoginFailure::NothingLeft, text))
-        }
+        AuthMethod::Agent => login.agent(),
     }
 }
 
@@ -413,6 +713,28 @@ fn key_failure(code: ErrorCode, locked: Option<Option<&str>>) -> LoginFailure {
         (_, Some(None)) => LoginFailure::PassphraseNeeded,
         (_, Some(Some(_))) => LoginFailure::PassphraseWrong,
     }
+}
+
+/// Whether the connection is gone, so that every other call would fail as this one did.
+pub fn is_lost(error: &anyhow::Error) -> bool {
+    error.chain().any(|error| {
+        if let Some(error) = error.downcast_ref::<ssh2::Error>() {
+            return match error.code() {
+                ErrorCode::Session(_) => true,
+                ErrorCode::SFTP(code) => matches!(code, NO_CONNECTION | CONNECTION_LOST),
+            };
+        }
+        match error.downcast_ref::<FtpError>() {
+            Some(FtpError::UnexpectedResponse(reply)) => reply.status == Status::NotAvailable,
+            // `Line` closes the connection at the second one.
+            Some(FtpError::ConnectionError(_) | FtpError::BadResponse) => true,
+            Some(_) => false,
+            // A refusal in the middle of a transfer comes as an error of the kind Other.
+            None => error
+                .downcast_ref::<std::io::Error>()
+                .is_some_and(|error| error.kind() != std::io::ErrorKind::Other),
+        }
+    })
 }
 
 /// Whether the connection itself broke, which says nothing about the password or the key.
@@ -443,7 +765,7 @@ fn is_encrypted(file: &[u8]) -> bool {
 fn unpanicked<T>(call: impl FnOnce() -> Result<T, ssh2::Error>) -> Result<T> {
     match catch_unwind(AssertUnwindSafe(call)) {
         Ok(answer) => Ok(answer?),
-        Err(_) => Err(anyhow!("The server sent a text that is not UTF-8")),
+        Err(_) => Err(anyhow!(tr!("The server sent a text that is not UTF-8"))),
     }
 }
 
@@ -504,7 +826,7 @@ fn check_host_key(
 ) -> Result<(), ConnectError> {
     let (key, _) = session
         .host_key()
-        .context("Failed to retrieve host key from remote server")?;
+        .context(tr!("Failed to retrieve host key from remote server"))?;
     let shown = HostKey {
         host: known.host().into(),
         kind: known_hosts::kind(key).into(),
@@ -521,12 +843,10 @@ fn check_host_key(
             })
         }
         Found::Revoked(line) => {
-            return Err(anyhow!(
-                "The key of the server {} must not be used any more, as line {line} of {} says",
-                shown.host,
-                known.path().display()
-            )
-            .into())
+            return Err(ConnectError::RevokedKey {
+                key: shown,
+                known: (known.path().into(), line),
+            })
         }
     }
     let bare = |text: &str| text.trim().trim_start_matches("SHA256:").to_string();
@@ -599,6 +919,35 @@ mod tests {
         let answer = unpanicked::<()>(|| panic!("only a test"));
         assert!(answer.unwrap_err().to_string().contains("UTF-8"));
         assert_eq!(unpanicked(|| Ok(1)).unwrap(), 1);
+    }
+
+    #[test]
+    fn only_the_one_hidden_question_gets_the_password() {
+        let ask = |answer: &mut Answer, echoes: &[bool]| {
+            let prompt = |&echo: &bool| Prompt {
+                text: "Password:".into(),
+                echo,
+            };
+            let prompts: Vec<_> = echoes.iter().map(prompt).collect();
+            answer.prompt("me", "", &prompts)
+        };
+        let answer = || Answer {
+            password: "hunter2",
+            given: false,
+            odd: false,
+        };
+        let mut plain = answer();
+        assert!(ask(&mut plain, &[]).is_empty());
+        assert_eq!(ask(&mut plain, &[false]), ["hunter2"]);
+        assert!(ask(&mut plain, &[]).is_empty() && !plain.odd);
+        assert_eq!(ask(&mut plain, &[false]), [""], "it was for a code");
+        assert!(plain.odd);
+        for echoes in [&[true][..], &[false, false]] {
+            let mut other = answer();
+            assert!(ask(&mut other, echoes).iter().all(String::is_empty));
+            assert!(ask(&mut other, &[false]).iter().all(String::is_empty));
+            assert!(other.odd && !other.given);
+        }
     }
 
     #[test]

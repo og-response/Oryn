@@ -7,6 +7,7 @@ use organza::{AccessValue, EditCommand, El, Key, Role, Ui, size};
 use organza_terminal::Terminal;
 use oryn_ui::{Mode, Order, Settings, Shell, Shells, Theme, Unfinished, Work};
 
+use crate::server::{PASSWORD, answer, call, far, far_folder, go, has_dialog, question, there};
 use crate::stage::{COMMAND, Stage};
 
 type End = Box<dyn Fn(&mut Ui, Option<String>)>;
@@ -201,6 +202,51 @@ fn what_is_no_folder_of_the_disk_is_not_followed() {
     let (mut tagged, shell) = offered(Stage::red(&[("/home", &["a.txt"])]));
     toggle(&mut tagged);
     assert_eq!(shell.started.take(), [None], "it starts where a shell does");
+}
+
+#[test]
+fn no_shell_starts_for_a_folder_on_a_server() {
+    let (mut stage, shell) = offered(there());
+    toggle(&mut stage);
+    assert!(!is_open(&stage) && shell.started.borrow().is_empty());
+    assert!(stage.has_text("This does not work on a server yet"));
+
+    visit(&mut stage, "/home/Photos");
+    toggle(&mut stage);
+    assert!(is_open(&stage));
+    shell.waits.set(true);
+    stage.click("Back");
+    let ticket = call(&mut stage).ticket;
+    answer(&mut stage, ticket, Ok(far_folder("/home")));
+    assert!(went(&shell).is_empty(), "it stays where it is");
+    stage.click("b.txt");
+    toggle(&mut stage);
+    assert!(!is_open(&stage), "it can be closed there");
+}
+
+#[test]
+fn a_question_about_a_server_does_not_take_what_is_typed_in_the_terminal() {
+    let (mut stage, shell) = stage();
+    toggle(&mut stage);
+    stage.window.visit(far("/home"));
+    stage.settle();
+    let ticket = call(&mut stage).ticket;
+    question(&mut stage, ticket, PASSWORD);
+    assert!(!has_dialog(&stage));
+    types(&mut stage, "ls");
+    assert_eq!(shell.typed.take(), "ls");
+    stage.click_at(stage.files().bounds.center());
+    assert!(has_dialog(&stage));
+
+    // The field with the address waits for its own question, but not over the terminal.
+    let (mut stage, shell) = self::stage();
+    go(&mut stage, "sftp://me@box/home");
+    let ticket = call(&mut stage).ticket;
+    toggle(&mut stage);
+    question(&mut stage, ticket, PASSWORD);
+    assert!(!has_dialog(&stage));
+    types(&mut stage, "ls");
+    assert_eq!(shell.typed.take(), "ls");
 }
 
 #[test]

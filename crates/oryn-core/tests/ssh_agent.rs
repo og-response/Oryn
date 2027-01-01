@@ -1,13 +1,15 @@
 //! Alone in its file, as libssh2 finds the agent through the environment of the process.
 #![cfg(unix)]
 
+#[path = "common/agent.rs"]
+mod agent;
 mod common;
 
 use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::Command;
 use std::time::Duration;
 
 use oryn_core::services::remote::ftp::test_support;
@@ -15,33 +17,8 @@ use oryn_core::services::remote::profile::{AuthMethod, RemoteProfile};
 use oryn_core::services::remote::session::RemoteSession;
 use oryn_core::services::remote::{ConnectError, LoginFailure};
 
+use agent::{hang_up_after, start_agent};
 use common::{keygen, start_sshd};
-
-struct Agent(Child);
-
-impl Drop for Agent {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
-
-fn start_agent(socket: &Path) -> Agent {
-    let agent = Command::new("ssh-agent")
-        .arg("-D")
-        .arg("-a")
-        .arg(socket)
-        .stdout(Stdio::null())
-        .spawn()
-        .unwrap();
-    for _ in 0..200 {
-        if socket.exists() {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    Agent(agent)
-}
 
 /// A way to the server at `port` that breaks when the agent at `socket` is asked for its keys, of
 /// which it names two.
@@ -150,6 +127,23 @@ fn the_keys_of_an_agent_are_tried() {
         add(&keygen(root.path(), &format!("stranger-{n}"), "ed25519"));
     }
     let error = connect(&profile);
+    let said = error.as_ref().map(ToString::to_string).unwrap_or_default();
+    // Most servers hang up after some of them, but the one of macOS 27 hears them all.
+    if !said.contains("may allow no more tries") {
+        // What the server says about it may come into the file a little later.
+        std::thread::sleep(Duration::from_millis(500));
+        let log = std::fs::read_to_string(root.path().join("sshd.log")).unwrap();
+        let hung_up = log.contains("Too many authentication failures");
+        let heard_all = said.contains("took no key of the SSH agent");
+        assert!(heard_all && !hung_up, "{error:?}\n{log}");
+    }
+    nothing_left(error);
+    // One that hangs up on every system.
+    let short = RemoteProfile {
+        port: hang_up_after(10, profile.port),
+        ..profile.clone()
+    };
+    let error = connect(&short);
     let said = error.as_ref().map(ToString::to_string).unwrap_or_default();
     assert!(said.contains("may allow no more tries"), "{error:?}");
     nothing_left(error);

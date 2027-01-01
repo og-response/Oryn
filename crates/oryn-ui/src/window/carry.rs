@@ -102,6 +102,17 @@ impl Window {
         }
     }
 
+    /// Whether the goal is a folder on a server, which takes no files so far.
+    fn is_far(&self, goal: &Goal) -> bool {
+        match goal {
+            Goal::Folder { path, .. } => path.here().is_none(),
+            Goal::Files { list, .. } => {
+                let mut panes = self.panes().filter(|pane| pane.files.list() == *list);
+                panes.any(|pane| pane.open().is_far())
+            }
+        }
+    }
+
     pub(super) fn carry_out(&mut self, ui: &mut Ui) {
         let Some(hold) = &self.carry.hold else {
             return;
@@ -121,7 +132,13 @@ impl Window {
         self.carry.over = goal;
     }
 
-    pub(super) fn put_down(&mut self, goal: &Goal, moves: bool) {
+    pub(super) fn put_down(&mut self, ui: &mut Ui, goal: &Goal, moves: bool) {
+        let hold = self.carry.hold.as_ref();
+        if hold.is_some_and(|hold| hold.is_far() || self.is_far(goal)) {
+            self.carry.hold = None;
+            self.jobs.tell(translated(ON_SERVER).into());
+            return self.show_status(ui);
+        }
         let taker = self.taker(goal, true);
         if let (Some(to), Some(hold)) = (taker, self.carry.hold.take())
             && let Some(files) = hold.files.paths()
@@ -143,7 +160,11 @@ impl Window {
                 moves: false,
             }),
             None => {
-                self.jobs.tell(tr!("Files cannot be put here").into());
+                let why = match self.is_far(goal) {
+                    true => translated(ON_SERVER),
+                    false => tr!("Files cannot be put here"),
+                };
+                self.jobs.tell(why.into());
                 self.show_status(ui);
             }
         }
@@ -159,6 +180,9 @@ impl Window {
     }
 
     fn taker(&self, goal: &Goal, own: bool) -> Option<Taker> {
+        if self.is_far(goal) {
+            return None;
+        }
         let taker = match goal {
             Goal::Folder { path, .. } if path.tag().is_some() || self.is_packed(path) => {
                 return None;
@@ -205,7 +229,9 @@ impl Window {
             }
         };
         let hold = self.carry.hold.as_ref();
-        let stays = own && hold.is_none_or(|hold| hold.stays_in(&taker.place.location()));
+        let to = taker.place.location();
+        let stays = |hold: &Hold| hold.is_far() || hold.stays_in(&to);
+        let stays = own && hold.is_none_or(stays);
         (!stays).then_some(taker)
     }
 

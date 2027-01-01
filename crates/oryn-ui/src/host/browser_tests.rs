@@ -11,8 +11,9 @@ use super::super::{CheckCopies, Drives, Started, Step, Tagged};
 use super::*;
 use crate::location::tests::far;
 use crate::{
-    Change, Comparer, Contents, Draft, Found, GitHead, GitState, Hit, Location, Mode, Pages, Place,
-    RunAt, Saved, Seal, Secret, Selected, Tag, ToolbarPlace, Unseal,
+    Call, Change, Comparer, Contents, Draft, FarFile, FarFolder, Found, GitHead, GitState, Hit,
+    Hurdle, Location, Mode, Pages, Place, Question, Reply, RunAt, Saved, Seal, Secret, Selected,
+    Tag, ToolbarPlace, Unseal,
 };
 use oryn_words::Language;
 
@@ -2652,7 +2653,7 @@ fn nothing_is_done_here_for_a_folder_on_a_server() {
         file(there.clone()),
     ]));
     for work in works {
-        refused(work, "this does not work on a server yet");
+        refused(work, "This does not work on a server yet");
     }
     assert_eq!(names_in(&folder), ["a.txt", "in"]);
     assert!(names_in(&folder.join("in")).is_empty());
@@ -2721,7 +2722,7 @@ fn nothing_is_read_here_for_a_folder_on_a_server() {
     // The folder itself does not open, and the one here is not shown for it.
     for folder in [there, zip] {
         desk.browser.window.visit(folder);
-        desk.wait_for("on a server do not open yet");
+        desk.wait_for("does not connect to servers");
         assert!(!desk.shows("a.txt"));
         assert_eq!(State::of(&desk.browser.window).folder, None);
     }
@@ -2750,6 +2751,7 @@ fn a_folder_on_a_server_is_neither_watched_nor_kept_to_open_at_the_start() {
                 parents: Vec::new(),
                 now: 0,
                 archive: None,
+                left_out: 0,
             };
             window.listed(&mut ui, request.ticket, Ok(folder));
         }
@@ -3720,6 +3722,18 @@ fn a_window_that_keeps_no_searches_says_so() {
     }
 }
 
+fn far_folder(call: &Call) -> FarFolder {
+    let file = |name: &str| FarFile {
+        name: name.into(),
+        ..FarFile::default()
+    };
+    FarFolder {
+        path: call.path.clone(),
+        files: vec![file("there.txt"), file(".hidden")],
+        left_out: 1,
+    }
+}
+
 #[test]
 fn copies_go_the_way_that_the_settings_say_from_then_on() {
     let mut desk = Desk::new();
@@ -3788,4 +3802,67 @@ fn what_failed_is_put_again() {
     desk.wait_for("Copied 1 item to to");
     assert!(PathBuf::from(&to).join("a.txt").exists());
     let _ = std::fs::remove_dir_all(root);
+}
+
+#[test]
+fn a_folder_on_a_server_comes_after_the_questions_about_it() {
+    let (mut desk, kept) = with_own(&[], &[]);
+    desk.browser.visit = Some(Arc::new(|call, _| match &call.reply {
+        None => Err(Hurdle::Ask(Question::Password { wrong: false })),
+        Some(reply) => {
+            assert_eq!(*reply, Reply::Password(Secret::new("hunter2")));
+            Ok(far_folder(call))
+        }
+    }));
+    desk.browser.window.visit(far("/srv"));
+    desk.wait_for("Password for me");
+    desk.ui.edit(EditCommand::Insert("hunter2".into()));
+    desk.ui.edit(EditCommand::Enter);
+    desk.wait_for("there.txt");
+    assert!(desk.shows("1 item") && desk.shows("1 left out"));
+    assert!(desk.shows("sftp://me@box") && !desk.shows(".hidden"));
+    assert!(desk.browser.watched.is_empty() && desk.browser.calls.is_empty());
+    let state = std::env::temp_dir().join(format!("oryn-far-state-{}", std::process::id()));
+    State::of(&desk.browser.window)
+        .save(&state)
+        .expect("a file");
+    let text = std::fs::read_to_string(&state).expect("a file");
+    let _ = std::fs::remove_file(state);
+    // Nor is it among the folders that are used often.
+    let visits = format!("{:?}", kept.visits.lock().unwrap());
+    for secret in ["hunter2", "box", "srv"] {
+        assert!(!text.contains(secret), "{text}");
+        assert!(!visits.contains(secret), "{visits}");
+    }
+}
+
+#[test]
+fn a_server_that_hangs_holds_up_nothing_and_is_given_up() {
+    let mut desk = Desk::new();
+    let (answers, wait) = channel();
+    let wait = Mutex::new(wait);
+    let stopped = Arc::new(AtomicBool::new(false));
+    let told = stopped.clone();
+    desk.browser.visit = Some(Arc::new(move |call, stop| {
+        let _: Result<(), _> = wait.lock().expect("one at a time").recv();
+        told.store(stop.load(Ordering::Relaxed), Ordering::Relaxed);
+        Ok(far_folder(call))
+    }));
+    desk.browser.window.visit(far("/srv"));
+    desk.wait_for("Opening sftp://me@box/srv…");
+    desk.browser
+        .key(&mut desk.ui, &"escape".parse().expect("a key"));
+    desk.frame();
+    assert!(!desk.shows("Opening"));
+    assert!(desk.browser.calls.is_empty());
+    answers.send(()).expect("it waits");
+    let late = desk.browser.answers.recv_timeout(Duration::from_secs(20));
+    let mut late = late.expect("the late answer");
+    while !matches!(late, Answer::Visited(..)) {
+        late = (desk.browser.answers.recv_timeout(Duration::from_secs(20))).expect("the answer");
+    }
+    desk.browser.take(&mut desk.ui, late);
+    desk.frame();
+    assert!(stopped.load(Ordering::Relaxed), "the host was told to stop");
+    assert!(!desk.shows("there.txt"));
 }

@@ -161,7 +161,7 @@ impl Columns {
 impl Pane {
     pub fn in_columns(&self) -> bool {
         let open = self.open();
-        self.view.mode == Mode::Columns && open.is_here() && open.is_folder()
+        self.view.mode == Mode::Columns && open.is_here() && open.is_folder() && !open.is_far()
     }
 
     pub fn tell_facts(&mut self, tells: bool) {
