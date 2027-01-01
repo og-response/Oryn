@@ -1,7 +1,7 @@
-use organza::Role;
-use oryn_ui::{Finding, Job, Mode, Used, Work};
+use organza::{AccessValue, Role};
+use oryn_ui::{Finding, Job, Mode, PlaceGroup, PlaceKind, SidebarPlace, Used, Work};
 
-use crate::search::works;
+use crate::search::{begin, works};
 use crate::stage::Stage;
 
 impl Stage {
@@ -118,4 +118,25 @@ fn lists_that_cannot_be_read_say_why() {
     stage.window.finding(&mut stage.ui, job.ticket, why);
     stage.frame();
     assert!(stage.has_text("The disk is gone"));
+}
+
+#[test]
+fn its_place_is_not_marked_while_results_are_in_front() {
+    let mut stage = Stage::new(Mode::List);
+    let place = SidebarPlace {
+        kind: PlaceKind::Recent,
+        label: "Recent".into(),
+        path: String::new(),
+        note: String::new(),
+        room: None,
+        pinned: false,
+    };
+    let group = PlaceGroup {
+        title: String::new(),
+        places: vec![place],
+    };
+    stage.window.set_places(&mut stage.ui, vec![group]);
+    stage.settle();
+    begin(&mut stage, "x");
+    assert_eq!(stage.button("Recent").value, AccessValue::Toggled(false));
 }

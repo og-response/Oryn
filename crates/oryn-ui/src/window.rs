@@ -16,6 +16,7 @@ mod select;
 mod steps;
 mod tags;
 mod terminal;
+mod together;
 mod utility;
 
 use std::cell::Cell;
@@ -67,6 +68,7 @@ use pane::{Pane, Pick};
 use path::TypedPath;
 use quick::Quick;
 use steps::Hold;
+use together::Sync;
 
 const FILES: f32 = 480.;
 const PANE: f32 = 440.;
@@ -154,6 +156,7 @@ pub struct Window {
     searches: Vec<KnownSearch>,
     pins_aside: Vec<String>,
     hold: Option<Hold>,
+    sync: Option<Sync>,
     running: Vec<(u64, String)>,
     drawer: Drawer,
     size: Size,
@@ -406,6 +409,7 @@ impl Window {
             searches: Vec::new(),
             pins_aside: Vec::new(),
             hold: None,
+            sync: None,
             drawer,
             size: ui.viewport(),
             scale: ui.scale(),
@@ -724,8 +728,8 @@ impl Window {
             }
             self.tell_found(seek);
             self.show_status(ui);
-        } else {
-            self.seek_above(true, index);
+        } else if !self.seek_above(true, index) {
+            self.stays_apart(ui, index);
         }
         self.list_again_beside();
     }
@@ -954,6 +958,8 @@ impl Window {
             Message::ToggleTerminal => self.toggle_terminal(ui),
             Message::TerminalEnded(why) => self.terminal_ended(ui, why),
             Message::SwitchPane => self.switch_pane(ui),
+            Message::SwapPanes => self.swap_panes(ui),
+            Message::SyncPanes => self.toggle_sync(ui),
             Message::Sort(key) => {
                 self.pane.sort(ui, key);
                 self.show_options(ui);
@@ -1160,7 +1166,8 @@ impl Window {
         let favourite = |place: &Place| self.favourite(place).is_some();
         let count = open.selection.count();
         let menu = if open.is_results() && count == 0 {
-            menus::beside_results(kit)
+            let saves = self.can(&Message::Saved(crate::saved::SavedAct::Save));
+            menus::beside_results(kit, saves)
         } else if open.archive.is_some() && count > 0 {
             menus::packed(kit)
         } else if count > 0 {
@@ -1647,6 +1654,7 @@ impl App for Window {
         self.begin_counts();
         self.settle_terminal(ui, info.time);
         self.settle_steps(ui, info.time);
+        self.settle_sync(ui);
         let panes = std::iter::once(&mut self.pane).chain(&mut self.other);
         for pane in panes.filter(|pane| pane.shown) {
             pane.settle(ui, &self.tags, info.time);

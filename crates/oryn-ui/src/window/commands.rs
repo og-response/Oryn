@@ -11,6 +11,7 @@ use crate::palette::{Entry, InPalette, Palette, Picked};
 use crate::parts::is_first_part;
 use crate::path_form::PathForm;
 use crate::programs::{OwnCommand, ProgramsDialog, RunAt};
+use crate::saved::SavedAct;
 use crate::settings::Removal;
 use crate::shortcuts::{ShortcutChange, Shortcuts};
 use crate::shortcuts_dialog::ShortcutsDialog;
@@ -72,6 +73,9 @@ impl Window {
             Message::Forward => tab.next(Travel::Forward).is_some(),
             Message::Up => open.trail.len() > if results { 0 } else { 1 },
             Message::OpenSearch => open.is_folder() || results,
+            Message::Saved(SavedAct::Save) => {
+                (open.results.as_ref()).is_some_and(|results| !results.search.all)
+            }
             Message::Saved(_) => results,
             Message::StopSearch => self.searching().is_some(),
             Message::ToggleHidden => !results,
@@ -82,12 +86,14 @@ impl Window {
                 self.pane.tabs.len() > 1 && !self.pane.is_pinned(self.pane.current)
             }
             Message::TogglePanes => self.beside.two_fit,
-            Message::SwitchPane => self.other.as_ref().is_some_and(|other| other.shown),
+            Message::SwitchPane | Message::SwapPanes | Message::SyncPanes => {
+                self.other.as_ref().is_some_and(|other| other.shown)
+            }
             Message::ToggleTerminal => self.drawer.is_offered(),
             Message::ToggleSidebar => self.beside.sidebar_fit,
             Message::ToggleDetails => self.beside.details_fit,
             Message::ToggleFavourite(None) => open.is_folder() || selected_folder(open).is_some(),
-            Message::FindDuplicates | Message::FindEmptyFolders => {
+            Message::FindDuplicates | Message::FindEmptyFolders | Message::ListAll => {
                 open.is_here() && open.is_folder()
             }
             Message::DiskSpace

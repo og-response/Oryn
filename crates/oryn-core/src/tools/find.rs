@@ -40,6 +40,7 @@ pub struct FindQuery {
     pub regex: bool,
     pub hidden: bool,
     pub here: bool,
+    pub all: bool,
     pub limit: usize,
     pub size: Option<SizeRange>,
     pub modified: Option<DateRange>,
@@ -181,8 +182,8 @@ impl Finder {
 
     pub fn run(&self, cancel: &AtomicBool, mut on_hit: impl FnMut(Hit)) -> Outcome {
         let (q, mut done) = (&self.query, Outcome::default());
-        if self.name.is_none() && self.content.is_none() && q.size.is_none() && q.modified.is_none()
-        {
+        let filters = self.name.is_some() || self.content.is_some();
+        if !q.all && !filters && q.size.is_none() && q.modified.is_none() {
             return done;
         }
         let limit = if q.limit == 0 { 5000 } else { q.limit };
@@ -295,6 +296,9 @@ impl Finder {
             }
             if kind.is_dir() && !self.query.here {
                 turn.add(Work::Folder(entry.path()));
+            }
+            if self.query.all && (kind.is_dir() || entry.path().is_dir()) {
+                continue;
             }
             if !fits || !passes_filters(&self.query, kind, meta.as_ref()) {
                 continue;
@@ -450,6 +454,27 @@ mod tests {
             ..q
         };
         assert_eq!(find(&q, &AtomicBool::new(true), |_| {}).unwrap(), 0);
+    }
+
+    #[test]
+    fn all_files_are_listed_without_folders_and_links_to_them() {
+        let tmp = tempfile::tempdir().unwrap();
+        fs::create_dir_all(tmp.path().join("a/b")).unwrap();
+        for file in ["top.txt", "a/b/deep.txt", "a/.dot"] {
+            fs::write(tmp.path().join(file), "").unwrap();
+        }
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(tmp.path().join("a"), tmp.path().join("way")).unwrap();
+        let mut q = FindQuery {
+            root: tmp.path().to_path_buf(),
+            all: true,
+            ..Default::default()
+        };
+        assert_eq!(run(&q), ["a/b/deep.txt", "top.txt"]);
+        q.hidden = cfg!(unix);
+        assert_eq!(run(&q).len(), if cfg!(unix) { 3 } else { 2 });
+        q.limit = 1;
+        assert!(outcome(&q).more);
     }
 
     fn outcome(q: &FindQuery) -> Outcome {

@@ -26,6 +26,7 @@ These are the keys that Oryn starts with. Keyboard shortcuts in Settings changes
 | Ctrl+T, Ctrl+W | Cmd+T, Cmd+W | New tab, close tab |
 | Ctrl+Shift+T | Cmd+Shift+T | Open the last closed tab again |
 | Ctrl+\ | Cmd+\ | Two panes, one pane |
+| Ctrl+U | Cmd+U | Swap the two panes |
 | Ctrl+\`, F9 | Ctrl+\`, F9 | Open and close the terminal; F9 goes to a program that runs in it |
 | Tab | Tab | Go to the other pane, from the files of one of two panes; else to the next control, past the pane that is not active |
 | Shift+Tab | Shift+Tab | Go to the control before; the pane that is not active is passed |

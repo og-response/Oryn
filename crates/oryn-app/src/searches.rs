@@ -54,6 +54,7 @@ fn shown(list: List) -> Vec<SavedSearch> {
             regex: kept.regex,
             hidden: kept.hidden,
             here: kept.here,
+            all: false,
         },
     };
     list.list.into_iter().map(shown).collect()

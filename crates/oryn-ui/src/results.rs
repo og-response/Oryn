@@ -203,6 +203,7 @@ impl Results {
                 tr!("The folder of this search cannot be opened")
             }
             State::Done(_) if !self.found.is_empty() => tr!("Nothing is left of what was found"),
+            State::Done(_) if self.search.all => tr!("There are no files here"),
             State::Done(_) => tr!("Nothing was found"),
         }
     }

@@ -394,7 +394,7 @@ impl Sidebar {
     pub fn mark(&self, ui: &mut Ui, path: &str) {
         let colors = &self.kit.colors;
         for (place, slot) in &self.places {
-            let on = place == path;
+            let on = !path.is_empty() && place == path;
             ui.set_access(at(slot), |a| a.value = AccessValue::Toggled(on));
             ui.set_paint(at(slot), |p| {
                 p.bg = if on { colors.field } else { Color::TRANSPARENT };

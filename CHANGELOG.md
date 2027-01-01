@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- The files of all folders below can be shown in one list again, each with its folder, from the menu of the folder or the list of all commands. (#513)
+- Two panes can be swapped again with Ctrl+U (Cmd+U on macOS), and browsed together with Browse both panes together or apart: a folder entered on one side is entered on the other as well. (#513)
 - The window has a new look. The sidebar, each pane and the details are islands with gaps between them, and the active pane has an edge in the colour that was chosen. The old look is in Settings, under Appearance, as Without gaps.
 - Files have new symbols: a card in the colour of their kind, with a sign for what they are, such as music, a table or an archive.
 - Four new themes: Space, which is black, Currant, Sand and Mint.

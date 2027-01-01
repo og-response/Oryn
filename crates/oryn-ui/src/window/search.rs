@@ -3,7 +3,9 @@ use organza::Ui;
 use super::Window;
 use super::pane::Pane;
 use crate::folder::{Crumb, Open, Place, Tab, Travel};
+use crate::message::Message;
 use crate::results::{FoundHit, LookAgain, Results, State};
+use crate::saved::{KnownSearch, SavedSearch};
 use crate::search::{Hit, Search, Searched};
 use crate::work::Went;
 
@@ -14,6 +16,21 @@ impl Window {
             let results = tab.open.results.as_ref()?;
             results.is_searching().then_some(results.ticket)
         })
+    }
+
+    pub(super) fn list_all(&mut self) {
+        let open = self.pane.open();
+        if !self.can(&Message::ListAll) {
+            return;
+        }
+        let known = KnownSearch {
+            saved: SavedSearch {
+                name: String::new(),
+                search: Search::all_in(open.path().into(), self.pane.view.hidden),
+            },
+            trail: open.trail.clone(),
+        };
+        self.run_known(known, None);
     }
 
     pub(super) fn show_results(

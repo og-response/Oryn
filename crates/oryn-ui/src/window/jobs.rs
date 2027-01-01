@@ -294,6 +294,7 @@ impl Window {
             }
             Message::ShowInFolder => return self.show_in_folder(ui),
             Message::OpenSearch => return self.ask_what(ui),
+            Message::ListAll => return self.list_all(),
             Message::Run(name) => return self.run(ui, name),
             Message::StopProgram(number) => Work::StopRun(number),
             Message::ForgetFolders => Work::ForgetFolders,
@@ -500,7 +501,10 @@ impl Window {
             return self.show_status(ui);
         }
         let search = match &open.results {
-            Some(results) => results.search.clone(),
+            Some(results) => Search {
+                all: false,
+                ..results.search.clone()
+            },
             None => Search {
                 folder: open.path().into(),
                 hidden: self.pane.view.hidden,

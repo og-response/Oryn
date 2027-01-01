@@ -13,6 +13,7 @@ use crate::{Hit, Searched};
 /// The least time from one batch of results to the next. Each is put in order
 /// with all that came before it.
 const BATCH: Duration = Duration::from_millis(100);
+const MANY: usize = 10_000;
 
 /// It stops when this goes.
 pub struct Running {
@@ -22,6 +23,7 @@ pub struct Running {
     found: Arc<Mutex<Vec<Hit>>>,
     /// When the window got something last.
     taken: Option<Instant>,
+    passed: usize,
 }
 
 impl Running {
@@ -38,6 +40,7 @@ impl Running {
             stop: Arc::default(),
             found: Arc::default(),
             taken: None,
+            passed: 0,
         };
         let (stop, found) = (running.stop.clone(), running.found.clone());
         let work = move || {
@@ -61,9 +64,10 @@ impl Running {
 
     /// The same, but nothing if it is too soon for more. A frame comes when it is not.
     pub fn take_when_due(&mut self, ui: &mut Ui, now: Instant) -> Vec<Hit> {
+        let wait = BATCH * (1 + self.passed / MANY) as u32;
         if let Some(due) = self
             .taken
-            .map(|taken| taken + BATCH)
+            .map(|taken| taken + wait)
             .filter(|&due| now < due)
         {
             ui.wake_at(due);
@@ -72,6 +76,7 @@ impl Running {
         let found = self.take();
         if !found.is_empty() {
             self.taken = Some(now);
+            self.passed += found.len();
         }
         found
     }
@@ -106,5 +111,23 @@ mod tests {
         let soon = start + BATCH / 2;
         assert!(running.take_when_due(&mut ui, soon).is_empty());
         assert_eq!(running.take_when_due(&mut ui, start + BATCH).len(), 1);
+    }
+
+    #[test]
+    fn batches_come_less_often_when_there_are_many_results() {
+        let hunt = |_: &AtomicBool, on_hit: &mut dyn FnMut(Hit)| {
+            (0..MANY).for_each(|_| on_hit(Hit::default()));
+            Searched::default()
+        };
+        let (mut running, work) = Running::new(1, Box::new(hunt), || {});
+        work();
+        let text = Box::new(FakeText::default());
+        let mut ui = Ui::new(text, size(100., 100.), 1., div());
+        let start = Instant::now();
+        assert_eq!(running.take_when_due(&mut ui, start).len(), MANY);
+        running.found.lock().unwrap().push(Hit::default());
+        assert!(running.take_when_due(&mut ui, start + BATCH).is_empty());
+        let late = start + BATCH * 2;
+        assert_eq!(running.take_when_due(&mut ui, late).len(), 1);
     }
 }

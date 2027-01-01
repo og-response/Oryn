@@ -479,6 +479,13 @@ pub(crate) const COMMANDS: &[Command] = &[
         || Message::OpenSearch,
     ),
     command(
+        "ListAllFiles",
+        later!("Show the files of all folders below"),
+        Glyph::List,
+        &[],
+        || Message::ListAll,
+    ),
+    command(
         "SaveSearch",
         later!("Save the search…"),
         Glyph::Star,
@@ -676,6 +683,20 @@ pub(crate) const COMMANDS: &[Command] = &[
         Glyph::Panes,
         &[],
         || Message::SwitchPane,
+    ),
+    command(
+        "SwapPanes",
+        later!("Swap the two panes"),
+        Glyph::Panes,
+        &["cmd-u"],
+        || Message::SwapPanes,
+    ),
+    command(
+        "SyncPanes",
+        later!("Browse both panes together or apart"),
+        Glyph::Panes,
+        &[],
+        || Message::SyncPanes,
     ),
     command(
         "ToggleTerminal",

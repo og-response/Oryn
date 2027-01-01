@@ -663,6 +663,7 @@ pub(crate) struct Tab {
     pub seek: Option<Seek>,
     pub pin: Option<String>,
     pub skips: usize,
+    pub follows: bool,
     back: Vec<Stop>,
     forward: Vec<Stop>,
     /// The listing the tab waits for.
@@ -730,7 +731,8 @@ impl Tab {
         self.stale =
             travel != Travel::Stay && (self.stale || matches!(self.waits, Some((_, Travel::Stay))));
         self.waits = Some((ticket, travel));
-        (self.picks, self.seek, self.skips) = (None, None, 0);
+        (self.picks, self.seek) = (None, None);
+        (self.skips, self.follows) = (0, false);
     }
 
     /// The path of the open folder, or of the one that was searched, or of the

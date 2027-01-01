@@ -65,6 +65,8 @@ pub(crate) enum Message {
     Activate(NodeId),
     InPane(NodeId, Box<Message>),
     SwitchPane,
+    SwapPanes,
+    SyncPanes,
     ToggleTerminal,
     TerminalEnded(Option<String>),
     ToggleViewPanel,
@@ -197,6 +199,7 @@ pub(crate) enum Message {
     RetypePath,
     GoToPath,
     OpenSearch,
+    ListAll,
     Flip(Flag),
     StopSearch,
     ShowInFolder,
@@ -247,6 +250,7 @@ impl Message {
                 | Message::OpenSettings
                 | Message::OpenPalette { .. }
                 | Message::OpenSearch
+                | Message::ListAll
         )
     }
 
@@ -292,6 +296,7 @@ impl Message {
             Message::Undo | Message::Redo | Message::UndoThis | Message::TryAgain => true,
             Message::OpenTags(_) | Message::ToggleTag(_) | Message::ToggleFavourite(None) => false,
             Message::CompareFiles | Message::OpenSearch | Message::CopyPath(_) => false,
+            Message::ListAll => false,
             Message::Checksums | Message::FindDuplicates | Message::FindEmptyFolders => false,
             Message::DiskSpace | Message::CountFolders | Message::CompareFolders => false,
             Message::ShowTarget | Message::OpenWith | Message::OpenInEditor => false,

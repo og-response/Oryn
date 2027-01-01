@@ -1432,6 +1432,10 @@ msgid "Search in all folders below…"
 msgstr "Искать во всех вложенных папках…"
 
 #: crates/oryn-ui/src/commands.rs
+msgid "Show the files of all folders below"
+msgstr "Показать файлы всех вложенных папок"
+
+#: crates/oryn-ui/src/commands.rs
 msgid "Save the search…"
 msgstr "Сохранить поиск…"
 
@@ -1550,6 +1554,14 @@ msgstr "Две панели или одна"
 #: crates/oryn-ui/src/commands.rs
 msgid "Go to the other pane"
 msgstr "Перейти в другую панель"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Swap the two panes"
+msgstr "Поменять панели местами"
+
+#: crates/oryn-ui/src/commands.rs
+msgid "Browse both panes together or apart"
+msgstr "Переходить по папкам в обеих панелях вместе или отдельно"
 
 #: crates/oryn-ui/src/commands.rs
 msgid "Open or close the terminal"
@@ -3999,6 +4011,10 @@ msgid "Nothing is left of what was found"
 msgstr "Из найденного ничего не осталось"
 
 #: crates/oryn-ui/src/results.rs
+msgid "There are no files here"
+msgstr "Здесь нет файлов"
+
+#: crates/oryn-ui/src/results.rs
 msgid "Nothing was found"
 msgstr "Ничего не найдено"
 
@@ -4159,6 +4175,10 @@ msgstr "Расшифровать"
 #: crates/oryn-ui/src/seal_dialog.rs
 msgid "A file with a private key"
 msgstr "Файл с закрытым ключом"
+
+#: crates/oryn-ui/src/search.rs
+msgid "All files in {folder}"
+msgstr "Все файлы в «{folder}»"
 
 #: crates/oryn-ui/src/search.rs
 msgid "Search: {words}"
@@ -5371,6 +5391,26 @@ msgstr "{name}, выбрано"
 #: crates/oryn-ui/src/window/select.rs
 msgid "{name}, not selected"
 msgstr "{name}, не выбрано"
+
+#: crates/oryn-ui/src/window/together.rs
+msgid "Each pane goes its own way again"
+msgstr "Панели снова открывают папки отдельно"
+
+#: crates/oryn-ui/src/window/together.rs
+msgid "Open a folder in each pane first"
+msgstr "Сначала откройте папку в каждой панели"
+
+#: crates/oryn-ui/src/window/together.rs
+msgid "The other pane goes along with this one now"
+msgstr "Теперь другая панель открывает те же папки"
+
+#: crates/oryn-ui/src/window/together.rs
+msgid "This folder is outside. Each pane goes its own way again"
+msgstr "Эта папка вне связанных. Панели снова открывают папки отдельно"
+
+#: crates/oryn-ui/src/window/together.rs
+msgid "The other pane has no folder {name}"
+msgstr "В другой панели нет папки «{name}»"
 
 #: crates/oryn-ui/src/window/utility.rs
 msgid "Open a folder to look in it"

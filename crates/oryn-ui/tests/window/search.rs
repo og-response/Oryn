@@ -202,6 +202,7 @@ fn the_panel_asks_for_what_stands_in_it() {
         regex: true,
         hidden: true,
         here: false,
+        all: false,
     };
     assert_eq!(search, right, "as it was written");
 }
