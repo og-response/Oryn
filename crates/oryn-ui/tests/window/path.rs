@@ -644,7 +644,7 @@ fn an_open_panel_shows_that_the_hidden_files_came() {
     say(&mut stage, ticket, "/home/Photos", Some(".secret"));
     let ticket = stage.window.next_list().expect("a listing").ticket;
     stage.open_view_panel();
-    let shows = |stage: &Stage| stage.button("Show").value;
+    let shows = |stage: &Stage| stage.button("Hidden files").value;
     assert_eq!(shows(&stage), AccessValue::Toggled(false));
     list(&mut stage, ticket, "/home/Photos", ".secret");
     assert_eq!(shows(&stage), AccessValue::Toggled(true));

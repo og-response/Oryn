@@ -1,6 +1,7 @@
 //! What the user wants done, mostly with files. The window only asks: the host
 //! does it and tells how it went.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use crate::date::Moment;
@@ -409,6 +410,37 @@ pub struct Went {
     pub from: PathBuf,
     pub to: PathBuf,
     pub thrown: bool,
+}
+
+impl Went {
+    pub(crate) fn carry(&self, file: &Path) -> PathBuf {
+        let rest = file.strip_prefix(&self.from).unwrap_or(Path::new(""));
+        match rest.as_os_str().is_empty() {
+            true => self.to.clone(),
+            false => self.to.join(rest),
+        }
+    }
+}
+
+pub(crate) struct Steps<'a> {
+    all: &'a [Went],
+    from: HashMap<&'a Path, Vec<usize>>,
+}
+
+impl<'a> Steps<'a> {
+    pub fn of(all: &'a [Went]) -> Steps<'a> {
+        let mut from: HashMap<&Path, Vec<usize>> = HashMap::new();
+        for (at, went) in all.iter().enumerate().filter(|(_, went)| !went.thrown) {
+            from.entry(&went.from).or_default().push(at);
+        }
+        Steps { all, from }
+    }
+
+    pub fn after(&self, file: &Path, next: usize) -> Option<(usize, &'a Went)> {
+        let steps = file.ancestors().filter_map(|path| self.from.get(path));
+        let later = steps.filter_map(|at| at.get(at.partition_point(|&at| at < next)));
+        later.min().map(|&at| (at, &self.all[at]))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

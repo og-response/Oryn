@@ -55,10 +55,10 @@ pub(crate) enum Message {
     IconSize(f32),
     ToggleSidebar,
     ToggleDetails,
-    ShowHidden(bool),
     ToggleHidden,
-    ShowGroups(bool),
     ToggleGroups,
+    OwnView(bool),
+    ToggleOwnView,
     TurnGroup(Group),
     ToggleFavourite(Option<Place>),
     PlaceMenu {
@@ -252,6 +252,7 @@ impl Message {
                 | Message::Show(_)
                 | Message::ToggleHidden
                 | Message::ToggleGroups
+                | Message::ToggleOwnView
                 | Message::TogglePanes
                 | Message::ToggleTerminal
                 | Message::OpenSettings

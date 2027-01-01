@@ -6,7 +6,7 @@ use std::rc::Rc;
 use oryn_words::tr;
 
 use crate::sidebar::{PlaceGroup, PlaceKind, SidebarPlace};
-use crate::work::Went;
+use crate::work::{Steps, Went};
 
 #[derive(Default)]
 struct Kept {
@@ -63,11 +63,7 @@ impl Shelf {
                 if to.is_some() && to == step.to.parent() {
                     return false;
                 }
-                let rest = item.strip_prefix(&step.from).unwrap_or(Path::new(""));
-                *item = match rest.as_os_str().is_empty() {
-                    true => step.to.clone(),
-                    false => step.to.join(rest),
-                };
+                *item = step.carry(item);
                 next = at + 1;
             }
             known.insert(item.clone())
@@ -95,27 +91,6 @@ impl Shelf {
             group.places.insert(after.map_or(0, |i| i + 1), place);
         }
         groups
-    }
-}
-
-struct Steps<'a> {
-    all: &'a [Went],
-    from: HashMap<&'a Path, Vec<usize>>,
-}
-
-impl<'a> Steps<'a> {
-    fn of(all: &'a [Went]) -> Steps<'a> {
-        let mut from: HashMap<&Path, Vec<usize>> = HashMap::new();
-        for (at, went) in all.iter().enumerate().filter(|(_, went)| !went.thrown) {
-            from.entry(&went.from).or_default().push(at);
-        }
-        Steps { all, from }
-    }
-
-    fn after(&self, file: &Path, next: usize) -> Option<(usize, &'a Went)> {
-        let steps = file.ancestors().filter_map(|path| self.from.get(path));
-        let later = steps.filter_map(|at| at.get(at.partition_point(|&at| at < next)));
-        later.min().map(|&at| (at, &self.all[at]))
     }
 }
 

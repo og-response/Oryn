@@ -15,6 +15,7 @@ mod dialog;
 mod diff;
 mod files;
 mod folder;
+mod folder_views;
 mod format;
 mod git;
 mod group;
@@ -94,6 +95,7 @@ pub use contents::{
 };
 pub use date::Moment;
 pub use folder::{Crumb, Folder, Place};
+pub use folder_views::{FolderViews, Look};
 pub use format::items;
 pub use git::{
     DiffKind, DiffLine, GitAct, GitChanges, GitCommit, GitDiff, GitFile, GitHead, GitLines,

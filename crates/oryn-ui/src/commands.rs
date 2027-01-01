@@ -643,6 +643,13 @@ pub(crate) const COMMANDS: &[Command] = &[
         &[],
         || Message::ToggleGroups,
     ),
+    command(
+        "ToggleOwnView",
+        later!("Keep a view for this folder, or go back to that of all folders"),
+        Glyph::Grid,
+        &[],
+        || Message::ToggleOwnView,
+    ),
     command("NewTab", later!("New tab"), Glyph::Plus, &["cmd-t"], || {
         Message::NewTab
     }),

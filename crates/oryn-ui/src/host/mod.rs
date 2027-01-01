@@ -318,6 +318,7 @@ pub fn run(mut start: Start) -> ! {
         mut files,
         folder,
         other,
+        own,
     } = State::load(&file);
     if !organza_desktop::dark_appearance() {
         start.settings.system_theme = Theme::Light;
@@ -343,6 +344,7 @@ pub fn run(mut start: Start) -> ! {
         let wake = || organza_desktop::on_main(|ui| ui.wake_at(Instant::now()));
         let mut browser = Browser::new(ui, &folder, start.pins.as_deref(), view, files, wake);
         browser.notes = Some(notes.clone());
+        browser.window.set_folder_views(own);
         browser.begin(ui, start);
         if let Some(other) = other {
             browser.window.open_other(ui, other);
