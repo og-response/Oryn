@@ -21,6 +21,7 @@ mod look;
 mod marking;
 mod measures;
 mod menus;
+mod new_look;
 mod open_with;
 mod palette;
 mod panes;

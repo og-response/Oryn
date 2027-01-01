@@ -61,14 +61,20 @@ const MOST_LISTED: usize = 100_000;
 pub fn run() -> ! {
     let can_look = std::env::var_os("ORYN_NO_UPDATE_CHECK").is_none();
     let folder = std::env::args_os().nth(1).map(folder_argument);
+    let settings = Settings::load();
+    let offers_look = Settings::path().is_some_and(|file| {
+        let used = file.exists() || host::was_open();
+        offers_look(&file, &settings, used)
+    });
     let mut start = Start {
+        offers_look,
         shortcuts: keymap::load(),
         folder,
         pins: pins(),
         pin: Some(Box::new(pin)),
         find: Some(Box::new(find)),
         visit: Some(visit(host::home().join(".ssh"))),
-        ..start(Settings::load(), sys_locale::get_locales(), can_look)
+        ..start(settings, sys_locale::get_locales(), can_look)
     };
     offer_explorer(&mut start.settings);
     start.reread = Some(Box::new(offer_explorer));
@@ -85,6 +91,12 @@ fn offer_explorer(settings: &mut oryn_ui::Settings) {
 
 #[cfg(not(windows))]
 fn offer_explorer(_: &mut oryn_ui::Settings) {}
+
+/// Whether to ask about the new look now. That is noted before the question is there, so that
+/// it never comes twice. Who is new to Oryn knows no other look, and is not asked.
+fn offers_look(file: &Path, settings: &Settings, used: bool) -> bool {
+    !settings.new_look_offered && Settings::save_new_look_offered(file).is_ok() && used
+}
 
 fn start(settings: Settings, system: impl IntoIterator<Item = String>, can_look: bool) -> Start {
     Start {
@@ -725,6 +737,29 @@ pub(crate) mod tests {
             let shown = start(Settings::load_from(&file), [], true).settings;
             assert_eq!(shown.editor, line);
         }
+    }
+
+    #[test]
+    fn the_new_look_is_offered_once_and_only_to_those_who_used_oryn_before() {
+        let room = Room::new("new-look");
+        let file = room.0.join("settings.json");
+        let offers = |used| offers_look(&file, &Settings::load_from(&file), used);
+        assert!(!offers(false), "a new user is not asked");
+        assert!(!offers(true), "and neither at the next start");
+        std::fs::write(&file, r#"{"theme":"mint","fromAnotherVersion":7}"#).expect("a file");
+        assert!(offers(true));
+        assert!(!offers(true), "once is enough");
+        let kept = std::fs::read_to_string(&file).expect("the file");
+        assert!(kept.contains("fromAnotherVersion"), "{kept}");
+        assert_eq!(Settings::load_from(&file).theme, ThemeChoice::Mint);
+    }
+
+    #[test]
+    fn the_new_look_is_not_offered_when_that_cannot_be_noted() {
+        let room = Room::new("new-look-unkept");
+        let file = room.0.join("a file").join("settings.json");
+        std::fs::write(room.0.join("a file"), "").expect("a file");
+        assert!(!offers_look(&file, &Settings::default(), true));
     }
 
     #[test]

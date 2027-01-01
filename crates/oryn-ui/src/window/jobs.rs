@@ -19,6 +19,7 @@ use crate::kind::{archive_stem, is_app};
 use crate::location::{Location, Server};
 use crate::message::Message;
 use crate::names::{NameDialog, Taken, split};
+use crate::new_look::NewLookDialog;
 use crate::open_with::OpenWithDialog;
 use crate::pack::{self, PackDialog, Packing};
 use crate::parts::{SplitDialog, is_first_part};
@@ -213,6 +214,14 @@ impl Window {
         }
         self.jobs.quit = Some(dialog::ask_to_quit(ui, &self.parts.kit, what));
         true
+    }
+
+    /// Asks whether to take the new look, and keeps the theme until the answer is yes.
+    pub fn offer_new_look(&mut self, ui: &mut Ui) {
+        if !self.has_dialog() && !self.settings.skin().theme.is_soft() {
+            let dialog = NewLookDialog::ask(ui, &self.parts.kit, &self.settings);
+            self.jobs.dialog = Some(Dialog::NewLook(dialog));
+        }
     }
 
     fn close_quit(&mut self, ui: &mut Ui) -> bool {
@@ -904,6 +913,12 @@ impl Window {
                 let question = dialog.question;
                 self.close_dialog(ui);
                 return self.answer_unsaved(ui, question);
+            }
+            Some(Dialog::NewLook(dialog)) => {
+                let theme = dialog.theme;
+                self.close_dialog(ui);
+                self.change(ui, Setting::Theme(Some(theme)));
+                return self.ask_next(ui);
             }
             Some(Dialog::Utility(_)) => return self.press_utility(ui, Press::Confirm),
             Some(Dialog::Mask(_)) => return self.use_mask(ui),

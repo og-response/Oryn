@@ -120,6 +120,8 @@ pub struct Settings {
     pub open_with: Vec<String>,
     pub ui_scale: u16,
     pub theme: ThemeChoice,
+    /// Whether Oryn asked if the user wants the new look. It asks once.
+    pub new_look_offered: bool,
     pub window_layout: WindowLayout,
     pub background: Background,
     pub background_picture: String,
@@ -165,6 +167,7 @@ impl Default for Settings {
             open_with: Vec::new(),
             ui_scale: DEFAULT_UI_SCALE,
             theme: ThemeChoice::System,
+            new_look_offered: false,
             window_layout: WindowLayout::Islands,
             background: Background::None,
             background_picture: String::new(),
@@ -281,6 +284,10 @@ impl Settings {
 
     pub fn save_theme(path: &Path, theme: ThemeChoice) -> std::io::Result<()> {
         json_store::set(path, "theme", &theme)
+    }
+
+    pub fn save_new_look_offered(path: &Path) -> std::io::Result<()> {
+        json_store::set(path, "newLookOffered", &true)
     }
 
     pub fn save_window_layout(path: &Path, layout: WindowLayout) -> std::io::Result<()> {
