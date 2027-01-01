@@ -22,6 +22,10 @@ msgstr "Пароль неверный, или файл повреждён."
 msgid "The archive cannot be read: {why}"
 msgstr "Архив не читается: {why}"
 
+#: crates/oryn-app/src/explorer.rs
+msgid "Open in Oryn"
+msgstr "Открыть в Oryn"
+
 #: crates/oryn-app/src/git.rs
 msgid "This folder is in no Git repository"
 msgstr "Эта папка не в репозитории Git"
@@ -4421,6 +4425,22 @@ msgstr "Какая клавиша что делает."
 #: crates/oryn-ui/src/settings_panel.rs
 msgid "Programs to start with the selected files."
 msgstr "Программы, которые запускаются с выбранными файлами."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Open in Oryn in Explorer"
+msgstr "«Открыть в Oryn» в Проводнике"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "In the menu of folders and drives. Windows 11 has it under Show more options."
+msgstr "В меню папок и дисков. В Windows 11 это под «Показать дополнительные параметры»."
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "Open folders with Oryn"
+msgstr "Открывать папки в Oryn"
+
+#: crates/oryn-ui/src/settings_panel.rs
+msgid "A double click on a folder or a drive opens Oryn. Turning it off brings back what was before."
+msgstr "Двойной щелчок по папке или диску открывает Oryn. Если выключить, вернётся то, что было раньше."
 
 #: crates/oryn-ui/src/settings_panel.rs
 msgid "In the sidebar."

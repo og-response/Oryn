@@ -1948,6 +1948,18 @@ fn a_setting_is_kept_as_the_switch_shows_it() {
 }
 
 #[test]
+fn a_change_of_one_choice_for_explorer_reads_both_again() {
+    let mut desk = Desk::new();
+    desk.browser.set = Some(Box::new(|_| Ok(())));
+    desk.browser.reread = Some(Box::new(|settings| {
+        settings.explorer_menu = Some(true);
+        settings.opens_folders = Some(true);
+    }));
+    desk.browser.set(&mut desk.ui, Setting::OpensFolders(true));
+    assert_eq!(desk.browser.settings.explorer_menu, Some(true));
+}
+
+#[test]
 fn the_panel_says_so_when_nothing_can_look_for_updates() {
     let mut desk = Desk::new();
     let updates = None;

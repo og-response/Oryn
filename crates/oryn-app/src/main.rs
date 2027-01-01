@@ -6,6 +6,7 @@ mod checks;
 mod dates;
 mod draft;
 mod drives;
+mod explorer;
 mod git;
 mod openers;
 mod own;
@@ -31,6 +32,10 @@ static ALLOCATOR: oryn_ui::host::PageAlloc = oryn_ui::host::PageAlloc;
 fn main() {
     if let Some(code) = oryn_core::helper::serve(std::env::args_os().skip(1)) {
         std::process::exit(code);
+    }
+    #[cfg(windows)]
+    if let Some(request) = oryn_core::explorer::Request::of(std::env::args_os().skip(1)) {
+        std::process::exit(explorer::run(request));
     }
     start::run()
 }
