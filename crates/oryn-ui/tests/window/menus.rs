@@ -336,6 +336,33 @@ fn the_list_of_the_folders_before_goes_to_none_that_it_does_not_name() {
 }
 
 #[test]
+fn the_list_of_the_folders_before_is_for_its_own_pane() {
+    let mut stage = Stage::new(Mode::List);
+    let other = OtherPane {
+        shown: true,
+        right: true,
+        files: stage.window.file_view(),
+        folder: Some("/home".into()),
+    };
+    stage.window.open_other(&mut stage.ui, other);
+    stage.settle();
+    // Both have been in the same folders, and the left one is active in the end.
+    for _ in 0..2 {
+        stage.key("tab");
+        for path in ["/many", "/home"] {
+            stage.window.visit(path);
+            stage.settle();
+        }
+    }
+    stage.send_right(stage.button("Back").bounds.center());
+    stage.send_click(stage.middle_in("right", "a.jpg"));
+    stage.settle();
+    stage.try_item("many");
+    assert_eq!(stage.window.path(), Some("/home"));
+    assert_eq!(stage.menu(), None);
+}
+
+#[test]
 fn the_menu_of_results_stays_when_more_of_them_come() {
     let mut stage = Stage::new(Mode::List);
     let ticket = begin(&mut stage, "x");

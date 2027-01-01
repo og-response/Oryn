@@ -53,7 +53,7 @@ impl Window {
         let kit = &self.parts.kit;
         let menu = menus::steps(kit, travel, &names(&paths));
         let paths = paths.into_iter().map(String::from).collect();
-        self.open_menu(ui, at, menu, Takes::Steps(travel, paths));
+        self.open_menu(ui, at, menu, Takes::Steps(self.right, travel, paths));
     }
 
     pub(super) fn go_steps(&mut self, travel: Travel, count: usize) {

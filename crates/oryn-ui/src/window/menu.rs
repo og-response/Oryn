@@ -25,7 +25,7 @@ pub(super) enum Takes {
     /// Some of them can go.
     Tagged(Vec<Place>),
     Tab(usize, TabNow),
-    Steps(Travel, Vec<String>),
+    Steps(bool, Travel, Vec<String>),
 }
 
 /// The side of its pane, the tab in front, how many there are, and its path.
@@ -86,9 +86,9 @@ impl Window {
             }
             Takes::Tagged(files) => count > 0 && open.chosen_are_of(files),
             Takes::Tab(index, tab) => self.tab_now(*index) == *tab,
-            Takes::Steps(travel, paths) => {
+            Takes::Steps(right, travel, paths) => {
                 let now = self.pane.tab().steps(*travel).take(steps::MOST);
-                now.eq(paths.iter().map(String::as_str))
+                self.right == *right && now.eq(paths.iter().map(String::as_str))
             }
         }
     }
