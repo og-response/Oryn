@@ -260,6 +260,24 @@ fn a_menu_compares_only_the_two_files_that_it_was_opened_for() {
 }
 
 #[test]
+fn a_menu_without_compare_files_stays_when_the_other_pane_selects_a_file() {
+    let mut stage = Stage::new(Mode::List);
+    let other = OtherPane {
+        shown: true,
+        right: true,
+        files: stage.window.file_view(),
+        folder: Some("/home/Photos".into()),
+    };
+    stage.window.open_other(&mut stage.ui, other);
+    stage.settle();
+    stage.open_menu(stage.middle_in("left", "a.jpg"));
+    assert!(stage.item("Compare files").is_none());
+    stage.copied("/home/Photos", "new.jpg");
+    let right = [Work::Trash(selected("/home", &["a.jpg"]))];
+    assert_eq!(stage.try_item(TRASH), right);
+}
+
+#[test]
 fn a_menu_stays_while_a_click_takes_the_same() {
     let mut stage = Stage::beside_photos();
     stage.select_two();

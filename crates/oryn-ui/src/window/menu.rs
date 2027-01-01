@@ -20,6 +20,8 @@ pub(super) enum Takes {
         folder: String,
         results: Option<u32>,
         files: Vec<Place>,
+        /// Whether a click can take `pair`, as Compare files does.
+        compares: bool,
         pair: Option<[Place; 2]>,
     },
     /// Some of them can go.
@@ -42,13 +44,14 @@ impl Window {
         self.above = Some(Above { node, takes });
     }
 
-    pub(super) fn takes_files(&self) -> Takes {
+    pub(super) fn takes_files(&self, compares: bool) -> Takes {
         let open = self.pane.open();
         Takes::Files {
             right: self.right,
             folder: open.path().into(),
             results: open.results.as_ref().map(|results| results.ticket),
             files: open.chosen().map(|entry| open.place_of(entry)).collect(),
+            compares,
             pair: self.two_files(),
         }
     }
@@ -75,6 +78,7 @@ impl Window {
                 folder,
                 results,
                 files,
+                compares,
                 pair,
             } => {
                 self.right == *right
@@ -82,7 +86,7 @@ impl Window {
                     && open.results.as_ref().map(|results| results.ticket) == *results
                     && count == files.len()
                     && open.chosen_are_of(files)
-                    && self.two_files() == *pair
+                    && (!compares || self.two_files() == *pair)
             }
             Takes::Tagged(files) => count > 0 && open.chosen_are_of(files),
             Takes::Tab(index, tab) => self.tab_now(*index) == *tab,

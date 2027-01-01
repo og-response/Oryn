@@ -165,7 +165,7 @@ impl Window {
         let entries = self.entries();
         let palette = Palette::open(ui, &self.parts.kit, entries, folders);
         self.palette = Some(palette);
-        self.palette_takes = Some(self.takes_files());
+        self.palette_takes = Some(self.takes_files(true));
         self.ask_often(ui);
     }
 
@@ -211,10 +211,8 @@ impl Window {
                 Some(Picked::Do(message)) => {
                     let mut takes = self.palette_takes.take();
                     self.close_palette(ui);
-                    if let Some(Takes::Files { pair, .. }) = &mut takes
-                        && message != Message::CompareFiles
-                    {
-                        *pair = self.two_files();
+                    if let Some(Takes::Files { compares, .. }) = &mut takes {
+                        *compares = message == Message::CompareFiles;
                     }
                     let same = takes.is_some_and(|takes| self.still_takes(&takes));
                     if same || !message.takes_files() {

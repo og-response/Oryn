@@ -1222,18 +1222,18 @@ impl Window {
         let folder = selected_folder(open);
         let favourite = |place: &Place| self.favourite(place).is_some();
         let count = open.selection.count();
+        let compares = open.archive.is_none() && self.two_files().is_some();
         let menu = if open.is_results() && count == 0 {
             let saves = self.can(&Message::Saved(crate::saved::SavedAct::Save));
             menus::beside_results(kit, saves)
         } else if open.archive.is_some() && count > 0 {
             menus::packed(kit)
         } else if count > 0 {
-            let two = self.two_files().is_some();
             let tags = (!self.tags.list().is_empty()).then_some(at);
             let folder = folder.as_ref().map(favourite);
             let state = menus::FilesState {
                 favourite: folder,
-                two,
+                two: compares,
                 files: self.can(&Message::OpenWith),
                 leads: self.can(&Message::ShowTarget),
                 several: count > 1 && self.can(&Message::Gather),
@@ -1262,7 +1262,7 @@ impl Window {
                 },
             )
         };
-        self.open_menu(ui, at, menu, self.takes_files());
+        self.open_menu(ui, at, menu, self.takes_files(compares));
     }
 
     fn favourite(&self, folder: &Place) -> Option<&str> {
