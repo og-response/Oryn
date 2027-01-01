@@ -52,7 +52,7 @@ zip = { version = "=9.9.0", default-features = false, features = ["deflate", "ae
 zeroize = "1"
 age = { version = "0.13", features = ["armor", "ssh"] }
 sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
-symphonia = { version = "0.5", default-features = false, features = ["mp3", "flac", "wav", "pcm", "ogg", "vorbis", "isomp4", "aac"] }
+symphonia = { version = "0.6", default-features = false, features = ["mp3", "flac", "wav", "pcm", "ogg", "vorbis", "isomp4", "aac"] }
 matroska = "0.30"
 rodio = { version = "0.23", default-features = false, features = ["playback", "flac", "mp3", "mp4", "vorbis", "wav"] }
 md-5 = "0.11"
