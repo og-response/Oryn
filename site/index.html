@@ -21,7 +21,7 @@
 <header class="top">
   <a href="#main" class="logo" data-wordmark aria-label="Oryn, в начало"></a>
   <nav aria-label="Разделы">
-    <a href="#panes">Две панели</a><a href="#search">Поиск</a><a href="#themes">Темы</a><a href="#tools">Инструменты</a>
+    <a href="#panes">Две панели</a><a href="#search">Поиск</a><a href="#themes">Темы</a><a href="#tools">Функции</a>
     <a href="https://github.com/og-response/Oryn">GitHub</a>
   </nav>
 </header>
@@ -38,7 +38,7 @@
         </div>
       </div>
       <div class="window" id="hero-window" role="group" aria-label="Окно Oryn, которое можно попробовать"></div>
-      <p class="hint">Это окно работает. <span class="mouse">Откройте папку, перетащите в неё файл, нажмите <kbd>F3</kbd> на картинке.</span><span class="touch">Коснитесь картинки дважды или подержите её и перенесите в папку.</span></p>
+      <p class="hint">Это окно работает. <span class="mouse">Откройте папку, перетащите в неё файл, нажмите <kbd>F3</kbd> на картинке или откройте все команды: <kbd>Ctrl+P</kbd>.</span><span class="touch">Коснитесь картинки дважды или подержите её и перенесите в папку.</span></p>
     </div>
   </section>
 
@@ -94,14 +94,16 @@
   <section class="tools" id="tools">
     <div class="in">
       <div class="say">
-        <h2>Инструменты уже внутри</h2>
-        <p>Все команды открываются с клавиши <kbd>Ctrl+P</kbd>, на Mac с <kbd>Cmd+P</kbd>. Сочетания можно поменять, а свои программы добавить рядом.</p>
+        <h2>Всё, что умеет Oryn</h2>
+        <p>Все команды открываются с клавиши <kbd>Ctrl+P</kbd>. Сочетания можно поменять, а свои программы добавить рядом.</p>
       </div>
+      <div id="tool-groups" role="tablist" aria-label="Разделы"></div>
       <div class="bench">
         <div id="tool-list" role="tablist" aria-label="Инструменты" aria-orientation="vertical"></div>
         <div id="show" role="tabpanel"></div>
       </div>
-      <p class="note">Снимки версии 0.2.2. Файлы на них придуманы.</p>
+      <p class="note">Настоящие окна Oryn 0.2.2, почти все сняты на Mac. Файлы на них придуманы.</p>
+      <div id="more"></div>
     </div>
   </section>
 
