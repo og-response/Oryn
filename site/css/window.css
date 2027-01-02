@@ -144,7 +144,7 @@
 .place kbd { margin-left: auto; }
 .oryn .place.disk { height: auto; padding-block: 5px; }
 .disk > span:last-child { flex: 1; }
-.disk i { display: block; height: 3px; margin: 4px 0; border-radius: 2px; background: linear-gradient(90deg, var(--accent) 26%, var(--line) 26%); }
+.disk i { display: block; height: 3px; margin: 4px 0; border-radius: 2px; background: linear-gradient(90deg, var(--accent) 26%, var(--field) 26%); }
 .disk small { color: var(--dim); font-size: 11px; }
 .place.bin { margin-top: 10px; }
 .tab { display: flex; align-items: center; gap: 6px; }

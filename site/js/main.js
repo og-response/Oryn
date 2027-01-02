@@ -11,6 +11,7 @@ import { OrynWindow, wordmark } from './window.js';
 const find = (selector) => document.querySelector(selector);
 const all = (selector) => [...document.querySelectorAll(selector)];
 const TRIP = ['Изображения', 'Поездка на север'];
+const FIRST = 'rolynDark';
 const BEST = ['Изображения', 'Лучшее'];
 
 const startSheets = () => {
@@ -43,7 +44,7 @@ const fillDownloads = () => {
 
 const startThemes = (sheets) => {
   const section = find('#themes');
-  const demo = new OrynWindow(find('#theme-window'), new Disk(), { paths: [TRIP], theme: 'currant' });
+  const demo = new OrynWindow(find('#theme-window'), new Disk(), { paths: [TRIP], theme: FIRST });
   demo.pane.chosen = new Set(['Красные скалы.png']);
   const row = find('#swatches');
   const wear = (key) => {
@@ -58,7 +59,7 @@ const startThemes = (sheets) => {
   row.innerHTML = Object.entries(THEMES).map(([key, theme]) => `
     <button data-theme="${key}"><i style="background:linear-gradient(135deg, ${theme.window} 50%, ${theme.front} 50%)"></i>${theme.name}</button>`).join('');
   row.addEventListener('click', ({ target }) => target.closest('button') && wear(target.closest('button').dataset.theme));
-  wear('currant');
+  wear(FIRST);
 };
 
 const startSearch = (sheets) => {
@@ -94,10 +95,10 @@ fillDownloads();
 dressKeys(document);
 
 const sheets = startSheets();
-const hero = new OrynWindow(find('#hero-window'), new Disk(), { paths: [TRIP] });
+const hero = new OrynWindow(find('#hero-window'), new Disk(), { paths: [TRIP], theme: FIRST });
 hero.pane.chosen = new Set(['Вечерний залив.png']);
 hero.draw();
-const panes = new OrynWindow(find('#panes-window'), new Disk(), { paths: [TRIP, BEST], theme: 'dark' });
+const panes = new OrynWindow(find('#panes-window'), new Disk(), { paths: [TRIP, BEST], theme: 'rolyn' });
 panes.pane.chosen = new Set(['Вечерний залив.png', 'Красные скалы.png']);
 panes.draw();
 for (const demo of [hero, panes]) demo.addEventListener('transfer', () => sheets?.burst());

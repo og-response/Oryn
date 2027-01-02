@@ -64,7 +64,7 @@ export class SearchDemo {
   constructor(element, library, tell) {
     Object.assign(this, { library, tell });
     element.classList.add('oryn', 'finder');
-    paint(element, 'dark');
+    paint(element, 'rolynDark');
     element.innerHTML = `
       <div class="body">
         <label class="ask">${icon('search')}<input id="ask" type="search" autocomplete="off" spellcheck="false" aria-label="Искать среди придуманных файлов" placeholder="Часть имени или образец, например *.pdf"></label>
