@@ -2,6 +2,9 @@ name: Owner-approved release secret migration
 
 # Temporary workflow: run once after the repository owner configures the
 # protected secret-migration environment. Remove after verified migration.
+# This copies credentials only; never remove repository originals before
+# release jobs explicitly use the protected release environment, maintenance
+# documentation is updated, and signing has been validated without publishing.
 on:
   workflow_dispatch:
 
@@ -56,10 +59,12 @@ jobs:
               exit 1
             }
           done
+          destination_names="$(gh secret list --repo og-response/Oryn --env release --json name --jq '.[].name')"
           for name in "${names[@]}"; do
-            gh secret list --repo og-response/Oryn --env release --json name --jq ".[].name" | grep -Fxq "$name" || {
+            grep -Fx "$name" <<< "$destination_names" >/dev/null || {
               echo "Destination secret not listed: $name"
               exit 1
             }
           done
           echo "All nine destination secret names verified. Original secrets were not deleted."
+          echo "Do not remove the originals until protected release jobs and signing have been validated."
