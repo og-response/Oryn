@@ -68,7 +68,7 @@ class Pane {
 }
 
 export class OrynWindow extends EventTarget {
-  constructor(element, disk, { paths, view = 'grid', theme = 'light', details = true }) {
+  constructor(element, disk, { paths, view = 'grid', theme = 'rolynDark', details = true }) {
     super();
     Object.assign(this, { element, disk, details, theme, editing: null, note: '', peeked: null, sheet: null });
     this.recent = [['Изображения', 'Поездка на север', 'Вечерний залив.png'], ['Документы', 'Смета 2026.xlsx'], ['Изображения', 'Лучшее'], ['Загрузки']];
