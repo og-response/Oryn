@@ -275,3 +275,65 @@ fn the_rows_are_as_far_from_each_other_as_the_buttons_in_them() {
         assert_eq!(1200. - tools.right(), edges[1], "{layout:?}");
     }
 }
+
+fn tab_box(stage: &Stage, label: &str) -> Rect {
+    let pick = stage.button(label);
+    let nodes = stage.ui.access_tree();
+    let tabs = stage.node(Role::Group, "Tabs").expect("the tabs").bounds;
+    let close = nodes.iter().find(|n| n.label == format!("Close {label}"));
+    let right = close.map_or(pick.bounds.right() + 12., |n| n.bounds.right() + 4.);
+    let left = pick.bounds.x - 12.;
+    Rect::new(left, tabs.y, right - left, tabs.h)
+}
+
+#[test]
+fn a_tab_is_as_wide_as_its_name_within_limits() {
+    const LONG: &str = "/home/Papers for the move and the repairs";
+    let long = LONG.trim_start_matches("/home/");
+    for theme in [Theme::Light, Theme::Rolyn] {
+        let mut stage = in_theme(theme);
+        for path in ["/home/og", "/home/Photographs", LONG] {
+            stage.disk.push((path, Vec::new()));
+        }
+        stage.window.visit("/home/og");
+        stage.settle();
+        assert_eq!(tab_box(&stage, "og").w, 64., "{theme:?}");
+        for path in ["/home/Photographs", LONG] {
+            stage.key_with("t", COMMAND);
+            stage.window.visit(path);
+            stage.settle();
+        }
+        let widths = |stage: &Stage| ["og", "Photographs", long].map(|t| tab_box(stage, t).w);
+        let [short, middle, widest] = widths(&stage);
+        assert_eq!((short, widest), (84., 150.), "{theme:?}");
+        assert!(short < middle && middle < widest, "{theme:?}: {middle}");
+        for tab in ["og", "Photographs", long] {
+            stage.click(tab);
+            assert_eq!(widths(&stage), [short, middle, widest], "{theme:?}: {tab}");
+        }
+        let nodes = stage.ui.access_tree();
+        let tab = stage.button("og").id;
+        let texts = nodes.iter().filter(|n| n.parent == Some(tab)).count();
+        assert!(texts <= 1, "{theme:?}: the name is read {texts} times");
+    }
+}
+
+#[test]
+fn many_tabs_shrink_and_then_scroll() {
+    let mut stage = in_theme(Theme::Rolyn);
+    for _ in 0..30 {
+        stage.key_with("t", COMMAND);
+    }
+    let tabs = stage.node(Role::Group, "Tabs").expect("the tabs").bounds;
+    assert!(stage.button("New tab").bounds.right() <= 1200.);
+    let mut nodes = stage.ui.access_tree();
+    nodes.retain(|n| n.label.starts_with("Close ") && n.bounds.y < 46.);
+    nodes.sort_by(|a, b| a.bounds.x.total_cmp(&b.bounds.x));
+    assert_eq!(nodes.len(), 31);
+    assert!(
+        nodes[0].bounds.x < tabs.x,
+        "the first ones are scrolled away"
+    );
+    let last = nodes.last().expect("the last tab").bounds;
+    assert!(last.right() <= tabs.right() + 1., "the last one is in view");
+}

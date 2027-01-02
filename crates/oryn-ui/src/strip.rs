@@ -13,7 +13,9 @@ use crate::message::Message;
 const EDGE: f32 = 14.;
 
 pub(crate) const TAB: f32 = 30.;
-const PINNED: f32 = 150.;
+const WIDEST: f32 = 150.;
+const ALONE: f32 = 64.;
+const CLOSABLE: f32 = 84.;
 
 pub(crate) struct Label<'a> {
     text: Cow<'a, str>,
@@ -84,7 +86,6 @@ impl Strip {
                             .child(sidebar.rounded(15.)),
                     )
                     .child(match kit.soft {
-                        // The chosen tab is a capsule itself and lies on the window.
                         true => tabs.gap(2.),
                         false => kit
                             .capsule()
@@ -141,10 +142,10 @@ impl Strip {
     fn tab(&self, list: NodeId, index: usize, label: &Label, on: bool, closes: bool) -> El {
         let Label { text, pinned } = label;
         let (kit, colors) = (&self.kit, &self.kit.colors);
-        let (width, height, radius, fill) = match self.look {
-            Look::Plain => (150., TAB, 8., colors.field),
-            Look::Capsules if kit.soft => (152., CAPSULE, CAPSULE / 2., kit.raised()),
-            Look::Capsules => (146., 28., 14., colors.segment),
+        let (height, radius, fill) = match self.look {
+            Look::Plain => (TAB, 8., colors.field),
+            Look::Capsules if kit.soft => (CAPSULE, CAPSULE / 2., kit.raised()),
+            Look::Capsules => (28., 14., colors.segment),
         };
         let closes = closes && !pinned;
         let name = match pinned {
@@ -161,9 +162,16 @@ impl Strip {
             .h(height)
             .when(*pinned, |el| el.gap(6.).child(kit.icon(Glyph::Pin, 13.)))
             .child(
-                line(&**text)
+                div()
                     .flex_1()
-                    .when(on, |el| el.font_weight(FONT_SEMIBOLD)),
+                    .min_w_0()
+                    .flex_col()
+                    .child(
+                        line(&**text)
+                            .when(!closes, |el| el.text_center())
+                            .when(on, |el| el.font_weight(FONT_SEMIBOLD)),
+                    )
+                    .child(line(&**text).font_weight(FONT_SEMIBOLD).h(0.)),
             );
         let close = kit
             .icon_button(
@@ -177,8 +185,9 @@ impl Strip {
         div()
             .flex_row()
             .items_center()
-            .when(!pinned, |el| el.w(width).min_w(90.))
-            .when(*pinned, |el| el.max_w(PINNED).flex_shrink_0())
+            .min_w(if closes { CLOSABLE } else { ALONE })
+            .max_w(WIDEST)
+            .when(*pinned, |el| el.flex_shrink_0())
             .h(height)
             .pl(12.)
             .pr(if closes { 4. } else { 12. })
