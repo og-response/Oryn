@@ -83,6 +83,7 @@ jobs:
           security unlock-keychain -p "$password" "$keychain"
           security import "$work/cert.p12" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign >/dev/null
           security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
           rm "$work/cert.p12"
           printf '%s\n' 'int main(void) { return 0; }' > "$work/test.c"
           clang "$work/test.c" -o "$work/test"
