@@ -286,7 +286,7 @@ mod tests {
         }
         assert_eq!(read("cmd-x", false), None, "the Windows key");
         assert_eq!(read("ctrl-k ctrl-s", false), None);
-        assert_eq!(read("insert", true), None);
+        assert_eq!(read("printscreen", true), None);
     }
 
     #[test]
