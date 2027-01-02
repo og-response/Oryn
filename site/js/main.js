@@ -1,6 +1,7 @@
 import { Disk } from './files.js';
 import { icon } from './icons.js';
 import { RELEASE, installers, systemOf } from './release.js';
+import { dressKeys } from './keys.js';
 import { Library, SearchDemo } from './search.js';
 import { Sheets, color } from './sheets.js';
 import { THEMES } from './themes.js';
@@ -90,6 +91,7 @@ const run = (sheets) => {
 all('[data-wordmark]').forEach((place) => { place.innerHTML = wordmark(); });
 all('[data-icon]').forEach((place) => { place.innerHTML = icon(place.dataset.icon); });
 fillDownloads();
+dressKeys(document);
 
 const sheets = startSheets();
 const hero = new OrynWindow(find('#hero-window'), new Disk(), { paths: [TRIP] });
@@ -105,5 +107,5 @@ find('#panes-acts').addEventListener('click', ({ target }) => {
 });
 startSearch(sheets);
 startThemes(sheets);
-new ToolShow(find('#tool-list'), find('#show'));
+new ToolShow(find('#tool-groups'), find('#tool-list'), find('#show'), find('#more'));
 if (sheets) run(sheets);

@@ -1,5 +1,7 @@
 import { FOLDER_BACK, LETTERS, MARK, icon } from './icons.js';
 import { ending, kindOf, middle, plural, sizeText, titleOf } from './files.js';
+import { keysOf } from './keys.js';
+import { TAGS, VIEWS, commandsFor, panel } from './panels.js';
 import { paint } from './themes.js';
 
 const PLACES = [
@@ -68,8 +70,9 @@ class Pane {
 export class OrynWindow extends EventTarget {
   constructor(element, disk, { paths, view = 'grid', theme = 'light', details = true }) {
     super();
-    Object.assign(this, { element, disk, details, theme, editing: null, note: '', peeked: null });
-    this.panes = paths.map((path) => new Pane(path, view));
+    Object.assign(this, { element, disk, details, theme, editing: null, note: '', peeked: null, sheet: null });
+    this.recent = [['Изображения', 'Поездка на север', 'Вечерний залив.png'], ['Документы', 'Смета 2026.xlsx'], ['Изображения', 'Лучшее'], ['Загрузки']];
+    this.sides = paths.map((path) => ({ tabs: [new Pane(path, view)], now: 0 }));
     this.active = 0;
     this.dual = paths.length > 1;
     element.classList.add('oryn');
@@ -83,6 +86,10 @@ export class OrynWindow extends EventTarget {
     element.addEventListener('focusout', (event) => event.target.matches('.edit') && this.endEdit(event.target.value));
     this.dress(theme);
     this.draw();
+  }
+
+  get panes() {
+    return this.sides.map(({ tabs, now }) => tabs[now]);
   }
 
   get pane() {
@@ -99,7 +106,7 @@ export class OrynWindow extends EventTarget {
   }
 
   draw() {
-    for (const pane of this.panes) while (pane.path.length && !this.disk.at(pane.path)?.kids) pane.path = pane.path.slice(0, -1);
+    for (const pane of this.sides.flatMap(({ tabs }) => tabs)) while (pane.path.length && !this.disk.at(pane.path)?.kids) pane.path = pane.path.slice(0, -1);
     const shown = this.dual ? this.panes : [this.pane];
     const scrolls = [...this.element.querySelectorAll('.files')].map((files) => files.scrollTop);
     this.element.innerHTML = `
@@ -112,7 +119,11 @@ export class OrynWindow extends EventTarget {
         </div>
         ${this.status()}
       </div>
-      ${this.peeked ? this.peek() : ''}`;
+      ${this.peeked ? this.peek() : ''}${this.sheet ? panel(this, clean) : ''}`;
+    this.element.querySelectorAll('.columns').forEach((files) => { files.scrollLeft = files.scrollWidth; });
+    const [lines, at] = ['.lines', '.line.at'].map((name) => this.element.querySelector(name));
+    if (at) lines.scrollTop = at.offsetTop - lines.offsetTop - lines.clientHeight / 2;
+    if (this.sheet?.kind === 'palette') this.askAgain();
     this.element.querySelectorAll('.files').forEach((files, index) => { files.scrollTop = scrolls[index] ?? 0; });
     const edit = this.element.querySelector('.edit');
     if (edit) {
@@ -122,16 +133,36 @@ export class OrynWindow extends EventTarget {
     }
   }
 
+  askAgain() {
+    const ask = this.element.querySelector('.ask-in');
+    ask.focus({ preventScroll: true });
+    ask.setSelectionRange(ask.value.length, ask.value.length);
+  }
+
   sidebar() {
+    const tags = Object.entries(TAGS).filter(([key]) => this.disk.tagged(key).length);
     const places = PLACES.map(([glyph, label, path], index) => `
       <button class="place" data-place="${index}" data-drop='${JSON.stringify(path)}' ${same(path, this.pane.path) ? 'aria-current="true"' : ''}>
         <span class="tile" style="--tone:${PLACE_TONES[index]}">${icon(glyph)}</span>${label}
       </button>`);
     return `<nav class="side" aria-label="Места в окне Oryn">
       <div class="brand">${wordmark()}</div>
-      ${places[0]}<p>Избранное</p>${places.slice(1).join('')}
-      <div class="foot"><span>${icon('command')}Все команды<kbd>Ctrl+P</kbd></span><span>${icon('settings')}Настройки<kbd>Ctrl+,</kbd></span></div>
+      ${places[0]}${this.sideAct('recent', 'clock', 'Недавнее', '#3fa556')}<p>Избранное</p>${places.slice(1).join('')}
+      <p>Диски</p><button class="place disk" data-place="0"><span class="tile" style="--tone:#6c7080">${icon('archive')}</span><span>Основной диск<i></i><small>Свободно 364 ГБ</small></span></button>
+      ${tags.length ? `<p>Теги</p>${tags.map(([key, [title, tone]]) => `<button class="place" data-act="tagged:${key}"><i class="dot" style="background:${tone}"></i>${title}</button>`).join('')}` : ''}
+      ${this.sideAct('bin', 'trash', 'Корзина', '#6c7080', this.disk.bin.length || '')}
+      <div class="foot"><button class="place" data-act="palette">${icon('command')}Все команды<kbd>${keysOf('Ctrl+P')}</kbd></button><button class="place" data-act="settings">${icon('settings')}Настройки<kbd>${keysOf('Ctrl+,')}</kbd></button></div>
     </nav>`;
+  }
+
+  sideAct(act, glyph, title, tone, count = '') {
+    return `<button class="place ${act}" data-act="${act}"><span class="tile" style="--tone:${tone}">${icon(glyph)}</span>${title}${count && `<kbd>${count}</kbd>`}</button>`;
+  }
+
+  tabs() {
+    const { tabs, now } = this.sides[this.active];
+    return tabs.map((pane, index) => `<span class="tab ${index === now ? '' : 'far'}"><button data-act="turn:${index}">${clean(pane.path.at(-1) ?? 'Домашняя папка')}</button>${
+      tabs.length > 1 ? `<button data-act="shut:${index}" aria-label="Закрыть вкладку">${icon('close')}</button>` : ''}</span>`).join('');
   }
 
   header() {
@@ -143,13 +174,14 @@ export class OrynWindow extends EventTarget {
       <div class="row tabs">
         <button class="quiet" data-act="back" aria-label="Назад" ${before.length ? '' : 'disabled'}>${icon('back')}</button>
         <button class="quiet" data-act="forward" aria-label="Вперёд" ${after.length ? '' : 'disabled'}>${icon('forward')}</button>
-        <span class="tab">${clean(path.at(-1) ?? 'Домашняя папка')}</span>
+        ${this.tabs()}<button class="quiet" data-act="tab" aria-label="Новая вкладка">${icon('plus')}</button>
+        <button class="quiet menu" data-act="palette" aria-label="Все команды">${icon('command')}</button>
       </div>
       <div class="row">
         <div class="path"><div class="crumbs">${crumbs.join('<i>›</i>')}</div>
           <label>${icon('search')}<input class="find" type="search" placeholder="Поиск" aria-label="Поиск в открытой папке" value="${clean(query)}"></label></div>
         <button class="tool" data-act="folder" title="Новая папка">${icon('plus')}<span>Создать</span></button>
-        <button class="tool" data-act="view">${icon(view)}<span>${view === 'grid' ? 'Сетка' : 'Список'}</span></button>
+        <button class="tool" data-act="view">${icon(view)}<span>${VIEWS[view]}</span></button>
         <button class="tool" data-act="dual" aria-pressed="${this.dual}">${icon('panes')}<span>Две панели</span></button>
       </div>
     </div>`;
@@ -161,9 +193,16 @@ export class OrynWindow extends EventTarget {
     const rows = items.map((item) => this.item(pane, item)).join('');
     const empty = pane.query ? 'Ничего не нашлось' : 'Папка пуста. Перетащите файлы сюда';
     const head = pane.view === 'list' && items.length ? '<div class="titles"><span>Имя ↑</span><span>Изменено</span><span>Размер</span></div>' : '';
+    const before = pane.view === 'columns' ? pane.path.map((name, depth) => this.column(pane.path, depth)).join('') : '';
     return `<section class="files ${pane.view} ${this.dual && index === this.active ? 'active' : ''}" data-pane="${index}"
       data-drop='${JSON.stringify(pane.path).replace(/'/g, '&#39;')}' aria-label="Файлы: ${clean(pane.path.at(-1) ?? 'Домашняя папка')}">
-      ${head}<div class="items">${rows || `<p class="empty">${empty}</p>`}</div></section>`;
+      ${head}${before}<div class="items">${rows || `<p class="empty">${empty}</p>`}</div></section>`;
+  }
+
+  column(path, depth) {
+    const here = path.slice(0, depth);
+    return `<div class="column">${this.disk.list(here).map((item) => `<button class="step" ${item.kids ? `data-go="${clean(JSON.stringify([...here, item.name]))}"` : ''} ${item.name === path[depth] ? 'aria-current="true"' : ''}>
+      <span class="symbol">${symbol(item)}</span><span class="name">${clean(item.name)}</span>${item.kids ? '<i>›</i>' : ''}</button>`).join('')}</div>`;
   }
 
   item(pane, item) {
@@ -175,7 +214,7 @@ export class OrynWindow extends EventTarget {
     const drop = item.kids ? `data-drop='${JSON.stringify([...pane.path, item.name]).replace(/'/g, '&#39;')}'` : '';
     const facts = pane.view === 'list' ? `<span>${item.date}</span><span>${item.kids ? '–' : sizeText(item.size)}</span>` : '';
     return `<div class="item ${chosen ? 'chosen' : ''}" data-name="${clean(item.name)}" ${drop} title="${clean(item.name)}">
-      <span class="symbol">${symbol(item)}</span>${label}${facts}</div>`;
+      <span class="symbol">${symbol(item)}</span>${label}${item.tag ? `<i class="dot" style="background:${TAGS[item.tag][1]}"></i>` : ''}${facts}</div>`;
   }
 
   aside() {
@@ -195,12 +234,12 @@ export class OrynWindow extends EventTarget {
     const count = chosen.length
       ? `Выбрано ${chosen.length} из ${items.length}${bytes ? `, ${sizeText(bytes)}` : ''}`
       : `${items.length} ${plural(items.length, 'объект', 'объекта', 'объектов')}`;
-    const undo = this.disk.past.length ? '<button data-act="undo">Отменить <kbd>Ctrl+Z</kbd></button>' : '';
+    const undo = this.disk.past.length ? `<button data-act="undo">Отменить <kbd>${keysOf('Ctrl+Z')}</kbd></button>` : '';
     const acts = chosen.length
       ? `${this.dual ? '<button data-act="copy">Копировать <kbd>F5</kbd></button>' : '<button data-act="peek">Просмотр <kbd>F3</kbd></button>'}
          ${chosen.length === 1 ? '<button data-act="rename">Переименовать <kbd>F2</kbd></button>' : ''}<button data-act="trash">Корзина <kbd>F8</kbd></button>`
       : '';
-    return `<div class="status"><span class="said" role="status">${clean(this.note) || count}</span><i class="bar"></i><span class="acts">${undo}${acts}</span></div>`;
+    return `<div class="status"><span class="said" role="status">${clean(this.note) || count}</span><i class="bar"></i><span class="acts">${undo}${acts}<button class="term" data-act="look:terminal">${icon('terminal')}Терминал</button></span></div>`;
   }
 
   peek() {
@@ -220,13 +259,45 @@ export class OrynWindow extends EventTarget {
     this.hush = setTimeout(() => { this.note = ''; this.draw(); }, 3200);
   }
 
-  act(name) {
+  act(full) {
+    const [name, ...rest] = full.split(':');
+    const more = rest.join(':');
     const { pane } = this;
+    const side = this.sides[this.active];
+    const from = this.sheet;
+    if (!['wear', 'details', 'restore', 'tag'].includes(name) && !(from?.kind === 'settings' && (name === 'dual' || VIEWS[name]))) this.sheet = null;
     const chosen = this.chosenItems();
     const acts = {
       back: () => pane.step('before', 'after'),
       forward: () => pane.step('after', 'before'),
-      view: () => { pane.view = pane.view === 'grid' ? 'list' : 'grid'; },
+      view: () => { pane.view = { grid: 'list', list: 'columns', columns: 'grid' }[pane.view]; },
+      grid: () => { pane.view = 'grid'; },
+      list: () => { pane.view = 'list'; },
+      columns: () => { pane.view = 'columns'; },
+      all: () => { pane.chosen = new Set(pane.items(this.disk).map((item) => item.name)); },
+      tab: () => { side.now = side.tabs.push(new Pane([...pane.path], pane.view)) - 1; },
+      turn: () => { side.now = Number(more); },
+      shut: () => {
+        side.tabs.splice(more, 1);
+        side.now = Math.max(0, side.now - (side.now >= Number(more) ? 1 : 0));
+      },
+      close: () => {},
+      palette: () => { this.sheet = { kind: 'palette', query: '', at: 0 }; },
+      settings: () => { this.sheet = { kind: 'settings' }; },
+      bin: () => { this.sheet = { kind: 'bin' }; },
+      recent: () => { this.sheet = { kind: 'recent' }; },
+      tags: () => { if (chosen.length) this.sheet = { kind: 'tags' }; },
+      tagged: () => { this.sheet = { kind: 'tagged', tag: more }; },
+      look: () => { this.sheet = { kind: 'look', key: more }; },
+      wear: () => this.dress(more),
+      details: () => { this.details = !this.details; },
+      restore: () => this.disk.restore(Number(more)),
+      tag: () => {
+        this.sheet = null;
+        this.disk.tag(pane.path, new Set(pane.chosen), more);
+      },
+      recall: () => this.reveal(this.recent[more]),
+      reveal: () => this.reveal(more.split('/')),
       dual: () => this.toggleDual(),
       folder: () => {
         this.editing = this.disk.makeFolder(pane.path);
@@ -248,15 +319,32 @@ export class OrynWindow extends EventTarget {
     };
     acts[name]();
     this.draw();
-    if (name !== 'rename' && name !== 'folder') this.element.focus({ preventScroll: true });
+    if (name !== 'rename' && name !== 'folder' && name !== 'palette') this.element.focus({ preventScroll: true });
+  }
+
+  reveal(path) {
+    if (this.disk.at(path).kids) this.pane.go(path);
+    else {
+      this.pane.go(path.slice(0, -1));
+      this.pane.chosen = new Set([path.at(-1)]);
+    }
+  }
+
+  remember(path) {
+    if (path.length) this.recent = [path, ...this.recent.filter((old) => !same(old, path))].slice(0, 8);
   }
 
   toggleDual() {
     this.dual = !this.dual;
-    if (this.panes.length < 2) this.panes.push(new Pane(['Изображения', 'Лучшее'], this.pane.view));
+    if (this.sides.length < 2) this.sides.push({ tabs: [new Pane(['Изображения', 'Лучшее'], this.pane.view)], now: 0 });
+    if (!this.dual && this.active) {
+      this.sides.reverse();
+      this.active = 0;
+    }
   }
 
   open(item) {
+    this.remember([...this.pane.path, item.name]);
     if (item.kids) this.pane.go([...this.pane.path, item.name]);
     else this.peeked = item;
     this.draw();
@@ -272,6 +360,11 @@ export class OrynWindow extends EventTarget {
     if (button) {
       if (button.matches('.peek') && target !== button) return;
       this.act(button.dataset.act);
+    } else if (this.sheet) return;
+    else if (target.closest('.step')) {
+      const { go } = target.closest('.step').dataset;
+      if (go) this.pane.go(JSON.parse(go));
+      this.draw();
     } else if (target.closest('.place')) {
       this.pane.go(PLACES[target.closest('.place').dataset.place][2]);
       this.draw();
@@ -304,6 +397,10 @@ export class OrynWindow extends EventTarget {
   }
 
   input({ target }) {
+    if (target.matches('.ask-in')) {
+      Object.assign(this.sheet, { query: target.value, at: 0 });
+      this.draw();
+    }
     if (!target.matches('.find')) return;
     this.pane.query = target.value;
     const { selectionStart } = target;
@@ -327,6 +424,12 @@ export class OrynWindow extends EventTarget {
 
   key(event) {
     const { key, target } = event;
+    if (this.sheet && key === 'Escape') {
+      event.preventDefault();
+      this.act('close');
+      return;
+    }
+    if (target.matches('.ask-in')) { this.steer(event); return; }
     if (target.matches('.edit')) {
       if (key === 'Enter') { target.blur(); this.element.focus({ preventScroll: true }); }
       if (key === 'Escape') { this.editing = null; this.draw(); this.element.focus({ preventScroll: true }); }
@@ -338,7 +441,13 @@ export class OrynWindow extends EventTarget {
     const plain = {
       F2: 'rename', F3: 'peek', F5: 'copy', F7: 'folder', F8: 'trash', Delete: 'trash', Backspace: 'up', Enter: 'open',
     };
-    const name = held && event.code === 'KeyZ' ? 'undo' : this.peeked && ['Escape', 'F3', 'Enter'].includes(key) ? 'unpeek' : !held && plain[key];
+    const heldKeys = { KeyZ: 'undo', KeyP: 'palette', Comma: 'settings', Digit1: 'list', Digit2: 'grid', Digit3: 'columns', Backslash: 'dual' };
+    if (key === 'F9') {
+      event.preventDefault();
+      this.act('look:terminal');
+      return;
+    }
+    const name = held && heldKeys[event.code] ? heldKeys[event.code] : this.peeked && ['Escape', 'F3', 'Enter'].includes(key) ? 'unpeek' : !held && plain[key];
     if (name) {
       event.preventDefault();
       this.act(name);
@@ -352,11 +461,24 @@ export class OrynWindow extends EventTarget {
     } else if (key === 'Escape') this.choose(null, {});
   }
 
+  steer(event) {
+    const found = commandsFor(this, this.sheet.query);
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (step && found.length) {
+      event.preventDefault();
+      this.sheet.at = (this.sheet.at + step + found.length) % found.length;
+      this.draw();
+    } else if (event.key === 'Enter' && found[this.sheet.at]) {
+      event.preventDefault();
+      this.act(found[this.sheet.at][0]);
+    }
+  }
+
   move(key, shiftKey) {
     const { pane } = this;
     const names = pane.items(this.disk).map((item) => item.name);
     const items = [...this.element.querySelectorAll(`[data-pane="${this.active}"] .item`)];
-    const across = pane.view === 'list' ? 1 : Math.max(1, items.filter((item) => item.offsetTop === items[0].offsetTop).length);
+    const across = pane.view !== 'grid' ? 1 : Math.max(1, items.filter((item) => item.offsetTop === items[0].offsetTop).length);
     const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -across, ArrowDown: across }[key];
     const now = names.indexOf(shiftKey ? this.reach ?? pane.anchor : [...pane.chosen].at(-1));
     const next = now < 0 ? 0 : Math.min(names.length - 1, Math.max(0, now + step));
@@ -420,7 +542,7 @@ export class OrynWindow extends EventTarget {
     const finish = () => {
       const made = this.disk.copy(items, path);
       if (moves) {
-        this.disk.remove(from, new Set(items.map(({ name }) => name)));
+        this.disk.remove(from, new Set(items.map(({ name }) => name)), false);
         this.disk.past.pop();
       }
       const other = this.panes.find((pane) => this.dual && same(pane.path, path));

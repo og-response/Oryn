@@ -94,8 +94,17 @@ export const home = () => folder('anna', [
 export class Disk {
   constructor() {
     this.root = home();
+    this.root.bin = [];
     this.past = [];
     this.listeners = new Set();
+  }
+
+  get bin() {
+    return this.root.bin;
+  }
+
+  tagged(tag, folder = this.root, path = []) {
+    return folder.kids.flatMap((kid) => [...(kid.tag === tag ? [[...path, kid.name]] : []), ...(kid.kids ? this.tagged(tag, kid, [...path, kid.name]) : [])]);
   }
 
   at(path) {
@@ -133,10 +142,29 @@ export class Disk {
     }));
   }
 
-  remove(path, names) {
+  remove(path, names, keeps = true) {
     this.change(() => {
       const open = this.at(path);
+      if (keeps) this.bin.unshift(...open.kids.filter((kid) => names.has(kid.name)).map((item) => ({ item, path: [...path] })));
       open.kids = open.kids.filter((kid) => !names.has(kid.name));
+    });
+  }
+
+  restore(index) {
+    return this.change(() => {
+      const [{ item, path }] = this.bin.splice(index, 1);
+      const place = this.at(path)?.kids ? path : [];
+      item.name = this.freeName(place, item.name);
+      this.at(place).kids.push(item);
+      return item.name;
+    });
+  }
+
+  tag(path, names, tag) {
+    this.change(() => {
+      const items = this.at(path).kids.filter((kid) => names.has(kid.name));
+      const all = items.every((item) => item.tag === tag);
+      for (const item of items) item.tag = all ? undefined : tag;
     });
   }
 
