@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Makes the key that signs updates: the public half goes into the source, the private half into
-# the UPDATE_SIGNING_KEY secret of the repository and into the file you name.
+# the UPDATE_SIGNING_KEY secret of the protected release environment and into the file you name.
 #
 #   scripts/new-update-key.sh ~/oryn-update-key.pem
 #
@@ -35,7 +35,7 @@ fi
 
 (umask 077 && openssl genpkey -algorithm ed25519 -out "$KEY")
 if ! $REPLACE; then
-  gh secret set UPDATE_SIGNING_KEY --repo "$REPO" < "$KEY"
+  gh secret set UPDATE_SIGNING_KEY --repo "$REPO" --env release < "$KEY"
 fi
 openssl pkey -in "$KEY" -pubout -out "$PUBLIC_KEY"
 

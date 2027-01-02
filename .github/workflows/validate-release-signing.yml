@@ -1,0 +1,98 @@
+name: Validate protected release signing
+
+# Reserved validation tags never run the production Release workflow.
+on:
+  push:
+    tags:
+      - 'v*-signing-check'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-signing-validation
+  cancel-in-progress: false
+
+jobs:
+  updater:
+    if: github.repository == 'og-response/Oryn' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v') && endsWith(github.ref_name, '-signing-check') && github.actor == 'og-response' && github.triggering_actor == 'og-response'
+    environment: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch the public key of installed releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/last-release-key.sh "$RUNNER_TEMP/last-release-key.pub"
+
+      - name: Sign and verify a non-update test message
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          test -s "$RUNNER_TEMP/last-release-key.pub"
+          test "${UPDATE_PUBLIC_KEY:-}" = "$RUNNER_TEMP/last-release-key.pub"
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          printf '%s\n' 'Oryn protected signing validation; NOT an update manifest.' > "$work/test.txt"
+          scripts/sign-checksums.sh "$work/test.txt"
+          test -s "$work/test.txt.sig"
+          echo "Updater signing verified against the last published release public key."
+
+  apple:
+    if: github.repository == 'og-response/Oryn' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v') && endsWith(github.ref_name, '-signing-check') && github.actor == 'og-response' && github.triggering_actor == 'og-response'
+    environment: release
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - name: Test Developer ID signing and read-only notarization authentication
+        shell: bash
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          set -euo pipefail
+          umask 077
+          for name in MACOS_CERTIFICATE_P12 MACOS_CERTIFICATE_PASSWORD MACOS_SIGNING_IDENTITY APPLE_API_KEY_P8 APPLE_API_KEY_ID APPLE_API_ISSUER; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required signing credential: $name"
+              exit 1
+            fi
+          done
+          work="$(mktemp -d)"
+          keychain="$work/signing.keychain-db"
+          cleanup() {
+            security delete-keychain "$keychain" >/dev/null 2>&1 || true
+            rm -rf "$work"
+          }
+          trap cleanup EXIT
+          password="$(openssl rand -hex 16)"
+          printf '%s' "$MACOS_CERTIFICATE_P12" | base64 --decode > "$work/cert.p12"
+          printf '%s' "$APPLE_API_KEY_P8" > "$work/notary.p8"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$work/cert.p12" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign >/dev/null
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm "$work/cert.p12"
+          printf '%s\n' 'int main(void) { return 0; }' > "$work/test.c"
+          clang "$work/test.c" -o "$work/test"
+          codesign --force --options runtime --timestamp --keychain "$keychain" -s "$MACOS_SIGNING_IDENTITY" "$work/test"
+          codesign --verify --strict "$work/test"
+          echo "Developer ID signing verified on a temporary test executable."
+          # No app, archive or release is sent to Apple: history only checks authentication.
+          if ! xcrun notarytool history --key "$work/notary.p8" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER" >/dev/null 2>&1; then
+            echo "::error::Apple notarization API authentication failed."
+            exit 1
+          fi
+          echo "Apple notarization API authentication verified."
