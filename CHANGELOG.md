@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A tab is as wide as its name now, and never wider than before. A short name no longer leaves a long empty tab.
 
 ### Fixed
+- On Windows without a graphics card, scrolling a folder takes less processor time and memory in the look with islands. The card of the files has square corners there; with a graphics card nothing changes.
 - On macOS the close, minimize and zoom buttons of the window stay in the middle of their row at every interface scale. At 125% they stood too high.
 
 ## [0.2.2] - 2027-01-01

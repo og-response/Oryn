@@ -283,14 +283,16 @@ impl Kit {
     pub fn card(&self, el: El, color: Color) -> El {
         let el = el.border_color(self.edge_color());
         let el = el.when(color != self.colors.window, |el| el.bg(color));
-        el.when(self.is_islands(), |el| {
-            el.rounded(if self.soft {
-                self.menus.card_radius() - 4.
-            } else {
-                ISLAND
-            })
-            .border(1.)
-        })
+        el.when(self.is_islands(), |el| el.rounded(self.corner()).border(1.))
+    }
+
+    /// The corner radius of a card.
+    pub fn corner(&self) -> f32 {
+        match (self.is_islands(), self.soft) {
+            (false, _) => 0.,
+            (true, true) => self.menus.card_radius() - 4.,
+            (true, false) => ISLAND,
+        }
     }
 
     pub fn veil(&self, space: f32) -> El {
