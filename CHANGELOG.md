@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - A tab is as wide as its name now, and never wider than before. A short name no longer leaves a long empty tab.
 
+### Fixed
+- On macOS the close, minimize and zoom buttons of the window stay in the middle of their row at every interface scale. At 125% they stood too high.
+
 ## [0.2.2] - 2027-01-01
 
 Oryn has a new look to try: two themes after the finance app Rolyn, one light and one dark. After the update Oryn asks once whether you want it. Thanks to @rici4kubicek for the fix of the tabs of servers.
