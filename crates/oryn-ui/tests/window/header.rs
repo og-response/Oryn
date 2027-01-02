@@ -327,7 +327,7 @@ fn many_tabs_shrink_and_then_scroll() {
     let tabs = stage.node(Role::Group, "Tabs").expect("the tabs").bounds;
     assert!(stage.button("New tab").bounds.right() <= 1200.);
     let mut nodes = stage.ui.access_tree();
-    nodes.retain(|n| n.label.starts_with("Close ") && n.bounds.y < 46.);
+    nodes.retain(|n| n.label == "Close home");
     nodes.sort_by(|a, b| a.bounds.x.total_cmp(&b.bounds.x));
     assert_eq!(nodes.len(), 31);
     assert!(
