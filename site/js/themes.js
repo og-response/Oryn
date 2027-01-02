@@ -7,7 +7,7 @@ const NIGHT = {
 
 export const THEMES = {
   rolynDark: {
-    ...BLUE_AT_NIGHT, name: 'Rolyn, тёмная', soft: true, dark: true, window: '#0b0b0d', card: '#18181b',
+    ...BLUE_AT_NIGHT, name: 'Rolyn, dark', soft: true, dark: true, window: '#0b0b0d', card: '#18181b',
     line: '#00000000', text: '#f5f5f7', muted: '#a5a6b0', dim: '#a5a6b0', hover: '#ffffff0a', field: '#2a2a2f',
     from: '#3b82ff', to: '#6a9eff',
   },
@@ -16,23 +16,23 @@ export const THEMES = {
     muted: '#5b5d68', dim: '#5b5d68', hover: '#0a0a0c0a', field: '#e4e4ea', from: '#0a5bff', to: '#6a9eff',
   },
   light: {
-    ...BLUE, name: 'Светлая', window: '#e9ebf1', card: '#ffffff', line: '#1418281a', text: '#17181d',
+    ...BLUE, name: 'Light', window: '#e9ebf1', card: '#ffffff', line: '#1418281a', text: '#17181d',
     muted: '#525666', dim: '#5a5e6e', hover: '#1418280f', field: '#dcdfe8', from: '#0a5bff', to: '#6a1fff',
   },
-  dark: { ...NIGHT, name: 'Тёмная' },
-  space: { ...NIGHT, name: 'Космос', window: '#000000', card: '#0c0c0e', field: '#1a1a1e' },
+  dark: { ...NIGHT, name: 'Dark' },
+  space: { ...NIGHT, name: 'Space', window: '#000000', card: '#0c0c0e', field: '#1a1a1e' },
   currant: {
-    name: 'Смородина', dark: true, window: '#190d14', card: '#25151e', line: '#ffffff12', text: '#f7eaf0',
+    name: 'Currant', dark: true, window: '#190d14', card: '#25151e', line: '#ffffff12', text: '#f7eaf0',
     muted: '#cdb0be', dim: '#ad8d9c', hover: '#ffffff0f', field: '#372230', accent: '#ff8fb3', fill: '#c2316b',
     selected: '#ff8fb33d', from: '#ff7fa8', to: '#b455e0', back: '#c93a72', front: '#ff86ae',
   },
   sand: {
-    name: 'Песок', window: '#efe6d8', card: '#fbf6ec', line: '#4a351414', text: '#2e2418', muted: '#65553f',
+    name: 'Sand', window: '#efe6d8', card: '#fbf6ec', line: '#4a351414', text: '#2e2418', muted: '#65553f',
     dim: '#6b5a42', hover: '#4a35140f', field: '#e3d7c3', accent: '#9a4a12', fill: '#a94e08',
     selected: '#c9691f2b', from: '#d9701a', to: '#a8321e', back: '#c46a1d', front: '#eda557',
   },
   mint: {
-    name: 'Мята', window: '#dcebe4', card: '#f7fcf9', line: '#0f3d2a12', text: '#10261d', muted: '#3e5c4f',
+    name: 'Mint', window: '#dcebe4', card: '#f7fcf9', line: '#0f3d2a12', text: '#10261d', muted: '#3e5c4f',
     dim: '#446355', hover: '#0f3d2a0f', field: '#cbe0d6', accent: '#0b6b4b', fill: '#0e7a56',
     selected: '#12a07040', from: '#0e8f66', to: '#1c6fb0', back: '#138a63', front: '#4cc79b',
   },

@@ -1,27 +1,27 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Oryn, файловый менеджер</title>
-<meta name="claude:search" content="Страница файлового менеджера Oryn на русском. Здесь можно потрогать копию его окна: перетащить файлы между двумя панелями, поискать среди 60 000 придуманных файлов и примерить темы. Синий и чёрный фон, вокруг летят листы бумаги и в конце складываются в букву O. Сайт программы, лендинг.">
-<meta name="description" content="Oryn: файловый менеджер для macOS, Windows и Linux. Две панели, быстрый поиск, терминал и Git. Бесплатно, с открытым кодом.">
+<title>Oryn, a file manager</title>
+<meta name="claude:search" content="The page of the Oryn file manager, in English. Try a copy of its window: drag files between two panes, search 60,000 made-up files and try on the themes. Blue and black ground, sheets of paper fly around and form the letter O at the end. Product site, landing page.">
+<meta name="description" content="Oryn is a file manager for macOS, Windows and Linux. Two panes, fast search, a terminal and Git. Free and open source.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#1a35f0">
 <link rel="icon" href="img/icon.png">
-<link rel="preload" href="fonts/unbounded-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/site.css">
 <link rel="stylesheet" href="css/window.css">
 </head>
 <body>
 <svg width="0" height="0" class="defs" aria-hidden="true"><defs><linearGradient id="mark" x1="0" y1="0" x2="0.35" y2="1"><stop offset="0.1" stop-color="var(--from, #0a5bff)"/><stop offset="0.9" stop-color="var(--to, #6a1fff)"/></linearGradient></defs></svg>
-<a class="skip" href="#main">К содержанию</a>
+<a class="skip" href="#main">Skip to content</a>
 <canvas id="back" aria-hidden="true"></canvas>
 <canvas id="front" aria-hidden="true"></canvas>
 
 <header class="top">
-  <a href="#main" class="logo" data-wordmark aria-label="Oryn, в начало"></a>
-  <nav aria-label="Разделы">
-    <a href="#panes">Две панели</a><a href="#search">Поиск</a><a href="#themes">Темы</a><a href="#tools">Функции</a>
+  <a href="#main" class="logo" data-wordmark aria-label="Oryn, to the top"></a>
+  <nav aria-label="Sections">
+    <a href="#panes">Two panes</a><a href="#search">Search</a><a href="#themes">Themes</a><a href="#tools">Features</a>
     <a href="https://github.com/og-response/Oryn">GitHub</a>
   </nav>
 </header>
@@ -30,34 +30,34 @@
   <section class="hero">
     <div class="in">
       <div class="intro">
-        <h1>Файловый менеджер для macOS, Windows и Linux</h1>
+        <h1>A file manager for macOS, Windows and Linux</h1>
         <div>
-          <p>Две панели, поиск по всем папкам, терминал и Git в одном окне. Написан на Rust и рисует себя сам, без браузера внутри.</p>
-          <a class="get" data-download href="https://github.com/og-response/Oryn/releases/latest"><i data-icon="downloads"></i><span>Скачать Oryn</span></a>
+          <p>Two panes, search across all folders, a terminal and Git in one window. Written in Rust, and it draws itself: no browser inside.</p>
+          <a class="get" data-download href="https://github.com/og-response/Oryn/releases/latest"><i data-icon="downloads"></i><span>Download Oryn</span></a>
           <small data-facts></small>
         </div>
       </div>
-      <div class="window" id="hero-window" role="group" aria-label="Окно Oryn, которое можно попробовать"></div>
-      <p class="hint">Это окно работает. <span class="mouse">Откройте папку, перетащите в неё файл, нажмите <kbd>F3</kbd> на картинке или откройте все команды: <kbd>Ctrl+P</kbd>.</span><span class="touch">Коснитесь картинки дважды или подержите её и перенесите в папку.</span></p>
+      <div class="window" id="hero-window" role="group" aria-label="An Oryn window you can try"></div>
+      <p class="hint">This window works. <span class="mouse">Open a folder, drag a file into it, press <kbd>F3</kbd> on a picture, or open all commands with <kbd>Ctrl+P</kbd>.</span><span class="touch">Tap a picture twice, or hold it and drag it into a folder.</span></p>
     </div>
   </section>
 
   <section class="panes" id="panes">
     <div class="in">
       <div class="say">
-        <h2>Две папки рядом</h2>
-        <p>Перетащите снимки в правую панель, и они скопируются.<span class="mouse"> С клавишей <kbd>Shift</kbd> переместятся.</span> Любой шаг можно отменить.</p>
+        <h2>Two folders side by side</h2>
+        <p>Drag pictures to the right pane and they are copied.<span class="mouse"> Hold <kbd>Shift</kbd> to move them.</span> Every step can be undone.</p>
       </div>
-      <div class="window" id="panes-window" role="group" aria-label="Окно Oryn с двумя панелями"></div>
+      <div class="window" id="panes-window" role="group" aria-label="An Oryn window with two panes"></div>
       <div class="chips" id="panes-acts">
-        <button data-do="copy">Скопировать выбранное <kbd>F5</kbd></button>
-        <button data-do="folder">Новая папка <kbd>F7</kbd></button>
-        <button data-do="undo">Отменить <kbd>Ctrl+Z</kbd></button>
+        <button data-do="copy">Copy the selection <kbd>F5</kbd></button>
+        <button data-do="folder">New folder <kbd>F7</kbd></button>
+        <button data-do="undo">Undo <kbd>Ctrl+Z</kbd></button>
       </div>
       <ul class="facts">
-        <li><b>Копирование не мешает</b>Пока копируется большая папка, остальные файлы можно переименовывать, удалять и переносить.</li>
-        <li><b>Ничего не пропадёт молча</b>Перед заменой Oryn спросит, а заменённый файл отправит в Корзину.</li>
-        <li><b>Копии можно проверить</b>Oryn перечитает каждую копию и сравнит её с оригиналом. Это включается в настройках.</li>
+        <li><b>Copying stays out of your way</b>While a large folder is being copied, you can rename, delete and move everything else.</li>
+        <li><b>Nothing disappears silently</b>Oryn asks before it replaces a file, and the replaced one goes to the Trash.</li>
+        <li><b>Copies can be verified</b>Oryn reads every copy again and compares it with the original. You turn this on in Settings.</li>
       </ul>
     </div>
   </section>
@@ -65,44 +65,44 @@
   <section class="search" id="search">
     <div class="in">
       <div class="say">
-        <h2>Поиск по всем папкам сразу</h2>
-        <p>По части имени, по образцу, по тексту внутри, размеру и дате. Каждый лист вокруг окна стоит за 27 файлов: чем больше нашлось, тем больше загорится.</p>
+        <h2>Search every folder at once</h2>
+        <p>By part of a name, pattern, text inside, size and date. Each sheet around the window stands for 27 files: the more are found, the more light up.</p>
       </div>
-      <div class="window" id="search-window" role="group" aria-label="Поиск, который можно попробовать"></div>
+      <div class="window" id="search-window" role="group" aria-label="A search you can try"></div>
       <div class="chips" id="queries">
-        <button data-query="смета кедр">смета кедр</button><button data-query="*.pdf">*.pdf</button><button data-query="img_2024*">img_2024*</button><button data-query="lamp">lamp</button>
+        <button data-query="budget cedar">budget cedar</button><button data-query="*.pdf">*.pdf</button><button data-query="img_2024*">img_2024*</button><button data-query="lamp">lamp</button>
       </div>
       <dl class="speed">
-        <div><dt>0,03 с</dt><dd>поиск по имени среди 180 000 файлов</dd></div>
-        <div><dt>0,23 с</dt><dd>поиск слов в 424 МБ текстов</dd></div>
+        <div><dt>0.03 s</dt><dd>to search 180,000 files by name</dd></div>
+        <div><dt>0.23 s</dt><dd>to search 424 MB of text for words</dd></div>
       </dl>
-      <p class="note">Замеры версии 0.2.0 на Linux. На другом компьютере и диске время будет другим.</p>
+      <p class="note">Measured with version 0.2.0 on Linux. Times differ with the computer and the disk.</p>
     </div>
   </section>
 
   <section class="themes" id="themes">
     <div class="in">
       <div class="say">
-        <h2>Восемь тем</h2>
-        <p>Примерьте любую: окно и страница перекрасятся вместе. В программе к ним добавляются свой цвет, картинка или стекло на фоне.</p>
+        <h2>Eight themes</h2>
+        <p>Try any of them: the window and the page change together. In the app you can add your own colour, and a picture or glass behind it.</p>
       </div>
       <div class="chips swatches" id="swatches"></div>
-      <div class="window" id="theme-window" role="group" aria-label="Окно Oryn в выбранной теме"></div>
+      <div class="window" id="theme-window" role="group" aria-label="An Oryn window in the chosen theme"></div>
     </div>
   </section>
 
   <section class="tools" id="tools">
     <div class="in">
       <div class="say">
-        <h2>Всё, что умеет Oryn</h2>
-        <p>Все команды открываются с клавиши <kbd>Ctrl+P</kbd>. Сочетания можно поменять, а свои программы добавить рядом.</p>
+        <h2>Everything Oryn can do</h2>
+        <p><kbd>Ctrl+P</kbd> opens all commands. Shortcuts can be changed, and your own programs added beside them.</p>
       </div>
-      <div id="tool-groups" role="tablist" aria-label="Разделы"></div>
+      <div id="tool-groups" role="tablist" aria-label="Groups"></div>
       <div class="bench">
-        <div id="tool-list" role="tablist" aria-label="Инструменты" aria-orientation="vertical"></div>
+        <div id="tool-list" role="tablist" aria-label="Features" aria-orientation="vertical"></div>
         <div id="show" role="tabpanel"></div>
       </div>
-      <p class="note">Настоящие окна Oryn 0.2.2, почти все сняты на Mac. Файлы на них придуманы.</p>
+      <p class="note">Real windows of Oryn 0.2.2, taken on Linux. The files in them are made up.</p>
       <div id="more"></div>
     </div>
   </section>
@@ -112,22 +112,22 @@
       <div id="ring">
         <div>
           <h2>Oryn</h2>
-          <a class="get" data-download href="https://github.com/og-response/Oryn/releases/latest"><i data-icon="downloads"></i><span>Скачать Oryn</span></a>
+          <a class="get" data-download href="https://github.com/og-response/Oryn/releases/latest"><i data-icon="downloads"></i><span>Download Oryn</span></a>
           <small data-facts></small>
         </div>
       </div>
       <ul id="files"></ul>
-      <p class="note">Сборка для macOS подписана и проверена Apple. Сборка для Windows пока без подписи, поэтому SmartScreen может предупредить при первом запуске. Oryn говорит по-русски, по-английски и по-чешски.</p>
+      <p class="note">The macOS build is signed and notarised by Apple. The Windows build is not signed yet, so SmartScreen may warn you the first time. Oryn speaks English, Russian and Czech.</p>
     </div>
   </section>
 </main>
 
 <footer>
-  <a href="https://github.com/og-response/Oryn/blob/main/docs/FEATURES.md">Возможности</a>
-  <a href="https://github.com/og-response/Oryn/blob/main/docs/SHORTCUTS.md">Сочетания клавиш</a>
-  <a href="https://github.com/og-response/Oryn/blob/main/CHANGELOG.md">Что нового</a>
-  <a href="https://github.com/og-response/Oryn/issues">Сообщить об ошибке</a>
-  <a href="https://github.com/og-response/Oryn/blob/main/LICENSE">Лицензия AGPL-3.0</a>
+  <a href="https://github.com/og-response/Oryn/blob/main/docs/FEATURES.md">Features</a>
+  <a href="https://github.com/og-response/Oryn/blob/main/docs/SHORTCUTS.md">Keyboard shortcuts</a>
+  <a href="https://github.com/og-response/Oryn/blob/main/CHANGELOG.md">What’s new</a>
+  <a href="https://github.com/og-response/Oryn/issues">Report a bug</a>
+  <a href="https://github.com/og-response/Oryn/blob/main/LICENSE">AGPL-3.0 licence</a>
 </footer>
 <script type="module" src="js/main.js"></script>
 </body>

@@ -10,9 +10,9 @@ import { OrynWindow, wordmark } from './window.js';
 
 const find = (selector) => document.querySelector(selector);
 const all = (selector) => [...document.querySelectorAll(selector)];
-const TRIP = ['Изображения', 'Поездка на север'];
+const TRIP = ['Pictures', 'Trip north'];
 const FIRST = 'rolynDark';
-const BEST = ['Изображения', 'Лучшее'];
+const BEST = ['Pictures', 'Best'];
 
 const startSheets = () => {
   try {
@@ -33,9 +33,9 @@ const fillDownloads = () => {
   const main = installers.find((file) => file.system === system && file.main);
   for (const link of all('[data-download]')) {
     link.href = main.url;
-    link.querySelector('span').textContent = `Скачать для ${main.title}`;
+    link.querySelector('span').textContent = `Download for ${main.title}`;
   }
-  for (const line of all('[data-facts]')) line.textContent = `Версия ${RELEASE.version}, ${main.size}. Бесплатно, с открытым кодом`;
+  for (const line of all('[data-facts]')) line.textContent = `Version ${RELEASE.version}, ${main.size}. Free and open source`;
   find('#files').innerHTML = ['macos', 'windows', 'linux'].map((key) => {
     const files = installers.filter((file) => file.system === key);
     return `<li><h3>${files[0].title}</h3><p>${files[0].needs}</p>${files.map((file) => `<a href="${file.url}">${file.label}<span>${file.size}</span></a>`).join('')}</li>`;
@@ -45,7 +45,7 @@ const fillDownloads = () => {
 const startThemes = (sheets) => {
   const section = find('#themes');
   const demo = new OrynWindow(find('#theme-window'), new Disk(), { paths: [TRIP], theme: FIRST });
-  demo.pane.chosen = new Set(['Красные скалы.png']);
+  demo.pane.chosen = new Set(['Red rocks.png']);
   const row = find('#swatches');
   const wear = (key) => {
     const theme = THEMES[key];
@@ -66,7 +66,7 @@ const startSearch = (sheets) => {
   const library = new Library();
   const demo = new SearchDemo(find('#search-window'), library, (found) => sheets?.light(found, library.files.length));
   find('#queries').addEventListener('click', ({ target }) => target.closest('button') && demo.ask(target.closest('button').dataset.query));
-  demo.ask('маяк');
+  demo.ask('lighthouse');
 };
 
 const run = (sheets) => {
@@ -96,10 +96,10 @@ dressKeys(document);
 
 const sheets = startSheets();
 const hero = new OrynWindow(find('#hero-window'), new Disk(), { paths: [TRIP], theme: FIRST });
-hero.pane.chosen = new Set(['Вечерний залив.png']);
+hero.pane.chosen = new Set(['Evening bay.png']);
 hero.draw();
 const panes = new OrynWindow(find('#panes-window'), new Disk(), { paths: [TRIP, BEST], theme: 'rolyn' });
-panes.pane.chosen = new Set(['Вечерний залив.png', 'Красные скалы.png']);
+panes.pane.chosen = new Set(['Evening bay.png', 'Red rocks.png']);
 panes.draw();
 for (const demo of [hero, panes]) demo.addEventListener('transfer', () => sheets?.burst());
 find('#panes-acts').addEventListener('click', ({ target }) => {
