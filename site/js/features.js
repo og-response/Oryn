@@ -1,49 +1,49 @@
 export const GROUPS = [
-  ['Смотреть', [
-    ['details', 'Сетка и сведения', 'Ctrl+2', 'Миниатюры крупно, а рядом содержимое файла, размер и даты.'],
-    ['list', 'Список', 'Ctrl+1', 'Имя, дата, размер. Столбцы выбираются, есть ширина картинок и длина видео.'],
-    ['columns', 'Колонки', 'Ctrl+3', 'Весь путь к файлу виден сразу, папка за папкой.'],
-    ['panes', 'Две панели', 'Ctrl+\\', 'У каждой свои вкладки, история, сортировка и вид.'],
-    ['quick', 'Быстрый просмотр', 'F3', 'PDF, документы, таблицы, код, картинки и звук, не открывая файл. Тексты можно править на месте.'],
-    ['flat', 'Файлы всех вложенных папок', '', 'Одним списком, у каждого файла подписана его папка.'],
-    ['view', 'Вид папки', '', 'Размер значков, сортировка, кнопки типов. Для всех папок или только для этой.'],
+  ['Look', [
+    ['details', 'Grid and details', 'Ctrl+2', 'Large thumbnails, with the contents, size and dates of a file beside them.'],
+    ['list', 'List', 'Ctrl+1', 'Name, date, size. Choose the columns, down to the width of pictures and the length of videos.'],
+    ['columns', 'Columns', 'Ctrl+3', 'The whole way to a file at a glance, folder by folder.'],
+    ['panes', 'Two panes', 'Ctrl+\\', 'Each with its own tabs, history, sorting and view.'],
+    ['quick', 'Quick View', 'F3', 'PDFs, documents, tables, code, pictures and sound without opening the file. Texts can be edited right there.'],
+    ['flat', 'Files of all folders below', '', 'In one list, each file with the name of its folder.'],
+    ['view', 'View of a folder', '', 'Icon size, sorting, buttons for file types. For every folder or just this one.'],
   ]],
-  ['Находить', [
-    ['commands', 'Все команды', 'Ctrl+P', 'Одна строка для команд, папок и путей.'],
-    ['find', 'Поиск во вложенных папках', '', 'По имени, тексту внутри, размеру и дате. Поиск можно сохранить в боковую панель.'],
-    ['tags', 'Цветные теги', '', 'Остаются на файле, когда Oryn его переименует или перенесёт.'],
-    ['dups', 'Дубликаты', 'Ctrl+Shift+U', 'Сравнивает файлы целиком. Один из каждой группы всегда остаётся.'],
-    ['space', 'Место на диске', 'Ctrl+Shift+S', 'Показывает, какие папки и файлы занимают больше всего.'],
+  ['Find', [
+    ['commands', 'All commands', 'Ctrl+P', 'One line for commands, folders and paths.'],
+    ['find', 'Search in folders below', '', 'By name, text inside, size and date. A search can be saved to the sidebar.'],
+    ['tags', 'Colour tags', '', 'They stay on a file when Oryn renames or moves it.'],
+    ['dups', 'Duplicates', 'Ctrl+Shift+U', 'Compares whole files. One of every group always stays.'],
+    ['space', 'Disk space', 'Ctrl+Shift+S', 'Shows which folders and files take the most room.'],
   ]],
-  ['Менять', [
-    ['rename', 'Переименование', 'F2', 'Много файлов сразу. Новые имена видны до того, как они изменятся.'],
-    ['compare', 'Сравнение папок', 'Ctrl+Shift+D', 'Находит различия и копирует в нужную сторону.'],
-    ['replace', 'Замена текста', 'Ctrl+Shift+H', 'Во многих файлах сразу. Каждое место видно до и после.'],
-    ['resize', 'Размер и формат картинок', '', 'PNG, JPEG и WebP. Место съёмки и данные камеры убираются.'],
-    ['shelf', 'Полка', 'Ctrl+Shift+E', 'Соберите файлы из разных папок и перенесите их вместе.'],
-    ['split', 'Разделить на части', '', 'Большой файл по кускам, с контрольной суммой, и обратно в один.'],
+  ['Change', [
+    ['rename', 'Rename', 'F2', 'Many files at once. You see the new names before anything changes.'],
+    ['compare', 'Compare folders', 'Ctrl+Shift+D', 'Finds what differs and copies it the way you choose.'],
+    ['replace', 'Replace text', 'Ctrl+Shift+H', 'In many files at once. Every place is shown before and after.'],
+    ['resize', 'Resize and convert pictures', '', 'PNG, JPEG and WebP. The place and camera data are taken out.'],
+    ['shelf', 'Shelf', 'Ctrl+Shift+E', 'Collect files from different folders and move them together.'],
+    ['split', 'Split into parts', '', 'A large file in pieces, with a checksum, and back into one.'],
   ]],
-  ['Архивы и защита', [
-    ['zip', 'Архивы', 'Enter', 'ZIP, 7z и TAR открываются как обычные папки.'],
-    ['zipkey', 'ZIP с паролем', '', 'AES-256. Старые ZIP с паролем тоже открываются.'],
-    ['encrypt', 'Шифрование', '', 'Формат age, с парольной фразой или ключом. Исходный файл остаётся.'],
-    ['sums', 'Контрольные суммы', 'Ctrl+Shift+K', 'SHA-256, SHA-512 и BLAKE3. Вставленная сумма сравнится сама.'],
+  ['Archives and safety', [
+    ['zip', 'Archives', 'Enter', 'ZIP, 7z and TAR open like ordinary folders.'],
+    ['zipkey', 'ZIP with a password', '', 'AES-256. Old ZIPs with a password open too.'],
+    ['encrypt', 'Encryption', '', 'In the age format, with a passphrase or a key. The original file stays.'],
+    ['sums', 'Checksums', 'Ctrl+Shift+K', 'SHA-256, SHA-512 and BLAKE3. Paste a checksum and it is compared.'],
   ]],
-  ['Для кода', [
-    ['git', 'Git', 'Ctrl+Shift+G', 'Что изменилось, построчно. Коммит, ветки, получить и отправить.'],
-    ['history', 'История файла', 'Ctrl+Shift+L', 'Все коммиты файла и кто писал каждую строку.'],
-    ['terminal', 'Терминал', 'F9', 'Открывается под файлами и сам переходит в папку, которая открыта.'],
+  ['Code', [
+    ['git', 'Git', 'Ctrl+Shift+G', 'What changed, line by line. Commit, branches, pull and push.'],
+    ['history', 'History of a file', 'Ctrl+Shift+L', 'Every commit of the file, and who wrote each line.'],
+    ['terminal', 'Terminal', 'F9', 'Opens under the files and follows the folder you are in.'],
   ]],
-  ['Под себя', [
-    ['settings', 'Оформление', 'Ctrl+,', 'Тема, цвет, фон, размер и язык меняются сразу.'],
-    ['keys', 'Сочетания клавиш', '', 'Любое можно поменять. Свои программы добавляются рядом.'],
+  ['Make it yours', [
+    ['settings', 'Appearance', 'Ctrl+,', 'Theme, colour, background, size and language change at once.'],
+    ['keys', 'Keyboard shortcuts', '', 'Change any of them. Add your own programs beside them.'],
   ]],
 ];
 
 export const SHOTS = Object.fromEntries(GROUPS.flatMap(([, shots]) => shots.map((shot) => [shot[0], shot])));
 
 export const MORE = [
-  ['Окно', ['Вкладки, которые можно закрепить', 'Закрытая вкладка возвращается', 'Недавние файлы и папки', 'Избранное в боковой панели', 'Диски и свободное место', 'Фон из стекла, свечения или вашей картинки']],
-  ['Файлы', ['Отмена и повтор действий', 'Корзина с возвратом на место', 'Копирование с паузой, проверкой и ограничением скорости', 'Выбор по шаблону, например *.png', 'Новый файл, копия рядом, папка из выбранного', 'Вставка текста и картинок файлом', 'Копирование пути в разных видах', 'Изменение даты', 'Поиск пустых папок', 'Скрытые файлы']],
-  ['Вокруг', ['Папки на серверах SFTP и FTP, пока только просмотр', 'Перетаскивание в другие программы и обратно', 'Открыть в другой программе', 'Ссылки на файлы и папки', 'Обновление прямо из окна', 'Русский, английский и чешский']],
+  ['Window', ['Tabs that can be pinned', 'A closed tab comes back', 'Recent files and folders', 'Favourites in the sidebar', 'Disks and their free space', 'A background of glass, glow or your own picture']],
+  ['Files', ['Undo and redo', 'A Trash that puts things back', 'Copying with pause, verification and a speed limit', 'Selecting by pattern, such as *.png', 'New file, duplicate, folder from the selection', 'Pasting text and pictures as files', 'Copying a path in several forms', 'Changing the date', 'Finding empty folders', 'Hidden files']],
+  ['Around it', ['Folders on SFTP and FTP servers, read-only for now', 'Dragging to other programs and back', 'Opening in another program', 'Links to files and folders', 'Updates right from the window', 'English, Russian and Czech']],
 ];

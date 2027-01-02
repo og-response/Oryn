@@ -1,7 +1,5 @@
 @font-face { font-family: Unbounded; src: url(../fonts/unbounded-latin.woff2) format("woff2"); font-weight: 200 900; font-display: swap; }
-@font-face { font-family: Unbounded; src: url(../fonts/unbounded-cyrillic.woff2) format("woff2"); font-weight: 200 900; font-display: swap; unicode-range: U+301, U+400-45F, U+490-491, U+4B0-4B1, U+2116; }
 @font-face { font-family: Onest; src: url(../fonts/onest-latin.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
-@font-face { font-family: Onest; src: url(../fonts/onest-cyrillic.woff2) format("woff2"); font-weight: 100 900; font-display: swap; unicode-range: U+301, U+400-45F, U+490-491, U+4B0-4B1, U+2116; }
 
 :root {
   color-scheme: only light;
@@ -85,7 +83,7 @@ main > section { padding: clamp(90px, 12vw, 170px) var(--gutter); }
 #tool-list button:hover { background: #d7dcf3; }
 #tool-list button[aria-selected="true"] { background: var(--blue); color: #fff; }
 #tool-list button[aria-selected="true"] span { display: block; }
-#show { aspect-ratio: 1456 / 838; border-radius: 14px; overflow: hidden; background: #0b0e1c; box-shadow: 0 30px 70px -20px #1a257d66, 0 0 0 1px #1a257d1f; }
+#show { aspect-ratio: 1920 / 1105; border-radius: 14px; overflow: hidden; background: #0b0e1c; box-shadow: 0 30px 70px -20px #1a257d66, 0 0 0 1px #1a257d1f; }
 #tool-groups { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 28px; }
 #tool-groups button { min-height: 44px; padding: 0 18px; border-radius: 22px; background: #d5dbf5; font-weight: 600; font-size: 16px; }
 #tool-groups button:hover { background: #c6cef1; }

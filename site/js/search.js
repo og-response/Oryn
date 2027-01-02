@@ -4,10 +4,10 @@ import { paint } from './themes.js';
 
 const SIZE = 60000;
 const SHOWN = 60;
-const TOPICS = ['отчёт', 'договор', 'смета', 'счёт', 'презентация', 'письмо', 'заметки', 'план', 'протокол', 'каталог', 'макет', 'чертёж'];
-const WHO = ['Северный порт', 'Маяк', 'Лебедева', 'Типография', 'Мастерская', 'Ласточка', 'Кедр', 'Орбита', 'Гончарная', 'Причал'];
+const TOPICS = ['report', 'contract', 'budget', 'invoice', 'slides', 'letter', 'notes', 'plan', 'minutes', 'catalogue', 'mock-up', 'drawing'];
+const WHO = ['North harbour', 'Lighthouse', 'Lane', 'Print shop', 'Workshop', 'Swallow', 'Cedar', 'Orbit', 'Pottery', 'Pier'];
 const CODE = ['lamp', 'fog', 'harbour', 'tide', 'signal', 'engine', 'route', 'cache', 'worker', 'parser'];
-const PLACES = ['Документы', 'Загрузки', 'Изображения', 'Проекты', 'Архив', 'Музыка'];
+const PLACES = ['Documents', 'Downloads', 'Pictures', 'Projects', 'Archive', 'Music'];
 
 const random = (seed) => () => {
   seed = (seed + 0x6d2b79f5) | 0;
@@ -26,7 +26,7 @@ export class Library {
       () => [`IMG_${2019 + Math.floor(next() * 8)}${two(12)}${two(28)}_${two(99)}${two(99)}.jpg`, 9e6],
       () => [`${pick(CODE)}_${pick(CODE)}.${pick(['rs', 'js', 'toml', 'json'])}`, 6e4],
       () => [`${pick(WHO)} ${two(40)}.${pick(['mp3', 'mp4', 'flac'])}`, 2e8],
-      () => [`архив ${pick(WHO)} ${2019 + Math.floor(next() * 8)}-${two(12)}.${pick(['zip', '7z'])}`, 6e8],
+      () => [`archive ${pick(WHO)} ${2019 + Math.floor(next() * 8)}-${two(12)}.${pick(['zip', '7z'])}`, 6e8],
     ];
     this.files = Array.from({ length: SIZE }, () => {
       const [name, most] = pick(makers)();
@@ -67,8 +67,8 @@ export class SearchDemo {
     paint(element, 'rolynDark');
     element.innerHTML = `
       <div class="body">
-        <label class="ask">${icon('search')}<input id="ask" type="search" autocomplete="off" spellcheck="false" aria-label="Искать среди придуманных файлов" placeholder="Часть имени или образец, например *.pdf"></label>
-        <div class="cards"><section class="files list" aria-label="Найденные файлы"><div class="titles"><span>Имя</span><span>Где</span><span>Размер</span></div><div class="items"></div></section></div>
+        <label class="ask">${icon('search')}<input id="ask" type="search" autocomplete="off" spellcheck="false" aria-label="Search the made-up files" placeholder="Part of a name or a pattern such as *.pdf"></label>
+        <div class="cards"><section class="files list" aria-label="Files found"><div class="titles"><span>Name</span><span>Where</span><span>Size</span></div><div class="items"></div></section></div>
         <div class="status"><span class="said" role="status"></span></div>
       </div>`;
     this.field = element.querySelector('input');
@@ -87,11 +87,11 @@ export class SearchDemo {
     const start = performance.now();
     const found = this.library.find(query);
     const time = performance.now() - start;
-    const count = (number) => number.toLocaleString('ru-RU');
+    const count = (number) => number.toLocaleString('en-GB');
     this.items.replaceChildren(...found.slice(0, SHOWN).map((index) => this.row(this.library.files[index], query)));
     this.said.textContent = query.trim()
-      ? `Найдено ${count(found.length)} из ${count(SIZE)} за ${Math.max(1, Math.round(time))} мс, прямо в вашем браузере`
-      : `${count(SIZE)} придуманных файлов. Начните вводить имя`;
+      ? `Found ${count(found.length)} of ${count(SIZE)} in ${Math.max(1, Math.round(time))} ms, right in your browser`
+      : `${count(SIZE)} made-up files. Start typing a name`;
     this.tell(query.trim() ? found : null);
   }
 

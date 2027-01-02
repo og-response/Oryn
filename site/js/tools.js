@@ -3,7 +3,7 @@ import { keysOf } from './keys.js';
 
 const STEPS = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 };
 
-export const picture = ([key, title, , text]) => Object.assign(new Image(1456, 838), { src: `img/tool-${key}.webp`, alt: `Окно Oryn: ${title}. ${text}` });
+export const picture = ([key, title, , text]) => Object.assign(new Image(1920, 1105), { src: `img/tool-${key}.webp`, alt: `The Oryn window: ${title}. ${text}` });
 
 class Tabs {
   constructor(element, chosen) {
