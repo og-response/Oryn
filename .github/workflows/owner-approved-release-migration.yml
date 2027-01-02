@@ -35,12 +35,13 @@ jobs:
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
           MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
           set -euo pipefail
           set +x
-          names=(APPLE_API_ISSUER APPLE_API_KEY_ID APPLE_API_KEY_P8 MACOS_CERTIFICATE_P12 MACOS_CERTIFICATE_PASSWORD MACOS_SIGNING_IDENTITY TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD UPDATE_SIGNING_KEY)
+          # The Tauri password was empty or unavailable in the first run.
+          # Leave it untouched; never create a placeholder or replace it.
+          names=(APPLE_API_ISSUER APPLE_API_KEY_ID APPLE_API_KEY_P8 MACOS_CERTIFICATE_P12 MACOS_CERTIFICATE_PASSWORD MACOS_SIGNING_IDENTITY TAURI_SIGNING_PRIVATE_KEY UPDATE_SIGNING_KEY)
           if [[ -z "$GH_TOKEN" ]]; then
             echo "Missing temporary migration credential."
             exit 1
@@ -66,5 +67,5 @@ jobs:
               exit 1
             }
           done
-          echo "All nine destination secret names verified. Original secrets were not deleted."
+          echo "All eight destination secret names verified. Original secrets were not deleted."
           echo "Do not remove the originals until protected release jobs and signing have been validated."
