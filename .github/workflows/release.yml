@@ -12,12 +12,11 @@ on:
         default: false
         type: boolean
       old_key_lost:
-        description: 'The old update key is lost. Installed copies will refuse this release. See docs/RELEASING.md.'
+        description: 'An old update key is lost. Installed copies will refuse this release. See docs/RELEASING.md.'
         required: false
         default: false
         type: boolean
 
-# One release at a time: a tag and a run by hand can write to the same draft.
 concurrency:
   group: release
   cancel-in-progress: false
@@ -75,8 +74,6 @@ jobs:
               --title "Oryn $TAG" --notes-file notes.md --target "$GITHUB_SHA"
           fi
 
-  # Lint, tests, packaging and the dependency check on the tagged commit. Nothing is
-  # built for people, signed or published when one of them fails.
   checks:
     needs: prepare
     uses: ./.github/workflows/rust-app.yml
@@ -178,7 +175,7 @@ jobs:
 
   sign:
     needs: [prepare, build]
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       actions: read
       contents: write
@@ -190,21 +187,20 @@ jobs:
       - name: Get the checksums of this run
         run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --dir built
 
-      # An installed copy checks an update with the key it carries, so that key has to accept the
-      # signature. It differs from the key in this source while the key is being replaced.
-      - name: Get the key of the last release
+      - name: Get the keys of the last release
         if: ${{ !inputs.old_key_lost }}
-        run: scripts/last-release-key.sh "$RUNNER_TEMP/last-release-key.pub"
+        run: scripts/last-release-key.sh "$RUNNER_TEMP/last-release-keys"
 
       - name: Sign the checksums
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          UPDATE_SIGNING_KEY_ML_DSA_65: ${{ secrets.UPDATE_SIGNING_KEY_ML_DSA_65 }}
         run: scripts/sign-checksums.sh built/*/SHA256SUMS-{linux,macos,windows}.txt
 
       - name: Upload the signatures
         env:
           TAG: ${{ needs.prepare.outputs.tag }}
-        run: gh release upload "$TAG" built/*/SHA256SUMS-*.txt.sig --clobber --repo "$GITHUB_REPOSITORY"
+        run: gh release upload "$TAG" built/*/SHA256SUMS-*.sig --clobber --repo "$GITHUB_REPOSITORY"
 
   publish:
     needs: [prepare, build, sign]

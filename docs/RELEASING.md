@@ -9,31 +9,43 @@ The parsers of files from strangers are fuzzed once a week by the Fuzz workflow.
 ## How an update is trusted
 
 1. Oryn asks GitHub for the latest release by the number of the repository. The number stays the same when the account or the repository is renamed.
-2. Each `SHA256SUMS-<system>.txt` has a `.sig` file, an Ed25519 signature made by `scripts/sign-checksums.sh`. Oryn checks it with the public key in `crates/oryn-core/src/update/release_key.pub`.
+2. Each `SHA256SUMS-<system>.txt` has two signatures, made by `scripts/sign-checksums.sh`. Oryn requires both and checks them with the public keys it carries, in `crates/oryn-core/src/update`:
+
+   | | Signature | Public key | Secret |
+   | --- | --- | --- | --- |
+   | Ed25519 | `SHA256SUMS-<system>.txt.sig` | `release_key.pub` | `UPDATE_SIGNING_KEY` |
+   | ML-DSA-65 | `SHA256SUMS-<system>.txt.ml-dsa-65.sig` | `release_key_ml_dsa_65.pub` | `UPDATE_SIGNING_KEY_ML_DSA_65` |
+
+   ML-DSA-65 is there for the day when a quantum computer can forge Ed25519. Ed25519 is there because ML-DSA and its code are young.
 3. The download must match its checksum. The version is part of the file name in the signed list, so an old program can't be offered as a new one.
 
 If any step fails, Oryn stays as it is.
 
-## The key
+Versions 0.1.2 to 0.2.0 know only the Ed25519 signature, and older ones only the checksums. They update as before, as long as the names of these files and the Ed25519 key stay the same.
 
-Run this once, and commit `release_key.pub`:
+## The keys
+
+Run this once for each key, and commit the public key that it writes:
 
 ```bash
-scripts/new-update-key.sh ~/oryn-update-key.pem
+scripts/new-update-key.sh ed25519 ~/oryn-update-key.pem
+scripts/new-update-key.sh ml-dsa-65 ~/oryn-update-key-ml-dsa-65.pem
 ```
 
-It stores the private key in the `UPDATE_SIGNING_KEY` secret and in the file you name. Keep that file in a password manager. Without a key the tests fail, and Oryn refuses every update.
+It needs the GitHub CLI, signed in, and for ML-DSA-65 OpenSSL 3.5 or newer (on macOS `brew install openssl@3`). It stores the private key in the secret and in the file you name. Keep both files in a password manager. Without both keys the tests fail, and Oryn refuses every update.
 
-## Replacing the key
+## Replacing a key
 
-An installed copy accepts only the key it carries. So the Release workflow checks its own signatures with the key of the last published release, and stops when they don't match.
+An installed copy accepts only the keys it carries. So the Release workflow checks its own signatures with the keys of the last published release, and stops when they don't match. A key that the last release did not carry yet is checked with the one in the source.
 
-**If the key leaked and you still have it**, one release hands over from the old key to the new one:
+The steps are the same for both keys. These are for Ed25519; for the other, use `ml-dsa-65` and `UPDATE_SIGNING_KEY_ML_DSA_65`.
 
-1. Make the new key and commit `release_key.pub`. The secret keeps the old key.
+**If a key leaked and you still have it**, one release hands over from the old key to the new one:
+
+1. Make the new key and commit the public key. The secret keeps the old key.
 
    ```bash
-   scripts/new-update-key.sh --replace ~/oryn-update-key-2.pem
+   scripts/new-update-key.sh --replace ed25519 ~/oryn-update-key-2.pem
    ```
 
 2. Release as usual. This release carries the new key and is signed with the old one, so installed copies accept it.
@@ -45,4 +57,4 @@ An installed copy accepts only the key it carries. So the Release workflow check
 
 A copy that was not updated to that release refuses all later ones. Its owner has to download Oryn by hand.
 
-**If the key is lost**, no installed copy can accept the next release, and everyone has to download it by hand. Do step 1 and step 3 right away. Then start the Release workflow by hand with `old_key_lost` and `publish` on.
+**If a key is lost**, even one of the two, no installed copy that carries it can accept the next release, and everyone has to download it by hand. Do step 1 and step 3 right away. Then start the Release workflow by hand with `old_key_lost` and `publish` on.

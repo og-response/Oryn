@@ -15,7 +15,7 @@ test-support = ["dep:async-trait", "dep:libunftp", "dep:rcgen", "dep:tokio", "de
 [dependencies]
 oryn-words = { path = "../oryn-words" }
 anyhow.workspace = true
-aws-lc-rs = { version = "1", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm"] }
+aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys", "prebuilt-nasm"] }
 base64 = "0.23"
 blake3 = "1"
 cap-std = "4.0.3"

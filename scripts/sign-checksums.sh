@@ -1,16 +1,9 @@
 #!/usr/bin/env bash
-# Signs the checksum files of a release for the updater, and writes <file>.sig next to each.
-# The private key comes in UPDATE_SIGNING_KEY. UPDATE_PUBLIC_KEY names the public key that has to
-# accept the signatures, by default the one in the source. See docs/RELEASING.md.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PUBLIC_KEY="${UPDATE_PUBLIC_KEY:-$ROOT/crates/oryn-core/src/update/release_key.pub}"
+KEYS="$ROOT/crates/oryn-core/src/update"
 
-if [ -z "${UPDATE_SIGNING_KEY:-}" ]; then
-  echo "UPDATE_SIGNING_KEY is not set, so installed copies of Oryn would refuse this release" >&2
-  exit 1
-fi
 if [ $# -eq 0 ]; then
   echo "usage: $0 <checksum file>..." >&2
   exit 2
@@ -18,11 +11,27 @@ fi
 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
-(umask 077 && printf '%s\n' "$UPDATE_SIGNING_KEY" > "$WORK/key.pem")
+
+take_key() {
+  local secret="$1" scheme="$2"
+  if [ -z "${!secret:-}" ]; then
+    echo "$secret is not set, so installed copies of Oryn would refuse this release" >&2
+    exit 1
+  fi
+  (umask 077 && printf '%s\n' "${!secret}" > "$WORK/$scheme.pem")
+}
+
+sign() {
+  local scheme="$1" public_key="$2" file="$3" suffix="$4"
+  openssl pkeyutl -sign -rawin -inkey "$WORK/$scheme.pem" -in "$file" -out "$WORK/signature"
+  openssl pkeyutl -verify -rawin -pubin -inkey "$public_key" -in "$file" -sigfile "$WORK/signature"
+  base64 < "$WORK/signature" | tr -d '\n' > "$file.$suffix"
+}
+
+take_key UPDATE_SIGNING_KEY ed25519
+take_key UPDATE_SIGNING_KEY_ML_DSA_65 ml-dsa-65
 
 for file in "$@"; do
-  openssl pkeyutl -sign -rawin -inkey "$WORK/key.pem" -in "$file" -out "$WORK/signature"
-  # Fails when the secret does not belong to the key that installed copies carry.
-  openssl pkeyutl -verify -rawin -pubin -inkey "$PUBLIC_KEY" -in "$file" -sigfile "$WORK/signature"
-  base64 < "$WORK/signature" | tr -d '\n' > "$file.sig"
+  sign ed25519 "${UPDATE_PUBLIC_KEY:-$KEYS/release_key.pub}" "$file" sig
+  sign ml-dsa-65 "${UPDATE_PUBLIC_KEY_ML_DSA_65:-$KEYS/release_key_ml_dsa_65.pub}" "$file" ml-dsa-65.sig
 done
