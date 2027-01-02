@@ -1830,6 +1830,8 @@ impl App for Window {
         }
         self.show_carry(ui, info.time);
         self.parts.kit.captions.show(ui, ui.window_maximized());
+        // Last, as what is done above may have mounted another list of files.
+        self.panes().for_each(|pane| pane.files.shape_card(ui));
     }
 
     fn key(&mut self, ui: &mut Ui, key: &Key) -> bool {

@@ -433,3 +433,34 @@ fn the_button_that_deletes_for_good_can_be_read_in_every_theme() {
         assert_eq!(inks, [Color::WHITE], "{theme:?}");
     }
 }
+
+/// The radius of each rounded box that the list of files lies in, from the nearest one out.
+fn corners_around_files(stage: &Stage) -> Vec<f32> {
+    let list = stage.node(Role::List, "Files").expect("the files");
+    std::iter::successors(Some(list.id), |&node| stage.ui.parent(node))
+        .filter_map(|node| stage.ui.paint(node).map(|paint| paint.radius.tl))
+        .filter(|&radius| radius > 0.)
+        .collect()
+}
+
+#[test]
+fn the_card_of_the_files_is_square_only_while_the_processor_draws_the_window() {
+    let mut stage = Stage::new(Mode::Grid);
+    let round = corners_around_files(&stage);
+    assert_eq!(round.len(), 1);
+    stage.ui.set_drawn_in_software(true);
+    stage.frame();
+    assert_eq!(corners_around_files(&stage), Vec::<f32>::new());
+    // Another theme builds the page anew.
+    pick_theme(&mut stage, Theme::Light);
+    assert_eq!(corners_around_files(&stage), Vec::<f32>::new());
+    stage.ui.set_drawn_in_software(false);
+    stage.frame();
+    assert_eq!(corners_around_files(&stage), round);
+}
+
+fn pick_theme(stage: &mut Stage, theme: Theme) {
+    let view = stage.window.view();
+    stage.window.set_view(&mut stage.ui, View { theme, ..view });
+    stage.frame();
+}

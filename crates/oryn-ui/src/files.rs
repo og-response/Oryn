@@ -363,6 +363,17 @@ impl Files {
         ui.scroll_to_x(at(&self.slots.strip), offset);
     }
 
+    /// The card of the files has square corners while the processor draws the window: to scroll
+    /// inside round ones costs it much more time and memory.
+    pub fn shape_card(&self, ui: &mut Ui) {
+        let radius = if ui.is_drawn_in_software() {
+            0.
+        } else {
+            self.kit.corner()
+        };
+        ui.set_paint(self.root(), |p| p.radius = Corners::all(radius));
+    }
+
     pub fn restyle(&mut self, ui: &mut Ui, view: &FileView) {
         self.tiles.restyle(ui, view);
         self.show_titles(ui, view);
